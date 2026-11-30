@@ -89,6 +89,10 @@ on:
         description: "perf-probe: send this Accept-Encoding as a browser does, e.g. br, gzip (observation only)"
         type: string
         default: ""
+      also:
+        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record)"
+        type: string
+        default: ""
       production:
         description: "perf-probe: also probe production signed out (public routes only, read-only)"
         type: boolean
@@ -919,6 +923,7 @@ jobs:
           PAIR_LABEL: ${{ steps.names.outputs.baseline_label }}
           TRACE_ROUTE: ${{ inputs.trace_route }}
           ENCODING: ${{ inputs.encoding }}
+          ALSO: ${{ inputs.also }}
         run: |
           set -euo pipefail
           pair=()
@@ -941,6 +946,15 @@ jobs:
               exit 1
             fi
             trace+=(--encoding "$ENCODING")
+          fi
+          # Extra signed-in paths (`--also`, as today-local passes it), judged like every route:
+          # app paths and `:id` placeholders only, comma-separated.
+          if [ -n "${ALSO:-}" ]; then
+            if ! printf '%s' "$ALSO" | grep -Eqx '/[a-z0-9/:-]{0,60}(, ?/[a-z0-9/:-]{0,60}){0,7}'; then
+              echo "::error::also must list app paths, e.g. /clients/items,/reports/end-of-day."
+              exit 1
+            fi
+            trace+=(--also "$ALSO")
           fi
           node scripts/perf-probe.mjs --base "$TARGET" --samples "$SAMPLES" --role "$ROLE" \
             --label "$LABEL" --out "$RUNNER_TEMP/probe-branch.json" "${pair[@]}" "${trace[@]}"
