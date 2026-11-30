@@ -369,7 +369,7 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     expect(isSettled(board({ overdue: 0, held: 0, onTrack: 0 }))).toBe(true);
   });
 
-  it("By Admin: grouped, Unassigned apart, Behind → At risk → On track, then by overdue", () => {
+  it("By Admin: grouped, Yours apart, Behind → At risk → On track, then by overdue", () => {
     const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
     const groups = boardByAdmin(
       [
@@ -395,13 +395,31 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     );
     expect(groups.map((group) => [group.name, group.status])).toEqual([
       ["Bina", "behind"],
-      ["Unassigned", "behind"],
+      ["Yours", "behind"],
       ["Asha", "at-risk"],
       ["Chetan", "on-track"],
     ]);
     expect(groups[0]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
     expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
     expect(sumBoard([]).oldestOverdueDays).toBeNull();
+  });
+
+  it("By Admin: a client the Owner runs joins the no-Admin ones in one Yours card (v3.0.1)", () => {
+    const groups = boardByAdmin(
+      [
+        board({ clientId: "1", clientName: "Rao", adminId: null, overdue: 1 }),
+        board({ clientId: "2", clientName: "Mine", adminId: "owner", overdue: 0 }),
+        board({ clientId: "3", clientName: "Cafe", adminId: "a", overdue: 0 }),
+      ],
+      (id) => (id === "owner" ? "Prakyat" : "Asha"),
+      "owner",
+    );
+    expect(groups.map((group) => [group.name, group.adminId])).toEqual([
+      ["Yours", null],
+      ["Asha", "a"],
+    ]);
+    expect(groups[0]?.clients.map((client) => client.clientName).sort()).toEqual(["Mine", "Rao"]);
+    expect(groups.some((group) => group.name === "Prakyat")).toBe(false);
   });
 
   it("trends, the today tick and the period before, in few words", () => {

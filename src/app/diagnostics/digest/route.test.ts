@@ -4,6 +4,8 @@ import type { WeeklyDigestPayload } from "@/core/notifications/weekly-digest-con
 
 const { readWeeklyDigestPreview } = vi.hoisted(() => ({ readWeeklyDigestPreview: vi.fn() }));
 vi.mock("@/core/notifications/digest-preview", () => ({ readWeeklyDigestPreview }));
+// The signed-in Owner (the digest's recipient, v3.0.1).
+vi.mock("@/core/auth/server", () => ({ getSessionUserId: async () => null }));
 
 import { GET } from "./route";
 

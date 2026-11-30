@@ -310,7 +310,19 @@ describe("the cross-client list", () => {
     expect(groups.map((group) => [group.name, group.rows.length])).toEqual([
       ["Asha", 1],
       ["Ravi", 2],
-      ["No Admin (yours)", 1],
+      ["Yours", 1],
+    ]);
+  });
+
+  it("puts the clients the Owner runs into the same Yours group, never a group of his (v3.0.1)", () => {
+    const groups = groupByAdmin(
+      [{ adminId: null }, { adminId: "o" }, { adminId: "r" }],
+      { r: "Ravi", o: "Prishit" },
+      "o",
+    );
+    expect(groups.map((group) => [group.adminId, group.name, group.rows.length])).toEqual([
+      ["r", "Ravi", 1],
+      [null, "Yours", 2],
     ]);
   });
 });

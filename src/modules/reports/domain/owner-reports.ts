@@ -364,7 +364,7 @@ export type BoardFacts = {
 export type BoardClient = BoardFacts & {
   clientId: string;
   clientName: string;
-  /** The client's Admin now; null: none ("Unassigned"). */
+  /** The client's Admin now (or the Owner, since v3.0.1); null: none. */
   adminId: string | null;
 };
 
@@ -518,24 +518,27 @@ function urgency(
 }
 
 /**
- * By Admin (owner 29 and 30 Nov 2026): the clients grouped by their Admin now ("Unassigned" for
- * none), each group with its totals and status; groups and their clients Behind → At risk → On
- * track, then by overdue, then open, then name. An Admin with no client in the rows is not listed.
+ * By Admin (owner 29 and 30 Nov 2026): the clients grouped by their Admin now, each group with its
+ * totals and status; groups and their clients Behind → At risk → On track, then by overdue, then
+ * open, then name. An Admin with no client in the rows is not listed. The Owner's own clients (no
+ * Admin, or run by him: `ownerId`) are ONE group, "Yours" (`adminId` null; v3.0.1, owner 30 Nov
+ * 2026), never a card under his name.
  */
 export function boardByAdmin(
   rows: readonly BoardClient[],
   nameOf: (adminId: string) => string,
+  ownerId: string | null = null,
 ): BoardGroup[] {
   const members = new Map<string, BoardClient[]>();
   for (const row of rows) {
-    const key = row.adminId ?? "";
+    const key = row.adminId === null || row.adminId === ownerId ? "" : row.adminId;
     members.set(key, [...(members.get(key) ?? []), row]);
   }
   const groups: BoardGroup[] = [...members.entries()].map(([key, clients]) => {
     const totals = sumBoard(clients);
     return {
       adminId: key === "" ? null : key,
-      name: key === "" ? "Unassigned" : nameOf(key),
+      name: key === "" ? "Yours" : nameOf(key),
       status: paceStatus(totals),
       totals,
       clients: [...clients].sort((a, b) =>

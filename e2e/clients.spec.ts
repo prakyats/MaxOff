@@ -230,8 +230,8 @@ test.describe("the Owner", () => {
     // No Admin yet: Activate is not offered, the assignment is.
     await menu(page, name).click();
     await expect(page.getByRole("menuitem", { name: "Activate" })).toHaveCount(0);
-    await page.getByRole("menuitem", { name: "Assign Admin" }).click();
-    const assign = page.getByRole("alertdialog", { name: `Assign an Admin to ${name}` });
+    await page.getByRole("menuitem", { name: "Choose who runs it" }).click();
+    const assign = page.getByRole("alertdialog", { name: `Choose who runs ${name}` });
     await assign.getByRole("combobox").click();
     await page.getByRole("option", { name: "Local Admin" }).click();
     await assign.getByRole("button", { name: "Make Local Admin the Admin" }).click();
@@ -440,7 +440,7 @@ test.describe("an Admin", () => {
     await expect(page.getByRole("menuitem", { name: "Edit details" })).toBeVisible();
     // Nor the Owner's Delete of a draft (V5a 6c).
     await expect(
-      page.getByRole("menuitem", { name: /Admin|Pause|Close|Activate|Delete/ }),
+      page.getByRole("menuitem", { name: /Admin|runs it|Pause|Close|Activate|Delete/ }),
     ).toHaveCount(0);
     // Edit details from the ⋯ starts the edit pattern.
     await page.getByRole("menuitem", { name: "Edit details" }).click();
@@ -536,7 +536,7 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     // ⋯ opens the Owner's sheet; back closes it.
     await card.getByRole("button", { name: `More for ${name}` }).click();
     const sheet = page.locator('[data-slot="detail-sheet"]');
-    await expect(sheet.getByRole("button", { name: "Assign Admin" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Choose who runs it" })).toBeVisible();
     await expectBackStack(page, [{ closes: sheet, url: /\/clients\?/ }]);
 
     await card.locator('[data-slot="data-card-link"]').click();
@@ -658,7 +658,9 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await expect(banner(page)).toContainText("Inactive");
   });
 
-  test("Assign Admin: back closes the select sheet, then the dialog", async ({ page }, info) => {
+  test("Choose who runs it: back closes the select sheet, then the dialog", async ({
+    page,
+  }, info) => {
     const name = nameOf(info, "Assign back");
     const id = await seedClient(name);
     const here = new RegExp(`/clients/${id}$`);
@@ -666,8 +668,8 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await page.goto("/clients");
     await openClient(page, id, name);
     await menu(page, name).click();
-    await page.getByRole("menuitem", { name: "Assign Admin" }).click();
-    const assign = page.getByRole("alertdialog", { name: `Assign an Admin to ${name}` });
+    await page.getByRole("menuitem", { name: "Choose who runs it" }).click();
+    const assign = page.getByRole("alertdialog", { name: `Choose who runs ${name}` });
     await assign.getByRole("combobox").click();
     // Below 768px a select's list is a nested sheet (§14.2 a).
     const sheet = page.locator('[data-slot="select-sheet"]');

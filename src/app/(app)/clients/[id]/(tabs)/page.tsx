@@ -113,7 +113,8 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   const live = contacts.filter((contact) => contact.archivedAt === null);
   const archived = contacts.filter((contact) => contact.archivedAt !== null);
   const primary = live.find((contact) => contact.isPrimary) ?? null;
-  const adminName = client.adminId ? (people.names[client.adminId] ?? "An Admin") : null;
+  // The Owner, when he runs it himself, reads "‹Name› (Owner)" (v3.0.1).
+  const adminName = client.adminId ? (people.runnerNames[client.adminId] ?? "An Admin") : null;
   const adminFace = client.adminId ? people.faces[client.adminId] : undefined;
 
   return (

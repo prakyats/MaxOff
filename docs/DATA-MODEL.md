@@ -1223,6 +1223,13 @@ clients              id, org_id, name, legal_name, state client_state, admin_id 
                      -- field keeps its value. client_brand.colors ≤ 12 {name, hex #RRGGBB}, fonts ≤ 6
                      -- {family, usage?} (CHECKs app.brand_colors_ok / app.brand_fonts_ok).
                      -- Staff never read the table.
+                     -- v3.0.1 (owner 2026-11-30, #89 7275905224; migration owner_client_assignee, pgTAP
+                     -- 90): admin_id names who runs the client: an active Admin OR the Owner
+                     -- (app.client_check_admin accepts role admin or owner). An Owner-run client counts as
+                     -- assigned (activate, reactivate, cycles, labels); only clients.manage sets it, so an
+                     -- Admin never names the Owner. RLS unchanged: an Admin reads admin_id = self only, so
+                     -- an Owner-run client is invisible to every Admin. null still means "no Admin yet"
+                     -- (a draft). The column keeps its name (expand-only).
 client_private       client_id pk, owner_notes, created_at, updated_at   -- Owner-only table
                      -- 3.1: one row per client, created by trigger with the client; single policy
                      -- clients.private_notes for select and update. Its activity_log entries are
@@ -1238,6 +1245,8 @@ client_admin_assignments  id, client_id, admin_id, assigned_by, from_at, to_at n
                      -- Written only by client_assign_admin() (and the clients insert trigger for an
                      -- admin given at creation). RLS: clients.manage reads all; an Admin reads the
                      -- rows where they are the admin. No API write.
+                     -- v3.0.1: admin_id may name the Owner (he runs the client himself); the row is
+                     -- written the same way (client_assign_admin, the insert trigger).
 client_contacts      id, org_id, client_id, name, designation, email, phone, is_primary, custom_fields,
                      archived_at, created_at, updated_at
                      -- unique partial index (client_id) where is_primary and archived_at is null;
@@ -2204,7 +2213,8 @@ eod_reports          id, org_id, report_date, data jsonb (check: an object), gen
                      -- location, people}]}, and since 7.4 (migration client_work_screens, kickoff 7
                      -- decision 25) client_work {admins [{admin_id (the client's Admin at the event's
                      -- moment, client_admin_assignments; null = a client with no Admin, the Owner's
-                     -- own), name, done, approved, sent_back, closed, carried, projects_completed:
+                     -- own, and since v3.0.1 also a client the Owner ran himself: one group "Yours",
+                     -- migration owner_client_assignee_yours), name, done, approved, sent_back, closed, carried, projects_completed:
                      -- each {count, more, items[≤50: id, title, project, client, reason (sent back,
                      -- closed)]}}], counts {done, approved, sent_back, closed, carried,
                      -- projects_completed}} (done = the history's `done` entries, each item once a
@@ -2231,8 +2241,8 @@ The Owner's reports read four functions; no table is added. Each is `security in
 | `report_stage_durations(p_from, p_to)` | Deliverable stages (`project_item_stage_list`, not archived) ticked in the period, **grouped by `lower(btrim(name))`** (R7). Rows with `project_id` null are overall; the others are per project, with `project_name` and `client_name`. Each row gives `ticks`, `median_days` and `longest_days`, counted from the latest earlier tick on the deliverable in stage order, else its cycle's `period_start` (IST), else its `created_at`. `stage_name` is the period's most common spelling of the name, a tie going to one neither all lower case nor all capitals (owner walk, `20261126071201_v30_stage_name_spelling`). |
 | `report_client_work(p_from, p_to)` | Per client: `planned` (deliverables planned in the period, not cancelled or carried), `done` and `done_on_time` of those (approved ≤ planned date), `done_in_period`, `overdue_now` (open, past the planned date, project working and not held), `on_hold`, `projects_completed`. Counts only. |
 | `report_client_deliverables(p_client_id, p_from, p_to)` | One client, one row (the Owner's summary on the client's page, owner 30 Nov 2026; migration `20261130111159_v30_client_deliverables`): `planned`, `done`, `done_on_time` as above; `pending` (planned and not done, overdue included), `pending_overdue` (of the pending, overdue), `overdue_now`, `on_hold`, `projects_completed`. The same definitions as `report_client_work`. `reports.all` only; counts only. |
-| `report_client_work_by_admin(p_from, p_to)` | Reports → Client work "By Admin" (owner 29 Nov 2026; migration `20261130121253_v30_client_work_by_admin`): per client as `report_client_work`, plus `admin_id` (the client's Admin now, null when none), `pending` and `pending_overdue`. The page groups by Admin ("Unassigned" for null). `reports.all` only; counts only. |
-| `report_client_board(p_from, p_to, p_prev_from, p_prev_to, p_client_id default null)` | **What the app reads** for By Admin and the client summary (owner 30 Nov 2026; migration `20261130130850_v30_client_board`). Per client (or one client) with `admin_id`: the period's planned split into `done`, `overdue`, `held` and `on_track` (they add up to `planned`), `done_on_time`, `overdue_outside` (overdue planned outside the period, never in that sum), `oldest_overdue_days`, `due_so_far`, `due_next_3_days`, `projects_completed`, and the previous period's `prev_planned`, `prev_done`, `prev_done_on_time`, `prev_open`. Supersedes `report_client_deliverables`, `report_client_work_by_admin` and `report_client_pace` (left in place, unused). `reports.all` only; counts only. |
+| `report_client_work_by_admin(p_from, p_to)` | Reports → Client work "By Admin" (owner 29 Nov 2026; migration `20261130121253_v30_client_work_by_admin`): per client as `report_client_work`, plus `admin_id` (the client's Admin now, null when none), `pending` and `pending_overdue`. The page groups by Admin; the Owner's own clients (null, or run by him since v3.0.1) are one "Yours" group. `reports.all` only; counts only. |
+| `report_client_board(p_from, p_to, p_prev_from, p_prev_to, p_client_id default null)` | **What the app reads** for By Admin and the client summary (owner 30 Nov 2026; migration `20261130130850_v30_client_board`). Per client (or one client) with `admin_id` (By Admin puts null and the Owner's own in one "Yours" card, v3.0.1, in `boardByAdmin`): the period's planned split into `done`, `overdue`, `held` and `on_track` (they add up to `planned`), `done_on_time`, `overdue_outside` (overdue planned outside the period, never in that sum), `oldest_overdue_days`, `due_so_far`, `due_next_3_days`, `projects_completed`, and the previous period's `prev_planned`, `prev_done`, `prev_done_on_time`, `prev_open`. Supersedes `report_client_deliverables`, `report_client_work_by_admin` and `report_client_pace` (left in place, unused). `reports.all` only; counts only. |
 
 **Indexes** (EXPLAIN on `scripts/measure-seed.sql` + `scripts/measure-seed-work.sql`) let the period reach its rows by index, so the row policy runs only on them:
 - `tasks_org_completed_at_idx (org_id, completed_at) where state = 'completed'`;

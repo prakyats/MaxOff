@@ -58,7 +58,7 @@ export default async function ClientWorkReportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
+  const [me, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
   // By client (the default) or By Admin (owner 29 Nov 2026): a view control, the period kept.
@@ -102,6 +102,7 @@ export default async function ClientWorkReportPage({
           <ByAdminSection
             rows={board}
             directory={directory}
+            ownerId={me.id}
             share={periodShare(period, today)}
             versus={previousWords(period, today)}
           />
@@ -141,23 +142,26 @@ async function ClientWorkSection({ facts }: { facts: Promise<ClientWorkFacts[]> 
 
 /**
  * By Admin (owner 29 Nov 2026; at a glance, owner 30 Nov): one card per Admin with clients in
- * the period, "Unassigned" for clients with none, most overdue first. An Admin with no client in
- * the period is not shown.
+ * the period, and one "Yours" card for the Owner's own (no Admin, or run by him; v3.0.1), most
+ * overdue first. An Admin with no client in the period is not shown.
  */
 async function ByAdminSection({
   rows,
   directory,
+  ownerId,
   share,
   versus,
 }: {
   rows: Promise<BoardClient[]>;
   directory: Promise<TeamMember[]>;
+  /** The Owner (the viewer: `reports.all`): a client he runs joins "Yours". */
+  ownerId: string;
   share: number;
   versus: string;
 }) {
   const [clients, members] = await Promise.all([rows, directory]);
   const names = new Map(members.map((member) => [member.id, member.fullName]));
-  const groups = boardByAdmin(clients, (id) => names.get(id) ?? "An Admin");
+  const groups = boardByAdmin(clients, (id) => names.get(id) ?? "An Admin", ownerId);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="client-work-by-admin">
       {groups.length === 0 ? (
@@ -175,7 +179,7 @@ async function ByAdminSection({
           >
             {groups.map((group) => (
               <PacedAdminCard
-                key={group.adminId ?? "unassigned"}
+                key={group.adminId ?? "yours"}
                 group={group}
                 share={share}
                 versus={versus}
