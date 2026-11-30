@@ -1,0 +1,25 @@
+# Handoff: phase-v31-one-truth (v3.1 "One truth: numbers")
+
+Spec: `docs/handoff/one-truth-spec.md` (owner-approved 30 Nov 2026) §B, §C, §D and the glossary. v3.2 "Today" (§A) is the next branch, `phase-v32-today`, after this merges.
+
+## State
+- Built: glossary (PRODUCT §2.1); migration `20261130140000_v31_one_truth.sql` (shared definitions, morning message, EOD v2, the Owner's E1 notices folded into the morning message, kinds' wording); `src/core/lib/one-truth.ts` (TS twins) used by tasks `isOverdue`, the task page deadline, the work report and the Admin's client counts; morning email renderer `src/core/notifications/morning-message-content.ts` + `/diagnostics/morning`; EOD screen v2 (`modules/reports/components/eod-report.tsx`); guide (EOD topic rewritten, new "Your 08:00 morning message" topic, "deliverables" wording, thresholds note); docs (WORKFLOWS §9, DATA-MODEL §9.x, ROADMAP, IDEAS).
+- Tests: pgTAP 55, 64, 71, 72 updated to the new rules; new contract test `151_v31_one_truth_contract.test.sql` (24 assertions: decisions waiting = badge = EOD strip = morning; overdue tasks = digest = EOD = morning, never handed-in or held; overdue deliverables per Admin = EOD rows/strip = morning; waiting ≠ present). Unit: `one-truth.test.ts`, EOD v2 tests. e2e: `eod-report.spec.ts` (fold, chip, 44 px, folds add no history in installed mode), `digest-diagnostics.spec.ts` (morning sample, Owner only).
+- Samples sent to the advisor 30 Nov (screenshots in git-ignored `screenshots/2026-11-30-v31/`). Local sample data: `scripts/one-truth-sample.sql` (local only).
+
+## Decisions taken (told to the advisor; change if they say so)
+- E1 for the Owner: escalation + Q9 own-client reminder are recorded in `client_work_alerts` but not sent; the morning message's "who is behind" carries them. Admins' E1 unchanged. Task escalations stay instant.
+- The morning message keeps kind `owner_digest` (email settings, held-back label), adds a push (opens /today), stays read-at-insert.
+- "No Admin (yours)" (the existing label) for the Owner's own clients, not "Your clients".
+- EOD "overdue now" is read at the day's end (planned ≤ the date) or now while the day is live.
+
+## Must know
+- **Ships after v3.0**: the By Admin links (`/reports/client-work?view=admin`) live on `phase-v30-reports`.
+- Known date traps today (month's last day): pgTAP 71 (tests ~103–127 after the renumbering) and 127 #134 fail on `main` too; not this branch.
+- After v3.0 merges: point v3.0's `report_client_work` / `owner-reports.ts` at `app.deliverable_status` / `deliverableStatus` (IDEAS).
+
+## Next
+1. `pnpm check` green → push → dispatch full CI → "CI dispatched" to the advisor.
+2. Impeccable/a11y/ux-copy passes by hand (no plugins in this cloud session) on the EOD screen and the email.
+3. Guide pictures (`owner/report-eod`) once per release in the daytime window; perf-probe Today + EOD for every role; India check is v3.2's (Today unchanged here).
+4. READY on #89.

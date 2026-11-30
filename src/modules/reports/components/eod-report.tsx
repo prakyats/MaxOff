@@ -10,7 +10,6 @@ import {
   DashSection,
   DashSectionHeadingSkeleton,
   LinkRow,
-  LinkRowsSkeleton,
   QuietText,
   RowList,
 } from "@/modules/dashboards";
@@ -174,12 +173,15 @@ function FoldRow({
   title,
   line,
   chip,
+  lineSlot,
   children,
 }: {
   slot: string;
   title: string;
   line: string;
   chip?: ReactNode;
+  /** The line's own slot (the attendance line keeps `eod-attendance-line`). */
+  lineSlot?: string;
   children: ReactNode;
 }) {
   return (
@@ -193,7 +195,10 @@ function FoldRow({
             <span className="font-medium break-words">{title}</span>
             {chip}
           </span>
-          <span data-slot={`${slot}-line`} className="text-muted-foreground text-xs break-words">
+          <span
+            data-slot={lineSlot ?? `${slot}-line`}
+            className="text-muted-foreground text-xs break-words"
+          >
             {line}
           </span>
         </span>
@@ -304,7 +309,7 @@ export function EodReportView({ report }: { report: EodReport }) {
                     <Link
                       href={BY_ADMIN_HREF}
                       data-slot="eod-by-admin-link"
-                      className="text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                      className="pressable text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
                     >
                       Open By Admin
                       <ChevronRightIcon className="size-4" aria-hidden />
@@ -321,6 +326,7 @@ export function EodReportView({ report }: { report: EodReport }) {
             <FoldRow
               slot="eod-attendance-row"
               title="The team"
+              lineSlot="eod-attendance-line"
               line={attendanceRow(report.attendance.counts)}
             >
               {report.attendance.people.length > 0 ? (
@@ -354,7 +360,7 @@ export function EodReportView({ report }: { report: EodReport }) {
             {tasksEmpty ? (
               <QuietText slot="eod-tasks-empty">{tasksRow(report.tasks)}.</QuietText>
             ) : (
-              <FoldRow slot="eod-tasks-row" title="Tasks" line={tasksRow(report.tasks)}>
+              <FoldRow slot="eod-tasks-row" title="The day's tasks" line={tasksRow(report.tasks)}>
                 {TASK_GROUPS.map((group) => (
                   <TaskGroupRows key={group.key} group={group} value={report.tasks[group.key]} />
                 ))}
@@ -445,24 +451,50 @@ export function EodReportView({ report }: { report: EodReport }) {
   );
 }
 
-/** The report's skeleton: the attendance heading, its counts line and two person rows. */
+/**
+ * The report's skeleton (v3.1), tracing the screen: the strip's four tiles (2 × 2 on a phone, 4 across
+ * on a laptop, the same height), then "Deliverables by Admin" with two fold rows (title, chip, line,
+ * chevron), and "Attendance" with its one fold row.
+ */
+function FoldRowSkeleton({ chip = false }: { chip?: boolean }) {
+  return (
+    <div className="border-border bg-card shadow-raised flex min-h-12 items-center gap-3 rounded-lg border px-4 py-2.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="flex items-center gap-2">
+          <Skeleton className="h-3.5 w-20" />
+          {chip ? <Skeleton className="h-4 w-14 rounded-full" /> : null}
+        </span>
+        <Skeleton className="h-3 w-32 max-w-full" />
+      </span>
+      <Skeleton className="size-4 shrink-0 rounded-sm" />
+    </div>
+  );
+}
+
 export function EodReportSkeleton() {
   return (
     <div aria-hidden data-slot="loading-eod-report" className="flex min-w-0 flex-col gap-6">
+      <div data-slot="loading-eod-strip" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[0, 1, 2, 3].map((n) => (
+          <div
+            key={n}
+            className="border-border bg-card shadow-raised flex min-h-[4.5rem] flex-col justify-center gap-1.5 rounded-lg border px-4 py-3"
+          >
+            <Skeleton className="h-6 w-8" />
+            <Skeleton className="h-3 w-24 max-w-full" />
+          </div>
+        ))}
+      </div>
       <section className="flex min-w-0 flex-col gap-2">
-        <DashSectionHeadingSkeleton width="w-24" />
-        <div className="flex h-5 items-center gap-2">
-          <Skeleton className="size-4 rounded-sm" />
-          <Skeleton className="h-3.5 w-56 max-w-full" />
+        <DashSectionHeadingSkeleton width="w-40" />
+        <div className="flex min-w-0 flex-col gap-3">
+          <FoldRowSkeleton chip />
+          <FoldRowSkeleton chip />
         </div>
-        <LinkRowsSkeleton rows={2} detail trailing slot="loading-eod-people" />
       </section>
       <section className="flex min-w-0 flex-col gap-2">
-        <DashSectionHeadingSkeleton width="w-32" />
-        <div className="flex h-5 items-center gap-2">
-          <Skeleton className="size-4 rounded-sm" />
-          <Skeleton className="h-3.5 w-40 max-w-full" />
-        </div>
+        <DashSectionHeadingSkeleton width="w-24" />
+        <FoldRowSkeleton />
       </section>
       <span className="sr-only">Loading the report</span>
     </div>

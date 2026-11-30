@@ -2221,6 +2221,13 @@ month_snapshots      id, org_id, month date (1st), version int, data jsonb, clos
 feature_flags        key pk, enabled, description
 ```
 
+### 9.x One truth: the shared definitions (v3.1, migration `20261130140000_v31_one_truth`; PRODUCT §2.1)
+No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):
+- Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
+- Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
+- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery.
+- Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
+
 ## 10. Key indexes
 - Every FK column.
 - `tasks(state, due_at)`, `tasks(approving_admin_id, state)`, `tasks(client_id)`, `task_assignees(member_id) where removed_at is null`.

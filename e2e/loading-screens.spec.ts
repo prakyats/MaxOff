@@ -403,9 +403,10 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-eod"] [data-slot="eod-date"]',
         settled: '[data-slot="eod-date"]',
       },
-      "first section": {
-        held: '[data-slot="loading-eod-report"] > section:first-child > :first-child',
-        settled: '[data-slot="eod-attendance"] > :first-child, [data-slot="eod-quiet"]',
+      // v3.1: the strip comes first (a quiet day has none: its line takes the place).
+      "the strip": {
+        held: '[data-slot="loading-eod-strip"]',
+        settled: '[data-slot="eod-strip"], [data-slot="eod-quiet"]',
       },
     },
   },

@@ -784,7 +784,7 @@ revoke all on function app.morning_message_title(jsonb) from public, anon;
 grant execute on function app.morning_message_title(jsonb) to authenticated, service_role;
 
 -- The body (in-app and push; the email is rendered from the payload in TS with the same words):
---   Ravi: 5 overdue · Your clients: 1 overdue
+--   Ravi: 5 overdue · No Admin (yours): 1 overdue
 --   Tasks: 2 overdue
 --   Yesterday: 5 in, 1 absent, 12 deliverables done
 create function app.morning_message_text(p jsonb)
@@ -799,7 +799,7 @@ declare
   v_x jsonb;
   v_behind text;
 begin
-  select string_agg(case when x ->> 'admin_id' is null then 'Your clients' else coalesce(x ->> 'name', 'An Admin') end
+  select string_agg(case when x ->> 'admin_id' is null then 'No Admin (yours)' else coalesce(x ->> 'name', 'An Admin') end
                     || ': ' || (x ->> 'overdue') || ' overdue', ' · ')
     into v_behind
   from jsonb_array_elements(coalesce(p -> 'behind', '[]'::jsonb)) x;

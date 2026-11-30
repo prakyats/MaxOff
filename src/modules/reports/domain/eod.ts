@@ -371,7 +371,7 @@ export function personStatus(person: EodPerson): string {
   if (person.waiting && person.status === null) {
     return person.proposed ? "Absent (proposed) · waiting" : "Waiting for you";
   }
-  const base = person.status ? STATUS_WORDS[person.status] : "No choice";
+  const base = person.status ? STATUS_WORDS[person.status] : "Not started";
   if (person.proposed) return `${base} (proposed)`;
   if (person.waiting) return `${base} · waiting`;
   return base;

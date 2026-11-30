@@ -392,15 +392,17 @@ describe("the Admin's clients (decision 9)", () => {
     const counts = clientCounts(
       [{ id: "c1" }, { id: "c2" }],
       [
-        { clientId: "c1", state: "assigned", dueAt: "2026-10-06T00:00:00.000Z" },
+        { clientId: "c1", state: "todo", dueAt: "2026-10-06T00:00:00.000Z" },
         { clientId: "c1", state: "in_progress", dueAt: "2026-10-09T00:00:00.000Z" },
         { clientId: "c1", state: "completed", dueAt: "2026-10-01T00:00:00.000Z" },
-        { clientId: null, state: "assigned", dueAt: "2026-10-01T00:00:00.000Z" },
+        // v3.1 one truth: handed in past its deadline is waiting for a decision, never overdue.
+        { clientId: "c1", state: "submitted", dueAt: "2026-10-01T00:00:00.000Z" },
+        { clientId: null, state: "todo", dueAt: "2026-10-01T00:00:00.000Z" },
       ],
       NOW,
     );
     expect(counts.map((c) => [c.client.id, c.open, c.overdue])).toEqual([
-      ["c1", 2, 1],
+      ["c1", 3, 1],
       ["c2", 0, 0],
     ]);
     expect(clientCountsLine({ open: 2, overdue: 1 })).toBe("2 open tasks · 1 overdue");

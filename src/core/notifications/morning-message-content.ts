@@ -80,9 +80,9 @@ export function decisionsLine(total: number): string {
   return total === 1 ? "1 decision waits for you" : `${total} decisions wait for you`;
 }
 
-/** "Ravi: 5 overdue"; the Owner's own clients read "Your clients". */
+/** "Ravi: 5 overdue"; the Owner's own clients read "No Admin (yours)", as on every screen. */
 export function behindLine(row: MorningPayload["behind"][number]): string {
-  return `${row.admin_id === null ? "Your clients" : (row.name ?? "An Admin")}: ${row.overdue} overdue`;
+  return `${row.admin_id === null ? "No Admin (yours)" : (row.name ?? "An Admin")}: ${row.overdue} overdue`;
 }
 
 /** "5 in, 1 absent, 12 deliverables done": zero parts left out, except "in" and deliverables done. */
