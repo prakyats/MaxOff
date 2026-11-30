@@ -21,6 +21,7 @@ import {
 
 import {
   ALL,
+  assigneeLabel,
   CLIENT_ACTION_LABELS,
   CLIENT_STATE_LABELS,
   CLIENT_STATES,
@@ -93,7 +94,7 @@ export function ClientList({
   /** The IST date, for the Due words. */
   today: string;
   clients: ClientSummary[];
-  /** Active Admins, for the Owner's Admin filter and "Change Admin". */
+  /** Who may run a client (the Owner first, then the active Admins; v3.0.1), for the Owner's filter and "Change Admin". */
   admins: readonly AdminOption[];
   /** Names of every member who may appear as a client's Admin (a former one included). */
   adminNames: Readonly<Record<string, string>>;
@@ -123,7 +124,7 @@ export function ClientList({
         label: "Admin",
         options: [
           { value: ALL, label: "All Admins" },
-          ...admins.map((admin) => ({ value: admin.id, label: admin.name })),
+          ...admins.map((admin) => ({ value: admin.id, label: assigneeLabel(admin) })),
           { value: NO_ADMIN, label: "No Admin" },
         ],
         defaultValue: ALL,

@@ -34,6 +34,7 @@
 | v7.0 Reliable anywhere | `phase-v70` @ d3ff9935 | 3 CI reds noted (2 iPhone hangs, tasks:1108) | fix reds, 2nd full run; rush test trigger disabled | branch PROGRESS |
 | v7.5 Security | `phase-v75` @ f49120aa | CI green | pictures (IST window) → owner TOTP step → probe + India → READY | branch PROGRESS |
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
+| v3.0.1 Owner as a client's assignee | `feat-owner-assignee` (off `main` 58d8aee0) | STOP POINT A: plan, migration, pgTAP 90, pickers done; sample pictures sent | advisor's go-ahead → unit + e2e + guide | `docs/handoff/feat-owner-assignee.md` |
 | fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
 
 ## Waiting on the owner (the advisor batches these into one message a day)

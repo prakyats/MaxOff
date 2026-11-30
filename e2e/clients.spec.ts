@@ -231,7 +231,7 @@ test.describe("the Owner", () => {
     await menu(page, name).click();
     await expect(page.getByRole("menuitem", { name: "Activate" })).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Assign Admin" }).click();
-    const assign = page.getByRole("alertdialog", { name: `Assign an Admin to ${name}` });
+    const assign = page.getByRole("alertdialog", { name: `Choose who runs ${name}` });
     await assign.getByRole("combobox").click();
     await page.getByRole("option", { name: "Local Admin" }).click();
     await assign.getByRole("button", { name: "Make Local Admin the Admin" }).click();
@@ -667,7 +667,7 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await openClient(page, id, name);
     await menu(page, name).click();
     await page.getByRole("menuitem", { name: "Assign Admin" }).click();
-    const assign = page.getByRole("alertdialog", { name: `Assign an Admin to ${name}` });
+    const assign = page.getByRole("alertdialog", { name: `Choose who runs ${name}` });
     await assign.getByRole("combobox").click();
     // Below 768px a select's list is a nested sheet (§14.2 a).
     const sheet = page.locator('[data-slot="select-sheet"]');

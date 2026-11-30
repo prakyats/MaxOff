@@ -159,3 +159,34 @@ export function matchesAdmin(client: Pick<Client, "adminId">, value: string): bo
   if (value === NO_ADMIN) return client.adminId === null;
   return client.adminId === value;
 }
+
+/**
+ * Who may run a client (v3.0.1, owner 2026-11-30, #89 7275905224): an active Admin, or the Owner
+ * himself (`owner`). Offered only to the Owner (`clients.manage`), in every picker that names who
+ * runs a client; the database checks it again (`app.client_check_admin`).
+ */
+export type ClientAssignee = { id: string; name: string; owner?: boolean };
+
+/** "Ravi Kumar", or "Prishit Shah (Owner)" for the Owner. */
+export function assigneeLabel(assignee: Pick<ClientAssignee, "name" | "owner">): string {
+  return assignee.owner ? `${assignee.name} (Owner)` : assignee.name;
+}
+
+/**
+ * The people a client can be given to, from the directory: the active Owner first, then the
+ * active Admins by name. `except` leaves one person out (a hand-over's departing Admin).
+ */
+export function clientAssignees(
+  members: readonly { id: string; fullName: string; role: string; status: string }[],
+  except?: string,
+): ClientAssignee[] {
+  const active = members.filter((member) => member.status === "active" && member.id !== except);
+  const owner = active
+    .filter((member) => member.role === "owner")
+    .map((member) => ({ id: member.id, name: member.fullName, owner: true }));
+  const admins = active
+    .filter((member) => member.role === "admin")
+    .map((member) => ({ id: member.id, name: member.fullName }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...owner, ...admins];
+}
