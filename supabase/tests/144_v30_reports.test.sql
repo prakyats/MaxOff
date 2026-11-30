@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(83);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -344,6 +344,41 @@ select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_client_pace(date, date, date, date)', 'execute'),
   'anon may not call report_client_pace');
 select ok(not has_function_privilege('service_role', 'public.report_client_pace(date, date, date, date)', 'execute'),
+  'service_role may not');
+select pg_temp.as_member('owner');
+
+-- 6e. The client board (owner 30 Nov 2026: the parts add up) ---------------------------------------
+select results_eq(
+  $$ select planned, done, overdue, held, on_track, done_on_time, overdue_outside, oldest_overdue_days,
+       due_so_far, due_next_3_days, projects_completed
+     from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') where client_id = pg_temp.fx('client') $$,
+  $$ select 3, 2, 1, 0, 0, 1, 0, (app.today_ist() - date '2025-03-15')::integer, 3, 0, 0 $$,
+  'Owner: planned 3 = done 2 + overdue 1; on time 1; the oldest overdue''s days');
+select results_eq(
+  $$ select planned, done, overdue, held, on_track, overdue_outside, oldest_overdue_days, projects_completed
+     from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') where client_id = pg_temp.fx('client2') $$,
+  $$ values (1, 0, 0, 1, 0, 0, null::integer, 1) $$,
+  'Owner: a held deliverable is on hold, never overdue; the parts still add up');
+select results_eq(
+  $$ select planned, overdue, overdue_outside, prev_planned, prev_done, prev_done_on_time, prev_open
+     from public.report_client_board('2025-04-01', '2025-04-30', '2025-03-01', '2025-03-31', pg_temp.fx('client')) $$,
+  $$ values (0, 0, 1, 3, 2, 1, 1) $$,
+  'Owner: one client; overdue from an earlier period stays outside the sum; March as the period before');
+select is((select count(*)::integer from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28', pg_temp.fx('client'))),
+  1, 'one client asked: one row');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Admin: report_client_board refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_client_board('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_client_board(date, date, date, date, uuid)', 'execute'),
+  'anon may not call report_client_board');
+select ok(not has_function_privilege('service_role', 'public.report_client_board(date, date, date, date, uuid)', 'execute'),
   'service_role may not');
 select pg_temp.as_member('owner');
 
