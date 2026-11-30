@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import type { BoardBar, FactLine } from "../domain/owner-reports";
+import type { BoardBar } from "../domain/owner-reports";
 
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
@@ -22,7 +22,11 @@ export const SUMMARY_KINDS = [
 
 export type SummaryKind = (typeof SUMMARY_KINDS)[number]["kind"];
 
-export const SUMMARY_LINE_COUNT = 7;
+/**
+ * The summary body's box: headline, bar, key and the extras line; the empty state and the
+ * skeleton keep its height, so nothing below moves (owner 30 Nov 2026, the trimmed design).
+ */
+export const SUMMARY_BODY_CLASS = "flex min-h-[7.5rem] flex-col gap-3";
 
 export function SummaryFrame({
   children,
@@ -211,38 +215,21 @@ export function SummaryKey({
   );
 }
 
-export function SummaryLines({ lines }: { lines: readonly FactLine[] }) {
-  return (
-    <dl
-      className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2"
-      data-slot="summary-lines"
-    >
-      {lines.map((line) => (
-        <div key={line.key} className="flex min-h-5 items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">{line.label}</dt>
-          <dd className="text-right font-medium tabular-nums">{line.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** The bar, its key and the lines while they load: the same heights, so nothing moves. */
+/** The body while it loads: the headline, the bar, the key and the extras line, at their heights. */
 export function SummaryBodySkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-3">
+    <div aria-hidden className={SUMMARY_BODY_CLASS}>
+      <div className="flex min-h-8 items-center">
+        <Skeleton className="h-6 w-40" />
+      </div>
       <Skeleton className="h-2.5 w-full rounded-full" />
       <div className="flex h-4 items-center gap-4">
         <Skeleton className="h-3 w-14" />
         <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-16" />
       </div>
-      <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-        {Array.from({ length: SUMMARY_LINE_COUNT }, (_, line) => (
-          <div key={line} className="flex min-h-5 items-center justify-between gap-3">
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-3.5 w-16" />
-          </div>
-        ))}
+      <div className="flex h-4 items-center">
+        <Skeleton className="h-3 w-56 max-w-full" />
       </div>
     </div>
   );

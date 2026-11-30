@@ -7,12 +7,14 @@ import { DateInput } from "@/core/ui/primitives/date-time-input";
 import { Label } from "@/core/ui/primitives/label";
 
 import { readClientDeliverables } from "../actions/client-deliverables";
+import { cn } from "@/core/lib/utils";
+
 import {
   type BoardFacts,
   boardBar,
-  boardLines,
   openCount,
   outsideWords,
+  summaryExtras,
 } from "../domain/owner-reports";
 import {
   clippedWords,
@@ -30,8 +32,8 @@ import {
   SummaryBar,
   SummaryBodySkeleton,
   SummaryFrame,
+  SUMMARY_BODY_CLASS,
   SummaryKey,
-  SummaryLines,
   SummaryPager,
   SummarySwitch,
   type SummaryKind,
@@ -171,23 +173,35 @@ export function ClientDeliverablesSummary({
 }
 
 function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
-  const lines = boardLines(facts);
   const outside = outsideWords(facts);
   if (facts.planned === 0) {
-    // Nothing planned: the sentence where the bar and its key go (their height, so nothing below
-    // moves when it arrives), then the same lines.
+    // Nothing planned: the sentence in the body's own height, so nothing below moves.
     return (
-      <div className="flex flex-col gap-3" data-slot="summary-empty">
-        <p className="text-muted-foreground flex min-h-[2.375rem] items-center text-sm">
-          No deliverables planned {phrase}.
-        </p>
-        <SummaryLines lines={lines} />
+      <div className={cn(SUMMARY_BODY_CLASS, "justify-center")} data-slot="summary-empty">
+        <p className="text-muted-foreground text-sm">No deliverables planned {phrase}.</p>
         {outside ? <OutsideLine words={outside} /> : null}
       </div>
     );
   }
+  const extras = summaryExtras(facts);
   return (
-    <div className="flex flex-col gap-3">
+    <div className={SUMMARY_BODY_CLASS}>
+      <p className="flex min-h-8 items-baseline gap-2" data-slot="summary-headline">
+        {facts.overdue > 0 ? (
+          <>
+            <span className="text-danger text-2xl leading-none font-semibold tabular-nums">
+              {facts.overdue} overdue
+            </span>
+            <span className="text-muted-foreground text-sm">
+              · {facts.done} of {facts.planned} done
+            </span>
+          </>
+        ) : (
+          <span className="text-2xl leading-none font-semibold tabular-nums">
+            {facts.done} of {facts.planned} done
+          </span>
+        )}
+      </p>
       <SummaryBar
         bar={boardBar(facts)}
         label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.onTrack} on track, ${facts.held} on hold; ${openCount(facts)} not done`}
@@ -198,7 +212,11 @@ function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
         held={facts.held}
         overdue={facts.overdue}
       />
-      <SummaryLines lines={lines} />
+      {extras.length > 0 ? (
+        <p className="text-muted-foreground text-xs" data-slot="summary-extras">
+          {extras.join(" · ")}
+        </p>
+      ) : null}
       {outside ? <OutsideLine words={outside} /> : null}
     </div>
   );

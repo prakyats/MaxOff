@@ -927,7 +927,7 @@ export const OWNER_GUIDE: Guide = {
               shot: "owner/report-client-work",
             }),
             steps('Tap "By Admin" at the top.', {
-              text: 'Each Admin has one card (highlighted), the one with the most overdue first: the pending count in large, the overdue count in red beside it, and a bar of done (green), pending (grey) and overdue (red). Under it, each of their clients is one line with its own bar, such as "6/9 · 2 overdue". A card or line with nothing pending reads "All done" in grey. Clients without an Admin are under "Unassigned".',
+              text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before ("▲3 vs Oct"). Under them, one bar per Admin on the same scale; tap one to jump to their card. Each Admin\'s card (highlighted) shows the % done ring and a status: Behind (anything overdue), At risk (due in the next 3 days) or On track. Its bar splits the planned deliverables into done (green), on track (grey), on hold (light grey) and overdue (red), and they always add up. The thin mark on the bar is today. Overdue from earlier periods is a separate red line. Each client is one line with its own bar, worst first; clients with everything done fold into one line.',
               shot: "owner/report-client-work-admin",
             }),
             note("This report counts deliverables only. It shows no amounts."),
@@ -1072,11 +1072,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              "On a client's Overview, under the active projects, \"Deliverables summary\" shows that client's deliverables planned in the period: one bar of done (green) and pending, with the overdue part in red, then Planned, Done, Pending (overdue ones included), On time (of those done), Overdue now, On hold now and Projects completed. It shows counts only, never amounts.",
+              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period. The headline is the overdue count in red, with how many are done beside it; with nothing overdue it reads "6 of 9 done". The bar splits the planned into done (green), overdue (red), on track (grey) and on hold (light grey), and they add up. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",
-              'Read "Deliverables summary" on Overview. It opens on this month.',
+              {
+                text: 'Read "Deliverables summary" (highlighted). It opens on this month.',
+                shot: "owner/client-summary",
+              },
               "Tap Week or Custom to change the period, or the arrows to step back a week or a month. The page stays where it is, and Back still leaves the client.",
             ),
             note(

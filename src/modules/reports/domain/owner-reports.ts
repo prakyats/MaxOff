@@ -427,21 +427,27 @@ export function outsideWords(facts: BoardFacts): string | null {
   return `+${facts.overdueOutside} overdue from outside this period`;
 }
 
-/** The client summary's lines: the four parts, then on time and projects. */
-export function boardLines(facts: BoardFacts): FactLine[] {
-  return [
-    { key: "planned", label: "Planned", value: deliverables(facts.planned) },
-    { key: "done", label: "Done", value: String(facts.done) },
-    { key: "overdue", label: "Overdue", value: String(facts.overdue) },
-    { key: "on-track", label: "On track", value: String(facts.onTrack) },
-    { key: "held", label: "On hold", value: String(facts.held) },
-    { key: "on-time", label: "On time", value: onTimeWords(facts.doneOnTime, facts.done) },
-    {
-      key: "projects",
-      label: "Projects completed",
-      value: facts.projectsCompleted === 1 ? "1 project" : `${facts.projectsCompleted} projects`,
-    },
-  ];
+/**
+ * The client summary's one muted line of extras (owner 30 Nov 2026, the trimmed design), each only
+ * when it isn't zero: "On time 6 of 6 · On hold 1 · 1 project completed · oldest overdue 5 days".
+ */
+export function summaryExtras(facts: BoardFacts): string[] {
+  const parts: string[] = [];
+  if (facts.done > 0) parts.push(`On time ${facts.doneOnTime} of ${facts.done}`);
+  if (facts.held > 0) parts.push(`On hold ${facts.held}`);
+  if (facts.projectsCompleted > 0) {
+    parts.push(
+      facts.projectsCompleted === 1
+        ? "1 project completed"
+        : `${facts.projectsCompleted} projects completed`,
+    );
+  }
+  if (facts.oldestOverdueDays !== null) {
+    parts.push(
+      `oldest overdue ${facts.oldestOverdueDays === 1 ? "1 day" : `${facts.oldestOverdueDays} days`}`,
+    );
+  }
+  return parts;
 }
 
 /** Behind: anything overdue (the period's or earlier). At risk: due in 3 days, not done. */

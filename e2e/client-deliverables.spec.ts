@@ -87,10 +87,17 @@ test.describe("the Owner's client deliverable summary", () => {
         "true",
       );
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
-      const lines = section.locator('[data-slot="summary-lines"]');
-      await expect(lines).toContainText("Planned3 deliverables");
-      await expect(lines).toContainText("Done1 of 3");
-      await expect(lines).toContainText(client.overdue ? "Pending2 · 1 overdue" : "Pending2");
+      // One done, one due today (on track) and, past the 1st, one overdue: the headline, and the
+      // bar's four parts adding up to the planned.
+      const headline = section.locator('[data-slot="summary-headline"]');
+      await expect(headline).toHaveText(client.overdue ? "1 overdue· 1 of 3 done" : "1 of 3 done");
+      const parts = await section
+        .locator('[data-slot="summary-bar"] [data-part]')
+        .evaluateAll((spans) =>
+          spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
+        );
+      expect(parts.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100);
+      await expect(section.locator('[data-slot="summary-key"]')).toContainText("1 done");
       await expect(
         section.locator('[data-slot="summary-bar"] [data-part="overdue"]'),
       ).toHaveAttribute("style", client.overdue ? /width: ?33\./ : /width: ?0%/);
@@ -106,13 +113,17 @@ test.describe("the Owner's client deliverable summary", () => {
         "true",
       );
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This week");
-      await expect(section.locator('[data-slot="summary-lines"]')).toBeVisible();
+      await expect(
+        section.locator('[data-slot="summary-headline"], [data-slot="summary-empty"]'),
+      ).toBeVisible();
       await section.getByRole("button", { name: "Custom", exact: true }).click();
       const range = section.locator('[data-slot="summary-custom-range"]');
       await range.getByLabel("From", { exact: true }).fill(addISTDays(todayIST(), -400));
       await range.getByRole("button", { name: "Show", exact: true }).click();
       await expect(range).toContainText("(up to a year)");
-      await expect(section.locator('[data-slot="summary-lines"]')).toBeVisible();
+      await expect(
+        section.locator('[data-slot="summary-headline"], [data-slot="summary-empty"]'),
+      ).toBeVisible();
       expect(page.url()).toBe(url);
       expect(await page.evaluate(() => history.length)).toBe(entries);
     } finally {

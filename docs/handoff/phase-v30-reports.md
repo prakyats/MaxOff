@@ -7,6 +7,12 @@ Only this branch writes this file. Moved here from the branch's PROGRESS.md on 3
 - **Not in this release:** the **"By Admin" view** in Reports → Client work (owner 29 Nov, #89 7252669735). It follows as **v3.0.1** right after.
 - **Then:** full CI (4 shards) → probe `/clients/<id>` (Owner, Admin) and `/reports*`, paired with main → READY on #89 with the walk script (steps 6, 8, 13 and the summary).
 
+## Owner's OK on the samples (30 Nov 2026)
+- **By Admin v2: approved as shown** (58abe62b). **Client summary: the trimmed design** (headline, bar, key, one extras line).
+- The display rules (advisor, 30 Nov): the four parts add up to the planned; overdue outside the period apart; one on time ("x of y done (z%)").
+- Data: `report_client_board` (`20261130130850`), pgTAP 144 is 83 tests. `report_client_deliverables`, `report_client_work_by_admin`, `report_client_pace` are unused (IDEAS).
+- Pictures: `owner/report-client-work-admin`, `owner/client-summary` (GUIDE_ANYTIME). The loading-screens "client work" fixture now plans its deliverables for today.
+
 ## By Admin view: built (30 Nov 2026, owner's first priority)
 - Owner's walk steps 6, 8 and 13: **PASS** (owner checked them himself, 30 Nov; advisor).
 - Migration `20261130121253_v30_client_work_by_admin` (`report_client_work_by_admin`, security invoker, `reports.all`); pgTAP 144 is 66 tests.

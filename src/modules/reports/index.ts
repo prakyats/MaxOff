@@ -77,7 +77,7 @@ export {
   type BoardClient,
   type BoardFacts,
   type BoardGroup,
-  boardLines,
+  summaryExtras,
   isSettled,
   onTimeWords,
   openCount,

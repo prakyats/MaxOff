@@ -734,7 +734,13 @@ export const GUIDE_SHOTS: Readonly<
   "owner/report-client-work-admin": {
     src: "/guide/owner/report-client-work-admin.webp",
     width: 1222,
-    height: 522,
-    alt: "Client work By Admin with an Admin's card highlighted: pending large with overdue in red, the bar of done and pending, and each client on one line with its own bar.",
+    height: 800,
+    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+  },
+  "owner/client-summary": {
+    src: "/guide/owner/client-summary.webp",
+    width: 1222,
+    height: 292,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
   },
 };

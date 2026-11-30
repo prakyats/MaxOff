@@ -1269,6 +1269,15 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
     crop: main,
     badge: 2,
-    alt: "Client work By Admin with an Admin's card highlighted: pending large with overdue in red, the bar of done and pending, and each client on one line with its own bar.",
+    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+  },
+  {
+    id: "owner/client-summary",
+    path: (demo) => `/clients/${demo.clientId}`,
+    highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
+    // The section alone: the Overview above it is taller than the picture.
+    crop: (page) => page.locator('[data-slot="client-deliverables"]'),
+    badge: 2,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
   },
 ];

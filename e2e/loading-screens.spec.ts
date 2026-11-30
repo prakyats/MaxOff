@@ -22,6 +22,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   type SessionRole,
   storageStateFor,
   taskTypeId,
@@ -380,8 +381,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work?period=month&view=admin",
     marker: 'data-slot="loading-by-admin"',
-    hold: "/rest/v1/rpc/report_client_work_by_admin",
+    hold: "/rest/v1/rpc/report_client_board",
+    fixture: "client work",
     trace: {
+      "team strip": {
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        settled: '[data-slot="team-strip"]',
+      },
       "view switch": {
         held: '[data-slot="client-work-view"]',
         settled: '[data-slot="client-work-view"]',
@@ -893,6 +899,10 @@ async function makeFixture(
           items: [`Reel ${label}1${tag}`, `Reel ${label}2${tag}`],
         }),
       );
+    }
+    // Planned for today, so the Owner's reports count them (v3.0 By Admin, the client summary).
+    for (const project of projects) {
+      await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: todayIST() });
     }
     return {
       remove: () => removeClientFixture(name),

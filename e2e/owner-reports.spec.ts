@@ -141,18 +141,32 @@ test.describe("the Owner's reports", () => {
     await expect(
       page.locator('[data-slot="report-period"]:visible [aria-current="page"]'),
     ).toHaveText("Week");
-    // Counts only (invariant 2), and the most overdue Admin first.
+    // Counts only (invariant 2); Behind, then At risk, then On track.
     await expect(view).not.toContainText("₹");
-    const overdue = await view
+    const rank = { behind: 0, "at-risk": 1, "on-track": 2 } as Record<string, number>;
+    const order = await view
       .locator('[data-slot="admin-work-card"]')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-status") ?? "on-track"));
+    expect(order.map((status) => rank[status])).toEqual(
+      [...order.map((status) => rank[status])].sort((a, b) => (a ?? 0) - (b ?? 0)),
+    );
+    // Every full card adds up: Done + Overdue + On track + On hold = the planned (owner 30 Nov).
+    const sums = await view
+      .locator('[data-slot="admin-work-card"]:not([data-calm])')
       .evaluateAll((cards) =>
-        cards.map((card) =>
-          Number(
-            card.querySelector('[data-slot="admin-work-overdue"]')?.textContent?.split(" ")[0] ?? 0,
-          ),
-        ),
+        cards.map((card) => {
+          const tiles = [...card.querySelectorAll('[data-slot="admin-work-tiles"] > div')].map(
+            (tile) => Number(tile.textContent?.match(/^\d+/)?.[0] ?? 0),
+          );
+          const planned = Number(
+            card
+              .querySelector('[data-slot="admin-work-pending"]')
+              ?.textContent?.match(/of (\d+)/)?.[1] ?? -1,
+          );
+          return [tiles.reduce((sum, value) => sum + value, 0), planned];
+        }),
       );
-    expect(overdue).toEqual([...overdue].sort((a, b) => b - a));
+    for (const [sum, planned] of sums) expect(sum).toBe(planned);
   });
 
   test("a custom range keeps its own report's address", async ({ page }) => {

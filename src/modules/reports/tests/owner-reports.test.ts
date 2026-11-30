@@ -4,7 +4,6 @@ import {
   type BoardClient,
   boardBar,
   boardByAdmin,
-  boardLines,
   clientLines,
   clientTotals,
   daysWords,
@@ -27,6 +26,7 @@ import {
   type StageFact,
   stageWords,
   sumBoard,
+  summaryExtras,
   trendArrow,
 } from "../domain/owner-reports";
 import {
@@ -347,15 +347,13 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     expect(overdueAll(facts)).toBe(5);
     expect(outsideWords(facts)).toBe("+3 overdue from outside this period");
     expect(outsideWords(board())).toBeNull();
-    expect(boardLines(board()).map((line) => [line.label, line.value])).toEqual([
-      ["Planned", "9 deliverables"],
-      ["Done", "5"],
-      ["Overdue", "2"],
-      ["On track", "1"],
-      ["On hold", "1"],
-      ["On time", "3 of 5 done (60%)"],
-      ["Projects completed", "0 projects"],
+    expect(summaryExtras(board({ projectsCompleted: 1, oldestOverdueDays: 5 }))).toEqual([
+      "On time 3 of 5",
+      "On hold 1",
+      "1 project completed",
+      "oldest overdue 5 days",
     ]);
+    expect(summaryExtras(board({ done: 0, doneOnTime: 0, held: 0 }))).toEqual([]);
   });
 
   it("one on time everywhere: of those done", () => {

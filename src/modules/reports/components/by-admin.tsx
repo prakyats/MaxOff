@@ -231,7 +231,7 @@ export function CompareBars({ groups }: { groups: readonly BoardGroup[] }) {
             key={group.adminId ?? "unassigned"}
             target={adminCardId(group)}
             label={`${group.name}: ${group.totals.done} of ${group.totals.planned} done, ${overdueAll(group.totals)} overdue`}
-            className="focus-visible:ring-ring grid min-h-11 grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-md px-1 text-left text-sm outline-none focus-visible:ring-2 md:grid-cols-[10rem_minmax(0,1fr)_4rem]"
+            className="focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 rounded-md px-1 text-left text-sm outline-none focus-visible:ring-2 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span
@@ -424,7 +424,7 @@ function BoardClientLine({ client, share }: { client: BoardClient; share: number
       <DrillLink
         href={`/clients/${client.clientId}`}
         className={cn(
-          "focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] items-center gap-3 rounded-sm px-1 text-sm outline-none focus-visible:ring-2 sm:grid-cols-[minmax(0,1fr)_6rem_7.5rem]",
+          "focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 rounded-sm px-1 text-sm outline-none focus-visible:ring-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]",
           calm && "text-muted-foreground",
         )}
       >

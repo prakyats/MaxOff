@@ -379,37 +379,70 @@ export function ClientDeliverablesSkeleton({
   );
 }
 
-/** The By Admin view while it loads: two full cards of the card's own shape and a calm line. */
+/**
+ * The By Admin view while it loads (owner 30 Nov 2026), traced: the team strip's four tiles, the
+ * compare block with three rows, then two Admin cards of the card's own shape (ring and name,
+ * the bar, the pace line, the four tiles, the extras line and three client lines).
+ */
 export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string }) {
   return (
     <div role="status" aria-busy="true" data-slot={slot} className="flex min-w-0 flex-col gap-3">
       <span className="sr-only">Loading the report</span>
-      {[0, 1].map((card) => (
-        <div key={card} className={CARD_CLASS}>
-          <div className="flex items-start justify-between gap-3">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-6 w-24" />
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {[0, 1, 2, 3].map((tile) => (
+          <div
+            key={tile}
+            className="border-border bg-card flex flex-col gap-1 rounded-lg border px-3 py-2"
+          >
+            <Skeleton className="h-3 w-14 max-w-full" />
+            <Skeleton className="h-7 w-12 max-w-full" />
+            <Skeleton className="h-3 w-20 max-w-full" />
           </div>
-          <Skeleton className="h-2.5 w-full rounded-full" />
-          <Skeleton className="h-3 w-40" />
+        ))}
+      </div>
+      <div className="border-border bg-card flex flex-col gap-1 rounded-lg border p-3">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="grid min-h-11 grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 px-1 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
+          >
+            <Skeleton className="h-3.5 w-20 max-w-full" />
+            <Skeleton className="h-3 w-full max-w-full rounded-full" />
+            <Skeleton className="ml-auto h-3 w-8" />
+          </div>
+        ))}
+      </div>
+      {[0, 1].map((card) => (
+        <div key={card} className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-14 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-4 w-32 max-w-full" />
+              <Skeleton className="h-6 w-28 max-w-full" />
+            </div>
+          </div>
+          <Skeleton className="h-2.5 w-full max-w-full rounded-full" />
+          <Skeleton className="h-3 w-40 max-w-full" />
+          <div className="grid grid-cols-4 gap-2">
+            {[0, 1, 2, 3].map((tile) => (
+              <Skeleton key={tile} className="h-12 rounded-md" />
+            ))}
+          </div>
+          <Skeleton className="h-3 w-56 max-w-full" />
           <div className="flex flex-col">
             {[0, 1, 2].map((line) => (
               <div
                 key={line}
-                className="grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem]"
+                className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
               >
-                <Skeleton className="h-3.5 w-24" />
-                <Skeleton className="h-1.5 w-full rounded-full" />
-                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-3.5 w-24 max-w-full" />
+                <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
+                <Skeleton className="ml-auto h-3 w-16" />
               </div>
             ))}
           </div>
         </div>
       ))}
-      <div className="border-border flex min-h-11 items-center justify-between rounded-lg border px-4 py-2.5">
-        <Skeleton className="h-3.5 w-24" />
-        <Skeleton className="h-3.5 w-28" />
-      </div>
     </div>
   );
 }
