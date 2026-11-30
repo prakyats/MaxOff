@@ -52,14 +52,24 @@ Owner assigns himself (allowed; history row; no notification to himself); Owner 
 ### After STOP POINT A
 Unit tests for `assigneeLabel` / the option list; e2e (1280/375/430): Owner sees himself, Admin never does, Owner assigns himself, activates, no self-notification, 44 px targets; guide (Owner's client topics); PROGRESS row; `pnpm check`.
 
-## Open questions (not blocking)
-- EOD report and weekly digest group client work by the current assignee: an Owner-run client appears under the Owner's own name, beside the Admins. Kept as is (accurate, no rule given); say if it should read "No Admin (yours)" instead.
-- After v3.0 merges, `report_client_board` (By Admin) may need an "Owner" card for Owner-run clients via a new expand-only migration.
+## Open questions (settled)
+- EOD report and weekly digest grouping: settled by the advisor (one "Yours" group), below.
+- After v3.0 merges, `report_client_board` (By Admin) must show the Owner's own clients as one "Yours" card (no Admin or run by him), via a new expand-only migration if it groups in SQL.
+
+## After the sample (advisor 2026-11-30)
+- **One truth, "Yours":** a client the Owner runs and a client with no Admin are one group, `admin_id` null, named "Yours", wherever client work is grouped by who runs it:
+  - end-of-day report: new expand-only migration `20261130140244_owner_client_assignee_yours.sql` re-creates `app.eod_report_payload` (newest body, migration on_hold) with `nullif(<who ran it then>, v_owner)`; pgTAP 90 tests 53–55 (they fail on the old body);
+  - weekly digest: `app.digest_weekly_payload` is NOT re-created (phase-v35's `20261125190855_v35_month_reminder.sql` re-creates it too, so two branches would fight over it). Its renderer folds the Owner's row into "Yours" (`mergeOwnClientWork`, the dispatcher passes the recipient, the Owner; the diagnostics preview passes the signed-in Owner). If v3.5 wants this in SQL, it does it in its own later migration;
+  - Client deliverables (`ItemList` gets `ownerId`, `groupByAdmin(rows, names, ownerId)`), and the client list's "Admin" filter ("Yours" = no Admin or run by him; he is not a separate choice).
+- Wording: pickers "‹Name› (Owner)" (the owner's rule); where a screen names who runs one client for the Owner (the list's column, Key people) "‹Name› (yours)"; groups "Yours"; the ⋯ menu "Choose who runs it" / "Change who runs it".
+- **"By Admin" (v3.0, `phase-v30-reports`) must follow the same rule when it lands:** the Owner's own clients (no Admin, or run by him) are one "Yours" card, never a card under his name (a new expand-only migration if `report_client_board` groups in SQL).
+- Guide: `owner-clients-list`, `owner-new-client`, `owner-assign-admin` (now "Choose who runs a client"), `owner-client-states`, `owner-client-deliverables`. Pictures retaken with `GUIDE_ANYTIME=1 GUIDE_ONLY=owner/clients,owner/client-states,owner/client-runner` (db reset before and after); `owner/client-runner` is new.
+- e2e: `e2e/owner-assignee.spec.ts` (desktop, 375, 430; added to the mobile-lg project's list): the Owner offered first as "‹Name› (Owner)", chooses himself, the client activates, no notification to him, "‹Name› (yours)" and the "Yours" filter, 44 px rows and buttons on a phone; an Admin never sees him as a choice nor his client. The installed back order of the changed dialog stays in `clients.spec.ts` ("Choose who runs it: back closes the select sheet, then the dialog").
 
 ## Notes for whoever continues
-- Menu items keep "Assign Admin" / "Change Admin" (the ⋯ wording); the dialog reads "Choose who runs ‹client›" / "Change who runs ‹client›", label "Runs this client". `e2e/clients.spec.ts` dialog names updated to match.
+- The ⋯ menu reads "Choose who runs it" / "Change who runs it"; the dialog reads "Choose who runs ‹client›" / "Change who runs ‹client›", label "Runs this client". `e2e/clients.spec.ts` dialog names updated to match.
 - The task form's approver pre-select ignores an Owner-run client's label (the Owner is not in its Admin list), so the Owner approves: correct, nothing to change.
-- `loadPeople()` now returns `assignees` (Owner first) and `runnerNames` (the Owner's name + " (Owner)"); `admins` is gone.
+- `loadPeople()` now returns `assignees` (Owner first) and `runnerNames` (the Owner's name + " (yours)"); `admins` is gone.
 - Month-end pgTAP reds (71, 127) are not this branch's: logged in `docs/IDEAS.md` "Flaky on main".
 - Guide pictures: `pnpm guide:screenshots` only between 11:15 and 17:30 IST (once per release, before READY).
 - Sample pictures (git-ignored): `screenshots/2026-11-30-owner-assignee/` (new-client, new-client-picker, change-admin, change-admin-picker, change-admin-owner-chosen; 375 and 1280).
@@ -71,4 +81,6 @@ Unit tests for `assigneeLabel` / the option list; e2e (1280/375/430): Owner sees
 - [x] pgTAP 90 (52 tests, green; with main's alert body 7 of them fail, as they should)
 - [x] TS / UI: pickers, list filter and column, client page key people, hand-over; team background unit test updated
 - [x] STOP POINT A screenshots
-- [ ] after the go-ahead: unit tests (`clientAssignees`, `assigneeLabel`), e2e 1280/375/430, guide, `pnpm check`
+- [x] after the go-ahead: "Yours" (migration owner_client_assignee_yours, pgTAP 90 to 55 tests), menu wording, unit tests (`clientAssignees`, `assigneeLabel`, `matchesAdmin`, `groupByAdmin`, `mergeOwnClientWork`), e2e 1280/375/430 green (owner-assignee, clients, handover, eod-report, deliverables-list, guide), guide and its pictures
+- [x] `pnpm check` after `pnpm db:reset`: green but pgTAP 71 and 127 (month-end, known on main)
+- Next: the advisor pushes and runs full CI; the Owner's phone walk (New client picker, Change who runs it, Activate, the "Yours" filter, the guide topic); speed probe of /clients, /clients/[id], /clients/items, /reports/end-of-day as Owner and Admin.

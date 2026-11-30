@@ -440,7 +440,7 @@ test.describe("an Admin", () => {
     await expect(page.getByRole("menuitem", { name: "Edit details" })).toBeVisible();
     // Nor the Owner's Delete of a draft (V5a 6c).
     await expect(
-      page.getByRole("menuitem", { name: /Admin|Pause|Close|Activate|Delete/ }),
+      page.getByRole("menuitem", { name: /Admin|runs it|Pause|Close|Activate|Delete/ }),
     ).toHaveCount(0);
     // Edit details from the ⋯ starts the edit pattern.
     await page.getByRole("menuitem", { name: "Edit details" }).click();
