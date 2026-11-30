@@ -367,3 +367,22 @@ export function loadWords({ open, overdue }: LoadRow): string {
   const openWords = open === 1 ? "1 open" : `${open} open`;
   return overdue > 0 ? `${openWords} · ${overdue} overdue` : openWords;
 }
+
+/** How much of the period has passed by the end of today, 0..100 (the bars' "today" tick). */
+export function periodShare(period: Pick<Period, "from" | "to">, today: ISODate): number {
+  if (today < period.from) return 0;
+  if (today >= period.to) return 100;
+  return (days({ from: period.from, to: today }) / days(period)) * 100;
+}
+
+/** The period before, in a few words: "vs Oct", "vs last week", "vs the days before". */
+export function previousWords(period: Period, today: ISODate): string {
+  const before = previousPeriod(period);
+  if (period.kind === "month") return `vs ${formatIST(istDayStart(before.from), "MMM")}`;
+  if (period.kind === "week") {
+    return period.from === weekOf(today).from
+      ? "vs last week"
+      : `vs week of ${formatIST(istDayStart(before.from), "d MMM")}`;
+  }
+  return "vs the days before";
+}

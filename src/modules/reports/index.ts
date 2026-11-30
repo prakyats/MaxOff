@@ -22,6 +22,8 @@ export {
   parsePeriod,
   periodHref,
   periodPhrase,
+  periodShare,
+  previousWords,
   periodLabel,
   previousPeriod,
   rework,
@@ -64,12 +66,19 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
 export {
   getClientDeliverables,
   listClientWork,
+  listClientPace,
   listClientWorkByAdmin,
   listDelays,
   listPeopleFacts,
   listStageDurations,
 } from "./data/owner-reports";
 export {
+  pacedByAdmin,
+  type Pace,
+  type PacedClient,
+  type PacedGroup,
+  sumPaced,
+  withPace,
   adminSecondary,
   byAdmin,
   clientLineWords,
@@ -125,3 +134,4 @@ export {
   type ClientWorkView,
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
+export { CompareBars, PacedAdminCard, TeamStrip } from "./components/by-admin";

@@ -518,3 +518,140 @@ export function adminSecondary(facts: ClientDeliverables): string[] {
   }
   return parts;
 }
+
+/** The pace and trend figures per client (`report_client_pace`; By Admin v2, owner 30 Nov). */
+export type Pace = {
+  dueSoFar: number;
+  dueNext3Days: number;
+  /** Days past its planned date of the oldest open overdue deliverable; null: none overdue. */
+  oldestOverdueDays: number | null;
+  prevPlanned: number;
+  prevDone: number;
+  prevDoneOnTime: number;
+  prevPending: number;
+};
+
+export type PacedFacts = ClientDeliverables & Pace;
+export type PacedClient = ClientAdminFacts & Pace;
+
+const NO_PACE: Pace = {
+  dueSoFar: 0,
+  dueNext3Days: 0,
+  oldestOverdueDays: null,
+  prevPlanned: 0,
+  prevDone: 0,
+  prevDoneOnTime: 0,
+  prevPending: 0,
+};
+
+/** Each client's row with its pace (a client with none: zeros). */
+export function withPace(
+  rows: readonly ClientAdminFacts[],
+  paces: ReadonlyMap<string, Pace>,
+): PacedClient[] {
+  return rows.map((row) => ({ ...row, ...(paces.get(row.clientId) ?? NO_PACE) }));
+}
+
+/** Behind: something overdue. At risk: nothing overdue, but due in the next 3 days and not done. */
+export type PaceStatus = "behind" | "at-risk" | "on-track";
+
+export function paceStatus(facts: Pick<PacedFacts, "overdueNow" | "dueNext3Days">): PaceStatus {
+  if (facts.overdueNow > 0) return "behind";
+  if (facts.dueNext3Days > 0) return "at-risk";
+  return "on-track";
+}
+
+export const PACE_STATUS_LABELS: Record<PaceStatus, string> = {
+  behind: "Behind",
+  "at-risk": "At risk",
+  "on-track": "On track",
+};
+
+const STATUS_RANK: Record<PaceStatus, number> = { behind: 0, "at-risk": 1, "on-track": 2 };
+
+/** The sum of rows' figures (the oldest overdue is the oldest of all). */
+export function sumPaced(rows: readonly PacedFacts[]): PacedFacts {
+  const total: PacedFacts = { ...ZERO, ...NO_PACE };
+  for (const row of rows) {
+    total.planned += row.planned;
+    total.done += row.done;
+    total.doneOnTime += row.doneOnTime;
+    total.pending += row.pending;
+    total.pendingOverdue += row.pendingOverdue;
+    total.overdueNow += row.overdueNow;
+    total.onHold += row.onHold;
+    total.projectsCompleted += row.projectsCompleted;
+    total.dueSoFar += row.dueSoFar;
+    total.dueNext3Days += row.dueNext3Days;
+    total.prevPlanned += row.prevPlanned;
+    total.prevDone += row.prevDone;
+    total.prevDoneOnTime += row.prevDoneOnTime;
+    total.prevPending += row.prevPending;
+    if (row.oldestOverdueDays !== null) {
+      total.oldestOverdueDays = Math.max(total.oldestOverdueDays ?? 0, row.oldestOverdueDays);
+    }
+  }
+  return total;
+}
+
+export type PacedGroup = {
+  adminId: string | null;
+  name: string;
+  status: PaceStatus;
+  totals: PacedFacts;
+  clients: PacedClient[];
+};
+
+function paceOrder(
+  a: { name: string; facts: PacedFacts },
+  b: { name: string; facts: PacedFacts },
+): number {
+  return (
+    STATUS_RANK[paceStatus(a.facts)] - STATUS_RANK[paceStatus(b.facts)] ||
+    b.facts.overdueNow - a.facts.overdueNow ||
+    b.facts.pending - a.facts.pending ||
+    a.name.localeCompare(b.name, "en-IN")
+  );
+}
+
+/**
+ * By Admin v2 (owner 30 Nov 2026): the clients grouped by their Admin now ("Unassigned" for
+ * none), each group with its totals and status; groups and their clients Behind → At risk → On
+ * track, then by overdue, then pending, then name.
+ */
+export function pacedByAdmin(
+  rows: readonly PacedClient[],
+  nameOf: (adminId: string) => string,
+): PacedGroup[] {
+  const members = new Map<string, PacedClient[]>();
+  for (const row of rows) {
+    const key = row.adminId ?? "";
+    members.set(key, [...(members.get(key) ?? []), row]);
+  }
+  const groups: PacedGroup[] = [...members.entries()].map(([key, clients]) => {
+    const totals = sumPaced(clients);
+    return {
+      adminId: key === "" ? null : key,
+      name: key === "" ? "Unassigned" : nameOf(key),
+      status: paceStatus(totals),
+      totals,
+      clients: [...clients].sort((a, b) =>
+        paceOrder({ name: a.clientName, facts: a }, { name: b.clientName, facts: b }),
+      ),
+    };
+  });
+  return groups.sort((a, b) =>
+    paceOrder({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
+  );
+}
+
+/** A whole percentage, or null when there is nothing to divide by. */
+export function percentOf(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 100) : null;
+}
+
+/** "▲3", "▼2" or "=" against the period before (neutral words: the arrow carries it). */
+export function trendArrow(now: number, before: number): string {
+  if (now === before) return "=";
+  return now > before ? `▲${now - before}` : `▼${before - now}`;
+}

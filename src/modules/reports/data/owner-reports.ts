@@ -10,6 +10,7 @@ import type {
   ClientDeliverables,
   ClientWorkFacts,
   DelayFact,
+  Pace,
   PersonFacts,
   StageFact,
 } from "../domain/owner-reports";
@@ -151,5 +152,38 @@ export const listClientWorkByAdmin = cache(
       onHold: num(row.on_hold) ?? 0,
       projectsCompleted: num(row.projects_completed) ?? 0,
     }));
+  },
+);
+
+/** Each client's pace and the period before (`report_client_pace`), keyed by client. */
+export const listClientPace = cache(
+  async (
+    from: ISODate,
+    to: ISODate,
+    prevFrom: ISODate,
+    prevTo: ISODate,
+  ): Promise<Map<string, Pace>> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_pace", {
+      p_from: from,
+      p_to: to,
+      p_prev_from: prevFrom,
+      p_prev_to: prevTo,
+    });
+    if (error) throw error;
+    return new Map(
+      data.map((row) => [
+        row.client_id,
+        {
+          dueSoFar: num(row.due_so_far) ?? 0,
+          dueNext3Days: num(row.due_next_3_days) ?? 0,
+          oldestOverdueDays: num(row.oldest_overdue_days),
+          prevPlanned: num(row.prev_planned) ?? 0,
+          prevDone: num(row.prev_done) ?? 0,
+          prevDoneOnTime: num(row.prev_done_on_time) ?? 0,
+          prevPending: num(row.prev_pending) ?? 0,
+        },
+      ]),
+    );
   },
 );
