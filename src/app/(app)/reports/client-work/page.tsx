@@ -168,14 +168,20 @@ async function ByAdminSection({
         <>
           <TeamStrip totals={sumBoard(clients)} versus={versus} />
           <CompareBars groups={groups} />
-          {groups.map((group) => (
-            <PacedAdminCard
-              key={group.adminId ?? "unassigned"}
-              group={group}
-              share={share}
-              versus={versus}
-            />
-          ))}
+          {/* Two Admin cards per row on a laptop, one column on a phone (owner 30 Nov 2026). */}
+          <div
+            className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2"
+            data-slot="admin-cards"
+          >
+            {groups.map((group) => (
+              <PacedAdminCard
+                key={group.adminId ?? "unassigned"}
+                group={group}
+                share={share}
+                versus={versus}
+              />
+            ))}
+          </div>
         </>
       )}
     </div>

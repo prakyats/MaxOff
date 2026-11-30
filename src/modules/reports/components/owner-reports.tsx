@@ -412,37 +412,42 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
           </div>
         ))}
       </div>
-      {[0, 1].map((card) => (
-        <div key={card} className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-14 rounded-full" />
-            <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-32 max-w-full" />
-              <Skeleton className="h-6 w-28 max-w-full" />
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+        {[0, 1].map((card) => (
+          <div
+            key={card}
+            className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+          >
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-14 rounded-full" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-4 w-32 max-w-full" />
+                <Skeleton className="h-6 w-28 max-w-full" />
+              </div>
+            </div>
+            <Skeleton className="h-2.5 w-full max-w-full rounded-full" />
+            <Skeleton className="h-3 w-40 max-w-full" />
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 1, 2, 3].map((tile) => (
+                <Skeleton key={tile} className="h-12 rounded-md" />
+              ))}
+            </div>
+            <Skeleton className="h-3 w-56 max-w-full" />
+            <div className="flex flex-col">
+              {[0, 1, 2].map((line) => (
+                <div
+                  key={line}
+                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
+                >
+                  <Skeleton className="h-3.5 w-24 max-w-full" />
+                  <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
+                  <Skeleton className="ml-auto h-3 w-16" />
+                </div>
+              ))}
             </div>
           </div>
-          <Skeleton className="h-2.5 w-full max-w-full rounded-full" />
-          <Skeleton className="h-3 w-40 max-w-full" />
-          <div className="grid grid-cols-4 gap-2">
-            {[0, 1, 2, 3].map((tile) => (
-              <Skeleton key={tile} className="h-12 rounded-md" />
-            ))}
-          </div>
-          <Skeleton className="h-3 w-56 max-w-full" />
-          <div className="flex flex-col">
-            {[0, 1, 2].map((line) => (
-              <div
-                key={line}
-                className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
-              >
-                <Skeleton className="h-3.5 w-24 max-w-full" />
-                <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
-                <Skeleton className="ml-auto h-3 w-16" />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
