@@ -2,12 +2,14 @@
  * modules/reports: the public API (ARCHITECTURE §3.1). The Admin's work report (6.3, PRODUCT §4.13;
  * Kickoff 6 decision 11): the task KPIs over a period, split by engagement, computed live from the
  * tasks the Admin sees (RLS). Never money, attendance or leave (PERMISSIONS `reports.scoped`). The
- * Owner's end-of-day report (6.5) is below; the Owner's reports (9.3) join here later.
+ * Owner's end-of-day report (6.5) is below, then the Owner's reports (v3.0, 9.3).
  */
 export {
   acknowledgementLag,
+  clippedWords,
   countWords,
   CUSTOM_MAX_DAYS,
+  OWNER_CUSTOM_MAX_DAYS,
   ENGAGEMENT_LABELS,
   ENGAGEMENTS,
   hoursWords,
@@ -19,6 +21,9 @@ export {
   overdueNow,
   parsePeriod,
   periodHref,
+  periodPhrase,
+  periodShare,
+  previousWords,
   periodLabel,
   previousPeriod,
   rework,
@@ -53,3 +58,77 @@ export {
   type EodReport,
 } from "./domain/eod";
 export { EodReportSkeleton, EodReportView } from "./components/eod-report";
+/**
+ * The Owner's reports (v3.0, 9.3; PRODUCT §4.13): People (with the delays), Stage durations and
+ * Client work, counted by the database's `report_*` functions (`reports.all` only). Never money:
+ * the client-work card's `revenue` slot is filled only by the page through `modules/revenue`.
+ */
+export {
+  getClientBoard,
+  listClientWork,
+  listClientBoard,
+  listDelays,
+  listPeopleFacts,
+  listStageDurations,
+} from "./data/owner-reports";
+export {
+  boardBar,
+  boardByAdmin,
+  type BoardClient,
+  type BoardFacts,
+  type BoardGroup,
+  summaryExtras,
+  isSettled,
+  onTimeWords,
+  openCount,
+  outsideWords,
+  overdueAll,
+  paceStatus,
+  percentOf,
+  sumBoard,
+  trendArrow,
+  clientLines,
+  clientTotals,
+  daysWords,
+  delayPatterns,
+  delayWords,
+  medianWords,
+  peopleRows,
+  personLines,
+  stageReport,
+  stageWords,
+  type ClientWorkFacts,
+  type DelayFact,
+  type DelayGroup,
+  type FactLine,
+  type Person,
+  type PersonFacts,
+  type PersonRow,
+  type StageFact,
+  type StageProject,
+} from "./domain/owner-reports";
+export {
+  AttendanceFacts,
+  AdminWorkSkeleton,
+  CARD_GRID_CLASS,
+  ClientDeliverablesSkeleton,
+  ClientWorkCard,
+  ClientWorkCardSkeleton,
+  DelayReport,
+  DelayReportSkeleton,
+  PersonCard,
+  PersonCardSkeleton,
+  ReportHeading,
+  ReportHeadingSkeleton,
+  StageCardSkeleton,
+  StageOverall,
+  StageProjectCard,
+} from "./components/owner-reports";
+export { PeriodControls } from "./components/period-controls";
+export {
+  clientWorkQuery,
+  clientWorkView,
+  type ClientWorkView,
+  ClientWorkViewSwitch,
+} from "./components/client-work-view";
+export { CompareBars, PacedAdminCard, TeamStrip } from "./components/by-admin";

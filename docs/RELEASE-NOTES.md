@@ -4,6 +4,29 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.0: Reports
+
+**Not released yet.** Ships under its own tag once ready (lean workflow, owner 30 Nov 2026; the combined release is dropped).
+
+### What the Owner will notice
+- **Three new reports under More → Reports: People, Stage durations and Client work.** Each one opens on this month and has Week · Month · Custom (up to a year). Back returns to Reports.
+- **People:** a card per person, in name order, with freelancers in their own block. Each card shows tasks completed, on time, revision loops, the time to the first hand-in, how quickly tasks are noted, and what is open and overdue now. In the Month view it also shows days worked, additional and comp leave, late days, early leaves and half days. Nothing is ranked or coloured. Below the cards, "Late and overdue tasks" counts the late tasks by person, by type and by client, each with its late reason.
+- **Stage durations:** how long each deliverable stage took, from the stage before it. Same-named stages count together whatever their capitals ("Edit" and "edit"): first across every project, then per project, slowest first.
+- **Client work:** each client's deliverables for the period: planned and done, on time, done in the period, overdue now, on hold now and projects completed, with the totals first. No amounts yet; revenue joins this report later.
+- **Client work → By Admin.** A switch at the top, By client | By Admin. By Admin opens with four tiles for the team (Not done, Overdue in red, Done %, On time), each against the period before, then one bar per Admin on one scale, then a card per Admin: a % done ring, a status (Behind, At risk or On track), the period's planned split into done, overdue, on track and on hold (they add up), a mark for today, the pace ("Due so far 22 · done 13"), the oldest overdue, and each client on one line with its own bar. Overdue from earlier periods is shown apart. No amounts.
+- **A deliverables summary on each client's page** (Overview, under the active projects; only you see it): the overdue count in red with how many are done beside it, the same four-part bar, and one small line (on time, on hold, projects completed, oldest overdue). Week, Month and Custom change it in place. No amounts.
+- **On time reads the same everywhere:** "3 of 4 done (75%)", counted against what is done.
+- **The guide** has a topic for each report.
+
+### What Admins will notice
+- In their report, "Where deliverables wait longest" now counts stage names that differ only in capitals as one line. Nothing else changes; the new reports are the Owner's.
+
+### What the Crew will notice
+- Nothing.
+
+### After the release
+- Nothing runs on its own. The reports are counted live when opened.
+
 ## v2.1: money in
 
 **Not released yet.** Release candidate: `phase-v21-money` (the head named in #89's READY FOR OWNER post).
