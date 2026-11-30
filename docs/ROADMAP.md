@@ -373,6 +373,10 @@ Exit: the Owner sees Potential / Achieved / Remaining by client, category and mo
 - [ ] **v2.5 "Revenue every day" (release plan; after v2.1):** "On hold ₹X" line (R3) · **the Owner's notification when an unpriced deliverable is added to a priced cycle (Q3; WORKFLOWS §9 row; a new kind, never an amount)** · the masked revenue line at the end of the Owner's Today (R5) · Billing history (Q7) · the screens for the override, Billed / Not billed and a planned deliverable's own value (their functions are built in 9.1)
 - [ ] **9.2** [C] *(v2.1 part built, 19–25 Nov 2026: the project page's Billing section, the Revenue page `/reports/revenue`, and the one-time "Mark done and complete project" prompt; the rest (overrides, Billed / Not billed, a planned deliverable's own value, the client-page and dashboard panels) is v2.5 and later, so this stays unticked)* Revenue UI (via `modules/revenue` components): project billing setup, per-item values, overrides with notes, billing status, revenue panels on the client page and dashboard
 - [ ] **9.3** [H] Metrics views (raw employee, stage-duration, revision-loop, delay and workload facts) + reports pages (week, month, custom range). Scoped operational reports for Admins
+  - **v3.0 build (branch `phase-v30-reports`, 25 Nov 2026):**
+    - Built (not yet released): the Owner's People (with delays; the Month view adds attendance and working-hours counts), Stage durations (by name, ignoring case) and Client work. Each has week / month / custom ≤ 366 days, `report_*` functions (security invoker, pgTAP 144) and the Admin's stage-name grouping.
+    - Waits for v2.1: the revenue line on Client work, through `modules/revenue`.
+    - Not in v3.0: the 6-period trends table (decision 14).
 - [ ] **9.4** [H] Month close: snapshot builder, immutable versions, corrections
 
 ## Phase 10: Polish, hardening and full launch
