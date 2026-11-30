@@ -83,4 +83,4 @@ Unit tests for `assigneeLabel` / the option list; e2e (1280/375/430): Owner sees
 - [x] STOP POINT A screenshots
 - [x] after the go-ahead: "Yours" (migration owner_client_assignee_yours, pgTAP 90 to 55 tests), menu wording, unit tests (`clientAssignees`, `assigneeLabel`, `matchesAdmin`, `groupByAdmin`, `mergeOwnClientWork`), e2e 1280/375/430 green (owner-assignee, clients, handover, eod-report, deliverables-list, guide), guide and its pictures
 - [x] `pnpm check` after `pnpm db:reset`: green but pgTAP 71 and 127 (month-end, known on main)
-- Next: the advisor pushes and runs full CI; the Owner's phone walk (New client picker, Change who runs it, Activate, the "Yours" filter, the guide topic); speed probe of /clients, /clients/[id], /clients/items, /reports/end-of-day as Owner and Admin.
+- Next: after v3.0 merges, merge main, full CI, READY on #89 with the walk script `docs/handoff/feat-owner-assignee-walk.md`. Probe done 30 Nov (Owner and Admin PASS, paired vs main-preview); migrations frozen (v3.1 builds on them).
