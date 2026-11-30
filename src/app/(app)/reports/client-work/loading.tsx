@@ -1,14 +1,14 @@
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { OWNER_CUSTOM_MAX_DAYS } from "@/modules/reports";
-import { PendingPeriodControls } from "@/modules/reports/components/pending-period-controls";
+import { AdminWorkSkeleton } from "@/modules/reports";
+import { PendingClientWork } from "@/modules/reports/components/pending-client-work";
 
 import { CLIENT_WORK_DESCRIPTION } from "../copy";
 import { ClientWorkSkeleton } from "./client-work-skeleton";
 
 /**
- * Client work, traced (ARCHITECTURE §14.1): the same header, the period switch (the period the
- * address asks for) and its pager row, then the page's own skeleton (`ClientWorkSkeleton`, also its
+ * Client work, traced (ARCHITECTURE §14.1): the same header, By client · By Admin and the period
+ * switch (both as the address asks) and its pager row, then that view's own skeleton (`ClientWorkSkeleton`, also its
  * `<Suspense>` fallback).
  */
 export default function Loading() {
@@ -20,13 +20,12 @@ export default function Loading() {
         description={CLIENT_WORK_DESCRIPTION}
         help={CLIENT_WORK_DESCRIPTION}
       />
-      <PendingPeriodControls
+      <PendingClientWork
         today={todayIST()}
         base="/reports/client-work"
-        maxDays={OWNER_CUSTOM_MAX_DAYS}
-        fallback="month"
+        byClient={<ClientWorkSkeleton slot="loading-client-work-route" />}
+        byAdmin={<AdminWorkSkeleton slot="loading-client-work-route" />}
       />
-      <ClientWorkSkeleton slot="loading-client-work-route" />
     </>
   );
 }

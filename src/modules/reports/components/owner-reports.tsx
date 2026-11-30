@@ -472,9 +472,10 @@ function AdminClientLine({ client }: { client: ClientAdminFacts }) {
 }
 
 /** The By Admin view while it loads: two full cards of the card's own shape and a calm line. */
-export function AdminWorkSkeleton() {
+export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string }) {
   return (
-    <div aria-hidden className="flex min-w-0 flex-col gap-3">
+    <div role="status" aria-busy="true" data-slot={slot} className="flex min-w-0 flex-col gap-3">
+      <span className="sr-only">Loading the report</span>
       {[0, 1].map((card) => (
         <div key={card} className={CARD_CLASS}>
           <div className="flex items-start justify-between gap-3">

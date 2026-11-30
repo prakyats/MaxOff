@@ -1263,4 +1263,12 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     badge: 2,
     alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
   },
+  {
+    id: "owner/report-client-work-admin",
+    path: "/reports/client-work?period=month&view=admin",
+    highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work By Admin with an Admin's card highlighted: pending large with overdue in red, the bar of done and pending, and each client on one line with its own bar.",
+  },
 ];

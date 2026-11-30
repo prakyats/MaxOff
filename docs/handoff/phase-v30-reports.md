@@ -7,6 +7,13 @@ Only this branch writes this file. Moved here from the branch's PROGRESS.md on 3
 - **Not in this release:** the **"By Admin" view** in Reports → Client work (owner 29 Nov, #89 7252669735). It follows as **v3.0.1** right after.
 - **Then:** full CI (4 shards) → probe `/clients/<id>` (Owner, Admin) and `/reports*`, paired with main → READY on #89 with the walk script (steps 6, 8, 13 and the summary).
 
+## By Admin view: built (30 Nov 2026, owner's first priority)
+- Owner's walk steps 6, 8 and 13: **PASS** (owner checked them himself, 30 Nov; advisor).
+- Migration `20261130121253_v30_client_work_by_admin` (`report_client_work_by_admin`, security invoker, `reports.all`); pgTAP 144 is 66 tests.
+- `/reports/client-work?view=admin`: `ClientWorkViewSwitch` (view control, period kept), `AdminWorkCard` (pending large, overdue red, bar, secondary line, client lines with bars, calm "All done"), `byAdmin` (urgency order), `AdminWorkSkeleton`; the loading screen follows the view (`PendingClientWork`). `periodHref`, `PeriodControls`, `CustomRange` take an extra `query`.
+- Tests: unit (grouping, order, words), e2e (owner-reports By Admin, back-gesture By Admin, loading-screens row). Guide: Client work topic, picture `owner/report-client-work-admin` (GUIDE_ANYTIME, advisor OK).
+- Samples for the owner: `docs/handoff/samples/v30-by-admin-{375,1280}.png`, `v30-client-summary-{375,1280}.png`.
+
 ## The client deliverable summary: built (30 Nov 2026)
 - Migration `20261130111159_v30_client_deliverables` (new `report_client_deliverables(client, from, to)`, security invoker, `reports.all`); pgTAP 144 is 59 tests (values for two clients, every role refused, anon and service_role no grant, guard).
 - `modules/reports`: `getClientDeliverables`, the action `readClientDeliverables` (the section's period switch reads through it, so the client's page never reloads and history never grows), `deliverableBar`, `deliverableSummaryLines`, `onTimePercent`, `periodPhrase`; components `client-deliverables.tsx` (client) and `client-deliverables-view.tsx` (shared with `ClientDeliverablesSkeleton`).

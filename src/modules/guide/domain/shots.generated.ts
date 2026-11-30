@@ -731,4 +731,10 @@ export const GUIDE_SHOTS: Readonly<
     height: 748,
     alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
   },
+  "owner/report-client-work-admin": {
+    src: "/guide/owner/report-client-work-admin.webp",
+    width: 1222,
+    height: 522,
+    alt: "Client work By Admin with an Admin's card highlighted: pending large with overdue in red, the bar of done and pending, and each client on one line with its own bar.",
+  },
 };

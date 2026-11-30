@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  adminSecondary,
+  byAdmin,
+  type ClientAdminFacts,
   type ClientDeliverables,
+  clientLineWords,
   clientLines,
+  isCalm,
   clientTotals,
   daysWords,
   deliverableBar,
@@ -359,6 +364,73 @@ describe("the Owner's client deliverable summary (owner 30 Nov 2026)", () => {
     expect(periodPhrase(weekOf("2026-11-10"), TODAY)).toBe("in the week of 9 Nov");
     expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
       "from 1 Oct to 15 Oct",
+    );
+  });
+});
+
+describe("the By Admin view (owner 29 and 30 Nov 2026)", () => {
+  const row = (over: Partial<ClientAdminFacts>): ClientAdminFacts => ({
+    clientId: "c",
+    clientName: "Client",
+    adminId: "a",
+    planned: 4,
+    done: 2,
+    doneOnTime: 2,
+    pending: 2,
+    pendingOverdue: 0,
+    overdueNow: 0,
+    onHold: 0,
+    projectsCompleted: 0,
+    ...over,
+  });
+  const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
+
+  it("groups by Admin, Unassigned apart, most overdue then most pending first", () => {
+    const groups = byAdmin(
+      [
+        row({ clientId: "1", clientName: "Zoo", adminId: "a", pending: 1 }),
+        row({ clientId: "2", clientName: "Cafe", adminId: "a", pending: 3, overdueNow: 2 }),
+        row({ clientId: "3", clientName: "Bakery", adminId: "b", pending: 5 }),
+        row({ clientId: "4", clientName: "Rao", adminId: null, pending: 1, overdueNow: 1 }),
+        row({ clientId: "5", clientName: "Done", adminId: "c", pending: 0, done: 4 }),
+      ],
+      (id) => names[id] ?? "An Admin",
+    );
+    expect(
+      groups.map((group) => [group.name, group.totals.overdueNow, group.totals.pending]),
+    ).toEqual([
+      ["Asha", 2, 4],
+      ["Unassigned", 1, 1],
+      ["Bina", 0, 5],
+      ["Chetan", 0, 0],
+    ]);
+    expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Cafe", "Zoo"]);
+    expect(groups.map((group) => isCalm(group.totals))).toEqual([false, false, false, true]);
+  });
+
+  it("a client's line in few words", () => {
+    expect(clientLineWords(row({ planned: 9, done: 6, pending: 3, overdueNow: 2 }))).toEqual({
+      main: "6/9",
+      overdue: "2 overdue",
+    });
+    expect(clientLineWords(row({ pending: 0, done: 4 }))).toEqual({
+      main: "All done",
+      overdue: null,
+    });
+    expect(clientLineWords(row({ planned: 0, done: 0, pending: 0 }))).toEqual({
+      main: "Nothing planned",
+      overdue: null,
+    });
+    expect(
+      adminSecondary(
+        row({ planned: 19, done: 12, doneOnTime: 6, onHold: 1, projectsCompleted: 2 }),
+      ),
+    ).toEqual(["12/19 done", "50% on time", "1 on hold", "2 projects completed"]);
+  });
+
+  it("the view stays in the period's address", () => {
+    expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
+      "/reports/client-work?period=month&at=2026-11-01&view=admin",
     );
   });
 });

@@ -348,6 +348,31 @@ test.describe("installed: overlays and view controls", () => {
       });
     }
 
+    // v3.0 (owner 29 Nov 2026): Client work's By client · By Admin is a view control too.
+    test("/reports/client-work: By Admin and back add no history; back returns to Reports", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await page
+        .locator('[data-slot="reports-list"]')
+        .getByRole("link", { name: /^Client work/ })
+        .click();
+      await expect(page).toHaveURL(/\/reports\/client-work$/);
+      await hydrated(page);
+      const views = page.locator('[data-slot="client-work-view"]:visible');
+      await views.getByRole("link", { name: "By Admin" }).click();
+      await expect(page).toHaveURL(/\/reports\/client-work\?period=month&at=[\d-]+&view=admin$/);
+      await expect(page.locator('[data-slot="client-work-by-admin"]')).toBeVisible();
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page).toHaveURL(/view=admin$/);
+      await views.getByRole("link", { name: "By client" }).click();
+      await expect(page.locator('[data-slot="client-work-report"]')).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
+    });
+
     test("/settings/notifications: back returns to Settings", async ({ page }) => {
       // 5.4: a Settings screen with no overlay or view control of its own.
       await runInstalled(page);

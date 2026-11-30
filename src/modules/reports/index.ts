@@ -119,3 +119,9 @@ export {
   StageProjectCard,
 } from "./components/owner-reports";
 export { PeriodControls } from "./components/period-controls";
+export {
+  clientWorkQuery,
+  clientWorkView,
+  type ClientWorkView,
+  ClientWorkViewSwitch,
+} from "./components/client-work-view";

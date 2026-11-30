@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(59);
+select plan(66);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -281,6 +281,34 @@ select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_client_deliverables(uuid, date, date)', 'execute'),
   'anon may not call report_client_deliverables');
 select ok(not has_function_privilege('service_role', 'public.report_client_deliverables(uuid, date, date)', 'execute'),
+  'service_role may not');
+select pg_temp.as_member('owner');
+
+-- 6c. By Admin (owner 29 Nov 2026) ------------------------------------------------------------------
+-- client is run by admin; client2's figures match report_client_deliverables'.
+select results_eq(
+  $$ select client_name, admin_id, planned, done, pending, pending_overdue, overdue_now, on_hold, projects_completed
+     from public.report_client_work_by_admin('2025-03-01', '2025-03-31') where client_id = pg_temp.fx('client') $$,
+  $$ values ('Report client 144'::text, pg_temp.fx('admin'), 3, 2, 1, 1, 1, 0, 0) $$,
+  'Owner: a client with its Admin, pending (overdue included) and the overdue pending');
+select results_eq(
+  $$ select planned, done, pending, pending_overdue, overdue_now, on_hold, projects_completed
+     from public.report_client_work_by_admin('2025-03-01', '2025-03-31') where client_id = pg_temp.fx('client2') $$,
+  $$ values (1, 0, 1, 0, 0, 1, 1) $$,
+  'Owner: a held deliverable is pending, never overdue; the completed project counts');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_client_work_by_admin('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Admin: report_client_work_by_admin refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_client_work_by_admin('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_client_work_by_admin('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_client_work_by_admin(date, date)', 'execute'),
+  'anon may not call report_client_work_by_admin');
+select ok(not has_function_privilege('service_role', 'public.report_client_work_by_admin(date, date)', 'execute'),
   'service_role may not');
 select pg_temp.as_member('owner');
 

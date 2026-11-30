@@ -375,6 +375,23 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v3.0 (owner 29 Nov 2026): By Admin opens on its own skeleton, the switches as the address asks.
+  {
+    role: "owner",
+    path: "/reports/client-work?period=month&view=admin",
+    marker: 'data-slot="loading-by-admin"',
+    hold: "/rest/v1/rpc/report_client_work_by_admin",
+    trace: {
+      "view switch": {
+        held: '[data-slot="client-work-view"]',
+        settled: '[data-slot="client-work-view"]',
+      },
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+    },
+  },
   // The calendar (6.4b, decision 25): it opens on the month (the phone's compact month, the
   // laptop's Month), so the skeleton traces the header row (the phone's arrows, month, Today and
   // Filters; the laptop's view control and pager), the month's last row of day boxes (so every row

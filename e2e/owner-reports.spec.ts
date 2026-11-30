@@ -124,6 +124,37 @@ test.describe("the Owner's reports", () => {
     );
   });
 
+  test("Client work By Admin: a card per Admin, most overdue first, the period kept", async ({
+    page,
+  }) => {
+    await page.goto("/reports/client-work?period=week");
+    await page
+      .locator('[data-slot="client-work-view"]:visible')
+      .getByRole("link", { name: "By Admin" })
+      .click();
+    await expect(page).toHaveURL(/\/reports\/client-work\?period=week&at=[\d-]+&view=admin$/);
+    const view = page.locator('[data-slot="client-work-by-admin"]');
+    await expect(view).toBeVisible();
+    await expect(
+      page.locator('[data-slot="client-work-view"]:visible [aria-current="page"]'),
+    ).toHaveText("By Admin");
+    await expect(
+      page.locator('[data-slot="report-period"]:visible [aria-current="page"]'),
+    ).toHaveText("Week");
+    // Counts only (invariant 2), and the most overdue Admin first.
+    await expect(view).not.toContainText("₹");
+    const overdue = await view
+      .locator('[data-slot="admin-work-card"]')
+      .evaluateAll((cards) =>
+        cards.map((card) =>
+          Number(
+            card.querySelector('[data-slot="admin-work-overdue"]')?.textContent?.split(" ")[0] ?? 0,
+          ),
+        ),
+      );
+    expect(overdue).toEqual([...overdue].sort((a, b) => b - a));
+  });
+
   test("a custom range keeps its own report's address", async ({ page }) => {
     await page.goto("/reports/stages?from=2026-10-01&to=2026-10-31");
     await expect(page.locator('[data-slot="custom-range"]')).toBeVisible();
