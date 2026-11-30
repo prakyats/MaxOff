@@ -14,6 +14,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | Decision | Where |
 |---|---|---|
+| 30 Nov 2026 | **Redesign samples approved** (Today, the morning message, the end-of-day report, the shared definitions, the no-accidental-taps rules). The builder's spec is `docs/handoff/one-truth-spec.md`. | Chat; samples page v3 |
 | 30 Nov 2026 | **Owner as a client's assignee: reading confirmed, building now** for v3.0.1 (Owner in the picker; Active allowed; reminders not escalations; no self-notification; only the Owner assigns; an Owner card in By Admin). | #89 owner confirmation; branch `feat-owner-assignee` |
 | 30 Nov 2026 | **By Admin on a laptop: two Admin cards per row** (one column on phones). Plus the **no accidental taps** rules for every redesigned screen: 44 px targets, gaps, a row never decides, "Approve all" through a confirm sheet, nothing moves while loading. | Chat; samples page "No accidental taps" and "Laptop samples" |
 | 30 Nov 2026 | **By Admin view approved** as in the re-cut sample, with the add-up rules: Done + Overdue + On track + On hold = Planned; earlier overdue on its own line; one "on time" format. | #89 / chat, sample `docs/handoff/samples/v30-by-admin-v2-*.png` on `phase-v30-reports` |
@@ -25,4 +26,4 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 ## Samples waiting for the owner's OK
 
-- **Redesign samples (30 Nov):** Today, the morning message, the end-of-day report, and the shared definitions. By Admin and the client summary are approved, see above. Artifact "MaxOff Redesign Samples". Nothing is built until the owner says OK.
+- None. Every sample shown on 30 Nov is approved.
