@@ -7,6 +7,11 @@ Only this branch writes this file. Moved here from the branch's PROGRESS.md on 3
 - **Not in this release:** the **"By Admin" view** in Reports → Client work (owner 29 Nov, #89 7252669735). It follows as **v3.0.1** right after.
 - **Then:** full CI (4 shards) → probe `/clients/<id>` (Owner, Admin) and `/reports*`, paired with main → READY on #89 with the walk script (steps 6, 8, 13 and the summary).
 
+## READY (30 Nov 2026, evening)
+- READY #89 7283041659 at `26ccb81a`. Full CI 46443047558: only the known reds (pgTAP 71/127 month-end, calendar.spec 2658 and 706).
+- Owner probe 46437349527 and Admin 46440725790 (on 41ce6131; the diff since is CSS). /calendar settled by the same-machine A/B (#89 7283030367): +11 ms, identical reads; every read difference belongs to the three new report pages.
+- The advisor re-runs CI after 00:00 IST and merges; the owner tags v3.0.
+
 ## Owner's OK on the samples (30 Nov 2026)
 - **By Admin v2: approved as shown** (58abe62b). **Client summary: the trimmed design** (headline, bar, key, one extras line).
 - The display rules (advisor, 30 Nov): the four parts add up to the planned; overdue outside the period apart; one on time ("x of y done (z%)").
