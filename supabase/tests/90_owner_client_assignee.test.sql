@@ -10,7 +10,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(55);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -323,6 +323,30 @@ select pg_temp.clear();
 select app.client_work_alerts(pg_temp.s(0));
 select is(pg_temp.n('owner', 'cycle_generated'), 1::bigint, 'the cycle-ready notice reaches the Owner for his client');
 select is(pg_temp.n('admin', 'cycle_generated'), 1::bigint, 'and Ravi for his');
+
+-- The end-of-day report: one "Yours" group (admin_id null) for the Owner-run and the no-Admin clients ----
+select pg_temp.as_system();
+insert into public.clients (id, org_id, name, state, admin_id) values
+  ('00000000-0000-4000-8000-0000000090d1', pg_temp.fx('org'), 'Draft Diner', 'draft', null);
+insert into fx values ('client_d', '00000000-0000-4000-8000-0000000090d1');
+select pg_temp.as_member('owner');
+insert into fx values
+  ('pd', public.project_create(pg_temp.fx('client_d'), 'Diner film', 'one_time', null, app.today_ist() + 30));
+insert into fx values
+  ('dnow', public.item_add((pg_temp.cycle_of('pd', null)).id, 'D now', app.today_ist()));
+select public.item_mark_done(pg_temp.fx('olate'));
+select public.item_mark_done(pg_temp.fx('dnow'));
+select pg_temp.as_member('admin');
+select public.item_mark_done(pg_temp.fx('alate'));
+select pg_temp.as_system();
+create temporary table eod as
+select e from jsonb_array_elements(app.eod_report_payload(pg_temp.fx('org'), app.today_ist(), now()) #> '{client_work,admins}') e;
+select is((select count(*) from eod where e ->> 'admin_id' = pg_temp.fx('owner')::text), 0::bigint,
+  'the end-of-day report has no group under the Owner''s id');
+select is((select (e #>> '{done,count}')::int from eod where e ->> 'admin_id' is null), 2,
+  'his client and the no-Admin client share one group (admin_id null, "Yours")');
+select is((select (e #>> '{done,count}')::int from eod where e ->> 'admin_id' = pg_temp.fx('admin')::text), 1,
+  'Ravi keeps his own group');
 
 select * from finish();
 rollback;

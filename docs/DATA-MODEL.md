@@ -2213,7 +2213,8 @@ eod_reports          id, org_id, report_date, data jsonb (check: an object), gen
                      -- location, people}]}, and since 7.4 (migration client_work_screens, kickoff 7
                      -- decision 25) client_work {admins [{admin_id (the client's Admin at the event's
                      -- moment, client_admin_assignments; null = a client with no Admin, the Owner's
-                     -- own), name, done, approved, sent_back, closed, carried, projects_completed:
+                     -- own, and since v3.0.1 also a client the Owner ran himself: one group "Yours",
+                     -- migration owner_client_assignee_yours), name, done, approved, sent_back, closed, carried, projects_completed:
                      -- each {count, more, items[≤50: id, title, project, client, reason (sent back,
                      -- closed)]}}], counts {done, approved, sent_back, closed, carried,
                      -- projects_completed}} (done = the history's `done` entries, each item once a

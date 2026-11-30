@@ -58,19 +58,23 @@ function addressOf(view: View): string {
  * 19, amendment C E1, amendment D3): every open item the viewer may see, with the state (`?filter=`:
  * overdue is where the E1 escalation lands), client and project filters as **view controls** (the
  * address is replaced, never pushed: one back leaves the list, §14.2 d). **For the Owner it is
- * grouped by the client's Admin**, his own clients last. A row opens the project on the item's
+ * grouped by the client's Admin**, his own clients last under one "Yours" group (no Admin, or run
+ * by him: v3.0.1). A row opens the project on the item's
  * cycle (one tap deeper); each row carries its own stages in miniature (6b.11 (5)).
  */
 export function ItemList({
   rows,
   grouped,
   adminNames,
+  ownerId = null,
   initial,
 }: {
   rows: readonly ItemRowView[];
   /** The Owner's view: grouped by Admin. */
   grouped: boolean;
   adminNames: Readonly<Record<string, string>>;
+  /** The Owner's id: a client he runs is his own, in "Yours" (v3.0.1). */
+  ownerId?: string | null;
   initial: View;
 }) {
   const [view, setView] = useState<View>(initial);
@@ -114,12 +118,15 @@ export function ItemList({
     closeOverlaysThen(() => replaceViewAddress(addressOf(latest.current)));
   }
 
+  // The Owner's own clients (no Admin, or run by him) are one group, keyed "".
+  const groupKey = (row: ItemRowView) =>
+    row.adminId === null || row.adminId === ownerId ? "" : row.adminId;
   const groups: { key: string; name: string | null; rows: ItemRowView[] }[] = grouped
-    ? [...new Set(shown.map((row) => row.adminId ?? ""))]
+    ? [...new Set(shown.map(groupKey))]
         .map((key) => ({
           key,
-          name: key ? (adminNames[key] ?? "An Admin") : "No Admin (yours)",
-          rows: shown.filter((row) => (row.adminId ?? "") === key),
+          name: key ? (adminNames[key] ?? "An Admin") : "Yours",
+          rows: shown.filter((row) => groupKey(row) === key),
         }))
         .sort((a, b) =>
           a.key === "" ? 1 : b.key === "" ? -1 : (a.name ?? "").localeCompare(b.name ?? ""),

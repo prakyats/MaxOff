@@ -94,13 +94,14 @@ export function ClientList({
   /** The IST date, for the Due words. */
   today: string;
   clients: ClientSummary[];
-  /** Who may run a client (the Owner first, then the active Admins; v3.0.1), for the Owner's filter and "Change Admin". */
+  /** Who may run a client (the Owner first, then the active Admins; v3.0.1), for the Owner's filter and "Change who runs it". */
   admins: readonly AdminOption[];
   /** Names of every member who may appear as a client's Admin (a former one included). */
   adminNames: Readonly<Record<string, string>>;
   canManage: boolean;
 }) {
   const { act, dialogs } = useClientActions(admins);
+  const ownerId = admins.find((admin) => admin.owner)?.id ?? null;
   const adminName = (client: ClientSummary) =>
     client.adminId ? (adminNames[client.adminId] ?? "An Admin") : null;
 
@@ -124,14 +125,17 @@ export function ClientList({
         label: "Admin",
         options: [
           { value: ALL, label: "All Admins" },
-          ...admins.map((admin) => ({ value: admin.id, label: assigneeLabel(admin) })),
-          { value: NO_ADMIN, label: "No Admin" },
+          // The Owner's own clients, one choice (v3.0.1): no Admin, or run by him.
+          { value: NO_ADMIN, label: "Yours" },
+          ...admins
+            .filter((admin) => !admin.owner)
+            .map((admin) => ({ value: admin.id, label: assigneeLabel(admin) })),
         ],
         defaultValue: ALL,
-        match: matchesAdmin,
+        match: (client, value) => matchesAdmin(client, value, ownerId),
       },
     ];
-  }, [admins, canManage]);
+  }, [admins, canManage, ownerId]);
 
   const columns: ColumnDef<ClientSummary>[] = [
     {
@@ -220,7 +224,7 @@ export function ClientList({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44" title={client.name}>
               <DropdownMenuItem onSelect={() => act("admin", client)}>
-                {client.adminId ? "Change Admin" : "Assign Admin"}
+                {client.adminId ? "Change who runs it" : "Choose who runs it"}
               </DropdownMenuItem>
               {moves
                 .filter((move) => move !== "close")
@@ -295,7 +299,7 @@ export function ClientList({
             return (
               <>
                 <Button variant="secondary" onClick={() => act("admin", client)}>
-                  {client.adminId ? "Change Admin" : "Assign Admin"}
+                  {client.adminId ? "Change who runs it" : "Choose who runs it"}
                 </Button>
                 {moves
                   .filter((move) => move !== "close")

@@ -116,7 +116,7 @@ export function clientLifecycleActions(state: ClientState): readonly ClientLifec
 
 /**
  * What the Owner's ⋯ offers (3.4): the state's moves, except Activate while no Admin is
- * assigned (`client_activate` refuses it); the menu offers "Assign Admin" instead.
+ * assigned (`client_activate` refuses it); the menu offers "Choose who runs it" instead.
  */
 export function clientMenuMoves(
   client: Pick<Client, "state" | "adminId">,
@@ -154,9 +154,17 @@ export function matchesState(client: Pick<Client, "state">, value: string): bool
   return value === ALL || client.state === value;
 }
 
-export function matchesAdmin(client: Pick<Client, "adminId">, value: string): boolean {
+/**
+ * `NO_ADMIN` is the Owner's own clients, "Yours" (v3.0.1 one truth): those with no Admin and
+ * those he runs himself (`ownerId`), one choice, never two.
+ */
+export function matchesAdmin(
+  client: Pick<Client, "adminId">,
+  value: string,
+  ownerId: string | null = null,
+): boolean {
   if (value === ALL) return true;
-  if (value === NO_ADMIN) return client.adminId === null;
+  if (value === NO_ADMIN) return client.adminId === null || client.adminId === ownerId;
   return client.adminId === value;
 }
 

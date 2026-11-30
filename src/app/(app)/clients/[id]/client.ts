@@ -76,9 +76,9 @@ export const loadPeople = cache(async () => {
     .map((member) => ({ id: member.id, name: member.fullName }));
   // The Owner's id: his send-back of a done item reads "Sent back", an Admin's "Reopened" (D3).
   const ownerId = members.find((member) => member.role === "owner")?.id ?? null;
-  // How a client's runner reads on the Owner's screens: the Owner's name with "(Owner)" (v3.0.1).
+  // How a client's runner reads on the Owner's own screens: his name with "(yours)" (v3.0.1).
   const runnerNames = ownerId
-    ? { ...names, [ownerId]: `${names[ownerId] ?? "The Owner"} (Owner)` }
+    ? { ...names, [ownerId]: `${names[ownerId] ?? "You"} (yours)` }
     : names;
   return { names, faces, assignees, runnerNames, options, ownerId };
 });

@@ -180,7 +180,8 @@ async function dispatchEmailGroup(
       report.failed += group.length;
       return;
     }
-    content = renderWeeklyDigestEmail(payload, input.origin);
+    // Its only recipient is the Owner: his own clients read as one "Yours" line (v3.0.1).
+    content = renderWeeklyDigestEmail(payload, input.origin, first.recipientId);
   } else {
     content = renderCombinedEmail({ items: group, origin: input.origin });
   }
