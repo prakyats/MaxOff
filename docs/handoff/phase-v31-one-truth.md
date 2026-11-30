@@ -21,6 +21,8 @@ Spec: `docs/handoff/one-truth-spec.md` (owner-approved 30 Nov 2026) §B, §C, §
 - After v3.0 merges: point v3.0's `report_client_work` / `owner-reports.ts` at `app.deliverable_status` / `deliverableStatus` (IDEAS).
 
 ## Next
+- **Probe (wait for the advisor's GO; one slot at a time: v3.0 → owner-assignee → v3.1):** `gh workflow run Preview --ref phase-v31-one-truth -f job=perf-probe -f role=<owner|admin|staff> -f samples=10 -f compare=true` (pairs with the `main-preview` alias, as v3.0's runs 46430555509 / 46432980619). One role at a time: a new dispatch cancels a queued one. Two-run rule on a slow route. The unpaired Owner run 46436716949 (30 Nov) does not count.
+- CI on d7fbef94 (run 46436068943): all green except the month-end pgTAP date traps (71 E2 block, 127 #134, same as `main`); Playwright pending at the time of writing.
 1. `pnpm check` green → push → dispatch full CI → "CI dispatched" to the advisor.
 2. Impeccable/a11y/ux-copy passes by hand (no plugins in this cloud session) on the EOD screen and the email.
 3. Guide pictures (`owner/report-eod`) once per release in the daytime window; perf-probe Today + EOD for every role; India check is v3.2's (Today unchanged here).
