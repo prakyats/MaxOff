@@ -27,6 +27,11 @@ import {
   personStatus,
   savedNote,
   taskDetail,
+  adminRowLine,
+  attendanceRow,
+  eodStrip,
+  PACE_WORDS,
+  tasksRow,
 } from "../domain/eod";
 
 const TODAY = "2026-10-07";
@@ -46,6 +51,7 @@ function report(patch: Partial<EodReport> = {}): EodReport {
     day_off: { holiday: null, weekly_off: false },
     attendance: {
       counts: {
+        not_started: 0,
         present: 2,
         on_leave: 1,
         absent: 1,
@@ -186,7 +192,7 @@ describe("the report's payload", () => {
     expect(admin && clientWorkLine(admin)).toBe("3 done · 1 sent back · 2 reopened");
     expect(CLIENT_WORK_GROUPS.map((g) => g.title)).toEqual([
       "Done",
-      "Approved",
+      "Overdue now",
       "Sent back",
       "Reopened",
       "Closed",
@@ -358,6 +364,7 @@ describe("words", () => {
         report({
           attendance: {
             counts: {
+              not_started: 0,
               present: 0,
               on_leave: 0,
               absent: 0,
@@ -388,5 +395,92 @@ describe("words", () => {
         }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("v3.1 one truth: the end-of-day report v2", () => {
+  // A raw saved Admin entry: the schema fills its missing groups on parse.
+  const admin = (over: Record<string, unknown>) =>
+    ({
+      admin_id: "00000000-0000-4000-8000-000000000001",
+      name: "Ravi",
+      ...over,
+    }) as unknown as EodReport["client_work"]["admins"][number];
+  const group = (count: number) => ({ count, more: 0, items: [] });
+
+  it("reads the strip when saved, else derives what a report saved before can say", () => {
+    const saved = parseEodReport(
+      report({
+        strip: { deliverables_done: 9, overdue_now: 5, tasks_completed: 3, wait_for_you: 4 },
+      }),
+    );
+    expect(saved && eodStrip(saved)).toEqual({
+      deliverablesDone: 9,
+      overdueNow: 5,
+      tasksCompleted: 3,
+      waitForYou: 4,
+    });
+    const old = parseEodReport(
+      report({
+        client_work: {
+          admins: [admin({ done: group(2) }), admin({ admin_id: null, done: group(1) })],
+        },
+      }),
+    );
+    expect(old && eodStrip(old)).toMatchObject({
+      deliverablesDone: 3,
+      overdueNow: null,
+      waitForYou: null,
+    });
+  });
+
+  it("gives one row per Admin: '9 done · 5 overdue' with the By Admin status", () => {
+    const parsed = parseEodReport(
+      report({
+        client_work: {
+          admins: [
+            admin({ status: "behind", done: group(9), overdue: group(5), sent_back: group(1) }),
+          ],
+        },
+      }),
+    );
+    const row = parsed?.client_work.admins[0];
+    expect(row && adminRowLine(row)).toBe("9 done · 5 overdue · 1 sent back");
+    expect(row?.status).toBe("behind");
+    expect(PACE_WORDS).toEqual({ behind: "Behind", at_risk: "At risk", on_track: "On track" });
+  });
+
+  it("says a waiting day is waiting, never present (attendance in one row)", () => {
+    const parsed = parseEodReport(report());
+    const counts = { ...parsed!.attendance.counts, in: 5, waiting: 2, absent: 1, on_leave: 0 };
+    expect(attendanceRow(counts)).toBe(
+      ["In 5", "1 absent", "2 waiting"]
+        .concat(counts.late > 0 ? [`${counts.late} late`] : [])
+        .concat(counts.left_early > 0 ? [`${counts.left_early} left early`] : [])
+        .concat(counts.end_not_recorded > 0 ? [`${counts.end_not_recorded} not ended`] : [])
+        .concat(counts.overtime > 0 ? [`${counts.overtime} overtime`] : [])
+        .join(" · "),
+    );
+    const person = {
+      ...parsed!.attendance.people[0]!,
+      status: null,
+      waiting: true,
+      proposed: false,
+    };
+    expect(personStatus(person)).toBe("Waiting for you");
+    expect(personStatus({ ...person, proposed: true })).toBe("Absent (proposed) · waiting");
+  });
+
+  it("puts tasks in one row, handed-in ones as waiting for you", () => {
+    const parsed = parseEodReport(report());
+    const tasks = {
+      ...parsed!.tasks,
+      completed: { ...group(3), freelance: 0 },
+      handed_in: { ...group(2), freelance: 0 },
+      overdue: { ...group(1), freelance: 0 },
+      cancelled: { ...group(0), freelance: 0 },
+      created: { ...group(0), freelance: 0 },
+    };
+    expect(tasksRow(tasks)).toBe("3 completed · 2 waiting for you · 1 overdue");
   });
 });

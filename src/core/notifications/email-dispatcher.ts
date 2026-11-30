@@ -1,6 +1,7 @@
 import { systemClock } from "@/core/time";
 
 import { DIGEST_KIND, parseDigestPayload, renderDigestEmail } from "./digest-content";
+import { parseMorningPayload, renderMorningEmail } from "./morning-message-content";
 import {
   parseWeeklyDigestPayload,
   renderWeeklyDigestEmail,
@@ -163,14 +164,19 @@ async function dispatchEmailGroup(
   }
   let content: NotificationEmail;
   if (first.kind === DIGEST_KIND) {
-    const payload = parseDigestPayload(first.payload);
-    if (!payload) {
+    // v3.1: the morning message (payload version 2); a digest queued before it keeps its own email.
+    const morning = parseMorningPayload(first.payload);
+    const payload = morning ? null : parseDigestPayload(first.payload);
+    if (morning) {
+      content = renderMorningEmail(morning, input.origin);
+    } else if (!payload) {
       input.onItemError?.(new Error("owner_digest: the payload is not a digest"));
       await recordAll("failed", "invalid_payload");
       report.failed += group.length;
       return;
+    } else {
+      content = renderDigestEmail(payload, input.origin);
     }
-    content = renderDigestEmail(payload, input.origin);
   } else if (first.kind === WEEKLY_DIGEST_KIND) {
     // 6.5: the weekly summary, rendered from its payload like the daily one (its own email).
     const payload = parseWeeklyDigestPayload(first.payload);
