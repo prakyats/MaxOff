@@ -1223,6 +1223,13 @@ clients              id, org_id, name, legal_name, state client_state, admin_id 
                      -- field keeps its value. client_brand.colors ≤ 12 {name, hex #RRGGBB}, fonts ≤ 6
                      -- {family, usage?} (CHECKs app.brand_colors_ok / app.brand_fonts_ok).
                      -- Staff never read the table.
+                     -- v3.0.1 (owner 2026-11-30, #89 7275905224; migration owner_client_assignee, pgTAP
+                     -- 90): admin_id names who runs the client: an active Admin OR the Owner
+                     -- (app.client_check_admin accepts role admin or owner). An Owner-run client counts as
+                     -- assigned (activate, reactivate, cycles, labels); only clients.manage sets it, so an
+                     -- Admin never names the Owner. RLS unchanged: an Admin reads admin_id = self only, so
+                     -- an Owner-run client is invisible to every Admin. null still means "no Admin yet"
+                     -- (a draft). The column keeps its name (expand-only).
 client_private       client_id pk, owner_notes, created_at, updated_at   -- Owner-only table
                      -- 3.1: one row per client, created by trigger with the client; single policy
                      -- clients.private_notes for select and update. Its activity_log entries are
@@ -1238,6 +1245,8 @@ client_admin_assignments  id, client_id, admin_id, assigned_by, from_at, to_at n
                      -- Written only by client_assign_admin() (and the clients insert trigger for an
                      -- admin given at creation). RLS: clients.manage reads all; an Admin reads the
                      -- rows where they are the admin. No API write.
+                     -- v3.0.1: admin_id may name the Owner (he runs the client himself); the row is
+                     -- written the same way (client_assign_admin, the insert trigger).
 client_contacts      id, org_id, client_id, name, designation, email, phone, is_primary, custom_fields,
                      archived_at, created_at, updated_at
                      -- unique partial index (client_id) where is_primary and archived_at is null;
@@ -2204,7 +2213,8 @@ eod_reports          id, org_id, report_date, data jsonb (check: an object), gen
                      -- location, people}]}, and since 7.4 (migration client_work_screens, kickoff 7
                      -- decision 25) client_work {admins [{admin_id (the client's Admin at the event's
                      -- moment, client_admin_assignments; null = a client with no Admin, the Owner's
-                     -- own), name, done, approved, sent_back, closed, carried, projects_completed:
+                     -- own, and since v3.0.1 also a client the Owner ran himself: one group "Yours",
+                     -- migration owner_client_assignee_yours), name, done, approved, sent_back, closed, carried, projects_completed:
                      -- each {count, more, items[≤50: id, title, project, client, reason (sent back,
                      -- closed)]}}], counts {done, approved, sent_back, closed, carried,
                      -- projects_completed}} (done = the history's `done` entries, each item once a

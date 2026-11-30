@@ -196,9 +196,12 @@ export const CLIENT_WORK_GROUPS = [
   { key: "projects_completed", title: "Projects completed" },
 ] as const;
 
-/** "Ravi Admin", or "No Admin (yours)" for the Owner's own clients. */
+/**
+ * "Ravi Admin", or "Yours" for the Owner's own clients: those with no Admin and, since v3.0.1,
+ * those he runs himself (one group, `admin_id` null, from `eod_report_payload`).
+ */
 export function clientAdminName(admin: EodClientAdmin): string {
-  return admin.admin_id === null ? "No Admin (yours)" : (admin.name ?? "An Admin");
+  return admin.admin_id === null ? "Yours" : (admin.name ?? "An Admin");
 }
 
 /** One Admin's counts as a line: "3 done · 2 approved · 1 sent back". */

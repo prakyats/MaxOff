@@ -8,6 +8,9 @@
  */
 export {
   ALL,
+  assigneeLabel,
+  clientAssignees,
+  type ClientAssignee,
   clientEditKey,
   matchesAdmin,
   matchesState,

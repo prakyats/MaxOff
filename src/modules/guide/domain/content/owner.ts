@@ -904,14 +904,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "Filter by state or Admin, or search by name.",
           blocks: [
             text(
-              'The list shows each client with its state, its Admin, what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
+              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
             ),
             steps(
               "Open Clients.",
-              'Tap "State" and "Admin" to filter, or type in "Search clients".',
+              'Tap "State" and "Admin" to filter ("Yours" shows the clients you run and those with no Admin yet), or type in "Search clients".',
               'Tap "Client deliverables" at the top to see every client\'s open deliverables in one list.',
               {
-                text: 'Tap a row\'s ⋯ menu (highlighted) for "Assign Admin" or "Change Admin".',
+                text: 'Tap a row\'s ⋯ menu (highlighted) for "Choose who runs it" or "Change who runs it".',
                 shot: "owner/clients",
               },
             ),
@@ -926,19 +926,19 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-new-client",
           title: "Add a new client",
-          summary: "A new client starts as Draft until it has an Admin.",
+          summary: "A new client starts as Draft until someone runs it.",
           blocks: [
             steps(
               'Open Clients, tap "New client" and type the "Client name". Only the name is required.',
-              "Optionally pick an Admin and fill in the company's client fields.",
+              'Optionally choose who runs it under "Runs this client" (an Admin, or you: "‹your name› (Owner)"), and fill in the company\'s client fields.',
               "Save, then add contacts and details on the client's page.",
-              "Assign an Admin, then tap Activate.",
+              "Choose who runs it if you have not, then tap Activate.",
             ),
             next(
-              "The client starts as Draft. After you assign an Admin and activate it, it can start work.",
+              "The client starts as Draft. Once someone runs it (an Admin or you) and you activate it, it can start work.",
             ),
             note(
-              'A Draft client cannot start work. Assign an Admin first, then activate. A draft made by mistake can be deleted from its ⋯ ("Delete") while nothing else uses it (no contact, project, task, file or note); editing its details does not count.',
+              'A Draft client cannot start work. Choose who runs it first, then activate. A draft made by mistake can be deleted from its ⋯ ("Delete") while nothing else uses it (no contact, project, task, file or note); editing its details does not count.',
             ),
           ],
           link: { href: "/clients", label: "Open Clients" },
@@ -946,21 +946,36 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-assign-admin",
-          title: "Assign an Admin to a client",
-          summary: "The Admin runs the client and sees only their own clients.",
+          title: "Choose who runs a client",
+          summary: "An Admin runs the client, or you run it yourself.",
           blocks: [
             steps(
               {
                 text: "Open the client's ⋯ menu (highlighted), on the list or on the client page.",
                 shot: "owner/clients",
               },
-              'Tap "Assign Admin", or "Change Admin" if one is set.',
-              "Choose the Admin and save.",
+              'Tap "Choose who runs it", or "Change who runs it" if someone does.',
+              {
+                text: 'Pick an Admin, or yourself ("‹your name› (Owner)", highlighted), and confirm.',
+                shot: "owner/client-runner",
+              },
             ),
-            next("That Admin sees the client and its work."),
-            note("Each client belongs to one Admin. Other Admins cannot open it."),
+            next(
+              "An Admin you choose sees the client and its work at once. If you choose yourself, it is your own client: no Admin sees it.",
+            ),
+            note(
+              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. Reports group it under "Yours", with the clients that have no Admin.',
+            ),
+            note("Only you choose who runs a client. An Admin's new client is always their own."),
           ],
-          keywords: ["admin", "assign", "change admin", "owner of client"],
+          keywords: [
+            "admin",
+            "assign",
+            "change admin",
+            "owner of client",
+            "run it yourself",
+            "who runs",
+          ],
         },
         {
           id: "owner-client-states",
@@ -970,7 +985,7 @@ export const OWNER_GUIDE: Guide = {
             text("A client is Draft, Active, Paused or Inactive."),
             steps(
               { text: "Open the client's ⋯ menu (highlighted).", shot: "owner/client-states" },
-              'Draft to Active: tap "Activate". It is offered only once an Admin is assigned.',
+              'Draft to Active: tap "Activate". It is offered only once someone runs the client (an Admin or you).',
               'Active to Paused: tap "Pause". Active to Inactive: tap "Close".',
               'Paused to Active: tap "Activate". Paused to Inactive: tap "Close".',
               'Inactive to Active: tap "Reactivate".',
@@ -2081,7 +2096,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One list of open deliverables, grouped by Admin.",
           blocks: [
             text(
-              'Client deliverables shows every client\'s open deliverables, grouped by Admin, with "No Admin (yours)" for clients without one.',
+              'Client deliverables shows every client\'s open deliverables, grouped by Admin, with your own clients under "Yours".',
             ),
             steps(
               "Open Clients, then Client deliverables.",
@@ -2091,7 +2106,9 @@ export const OWNER_GUIDE: Guide = {
             next(
               'Today shows "N deliverables overdue" in red when any are late. Tap it to open this list filtered to overdue.',
             ),
-            note('Clients without an Admin are listed under "No Admin (yours)".'),
+            note(
+              '"Yours" holds the clients you run and the clients without an Admin, in one group.',
+            ),
           ],
           link: { href: "/clients/items", label: "Open Client deliverables" },
           keywords: ["overdue", "across clients", "all deliverables"],

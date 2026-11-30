@@ -507,13 +507,19 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/clients.webp",
     width: 1184,
     height: 319,
-    alt: "Clients with a row's actions button highlighted, where Change Admin is.",
+    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
   },
   "owner/client-states": {
     src: "/guide/owner/client-states.webp",
     width: 1186,
     height: 800,
     alt: "A client's menu open with Pause highlighted.",
+  },
+  "owner/client-runner": {
+    src: "/guide/owner/client-runner.webp",
+    width: 1184,
+    height: 800,
+    alt: "Change who runs Sample Client, its list open with the Owner's own name, marked (Owner), highlighted.",
   },
   "owner/new-project": {
     src: "/guide/owner/new-project.webp",
