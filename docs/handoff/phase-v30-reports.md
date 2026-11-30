@@ -7,6 +7,14 @@ Only this branch writes this file. Moved here from the branch's PROGRESS.md on 3
 - **Not in this release:** the **"By Admin" view** in Reports → Client work (owner 29 Nov, #89 7252669735). It follows as **v3.0.1** right after.
 - **Then:** full CI (4 shards) → probe `/clients/<id>` (Owner, Admin) and `/reports*`, paired with main → READY on #89 with the walk script (steps 6, 8, 13 and the summary).
 
+## The client deliverable summary: built (30 Nov 2026)
+- Migration `20261130111159_v30_client_deliverables` (new `report_client_deliverables(client, from, to)`, security invoker, `reports.all`); pgTAP 144 is 59 tests (values for two clients, every role refused, anon and service_role no grant, guard).
+- `modules/reports`: `getClientDeliverables`, the action `readClientDeliverables` (the section's period switch reads through it, so the client's page never reloads and history never grows), `deliverableBar`, `deliverableSummaryLines`, `onTimePercent`, `periodPhrase`; components `client-deliverables.tsx` (client) and `client-deliverables-view.tsx` (shared with `ClientDeliverablesSkeleton`).
+- Client Overview: the read starts only after `can(viewer.role, "reports.all")`; its own Suspense; the route's `loading.tsx` draws the skeleton for the Owner. The empty state keeps the full state's height (loading-screens trace).
+- e2e `client-deliverables.spec.ts` (Owner at 1280/375/430, installed back, Admin's HTML has none of it); loading-screens row updated.
+- Guide: `owner-client-summary` topic. **Picture still to take** (daytime window): add a shot `owner/client-summary` in `e2e/guide-shots.ts` and to the topic's steps.
+- Found while building: Custom from a week that runs past today set To after today and the date field's `max` stopped the form; Custom now starts with To at today at most.
+
 ## Earlier
 - **STOPPED (Thu 26 Nov 2026, 14:22 UTC, owner's instruction via the advisor). v3.0 builder handoff: resume only when the advisor says so.**
   - **`phase-v30-reports`:** head `e078b4606f25ab5541e002e0c314db8032a62dd3`, clean. The walk fixes (steps 6, 7, 8, 9, 12, 13) are in; full CI 45777794458 is green (#89 7186629550). The advisor approved step 12's wording. Migration `20261126071201_v30_stage_name_spelling` is unique across every branch.

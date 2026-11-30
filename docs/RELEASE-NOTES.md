@@ -13,6 +13,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **People:** a card per person, in name order, with freelancers in their own block. Each card shows tasks completed, on time, revision loops, the time to the first hand-in, how quickly tasks are noted, and what is open and overdue now. In the Month view it also shows days worked, additional and comp leave, late days, early leaves and half days. Nothing is ranked or coloured. Below the cards, "Late and overdue tasks" counts the late tasks by person, by type and by client, each with its late reason.
 - **Stage durations:** how long each deliverable stage took, from the stage before it. Same-named stages count together whatever their capitals ("Edit" and "edit"): first across every project, then per project, slowest first.
 - **Client work:** each client's deliverables for the period: planned and done, on time, done in the period, overdue now, on hold now and projects completed, with the totals first. No amounts yet; revenue joins this report later.
+- **A deliverables summary on each client's page** (Overview, under the active projects; only you see it): this month's planned deliverables as one bar of done and pending, with the overdue ones in red, then planned, done, pending, on time, overdue now, on hold now and projects completed. Week, Month and Custom change it in place. No amounts.
 - **The guide** has a topic for each report.
 
 ### What Admins will notice

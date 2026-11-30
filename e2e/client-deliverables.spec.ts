@@ -1,0 +1,166 @@
+import type { Page, TestInfo } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import {
+  expectBackStack,
+  hydrated,
+  memberIdOf,
+  removeClientFixture,
+  rpcAs,
+  runInstalled,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  storageStateFor,
+  USERS,
+} from "./helpers";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
+
+/**
+ * The Owner's client deliverable summary on a client's Overview (owner 30 Nov 2026): this month's
+ * planned deliverables as done / pending (overdue marked), with the facts under it; Week · Month ·
+ * Custom switch the summary in place, adding no history (§14.2 d). The client's own Admin opens
+ * the same page and gets none of it: not in the HTML, not in the page's data.
+ */
+
+const isPhone = (info: TestInfo) => info.project.name !== "desktop";
+
+/** An Active client run by the seeded Admin, with one project of three deliverables this month:
+ * one done, one planned for today and, past the 1st, one overdue. */
+async function summaryClient(
+  info: TestInfo,
+): Promise<{ id: string; name: string; overdue: boolean }> {
+  const name = `Summary client ${info.project.name} ${info.title.slice(0, 24)}`;
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const client = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name,
+    admin_id: await memberIdOf(USERS.admin.email),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+    client_id: client.id,
+  });
+  const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+    client_id: client.id,
+    name: "Summary project",
+    recurrence: "monthly",
+    stages: [],
+    items: ["Summary done", "Summary today", "Summary late"],
+  });
+  const today = todayIST();
+  const firstOfMonth = `${today.slice(0, 8)}01`;
+  // The late one sits on the 1st (overdue from the 2nd on); on the 1st itself it is just today's.
+  const overdue = today !== firstOfMonth;
+  const items = await serviceSelect<{ id: string; title: string }>(
+    `project_items?project_id=eq.${project}&select=id,title`,
+  );
+  const idOf = (title: string) => items.find((item) => item.title === title)!.id;
+  await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: today });
+  await serviceUpdate(`project_items?id=eq.${idOf("Summary late")}`, {
+    planned_date: overdue ? firstOfMonth : today,
+  });
+  await serviceUpdate(`project_items?id=eq.${idOf("Summary done")}`, {
+    state: "done",
+    done_at: systemClock().toISOString(),
+    done_by: await memberIdOf(USERS.admin.email),
+  });
+  return { id: client.id, name, overdue };
+}
+
+const summary = (page: Page) => page.locator('[data-slot="client-deliverables"]');
+
+test.describe("the Owner's client deliverable summary", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("this month's deliverables at a glance; the period switches in place", async ({
+    page,
+  }, info) => {
+    const client = await summaryClient(info);
+    try {
+      await page.goto(`/clients/${client.id}`);
+      await hydrated(page);
+      const section = summary(page);
+      await expect(section.getByRole("heading", { name: "Deliverables summary" })).toBeVisible();
+      await expect(section.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
+      const lines = section.locator('[data-slot="summary-lines"]');
+      await expect(lines).toContainText("Planned3 deliverables");
+      await expect(lines).toContainText("Done1 of 3");
+      await expect(lines).toContainText(client.overdue ? "Pending2 · 1 overdue" : "Pending2");
+      await expect(
+        section.locator('[data-slot="summary-bar"] [data-part="overdue"]'),
+      ).toHaveAttribute("style", client.overdue ? /width: ?33\./ : /width: ?0%/);
+      // Counts only (invariant 2).
+      await expect(section).not.toContainText("₹");
+
+      // Week, then Custom: the address and the history stay as they were.
+      const url = page.url();
+      const entries = await page.evaluate(() => history.length);
+      await section.getByRole("button", { name: "Week", exact: true }).click();
+      await expect(section.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This week");
+      await expect(section.locator('[data-slot="summary-lines"]')).toBeVisible();
+      await section.getByRole("button", { name: "Custom", exact: true }).click();
+      const range = section.locator('[data-slot="summary-custom-range"]');
+      await range.getByLabel("From", { exact: true }).fill(addISTDays(todayIST(), -400));
+      await range.getByRole("button", { name: "Show", exact: true }).click();
+      await expect(range).toContainText("(up to a year)");
+      await expect(section.locator('[data-slot="summary-lines"]')).toBeVisible();
+      expect(page.url()).toBe(url);
+      expect(await page.evaluate(() => history.length)).toBe(entries);
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+
+  test("installed: the period switch adds no history; one back leaves the client", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    const client = await summaryClient(info);
+    try {
+      await runInstalled(page);
+      await page.goto("/clients");
+      await hydrated(page);
+      await page.goto(`/clients/${client.id}`);
+      await hydrated(page);
+      const section = summary(page);
+      await section.getByRole("button", { name: "Week", exact: true }).click();
+      await section.getByRole("button", { name: "Previous week" }).click();
+      await section.getByRole("button", { name: "Month", exact: true }).click();
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
+      await expectBackStack(page, [{ url: /\/clients$/ }]);
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+});
+
+test.describe("the client's Admin", () => {
+  test.use({ storageState: storageStateFor("admin") });
+
+  test("never gets the summary: not drawn, not in the page's data", async ({ page }, info) => {
+    const client = await summaryClient(info);
+    try {
+      const response = await page.goto(`/clients/${client.id}`);
+      await hydrated(page);
+      await expect(page.locator('[data-slot="client-overview"]')).toBeVisible();
+      await expect(summary(page)).toHaveCount(0);
+      await expect(page.locator('[data-slot="loading-client-deliverables"]')).toHaveCount(0);
+      // The streamed HTML carries the page's RSC payload too: neither names the summary.
+      const html = (await response?.text()) ?? "";
+      expect(html).not.toContain("Deliverables summary");
+      expect(html).not.toContain("client-deliverables");
+      expect(html).not.toContain("pendingOverdue");
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+});

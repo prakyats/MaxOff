@@ -135,6 +135,22 @@ export function periodLabel(period: Period, today: ISODate): string {
   return `${day(period.from, "d MMM")} – ${day(period.to, "d MMM")}`;
 }
 
+/** The period inside a sentence: "this week", "in October 2026", "from 1 Oct to 15 Oct". */
+export function periodPhrase(period: Period, today: ISODate): string {
+  const day = (date: ISODate, pattern: string) => formatIST(istDayStart(date), pattern);
+  if (period.kind === "week") {
+    return period.from === weekOf(today).from
+      ? "this week"
+      : `in the week of ${day(period.from, "d MMM")}`;
+  }
+  if (period.kind === "month") {
+    return period.from === monthOf(today).from
+      ? "this month"
+      : `in ${day(period.from, "MMMM yyyy")}`;
+  }
+  return `from ${day(period.from, "d MMM")} to ${day(period.to, "d MMM")}`;
+}
+
 /**
  * The line under a custom range that was too long (owner walk, v3.0 step 6): "Showing 26 Nov 2025
  * – 26 Nov 2026 (up to a year)". Null when the range was shown whole.

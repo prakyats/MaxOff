@@ -334,3 +334,69 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
   }
   return total;
 }
+
+/**
+ * One client's deliverables for a period (`report_client_deliverables`; the Owner's summary on
+ * the client's page, owner 30 Nov 2026). Counts only, never money.
+ */
+export type ClientDeliverables = {
+  planned: number;
+  done: number;
+  doneOnTime: number;
+  /** Planned and not done, overdue ones included (owner 29 Nov). */
+  pending: number;
+  /** Of the pending, past the planned date (the bar's red part). */
+  pendingOverdue: number;
+  overdueNow: number;
+  onHold: number;
+  projectsCompleted: number;
+};
+
+/** The summary's bar: shares of the planned, in order done, pending, overdue (each 0..100). */
+export type DeliverableBar = { done: number; pending: number; overdue: number };
+
+export function deliverableBar(facts: ClientDeliverables): DeliverableBar {
+  if (facts.planned <= 0) return { done: 0, pending: 0, overdue: 0 };
+  const share = (count: number) => (Math.max(0, count) / facts.planned) * 100;
+  const overdue = Math.min(facts.pendingOverdue, facts.pending);
+  return {
+    done: share(facts.done),
+    pending: share(facts.pending - overdue),
+    overdue: share(overdue),
+  };
+}
+
+/** "50%", or null while nothing planned is done (no percentage of nothing). */
+export function onTimePercent(facts: ClientDeliverables): string | null {
+  if (facts.done <= 0) return null;
+  return `${Math.round((facts.doneOnTime / facts.done) * 100)}%`;
+}
+
+/** The summary's lines under the bar, in plain words. */
+export function deliverableSummaryLines(facts: ClientDeliverables): FactLine[] {
+  const percent = onTimePercent(facts);
+  return [
+    { key: "planned", label: "Planned", value: deliverables(facts.planned) },
+    { key: "done", label: "Done", value: `${facts.done} of ${facts.planned}` },
+    {
+      key: "pending",
+      label: "Pending",
+      value:
+        facts.pendingOverdue > 0
+          ? `${facts.pending} · ${facts.pendingOverdue} overdue`
+          : String(facts.pending),
+    },
+    {
+      key: "on-time",
+      label: "On time",
+      value: percent ? `${percent} of those done` : "Nothing done yet",
+    },
+    { key: "overdue", label: "Overdue now", value: deliverables(facts.overdueNow) },
+    { key: "held", label: "On hold now", value: deliverables(facts.onHold) },
+    {
+      key: "projects",
+      label: "Projects completed",
+      value: facts.projectsCompleted === 1 ? "1 project" : `${facts.projectsCompleted} projects`,
+    },
+  ];
+}

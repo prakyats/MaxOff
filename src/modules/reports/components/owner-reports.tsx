@@ -5,6 +5,13 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
+  SummaryBodySkeleton,
+  SummaryFrame,
+  SummaryPager,
+  SummarySwitch,
+} from "./client-deliverables-view";
+
+import {
   type ClientWorkFacts,
   clientLines,
   type DelayFact,
@@ -346,6 +353,28 @@ export function ClientWorkCardSkeleton() {
         <Skeleton className="h-3.5 w-32" />
       </span>
       <FactsSkeleton count={CLIENT_FACT_COUNT} />
+    </div>
+  );
+}
+
+/**
+ * The Owner's client deliverable summary while it loads (owner 30 Nov 2026), traced: the card and
+ * its heading, the switch on Month (the summary opens on this month), the pager row with the
+ * period's words as a bar, then the bar, its key and the seven lines (`SummaryBodySkeleton`).
+ */
+export function ClientDeliverablesSkeleton({
+  slot = "loading-client-deliverables",
+}: {
+  slot?: string;
+}) {
+  return (
+    <div role="status" aria-busy="true" data-slot={slot}>
+      <span className="sr-only">Loading the deliverables summary</span>
+      <SummaryFrame slot={`${slot}-card`}>
+        <SummarySwitch chosen="month" />
+        <SummaryPager label={<Skeleton className="h-4 w-24" />} />
+        <SummaryBodySkeleton />
+      </SummaryFrame>
     </div>
   );
 }

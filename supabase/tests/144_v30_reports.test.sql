@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(50);
+select plan(59);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -252,6 +252,37 @@ select is((select row(planned, done, done_on_time, done_in_period, overdue_now, 
 select is((select row(planned, overdue_now, on_hold, projects_completed)::text from work where client_id = pg_temp.fx('client2')),
   '(1,0,1,1)', 'client 2: the held deliverable is on hold, never overdue; one project completed');
 select is((select count(*)::integer from work where client_name like 'Report client 144%'), 2, 'one row per client with work');
+
+-- 6b. One client's deliverables (the Owner's summary on the client's page, 30 Nov 2026) ----------
+-- client: i1, i2, i3 planned (i4 cancelled), i1 and i2 done, i1 on time, i3 pending and overdue.
+-- client2: i5 planned in the held project, pending but on hold (never overdue); proj2 completed.
+select results_eq(
+  $$ select * from public.report_client_deliverables(pg_temp.fx('client'), '2025-03-01', '2025-03-31') $$,
+  $$ values (3, 2, 1, 1, 1, 1, 0, 0) $$,
+  'Owner: one client: planned 3, done 2, on time 1, pending 1 (overdue 1), overdue now 1, none held or completed');
+select results_eq(
+  $$ select * from public.report_client_deliverables(pg_temp.fx('client2'), '2025-03-01', '2025-03-31') $$,
+  $$ values (1, 0, 0, 1, 0, 0, 1, 1) $$,
+  'Owner: a held deliverable is pending and on hold, never overdue; a completed project counts');
+select throws_ok($$ select * from public.report_client_deliverables(null, '2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'no client: refused');
+select throws_ok($$ select * from public.report_client_deliverables(pg_temp.fx('client'), '2024-01-01', '2025-03-31') $$,
+  'P0001', null, 'over 366 days: refused');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_client_deliverables(pg_temp.fx('client'), '2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Admin (the client''s own): refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_client_deliverables(pg_temp.fx('client'), '2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_client_deliverables(pg_temp.fx('client'), '2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_client_deliverables(uuid, date, date)', 'execute'),
+  'anon may not call report_client_deliverables');
+select ok(not has_function_privilege('service_role', 'public.report_client_deliverables(uuid, date, date)', 'execute'),
+  'service_role may not');
+select pg_temp.as_member('owner');
 
 -- 7. Nothing written --------------------------------------------------------------------------------
 select is((select provolatile from pg_proc where oid = 'public.report_client_work(date, date)'::regprocedure), 's',

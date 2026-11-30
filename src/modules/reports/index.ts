@@ -21,6 +21,7 @@ export {
   overdueNow,
   parsePeriod,
   periodHref,
+  periodPhrase,
   periodLabel,
   previousPeriod,
   rework,
@@ -61,6 +62,7 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  * the client-work card's `revenue` slot is filled only by the page through `modules/revenue`.
  */
 export {
+  getClientDeliverables,
   listClientWork,
   listDelays,
   listPeopleFacts,
@@ -68,6 +70,10 @@ export {
 } from "./data/owner-reports";
 export {
   clientLines,
+  deliverableBar,
+  deliverableSummaryLines,
+  onTimePercent,
+  type ClientDeliverables,
   clientTotals,
   daysWords,
   delayPatterns,
@@ -90,6 +96,7 @@ export {
 export {
   AttendanceFacts,
   CARD_GRID_CLASS,
+  ClientDeliverablesSkeleton,
   ClientWorkCard,
   ClientWorkCardSkeleton,
   DelayReport,

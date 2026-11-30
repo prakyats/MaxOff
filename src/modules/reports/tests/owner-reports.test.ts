@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type ClientDeliverables,
   clientLines,
   clientTotals,
   daysWords,
+  deliverableBar,
+  deliverableSummaryLines,
   delayPatterns,
   delayWords,
   type DelayFact,
   medianWords,
+  onTimePercent,
   peopleRows,
   type PersonFacts,
   personLines,
@@ -17,9 +21,11 @@ import {
 } from "../domain/owner-reports";
 import {
   clippedWords,
+  monthOf,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   periodHref,
+  periodPhrase,
   weekOf,
 } from "../domain/work-report";
 
@@ -303,5 +309,56 @@ describe("client work", () => {
       done: 4,
       projectsCompleted: 1,
     });
+  });
+});
+
+describe("the Owner's client deliverable summary (owner 30 Nov 2026)", () => {
+  const facts = (over: Partial<ClientDeliverables> = {}): ClientDeliverables => ({
+    planned: 8,
+    done: 4,
+    doneOnTime: 3,
+    pending: 4,
+    pendingOverdue: 1,
+    overdueNow: 2,
+    onHold: 1,
+    projectsCompleted: 1,
+    ...over,
+  });
+
+  it("the bar splits the planned into done, pending and the overdue part of the pending", () => {
+    expect(deliverableBar(facts())).toEqual({ done: 50, pending: 37.5, overdue: 12.5 });
+    expect(deliverableBar(facts({ planned: 0, done: 0, pending: 0, pendingOverdue: 0 }))).toEqual({
+      done: 0,
+      pending: 0,
+      overdue: 0,
+    });
+  });
+
+  it("pending counts overdue ones too (owner 29 Nov); on time is of those done", () => {
+    expect(deliverableSummaryLines(facts()).map((line) => [line.label, line.value])).toEqual([
+      ["Planned", "8 deliverables"],
+      ["Done", "4 of 8"],
+      ["Pending", "4 · 1 overdue"],
+      ["On time", "75% of those done"],
+      ["Overdue now", "2 deliverables"],
+      ["On hold now", "1 deliverable"],
+      ["Projects completed", "1 project"],
+    ]);
+    expect(onTimePercent(facts({ done: 0, doneOnTime: 0 }))).toBeNull();
+    expect(
+      deliverableSummaryLines(facts({ done: 0, doneOnTime: 0, pendingOverdue: 0 }))
+        .filter((line) => ["pending", "on-time"].includes(line.key))
+        .map((line) => line.value),
+    ).toEqual(["4", "Nothing done yet"]);
+  });
+
+  it("names the period inside the empty sentence", () => {
+    expect(periodPhrase(monthOf(TODAY), TODAY)).toBe("this month");
+    expect(periodPhrase(weekOf(TODAY), TODAY)).toBe("this week");
+    expect(periodPhrase(monthOf("2026-10-05"), TODAY)).toBe("in October 2026");
+    expect(periodPhrase(weekOf("2026-11-10"), TODAY)).toBe("in the week of 9 Nov");
+    expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
+      "from 1 Oct to 15 Oct",
+    );
   });
 });

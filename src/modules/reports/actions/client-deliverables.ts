@@ -1,0 +1,31 @@
+"use server";
+
+import { z } from "zod";
+
+import { action, ok, type Result } from "@/core/errors";
+import { assertPermission } from "@/core/permissions/server";
+import { isISODate } from "@/core/time";
+
+import { getClientDeliverables } from "../data/owner-reports";
+import type { ClientDeliverables } from "../domain/owner-reports";
+
+/**
+ * The Owner's client deliverable summary for another period (owner 30 Nov 2026): the section's
+ * Week · Month · Custom switch reads here instead of navigating, so the client's page never
+ * reloads under it. zod → `assertPermission("reports.all")` → the read (the database refuses
+ * anyone else too, and any period over 366 days). Read only: nothing to revalidate.
+ */
+const isoDate = z.string().refine(isISODate, "Choose a date.");
+const schema = z
+  .object({ clientId: z.uuid(), from: isoDate, to: isoDate })
+  .refine((input) => input.from <= input.to, "Choose a period.");
+
+export type ReadClientDeliverablesInput = z.input<typeof schema>;
+
+export const readClientDeliverables = action(
+  async (input: ReadClientDeliverablesInput): Promise<Result<ClientDeliverables>> => {
+    const data = schema.parse(input);
+    await assertPermission("reports.all");
+    return ok(await getClientDeliverables(data.clientId, data.from, data.to));
+  },
+);

@@ -5,7 +5,13 @@ import { cache } from "react";
 import { createServerSupabase } from "@/core/db/server";
 import type { ISODate } from "@/core/time";
 
-import type { ClientWorkFacts, DelayFact, PersonFacts, StageFact } from "../domain/owner-reports";
+import type {
+  ClientDeliverables,
+  ClientWorkFacts,
+  DelayFact,
+  PersonFacts,
+  StageFact,
+} from "../domain/owner-reports";
 
 /**
  * The Owner's reports' reads (v3.0, 9.3): one database function each, counted in the database and
@@ -95,5 +101,29 @@ export const listClientWork = cache(
       onHold: num(row.on_hold) ?? 0,
       projectsCompleted: num(row.projects_completed) ?? 0,
     }));
+  },
+);
+
+/** One client's deliverables for the period (`report_client_deliverables`): counts, never money. */
+export const getClientDeliverables = cache(
+  async (clientId: string, from: ISODate, to: ISODate): Promise<ClientDeliverables> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_deliverables", {
+      p_client_id: clientId,
+      p_from: from,
+      p_to: to,
+    });
+    if (error) throw error;
+    const row = data[0];
+    return {
+      planned: num(row?.planned) ?? 0,
+      done: num(row?.done) ?? 0,
+      doneOnTime: num(row?.done_on_time) ?? 0,
+      pending: num(row?.pending) ?? 0,
+      pendingOverdue: num(row?.pending_overdue) ?? 0,
+      overdueNow: num(row?.overdue_now) ?? 0,
+      onHold: num(row?.on_hold) ?? 0,
+      projectsCompleted: num(row?.projects_completed) ?? 0,
+    };
   },
 );

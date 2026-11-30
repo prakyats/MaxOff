@@ -726,7 +726,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): Key people under the two active projects, then the contacts under the tasks line.
+  // Owner): the deliverable summary and Key people under the two active projects, then the
+  // contacts under the tasks line.
   {
     role: "owner",
     path: "/clients/:client",
@@ -734,12 +735,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
+      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      "deliverables summary": {
+        held: '[data-slot="loading-client-deliverables"]',
+        settled: '[data-slot="client-deliverables"]',
+      },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(2)',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(4) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
         settled: '[data-slot="contact-list"]',
       },
     },

@@ -6194,6 +6194,19 @@ export type Database = {
           state: string;
         }[];
       };
+      report_client_deliverables: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: {
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
       report_client_work: {
         Args: { p_from: string; p_to: string };
         Returns: {

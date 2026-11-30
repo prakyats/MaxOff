@@ -1048,13 +1048,39 @@ export const OWNER_GUIDE: Guide = {
           summary: "Overview, Projects and Brand, with History in the header.",
           blocks: [
             text(
-              'A client page has the tabs Overview, Projects and Brand; the clock in its header opens its History. Overview opens with the client\'s active projects and their progress (each bar counts stages: "50% of stages", and a finished one-time project reads "Ready to complete" and a project on hold reads "On hold"), then "Key people": the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed "Archived (n)" at their foot, each with Restore and Delete), details, and "Requirements and notes". Details lists only what is filled in; the empty ones fold into "Add details", which opens Edit. Activity is the client\'s history, newest first; your own changes read "You".',
+              'A client page has the tabs Overview, Projects and Brand; the clock in its header opens its History. Overview opens with the client\'s active projects and their progress (each bar counts stages: "50% of stages", and a finished one-time project reads "Ready to complete" and a project on hold reads "On hold"), then your "Deliverables summary" (only you see it), then "Key people": the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed "Archived (n)" at their foot, each with Restore and Delete), details, and "Requirements and notes". Details lists only what is filled in; the empty ones fold into "Add details", which opens Edit. Activity is the client\'s history, newest first; your own changes read "You".',
             ),
             text(
               '"Owner\'s notes" is yours alone. It says "Only you see these", and Admins never see it. You are also the only one who sees the reason a client was closed.',
             ),
           ],
           keywords: ["notes", "owner notes", "private", "overview", "activity", "brand"],
+        },
+        {
+          id: "owner-client-summary",
+          title: "See a client's deliverables summary",
+          summary: "This month's deliverables for one client: done, pending and overdue.",
+          blocks: [
+            text(
+              "On a client's Overview, under the active projects, \"Deliverables summary\" shows that client's deliverables planned in the period: one bar of done (green) and pending, with the overdue part in red, then Planned, Done, Pending (overdue ones included), On time (of those done), Overdue now, On hold now and Projects completed. It shows counts only, never amounts.",
+            ),
+            steps(
+              "Open Clients and tap a client.",
+              'Read "Deliverables summary" on Overview. It opens on this month.',
+              "Tap Week or Custom to change the period, or the arrows to step back a week or a month. The page stays where it is, and Back still leaves the client.",
+            ),
+            note(
+              "Only you see this summary. A client's Admin never does. A Custom range can be up to a year; a longer one shows its latest year.",
+            ),
+          ],
+          keywords: [
+            "client summary",
+            "deliverables summary",
+            "planned",
+            "pending",
+            "overdue",
+            "on time",
+          ],
         },
       ],
     },
