@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type PacedClient,
+  pacedByAdmin,
+  paceStatus,
+  percentOf,
+  sumPaced,
+  trendArrow,
   adminSecondary,
   byAdmin,
   type ClientAdminFacts,
@@ -31,6 +37,8 @@ import {
   parsePeriod,
   periodHref,
   periodPhrase,
+  periodShare,
+  previousWords,
   weekOf,
 } from "../domain/work-report";
 
@@ -431,6 +439,77 @@ describe("the By Admin view (owner 29 and 30 Nov 2026)", () => {
   it("the view stays in the period's address", () => {
     expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
       "/reports/client-work?period=month&at=2026-11-01&view=admin",
+    );
+  });
+});
+
+describe("By Admin v2: status, order, trends and the today tick (owner 30 Nov 2026)", () => {
+  const paced = (over: Partial<PacedClient>): PacedClient => ({
+    clientId: "c",
+    clientName: "Client",
+    adminId: "a",
+    planned: 4,
+    done: 2,
+    doneOnTime: 2,
+    pending: 2,
+    pendingOverdue: 0,
+    overdueNow: 0,
+    onHold: 0,
+    projectsCompleted: 0,
+    dueSoFar: 3,
+    dueNext3Days: 0,
+    oldestOverdueDays: null,
+    prevPlanned: 0,
+    prevDone: 0,
+    prevDoneOnTime: 0,
+    prevPending: 0,
+    ...over,
+  });
+
+  it("Behind when anything is overdue, At risk when something is due in 3 days, else On track", () => {
+    expect(paceStatus({ overdueNow: 1, dueNext3Days: 4 })).toBe("behind");
+    expect(paceStatus({ overdueNow: 0, dueNext3Days: 1 })).toBe("at-risk");
+    expect(paceStatus({ overdueNow: 0, dueNext3Days: 0 })).toBe("on-track");
+  });
+
+  it("orders Admins Behind → At risk → On track, then by overdue; sums the oldest as the oldest", () => {
+    const groups = pacedByAdmin(
+      [
+        paced({ clientId: "1", adminId: "a", dueNext3Days: 2 }),
+        paced({ clientId: "2", adminId: "b", overdueNow: 1, oldestOverdueDays: 3 }),
+        paced({ clientId: "3", adminId: "b", overdueNow: 2, oldestOverdueDays: 9 }),
+        paced({ clientId: "4", adminId: null, overdueNow: 1, oldestOverdueDays: 1 }),
+        paced({ clientId: "5", adminId: "c", pending: 0, done: 4 }),
+      ],
+      (id) => ({ a: "Asha", b: "Bina", c: "Chetan" })[id] ?? "An Admin",
+    );
+    expect(groups.map((group) => [group.name, group.status])).toEqual([
+      ["Bina", "behind"],
+      ["Unassigned", "behind"],
+      ["Asha", "at-risk"],
+      ["Chetan", "on-track"],
+    ]);
+    expect(groups[0]?.totals).toMatchObject({ overdueNow: 3, oldestOverdueDays: 9 });
+    expect(groups[0]?.clients.map((client) => client.clientId)).toEqual(["3", "2"]);
+  });
+
+  it("trends and percentages in few words", () => {
+    expect(trendArrow(11, 3)).toBe("▲8");
+    expect(trendArrow(2, 5)).toBe("▼3");
+    expect(trendArrow(4, 4)).toBe("=");
+    expect(percentOf(12, 19)).toBe(63);
+    expect(percentOf(1, 0)).toBeNull();
+    expect(sumPaced([]).oldestOverdueDays).toBeNull();
+  });
+
+  it("the today tick and the period before", () => {
+    expect(periodShare(monthOf(TODAY), TODAY)).toBeCloseTo((25 / 30) * 100);
+    expect(periodShare(monthOf("2026-10-05"), TODAY)).toBe(100);
+    expect(periodShare(monthOf("2026-12-05"), TODAY)).toBe(0);
+    expect(previousWords(monthOf(TODAY), TODAY)).toBe("vs Oct");
+    expect(previousWords(weekOf(TODAY), TODAY)).toBe("vs last week");
+    expect(previousWords({ kind: "custom", from: "2026-10-01", to: "2026-10-10" }, TODAY)).toBe(
+      "vs the days before",
     );
   });
 });

@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(74);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -309,6 +309,41 @@ select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_client_work_by_admin(date, date)', 'execute'),
   'anon may not call report_client_work_by_admin');
 select ok(not has_function_privilege('service_role', 'public.report_client_work_by_admin(date, date)', 'execute'),
+  'service_role may not');
+select pg_temp.as_member('owner');
+
+-- 6d. Pace (By Admin v2, owner 30 Nov 2026) ---------------------------------------------------------
+-- March, February before it. client: i1, i2, i3 due so far (i4 cancelled); i3 open since 15 Mar,
+-- so its days overdue are today's distance from it; nothing in February. client2: i5 is held, so
+-- due so far but never overdue.
+select results_eq(
+  $$ select due_so_far, due_next_3_days, oldest_overdue_days, prev_planned, prev_done, prev_done_on_time, prev_pending
+     from public.report_client_pace('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') where client_id = pg_temp.fx('client') $$,
+  $$ select 3, 0, (app.today_ist() - date '2025-03-15')::integer, 0, 0, 0, 0 $$,
+  'Owner: due so far, nothing due in 3 days, the oldest overdue''s days, an empty previous period');
+select results_eq(
+  $$ select due_so_far, oldest_overdue_days from public.report_client_pace('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28')
+     where client_id = pg_temp.fx('client2') $$,
+  $$ values (1, null::integer) $$,
+  'Owner: a held deliverable is due so far but never overdue');
+select results_eq(
+  $$ select prev_planned, prev_done, prev_done_on_time, prev_pending
+     from public.report_client_pace('2025-04-01', '2025-04-30', '2025-03-01', '2025-03-31') where client_id = pg_temp.fx('client') $$,
+  $$ values (3, 2, 1, 1) $$,
+  'Owner: March as the previous period: planned 3, done 2, on time 1, pending 1');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_client_pace('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Admin: report_client_pace refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_client_pace('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_client_pace('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_client_pace(date, date, date, date)', 'execute'),
+  'anon may not call report_client_pace');
+select ok(not has_function_privilege('service_role', 'public.report_client_pace(date, date, date, date)', 'execute'),
   'service_role may not');
 select pg_temp.as_member('owner');
 
