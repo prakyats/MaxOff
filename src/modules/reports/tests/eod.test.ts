@@ -159,7 +159,7 @@ describe("the report's payload", () => {
     expect(admin?.sent_back).toEqual({ count: 0, more: 0, items: [] });
     expect(admin?.reopened).toEqual({ count: 0, more: 0, items: [] });
     expect(admin && clientAdminName(admin)).toBe("Kiran");
-    expect(clientAdminName({ ...admin!, admin_id: null })).toBe("No Admin (yours)");
+    expect(clientAdminName({ ...admin!, admin_id: null })).toBe("Yours");
     expect(
       clientItemDetail({
         id: TASK,

@@ -60,7 +60,7 @@ describe("the morning message (v3.1 one truth, spec §B)", () => {
     expect(decisionsLine(0)).toBe("Nothing waits for you");
     expect(behindLine(parsed.behind[0]!)).toBe("Ravi: 3 overdue");
     expect(escalatedWords(parsed.behind[0]!)).toBe("2 escalated (told 2 days ago)");
-    expect(behindLine(parsed.behind[1]!)).toBe("No Admin (yours): 1 overdue");
+    expect(behindLine(parsed.behind[1]!)).toBe("Yours: 1 overdue");
     expect(escalatedWords(parsed.behind[1]!)).toBeNull();
     expect(escalatedWords({ ...parsed.behind[0]!, told_days: 1 })).toBe(
       "2 escalated (told yesterday)",

@@ -83,9 +83,9 @@ export function decisionsLine(total: number): string {
   return total === 1 ? "1 decision waits for you" : `${total} decisions wait for you`;
 }
 
-/** "Ravi: 5 overdue"; the Owner's own clients read "No Admin (yours)", as on every screen. */
+/** "Ravi: 5 overdue"; the Owner's own clients (run by him or with no Admin) read "Yours", as on every screen (v3.0.1). */
 export function behindLine(row: MorningPayload["behind"][number]): string {
-  return `${row.admin_id === null ? "No Admin (yours)" : (row.name ?? "An Admin")}: ${row.overdue} overdue`;
+  return `${row.admin_id === null ? "Yours" : (row.name ?? "An Admin")}: ${row.overdue} overdue`;
 }
 
 /** "2 escalated (told 2 days ago)": the Admin was told and the threshold passed; null when none. */

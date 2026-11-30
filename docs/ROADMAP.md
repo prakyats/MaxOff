@@ -375,6 +375,10 @@ Exit: the Owner sees Potential / Achieved / Remaining by client, category and mo
 - [ ] **v3.2 "Today"** (same spec §A; branch `phase-v32-today`, after v3.1 merges): the four-block Today, the Approve-all confirm sheet, the attendance "In" line, Attention, This week with exception chips only, the laptop two columns, the This-week arrow-wrap fix.
 - [ ] **9.2** [C] *(v2.1 part built, 19–25 Nov 2026: the project page's Billing section, the Revenue page `/reports/revenue`, and the one-time "Mark done and complete project" prompt; the rest (overrides, Billed / Not billed, a planned deliverable's own value, the client-page and dashboard panels) is v2.5 and later, so this stays unticked)* Revenue UI (via `modules/revenue` components): project billing setup, per-item values, overrides with notes, billing status, revenue panels on the client page and dashboard
 - [ ] **9.3** [H] Metrics views (raw employee, stage-duration, revision-loop, delay and workload facts) + reports pages (week, month, custom range). Scoped operational reports for Admins
+  - **v3.0 build (branch `phase-v30-reports`, 25 Nov 2026):**
+    - Built (not yet released): the Owner's People (with delays; the Month view adds attendance and working-hours counts), Stage durations (by name, ignoring case) and Client work. Each has week / month / custom ≤ 366 days, `report_*` functions (security invoker, pgTAP 144) and the Admin's stage-name grouping.
+    - Waits for v2.1: the revenue line on Client work, through `modules/revenue`.
+    - Not in v3.0: the 6-period trends table (decision 14).
 - [ ] **9.4** [H] Month close: snapshot builder, immutable versions, corrections
 
 ## Phase 10: Polish, hardening and full launch

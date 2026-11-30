@@ -49,6 +49,8 @@ const EDIT_PATTERN_SPECS = /edit-pattern\.spec\.ts$/;
 const CUSTOM_FIELDS_SPECS = /custom-fields\.spec\.ts$/;
 const STORAGE_SPECS = /storage\.spec\.ts$/;
 const CLIENTS_SPECS = /clients\.spec\.ts$/;
+// v3.0.1: the Owner as a client's assignee (pickers, 44 px targets at 375 and 430 px).
+const OWNER_ASSIGNEE_SPECS = /owner-assignee\.spec\.ts$/;
 const SELECT_SPECS = /select\.spec\.ts$/;
 const EXTRA_WORK_SPECS = /extra-work\.spec\.ts$/;
 /** v2.0.1: flexible comp leave, the split day (one seeded Crew member per project). */
@@ -254,6 +256,7 @@ export default defineConfig({
         CUSTOM_FIELDS_SPECS,
         STORAGE_SPECS,
         CLIENTS_SPECS,
+        OWNER_ASSIGNEE_SPECS,
         SELECT_SPECS,
         EXTRA_WORK_SPECS,
         SPLIT_LEAVE_SPECS,

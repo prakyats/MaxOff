@@ -7,7 +7,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(31);
 
 delete from public.early_leave_requests;
 delete from public.client_work_alerts;
@@ -238,8 +238,29 @@ select is((select (x ->> 'escalated')::int from mm2 where x ->> 'admin_id' = pg_
 select is((select (x ->> 'told_days')::int from mm2 where x ->> 'admin_id' = pg_temp.fx('ravi')::text), 2,
   'told 2 days before that morning');
 select is(app.morning_message_text(jsonb_build_object('behind', (select jsonb_agg(x) from mm2), 'yesterday_line', '{}'::jsonb)),
-  E'Ravi: 3 overdue · 2 escalated (told 2 days ago) · No Admin (yours): 1 overdue\nYesterday: 0 in, 0 deliverables done',
+  E'Ravi: 3 overdue · 2 escalated (told 2 days ago) · Yours: 1 overdue\nYesterday: 0 in, 0 deliverables done',
   'the escalated row first, in words; the Owner''s own clients never escalate');
+
+-- 7. v3.0.1 + v3.1 together: a client the Owner runs himself is his own, "Yours", with the clients that have no
+-- Admin: one row everywhere, never a group under his id, never escalated.
+insert into public.clients (id, org_id, name, state, admin_id, activated_at) values
+  ('00000000-0000-4000-8000-000000015114', pg_temp.fx('org'), 'Owner Run Co', 'active', pg_temp.fx('owner'), now());
+select pg_temp.as_member('owner');
+select public.project_create('00000000-0000-4000-8000-000000015114', 'Owner film', 'one_time', null, app.today_ist() + 10,
+  '{}'::text[], array['OR late']);
+select public.item_update(pg_temp.item('OR late'), jsonb_build_object('planned_date', app.today_ist() - 1));
+select pg_temp.as_system();
+create temporary table surf2 as select
+  app.eod_report_payload(pg_temp.fx('org'), app.today_ist(), now()) as eod,
+  app.morning_message_payload(pg_temp.fx('org'), now()) as mm;
+select is((select overdue from app.deliverables_by_admin(pg_temp.fx('org'), app.today_ist()) where admin_id is null), 2,
+  '"Yours": the Owner-run client''s overdue deliverable joins his draft client''s');
+select ok(not exists (select 1 from app.deliverables_by_admin(pg_temp.fx('org'), app.today_ist()) where admin_id = pg_temp.fx('owner')),
+  'never a group under the Owner''s id');
+select is((select (x #>> '{pace,overdue}')::int from surf2, jsonb_array_elements(eod #> '{client_work,admins}') x
+           where x -> 'admin_id' = 'null'::jsonb), 2, 'the end-of-day report''s "Yours" row says the same');
+select is((select (x ->> 'overdue')::int from surf2, jsonb_array_elements(mm -> 'behind') x
+           where x -> 'admin_id' = 'null'::jsonb), 2, 'and so does the morning message');
 
 select * from finish();
 rollback;
