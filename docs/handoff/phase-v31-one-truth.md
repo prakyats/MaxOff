@@ -10,7 +10,7 @@ Spec: `docs/handoff/one-truth-spec.md` (owner-approved 30 Nov 2026) §B, §C, §
 ## Decisions taken (told to the advisor; change if they say so)
 - E1 for the Owner: escalation + Q9 own-client reminder are recorded in `client_work_alerts` but not sent; the morning message's "who is behind" carries them. Admins' E1 unchanged. Task escalations stay instant.
 - The morning message keeps kind `owner_digest` (email settings, held-back label), adds a push (opens /today), stays read-at-insert.
-- "No Admin (yours)" (the existing label) for the Owner's own clients, not "Your clients".
+- "Yours" for the Owner's own clients (run by him or with no Admin), as v3.0.1 names them everywhere.
 - EOD "overdue now" is read at the day's end (planned ≤ the date) or now while the day is live.
 
 ## Must know

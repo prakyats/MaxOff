@@ -10,7 +10,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(55);
+select plan(56);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -290,13 +290,23 @@ select is((select count(*) from public.client_work_alerts where kind = 'cycle_un
 -- E1: the reminder to him, the escalation never.
 select pg_temp.clear();
 select app.client_work_alerts(pg_temp.s(-10));
-select is(pg_temp.n('owner', 'reminder_item_overdue'), 1::bigint, 'E1: the Owner gets the overdue reminder for his client');
-select is((pg_temp.last('owner', 'reminder_item_overdue')).title, 'Overdue: O late', 'about his item');
+-- v3.1 one truth (told once): the Owner's E1 reminder is recorded and carried by his 08:00 morning message
+-- under "Yours", never sent apart.
+select is(pg_temp.n('owner', 'reminder_item_overdue'), 0::bigint, 'E1: no separate reminder to the Owner for his client (v3.1: the morning message carries it)');
+select is((select count(*) from public.client_work_alerts where kind = 'item_overdue' and entity_id = pg_temp.fx('olate')
+           and recipient_id = pg_temp.fx('owner')), 1::bigint, 'it is recorded as told to him, about his item');
 select is(pg_temp.n('admin', 'reminder_item_overdue'), 1::bigint, 'Ravi gets his, as before');
 select pg_temp.clear();
 select app.client_work_alerts(pg_temp.s(-9));
-select is(pg_temp.n('owner', 'escalation_item_overdue'), 1::bigint, 'a day later: one escalation, about Ravi');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).title, 'Ravi Admin has a client item overdue', 'naming Ravi');
+select is((select count(*) from public.client_work_alerts where kind = 'item_overdue_escalation' and entity_id = pg_temp.fx('alate')
+           and recipient_id = pg_temp.fx('admin')), 1::bigint, 'a day later: one escalation recorded, about Ravi''s item');
+select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint,
+  'naming Ravi in the morning message, never as a separate notice (v3.1 told once)');
+select ok(exists (select 1 from jsonb_array_elements(app.morning_message_payload(pg_temp.fx('org'), pg_temp.s(-9)) -> 'behind') x
+                  where x ->> 'admin_id' = pg_temp.fx('admin')::text and (x ->> 'escalated')::int >= 1)
+          and exists (select 1 from jsonb_array_elements(app.morning_message_payload(pg_temp.fx('org'), pg_temp.s(-9)) -> 'behind') x
+                      where x ->> 'admin_id' is null and (x ->> 'overdue')::int >= 1 and (x ->> 'escalated')::int = 0),
+  'the morning message: Ravi escalated; his own clients under "Yours", never escalated');
 select is((select count(*) from public.client_work_alerts where kind = 'item_overdue_escalation' and entity_id = pg_temp.fx('olate')),
   0::bigint, 'never an escalation about the Owner''s own item');
 
