@@ -7,11 +7,14 @@ import {
   memberIdOf,
   pageHeader,
   removeClientFixture,
+  rpcAs,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   USERS,
 } from "./helpers";
+import { todayIST } from "../src/core/time";
 
 /**
  * v3.0.1, the Owner as a client's assignee (owner decision 2026-11-30, #89 7275905224): every
@@ -135,6 +138,42 @@ test.describe("the Owner", () => {
     if (isMobile) await expectTapTarget(page, mine);
     await expect(page.getByRole("option", { name: "Local Admin", exact: true })).toBeVisible();
   });
+
+  test("By Admin puts a client he runs in the one Yours card, never a card under his name", async ({
+    page,
+  }, info) => {
+    const name = nameOf(info, "Owner board");
+    const me = await ownerName();
+    const id = await seedClient(name, USERS.owner.email);
+    try {
+      await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", { client_id: id });
+      const project = await rpcAs<string>(
+        USERS.owner.email,
+        USERS.owner.password,
+        "project_create",
+        {
+          client_id: id,
+          name: "Board project",
+          recurrence: "monthly",
+          stages: [],
+          items: ["Board deliverable"],
+        },
+      );
+      await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: todayIST() });
+
+      await page.goto("/reports/client-work?view=admin");
+      await hydrated(page);
+      const view = page.locator('[data-slot="client-work-by-admin"]');
+      const yours = view.locator('[data-slot="admin-work-card"][aria-label="Yours"]');
+      await expect(yours).toHaveCount(1);
+      await expect(yours).toContainText(name);
+      await expect(view.locator(`[data-slot="admin-work-card"][aria-label="${me}"]`)).toHaveCount(
+        0,
+      );
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
 });
 
 test.describe("an Admin", () => {
@@ -143,6 +182,9 @@ test.describe("an Admin", () => {
   test("never sees the Owner as a choice, nor a client he runs", async ({ page }, info) => {
     const name = nameOf(info, "Owner only");
     const id = await seedClient(name, USERS.owner.email);
+    // One of the Admin's own, so the list (and its filters) is there whatever ran before.
+    const own = nameOf(info, "Admin own");
+    await seedClient(own, USERS.admin.email);
     const me = await ownerName();
 
     await page.goto("/clients");
@@ -156,10 +198,14 @@ test.describe("an Admin", () => {
 
     await page.locator('[data-filter="state"]').click();
     await page.getByRole("option", { name: "All states" }).click();
-    await page.locator('[data-slot="data-search"] input').fill(name);
+    const search = page.locator('[data-slot="data-search"] input');
+    await search.fill(own);
+    await expect(page.getByText(own).filter({ visible: true }).first()).toBeVisible();
+    await search.fill(name);
     await expect(page.getByText(name)).toHaveCount(0);
     await page.goto(`/clients/${id}`);
     await expect(page.getByText("Page not found")).toBeVisible();
     await removeClientFixture(name);
+    await removeClientFixture(own);
   });
 });

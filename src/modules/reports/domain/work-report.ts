@@ -28,10 +28,22 @@ export const ENGAGEMENT_LABELS: Record<Engagement, string> = {
 
 // The period -------------------------------------------------------------------------------------------
 
-export type Period = { kind: "week" | "month" | "custom"; from: ISODate; to: ISODate };
+export type Period = {
+  kind: "week" | "month" | "custom";
+  from: ISODate;
+  to: ISODate;
+  /** A custom range longer than allowed, cut to its latest days (the screen says so). */
+  clipped?: true;
+};
 
-/** The longest custom range (a quarter): the report reads every hand-in in it. */
+/** The longest custom range of the Admin's report (a quarter): it reads every hand-in in it. */
 export const CUSTOM_MAX_DAYS = 92;
+
+/**
+ * The longest custom range of the Owner's reports (v3.0; kickoff 9 decision 12: "custom range
+ * ≤ 366 days"): they are counted in the database (`report_*`), never read row by row.
+ */
+export const OWNER_CUSTOM_MAX_DAYS = 366;
 
 /** The IST week (Monday to Sunday) holding `date`. */
 export function weekOf(date: ISODate): Period {
@@ -59,12 +71,16 @@ function days(period: Pick<Period, "from" | "to">): number {
 
 /**
  * The period the address asks for (`?period=week|month&at=<date>`, or `?from=&to=` for a custom
- * range), else this week. A custom range is clamped to `CUSTOM_MAX_DAYS` and never runs past
- * today; an unreadable one falls back to this week.
+ * range), else this week. A custom range is clamped to `maxDays` (the Admin's `CUSTOM_MAX_DAYS`
+ * unless given) and never runs past today; an unreadable one falls back to this week. With no
+ * period at all it opens on `fallback`'s (v3.0: the Owner's reports open on this month).
  */
 export function parsePeriod(
   params: Readonly<Record<string, string | string[] | undefined>>,
   today: ISODate,
+  maxDays: number = CUSTOM_MAX_DAYS,
+  /** The kind an address without one opens on: the Admin's report a week, the Owner's a month. */
+  fallback: "week" | "month" = "week",
 ): Period {
   const one = (key: string) => {
     const value = params[key];
@@ -74,12 +90,16 @@ export function parsePeriod(
   const to = one("to");
   if (isISODate(from) && isISODate(to) && from <= to && from <= today) {
     const end = to > today ? today : to;
-    const limit = addISTDays(from, CUSTOM_MAX_DAYS - 1);
-    return { kind: "custom", from, to: end > limit ? limit : end };
+    // Too long: keep the latest `maxDays` ending at To (the recent days are the ones asked about).
+    const start = addISTDays(end, -(maxDays - 1));
+    return start > from
+      ? { kind: "custom", from: start, to: end, clipped: true }
+      : { kind: "custom", from, to: end };
   }
   const at = one("at");
   const anchor = isISODate(at) && at <= today ? at : today;
-  return one("period") === "month" ? monthOf(anchor) : weekOf(anchor);
+  const kind = one("period") ?? fallback;
+  return kind === "month" ? monthOf(anchor) : weekOf(anchor);
 }
 
 /** The period just before, the same kind and length ("last period beside it"). */
@@ -116,10 +136,42 @@ export function periodLabel(period: Period, today: ISODate): string {
   return `${day(period.from, "d MMM")} – ${day(period.to, "d MMM")}`;
 }
 
-/** The address of a period on /reports (a view control: written with replace). */
-export function periodHref(period: Period): string {
-  if (period.kind === "custom") return `/reports?from=${period.from}&to=${period.to}`;
-  return `/reports?period=${period.kind}&at=${period.from}`;
+/** The period inside a sentence: "this week", "in October 2026", "from 1 Oct to 15 Oct". */
+export function periodPhrase(period: Period, today: ISODate): string {
+  const day = (date: ISODate, pattern: string) => formatIST(istDayStart(date), pattern);
+  if (period.kind === "week") {
+    return period.from === weekOf(today).from
+      ? "this week"
+      : `in the week of ${day(period.from, "d MMM")}`;
+  }
+  if (period.kind === "month") {
+    return period.from === monthOf(today).from
+      ? "this month"
+      : `in ${day(period.from, "MMMM yyyy")}`;
+  }
+  return `from ${day(period.from, "d MMM")} to ${day(period.to, "d MMM")}`;
+}
+
+/**
+ * The line under a custom range that was too long (owner walk, v3.0 step 6): "Showing 26 Nov 2025
+ * – 26 Nov 2026 (up to a year)". Null when the range was shown whole.
+ */
+export function clippedWords(period: Period, maxDays: number): string | null {
+  if (!period.clipped) return null;
+  const day = (date: ISODate) => formatIST(istDayStart(date), "d MMM yyyy");
+  const limit = maxDays >= 365 ? "up to a year" : `up to ${maxDays} days`;
+  return `Showing ${day(period.from)} – ${day(period.to)} (${limit})`;
+}
+
+/**
+ * The address of a period on a report (a view control: written with replace): `/reports` (the
+ * Admin's work report) unless `base` names another (the Owner's People, Stage durations, Client
+ * work).
+ */
+export function periodHref(period: Period, base: string = "/reports", query?: string): string {
+  const more = query ? `&${query}` : "";
+  if (period.kind === "custom") return `${base}?from=${period.from}&to=${period.to}${more}`;
+  return `${base}?period=${period.kind}&at=${period.from}${more}`;
 }
 
 // The facts and the numbers ----------------------------------------------------------------------------
@@ -315,4 +367,23 @@ export function countWords(count: number): string {
 export function loadWords({ open, overdue }: LoadRow): string {
   const openWords = open === 1 ? "1 open" : `${open} open`;
   return overdue > 0 ? `${openWords} · ${overdue} overdue` : openWords;
+}
+
+/** How much of the period has passed by the end of today, 0..100 (the bars' "today" tick). */
+export function periodShare(period: Pick<Period, "from" | "to">, today: ISODate): number {
+  if (today < period.from) return 0;
+  if (today >= period.to) return 100;
+  return (days({ from: period.from, to: today }) / days(period)) * 100;
+}
+
+/** The period before, in a few words: "vs Oct", "vs last week", "vs the days before". */
+export function previousWords(period: Period, today: ISODate): string {
+  const before = previousPeriod(period);
+  if (period.kind === "month") return `vs ${formatIST(istDayStart(before.from), "MMM")}`;
+  if (period.kind === "week") {
+    return period.from === weekOf(today).from
+      ? "vs last week"
+      : `vs week of ${formatIST(istDayStart(before.from), "d MMM")}`;
+  }
+  return "vs the days before";
 }

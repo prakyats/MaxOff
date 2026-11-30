@@ -22,6 +22,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   type SessionRole,
   storageStateFor,
   taskTypeId,
@@ -321,6 +322,79 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "first card": {
         held: '[data-slot="loading-work-report"] > div > :first-child',
         settled: '[data-slot="kpi-rework"]',
+      },
+    },
+  },
+  // v3.0: the Owner's reports. Each traces its period control and its first card, held by the
+  // report function only that page calls.
+  {
+    role: "owner",
+    path: "/reports/people",
+    marker: 'data-slot="loading-people-report"',
+    hold: "/rest/v1/rpc/report_people",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      // The employees' block label: every seeded employee has one (a card, or the quiet line).
+      "employees label": {
+        held: '[data-slot="loading-people-report"] h3',
+        settled: '[data-slot="people-block"] h3',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports/stages",
+    marker: 'data-slot="loading-stages-report"',
+    hold: "/rest/v1/rpc/report_stage_durations",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      "first heading": {
+        held: '[data-slot="loading-stages-report"] h2',
+        settled: '[data-slot="stages-report"] h2',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports/client-work",
+    marker: 'data-slot="loading-client-work-report"',
+    hold: "/rest/v1/rpc/report_client_work",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      "totals card": {
+        held: '[data-slot="loading-client-work-report"] [data-slot="client-work-card-skeleton"]',
+        settled: '[data-slot="client-work-card"]',
+      },
+    },
+  },
+  // v3.0 (owner 29 Nov 2026): By Admin opens on its own skeleton, the switches as the address asks.
+  {
+    role: "owner",
+    path: "/reports/client-work?period=month&view=admin",
+    marker: 'data-slot="loading-by-admin"',
+    hold: "/rest/v1/rpc/report_client_board",
+    fixture: "client work",
+    trace: {
+      "team strip": {
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        settled: '[data-slot="team-strip"]',
+      },
+      "view switch": {
+        held: '[data-slot="client-work-view"]',
+        settled: '[data-slot="client-work-view"]',
+      },
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
       },
     },
   },
@@ -676,7 +750,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): Key people under the two active projects, then the contacts under the tasks line.
+  // Owner): the deliverable summary and Key people under the two active projects, then the
+  // contacts under the tasks line.
   {
     role: "owner",
     path: "/clients/:client",
@@ -684,12 +759,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
+      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      "deliverables summary": {
+        held: '[data-slot="loading-client-deliverables"]',
+        settled: '[data-slot="client-deliverables"]',
+      },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(2)',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(4) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
         settled: '[data-slot="contact-list"]',
       },
     },
@@ -820,6 +900,10 @@ async function makeFixture(
           items: [`Reel ${label}1${tag}`, `Reel ${label}2${tag}`],
         }),
       );
+    }
+    // Planned for today, so the Owner's reports count them (v3.0 By Admin, the client summary).
+    for (const project of projects) {
+      await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: todayIST() });
     }
     return {
       remove: () => removeClientFixture(name),

@@ -14,6 +14,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | Decision | Where |
 |---|---|---|
+| 30 Nov 2026 | **v3.1 samples approved** (the end-of-day report, the morning message with the escalated marker). The morning message **also arrives as a phone push** that opens Today: the only new channel; quiet hours apply. | Chat; samples `docs/handoff/samples/v31-*.png` on `phase-v31-one-truth` |
 | 30 Nov 2026 | **Redesign samples approved** (Today, the morning message, the end-of-day report, the shared definitions, the no-accidental-taps rules). The builder's spec is `docs/handoff/one-truth-spec.md`. | Chat; samples page v3 |
 | 30 Nov 2026 | **Owner as a client's assignee: reading confirmed, building now** for v3.0.1 (Owner in the picker; Active allowed; reminders not escalations; no self-notification; only the Owner assigns; an Owner card in By Admin). | #89 owner confirmation; branch `feat-owner-assignee` |
 | 30 Nov 2026 | **By Admin on a laptop: two Admin cards per row** (one column on phones). Plus the **no accidental taps** rules for every redesigned screen: 44 px targets, gaps, a row never decides, "Approve all" through a confirm sheet, nothing moves while loading. | Chat; samples page "No accidental taps" and "Laptop samples" |

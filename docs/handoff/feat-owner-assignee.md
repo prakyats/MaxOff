@@ -83,4 +83,8 @@ Unit tests for `assigneeLabel` / the option list; e2e (1280/375/430): Owner sees
 - [x] STOP POINT A screenshots
 - [x] after the go-ahead: "Yours" (migration owner_client_assignee_yours, pgTAP 90 to 55 tests), menu wording, unit tests (`clientAssignees`, `assigneeLabel`, `matchesAdmin`, `groupByAdmin`, `mergeOwnClientWork`), e2e 1280/375/430 green (owner-assignee, clients, handover, eod-report, deliverables-list, guide), guide and its pictures
 - [x] `pnpm check` after `pnpm db:reset`: green but pgTAP 71 and 127 (month-end, known on main)
-- Next: the advisor pushes and runs full CI; the Owner's phone walk (New client picker, Change who runs it, Activate, the "Yours" filter, the guide topic); speed probe of /clients, /clients/[id], /clients/items, /reports/end-of-day as Owner and Admin.
+- Next: after v3.0 merges, merge main, full CI, READY on #89 with the walk script `docs/handoff/feat-owner-assignee-walk.md`. Probe done 30 Nov (Owner and Admin PASS, paired vs main-preview); migrations frozen (v3.1 builds on them).
+- [x] probe 30 Nov, paired vs main-preview, 10 samples: Owner PASS (46457389289, with `/clients/items` and `/reports/end-of-day` through the new `also` input, #173), Admin PASS (46467131554 after run 1 slow at the edge on every route and run 2 timed out on Cloudflare 5xx)
+- [x] `working-hours.spec.ts:230` race fixed (waits for `nav-count-settled`)
+- [x] main 30a59678 (v3.0) merged: By Admin's Owner-run and no-Admin clients are one "Yours" card (`boardByAdmin(rows, nameOf, ownerId)`, no migration; advisor approved 1 Dec 04:00 IST); unit + e2e; guide step and picture `owner/report-client-work-admin`
+- [x] migrations frozen (v3.1 combines them): `20261130134139`, `20261130140244` unchanged

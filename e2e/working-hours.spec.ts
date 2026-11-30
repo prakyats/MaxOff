@@ -238,6 +238,17 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   const owner = await ownerPage(browser, info);
   await owner.goto("/today");
   await hydrated(owner);
+  // The counts stream into the shell after hydration (4C): read the badge only once the visible
+  // Approvals cell's count has landed (a zero draws no badge, the settled marker says it arrived),
+  // or a read that wins the race sees 0 (Flaky on main, 30 Nov 2026).
+  const countsSettled = () =>
+    expect(
+      owner
+        .locator('[data-nav="approvals"]')
+        .filter({ visible: true })
+        .locator('[data-slot="nav-count-settled"]')
+        .first(),
+    ).toBeAttached();
   const badgeOf = async () =>
     Number(
       (
@@ -250,6 +261,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
           )
       )[0] ?? "0",
     );
+  await countsSettled();
   const before = await badgeOf();
   await strip(page).getByRole("button", { name: "Ask to leave early" }).click();
   const sheet = page.locator('[data-slot="ask-leave-early-sheet"]');
@@ -286,6 +298,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   )[0]!.full_name;
   await owner.reload();
   await hydrated(owner);
+  await countsSettled();
   await expect.poll(badgeOf).toBe(before + 1);
   const todayRow = owner
     .locator(
