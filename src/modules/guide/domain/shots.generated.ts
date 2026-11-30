@@ -711,6 +711,6 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/report-eod.webp",
     width: 1222,
     height: 800,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
   },
 };
