@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | v2.0.1 + v2.1 | on `main` 2b0df599 | walks passed, merged | paired probe of `main` vs staging → owner tags | archive |
 | v2.5 Revenue every day | `phase-v25-revenue-daily` @ 5b823158 | CI green, Owner + Admin probes PASS | merge `main`, full CI, India (owner) → READY → PR | branch PROGRESS → move to `docs/handoff/` |
-| v3.0 Reports | `phase-v30-reports` @ 4d5ddebf | walk fixes in, CI green | probe → owner re-check 6, 8, 13 (+ "By Admin" view, 29 Nov) | branch PROGRESS |
+| v3.0 Reports | `phase-v30-reports` @ 26ccb81a | READY (#89 7283041659): By Admin v2 + trimmed client summary, owner OK; probes PASS (/calendar by same-machine A/B, #89 7283030367) | advisor re-runs CI after 00:00 IST and merges → owner tags | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.5 Month close | `phase-v35` @ 61f7807c | v2.5 merged in; walk had 4 fails (2 fixed by v2.5's migrations, 1 by #165) | merge `main` → owner re-checks 8, 17, 18, 22 | branch PROGRESS |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |

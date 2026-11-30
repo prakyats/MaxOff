@@ -6,6 +6,7 @@ import {
   PhoneIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
@@ -29,6 +30,15 @@ import {
   type ProjectSummary,
 } from "@/modules/client-work";
 import { readClientOverview } from "@/modules/clients";
+import {
+  type BoardFacts,
+  ClientDeliverablesSkeleton,
+  getClientBoard,
+  monthOf,
+  type Period,
+  previousPeriod,
+} from "@/modules/reports";
+import { ClientDeliverablesSummary } from "@/modules/reports/components/client-deliverables";
 import { AddContactDialog } from "@/modules/clients/components/add-contact-dialog";
 import { ArchivedContacts } from "@/modules/clients/components/archived-contacts";
 import {
@@ -80,6 +90,20 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
     { viewer, client, canEdit },
     [people, { contacts, clientFields, contactFields, openTasks }],
   ] = await checkThenRead(loadClient(id), Promise.all([loadPeople(), overview]));
+  // The Owner's deliverable summary (owner 30 Nov 2026): read only after the permission check,
+  // so an Admin's page never sends it; it streams in its own boundary, so nothing here waits.
+  const summaryPeriod = monthOf(today);
+  const summaryBefore = previousPeriod(summaryPeriod);
+  const summary = can(viewer.role, "reports.all")
+    ? getClientBoard(
+        id,
+        summaryPeriod.from,
+        summaryPeriod.to,
+        summaryBefore.from,
+        summaryBefore.to,
+      ).catch(() => null)
+    : null;
+  if (summary) startEarly(summary);
   const [ownerNotes, active] = await Promise.all([
     can(viewer.role, "clients.private_notes")
       ? overview.then((read) => read.ownerNotes)
@@ -95,6 +119,16 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   return (
     <div className="flex flex-col gap-4" data-slot="client-overview">
       {active ? <ActiveProjects clientId={client.id} projects={active} /> : null}
+      {summary ? (
+        <Suspense fallback={<ClientDeliverablesSkeleton slot="client-deliverables-loading" />}>
+          <DeliverablesSummary
+            clientId={client.id}
+            today={today}
+            period={summaryPeriod}
+            facts={summary}
+          />
+        </Suspense>
+      ) : null}
       {/* PP-client-3: "Key people", one compact two-column strip: who runs it and whom to call,
           with Call and the Drive folder under them. */}
       <section
@@ -355,5 +389,27 @@ function ActiveProjects({
         <ProjectList clientId={clientId} projects={projects} label="Active projects" />
       )}
     </section>
+  );
+}
+
+/** The Owner's summary once its first read is in (`null`: that read failed; the section says so). */
+async function DeliverablesSummary({
+  clientId,
+  today,
+  period,
+  facts,
+}: {
+  clientId: string;
+  today: string;
+  period: Period;
+  facts: Promise<BoardFacts | null>;
+}) {
+  return (
+    <ClientDeliverablesSummary
+      clientId={clientId}
+      today={today}
+      initialPeriod={period}
+      initial={await facts}
+    />
   );
 }
