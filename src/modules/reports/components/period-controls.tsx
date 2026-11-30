@@ -22,19 +22,30 @@ export function PeriodControls({
   period,
   today,
   base = "/reports",
+  query,
 }: {
   period: Period | null;
   today: string;
   /** The report's own address (v3.0: the Owner's reports each have theirs). */
   base?: string;
+  /** More of the address to keep, e.g. Client work's "view=admin". */
+  query?: string | undefined;
 }) {
   const kinds = [
-    { kind: "week", label: "Week", href: periodHref(weekOf(today as Period["from"]), base) },
-    { kind: "month", label: "Month", href: periodHref(monthOf(today as Period["from"]), base) },
+    { kind: "week", label: "Week", href: periodHref(weekOf(today as Period["from"]), base, query) },
+    {
+      kind: "month",
+      label: "Month",
+      href: periodHref(monthOf(today as Period["from"]), base, query),
+    },
     {
       kind: "custom",
       label: "Custom",
-      href: periodHref({ ...(period ?? weekOf(today as Period["from"])), kind: "custom" }, base),
+      href: periodHref(
+        { ...(period ?? weekOf(today as Period["from"])), kind: "custom" },
+        base,
+        query,
+      ),
     },
   ] as const;
   const before = period && period.kind !== "custom" ? previousPeriod(period) : null;
@@ -69,7 +80,7 @@ export function PeriodControls({
         <div className="flex min-h-11 items-center justify-between gap-2 md:justify-start">
           {before ? (
             <ViewLink
-              href={periodHref(before, base)}
+              href={periodHref(before, base, query)}
               scroll={false}
               icon
               aria-label={period.kind === "week" ? "Previous week" : "Previous month"}
@@ -83,7 +94,7 @@ export function PeriodControls({
           </span>
           {after ? (
             <ViewLink
-              href={periodHref(after, base)}
+              href={periodHref(after, base, query)}
               scroll={false}
               icon
               aria-label={period.kind === "week" ? "Next week" : "Next month"}

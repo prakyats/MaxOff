@@ -400,3 +400,121 @@ export function deliverableSummaryLines(facts: ClientDeliverables): FactLine[] {
     },
   ];
 }
+
+/** One client's row in the By Admin view (`report_client_work_by_admin`). */
+export type ClientAdminFacts = ClientDeliverables & {
+  clientId: string;
+  clientName: string;
+  /** The client's Admin now; null: no Admin ("Unassigned"). */
+  adminId: string | null;
+};
+
+export type AdminGroup = {
+  /** null: the clients with no Admin ("Unassigned"). */
+  adminId: string | null;
+  name: string;
+  totals: ClientDeliverables;
+  clients: ClientAdminFacts[];
+};
+
+const ZERO: ClientDeliverables = {
+  planned: 0,
+  done: 0,
+  doneOnTime: 0,
+  pending: 0,
+  pendingOverdue: 0,
+  overdueNow: 0,
+  onHold: 0,
+  projectsCompleted: 0,
+};
+
+function addFacts(total: ClientDeliverables, row: ClientDeliverables): ClientDeliverables {
+  return {
+    planned: total.planned + row.planned,
+    done: total.done + row.done,
+    doneOnTime: total.doneOnTime + row.doneOnTime,
+    pending: total.pending + row.pending,
+    pendingOverdue: total.pendingOverdue + row.pendingOverdue,
+    overdueNow: total.overdueNow + row.overdueNow,
+    onHold: total.onHold + row.onHold,
+    projectsCompleted: total.projectsCompleted + row.projectsCompleted,
+  };
+}
+
+/** Most urgent first (owner 30 Nov: "nothing visually asserts what's important"): the most
+ * overdue, then the most pending, then by name. */
+function byUrgency<T extends { name: string; facts: ClientDeliverables }>(a: T, b: T): number {
+  return (
+    b.facts.overdueNow - a.facts.overdueNow ||
+    b.facts.pending - a.facts.pending ||
+    a.name.localeCompare(b.name, "en-IN")
+  );
+}
+
+/** Nothing overdue and nothing pending: the card or line stays quiet ("All done"). */
+export function isCalm(facts: ClientDeliverables): boolean {
+  return facts.overdueNow === 0 && facts.pending === 0;
+}
+
+/**
+ * The By Admin view (owner 29 Nov 2026): the clients grouped by their Admin now, with each
+ * group's totals; clients with no Admin together under "Unassigned". An Admin with no client in
+ * the rows is not listed. Groups and their clients most urgent first.
+ */
+export function byAdmin(
+  rows: readonly ClientAdminFacts[],
+  nameOf: (adminId: string) => string,
+): AdminGroup[] {
+  const groups = new Map<string, AdminGroup>();
+  for (const row of rows) {
+    const key = row.adminId ?? "";
+    const group = groups.get(key) ?? {
+      adminId: row.adminId,
+      name: row.adminId === null ? "Unassigned" : nameOf(row.adminId),
+      totals: ZERO,
+      clients: [],
+    };
+    group.totals = addFacts(group.totals, row);
+    group.clients.push(row);
+    groups.set(key, group);
+  }
+  const ranked = [...groups.values()];
+  for (const group of ranked) {
+    group.clients.sort((a, b) =>
+      byUrgency({ name: a.clientName, facts: a }, { name: b.clientName, facts: b }),
+    );
+  }
+  return ranked.sort((a, b) =>
+    byUrgency({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
+  );
+}
+
+/** A client line's figures, short: "6/9 · 2 overdue", or "All done" / "Nothing planned". */
+export function clientLineWords(facts: ClientDeliverables): {
+  main: string;
+  overdue: string | null;
+} {
+  if (isCalm(facts)) {
+    return { main: facts.planned === 0 ? "Nothing planned" : "All done", overdue: null };
+  }
+  return {
+    main: `${facts.done}/${facts.planned}`,
+    overdue: facts.overdueNow > 0 ? `${facts.overdueNow} overdue` : null,
+  };
+}
+
+/** The small secondary figures under an Admin's big number. */
+export function adminSecondary(facts: ClientDeliverables): string[] {
+  const parts = [`${facts.done}/${facts.planned} done`];
+  const percent = onTimePercent(facts);
+  if (percent) parts.push(`${percent} on time`);
+  if (facts.onHold > 0) parts.push(`${facts.onHold} on hold`);
+  if (facts.projectsCompleted > 0) {
+    parts.push(
+      facts.projectsCompleted === 1
+        ? "1 project completed"
+        : `${facts.projectsCompleted} projects completed`,
+    );
+  }
+  return parts;
+}

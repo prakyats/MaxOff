@@ -141,13 +141,21 @@ export function SummaryPager({
  * the pending in red, the one red on the card (the colour rule: red only for overdue). `label`
  * is what assistive tech reads.
  */
-export function SummaryBar({ bar, label }: { bar: DeliverableBar; label: string }) {
+export function SummaryBar({
+  bar,
+  label,
+  className,
+}: {
+  bar: DeliverableBar;
+  label: string;
+  className?: string;
+}) {
   return (
     <div
       role="img"
       aria-label={label}
       data-slot="summary-bar"
-      className="bg-neutral-soft flex h-2.5 w-full overflow-hidden rounded-full"
+      className={cn("bg-neutral-soft flex h-2.5 w-full overflow-hidden rounded-full", className)}
     >
       <span className="bg-success h-full" style={{ width: `${bar.done}%` }} data-part="done" />
       <span

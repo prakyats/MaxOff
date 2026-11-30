@@ -18,6 +18,7 @@ export function CustomRange({
   today,
   base = "/reports",
   note = null,
+  query,
 }: {
   from: string;
   to: string;
@@ -26,6 +27,8 @@ export function CustomRange({
   base?: string;
   /** Said under the dates when the range asked for was too long and was cut (`clippedWords`). */
   note?: string | null;
+  /** More of the address to keep, e.g. Client work's "view=admin". */
+  query?: string | undefined;
 }) {
   const router = useRouter();
   const [start, setStart] = useState(from);
@@ -38,7 +41,10 @@ export function CustomRange({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid) router.replace(`${base}?from=${start}&to=${end}`, { scroll: false });
+          if (valid)
+            router.replace(`${base}?from=${start}&to=${end}${query ? `&${query}` : ""}`, {
+              scroll: false,
+            });
         }}
       >
         <div className="flex min-w-36 flex-1 flex-col gap-1.5">

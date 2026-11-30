@@ -6,6 +6,7 @@ import { createServerSupabase } from "@/core/db/server";
 import type { ISODate } from "@/core/time";
 
 import type {
+  ClientAdminFacts,
   ClientDeliverables,
   ClientWorkFacts,
   DelayFact,
@@ -125,5 +126,30 @@ export const getClientDeliverables = cache(
       onHold: num(row?.on_hold) ?? 0,
       projectsCompleted: num(row?.projects_completed) ?? 0,
     };
+  },
+);
+
+/** Every client's deliverables with its Admin now, for the By Admin view. Counts only. */
+export const listClientWorkByAdmin = cache(
+  async (from: ISODate, to: ISODate): Promise<ClientAdminFacts[]> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_work_by_admin", {
+      p_from: from,
+      p_to: to,
+    });
+    if (error) throw error;
+    return data.map((row) => ({
+      clientId: row.client_id,
+      clientName: row.client_name,
+      adminId: row.admin_id ?? null,
+      planned: num(row.planned) ?? 0,
+      done: num(row.done) ?? 0,
+      doneOnTime: num(row.done_on_time) ?? 0,
+      pending: num(row.pending) ?? 0,
+      pendingOverdue: num(row.pending_overdue) ?? 0,
+      overdueNow: num(row.overdue_now) ?? 0,
+      onHold: num(row.on_hold) ?? 0,
+      projectsCompleted: num(row.projects_completed) ?? 0,
+    }));
   },
 );

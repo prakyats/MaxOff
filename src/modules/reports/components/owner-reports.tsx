@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
+  SummaryBar,
   SummaryBodySkeleton,
   SummaryFrame,
   SummaryPager,
@@ -12,8 +14,15 @@ import {
 } from "./client-deliverables-view";
 
 import {
+  type AdminGroup,
+  adminSecondary,
+  type ClientAdminFacts,
+  type ClientDeliverables,
+  clientLineWords,
   type ClientWorkFacts,
   clientLines,
+  deliverableBar,
+  isCalm,
   type DelayFact,
   type DelayGroup,
   delayCountWords,
@@ -375,6 +384,123 @@ export function ClientDeliverablesSkeleton({
         <SummaryPager label={<Skeleton className="h-4 w-24" />} />
         <SummaryBodySkeleton />
       </SummaryFrame>
+    </div>
+  );
+}
+
+function barLabel(facts: ClientDeliverables): string {
+  return `${facts.done} of ${facts.planned} done, ${facts.pending} pending${facts.pendingOverdue > 0 ? `, ${facts.pendingOverdue} of them overdue` : ""}`;
+}
+
+/**
+ * One Admin's card in the By Admin view (owner 29 and 30 Nov 2026: "read at a glance, not as
+ * text"): the pending count large with the overdue count beside it in red (the only red), the
+ * bar of done / pending / overdue, the small secondary figures, then each client on one line with
+ * its own bar ("Shetty ▇▇▇▇░░ 6/9 · 2 overdue"), most urgent first. Nothing overdue and nothing
+ * pending: the card is one muted line, "All done". A client's name opens the client.
+ */
+export function AdminWorkCard({ group }: { group: AdminGroup }) {
+  const facts = group.totals;
+  if (isCalm(facts)) {
+    return (
+      <section
+        aria-label={group.name}
+        data-slot="admin-work-card"
+        data-calm=""
+        className="border-border bg-card text-muted-foreground flex min-h-11 items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm"
+      >
+        <h3 className="truncate font-medium">{group.name}</h3>
+        <span className="shrink-0">
+          {facts.planned === 0 ? "Nothing planned" : "All done"} · {group.clients.length}{" "}
+          {group.clients.length === 1 ? "client" : "clients"}
+        </span>
+      </section>
+    );
+  }
+  return (
+    <section aria-label={group.name} data-slot="admin-work-card" className={CARD_CLASS}>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="min-w-0 truncate text-sm font-semibold">{group.name}</h3>
+        <p className="flex shrink-0 items-baseline gap-2" data-slot="admin-work-pending">
+          <span className="text-2xl leading-none font-semibold tabular-nums">{facts.pending}</span>
+          <span className="text-muted-foreground text-xs">pending</span>
+          {facts.overdueNow > 0 ? (
+            <span className="text-danger text-sm font-medium" data-slot="admin-work-overdue">
+              {facts.overdueNow} overdue
+            </span>
+          ) : null}
+        </p>
+      </div>
+      <SummaryBar bar={deliverableBar(facts)} label={barLabel(facts)} />
+      <p className="text-muted-foreground text-xs" data-slot="admin-work-secondary">
+        {adminSecondary(facts).join(" · ")}
+      </p>
+      <ul className="divide-border -mx-1 flex flex-col divide-y" data-slot="admin-work-clients">
+        {group.clients.map((client) => (
+          <AdminClientLine key={client.clientId} client={client} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AdminClientLine({ client }: { client: ClientAdminFacts }) {
+  const words = clientLineWords(client);
+  const calm = isCalm(client);
+  return (
+    <li data-slot="admin-work-client" data-calm={calm ? "" : undefined}>
+      <DrillLink
+        href={`/clients/${client.clientId}`}
+        className={cn(
+          "focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] items-center gap-3 rounded-sm px-1 text-sm outline-none focus-visible:ring-2 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem]",
+          calm && "text-muted-foreground",
+        )}
+      >
+        <span className="truncate">{client.clientName}</span>
+        {client.planned > 0 ? (
+          <SummaryBar bar={deliverableBar(client)} label={barLabel(client)} className="h-1.5" />
+        ) : (
+          <span aria-hidden />
+        )}
+        <span className="text-right text-xs whitespace-nowrap tabular-nums">
+          {words.main}
+          {words.overdue ? <span className="text-danger"> · {words.overdue}</span> : null}
+        </span>
+      </DrillLink>
+    </li>
+  );
+}
+
+/** The By Admin view while it loads: two full cards of the card's own shape and a calm line. */
+export function AdminWorkSkeleton() {
+  return (
+    <div aria-hidden className="flex min-w-0 flex-col gap-3">
+      {[0, 1].map((card) => (
+        <div key={card} className={CARD_CLASS}>
+          <div className="flex items-start justify-between gap-3">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-6 w-24" />
+          </div>
+          <Skeleton className="h-2.5 w-full rounded-full" />
+          <Skeleton className="h-3 w-40" />
+          <div className="flex flex-col">
+            {[0, 1, 2].map((line) => (
+              <div
+                key={line}
+                className="grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_6.5rem] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem]"
+              >
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-1.5 w-full rounded-full" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="border-border flex min-h-11 items-center justify-between rounded-lg border px-4 py-2.5">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3.5 w-28" />
+      </div>
     </div>
   );
 }

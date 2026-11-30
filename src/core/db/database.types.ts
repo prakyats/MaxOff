@@ -6221,6 +6221,22 @@ export type Database = {
           projects_completed: number;
         }[];
       };
+      report_client_work_by_admin: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
       report_people: {
         Args: { p_from: string; p_to: string };
         Returns: {

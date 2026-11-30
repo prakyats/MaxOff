@@ -167,9 +167,10 @@ export function clippedWords(period: Period, maxDays: number): string | null {
  * Admin's work report) unless `base` names another (the Owner's People, Stage durations, Client
  * work).
  */
-export function periodHref(period: Period, base: string = "/reports"): string {
-  if (period.kind === "custom") return `${base}?from=${period.from}&to=${period.to}`;
-  return `${base}?period=${period.kind}&at=${period.from}`;
+export function periodHref(period: Period, base: string = "/reports", query?: string): string {
+  const more = query ? `&${query}` : "";
+  if (period.kind === "custom") return `${base}?from=${period.from}&to=${period.to}${more}`;
+  return `${base}?period=${period.kind}&at=${period.from}${more}`;
 }
 
 // The facts and the numbers ----------------------------------------------------------------------------

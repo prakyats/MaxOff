@@ -38,5 +38,14 @@ export function PendingPeriodControls({
     maxDays,
     fallback,
   );
-  return <PeriodControls period={period} today={today} base={base} />;
+  // Client work's view (By Admin) stays with the period.
+  const view = params.get("view");
+  return (
+    <PeriodControls
+      period={period}
+      today={today}
+      base={base}
+      query={view === "admin" ? "view=admin" : undefined}
+    />
+  );
 }

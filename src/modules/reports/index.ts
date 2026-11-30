@@ -64,11 +64,18 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
 export {
   getClientDeliverables,
   listClientWork,
+  listClientWorkByAdmin,
   listDelays,
   listPeopleFacts,
   listStageDurations,
 } from "./data/owner-reports";
 export {
+  adminSecondary,
+  byAdmin,
+  clientLineWords,
+  isCalm,
+  type AdminGroup,
+  type ClientAdminFacts,
   clientLines,
   deliverableBar,
   deliverableSummaryLines,
@@ -95,6 +102,8 @@ export {
 } from "./domain/owner-reports";
 export {
   AttendanceFacts,
+  AdminWorkCard,
+  AdminWorkSkeleton,
   CARD_GRID_CLASS,
   ClientDeliverablesSkeleton,
   ClientWorkCard,
