@@ -400,7 +400,7 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
           </div>
         ))}
       </div>
-      <div className="border-border bg-card flex flex-col gap-1 rounded-lg border p-3">
+      <div className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3">
         {[0, 1, 2].map((row) => (
           <div
             key={row}
@@ -412,7 +412,7 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
         {[0, 1].map((card) => (
           <div
             key={card}
@@ -437,7 +437,7 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
               {[0, 1, 2].map((line) => (
                 <div
                   key={line}
-                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
+                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
                 >
                   <Skeleton className="h-3.5 w-24 max-w-full" />
                   <Skeleton className="h-1.5 w-full max-w-full rounded-full" />

@@ -168,9 +168,9 @@ async function ByAdminSection({
         <>
           <TeamStrip totals={sumBoard(clients)} versus={versus} />
           <CompareBars groups={groups} />
-          {/* Two Admin cards per row on a laptop, one column on a phone (owner 30 Nov 2026). */}
+          {/* Two Admin cards per row where each stays 440 px or wider (a laptop), one column below (owner 30 Nov 2026). */}
           <div
-            className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2"
+            className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2"
             data-slot="admin-cards"
           >
             {groups.map((group) => (

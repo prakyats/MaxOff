@@ -154,6 +154,44 @@ test.describe("the Owner's client deliverable summary", () => {
   });
 });
 
+test.describe("By Admin on a phone: no accidental taps (owner 30 Nov 2026)", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("the compare rows and client lines are 44 px or taller, 8 px apart", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the phone widths, 375 and 430");
+    const client = await summaryClient(info);
+    try {
+      await page.goto("/reports/client-work?period=month&view=admin");
+      await expect(page.locator('[data-slot="client-work-by-admin"]')).toBeVisible();
+      const boxes = async (selector: string) =>
+        page.locator(selector).evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return { top: box.top, bottom: box.bottom, height: box.height };
+          }),
+        );
+      for (const selector of [
+        '[data-slot="compare-bars"] > button',
+        '[data-slot="admin-work-clients"] > li > a',
+      ]) {
+        const rows = await boxes(selector);
+        expect(rows.length, selector).toBeGreaterThan(0);
+        for (const row of rows) expect(row.height, selector).toBeGreaterThanOrEqual(44);
+        for (const [index, row] of rows.entries()) {
+          const next = rows[index + 1];
+          if (next && next.top >= row.top) {
+            expect(next.top - row.bottom, `${selector}: the gap`).toBeGreaterThanOrEqual(8);
+          }
+        }
+      }
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+});
+
 test.describe("the client's Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
 

@@ -222,7 +222,7 @@ export function CompareBars({ groups }: { groups: readonly BoardGroup[] }) {
     <section
       aria-label="Admins compared"
       data-slot="compare-bars"
-      className="border-border bg-card flex flex-col gap-1 rounded-lg border p-3"
+      className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3"
     >
       {groups.map((group) => {
         const width = (group.totals.planned / most) * 100;
@@ -283,7 +283,7 @@ export function PacedAdminCard({
         aria-label={group.name}
         data-slot="admin-work-card"
         data-calm=""
-        className="border-border bg-card text-muted-foreground flex min-h-11 scroll-mt-20 items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm"
+        className="border-border bg-card text-muted-foreground flex min-h-11 scroll-mt-20 items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm xl:col-span-2"
       >
         <span className="flex min-w-0 items-center gap-2">
           <h3 className="truncate font-medium">{group.name}</h3>
@@ -370,7 +370,10 @@ export function PacedAdminCard({
           ) : null}
         </p>
       ) : null}
-      <ul className="divide-border -mx-1 flex flex-col divide-y" data-slot="admin-work-clients">
+      <ul
+        className="divide-border -mx-1 flex flex-col divide-y [&>li]:py-1"
+        data-slot="admin-work-clients"
+      >
         {busy.map((client) => (
           <BoardClientLine key={client.clientId} client={client} share={share} />
         ))}
@@ -380,7 +383,7 @@ export function PacedAdminCard({
           <summary className="pressable flex min-h-11 cursor-pointer items-center px-1">
             +{calm.length} {calm.length === 1 ? "client" : "clients"} all done
           </summary>
-          <ul className="divide-border flex flex-col divide-y">
+          <ul className="divide-border flex flex-col divide-y [&>li]:py-1">
             {calm.map((client) => (
               <BoardClientLine key={client.clientId} client={client} share={share} />
             ))}
