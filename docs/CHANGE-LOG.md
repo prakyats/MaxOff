@@ -1,0 +1,30 @@
+# Change log (owner-facing)
+
+One line per change the advisor made or approved **without a sample**, so the owner can ask "what exactly changed?" at any time. Screen changes that need a sample are listed with their sample link and the owner's OK. Newest first. The detail is in the PR or commit named.
+
+| Date | What changed | Why | Where |
+|---|---|---|---|
+| 30 Nov 2026 | **CI runs browser tests in 8 batches, not 4**, and caches the Next build. Same tests, one worker per batch. | Faster releases: ~26 min per batch → 10–15 min. The repo is public, so CI minutes are free. | PR #168 (merges once the month-end test trap clears) |
+| 30 Nov 2026 | **Logged 3 date-dependent tests** under "Flaky on main" in `docs/IDEAS.md`: pgTAP 71/127 on a month's last day, and calendar specs 706 and 2658. | They fail on `main` too, only on the last day of a month or late in the IST day. Fix: pin them to the test clock, never skip. | `docs/IDEAS.md` (PR #168) |
+| 30 Nov 2026 | **Lean workflow.** PROGRESS.md became a short status board (the old 1.2 MB file is archived unchanged); one handoff file per branch; kickoff decisions, ideas and gotchas in their own files. Each version ships on its own tag, at most 4 in flight, the owner is asked once a day, guide pictures are retaken once per release, and the India check runs once per release. | Owner: "minimize tokens, ship proper versions quicker, never a broken release". Every quality gate unchanged. | PR #167, `CLAUDE.md` "How we ship" |
+| 30 Nov 2026 | PROGRESS.md: "first after the restart" changed to the By Admin view. **Pushed straight to `main` by mistake** (docs only, skipped the required checks). Not reverted, because that would need a force-push. | Owner's priority. Since then every change goes through a PR. | commit `1c12e5be` |
+| 30 Nov 2026 | **Graphify** (a local code map, no AI calls) installed in the advisor's cloud environment setup. | Measured: about 1% token saving. Kept because it is free. | Default environment setup script |
+
+## Owner decisions logged (no build yet)
+
+| Date | Decision | Where |
+|---|---|---|
+| 30 Nov 2026 | **v3.1 samples approved** (the end-of-day report, the morning message with the escalated marker). The morning message **also arrives as a phone push** that opens Today: the only new channel; quiet hours apply. | Chat; samples `docs/handoff/samples/v31-*.png` on `phase-v31-one-truth` |
+| 30 Nov 2026 | **Redesign samples approved** (Today, the morning message, the end-of-day report, the shared definitions, the no-accidental-taps rules). The builder's spec is `docs/handoff/one-truth-spec.md`. | Chat; samples page v3 |
+| 30 Nov 2026 | **Owner as a client's assignee: reading confirmed, building now** for v3.0.1 (Owner in the picker; Active allowed; reminders not escalations; no self-notification; only the Owner assigns; an Owner card in By Admin). | #89 owner confirmation; branch `feat-owner-assignee` |
+| 30 Nov 2026 | **By Admin on a laptop: two Admin cards per row** (one column on phones). Plus the **no accidental taps** rules for every redesigned screen: 44 px targets, gaps, a row never decides, "Approve all" through a confirm sheet, nothing moves while loading. | Chat; samples page "No accidental taps" and "Laptop samples" |
+| 30 Nov 2026 | **By Admin view approved** as in the re-cut sample, with the add-up rules: Done + Overdue + On track + On hold = Planned; earlier overdue on its own line; one "on time" format. | #89 / chat, sample `docs/handoff/samples/v30-by-admin-v2-*.png` on `phase-v30-reports` |
+| 30 Nov 2026 | **Client summary: the trimmed design** chosen: an overdue headline, the add-up bar, one line of extras; the seven rows removed. | Sample 2 in "MaxOff Redesign Samples" |
+| 30 Nov 2026 | Faster CI, the free part first | #89 7276829775 |
+| 30 Nov 2026 | Reports must be visual; every report change gets a sample first | #89 7276747719 |
+| 30 Nov 2026 | The Owner can be a client's assignee | #89 7275905224 |
+| 29 Nov 2026 | "By Admin" view in Reports → Client work | #89 7252669735 |
+
+## Samples waiting for the owner's OK
+
+- None. Every sample shown on 30 Nov is approved.
