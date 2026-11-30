@@ -7,9 +7,10 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(27);
 
 delete from public.early_leave_requests;
+delete from public.client_work_alerts;
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
@@ -222,6 +223,23 @@ select is((select (eod #>> '{strip,deliverables_done}')::int from surf), 3, 'del
 -- 5. Waiting is never present.
 select is((select (eod #>> '{attendance,counts,present}')::int from surf), 1, 'present: only the decided day');
 select is((select (eod #>> '{attendance,counts,in}')::int from surf), 3, 'In: the decided day and the two started days waiting for the Owner');
+
+-- 6. Escalated (advisor 30 Nov): Ravi was told about two of his overdue deliverables; at the next morning's
+-- 08:00 IST (a fixed instant, so the threshold has passed) they read as escalated, told 2 days before.
+insert into public.client_work_alerts (org_id, kind, entity_id, armed_for, sent_at, recipient_id, answers_at)
+select i.org_id, 'item_overdue', i.id, i.planned_date, app.ist_day_start(app.today_ist() - 1) + interval '8 hours',
+       pg_temp.fx('ravi'), app.ist_day_start(app.today_ist() - 1)
+from public.project_items i where i.title in ('R late 1', 'R late 2');
+create temporary table mm2 as
+select x from jsonb_array_elements(app.morning_message_payload(pg_temp.fx('org'),
+  app.ist_day_start(app.today_ist() + 1) + interval '8 hours') -> 'behind') x;
+select is((select (x ->> 'escalated')::int from mm2 where x ->> 'admin_id' = pg_temp.fx('ravi')::text), 2,
+  'Ravi: 2 escalated (told, the threshold passed, still not done)');
+select is((select (x ->> 'told_days')::int from mm2 where x ->> 'admin_id' = pg_temp.fx('ravi')::text), 2,
+  'told 2 days before that morning');
+select is(app.morning_message_text(jsonb_build_object('behind', (select jsonb_agg(x) from mm2), 'yesterday_line', '{}'::jsonb)),
+  E'Ravi: 3 overdue · 2 escalated (told 2 days ago) · No Admin (yours): 1 overdue\nYesterday: 0 in, 0 deliverables done',
+  'the escalated row first, in words; the Owner''s own clients never escalate');
 
 select * from finish();
 rollback;

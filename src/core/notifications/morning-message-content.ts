@@ -43,6 +43,9 @@ const morningPayloadSchema = z.object({
         admin_id: z.uuid().nullable(),
         name: z.string().max(200).nullable(),
         overdue: count,
+        // Advisor 30 Nov: still not done after the Admin was told and the threshold passed.
+        escalated: count.default(0),
+        told_days: count.nullable().default(null),
       }),
     )
     .max(200),
@@ -85,6 +88,14 @@ export function behindLine(row: MorningPayload["behind"][number]): string {
   return `${row.admin_id === null ? "No Admin (yours)" : (row.name ?? "An Admin")}: ${row.overdue} overdue`;
 }
 
+/** "2 escalated (told 2 days ago)": the Admin was told and the threshold passed; null when none. */
+export function escalatedWords(row: MorningPayload["behind"][number]): string | null {
+  if (row.escalated <= 0) return null;
+  const days = row.told_days ?? 0;
+  const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+  return `${row.escalated} escalated (told ${when})`;
+}
+
 /** "5 in, 1 absent, 12 deliverables done": zero parts left out, except "in" and deliverables done. */
 export function yesterdayLine(y: MorningPayload["yesterday_line"]): string {
   const parts = [`${y.in} in`];
@@ -101,7 +112,8 @@ export function morningSubject(date: string): string {
   return `Good morning · ${formatIST(istDayStart(date), "EEE d MMM")}`;
 }
 
-export type MorningLine = { text: string; link: string | null };
+/** `alert`: the urgent part after the text, shown red (the colour rule: urgent, with words). */
+export type MorningLine = { text: string; link: string | null; alert?: string | null };
 export type MorningSection = { heading: string; lines: MorningLine[] };
 
 /**
@@ -118,6 +130,7 @@ export function morningSections(payload: MorningPayload): MorningSection[] {
   ];
   const behind: MorningLine[] = payload.behind.map((row) => ({
     text: behindLine(row),
+    alert: escalatedWords(row),
     link: "/reports/client-work?view=admin",
   }));
   if (payload.tasks_overdue > 0) {
@@ -174,9 +187,10 @@ export function renderMorningEmail(payload: MorningPayload, origin: string): Not
     ...sections.flatMap((section) => [
       "",
       section.heading,
-      ...section.lines.map((item) =>
-        item.link ? `${item.text}: ${openUrl(origin, item.link)}` : item.text,
-      ),
+      ...section.lines.map((item) => {
+        const words = item.alert ? `${item.text} · ${item.alert}` : item.text;
+        return item.link ? `${words}: ${openUrl(origin, item.link)}` : words;
+      }),
     ]),
     "",
     `Open Today: ${openUrl(origin, "/today")}`,
@@ -184,10 +198,14 @@ export function renderMorningEmail(payload: MorningPayload, origin: string): Not
     FOOTER,
   ].join("\n");
 
+  // An escalated part: neutral link text, then the urgent words in red and bold (never colour alone).
+  const alertHtml = (item: MorningLine) =>
+    item.alert ? ` · <strong style="color:${BRAND_RED}">${escapeHtml(item.alert)}</strong>` : "";
+  // The colour rule (ADR-0015): links are neutral; red is only the escalated words (urgent, with words).
   const lineHtml = (item: MorningLine) =>
     item.link
-      ? `<p style="margin:0 0 8px;font-size:15px;line-height:22px"><a href="${escapeHtml(openUrl(origin, item.link))}" style="color:${BRAND_RED};text-decoration:underline">${escapeHtml(item.text)}</a></p>`
-      : `<p style="margin:0 0 8px;font-size:15px;line-height:22px;color:#3f3f46">${escapeHtml(item.text)}</p>`;
+      ? `<p style="margin:0 0 8px;font-size:15px;line-height:22px"><a href="${escapeHtml(openUrl(origin, item.link))}" style="color:#18181b;text-decoration:underline">${escapeHtml(item.text)}${alertHtml(item)}</a></p>`
+      : `<p style="margin:0 0 8px;font-size:15px;line-height:22px;color:#3f3f46">${escapeHtml(item.text)}${alertHtml(item)}</p>`;
   const body = sections.map((section) =>
     [
       '<tr><td style="padding:16px 0 8px;border-top:1px solid #e4e4e7">',
@@ -199,7 +217,7 @@ export function renderMorningEmail(payload: MorningPayload, origin: string): Not
   const html = emailDocument(subject, 12, [
     `<tr><td style="padding-bottom:16px"><h1 style="margin:0;font-size:18px;line-height:26px;color:#18181b">${escapeHtml(title)}</h1></td></tr>`,
     ...body,
-    `<tr><td style="padding:16px 0 0;border-top:1px solid #e4e4e7"><p style="margin:0;font-size:15px;line-height:22px"><a href="${escapeHtml(openUrl(origin, "/today"))}" style="color:${BRAND_RED};text-decoration:underline">Open Today</a></p></td></tr>`,
+    `<tr><td style="padding:16px 0 0;border-top:1px solid #e4e4e7"><p style="margin:0;font-size:15px;line-height:22px"><a href="${escapeHtml(openUrl(origin, "/today"))}" style="color:#18181b;font-weight:600;text-decoration:underline">Open Today</a></p></td></tr>`,
     `<tr><td style="padding-top:16px;font-size:12px;line-height:18px;color:#71717a">${escapeHtml(FOOTER)}</td></tr>`,
   ]);
   return { subject, text, html };

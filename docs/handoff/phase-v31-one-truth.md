@@ -14,6 +14,8 @@ Spec: `docs/handoff/one-truth-spec.md` (owner-approved 30 Nov 2026) §B, §C, §
 - EOD "overdue now" is read at the day's end (planned ≤ the date) or now while the day is live.
 
 ## Must know
+- **Advisor guardrails (30 Nov):** only the Owner's side is folded (Admins' E1/E2 untouched); an Owner escalation that fires at 08:00 lives in the morning message, others arrive once on their own; expand-only, superseded functions named in DATA-MODEL; the morning message follows the existing push/email rules (quiet hours, email cap). Escalated marker added (migration `v31_morning_escalated`).
+- **Shipping order:** v3.0 → v3.0.1 → v3.1. **Follow-up after v3.0.1** (the Owner as a client's assignee): the Owner-run and no-Admin clients should read the same, as the Owner's own ("No Admin (yours)" today) in the morning message, the EOD rows and By Admin.
 - **Ships after v3.0**: the By Admin links (`/reports/client-work?view=admin`) live on `phase-v30-reports`.
 - Known date traps today (month's last day): pgTAP 71 (tests ~103–127 after the renumbering) and 127 #134 fail on `main` too; not this branch.
 - After v3.0 merges: point v3.0's `report_client_work` / `owner-reports.ts` at `app.deliverable_status` / `deliverableStatus` (IDEAS).

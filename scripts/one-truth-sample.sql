@@ -115,3 +115,12 @@ insert into public.attendance_days (member_id, work_date, state) values (pg_temp
 commit;
 
 select app.morning_message_text(app.morning_message_payload(id, now())) from public.organizations;
+
+-- The advisor's escalated marker: Ravi was told about two of his overdue deliverables two days ago (E1's
+-- notice), so the morning message reads "Ravi: 3 overdue · 2 escalated (told 2 days ago)".
+insert into public.client_work_alerts (org_id, kind, entity_id, armed_for, sent_at, recipient_id, answers_at)
+select i.org_id, 'item_overdue', i.id, i.planned_date, app.ist_day_start(app.today_ist() - 2) + interval '8 hours',
+       '50000000-0000-4000-8000-000000000001', app.ist_day_start(app.today_ist() - 2)
+from public.project_items i where i.title in ('Full film', 'Reels x3');
+
+select app.morning_message_text(app.morning_message_payload(id, now())) from public.organizations;
