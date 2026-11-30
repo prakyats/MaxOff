@@ -67,7 +67,9 @@ describe("loading.tsx coverage", () => {
 
   it.each(routes)("%s renders its title bar while loading", (route) => {
     // Without a header you cannot tell which screen you are on mid-load. A route whose own
-    // layout draws the header (and awaits nothing) keeps it painted while the page loads.
+    // layout draws the header (and awaits nothing) keeps it painted while the page loads: a
+    // `PageHeader`, or the record pages' `DetailHeader` (a `PageHeader`), which a person's
+    // layout draws at once so its back control is never swapped (fix-stable-back).
     const source = loadingSource(route);
     const layouts = route
       .split("/")
@@ -75,7 +77,8 @@ describe("loading.tsx coverage", () => {
       .filter((file) => existsSync(file))
       .map((file) => readFileSync(file, "utf8"));
     expect(
-      /PageLoading|PageHeader/.test(source) || layouts.some((l) => l.includes("<PageHeader")),
+      /PageLoading|PageHeader/.test(source) ||
+        layouts.some((l) => /<(PageHeader|DetailHeader)\b/.test(l)),
     ).toBe(true);
   });
 
@@ -133,6 +136,10 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("reports")).toContain("OWNER_REPORTS");
     expect(sourceOf("reports")).toContain("KpiCardSkeleton");
     expect(sourceOf("reports")).not.toContain(standIn);
+    // Reports → Revenue (9.2): the month row, the filter, the three figures and a client's card,
+    // in the page's own boxes; no word of the month (the screen is drawn before the role check).
+    expect(sourceOf("reports/revenue")).toContain("RevenueSkeleton");
+    expect(shapeOf("reports/revenue"), "its own skeleton, not a generic shape").toBeUndefined();
     // Approvals is a grouped list (2.4: the groups are traced by ApprovalGroupSkeleton); since 4.5
     // an Admin's is too (the tasks they check), so no branch shows the stand-in.
     expect(sourceOf("approvals")).toContain("ApprovalGroupSkeleton");
