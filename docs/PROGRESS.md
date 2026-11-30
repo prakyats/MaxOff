@@ -18,7 +18,7 @@
 - **Live:** `v2.0` (14 Nov). **`main`** = `2b0df599` (v2.0.1, v2.1, #164, #165, #166 merged; not tagged).
 - **All builders stopped** at a safe checkpoint (owner, 26 Nov). Start nothing until the owner says start.
 - **New workflow (owner, 30 Nov):** lean process in CLAUDE.md → "How we ship". Each version ships under **its own tag** as soon as it's ready; the combined v2.0.1 → v4.5 release is dropped.
-- **First after the restart (owner, 30 Nov):** the Owner's **client deliverable summary** on the client's page; scope to confirm with the owner, then it ships as its own small release.
+- **First after the restart (owner, 30 Nov):** the **"By Admin" view** in Reports → Client work (#89 7252669735), built on `phase-v30-reports` and shipped with v3.0. The v3.0 builder alone is resumed.
 
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
@@ -37,16 +37,14 @@
 | fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-1. Scope of the client deliverable summary (first job after the restart).
-2. Owner as a client's assignee (#89 7275905224): confirm the advisor's reading (Active allowed; reminders not escalations; an "Owner" card in By Admin; only the Owner assigns).
-3. v2.5's India check: on its preview, or once on `main` before its tag.
-4. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
-5. Live-refresh fix: widen the 3 Nov Next patch scope (option A, needs an ADR note)?
+1. Owner as a client's assignee (#89 7275905224): confirm the advisor's reading (Active allowed; reminders not escalations; an "Owner" card in By Admin; only the Owner assigns).
+2. v2.5's India check: on its preview, or once on `main` before its tag.
+3. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
+4. Live-refresh fix: widen the 3 Nov Next patch scope (option A, needs an ADR note)?
 
 ## Owner decisions not yet built
-- **"By Admin" view** in Reports → Client work (29 Nov, #89 7252669735): on `phase-v30-reports`.
+- **"By Admin" view** in Reports → Client work (29 Nov, #89 7252669735): being built now on `phase-v30-reports`, ships with v3.0.
 - **Owner as a client's assignee** (30 Nov, #89 7275905224).
-- **Client deliverable summary** for the Owner on the client's page (30 Nov, scope to confirm).
 
 ## Scheduled tasks paused for the stop
 - v7.0's 22:00 IST rush test (`trig_013kNQ9A4kX6pFqxviqWrDP8`), v7.5's guide pictures (`trig_014QRYL2BzqdgKp5UnFHZugv`), the advisor's hourly watch (`trig_01WSbcxCcdiNke5YBZcbbiwo`).
