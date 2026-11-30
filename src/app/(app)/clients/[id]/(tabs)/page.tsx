@@ -31,11 +31,12 @@ import {
 } from "@/modules/client-work";
 import { readClientOverview } from "@/modules/clients";
 import {
-  type ClientDeliverables,
+  type BoardFacts,
   ClientDeliverablesSkeleton,
-  getClientDeliverables,
+  getClientBoard,
   monthOf,
   type Period,
+  previousPeriod,
 } from "@/modules/reports";
 import { ClientDeliverablesSummary } from "@/modules/reports/components/client-deliverables";
 import { AddContactDialog } from "@/modules/clients/components/add-contact-dialog";
@@ -92,8 +93,15 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   // The Owner's deliverable summary (owner 30 Nov 2026): read only after the permission check,
   // so an Admin's page never sends it; it streams in its own boundary, so nothing here waits.
   const summaryPeriod = monthOf(today);
+  const summaryBefore = previousPeriod(summaryPeriod);
   const summary = can(viewer.role, "reports.all")
-    ? getClientDeliverables(id, summaryPeriod.from, summaryPeriod.to).catch(() => null)
+    ? getClientBoard(
+        id,
+        summaryPeriod.from,
+        summaryPeriod.to,
+        summaryBefore.from,
+        summaryBefore.to,
+      ).catch(() => null)
     : null;
   if (summary) startEarly(summary);
   const [ownerNotes, active] = await Promise.all([
@@ -394,7 +402,7 @@ async function DeliverablesSummary({
   clientId: string;
   today: string;
   period: Period;
-  facts: Promise<ClientDeliverables | null>;
+  facts: Promise<BoardFacts | null>;
 }) {
   return (
     <ClientDeliverablesSummary

@@ -5,14 +5,16 @@ import { cache } from "react";
 import { createServerSupabase } from "@/core/db/server";
 import type { ISODate } from "@/core/time";
 
-import type {
-  ClientAdminFacts,
-  ClientDeliverables,
-  ClientWorkFacts,
-  DelayFact,
-  Pace,
-  PersonFacts,
-  StageFact,
+import type { Database } from "@/core/db/database.types";
+
+import {
+  type BoardClient,
+  type BoardFacts,
+  type ClientWorkFacts,
+  type DelayFact,
+  EMPTY_BOARD,
+  type PersonFacts,
+  type StageFact,
 } from "../domain/owner-reports";
 
 /**
@@ -106,84 +108,73 @@ export const listClientWork = cache(
   },
 );
 
-/** One client's deliverables for the period (`report_client_deliverables`): counts, never money. */
-export const getClientDeliverables = cache(
-  async (clientId: string, from: ISODate, to: ISODate): Promise<ClientDeliverables> => {
-    const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_deliverables", {
-      p_client_id: clientId,
-      p_from: from,
-      p_to: to,
-    });
-    if (error) throw error;
-    const row = data[0];
-    return {
-      planned: num(row?.planned) ?? 0,
-      done: num(row?.done) ?? 0,
-      doneOnTime: num(row?.done_on_time) ?? 0,
-      pending: num(row?.pending) ?? 0,
-      pendingOverdue: num(row?.pending_overdue) ?? 0,
-      overdueNow: num(row?.overdue_now) ?? 0,
-      onHold: num(row?.on_hold) ?? 0,
-      projectsCompleted: num(row?.projects_completed) ?? 0,
-    };
-  },
-);
+type BoardRow = Database["public"]["Functions"]["report_client_board"]["Returns"][number];
 
-/** Every client's deliverables with its Admin now, for the By Admin view. Counts only. */
-export const listClientWorkByAdmin = cache(
-  async (from: ISODate, to: ISODate): Promise<ClientAdminFacts[]> => {
-    const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_work_by_admin", {
-      p_from: from,
-      p_to: to,
-    });
-    if (error) throw error;
-    return data.map((row) => ({
-      clientId: row.client_id,
-      clientName: row.client_name,
-      adminId: row.admin_id ?? null,
-      planned: num(row.planned) ?? 0,
-      done: num(row.done) ?? 0,
-      doneOnTime: num(row.done_on_time) ?? 0,
-      pending: num(row.pending) ?? 0,
-      pendingOverdue: num(row.pending_overdue) ?? 0,
-      overdueNow: num(row.overdue_now) ?? 0,
-      onHold: num(row.on_hold) ?? 0,
-      projectsCompleted: num(row.projects_completed) ?? 0,
-    }));
-  },
-);
+function toBoard(row: BoardRow): BoardClient {
+  return {
+    clientId: row.client_id,
+    clientName: row.client_name,
+    adminId: row.admin_id ?? null,
+    planned: num(row.planned) ?? 0,
+    done: num(row.done) ?? 0,
+    overdue: num(row.overdue) ?? 0,
+    held: num(row.held) ?? 0,
+    onTrack: num(row.on_track) ?? 0,
+    doneOnTime: num(row.done_on_time) ?? 0,
+    overdueOutside: num(row.overdue_outside) ?? 0,
+    oldestOverdueDays: num(row.oldest_overdue_days),
+    dueSoFar: num(row.due_so_far) ?? 0,
+    dueNext3Days: num(row.due_next_3_days) ?? 0,
+    projectsCompleted: num(row.projects_completed) ?? 0,
+    prevPlanned: num(row.prev_planned) ?? 0,
+    prevDone: num(row.prev_done) ?? 0,
+    prevDoneOnTime: num(row.prev_done_on_time) ?? 0,
+    prevOpen: num(row.prev_open) ?? 0,
+  };
+}
 
-/** Each client's pace and the period before (`report_client_pace`), keyed by client. */
-export const listClientPace = cache(
+/**
+ * Every client's figures with its Admin now, for the period and the one before
+ * (`report_client_board`; the By Admin view). Counts only.
+ */
+export const listClientBoard = cache(
   async (
     from: ISODate,
     to: ISODate,
     prevFrom: ISODate,
     prevTo: ISODate,
-  ): Promise<Map<string, Pace>> => {
+  ): Promise<BoardClient[]> => {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_pace", {
+    const { data, error } = await supabase.rpc("report_client_board", {
       p_from: from,
       p_to: to,
       p_prev_from: prevFrom,
       p_prev_to: prevTo,
     });
     if (error) throw error;
-    return new Map(
-      data.map((row) => [
-        row.client_id,
-        {
-          dueSoFar: num(row.due_so_far) ?? 0,
-          dueNext3Days: num(row.due_next_3_days) ?? 0,
-          oldestOverdueDays: num(row.oldest_overdue_days),
-          prevPlanned: num(row.prev_planned) ?? 0,
-          prevDone: num(row.prev_done) ?? 0,
-          prevDoneOnTime: num(row.prev_done_on_time) ?? 0,
-          prevPending: num(row.prev_pending) ?? 0,
-        },
-      ]),
-    );
+    return data.map(toBoard);
+  },
+);
+
+/** One client's figures (the Owner's summary on the client's page). */
+export const getClientBoard = cache(
+  async (
+    clientId: string,
+    from: ISODate,
+    to: ISODate,
+    prevFrom: ISODate,
+    prevTo: ISODate,
+  ): Promise<BoardFacts> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_board", {
+      p_from: from,
+      p_to: to,
+      p_prev_from: prevFrom,
+      p_prev_to: prevTo,
+      p_client_id: clientId,
+    });
+    if (error) throw error;
+    const row = data[0];
+    return row ? toBoard(row) : EMPTY_BOARD;
   },
 );

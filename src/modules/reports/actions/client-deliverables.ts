@@ -6,8 +6,8 @@ import { action, ok, type Result } from "@/core/errors";
 import { assertPermission } from "@/core/permissions/server";
 import { isISODate } from "@/core/time";
 
-import { getClientDeliverables } from "../data/owner-reports";
-import type { ClientDeliverables } from "../domain/owner-reports";
+import { getClientBoard } from "../data/owner-reports";
+import type { BoardFacts } from "../domain/owner-reports";
 
 /**
  * The Owner's client deliverable summary for another period (owner 30 Nov 2026): the section's
@@ -17,15 +17,15 @@ import type { ClientDeliverables } from "../domain/owner-reports";
  */
 const isoDate = z.string().refine(isISODate, "Choose a date.");
 const schema = z
-  .object({ clientId: z.uuid(), from: isoDate, to: isoDate })
-  .refine((input) => input.from <= input.to, "Choose a period.");
+  .object({ clientId: z.uuid(), from: isoDate, to: isoDate, prevFrom: isoDate, prevTo: isoDate })
+  .refine((input) => input.from <= input.to && input.prevFrom <= input.prevTo, "Choose a period.");
 
 export type ReadClientDeliverablesInput = z.input<typeof schema>;
 
 export const readClientDeliverables = action(
-  async (input: ReadClientDeliverablesInput): Promise<Result<ClientDeliverables>> => {
+  async (input: ReadClientDeliverablesInput): Promise<Result<BoardFacts>> => {
     const data = schema.parse(input);
     await assertPermission("reports.all");
-    return ok(await getClientDeliverables(data.clientId, data.from, data.to));
+    return ok(await getClientBoard(data.clientId, data.from, data.to, data.prevFrom, data.prevTo));
   },
 );

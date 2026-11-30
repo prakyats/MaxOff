@@ -4,12 +4,16 @@ import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 
 import {
-  deliverableBar,
-  isCalm,
+  type BoardClient,
+  type BoardFacts,
+  type BoardGroup,
+  boardBar,
+  isSettled,
+  onTimeWords,
+  openCount,
+  outsideWords,
+  overdueAll,
   PACE_STATUS_LABELS,
-  type PacedClient,
-  type PacedFacts,
-  type PacedGroup,
   paceStatus,
   type PaceStatus,
   percentOf,
@@ -93,21 +97,21 @@ function DoneRing({ percent, size = 56 }: { percent: number | null; size?: numbe
   );
 }
 
-/** The done / pending / overdue bar with a thin tick where today falls in the period. */
+/** The four-part bar (done, on track, on hold, overdue) with a thin tick where today falls in the period. */
 function TickBar({
   facts,
   share,
   className,
 }: {
-  facts: PacedFacts;
+  facts: BoardFacts;
   share: number;
   className?: string;
 }) {
   return (
     <div className={cn("relative w-full", className)}>
       <SummaryBar
-        bar={deliverableBar(facts)}
-        label={`${facts.done} of ${facts.planned} done, ${facts.pending} pending${facts.pendingOverdue > 0 ? `, ${facts.pendingOverdue} of them overdue` : ""}; ${Math.round(share)}% of the period has passed`}
+        bar={boardBar(facts)}
+        label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.onTrack} on track, ${facts.held} on hold; ${Math.round(share)}% of the period has passed`}
         className="h-full"
       />
       {share > 0 && share < 100 ? (
@@ -154,46 +158,50 @@ function Tile({
 }
 
 /**
- * A. The team strip: Pending (big), Overdue (red), Done % and On time %, each with its trend
- * against the period before (neutral; the arrow says which way).
+ * A. The team strip: Not done (big, the period's open: overdue + on track + on hold), Overdue
+ * (red: the period's, with what is overdue from outside it apart), Done % and On time (of those
+ * done), each with its trend against the period before (neutral; the arrow says which way).
  */
-export function TeamStrip({ totals, versus }: { totals: PacedFacts; versus: string }) {
+export function TeamStrip({ totals, versus }: { totals: BoardFacts; versus: string }) {
   const done = percentOf(totals.done, totals.planned);
   const prevDone = percentOf(totals.prevDone, totals.prevPlanned);
   const onTime = percentOf(totals.doneOnTime, totals.done);
   const prevOnTime = percentOf(totals.prevDoneOnTime, totals.prevDone);
   const points = (now: number | null, before: number | null) =>
     now === null || before === null ? null : `${trendArrow(now, before)} pts ${versus}`;
+  const open = openCount(totals);
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-slot="team-strip">
       <Tile
-        label="Pending"
-        value={totals.pending}
+        label="Not done"
+        value={open}
         big
-        note={`${trendArrow(totals.pending, totals.prevPending)} ${versus}`}
+        note={`${trendArrow(open, totals.prevOpen)} ${versus}`}
       />
       <Tile
         label="Overdue"
-        value={totals.overdueNow}
+        value={totals.overdue}
         big
-        tone={totals.overdueNow > 0 ? "overdue" : "quiet"}
+        tone={totals.overdue > 0 ? "overdue" : "quiet"}
         note={
-          totals.oldestOverdueDays !== null
-            ? `oldest ${daysWord(totals.oldestOverdueDays)}`
-            : "none"
+          totals.overdueOutside > 0
+            ? `+${totals.overdueOutside} from before`
+            : totals.oldestOverdueDays !== null
+              ? `oldest ${daysWord(totals.oldestOverdueDays)}`
+              : "none"
         }
       />
       <Tile
         label="Done"
         value={done === null ? "—" : `${done}%`}
         big
-        note={points(done, prevDone) ?? `${totals.done}/${totals.planned}`}
+        note={points(done, prevDone) ?? `${totals.done} of ${totals.planned}`}
       />
       <Tile
         label="On time"
         value={onTime === null ? "—" : `${onTime}%`}
         big
-        note={points(onTime, prevOnTime) ?? "of those done"}
+        note={points(onTime, prevOnTime) ?? onTimeWords(totals.doneOnTime, totals.done)}
       />
     </div>
   );
@@ -203,12 +211,12 @@ function daysWord(days: number): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
-export function adminCardId(group: Pick<PacedGroup, "adminId">): string {
+export function adminCardId(group: Pick<BoardGroup, "adminId">): string {
   return `admin-${group.adminId ?? "unassigned"}`;
 }
 
 /** C. One stacked bar per Admin on one scale (the most planned is full width); a tap scrolls. */
-export function CompareBars({ groups }: { groups: readonly PacedGroup[] }) {
+export function CompareBars({ groups }: { groups: readonly BoardGroup[] }) {
   const most = Math.max(1, ...groups.map((group) => group.totals.planned));
   return (
     <section
@@ -222,7 +230,7 @@ export function CompareBars({ groups }: { groups: readonly PacedGroup[] }) {
           <ScrollToCard
             key={group.adminId ?? "unassigned"}
             target={adminCardId(group)}
-            label={`${group.name}: ${group.totals.done} of ${group.totals.planned} done, ${group.totals.overdueNow} overdue`}
+            label={`${group.name}: ${group.totals.done} of ${group.totals.planned} done, ${overdueAll(group.totals)} overdue`}
             className="focus-visible:ring-ring grid min-h-11 grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-2 rounded-md px-1 text-left text-sm outline-none focus-visible:ring-2 md:grid-cols-[10rem_minmax(0,1fr)_4rem]"
           >
             <span className="flex min-w-0 items-center gap-1.5">
@@ -235,7 +243,7 @@ export function CompareBars({ groups }: { groups: readonly PacedGroup[] }) {
             <span className="flex h-3 items-center">
               <span style={{ width: `${Math.max(width, 2)}%` }} className="h-full">
                 <SummaryBar
-                  bar={deliverableBar(group.totals)}
+                  bar={boardBar(group.totals)}
                   label={`${group.name}'s bar`}
                   className="h-full"
                 />
@@ -251,19 +259,24 @@ export function CompareBars({ groups }: { groups: readonly PacedGroup[] }) {
   );
 }
 
-/** B. One Admin's card. */
+/**
+ * B. One Admin's card: the ring (% done), name and status, Not done large with the period's
+ * overdue in red, the bar of the four parts (they add up to the planned) with today's tick, the
+ * pace line and trend, the four parts as small tiles, the next 3 days, on time, the oldest
+ * overdue and what is overdue from outside the period (apart, in red), then the clients.
+ */
 export function PacedAdminCard({
   group,
   share,
   versus,
 }: {
-  group: PacedGroup;
+  group: BoardGroup;
   share: number;
   versus: string;
 }) {
   const facts = group.totals;
   const id = adminCardId(group);
-  if (isCalm(facts)) {
+  if (isSettled(facts)) {
     return (
       <section
         id={id}
@@ -283,9 +296,9 @@ export function PacedAdminCard({
       </section>
     );
   }
-  const busy = group.clients.filter((client) => !isCalm(client));
-  const calm = group.clients.filter((client) => isCalm(client));
-  const onTime = percentOf(facts.doneOnTime, facts.done);
+  const busy = group.clients.filter((client) => !isSettled(client));
+  const calm = group.clients.filter((client) => isSettled(client));
+  const outside = outsideWords(facts);
   return (
     <section
       id={id}
@@ -303,12 +316,12 @@ export function PacedAdminCard({
           </div>
           <p className="flex items-baseline gap-2" data-slot="admin-work-pending">
             <span className="text-2xl leading-none font-semibold tabular-nums">
-              {facts.pending}
+              {openCount(facts)}
             </span>
-            <span className="text-muted-foreground text-xs">pending</span>
-            {facts.overdueNow > 0 ? (
+            <span className="text-muted-foreground text-xs">not done of {facts.planned}</span>
+            {facts.overdue > 0 ? (
               <span className="text-danger text-sm font-medium" data-slot="admin-work-overdue">
-                {facts.overdueNow} overdue
+                {facts.overdue} overdue
               </span>
             ) : null}
           </p>
@@ -326,26 +339,40 @@ export function PacedAdminCard({
           {trendArrow(facts.done, facts.prevDone)} done {versus}
         </span>
       </p>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" data-slot="admin-work-tiles">
-        <MiniTile label="Pending" value={facts.pending} />
-        <MiniTile label="Overdue" value={facts.overdueNow} overdue={facts.overdueNow > 0} />
-        {facts.dueNext3Days > 0 ? (
-          <MiniTile label="Next 3 days" value={facts.dueNext3Days} />
-        ) : null}
-        {facts.onHold > 0 ? <MiniTile label="On hold" value={facts.onHold} /> : null}
-        {facts.projectsCompleted > 0 ? (
-          <MiniTile label="Projects done" value={facts.projectsCompleted} />
-        ) : null}
-        {onTime !== null && onTime > 0 ? <MiniTile label="On time" value={`${onTime}%`} /> : null}
+      <div className="grid grid-cols-4 gap-2" data-slot="admin-work-tiles">
+        <MiniTile label="Done" value={facts.done} />
+        <MiniTile label="Overdue" value={facts.overdue} overdue={facts.overdue > 0} />
+        <MiniTile label="On track" value={facts.onTrack} />
+        <MiniTile label="On hold" value={facts.held} />
       </div>
-      {facts.oldestOverdueDays !== null ? (
-        <p className="text-danger text-xs font-medium" data-slot="oldest-overdue">
-          Oldest overdue {daysWord(facts.oldestOverdueDays)}
+      <p
+        className="text-muted-foreground flex flex-wrap gap-x-3 text-xs"
+        data-slot="admin-work-more"
+      >
+        {facts.dueNext3Days > 0 ? <span>{facts.dueNext3Days} due in the next 3 days</span> : null}
+        <span>On time {onTimeWords(facts.doneOnTime, facts.done)}</span>
+        {facts.projectsCompleted > 0 ? (
+          <span>
+            {facts.projectsCompleted === 1
+              ? "1 project completed"
+              : `${facts.projectsCompleted} projects completed`}
+          </span>
+        ) : null}
+      </p>
+      {outside || facts.oldestOverdueDays !== null ? (
+        <p
+          className="text-danger flex flex-wrap gap-x-3 text-xs font-medium"
+          data-slot="oldest-overdue"
+        >
+          {outside ? <span data-slot="admin-work-outside">{outside}</span> : null}
+          {facts.oldestOverdueDays !== null ? (
+            <span>Oldest overdue {daysWord(facts.oldestOverdueDays)}</span>
+          ) : null}
         </p>
       ) : null}
       <ul className="divide-border -mx-1 flex flex-col divide-y" data-slot="admin-work-clients">
         {busy.map((client) => (
-          <PacedClientLine key={client.clientId} client={client} share={share} />
+          <BoardClientLine key={client.clientId} client={client} share={share} />
         ))}
       </ul>
       {calm.length > 0 ? (
@@ -355,7 +382,7 @@ export function PacedAdminCard({
           </summary>
           <ul className="divide-border flex flex-col divide-y">
             {calm.map((client) => (
-              <PacedClientLine key={client.clientId} client={client} share={share} />
+              <BoardClientLine key={client.clientId} client={client} share={share} />
             ))}
           </ul>
         </details>
@@ -388,9 +415,10 @@ function MiniTile({
   );
 }
 
-function PacedClientLine({ client, share }: { client: PacedClient; share: number }) {
+function BoardClientLine({ client, share }: { client: BoardClient; share: number }) {
   const status = paceStatus(client);
-  const calm = isCalm(client);
+  const calm = isSettled(client);
+  // The period's overdue, with what is overdue from outside it apart (never one mixed figure).
   return (
     <li data-slot="admin-work-client" data-status={status}>
       <DrillLink
@@ -409,14 +437,19 @@ function PacedClientLine({ client, share }: { client: PacedClient; share: number
         ) : (
           <span aria-hidden />
         )}
-        <span className="text-right text-xs whitespace-nowrap tabular-nums">
-          {calm
-            ? client.planned === 0
-              ? "Nothing planned"
-              : "All done"
-            : `${client.done}/${client.planned}`}
-          {client.overdueNow > 0 ? (
-            <span className="text-danger"> · {client.overdueNow} overdue</span>
+        <span className="flex flex-col items-end text-right text-xs tabular-nums">
+          <span className="whitespace-nowrap">
+            {calm
+              ? client.planned === 0
+                ? "Nothing planned"
+                : "All done"
+              : `${client.done}/${client.planned}`}
+            {client.overdue > 0 ? (
+              <span className="text-danger"> · {client.overdue} overdue</span>
+            ) : null}
+          </span>
+          {client.overdueOutside > 0 ? (
+            <span className="text-danger whitespace-nowrap">+{client.overdueOutside} earlier</span>
           ) : null}
         </span>
       </DrillLink>

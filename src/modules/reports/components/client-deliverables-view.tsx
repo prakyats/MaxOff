@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import type { DeliverableBar, FactLine } from "../domain/owner-reports";
+import type { BoardBar, FactLine } from "../domain/owner-reports";
 
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
@@ -137,16 +137,16 @@ export function SummaryPager({
 }
 
 /**
- * The planned deliverables as one bar: done (green), pending (neutral) and the overdue part of
- * the pending in red, the one red on the card (the colour rule: red only for overdue). `label`
- * is what assistive tech reads.
+ * The period's planned deliverables as one bar of four parts that add up to it: done (green), on
+ * track (neutral), on hold (a lighter neutral) and overdue (red, the only red on the card: the
+ * colour rule). `label` is what assistive tech reads.
  */
 export function SummaryBar({
   bar,
   label,
   className,
 }: {
-  bar: DeliverableBar;
+  bar: BoardBar;
   label: string;
   className?: string;
 }) {
@@ -159,40 +159,52 @@ export function SummaryBar({
     >
       <span className="bg-success h-full" style={{ width: `${bar.done}%` }} data-part="done" />
       <span
-        className="bg-neutral/30 h-full"
-        style={{ width: `${bar.pending}%` }}
-        data-part="pending"
+        className="bg-neutral/40 h-full"
+        style={{ width: `${bar.onTrack}%` }}
+        data-part="on-track"
       />
+      <span className="bg-neutral/15 h-full" style={{ width: `${bar.held}%` }} data-part="held" />
       <span className="bg-danger h-full" style={{ width: `${bar.overdue}%` }} data-part="overdue" />
     </div>
   );
 }
 
-/** The key under the bar: what each colour is, with its count. */
+/** The key under the bar: each part with its count (the counts add up to the planned). */
 export function SummaryKey({
   done,
-  pending,
+  onTrack,
+  held,
   overdue,
 }: {
   done: number;
-  pending: number;
+  onTrack: number;
+  held: number;
   overdue: number;
 }) {
   const item = "flex items-center gap-1.5";
   return (
-    <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+    <ul
+      className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
+      data-slot="summary-key"
+    >
       <li className={item}>
         <span aria-hidden className="bg-success size-2 rounded-full" />
         {done} done
-      </li>
-      <li className={item}>
-        <span aria-hidden className="bg-neutral/30 size-2 rounded-full" />
-        {pending} pending
       </li>
       {overdue > 0 ? (
         <li className={cn(item, "text-danger")}>
           <span aria-hidden className="bg-danger size-2 rounded-full" />
           {overdue} overdue
+        </li>
+      ) : null}
+      <li className={item}>
+        <span aria-hidden className="bg-neutral/40 size-2 rounded-full" />
+        {onTrack} on track
+      </li>
+      {held > 0 ? (
+        <li className={item}>
+          <span aria-hidden className="bg-neutral/15 size-2 rounded-full" />
+          {held} on hold
         </li>
       ) : null}
     </ul>

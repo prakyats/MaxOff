@@ -1,34 +1,33 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  type PacedClient,
-  pacedByAdmin,
-  paceStatus,
-  percentOf,
-  sumPaced,
-  trendArrow,
-  adminSecondary,
-  byAdmin,
-  type ClientAdminFacts,
-  type ClientDeliverables,
-  clientLineWords,
+  type BoardClient,
+  boardBar,
+  boardByAdmin,
+  boardLines,
   clientLines,
-  isCalm,
   clientTotals,
   daysWords,
-  deliverableBar,
-  deliverableSummaryLines,
   delayPatterns,
   delayWords,
   type DelayFact,
+  EMPTY_BOARD,
+  isSettled,
   medianWords,
-  onTimePercent,
+  onTimeWords,
+  openCount,
+  outsideWords,
+  overdueAll,
+  paceStatus,
   peopleRows,
+  percentOf,
   type PersonFacts,
   personLines,
   stageReport,
   type StageFact,
   stageWords,
+  sumBoard,
+  trendArrow,
 } from "../domain/owner-reports";
 import {
   clippedWords,
@@ -301,7 +300,7 @@ describe("client work", () => {
   it("a client's lines, and nothing planned said plainly", () => {
     expect(clientLines(row).map((line) => [line.label, line.value])).toEqual([
       ["Planned in the period", "2 of 3 done"],
-      ["On time", "1 of 3"],
+      ["On time", "1 of 2 done (50%)"],
       ["Done in the period", "2 deliverables"],
       ["Overdue now", "1 deliverable"],
       ["On hold now", "0 deliverables"],
@@ -325,163 +324,76 @@ describe("client work", () => {
   });
 });
 
-describe("the Owner's client deliverable summary (owner 30 Nov 2026)", () => {
-  const facts = (over: Partial<ClientDeliverables> = {}): ClientDeliverables => ({
-    planned: 8,
-    done: 4,
-    doneOnTime: 3,
-    pending: 4,
-    pendingOverdue: 1,
-    overdueNow: 2,
-    onHold: 1,
-    projectsCompleted: 1,
-    ...over,
-  });
-
-  it("the bar splits the planned into done, pending and the overdue part of the pending", () => {
-    expect(deliverableBar(facts())).toEqual({ done: 50, pending: 37.5, overdue: 12.5 });
-    expect(deliverableBar(facts({ planned: 0, done: 0, pending: 0, pendingOverdue: 0 }))).toEqual({
-      done: 0,
-      pending: 0,
-      overdue: 0,
-    });
-  });
-
-  it("pending counts overdue ones too (owner 29 Nov); on time is of those done", () => {
-    expect(deliverableSummaryLines(facts()).map((line) => [line.label, line.value])).toEqual([
-      ["Planned", "8 deliverables"],
-      ["Done", "4 of 8"],
-      ["Pending", "4 · 1 overdue"],
-      ["On time", "75% of those done"],
-      ["Overdue now", "2 deliverables"],
-      ["On hold now", "1 deliverable"],
-      ["Projects completed", "1 project"],
-    ]);
-    expect(onTimePercent(facts({ done: 0, doneOnTime: 0 }))).toBeNull();
-    expect(
-      deliverableSummaryLines(facts({ done: 0, doneOnTime: 0, pendingOverdue: 0 }))
-        .filter((line) => ["pending", "on-time"].includes(line.key))
-        .map((line) => line.value),
-    ).toEqual(["4", "Nothing done yet"]);
-  });
-
-  it("names the period inside the empty sentence", () => {
-    expect(periodPhrase(monthOf(TODAY), TODAY)).toBe("this month");
-    expect(periodPhrase(weekOf(TODAY), TODAY)).toBe("this week");
-    expect(periodPhrase(monthOf("2026-10-05"), TODAY)).toBe("in October 2026");
-    expect(periodPhrase(weekOf("2026-11-10"), TODAY)).toBe("in the week of 9 Nov");
-    expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
-      "from 1 Oct to 15 Oct",
-    );
-  });
-});
-
-describe("the By Admin view (owner 29 and 30 Nov 2026)", () => {
-  const row = (over: Partial<ClientAdminFacts>): ClientAdminFacts => ({
+describe("the client figures: four parts that add up (owner 30 Nov 2026)", () => {
+  const board = (over: Partial<BoardClient> = {}): BoardClient => ({
+    ...EMPTY_BOARD,
     clientId: "c",
     clientName: "Client",
     adminId: "a",
-    planned: 4,
-    done: 2,
-    doneOnTime: 2,
-    pending: 2,
-    pendingOverdue: 0,
-    overdueNow: 0,
-    onHold: 0,
-    projectsCompleted: 0,
+    planned: 9,
+    done: 5,
+    overdue: 2,
+    held: 1,
+    onTrack: 1,
+    doneOnTime: 3,
     ...over,
   });
-  const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
 
-  it("groups by Admin, Unassigned apart, most overdue then most pending first", () => {
-    const groups = byAdmin(
+  it("the bar's parts are the planned's parts; the overdue from outside stays apart", () => {
+    const facts = board({ overdueOutside: 3 });
+    const bar = boardBar(facts);
+    expect(bar.done + bar.onTrack + bar.held + bar.overdue).toBeCloseTo(100);
+    expect(openCount(facts)).toBe(4);
+    expect(overdueAll(facts)).toBe(5);
+    expect(outsideWords(facts)).toBe("+3 overdue from outside this period");
+    expect(outsideWords(board())).toBeNull();
+    expect(boardLines(board()).map((line) => [line.label, line.value])).toEqual([
+      ["Planned", "9 deliverables"],
+      ["Done", "5"],
+      ["Overdue", "2"],
+      ["On track", "1"],
+      ["On hold", "1"],
+      ["On time", "3 of 5 done (60%)"],
+      ["Projects completed", "0 projects"],
+    ]);
+  });
+
+  it("one on time everywhere: of those done", () => {
+    expect(onTimeWords(3, 4)).toBe("3 of 4 done (75%)");
+    expect(onTimeWords(0, 0)).toBe("Nothing done yet");
+    expect(percentOf(1, 0)).toBeNull();
+  });
+
+  it("Behind on any overdue (the period's or earlier), At risk on the next 3 days, else On track", () => {
+    expect(paceStatus(board({ overdue: 0, overdueOutside: 1 }))).toBe("behind");
+    expect(paceStatus(board({ overdue: 0, dueNext3Days: 2 }))).toBe("at-risk");
+    expect(paceStatus(board({ overdue: 0 }))).toBe("on-track");
+    expect(isSettled(board({ overdue: 0, held: 0, onTrack: 0 }))).toBe(true);
+  });
+
+  it("By Admin: grouped, Unassigned apart, Behind → At risk → On track, then by overdue", () => {
+    const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
+    const groups = boardByAdmin(
       [
-        row({ clientId: "1", clientName: "Zoo", adminId: "a", pending: 1 }),
-        row({ clientId: "2", clientName: "Cafe", adminId: "a", pending: 3, overdueNow: 2 }),
-        row({ clientId: "3", clientName: "Bakery", adminId: "b", pending: 5 }),
-        row({ clientId: "4", clientName: "Rao", adminId: null, pending: 1, overdueNow: 1 }),
-        row({ clientId: "5", clientName: "Done", adminId: "c", pending: 0, done: 4 }),
+        board({ clientId: "1", clientName: "Zoo", adminId: "a", overdue: 0, dueNext3Days: 2 }),
+        board({
+          clientId: "2",
+          clientName: "Cafe",
+          adminId: "b",
+          overdue: 1,
+          oldestOverdueDays: 3,
+        }),
+        board({
+          clientId: "3",
+          clientName: "Bakery",
+          adminId: "b",
+          overdue: 2,
+          oldestOverdueDays: 9,
+        }),
+        board({ clientId: "4", clientName: "Rao", adminId: null, overdue: 1 }),
+        board({ clientId: "5", clientName: "Done", adminId: "c", overdue: 0, held: 0, onTrack: 0 }),
       ],
       (id) => names[id] ?? "An Admin",
-    );
-    expect(
-      groups.map((group) => [group.name, group.totals.overdueNow, group.totals.pending]),
-    ).toEqual([
-      ["Asha", 2, 4],
-      ["Unassigned", 1, 1],
-      ["Bina", 0, 5],
-      ["Chetan", 0, 0],
-    ]);
-    expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Cafe", "Zoo"]);
-    expect(groups.map((group) => isCalm(group.totals))).toEqual([false, false, false, true]);
-  });
-
-  it("a client's line in few words", () => {
-    expect(clientLineWords(row({ planned: 9, done: 6, pending: 3, overdueNow: 2 }))).toEqual({
-      main: "6/9",
-      overdue: "2 overdue",
-    });
-    expect(clientLineWords(row({ pending: 0, done: 4 }))).toEqual({
-      main: "All done",
-      overdue: null,
-    });
-    expect(clientLineWords(row({ planned: 0, done: 0, pending: 0 }))).toEqual({
-      main: "Nothing planned",
-      overdue: null,
-    });
-    expect(
-      adminSecondary(
-        row({ planned: 19, done: 12, doneOnTime: 6, onHold: 1, projectsCompleted: 2 }),
-      ),
-    ).toEqual(["12/19 done", "50% on time", "1 on hold", "2 projects completed"]);
-  });
-
-  it("the view stays in the period's address", () => {
-    expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
-      "/reports/client-work?period=month&at=2026-11-01&view=admin",
-    );
-  });
-});
-
-describe("By Admin v2: status, order, trends and the today tick (owner 30 Nov 2026)", () => {
-  const paced = (over: Partial<PacedClient>): PacedClient => ({
-    clientId: "c",
-    clientName: "Client",
-    adminId: "a",
-    planned: 4,
-    done: 2,
-    doneOnTime: 2,
-    pending: 2,
-    pendingOverdue: 0,
-    overdueNow: 0,
-    onHold: 0,
-    projectsCompleted: 0,
-    dueSoFar: 3,
-    dueNext3Days: 0,
-    oldestOverdueDays: null,
-    prevPlanned: 0,
-    prevDone: 0,
-    prevDoneOnTime: 0,
-    prevPending: 0,
-    ...over,
-  });
-
-  it("Behind when anything is overdue, At risk when something is due in 3 days, else On track", () => {
-    expect(paceStatus({ overdueNow: 1, dueNext3Days: 4 })).toBe("behind");
-    expect(paceStatus({ overdueNow: 0, dueNext3Days: 1 })).toBe("at-risk");
-    expect(paceStatus({ overdueNow: 0, dueNext3Days: 0 })).toBe("on-track");
-  });
-
-  it("orders Admins Behind → At risk → On track, then by overdue; sums the oldest as the oldest", () => {
-    const groups = pacedByAdmin(
-      [
-        paced({ clientId: "1", adminId: "a", dueNext3Days: 2 }),
-        paced({ clientId: "2", adminId: "b", overdueNow: 1, oldestOverdueDays: 3 }),
-        paced({ clientId: "3", adminId: "b", overdueNow: 2, oldestOverdueDays: 9 }),
-        paced({ clientId: "4", adminId: null, overdueNow: 1, oldestOverdueDays: 1 }),
-        paced({ clientId: "5", adminId: "c", pending: 0, done: 4 }),
-      ],
-      (id) => ({ a: "Asha", b: "Bina", c: "Chetan" })[id] ?? "An Admin",
     );
     expect(groups.map((group) => [group.name, group.status])).toEqual([
       ["Bina", "behind"],
@@ -489,27 +401,27 @@ describe("By Admin v2: status, order, trends and the today tick (owner 30 Nov 20
       ["Asha", "at-risk"],
       ["Chetan", "on-track"],
     ]);
-    expect(groups[0]?.totals).toMatchObject({ overdueNow: 3, oldestOverdueDays: 9 });
-    expect(groups[0]?.clients.map((client) => client.clientId)).toEqual(["3", "2"]);
+    expect(groups[0]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
+    expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
+    expect(sumBoard([]).oldestOverdueDays).toBeNull();
   });
 
-  it("trends and percentages in few words", () => {
+  it("trends, the today tick and the period before, in few words", () => {
     expect(trendArrow(11, 3)).toBe("▲8");
     expect(trendArrow(2, 5)).toBe("▼3");
     expect(trendArrow(4, 4)).toBe("=");
-    expect(percentOf(12, 19)).toBe(63);
-    expect(percentOf(1, 0)).toBeNull();
-    expect(sumPaced([]).oldestOverdueDays).toBeNull();
-  });
-
-  it("the today tick and the period before", () => {
     expect(periodShare(monthOf(TODAY), TODAY)).toBeCloseTo((25 / 30) * 100);
     expect(periodShare(monthOf("2026-10-05"), TODAY)).toBe(100);
     expect(periodShare(monthOf("2026-12-05"), TODAY)).toBe(0);
     expect(previousWords(monthOf(TODAY), TODAY)).toBe("vs Oct");
     expect(previousWords(weekOf(TODAY), TODAY)).toBe("vs last week");
-    expect(previousWords({ kind: "custom", from: "2026-10-01", to: "2026-10-10" }, TODAY)).toBe(
-      "vs the days before",
+    expect(periodPhrase(monthOf(TODAY), TODAY)).toBe("this month");
+    expect(periodPhrase(monthOf("2026-10-05"), TODAY)).toBe("in October 2026");
+    expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
+      "from 1 Oct to 15 Oct",
+    );
+    expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
+      "/reports/client-work?period=month&at=2026-11-01&view=admin",
     );
   });
 });

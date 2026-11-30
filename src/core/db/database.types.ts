@@ -6194,6 +6194,35 @@ export type Database = {
           state: string;
         }[];
       };
+      report_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
       report_client_deliverables: {
         Args: { p_client_id: string; p_from: string; p_to: string };
         Returns: {

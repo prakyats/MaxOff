@@ -8,18 +8,15 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   AdminWorkSkeleton,
   CompareBars,
-  listClientPace,
-  type Pace,
   PacedAdminCard,
-  pacedByAdmin,
+  boardByAdmin,
   periodShare,
   previousPeriod,
   previousWords,
-  sumPaced,
+  sumBoard,
   TeamStrip,
-  withPace,
-  type ClientAdminFacts,
-  listClientWorkByAdmin,
+  type BoardClient,
+  listClientBoard,
   PeriodControls,
   clippedWords,
   clientWorkQuery,
@@ -68,12 +65,11 @@ export default async function ClientWorkReportPage({
   const view = clientWorkView(params.view);
   const query = clientWorkQuery(view);
   const facts = view === "client" ? listClientWork(period.from, period.to) : null;
-  const byAdminRows = view === "admin" ? listClientWorkByAdmin(period.from, period.to) : null;
   const before = previousPeriod(period);
-  const pace =
-    view === "admin" ? listClientPace(period.from, period.to, before.from, before.to) : null;
+  const board =
+    view === "admin" ? listClientBoard(period.from, period.to, before.from, before.to) : null;
   const directory = view === "admin" ? readDirectory() : null;
-  startEarly(...[facts, byAdminRows, pace, directory].filter((read) => read !== null));
+  startEarly(...[facts, board, directory].filter((read) => read !== null));
   return (
     <>
       <PageHeader
@@ -101,11 +97,10 @@ export default async function ClientWorkReportPage({
           <ClientWorkSection facts={facts} />
         </Suspense>
       ) : null}
-      {byAdminRows && pace && directory ? (
+      {board && directory ? (
         <Suspense fallback={<AdminWorkSkeleton />}>
           <ByAdminSection
-            rows={byAdminRows}
-            pace={pace}
+            rows={board}
             directory={directory}
             share={periodShare(period, today)}
             versus={previousWords(period, today)}
@@ -151,21 +146,18 @@ async function ClientWorkSection({ facts }: { facts: Promise<ClientWorkFacts[]> 
  */
 async function ByAdminSection({
   rows,
-  pace,
   directory,
   share,
   versus,
 }: {
-  rows: Promise<ClientAdminFacts[]>;
-  pace: Promise<Map<string, Pace>>;
+  rows: Promise<BoardClient[]>;
   directory: Promise<TeamMember[]>;
   share: number;
   versus: string;
 }) {
-  const [facts, paces, members] = await Promise.all([rows, pace, directory]);
+  const [clients, members] = await Promise.all([rows, directory]);
   const names = new Map(members.map((member) => [member.id, member.fullName]));
-  const clients = withPace(facts, paces);
-  const groups = pacedByAdmin(clients, (id) => names.get(id) ?? "An Admin");
+  const groups = boardByAdmin(clients, (id) => names.get(id) ?? "An Admin");
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="client-work-by-admin">
       {groups.length === 0 ? (
@@ -174,7 +166,7 @@ async function ByAdminSection({
         </p>
       ) : (
         <>
-          <TeamStrip totals={sumPaced(clients)} versus={versus} />
+          <TeamStrip totals={sumBoard(clients)} versus={versus} />
           <CompareBars groups={groups} />
           {groups.map((group) => (
             <PacedAdminCard

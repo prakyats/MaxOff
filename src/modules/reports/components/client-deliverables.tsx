@@ -8,9 +8,11 @@ import { Label } from "@/core/ui/primitives/label";
 
 import { readClientDeliverables } from "../actions/client-deliverables";
 import {
-  type ClientDeliverables,
-  deliverableBar,
-  deliverableSummaryLines,
+  type BoardFacts,
+  boardBar,
+  boardLines,
+  openCount,
+  outsideWords,
 } from "../domain/owner-reports";
 import {
   clippedWords,
@@ -53,10 +55,10 @@ export function ClientDeliverablesSummary({
   today: string;
   initialPeriod: Period;
   /** The first period's facts, or null when that read failed. */
-  initial: ClientDeliverables | null;
+  initial: BoardFacts | null;
 }) {
   const [period, setPeriod] = useState<Period>(initialPeriod);
-  const [facts, setFacts] = useState<ClientDeliverables | null>(initial);
+  const [facts, setFacts] = useState<BoardFacts | null>(initial);
   const [failed, setFailed] = useState(initial === null);
   const [pending, startTransition] = useTransition();
   const [custom, setCustom] = useState({ from: initialPeriod.from, to: initialPeriod.to });
@@ -64,7 +66,14 @@ export function ClientDeliverablesSummary({
   const show = (next: Period) => {
     setPeriod(next);
     startTransition(async () => {
-      const result = await readClientDeliverables({ clientId, from: next.from, to: next.to });
+      const prior = previousPeriod(next);
+      const result = await readClientDeliverables({
+        clientId,
+        from: next.from,
+        to: next.to,
+        prevFrom: prior.from,
+        prevTo: prior.to,
+      });
       if (result.ok) {
         setFacts(result.data);
         setFailed(false);
@@ -161,8 +170,9 @@ export function ClientDeliverablesSummary({
   );
 }
 
-function SummaryBody({ facts, phrase }: { facts: ClientDeliverables; phrase: string }) {
-  const lines = deliverableSummaryLines(facts);
+function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
+  const lines = boardLines(facts);
+  const outside = outsideWords(facts);
   if (facts.planned === 0) {
     // Nothing planned: the sentence where the bar and its key go (their height, so nothing below
     // moves when it arrives), then the same lines.
@@ -172,18 +182,33 @@ function SummaryBody({ facts, phrase }: { facts: ClientDeliverables; phrase: str
           No deliverables planned {phrase}.
         </p>
         <SummaryLines lines={lines} />
+        {outside ? <OutsideLine words={outside} /> : null}
       </div>
     );
   }
-  const overdue = Math.min(facts.pendingOverdue, facts.pending);
   return (
     <div className="flex flex-col gap-3">
       <SummaryBar
-        bar={deliverableBar(facts)}
-        label={`${facts.done} of ${facts.planned} planned deliverables done, ${facts.pending} pending${overdue > 0 ? `, ${overdue} of them overdue` : ""}`}
+        bar={boardBar(facts)}
+        label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.onTrack} on track, ${facts.held} on hold; ${openCount(facts)} not done`}
       />
-      <SummaryKey done={facts.done} pending={facts.pending - overdue} overdue={overdue} />
+      <SummaryKey
+        done={facts.done}
+        onTrack={facts.onTrack}
+        held={facts.held}
+        overdue={facts.overdue}
+      />
       <SummaryLines lines={lines} />
+      {outside ? <OutsideLine words={outside} /> : null}
     </div>
+  );
+}
+
+/** Overdue from outside the period: apart from the card's sum, in red (owner 30 Nov 2026). */
+function OutsideLine({ words }: { words: string }) {
+  return (
+    <p className="text-danger text-sm font-medium" data-slot="summary-outside">
+      {words}
+    </p>
   );
 }

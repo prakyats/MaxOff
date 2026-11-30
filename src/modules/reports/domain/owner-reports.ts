@@ -297,7 +297,7 @@ export function clientLines(row: ClientWorkFacts): FactLine[] {
     {
       key: "on-time",
       label: "On time",
-      value: row.planned === 0 ? "—" : `${row.doneOnTime} of ${row.planned}`,
+      value: row.planned === 0 ? "—" : onTimeWords(row.doneOnTime, row.done),
     },
     { key: "done", label: "Done in the period", value: deliverables(row.doneInPeriod) },
     { key: "overdue", label: "Overdue now", value: deliverables(row.overdueNow) },
@@ -336,63 +336,106 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
 }
 
 /**
- * One client's deliverables for a period (`report_client_deliverables`; the Owner's summary on
- * the client's page, owner 30 Nov 2026). Counts only, never money.
+ * One client's figures for a period (`report_client_board`; owner 30 Nov 2026: the By Admin view
+ * and the client summary). The period's planned deliverables split into four parts that add up
+ * to `planned`: done, overdue, held (project on hold) and on track (not yet due). Overdue from
+ * outside the period is apart (`overdueOutside`), never in that sum. Counts only, never money.
  */
-export type ClientDeliverables = {
+export type BoardFacts = {
   planned: number;
   done: number;
+  overdue: number;
+  held: number;
+  onTrack: number;
   doneOnTime: number;
-  /** Planned and not done, overdue ones included (owner 29 Nov). */
-  pending: number;
-  /** Of the pending, past the planned date (the bar's red part). */
-  pendingOverdue: number;
-  overdueNow: number;
-  onHold: number;
+  overdueOutside: number;
+  /** Days past its date of the oldest open overdue deliverable; null: none overdue. */
+  oldestOverdueDays: number | null;
+  dueSoFar: number;
+  dueNext3Days: number;
   projectsCompleted: number;
+  prevPlanned: number;
+  prevDone: number;
+  prevDoneOnTime: number;
+  /** The previous period's not done (overdue, on track and on hold alike). */
+  prevOpen: number;
 };
 
-/** The summary's bar: shares of the planned, in order done, pending, overdue (each 0..100). */
-export type DeliverableBar = { done: number; pending: number; overdue: number };
+export type BoardClient = BoardFacts & {
+  clientId: string;
+  clientName: string;
+  /** The client's Admin now; null: none ("Unassigned"). */
+  adminId: string | null;
+};
 
-export function deliverableBar(facts: ClientDeliverables): DeliverableBar {
-  if (facts.planned <= 0) return { done: 0, pending: 0, overdue: 0 };
+export const EMPTY_BOARD: BoardFacts = {
+  planned: 0,
+  done: 0,
+  overdue: 0,
+  held: 0,
+  onTrack: 0,
+  doneOnTime: 0,
+  overdueOutside: 0,
+  oldestOverdueDays: null,
+  dueSoFar: 0,
+  dueNext3Days: 0,
+  projectsCompleted: 0,
+  prevPlanned: 0,
+  prevDone: 0,
+  prevDoneOnTime: 0,
+  prevOpen: 0,
+};
+
+/** Not done yet: overdue, on track and on hold (they add up with done to planned). */
+export function openCount(facts: BoardFacts): number {
+  return facts.overdue + facts.onTrack + facts.held;
+}
+
+/** Everything overdue now: the period's and earlier ones. */
+export function overdueAll(facts: BoardFacts): number {
+  return facts.overdue + facts.overdueOutside;
+}
+
+/** The bar: each part's share of the planned, in order done, on track, on hold, overdue. */
+export type BoardBar = { done: number; onTrack: number; held: number; overdue: number };
+
+export function boardBar(facts: BoardFacts): BoardBar {
+  if (facts.planned <= 0) return { done: 0, onTrack: 0, held: 0, overdue: 0 };
   const share = (count: number) => (Math.max(0, count) / facts.planned) * 100;
-  const overdue = Math.min(facts.pendingOverdue, facts.pending);
   return {
     done: share(facts.done),
-    pending: share(facts.pending - overdue),
-    overdue: share(overdue),
+    onTrack: share(facts.onTrack),
+    held: share(facts.held),
+    overdue: share(facts.overdue),
   };
 }
 
-/** "50%", or null while nothing planned is done (no percentage of nothing). */
-export function onTimePercent(facts: ClientDeliverables): string | null {
-  if (facts.done <= 0) return null;
-  return `${Math.round((facts.doneOnTime / facts.done) * 100)}%`;
+/** A whole percentage, or null when there is nothing to divide by. */
+export function percentOf(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 100) : null;
 }
 
-/** The summary's lines under the bar, in plain words. */
-export function deliverableSummaryLines(facts: ClientDeliverables): FactLine[] {
-  const percent = onTimePercent(facts);
+/** One "on time" everywhere: "3 of 4 done (75%)", done as the denominator. */
+export function onTimeWords(doneOnTime: number, done: number): string {
+  const percent = percentOf(doneOnTime, done);
+  return percent === null ? "Nothing done yet" : `${doneOnTime} of ${done} done (${percent}%)`;
+}
+
+/** "+2 overdue from outside this period", or null. */
+export function outsideWords(facts: BoardFacts): string | null {
+  if (facts.overdueOutside <= 0) return null;
+  return `+${facts.overdueOutside} overdue from outside this period`;
+}
+
+/** The client summary's lines: the four parts, then on time and projects. */
+export function boardLines(facts: BoardFacts): FactLine[] {
   return [
     { key: "planned", label: "Planned", value: deliverables(facts.planned) },
-    { key: "done", label: "Done", value: `${facts.done} of ${facts.planned}` },
-    {
-      key: "pending",
-      label: "Pending",
-      value:
-        facts.pendingOverdue > 0
-          ? `${facts.pending} · ${facts.pendingOverdue} overdue`
-          : String(facts.pending),
-    },
-    {
-      key: "on-time",
-      label: "On time",
-      value: percent ? `${percent} of those done` : "Nothing done yet",
-    },
-    { key: "overdue", label: "Overdue now", value: deliverables(facts.overdueNow) },
-    { key: "held", label: "On hold now", value: deliverables(facts.onHold) },
+    { key: "done", label: "Done", value: String(facts.done) },
+    { key: "overdue", label: "Overdue", value: String(facts.overdue) },
+    { key: "on-track", label: "On track", value: String(facts.onTrack) },
+    { key: "held", label: "On hold", value: String(facts.held) },
+    { key: "on-time", label: "On time", value: onTimeWords(facts.doneOnTime, facts.done) },
     {
       key: "projects",
       label: "Projects completed",
@@ -401,162 +444,11 @@ export function deliverableSummaryLines(facts: ClientDeliverables): FactLine[] {
   ];
 }
 
-/** One client's row in the By Admin view (`report_client_work_by_admin`). */
-export type ClientAdminFacts = ClientDeliverables & {
-  clientId: string;
-  clientName: string;
-  /** The client's Admin now; null: no Admin ("Unassigned"). */
-  adminId: string | null;
-};
-
-export type AdminGroup = {
-  /** null: the clients with no Admin ("Unassigned"). */
-  adminId: string | null;
-  name: string;
-  totals: ClientDeliverables;
-  clients: ClientAdminFacts[];
-};
-
-const ZERO: ClientDeliverables = {
-  planned: 0,
-  done: 0,
-  doneOnTime: 0,
-  pending: 0,
-  pendingOverdue: 0,
-  overdueNow: 0,
-  onHold: 0,
-  projectsCompleted: 0,
-};
-
-function addFacts(total: ClientDeliverables, row: ClientDeliverables): ClientDeliverables {
-  return {
-    planned: total.planned + row.planned,
-    done: total.done + row.done,
-    doneOnTime: total.doneOnTime + row.doneOnTime,
-    pending: total.pending + row.pending,
-    pendingOverdue: total.pendingOverdue + row.pendingOverdue,
-    overdueNow: total.overdueNow + row.overdueNow,
-    onHold: total.onHold + row.onHold,
-    projectsCompleted: total.projectsCompleted + row.projectsCompleted,
-  };
-}
-
-/** Most urgent first (owner 30 Nov: "nothing visually asserts what's important"): the most
- * overdue, then the most pending, then by name. */
-function byUrgency<T extends { name: string; facts: ClientDeliverables }>(a: T, b: T): number {
-  return (
-    b.facts.overdueNow - a.facts.overdueNow ||
-    b.facts.pending - a.facts.pending ||
-    a.name.localeCompare(b.name, "en-IN")
-  );
-}
-
-/** Nothing overdue and nothing pending: the card or line stays quiet ("All done"). */
-export function isCalm(facts: ClientDeliverables): boolean {
-  return facts.overdueNow === 0 && facts.pending === 0;
-}
-
-/**
- * The By Admin view (owner 29 Nov 2026): the clients grouped by their Admin now, with each
- * group's totals; clients with no Admin together under "Unassigned". An Admin with no client in
- * the rows is not listed. Groups and their clients most urgent first.
- */
-export function byAdmin(
-  rows: readonly ClientAdminFacts[],
-  nameOf: (adminId: string) => string,
-): AdminGroup[] {
-  const groups = new Map<string, AdminGroup>();
-  for (const row of rows) {
-    const key = row.adminId ?? "";
-    const group = groups.get(key) ?? {
-      adminId: row.adminId,
-      name: row.adminId === null ? "Unassigned" : nameOf(row.adminId),
-      totals: ZERO,
-      clients: [],
-    };
-    group.totals = addFacts(group.totals, row);
-    group.clients.push(row);
-    groups.set(key, group);
-  }
-  const ranked = [...groups.values()];
-  for (const group of ranked) {
-    group.clients.sort((a, b) =>
-      byUrgency({ name: a.clientName, facts: a }, { name: b.clientName, facts: b }),
-    );
-  }
-  return ranked.sort((a, b) =>
-    byUrgency({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
-  );
-}
-
-/** A client line's figures, short: "6/9 · 2 overdue", or "All done" / "Nothing planned". */
-export function clientLineWords(facts: ClientDeliverables): {
-  main: string;
-  overdue: string | null;
-} {
-  if (isCalm(facts)) {
-    return { main: facts.planned === 0 ? "Nothing planned" : "All done", overdue: null };
-  }
-  return {
-    main: `${facts.done}/${facts.planned}`,
-    overdue: facts.overdueNow > 0 ? `${facts.overdueNow} overdue` : null,
-  };
-}
-
-/** The small secondary figures under an Admin's big number. */
-export function adminSecondary(facts: ClientDeliverables): string[] {
-  const parts = [`${facts.done}/${facts.planned} done`];
-  const percent = onTimePercent(facts);
-  if (percent) parts.push(`${percent} on time`);
-  if (facts.onHold > 0) parts.push(`${facts.onHold} on hold`);
-  if (facts.projectsCompleted > 0) {
-    parts.push(
-      facts.projectsCompleted === 1
-        ? "1 project completed"
-        : `${facts.projectsCompleted} projects completed`,
-    );
-  }
-  return parts;
-}
-
-/** The pace and trend figures per client (`report_client_pace`; By Admin v2, owner 30 Nov). */
-export type Pace = {
-  dueSoFar: number;
-  dueNext3Days: number;
-  /** Days past its planned date of the oldest open overdue deliverable; null: none overdue. */
-  oldestOverdueDays: number | null;
-  prevPlanned: number;
-  prevDone: number;
-  prevDoneOnTime: number;
-  prevPending: number;
-};
-
-export type PacedFacts = ClientDeliverables & Pace;
-export type PacedClient = ClientAdminFacts & Pace;
-
-const NO_PACE: Pace = {
-  dueSoFar: 0,
-  dueNext3Days: 0,
-  oldestOverdueDays: null,
-  prevPlanned: 0,
-  prevDone: 0,
-  prevDoneOnTime: 0,
-  prevPending: 0,
-};
-
-/** Each client's row with its pace (a client with none: zeros). */
-export function withPace(
-  rows: readonly ClientAdminFacts[],
-  paces: ReadonlyMap<string, Pace>,
-): PacedClient[] {
-  return rows.map((row) => ({ ...row, ...(paces.get(row.clientId) ?? NO_PACE) }));
-}
-
-/** Behind: something overdue. At risk: nothing overdue, but due in the next 3 days and not done. */
+/** Behind: anything overdue (the period's or earlier). At risk: due in 3 days, not done. */
 export type PaceStatus = "behind" | "at-risk" | "on-track";
 
-export function paceStatus(facts: Pick<PacedFacts, "overdueNow" | "dueNext3Days">): PaceStatus {
-  if (facts.overdueNow > 0) return "behind";
+export function paceStatus(facts: BoardFacts): PaceStatus {
+  if (overdueAll(facts) > 0) return "behind";
   if (facts.dueNext3Days > 0) return "at-risk";
   return "on-track";
 }
@@ -567,26 +459,31 @@ export const PACE_STATUS_LABELS: Record<PaceStatus, string> = {
   "on-track": "On track",
 };
 
+/** Nothing open and nothing overdue: the card or line stays quiet ("All done"). */
+export function isSettled(facts: BoardFacts): boolean {
+  return openCount(facts) === 0 && facts.overdueOutside === 0;
+}
+
 const STATUS_RANK: Record<PaceStatus, number> = { behind: 0, "at-risk": 1, "on-track": 2 };
 
 /** The sum of rows' figures (the oldest overdue is the oldest of all). */
-export function sumPaced(rows: readonly PacedFacts[]): PacedFacts {
-  const total: PacedFacts = { ...ZERO, ...NO_PACE };
+export function sumBoard(rows: readonly BoardFacts[]): BoardFacts {
+  const total: BoardFacts = { ...EMPTY_BOARD };
   for (const row of rows) {
     total.planned += row.planned;
     total.done += row.done;
+    total.overdue += row.overdue;
+    total.held += row.held;
+    total.onTrack += row.onTrack;
     total.doneOnTime += row.doneOnTime;
-    total.pending += row.pending;
-    total.pendingOverdue += row.pendingOverdue;
-    total.overdueNow += row.overdueNow;
-    total.onHold += row.onHold;
-    total.projectsCompleted += row.projectsCompleted;
+    total.overdueOutside += row.overdueOutside;
     total.dueSoFar += row.dueSoFar;
     total.dueNext3Days += row.dueNext3Days;
+    total.projectsCompleted += row.projectsCompleted;
     total.prevPlanned += row.prevPlanned;
     total.prevDone += row.prevDone;
     total.prevDoneOnTime += row.prevDoneOnTime;
-    total.prevPending += row.prevPending;
+    total.prevOpen += row.prevOpen;
     if (row.oldestOverdueDays !== null) {
       total.oldestOverdueDays = Math.max(total.oldestOverdueDays ?? 0, row.oldestOverdueDays);
     }
@@ -594,60 +491,55 @@ export function sumPaced(rows: readonly PacedFacts[]): PacedFacts {
   return total;
 }
 
-export type PacedGroup = {
+export type BoardGroup = {
   adminId: string | null;
   name: string;
   status: PaceStatus;
-  totals: PacedFacts;
-  clients: PacedClient[];
+  totals: BoardFacts;
+  clients: BoardClient[];
 };
 
-function paceOrder(
-  a: { name: string; facts: PacedFacts },
-  b: { name: string; facts: PacedFacts },
+function urgency(
+  a: { name: string; facts: BoardFacts },
+  b: { name: string; facts: BoardFacts },
 ): number {
   return (
     STATUS_RANK[paceStatus(a.facts)] - STATUS_RANK[paceStatus(b.facts)] ||
-    b.facts.overdueNow - a.facts.overdueNow ||
-    b.facts.pending - a.facts.pending ||
+    overdueAll(b.facts) - overdueAll(a.facts) ||
+    openCount(b.facts) - openCount(a.facts) ||
     a.name.localeCompare(b.name, "en-IN")
   );
 }
 
 /**
- * By Admin v2 (owner 30 Nov 2026): the clients grouped by their Admin now ("Unassigned" for
+ * By Admin (owner 29 and 30 Nov 2026): the clients grouped by their Admin now ("Unassigned" for
  * none), each group with its totals and status; groups and their clients Behind → At risk → On
- * track, then by overdue, then pending, then name.
+ * track, then by overdue, then open, then name. An Admin with no client in the rows is not listed.
  */
-export function pacedByAdmin(
-  rows: readonly PacedClient[],
+export function boardByAdmin(
+  rows: readonly BoardClient[],
   nameOf: (adminId: string) => string,
-): PacedGroup[] {
-  const members = new Map<string, PacedClient[]>();
+): BoardGroup[] {
+  const members = new Map<string, BoardClient[]>();
   for (const row of rows) {
     const key = row.adminId ?? "";
     members.set(key, [...(members.get(key) ?? []), row]);
   }
-  const groups: PacedGroup[] = [...members.entries()].map(([key, clients]) => {
-    const totals = sumPaced(clients);
+  const groups: BoardGroup[] = [...members.entries()].map(([key, clients]) => {
+    const totals = sumBoard(clients);
     return {
       adminId: key === "" ? null : key,
       name: key === "" ? "Unassigned" : nameOf(key),
       status: paceStatus(totals),
       totals,
       clients: [...clients].sort((a, b) =>
-        paceOrder({ name: a.clientName, facts: a }, { name: b.clientName, facts: b }),
+        urgency({ name: a.clientName, facts: a }, { name: b.clientName, facts: b }),
       ),
     };
   });
   return groups.sort((a, b) =>
-    paceOrder({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
+    urgency({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
   );
-}
-
-/** A whole percentage, or null when there is nothing to divide by. */
-export function percentOf(part: number, whole: number): number | null {
-  return whole > 0 ? Math.round((part / whole) * 100) : null;
 }
 
 /** "▲3", "▼2" or "=" against the period before (neutral words: the arrow carries it). */
