@@ -14,6 +14,8 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | Decision | Where |
 |---|---|---|
+| 30 Nov 2026 | **By Admin view approved** as in the re-cut sample, with the add-up rules: Done + Overdue + On track + On hold = Planned; earlier overdue on its own line; one "on time" format. | #89 / chat, sample `docs/handoff/samples/v30-by-admin-v2-*.png` on `phase-v30-reports` |
+| 30 Nov 2026 | **Client summary: the trimmed design** chosen: an overdue headline, the add-up bar, one line of extras; the seven rows removed. | Sample 2 in "MaxOff Redesign Samples" |
 | 30 Nov 2026 | Faster CI, the free part first | #89 7276829775 |
 | 30 Nov 2026 | Reports must be visual; every report change gets a sample first | #89 7276747719 |
 | 30 Nov 2026 | The Owner can be a client's assignee | #89 7275905224 |
@@ -21,4 +23,4 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 ## Samples waiting for the owner's OK
 
-- **Redesign samples (30 Nov):** By Admin (add-up fixes), the client summary, Today, the morning message, the end-of-day report, and the shared definitions. Artifact "MaxOff Redesign Samples". Nothing is built until the owner says OK.
+- **Redesign samples (30 Nov):** Today, the morning message, the end-of-day report, and the shared definitions. By Admin and the client summary are approved, see above. Artifact "MaxOff Redesign Samples". Nothing is built until the owner says OK.
