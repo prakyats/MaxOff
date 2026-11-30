@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import config from "../playwright.config";
 
 /**
- * CI shards Playwright over four runners by naming the projects each shard runs, and runs
+ * CI shards Playwright over eight runners by naming the projects each shard runs, and runs
  * `owner-bulk` (then `push-cron`) alone after the rest of the last shard (`.github/workflows/ci.yml`,
  * owner decisions 2026-09-28 and 2026-10-09, 6b.0). A project added to `playwright.config.ts` but
  * not to that list would silently never run in CI; this keeps the two in step.
@@ -39,10 +39,10 @@ function stepWith(needle: string): string {
 }
 
 describe("the CI Playwright shards", () => {
-  it("are four, each its own runner with one worker", () => {
-    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4\]$/m);
-    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/4)");
-    expect(shardStep()).toContain("--shard=${{ matrix.shard }}/4");
+  it("are eight, each its own runner with one worker", () => {
+    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8\]$/m);
+    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/8)");
+    expect(shardStep()).toContain("--shard=${{ matrix.shard }}/8");
     expect(shardStep()).toContain("--workers=1");
     expect(CI).not.toContain("}}/2");
   });
@@ -60,12 +60,12 @@ describe("the CI Playwright shards", () => {
     }
   });
 
-  it("run owner-bulk alone after the rest of shard 4, then push-cron after it", () => {
+  it("run owner-bulk alone after the rest of shard 8, then push-cron after it", () => {
     const shard = CI.indexOf("pnpm test:e2e --shard=");
     const bulk = "--project=owner-bulk --no-deps";
     const cron = "--project=push-cron --no-deps";
-    expect(stepWith(bulk)).toContain("if: matrix.shard == 4");
-    expect(stepWith(cron)).toContain("if: matrix.shard == 4");
+    expect(stepWith(bulk)).toContain("if: matrix.shard == 8");
+    expect(stepWith(cron)).toContain("if: matrix.shard == 8");
     expect(CI.indexOf(bulk)).toBeGreaterThan(shard);
     expect(CI.indexOf(cron)).toBeGreaterThan(CI.indexOf(bulk));
   });
@@ -73,7 +73,7 @@ describe("the CI Playwright shards", () => {
   it("run the working hours alone after push-cron, at each width, one worker (v1.9 W4)", () => {
     const hours =
       "--project=working-hours --project=working-hours-375 --project=working-hours-430 --no-deps --workers=1";
-    expect(stepWith(hours)).toContain("if: matrix.shard == 4");
+    expect(stepWith(hours)).toContain("if: matrix.shard == 8");
     expect(CI.indexOf(hours)).toBeGreaterThan(CI.indexOf("--project=push-cron --no-deps"));
   });
 
@@ -81,6 +81,6 @@ describe("the CI Playwright shards", () => {
     expect(CI).toMatch(/^ {4}name: playwright$/m);
     expect(CI).toMatch(/^ {4}name: pgTAP$/m);
     expect(CI).toMatch(/^ {4}name: typecheck · lint · format · unit · build$/m);
-    expect(CI).toContain("name: All four shards passed");
+    expect(CI).toContain("name: All eight shards passed");
   });
 });
