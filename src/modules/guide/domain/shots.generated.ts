@@ -698,8 +698,20 @@ export const GUIDE_SHOTS: Readonly<
   "owner/reports": {
     src: "/guide/owner/reports.webp",
     width: 1220,
-    height: 582,
+    height: 783,
     alt: "Reports with the Month report highlighted.",
+  },
+  "owner/report-month-counts": {
+    src: "/guide/owner/report-month-counts.webp",
+    width: 1182,
+    height: 139,
+    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
+  },
+  "owner/report-eod": {
+    src: "/guide/owner/report-eod.webp",
+    width: 1222,
+    height: 800,
+    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
   },
   "owner/report-people": {
     src: "/guide/owner/report-people.webp",
@@ -718,17 +730,5 @@ export const GUIDE_SHOTS: Readonly<
     width: 1216,
     height: 748,
     alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
-  },
-  "owner/report-month-counts": {
-    src: "/guide/owner/report-month-counts.webp",
-    width: 1182,
-    height: 139,
-    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
-  },
-  "owner/report-eod": {
-    src: "/guide/owner/report-eod.webp",
-    width: 1222,
-    height: 800,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
   },
 };
