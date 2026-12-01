@@ -1,4 +1,4 @@
-import type { TestInfo } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -12,7 +12,7 @@ import {
   serviceSelect,
   storageStateFor,
 } from "./helpers";
-import { todayIST } from "../src/core/time";
+import { systemClock, todayIST } from "../src/core/time";
 
 /**
  * v3.2 "Today" (owner-approved spec `docs/handoff/one-truth-spec.md` §A): the Owner's four blocks,
@@ -40,13 +40,20 @@ async function routineDays(info: TestInfo): Promise<string[]> {
       work_date: todayIST(),
       state: "pending_review",
       submitted_choice: "present",
-      submitted_at: new Date().toISOString(),
-      started_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      submitted_at: systemClock().toISOString(),
+      started_at: new Date(systemClock().getTime() - 60 * 60 * 1000).toISOString(),
       proposed_by_system: false,
     });
     ids.push(day.id);
   }
   return ids;
+}
+
+/** The routine row once its chunk has hydrated (a tap on the server's HTML reaches no handler). */
+async function routineRow(page: Page) {
+  const row = page.locator('[data-slot="routine-days-row"]');
+  await expect(row).toHaveAttribute("data-ready", "");
+  return row;
 }
 
 async function cleanUp(info: TestInfo) {
@@ -89,12 +96,13 @@ test.describe("v3.2 the Owner's Today", () => {
     // One count: the heading's number and the Approvals badge (capped at 99+).
     const heading = await page.locator('[data-slot="today-approvals"] h2').first().textContent();
     const count = Number(/·\s*(\d+)/.exec(heading ?? "")?.[1]);
-    const badge = (
-      await page
+    // The badge's shown number (its screen-reader words, "5 waiting", follow it).
+    const badge = /^\s*(\d+\+?)/.exec(
+      (await page
         .locator('[data-nav="approvals"] [data-slot="nav-badge"]:visible')
         .first()
-        .textContent()
-    )?.trim();
+        .textContent()) ?? "",
+    )?.[1];
     expect(count).toBeGreaterThanOrEqual(2);
     expect(badge).toBe(count > 99 ? "99+" : String(count));
     // Attendance: "In" counts a started day waiting for the Owner; never "Waiting · Present".
@@ -112,7 +120,7 @@ test.describe("v3.2 the Owner's Today", () => {
     const ids = await routineDays(info);
     await page.goto("/today");
     await hydrated(page);
-    const row = page.locator('[data-slot="routine-days-row"]');
+    const row = await routineRow(page);
     await expect(row.locator('[data-slot="routine-days-label"]')).toHaveText(
       /\d+ days, all on time/,
     );
@@ -135,7 +143,7 @@ test.describe("v3.2 the Owner's Today", () => {
     const ids = await routineDays(info);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="routine-days-approve-all"]').click();
+    await (await routineRow(page)).locator('[data-slot="routine-days-approve-all"]').click();
     const sheet = page.getByRole("alertdialog");
     await sheet.getByRole("button", { name: /^Approve \d+ days$/ }).click();
     await expect(page.locator('[data-slot="routine-days-row"]')).toHaveAttribute(
@@ -159,22 +167,39 @@ test.describe("v3.2 the Owner's Today", () => {
     await routineDays(info);
     await page.goto("/today");
     await hydrated(page);
-    const main = page.locator('[data-slot="owner-today"]');
+    // Measured once the streamed blocks are in and live.
+    await routineRow(page);
+    const main = page.locator('[data-slot="owner-today"]:visible');
     const targets = main.locator("a:visible, button:visible");
     const n = await targets.count();
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i += 1) {
-      const box = await targets.nth(i).boundingBox();
-      if (box) expect(box.height, `target ${i}`).toBeGreaterThanOrEqual(44);
+      // The target a finger hits: a stretched opener (its ::after covers the row, `ListRow`) is
+      // as tall as the box its ::after fills, the nearest positioned ancestor.
+      const { height, name } = await targets.nth(i).evaluate((el) => {
+        let target: Element = el;
+        if (getComputedStyle(el, "::after").position === "absolute") {
+          let up = el.parentElement;
+          while (up && getComputedStyle(up).position === "static") up = up.parentElement;
+          if (up) target = up;
+        }
+        return {
+          height: target.getBoundingClientRect().height,
+          name: `${el.getAttribute("data-slot") ?? el.tagName}: ${el.textContent?.trim() ?? ""}`,
+        };
+      });
+      expect(height, `target ${i} (${name})`).toBeGreaterThanOrEqual(44);
     }
     // Two decision buttons are never side by side: one per row, rows at least 12 px apart.
     const buttons = await main
       .locator('[data-slot="today-approval-rows"] > li button:not([data-slot$="-open"])')
       .evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect()).map((r) => [r.top, r.bottom]),
+        els.map((el) => el.getBoundingClientRect()).map((r): [number, number] => [r.top, r.bottom]),
       );
     for (let i = 1; i < buttons.length; i += 1) {
-      expect(buttons[i]![0] - buttons[i - 1]![1]).toBeGreaterThanOrEqual(12);
+      const [top] = buttons[i] ?? [0];
+      const [, bottom] = buttons[i - 1] ?? [0, 0];
+      expect((top ?? 0) - (bottom ?? 0), `gap above button ${i}`).toBeGreaterThanOrEqual(12);
     }
   });
 
@@ -188,7 +213,7 @@ test.describe("v3.2 the Owner's Today", () => {
     await hydrated(page);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="routine-days-approve-all"]').click();
+    await (await routineRow(page)).locator('[data-slot="routine-days-approve-all"]').click();
     const sheet = page.getByRole("alertdialog");
     await expect(sheet).toBeVisible();
     await expectBackStack(page, [{ closes: sheet, url: /\/today$/ }]);

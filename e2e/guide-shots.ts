@@ -879,7 +879,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/today",
     highlight: (page) => slot(page, "today-approvals"),
     crop: main,
-    alt: "Today with the Needs you card highlighted, listing what waits for a decision.",
+    alt: "Today with Needs you highlighted: one line per decision, the routine days folded into Approve all.",
   },
   {
     id: "owner/attendance-board",

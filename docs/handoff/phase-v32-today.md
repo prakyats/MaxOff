@@ -11,8 +11,13 @@ Spec: `docs/handoff/one-truth-spec.md` §A (owner-approved 30 Nov; it wins over 
 - Guide: `owner-today`, `owner-today-needs-you` rewritten. Release notes v3.2.
 - Tests: unit (isRoutineDay, In count, approvalsWaiting, week exceptions); pgTAP 152; e2e `today-v32.spec.ts` (order + one count, fold + sheet + Cancel, Undo, 44 px / 12 px at 375/430, installed back closes the sheet).
 
+## Owner amendment (1 Dec, recorded in the spec §A)
+- The Owner's own tasks due today: Needs-you rows (`today-my-task-row`, "Open", `ownerMyTasks` over the not-overdue tasks; "+n more · My tasks" past 3); overdue ones in Attention only.
+- Attention also holds leave clashes (`leaveRisks`, today and tomorrow), who can't be reached (`readUnreachable`), emails held back (`heldEmailsLine`), only when present.
+- Today's tasks and Client work lines stay removed. Task rows in Needs you show who handed in and when ("Admin approved · …" after an Admin's check), never "Needs you".
+
 ## Open
-- Advisor's answer on removing My tasks / Today's tasks / Client work / leave, unreachable, held-email risks (built as removed, per "nothing twice").
+- Not started colour: decision 24 keeps amber above zero; asked the advisor whether to take a new "neutral before the start time" rule (kept (a) until answered).
 - Existing e2e that read the old Today (dashboards.spec, owner-review.spec counts, loading-screens Today trace, guide-shots `owner/attendance-board` / `owner/today`): update from the full CI run.
 - Guide pictures (owner/today, owner/attendance-board) once, before READY.
 - Probes: Today for every role, paired vs main-preview, samples 10 (Admin 5 if it hits the 20-min limit), two-run rule; slot after v2.5 and live-refresh. India check: the owner's (command in READY).

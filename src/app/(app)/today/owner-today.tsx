@@ -5,7 +5,7 @@ import { approvalsWaiting } from "@/core/auth/approvals-count";
 import type { CurrentMember } from "@/core/auth/server";
 import { getSessionBundle } from "@/core/auth/session-bundle";
 import { can } from "@/core/permissions";
-import { addISTDays, systemClock, todayIST, type ISODate } from "@/core/time";
+import { addISTDays, formatTime, systemClock, todayIST, type ISODate } from "@/core/time";
 import { ApprovalRowSkeletons } from "@/core/ui/composites/approval-group-skeleton";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
@@ -28,11 +28,14 @@ import {
   dayContext,
   PhoneDateLine,
   ThisWeek,
+  heldEmailsLine,
+  leaveRisks,
   LinkRow,
   notNotedRisks,
   overdueRisks,
   OWNER_APPROVALS_SHOWN,
   OWNER_NEEDS_YOU_EMPTY,
+  ownerMyTasks,
   reachedAt,
   RiskRows,
   RowList,
@@ -67,9 +70,11 @@ import {
   readApprovals,
   readDeliverablesBehind,
   readEventTasks,
+  readHeldEmails,
   readHolidays,
   readLeaveDays,
   readNotNoted,
+  readUnreachable,
   eventsHorizon,
 } from "./reads";
 
@@ -83,10 +88,12 @@ import {
  *    start time ("Approve ‹n› days", then 6 s Undo; the Owner still decides every day, invariant 7).
  *    At most five rows, then "+n more · Approvals ›". The heading's count is `approvalsWaiting`, the
  *    same function as the Approvals tab badge.
- * 2. **Attention**, only when something is red: overdue tasks (`isTaskOverdue`: never one handed in or
- *    held), each Admin behind on deliverables ("Ravi's clients · 2 overdue ›", v3.1's
- *    `app.deliverables_by_admin`, opening By Admin), tasks not noted (amber). It replaces "Overdue and
- *    risks", the "Client work" line and "My tasks".
+ *    The Owner's own tasks due today follow as rows of their own ("Open"; owner amendment 1 Dec).
+ * 2. **Attention**, only when something is present: overdue tasks (`isTaskOverdue`: never one handed in
+ *    or held; the Owner's own overdue ones only here), each Admin behind on deliverables ("Ravi's
+ *    clients · 2 overdue ›", v3.1's `app.deliverables_by_admin`, opening By Admin), tasks not noted
+ *    (amber), and (owner amendment 1 Dec) leave clashes, who can't be reached, emails held back. It
+ *    replaces "Overdue and risks" and the "Client work" line; "Today's tasks" is gone.
  * 3. **Attendance**: "In ‹n› (‹k› await your OK) · Not started ‹n› · On leave ‹n›" (`attendanceIsIn`: a
  *    started day waiting for the Owner is In, never Present), then the late / absent / not-ended lines.
  * 4. **This week**: a chip only for an exception (overdue, on leave, holiday); a plain deadline shows its
@@ -107,6 +114,8 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     unended,
     types,
     behind,
+    unreachable,
+    held,
     hoursToday,
     bundle,
   ] = await Promise.all([
@@ -124,6 +133,10 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     readTaskTypes(),
     // v3.2 Attention: each Admin behind on deliverables (the Owner's: reports.all).
     can(viewer.role, "reports.all") ? readDeliverablesBehind() : Promise.resolve([]),
+    // Attention (owner amendment 1 Dec): who can't be reached on open work (5.4's 48 hours), and
+    // the emails held back today by the daily limit, only when present.
+    can(viewer.role, "notifications.reachability") ? readUnreachable() : Promise.resolve([]),
+    can(viewer.role, "settings.manage") ? readHeldEmails() : Promise.resolve(null),
     // v1.9 W4: who started Late and who ended after their end time (two lines, hidden at zero).
     getHoursToday(),
     // The shell's counts (the layout's own read, memoized): the one "Needs you" count.
@@ -179,6 +192,14 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     shown.claims.length +
     shown.toDecide.length;
   const more = Math.max(0, total - shownItems);
+  // Owner amendment 1 Dec: the Owner's own tasks due today are Needs-you rows; an overdue one is in
+  // Attention only (never both).
+  const mine = ownerMyTasks(
+    open.filter((row) => !isOverdue(row, now)),
+    viewer.id,
+    now,
+    today,
+  );
   // The task rows' unread comments (Kickoff 4 decision 28), for the rows shown only (A-S4).
   const unread = await listUnreadCounts(shown.toDecide.map((item) => item.row.id));
   const tasks = shown.toDecide.map((item) => ({
@@ -212,8 +233,22 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   const risks: Risk[] = sortRisks([
     ...overdueRisks(riskTasks, now),
     ...notNotedRisks(notNoted, titles),
+    // Owner amendment 1 Dec: a task due today or tomorrow whose assignee is on leave that day,
+    // and who can't be reached on open work, only when present.
+    ...leaveRisks(riskTasks, leaveDays, {
+      from: today,
+      to: addISTDays(today, 1),
+      eventDays: false,
+    }),
+    ...unreachable.map((person): Risk => ({
+      kind: "unreachable",
+      memberId: person.memberId,
+      name: person.name,
+      openTasks: person.openTasks,
+    })),
   ]);
-  const attention = risks.length > 0 || behind.length > 0;
+  const heldLine = held !== null && heldEmailsLine(held) !== null;
+  const attention = risks.length > 0 || behind.length > 0 || heldLine;
 
   const week = weekBlocks({
     days: calendarWeek({ today, last, viewerId: viewer.id, events, open, types, holidays, now }),
@@ -232,7 +267,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
         main={
           <>
             {/* 1. Needs you. With nothing waiting, one quiet line and no heading. */}
-            {total === 0 ? (
+            {total === 0 && mine.total === 0 ? (
               <EmptyRow slot="today-approvals-empty">{OWNER_NEEDS_YOU_EMPTY}</EmptyRow>
             ) : (
               <DashSection title="Needs you" slot="today-approvals" count={count}>
@@ -318,6 +353,19 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         />
                       </Suspense>
                     ) : null}
+                    {/* The Owner's own tasks due today (owner amendment 1 Dec): open, not decide. */}
+                    {mine.rows.map((row) => (
+                      <ApprovalPersonRow
+                        key={row.id}
+                        slot="today-my-task-row"
+                        href={`/tasks/${row.id}`}
+                        kind="My task"
+                        name={row.title}
+                        detail={`Due today, ${formatTime(row.dueAt)}`}
+                        waiting={null}
+                        action="Open"
+                      />
+                    ))}
                   </ul>
                   {/* "+n more · Approvals ›" only when the list is cut. */}
                   {more > 0 ? (
@@ -326,6 +374,16 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         href="/approvals"
                         slot="today-see-all-approvals"
                         title={`+${more} more · Approvals`}
+                        tab
+                      />
+                    </RowList>
+                  ) : null}
+                  {mine.total > mine.rows.length ? (
+                    <RowList label="All my tasks" slot="today-my-tasks-all">
+                      <LinkRow
+                        href={`/tasks/all?person=${viewer.id}`}
+                        slot="today-see-all-my-tasks"
+                        title={`+${mine.total - mine.rows.length} more · My tasks`}
                         tab
                       />
                     </RowList>
@@ -339,7 +397,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
               <DashSection
                 title="Attention"
                 slot="today-attention"
-                count={risks.length + behind.length}
+                count={risks.length + behind.length + (heldLine ? 1 : 0)}
               >
                 <div className="flex min-w-0 flex-col gap-2">
                   {behind.length > 0 ? (
@@ -359,12 +417,12 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       ))}
                     </RowList>
                   ) : null}
-                  {risks.length > 0 ? (
+                  {risks.length > 0 || heldLine ? (
                     <RiskRows
                       risks={risks}
-                      held={null}
+                      held={held}
                       empty={null}
-                      label="Overdue and not noted"
+                      label="Attention"
                       slot="today-risk-rows"
                       nameOf={nameOf}
                       faceOf={(id) => faces[id]}

@@ -160,17 +160,22 @@ export function ApprovalPersonRow({
   person,
   detail,
   waiting,
+  action = "Review",
+  slot = "approval-person-row",
 }: {
   href: string;
   kind: string;
   name: string;
+  /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
+  action?: string;
+  slot?: string;
   /** Their photo before the name, as the compact approval row beside it (#89). */
   person?: AvatarPerson;
   detail: string;
   waiting: { label: string; tone: "muted" | "attention" | "danger" } | null;
 }) {
   return (
-    <li data-slot="approval-person-row" className="min-w-0">
+    <li data-slot={slot} className="min-w-0">
       <Link
         href={href}
         className={cn(
@@ -182,7 +187,7 @@ export function ApprovalPersonRow({
         <span className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-4">
           <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
         </span>
-        <span className={cn(buttonVariants({ variant: "secondary" }), "shrink-0")}>Review</span>
+        <span className={cn(buttonVariants({ variant: "secondary" }), "shrink-0")}>{action}</span>
       </Link>
     </li>
   );

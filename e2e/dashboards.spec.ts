@@ -330,7 +330,7 @@ test.describe("Crew: My Day (6.1)", () => {
 test.describe("the Owner's Today (6.2)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("Needs you first, then the card, then exceptions only: today's tasks, risks and the week, in that order (decision 24, the Today refresh)", async ({
+  test("Needs you first, then Attention (the overdue task), then the card and the week, in that order (v3.2, one truth spec §A)", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
@@ -365,23 +365,22 @@ test.describe("the Owner's Today (6.2)", () => {
 
     await page.goto("/today");
     await hydrated(page);
-    // Needs you (the approvals; with none waiting, V5b's one quiet line in its place), the card
-    // and the risks (the overdue task) are always there; the other sections only when they have
-    // something (decision 24), so the order is checked over whichever are drawn. Since the Today
-    // refresh (owner 2026-10-09) Needs you comes first, then the card; This week is under the
-    // risks on a phone, and from an 896 px content width (a 1280 px laptop, owner 23 Oct) the
-    // right column beside them (major change 1), checked after the order.
+    // v3.2 (one truth spec §A): Needs you (the approvals; with none waiting, its one quiet line),
+    // then Attention (only when something is red: here the overdue task), then the attendance
+    // card. This week is under them on a phone, and from an 896 px content width (a 1280 px
+    // laptop) the right column beside them (major change 1), checked after the order.
     const order = [
       ':is([data-slot="today-approvals"], [data-slot="today-approvals-empty"])',
+      '[data-slot="today-attention"]',
       '[data-slot="today-attendance-card"]',
-      '[data-slot="today-tasks"]',
-      // Phase 7's Client work line, after Today's tasks (owner 2026-10-09), when anything is overdue.
-      '[data-slot="today-client-work"]',
-      '[data-slot="today-risks"]',
       ...(isPhone(info) ? ['[data-slot="today-events"]'] : []),
     ];
-    const always = [order[0], '[data-slot="today-attendance-card"]', '[data-slot="today-risks"]'];
-    await expect(page.locator('[data-slot="today-risks"]:visible').first()).toBeVisible();
+    const always = [
+      order[0],
+      '[data-slot="today-attention"]',
+      '[data-slot="today-attendance-card"]',
+    ];
+    await expect(page.locator('[data-slot="today-attention"]:visible').first()).toBeVisible();
     let previous = -1;
     for (const selector of order) {
       // The shown copy: React reveals a streamed section in batches, and until then the only
@@ -445,7 +444,7 @@ test.describe("the Owner's Today (6.2)", () => {
 
     // This week in day blocks (the owner's final note, 2026-10-09): a block per day with something
     // in it, its rows a time on the left and the words on the right; each deadline by name and
-    // time with a Due chip (PP-today-4); this project's Crew member's leave is one grouped row,
+    // time, its chip only for an exception (PP-today-4; v3.2); this project's Crew member's leave is one grouped row,
     // never "1 on leave" a day, and never repeats its block's day; "Calendar ›" in the header.
     const week = section(page, "today-events");
     await expect(week.locator('[data-slot="week-day"]').first()).toBeVisible();
@@ -470,7 +469,8 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(due).toHaveCount(1);
       await expect(due.locator('[data-slot="week-row-when"]')).toHaveText("11:00 pm");
       await expect(due.locator('[data-slot="week-row-title"]')).toHaveText(`${prefix}due today`);
-      await expect(due.locator('[data-slot="badge"]')).toHaveText("Due");
+      // v3.2: a plain deadline shows only its time; a chip only for an exception.
+      await expect(due.locator('[data-slot="badge"]')).toHaveCount(0);
       await expect(due.getByRole("link")).toHaveAttribute("href", `/tasks/${dueToday}`);
     }
     const rows = week.locator('[data-slot="week-row"]');
@@ -505,16 +505,13 @@ test.describe("the Owner's Today (6.2)", () => {
     await expect(week).not.toContainText(/\d+ on leave/);
     await expect(week.locator('[data-slot="open-calendar"]')).toHaveCount(1);
 
-    // Today's tasks is one line opening All tasks on today.
-    const tasksLine = section(page, "today-tasks-due").getByRole("link");
-    await expect(tasksLine).toHaveAttribute("href", "/tasks/all?overdue=today");
-    await tasksLine.click();
-    await expect(page).toHaveURL(/\/tasks\/all\?overdue=today$/);
-    await expect(page.locator('[data-filter="overdue"]:visible')).toContainText("Due today");
+    // v3.2: no "Today's tasks" line (nothing twice: the deadlines are in This week, the overdue in
+    // Attention).
+    await expect(page.locator('[data-slot="today-tasks-due"]')).toHaveCount(0);
     await resetAttendanceAndLeave(crewId);
   });
 
-  test("Needs you: one list of compact rows, how long each has waited, one button each; See all only when cut (the Today refresh)", async ({
+  test("Needs you: one line per row, one button each, how long it waited only from a day; +n more only when cut (v3.2)", async ({
     page,
   }, info) => {
     const crewId = await memberIdOf(crew(info));
@@ -547,7 +544,10 @@ test.describe("the Owner's Today (6.2)", () => {
       expect(shown).toBeLessThanOrEqual(5);
       for (let index = 0; index < shown; index++) {
         const row = rows.nth(index);
-        const kind = (await row.locator('[data-slot="approval-kind"]').innerText()).trim();
+        // The kind's words: shown from `sm`, still the row's first words for a screen reader.
+        const kind = (
+          (await row.locator('[data-slot="approval-kind"]').textContent()) ?? ""
+        ).trim();
         // v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"), first.
         expect([
           "Leaving early",
@@ -570,30 +570,32 @@ test.describe("the Owner's Today (6.2)", () => {
           const box = await buttons.boundingBox();
           expect(box?.height ?? 0, `${label} is a 44px target`).toBeGreaterThanOrEqual(44);
         }
-        // Two short meta lines: what and when, never cut short; then how long it has waited,
-        // alone, on its own line under it.
+        // v3.2 (one truth spec §A): one line per row: the name, what and when, and the button
+        // share one line (what and when is cut to fit; the row opens the whole of it).
         const detail = row.locator('[data-slot="approval-detail"]');
-        await expect(detail).toHaveText(/\S/);
-        const cut = await detail.evaluate(
-          (el) =>
-            getComputedStyle(el).textOverflow === "ellipsis" || el.scrollWidth > el.clientWidth + 1,
-        );
-        expect(cut, `"${await detail.innerText()}" is never cut short`).toBe(false);
+        expect(((await detail.textContent()) ?? "").trim()).toMatch(/\S/);
+        const middle = (box: { y: number; height: number } | null) =>
+          box ? box.y + box.height / 2 : Number.NaN;
+        const title = middle(await row.locator('[data-slot="approval-title"]').boundingBox());
+        expect(
+          Math.abs(middle(await detail.boundingBox()) - title),
+          "what and when on the name's line",
+        ).toBeLessThanOrEqual(4);
+        expect(
+          Math.abs(middle(await buttons.boundingBox()) - title),
+          "the button on the name's line",
+        ).toBeLessThanOrEqual(4);
+        // How long it has waited: only from a day, amber from one, red from three.
         const waited = row.locator('[data-slot="approval-waiting"]');
-        const detailBox = await detail.boundingBox();
-        const waitedBox = await waited.boundingBox();
-        expect(waitedBox!.y, "the waiting line sits under the detail line").toBeGreaterThanOrEqual(
-          detailBox!.y + detailBox!.height - 1,
-        );
-        // How long it has waited: muted under a day, amber from one, red from three.
-        const words = (await waited.innerText()).trim();
-        const match = words.match(/^Waiting (?:under 1 h|(\d+) h|(\d+) days?)$/);
-        expect(match, words).not.toBeNull();
-        const days = match?.[2] ? Number(match[2]) : 0;
-        await expect(waited).toHaveAttribute(
-          "data-tone",
-          days >= 3 ? "danger" : days >= 1 ? "attention" : "muted",
-        );
+        if ((await waited.count()) > 0) {
+          const words = (await waited.innerText()).trim();
+          const match = words.match(/^Waiting (\d+) days?$/);
+          expect(match, words).not.toBeNull();
+          await expect(waited).toHaveAttribute(
+            "data-tone",
+            Number(match?.[1]) >= 3 ? "danger" : "attention",
+          );
+        }
       }
       // One solid button per layer (§14.1): none in the list.
       await expect(
@@ -741,12 +743,13 @@ test.describe("the Owner's Today (6.2)", () => {
       const card = page.locator('[data-slot="today-attendance-card"]:visible');
       await expect(card).toBeVisible();
       const counts = card.locator('[data-slot="today-count"]');
-      // Exactly four, in this order, always: never a fifth cell.
-      await expect(counts).toHaveCount(4);
+      // Exactly three, in this order, always (v3.2, one truth spec §A: "In n (k await your OK) ·
+      // Not started · On leave"): never a fourth cell.
+      await expect(counts).toHaveCount(3);
       await expect(counts.last()).toBeVisible();
       expect(
         await counts.evaluateAll((els) => els.map((el) => el.getAttribute("data-bucket"))),
-      ).toEqual(["not_chosen", "waiting", "present", "on_leave"]);
+      ).toEqual(["in", "not_chosen", "on_leave"]);
       // One row: every count's top the same, each a 44px target, every label on one line, at 375
       // and 430 (the two phone projects) and 1280.
       const geometry = await counts.evaluateAll((els) =>
@@ -763,7 +766,7 @@ test.describe("the Owner's Today (6.2)", () => {
           };
         }),
       );
-      expect(new Set(geometry.map((cell) => cell.top)).size, "the four counts share one row").toBe(
+      expect(new Set(geometry.map((cell) => cell.top)).size, "the three counts share one row").toBe(
         1,
       );
       for (const cell of geometry) {
@@ -873,14 +876,16 @@ test.describe("the Owner's Today (6.2)", () => {
     }
   });
 
-  test("a count opens the full board on its group; Waiting opens Approvals", async ({
+  test("a count opens the full board on its group; In opens the whole board (v3.2)", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
     await page.goto("/today");
     await hydrated(page);
     const card = page.locator('[data-slot="today-attendance-card"]');
-    await expect(card.locator('[data-bucket="waiting"]')).toHaveAttribute("href", "/approvals");
+    // v3.2: In (started days, the ones awaiting the Owner's OK among them) opens the whole board;
+    // what waits for a decision is in Needs you, above.
+    await expect(card.locator('[data-bucket="in"]')).toHaveAttribute("href", "/today/people");
     await card.locator('[data-bucket="not_chosen"]').click();
     await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
     await expect(pageHeader(page)).toContainText("Everyone today");
@@ -927,9 +932,9 @@ test.describe("the Owner's Today (6.2)", () => {
 
     await page.goto("/today");
     await hydrated(page);
-    // Never a fifth count in the strip (owner 2026-10-09): one red line under it.
+    // Never another count in the strip (owner 2026-10-09; three since v3.2): one red line under it.
     const card = page.locator('[data-slot="today-attendance-card"]');
-    await expect(card.locator('[data-slot="today-count"]')).toHaveCount(4);
+    await expect(card.locator('[data-slot="today-count"]')).toHaveCount(3);
     await expect(
       card.locator('[data-bucket="end_not_recorded"][data-slot="today-count"]'),
     ).toHaveCount(0);
@@ -1066,8 +1071,8 @@ test.describe("the Owner's Today (6.2)", () => {
     await runInstalled(page);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="today-count"][data-bucket="present"]').click();
-    await expect(page).toHaveURL(/\/today\/people\?group=present$/);
+    await page.locator('[data-slot="today-count"][data-bucket="not_chosen"]').click();
+    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
     await hydrated(page);
     // A filter is a view control: it replaces the entry.
     await page
@@ -1368,10 +1373,10 @@ test.describe("Realtime holds RLS (Kickoff 6 decision 8)", () => {
   });
 });
 
-test.describe("the Owner's Today: My tasks (6b.2, decision 24)", () => {
+test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("lists the Owner's own overdue and due-today tasks only, and drops one once it is done", async ({
+  test("due today: a Needs-you row with Open; overdue: under Attention only, never both; none not due yet; gone once done", async ({
     page,
   }, info) => {
     const prefix = `${prefixOf(info)}mine `;
@@ -1383,6 +1388,12 @@ test.describe("the Owner's Today: My tasks (6b.2, decision 24)", () => {
       due: istInstant(workingDay(5), "18:00"),
     });
     await moveDue(info, late, istInstant(addISTDays(todayIST(), -1), "18:00"));
+    const due = await adminCreates(info, {
+      title: `${prefix}due`,
+      assignees: [ownerId],
+      due: istInstant(workingDay(5), "18:00"),
+    });
+    await moveDue(info, due, istInstant(todayIST(), "23:59"));
     const ahead = await adminCreates(info, {
       title: `${prefix}ahead`,
       assignees: [ownerId],
@@ -1390,25 +1401,28 @@ test.describe("the Owner's Today: My tasks (6b.2, decision 24)", () => {
     });
 
     await page.goto("/today");
-    const mine = section(page, "today-my-tasks");
-    await expect(mine).toBeVisible();
-    // One line says what the card holds and what a tap does; each row shows it opens (›).
-    await expect(mine.locator('[data-slot="today-my-tasks-hint"]')).toHaveText(
-      "Your own tasks, overdue or due today. Tap one to open it.",
-    );
-    const row = taskRow(page, `${prefix}late`);
-    await expect(
-      mine.locator('[data-slot="task-row"]').filter({ hasText: `${prefix}late` }),
-    ).toHaveCount(1);
-    await expect(row).toContainText(LATE_CHIP);
-    await expect(row.getByRole("link")).toHaveAttribute("href", `/tasks/${late}`);
-    await expect(mine).not.toContainText(`${prefix}ahead`);
-    // Never listed twice: the Owner's own overdue task is not a risk row too. The risks card is
-    // drawn only when something is at risk (`sections.risks`), so with nothing else at risk it is
-    // absent: the check is that no risks card holds the task, not that one is there.
-    await expect(
-      page.locator('[data-slot="today-risks"]:visible').filter({ hasText: `${prefix}late` }),
-    ).toHaveCount(0);
+    await hydrated(page);
+    // No "My tasks" section: the one due today is a row in Needs you, opening the task.
+    await expect(page.locator('[data-slot="today-my-tasks"]')).toHaveCount(0);
+    const needs = page.locator('[data-slot="today-approvals"]:visible');
+    const dueRow = needs.locator('[data-slot="today-my-task-row"]').filter({
+      hasText: `${prefix}due`,
+    });
+    await expect(dueRow).toHaveCount(1);
+    await expect(dueRow).toContainText("Due today, 11:59 pm");
+    await expect(dueRow.getByRole("link")).toHaveAttribute("href", `/tasks/${due}`);
+    await expect(dueRow.getByRole("link")).toContainText("Open");
+    // The overdue one is red, so it is in Attention, once, and not in Needs you.
+    const attention = page.locator('[data-slot="today-attention"]:visible');
+    const lateRow = attention
+      .locator('[data-slot="risk-row"]')
+      .filter({ hasText: `${prefix}late` });
+    await expect(lateRow).toHaveCount(1);
+    await expect(lateRow.getByRole("link")).toHaveAttribute("href", `/tasks/${late}`);
+    await expect(needs).not.toContainText(`${prefix}late`);
+    // A task not due yet is in neither.
+    await expect(needs).not.toContainText(`${prefix}ahead`);
+    await expect(attention).not.toContainText(`${prefix}ahead`);
 
     // Done by the Owner (it completes), then back on Today: it is gone.
     await rpcAs(USERS.owner.email, USERS.owner.password, "task_submit_done", {
@@ -1416,8 +1430,9 @@ test.describe("the Owner's Today: My tasks (6b.2, decision 24)", () => {
       late_reason: "Waited for the files",
     });
     await page.reload();
+    await hydrated(page);
     await expect(
-      page.locator('[data-slot="task-row"]:visible').filter({ hasText: `${prefix}late` }),
+      page.locator('[data-slot="risk-row"]:visible').filter({ hasText: `${prefix}late` }),
     ).toHaveCount(0);
     await removeTasksTitled(prefix);
     expect(ahead).toBeTruthy();

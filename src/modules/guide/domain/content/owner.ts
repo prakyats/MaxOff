@@ -106,10 +106,10 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): one line per thing waiting, with its button at the end. The number beside "Needs you" is the same as the Approvals badge. At most 5 rows, then "+N more · Approvals".',
+                text: 'Read "Needs you" (highlighted): one line per thing waiting, with its button at the end. The number beside "Needs you" is the same as the Approvals badge. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
                 shot: "owner/today",
               },
-              'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), and tasks nobody has noted (amber).',
+              'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
               {
                 text: 'Read "Attendance" (highlighted): "In 5 (2 await your OK)", Not started and On leave. Someone who started but is not approved yet counts as In, never as Present. Red lines appear only when something is wrong, such as someone absent.',
                 shot: "owner/attendance-board",
@@ -121,7 +121,7 @@ export const OWNER_GUIDE: Guide = {
               'Read "This week": up to seven days. Only an exception has a chip: an overdue task, someone on leave, a holiday. A plain deadline shows just its time. "See the week" opens the rest.',
             ),
             note(
-              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own tasks are in Tasks; your 08:00 morning message names who is behind and who cannot be reached.',
+              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
             ),
           ],
           link: { href: "/today", label: "Open Today" },

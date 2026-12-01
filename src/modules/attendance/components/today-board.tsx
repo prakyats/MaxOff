@@ -146,7 +146,10 @@ export function TodayAttendanceCard({
               {summary.in.count}
             </span>
           </span>
-          <span data-slot="today-count-label" className="text-muted-foreground text-xs">
+          <span
+            data-slot="today-count-label"
+            className="text-muted-foreground text-xs whitespace-nowrap"
+          >
             In
             {summary.in.awaiting > 0 ? (
               <span data-slot="today-in-awaiting"> ({summary.in.awaiting} await your OK)</span>

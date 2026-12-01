@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
@@ -21,6 +21,8 @@ import { routineDaysLabel, type PendingDay } from "../domain/review";
 const APPROVE_URL = "/api/approvals/approve";
 /** One send for the whole batch: its Undo takes back every day at once. */
 const BATCH = "routine-days";
+/** Nothing to subscribe to: `ready` only tells the server's HTML from the hydrated row. */
+const noChanges = () => () => {};
 
 /**
  * The Owner's Today, Needs you (v3.2, one truth spec §A): the routine attendance days (each person
@@ -35,6 +37,13 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const [held, setHeld] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  // False in the server's HTML, true once this chunk has hydrated: its buttons answer taps from
+  // then (`data-ready`; a tap on the server's row before it reaches no handler, PROGRESS 6A (7)).
+  const ready = useSyncExternalStore(
+    noChanges,
+    () => true,
+    () => false,
+  );
   // The ids the batch approves: the rows on screen now (read when the delayed send fires).
   const ids = useRef<string[]>([]);
   useEffect(() => {
@@ -107,6 +116,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
     <li
       data-slot="routine-days-row"
       data-state={held ? "approved" : "waiting"}
+      data-ready={ready ? "" : undefined}
       className={cn(
         "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
