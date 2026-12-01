@@ -53,3 +53,38 @@ test.describe("the digest sample, signed out", () => {
     expect(await response.text()).not.toContain("Your week");
   });
 });
+
+// v3.1 "One truth": the morning message sample (`/diagnostics/morning`), the Owner only.
+test.describe("the morning message sample, as the Owner", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("renders the message, writing nothing", async ({ page }) => {
+    const before = await digestRows();
+    const response = await page.goto("/diagnostics/morning");
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["cache-control"]).toBe("private, no-store");
+    await expect(page.getByText(/^Subject: Good morning · \w{3} \d{1,2} \w{3}$/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        level: 2,
+        name: /^(Nothing waits for you|1 decision waits for you|\d+ decisions wait for you)$/,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Yesterday" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open Today" })).toBeVisible();
+    expect(await page.content()).not.toMatch(/₹|\d+\.\d{2}\b|client item/i);
+    expect(await digestRows()).toBe(before);
+  });
+});
+
+for (const role of ["admin", "staff"] as const) {
+  test.describe(`the morning message sample, as ${role === "staff" ? "Crew" : "an Admin"}`, () => {
+    test.use({ storageState: storageStateFor(role) });
+
+    test("is refused (404)", async ({ request }) => {
+      const response = await request.get("/diagnostics/morning", { maxRedirects: 0 });
+      expect(response.status()).toBe(404);
+      expect(await response.text()).not.toContain("Good morning");
+    });
+  });
+}

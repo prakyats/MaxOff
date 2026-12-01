@@ -507,13 +507,19 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/clients.webp",
     width: 1184,
     height: 319,
-    alt: "Clients with a row's actions button highlighted, where Change Admin is.",
+    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
   },
   "owner/client-states": {
     src: "/guide/owner/client-states.webp",
     width: 1186,
     height: 800,
     alt: "A client's menu open with Pause highlighted.",
+  },
+  "owner/client-runner": {
+    src: "/guide/owner/client-runner.webp",
+    width: 1184,
+    height: 800,
+    alt: "Change who runs Sample Client, its list open with the Owner's own name, marked (Owner), highlighted.",
   },
   "owner/new-project": {
     src: "/guide/owner/new-project.webp",
@@ -698,7 +704,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/reports": {
     src: "/guide/owner/reports.webp",
     width: 1220,
-    height: 582,
+    height: 783,
     alt: "Reports with the Month report highlighted.",
   },
   "owner/report-month-counts": {
@@ -711,6 +717,36 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/report-eod.webp",
     width: 1222,
     height: 800,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
+  },
+  "owner/report-people": {
+    src: "/guide/owner/report-people.webp",
+    width: 1216,
+    height: 800,
+    alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
+  },
+  "owner/report-stages": {
+    src: "/guide/owner/report-stages.webp",
+    width: 1222,
+    height: 800,
+    alt: "Stage durations with Every project highlighted: each stage name with its median and longest time and how many were done.",
+  },
+  "owner/report-client-work": {
+    src: "/guide/owner/report-client-work.webp",
+    width: 1216,
+    height: 748,
+    alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
+  },
+  "owner/report-client-work-admin": {
+    src: "/guide/owner/report-client-work-admin.webp",
+    width: 1222,
+    height: 800,
+    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+  },
+  "owner/client-summary": {
+    src: "/guide/owner/client-summary.webp",
+    width: 1222,
+    height: 292,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
   },
 };

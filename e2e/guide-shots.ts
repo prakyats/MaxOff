@@ -1034,7 +1034,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/clients",
     highlight: (page) => button(page, "Actions for Sample Client"),
     crop: main,
-    alt: "Clients with a row's actions button highlighted, where Change Admin is.",
+    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
   },
   {
     id: "owner/client-states",
@@ -1043,6 +1043,18 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.getByRole("menuitem", { name: "Pause" }),
     crop: main,
     alt: "A client's menu open with Pause highlighted.",
+  },
+  {
+    // v3.0.1: the Owner can run a client himself; the picker offers him first, "‹Name› (Owner)".
+    id: "owner/client-runner",
+    path: (demo) => `/clients/${demo.clientId}`,
+    prepare: async (page) => {
+      await openMenu(page, "Actions for Sample Client", "Change who runs it");
+      await layer(page).getByRole("combobox").click();
+    },
+    highlight: (page) => page.getByRole("option", { name: /\(Owner\)$/ }),
+    crop: main,
+    alt: "Change who runs Sample Client, its list open with the Owner's own name, marked (Owner), highlighted.",
   },
   {
     id: "owner/new-project",
@@ -1233,9 +1245,51 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/report-eod",
     path: () => `/reports/end-of-day/${todayIST()}`,
-    highlight: (page) => slot(page, "eod-attendance"),
+    highlight: (page) => slot(page, "eod-client-work"),
     crop: main,
     badge: 3,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
+  },
+  // v3.0: the Owner's reports.
+  {
+    id: "owner/report-people",
+    path: "/reports/people?period=month",
+    highlight: (page) => page.locator('[data-slot="person-card"]').first(),
+    crop: main,
+    badge: 3,
+    alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
+  },
+  {
+    id: "owner/report-stages",
+    path: "/reports/stages?period=month",
+    highlight: (page) => slot(page, "stages-report").locator("section").first(),
+    crop: main,
+    badge: 2,
+    alt: "Stage durations with Every project highlighted: each stage name with its median and longest time and how many were done.",
+  },
+  {
+    id: "owner/report-client-work",
+    path: "/reports/client-work?period=month",
+    highlight: (page) => page.locator('[data-slot="client-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
+  },
+  {
+    id: "owner/report-client-work-admin",
+    path: "/reports/client-work?period=month&view=admin",
+    highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+  },
+  {
+    id: "owner/client-summary",
+    path: (demo) => `/clients/${demo.clientId}`,
+    highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
+    // The section alone: the Overview above it is taller than the picture.
+    crop: (page) => page.locator('[data-slot="client-deliverables"]'),
+    badge: 2,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
   },
 ];

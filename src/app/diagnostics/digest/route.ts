@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { getSessionUserId } from "@/core/auth/server";
 import { resolveAppOrigin } from "@/core/lib/app-url";
 import { digestSamplePage } from "@/core/notifications/digest-content";
 import {
@@ -33,7 +34,9 @@ export async function GET(request: Request): Promise<Response> {
     url.protocol.replace(":", ""),
     appEnv,
   );
-  return new Response(digestSamplePage(renderWeeklyDigestEmail(payload, origin)), {
+  // The signed-in Owner is the digest's recipient: his own clients read as "Yours" (v3.0.1).
+  const ownerId = await getSessionUserId();
+  return new Response(digestSamplePage(renderWeeklyDigestEmail(payload, origin, ownerId)), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",

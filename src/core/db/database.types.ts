@@ -5910,6 +5910,7 @@ export type Database = {
           left_unanswered: number;
         }[];
       };
+      morning_message_preview: { Args: never; Returns: Json };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {
@@ -6192,6 +6193,137 @@ export type Database = {
           role: Database["public"]["Enums"]["member_role"];
           since: string;
           state: string;
+        }[];
+      };
+      report_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_deliverables: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: {
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_pace: {
+        Args: {
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          client_id: string;
+          due_next_3_days: number;
+          due_so_far: number;
+          oldest_overdue_days: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_pending: number;
+          prev_planned: number;
+        }[];
+      };
+      report_client_work: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_by_admin: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_people: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          ack_lag_hours: number;
+          completed: number;
+          hand_in_hours: number;
+          member_id: string;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_stage_durations: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+        }[];
+      };
+      report_task_delays: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
         }[];
       };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
