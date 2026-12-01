@@ -4,6 +4,26 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.2: Today
+
+**Not released yet.** Release candidate: `phase-v32-today` (the head named in #89's READY FOR OWNER post).
+
+The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing twice, every number the same as everywhere else.
+
+### What the Owner will notice
+- **Needs you:** one line per thing waiting, its button at the end; how long it waited shows only from a day (amber; red from three). At most 5 rows, then "+N more · Approvals". The number beside "Needs you" is always the Approvals badge's.
+- **Approve the routine days together:** "3 days, all on time · Approve all…" opens a sheet listing each person and their start time; "Approve 3 days", then a 6-second Undo. You still decide each day; a tap on a row never approves.
+- **Attention**, only when something is red: overdue tasks (a task handed in is never overdue), each Admin behind on deliverables ("Ravi's clients · 2 overdue", opening By Admin), tasks nobody has noted.
+- **Attendance:** "In 5 (2 await your OK) · Not started 3 · On leave 1". Someone who started but is not approved yet is In, never "Waiting · Present 0".
+- **This week:** a chip only for an exception (overdue, on leave, a holiday); on a laptop the arrow no longer drops onto its own line.
+- **Gone from Today** (nothing twice): "My tasks", "Today's tasks", the "Client work" line, and the leave, unreachable and held-email risks. Your tasks are in Tasks; who cannot be reached is in the 08:00 morning message.
+
+### What Admins will notice
+- Nothing.
+
+### What the Crew will notice
+- Nothing.
+
 ## v3.1: one truth (numbers)
 
 **Not released yet.** Release candidate: `phase-v31-one-truth` (the head named in #89's READY FOR OWNER post). Ships after v3.0 and v3.0.1.
