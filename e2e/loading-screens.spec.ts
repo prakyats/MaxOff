@@ -216,12 +216,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-today"] > section > :first-child',
         settled: '[data-slot="owner-today"] > :first-child > :first-child',
       },
-      // The first row, whichever kind leads: a person's folded attendance days (a member with
-      // several waiting) come before the single rows.
+      // The first row, whichever kind leads: v3.2's routine days folded into one row, a person's
+      // folded attendance days (a member with several waiting), the single rows, or the Owner's
+      // own task due today (owner amendment 1 Dec).
       "first approval row": {
         held: '[data-slot="loading-approval-rows"] li',
         settled:
-          '[data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approvals-empty"]',
+          '[data-slot="today-approval-rows"] [data-slot="routine-days-row"], [data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approval-rows"] [data-slot="today-my-task-row"], [data-slot="today-approvals-empty"]',
       },
     },
   },
