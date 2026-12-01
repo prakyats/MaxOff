@@ -1,0 +1,189 @@
+<title>MaxOff Reports at a Glance</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an owner's morning brief, drawn in MaxOff's own look
+   IDEA a personal assistant's one-page brief: the finding first, then one card per thing you manage, each readable in a glance
+   PICTURE the Reports home: headline numbers, a "needs a look" list, and the Admin cards with rings, adding-up bars and month clocks
+   COLOUR MaxOff paper ground, white cards, ink; green done, red overdue, amber no date / waiting, grey on track, hatched on hold
+   TYPE Inter Tight + Inter
+   LAYOUT laptop: brief (numbers left, needs-a-look right), Admin cards two per row, then client, people, money, stages; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#151514);--card:light-dark(#ffffff,#222220);--ink:light-dark(#1c1c1a,#f1f0ec);--mute:light-dark(#6b6a66,#a3a29d);--line:light-dark(#e4e2dc,#34332f);--green:light-dark(#1f7a3a,#4cbf6b);--grey:light-dark(#c9c7c1,#55534e);--red:light-dark(#c62828,#ff6b62);--amber:light-dark(#b26a00,#f0b24a);--redbg:light-dark(#fdecea,#3a1f1d);--ambg:light-dark(#fff3e0,#3a2e17);--gbg:light-dark(#e8f3eb,#1c2e21);--soft:light-dark(#efeee9,#2b2a27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:6px}
+h3{font-size:18px}
+.lead{font-size:16px;max-width:70ch;color:var(--mute);margin:8px 0 0}
+section{border-top:1px solid var(--line)}
+.m{color:var(--mute)}.r{color:var(--red);font-weight:600}.a{color:var(--amber);font-weight:600}.g{color:var(--green);font-weight:600}
+.lbl{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.lbl.new{background:var(--gbg);color:var(--green)}.lbl.own{background:var(--ambg);color:var(--amber)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.brief{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;margin-top:18px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:4px}
+.k strong{font-family:"Inter Tight";font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
+.k small{font-size:13px;color:var(--mute)}
+.k .mb{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft);gap:1px;margin-top:4px}
+.k .mb span{height:100%}
+.nl{display:grid}
+.nl a{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px}
+.nl a:first-of-type{border-top:0}
+.dot{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.dr{background:var(--redbg);color:var(--red)}.da{background:var(--ambg);color:var(--amber)}.dg{background:var(--soft);color:var(--mute)}
+.nl em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.ac{display:grid;gap:12px}
+.ac.behind{box-shadow:inset 4px 0 0 var(--red)}.ac.risk{box-shadow:inset 4px 0 0 var(--amber)}
+.hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;color:#fff;flex:none}
+.hd h3{flex:1}
+.hd .sub{font-size:13px;color:var(--mute);font-weight:400;display:block;letter-spacing:0;font-family:Inter}
+.st{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.s-b{background:var(--redbg);color:var(--red)}.s-r{background:var(--ambg);color:var(--amber)}.s-o{background:var(--gbg);color:var(--green)}
+.core{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.ring{width:104px;height:104px;position:relative;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-family:"Inter Tight";font-size:26px;line-height:1}
+.ring b small{display:block;font:500 12px Inter;color:var(--mute);margin-top:4px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+.n{display:flex;align-items:baseline;gap:8px;font-size:14px}
+.n i{width:10px;height:10px;border-radius:3px;flex:none;align-self:center}
+.n strong{font-family:"Inter Tight";font-size:20px;min-width:1.4em;text-align:right;font-variant-numeric:tabular-nums}
+.d{background:var(--green)}.o{background:var(--red)}.t{background:var(--grey)}.nd{background:var(--amber)}.h{background:repeating-linear-gradient(45deg,var(--grey) 0 3px,var(--card) 3px 6px);border:1px solid var(--grey)}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--soft);gap:2px}
+.bar span{display:block;height:100%}
+.track{position:relative;height:6px;border-radius:3px;background:var(--soft);margin-bottom:6px}
+.track .gone{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--grey)}
+.track .need{position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;background:var(--ink)}
+.cl{display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.f3{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12.5px;color:var(--mute)}
+.f3 b{display:block;font-family:"Inter Tight";font-size:17px;color:var(--ink)}
+.cls{border-top:1px solid var(--line)}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;min-height:44px}
+.cr:last-child{border-bottom:0}
+.mini{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft);gap:1px}
+.mini span{height:100%}
+.cr .v{white-space:nowrap;font-size:13px}
+.more{font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;min-height:44px;color:var(--ink);text-decoration:none}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:12px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.row:first-child{border-top:0}
+.ppl{display:grid;gap:0;margin-top:8px}
+.pp{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.strip{display:grid;grid-template-columns:repeat(22,minmax(0,1fr));gap:2px}
+.strip i{height:16px;border-radius:2px;background:var(--green)}
+.fig{position:relative;height:150px;margin-top:6px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.ask{margin-top:16px;font-size:15px}
+.ask ol{margin:6px 0 0;padding-left:20px}
+.chg{font-size:14px;margin:8px 0 0;padding-left:18px;color:var(--mute)}
+@media(max-width:860px){.brief,.board,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ring{width:90px;height:90px}.cr{grid-template-columns:minmax(0,1fr) 56px auto}.pp{grid-template-columns:6em minmax(0,1fr)}.pp .v{grid-column:1/-1}}
+</style>
+
+<div class="band"><div class="wrap">
+  <span class="lbl new">Sample v2 for your OK · test data · drawn after an audit of what MaxOff already knows</span>
+  <h1 style="margin-top:10px">December so far: 58 of 104 deliverables done, Ravi's clients need you</h1>
+  <p class="lead">This is the first screen when you tap <b>Reports</b>. Admins keep their own report and never see this one. The title is the finding, written from the data each morning. Numbers first, then what needs a look, then one card per Admin. Every line taps through to the detail. Days left in the month appear only here.</p>
+  <div class="card" style="margin-top:14px"><h3>One visual language everywhere</h3><div class="facts" style="margin-top:8px"><div class="f3"><b>Ring + adding-up bar</b>Progress of a whole: deliverables, money. The same on Admin cards, the client page and Money.</div><div class="f3"><b>Row with a mini bar</b>Lists of things: clients, projects, months, stages. One row, one bar, one key number.</div><div class="f3"><b>Day strip</b>Only where each day matters: attendance on People.</div></div></div>
+  <div class="brief">
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h3>Needs a look</h3><div class="nl" id="needs" style="margin-top:6px"></div></div>
+  </div>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <h2>By Admin: everything under one Admin, in one card</h2>
+  <p class="lead">Cards stay in name order, with "Your clients" last. Status chips and the coloured edge come from the agreed Behind / At risk / On track rule, never a score.</p>
+  <div class="key"><span><i class="d"></i>Done</span><span><i class="o"></i>Overdue</span><span><i class="nd"></i>No date</span><span><i class="t"></i>On track</span><span><i class="h"></i>On hold</span><span><i style="background:var(--ink);width:3px"></i>Pace needed</span></div>
+  <div class="board" id="board"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>A client page you read in five seconds</h2>
+  <div class="two">
+    <div class="card ac" id="client"></div>
+    <div class="card"><h3>What changes on the client page</h3>
+      <ul class="chg"><li>State and tenure ("Active since Mar 2025"), the Admin, and the last activity, so a stalled client shows itself.</li><li>This month's ring and bar, the same ones as the Admin card.</li><li>The next three deadlines, then projects as rows with their own bars. Held projects show since when and why.</li><li>Rework: how many times work was sent back this month.</li><li>Owner only: earned vs expected this month and billing status, from Revenue.</li></ul></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>People: the month as strips, not lists</h2>
+  <p class="lead">One strip per person, name order, no ranking. Each day is a cell: green in, amber late, red absent, grey leave, outlined waiting for you. Task facts sit at the row's end.</p>
+  <div class="card" style="margin-top:14px"><div class="ppl" id="ppl"></div>
+   <div class="key"><span><i class="d"></i>In</span><span><i class="nd"></i>Late start</span><span><i class="o"></i>Absent</span><span><i class="t"></i>Leave</span><span><i style="border:2px solid var(--amber)"></i>Waiting for you</span></div></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="two" style="margin-top:0">
+    <div class="card ac"><span class="lbl own" style="justify-self:start">Owner only</span><h3>Money: ₹3.1 L earned of ₹4.6 L expected</h3>
+      <div class="core"><div class="ring" id="rring"></div><div class="nums"><div class="n"><i class="d"></i><strong>3.1</strong>Earned</div><div class="n"><i class="t"></i><strong>1.1</strong>Remaining</div><div class="n"><i class="h"></i><strong>0.4</strong>On hold</div><div class="n"><i class="o"></i><strong>0.2</strong>Not achieved</div></div></div>
+      <div class="bar"><span class="d" style="width:65%"></span><span class="t" style="width:23%"></span><span class="h" style="width:8%"></span><span class="o" style="width:4%"></span></div>
+      <div class="row" style="border:0;padding:0"><span>Not billed yet</span><b class="a">₹1.2 L · 5 cycles</b></div>
+      <div class="cls" id="months"></div></div>
+    <div class="card"><h3>Where work waits right now</h3>
+      <div class="cls" id="stages" style="margin-top:8px"></div>
+      <p class="m" style="font-size:14px;margin:6px 0 0">The bar is the median days at each stage this month. The number is how many deliverables sit there now. The slowest stage is red, and each row opens its list.</p></div>
+  </div>
+  <div class="card ask"><b>What I need from you</b><ol>
+    <li>Is anything an owner needs still missing from these pages?</li>
+    <li>The By Admin card, OK? It goes into v3.0.2 with the undated-deliverables fix.</li>
+    <li>The brief, client page, People, Money and Stages: OK as directions? They then ship one page group at a time as "Reports at a glance".</li></ol>
+    <p class="m" style="font-size:14px;margin:8px 0 0">All of this uses data MaxOff already keeps. Payments received and salaries are not stored, so they are not shown.</p></div>
+</div></section>
+
+<script>
+{
+const kp=[["58 / 104","deliverables done",[58,9,13,20,4]],["9","overdue now","r"],["13","without a date","a"],["6","decisions waiting · oldest 3 d","a"],["2","escalations open","r"],["9 days","left in December",""]];
+document.getElementById("kpis").innerHTML=kp.map(k=>`<div class="k"><strong class="${typeof k[2]==='string'?k[2]:''}">${k[0]}</strong><small>${k[1]}</small>${Array.isArray(k[2])?`<div class="mb">${seg(k[2])}</div>`:''}</div>`).join("");
+function seg(a){const c=["d","o","nd","t","h"],tot=a.reduce((x,y)=>x+y,0)||1;return a.map((v,i)=>v?`<span class="${c[i]}" style="width:${v/tot*100}%"></span>`:"").join("")}
+const needs=[["dr","!","Bloom Cafe has had nothing done in 16 days","Ravi"],["dr","2","Escalations open, told 4 days ago","Ravi"],["da","6","Decisions wait for you, oldest 3 days","Approvals"],["da","3","Cycles ended with deliverables undecided","Nov"],["dg","2","Projects on hold since 12 Nov, client away","Kiran"],["da","1","One-time project past its delivery date","Arc Studio"],["dr","1","Upload not saved to Drive","Retry"]];
+document.getElementById("needs").innerHTML=needs.map(n=>`<a href="#"><span class="dot ${n[0]}">${n[1]}</span><span>${n[2]}</span><em>${n[3]} ›</em></a>`).join("");
+const admins=[
+ {n:"Kiran",c:"#7a3fb0",cn:4,st:["On track","s-o",""],d:17,o:0,nd:0,t:3,h:4,ot:"91%",otd:"↑ 6",ap:"0.8 d",sb:"1",es:"0",need:"On pace",nt:"g",cl:[["Fresh Bowl",[8,0,0,1,0],"1 on track","m"],["Lumen Optics",[6,0,0,2,0],"2 on track","m"],["Ojas Ayurveda",[3,0,0,0,4],"On hold since 12 Nov","m"]]},
+ {n:"Lata",c:"#2e7a5a",cn:3,st:["At risk","s-r","risk"],d:14,o:0,nd:9,t:5,h:0,ot:"84%",otd:"↓ 3",ap:"1.4 d",sb:"3",es:"0",need:"1 a day to finish",nt:"a",cl:[["Sunrise Dental",[5,0,6,2,0],"6 no date","a"],["Pixel Toys",[6,0,3,1,0],"3 no date","a"],["Halo Spa",[3,0,0,2,0],"2 on track","m"]]},
+ {n:"Ravi",c:"#2f5bb7",cn:4,st:["Behind","s-b","behind"],d:18,o:8,nd:4,t:6,h:0,ot:"62%",otd:"↓ 11",ap:"2.6 d",sb:"7",es:"2 · 4 d",need:"3 a day to finish",nt:"r",cl:[["Bloom Cafe",[3,5,1,0,0],"5 overdue · idle 16 d","r"],["Nexa Gym",[6,3,0,4,0],"3 overdue","r"],["Kora Silks",[5,0,3,2,0],"3 no date","a"],["Urban Nest",[4,0,0,0,0],"All done","g"]]},
+ {n:"Yours",c:"#1c1c1a",cn:2,st:["On track","s-o",""],d:9,o:1,nd:0,t:4,h:0,ot:"90%",otd:"→",ap:"—",sb:"0",es:"0",need:"On pace",nt:"g",cl:[["Arc Studio",[5,1,0,2,0],"1 overdue · past delivery","r"],["Mint Labs",[4,0,0,2,0],"2 on track","m"]]}
+];
+const day=22,days=31,left=days-day,gone=Math.round(day/days*100);
+const ring=(done,tot)=>{const r=42,C=2*Math.PI*r,p=tot?done/tot:0;return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--green)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*p} ${C}"/></svg>`};
+const card=(a,isClient)=>{const tot=a.d+a.o+a.nd+a.t+a.h,open=tot-a.d-a.h,pct=Math.round(a.d/tot*100),you=a.n==="Yours";
+ return `<div class="hd"><span class="av" style="background:${a.c}">${you?"You":a.n[0]}</span><h3>${isClient?a.title:you?"Your clients":a.n+"'s clients"}<span class="sub">${isClient?a.sub:a.cn+" clients · "+tot+" deliverables this month"}</span></h3><span class="st ${a.st[1]}">${a.st[0]}</span></div>
+  <div class="core"><div class="ring">${ring(a.d,tot)}<b>${a.d}<small>of ${tot} done</small></b></div>
+   <div class="nums"><div class="n"><i class="o"></i><strong class="${a.o?'r':''}">${a.o}</strong>Overdue</div><div class="n"><i class="nd"></i><strong class="${a.nd?'a':''}">${a.nd}</strong>No date</div><div class="n"><i class="t"></i><strong>${a.t}</strong>On track</div><div class="n"><i class="h"></i><strong>${a.h}</strong>On hold</div></div></div>
+  <div class="bar" aria-label="${a.d} done, ${a.o} overdue, ${a.nd} no date, ${a.t} on track, ${a.h} on hold">${seg([a.d,a.o,a.nd,a.t,a.h])}</div>
+  <div><div class="track"><span class="gone" style="width:${gone}%"></span><span class="need" style="left:calc(${pct}% - 1px)"></span></div>
+   <div class="cl"><span><b>${open} not done</b> this month</span><span class="${a.nt}">${a.need}</span></div></div>
+  <div class="facts">${(isClient?a.facts:[[a.ot,"On time · "+a.otd+" vs Nov"],[a.ap,"Approves in"],[a.sb,"Sent back"]]).map(f=>`<div class="f3"><b>${f[0]}</b>${f[1]}</div>`).join("")}</div>
+  ${a.es&&a.es!=="0"?`<div class="row" style="border:0;padding:0"><span class="r">${a.es.split(" · ")[0]} escalations open</span><span class="m">told ${a.es.split(" · ")[1]} ago</span></div>`:""}
+  <div class="cls">${a.cl.map(c=>`<div class="cr"><span>${c[0]}</span><div class="mini">${seg(c[1])}</div><span class="v ${c[3]}">${c[2]}</span></div>`).join("")}</div>
+  <a class="more" href="#">${isClient?"All projects":"Open "+(you?"your":a.n+"'s")+" clients"} <span>›</span></a>`};
+document.getElementById("board").innerHTML=admins.map(a=>`<article class="card ac ${a.st[2]}">${card(a)}</article>`).join("");
+const cl={n:"Ravi",c:"#2f5bb7",title:"Bloom Cafe",sub:"Active since Mar 2025 · Ravi · last work done 16 days ago",st:["Behind","s-b","behind"],d:3,o:5,nd:1,t:0,h:0,need:"Stalled 16 days",nt:"r",facts:[["2","Sent back"],["₹42k","Earned of ₹60k"],["Not billed","Nov cycle"]],cl:[["Monthly reels · Dec",[3,5,1,0,0],"5 overdue","r"],["Menu shoot · one-time",[0,0,0,0,0],"Due 8 Dec","m"],["Instagram ads",[0,0,0,0,0],"On hold since 20 Nov","m"]]};
+const ce=document.getElementById("client");ce.className="card ac behind";ce.innerHTML=card(cl,true).replace("Earned of","Earned of").replace('<div class="f3"><b>₹42k','<div class="f3" title="Owner only"><b>₹42k');
+const ppl=[["Kiran","3 late · 1 absent","7 tasks · 6 on time"],["Lata","on leave 2 d","5 tasks · 5 on time"],["Mohan","5 late","9 tasks · 6 on time · 2 overdue"],["Nisha","1 waiting","6 tasks · 6 on time"],["Ravi","","Admin · 3 tasks"]];
+let s=11;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+document.getElementById("ppl").innerHTML=ppl.map((p,pi)=>`<div class="pp"><b>${p[0]}</b><div class="strip">${Array.from({length:22},(_,i)=>{const r=rnd();let st="";if(pi===1&&i>12&&i<15)st="background:var(--grey)";else if(pi===3&&i===21)st="background:var(--card);outline:2px solid var(--amber);outline-offset:-2px";else if(r<.05&&pi!==4)st="background:var(--red)";else if(r<(pi===2?.28:.13))st="background:var(--amber)";return`<i style="${st}"></i>`}).join("")}</div><span class="v m" style="font-size:13px">${[p[1],p[2]].filter(Boolean).join(" · ")}</span></div>`).join("");
+document.getElementById("rring").innerHTML=ring(31,46)+`<b style="font-size:20px">₹3.1 L<small>of ₹4.6 L</small></b>`;
+const months=[["Jul",32,4],["Aug",39,2],["Sep",34,10],["Oct",42,3],["Nov",40,8]];
+document.getElementById("months").innerHTML=months.map(m=>`<div class="cr"><span>${m[0]}</span><div class="mini">${seg([m[1],0,0,m[2],0])}</div><span class="v m">₹${(m[1]/10).toFixed(1)} L of ₹${((m[1]+m[2])/10).toFixed(1)} L</span></div>`).join("");
+const stages=[["Shoot",1.2,4],["Edit",3.8,11],["Review",2.1,6],["Client OK",4.6,9]];
+document.getElementById("stages").innerHTML=stages.map(r=>`<div class="cr"><span>${r[0]}</span><div class="mini"><span class="${r[1]>=4.6?'o':'t'}" style="width:${r[1]/5*100}%"></span></div><span class="v ${r[1]>=4.6?'r':'m'}">${r[1]} d · ${r[2]} now</span></div>`).join("");
+const rv=null,stg=null;
+const drawR_unused=()=>{const W=rv.clientWidth,H=rv.clientHeight,ml=6,mb=20,months=[["Jul",3.2,3.6],["Aug",3.9,4.1],["Sep",3.4,4.4],["Oct",4.2,4.5],["Nov",4.0,4.8],["Dec",3.1,4.6]],mx=5,bw=(W-ml*2)/months.length,y=v=>(H-mb)*(1-v/mx);rv.innerHTML=`<svg>${months.map((m,i)=>{const x=ml+i*bw+bw*.2,w=bw*.6,last=i===months.length-1;return`<rect x="${x}" y="${y(m[2])}" width="${w}" height="${(H-mb)-y(m[2])}" rx="4" fill="var(--soft)"/><rect x="${x}" y="${y(m[1])}" width="${w}" height="${(H-mb)-y(m[1])}" rx="4" fill="${last?'var(--green)':'color-mix(in srgb,var(--green) 45%,var(--card))'}"/><text x="${x+w/2}" y="${H-4}" font-size="13" text-anchor="middle" fill="var(--mute)">${m[0]}</text>`}).join("")}</svg>`};
+const drawS_unused=()=>{const W=stg.clientWidth,H=stg.clientHeight,rows=[["Shoot",1.2,4],["Edit",3.8,11],["Review",2.1,6],["Client OK",4.6,9]],mx=5,lw=78,rw=74,bh=(H-6)/rows.length-8;stg.innerHTML=`<svg>${rows.map((r,i)=>{const y=3+i*(bh+8),w=Math.max(4,(W-lw-rw)*r[1]/mx);return`<text x="0" y="${y+bh*.7}" font-size="14" fill="var(--ink)">${r[0]}</text><rect x="${lw}" y="${y}" width="${w}" height="${bh}" rx="4" fill="${r[1]>=4.6?'var(--red)':'var(--grey)'}"/><text x="${lw+w+6}" y="${y+bh*.7}" font-size="13" fill="var(--mute)">${r[1]} d · ${r[2]} now</text>`}).join("")}</svg>`};
+
+}
+</script>
