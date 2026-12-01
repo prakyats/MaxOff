@@ -4,6 +4,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 1 Dec 2026 | **Released `v3.1.0` to production** (owner checked staging, tagged `db236cfc`, approved the deploy). | One truth: handed-in tasks read "waiting for you", waiting days read "waiting", one list per task; morning message and end-of-day report v2. | tag `v3.1.0`, PR #175 |
 | 1 Dec 2026 | **v3.1 One truth merged** (#175): a task handed in to you reads "waiting for you", never overdue; a day waiting for your OK reads "waiting", never present or absent; a task sits in one list only; morning message and end-of-day report v2. On staging; the owner checks, then tags `v3.1.0`. | One number, one meaning (spec approved 30 Nov). | PR #175 |
 | 1 Dec 2026 | **India check waived for v3.1** (owner, in chat). GitHub runners can't measure from India; v3.1 changes Today's counts, not its layout; the US paired probes pass for every role. Still required for v3.2. | Owner's decision. | PR #175 comment |
 | 1 Dec 2026 | **Released `v3.0.1` to production** (owner tagged `460059c5`, approved the deploy). Contains v2.0.1, v2.1, #164–#166, v3.0 Reports (By Admin, trimmed client summary) and v3.0.1 (Owner as a client's assignee; Owner-run and unassigned clients share one "Yours" card in By Admin). | Owner checked both on staging, then on prod. One tag, because v3.0's own merge commit had a red shard on `main`. | tag `v3.0.1`, PRs #172, #174 |
