@@ -606,14 +606,24 @@ test.describe("the Owner's Today (6.2)", () => {
           '[data-variant="strong"], [data-variant="primary"], [data-variant="approve"]',
         ),
       ).toHaveCount(0);
-      // "See all N" only when the list is cut.
+      // At most five decision rows (a folded row counts once), then "+n more · Approvals" only
+      // when the list is cut; n is never more than the heading's count.
       const total = Number(
         (await page.locator("#today-approvals-title").innerText()).match(/· (\d+)/)?.[1],
       );
-      expect(total).toBeGreaterThanOrEqual(shown);
-      await expect(page.locator('[data-slot="today-see-all-approvals"]')).toHaveCount(
-        total > shown ? 1 : 0,
-      );
+      const decisionRows = await needs
+        .locator('[data-slot="today-approval-rows"] > li:not([data-slot="today-my-task-row"])')
+        .count();
+      expect(decisionRows).toBeLessThanOrEqual(5);
+      const moreLink = page.locator('[data-slot="today-see-all-approvals"]:visible');
+      if ((await moreLink.count()) > 0) {
+        expect(decisionRows, "cut only at five rows").toBe(5);
+        const n = Number((await moreLink.innerText()).match(/^\+(\d+) more · Approvals/)?.[1]);
+        expect(n).toBeGreaterThan(0);
+        expect(n).toBeLessThan(total);
+      } else {
+        expect(total, "nothing cut: every waiting item is on Today").toBeGreaterThanOrEqual(shown);
+      }
 
       if (isPhone(info)) {
         // A tap on the row opens its review; back closes it and stays on Today (§14.2 a). (An

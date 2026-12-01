@@ -68,8 +68,11 @@ export function CompactLine({
   detailError?: boolean;
   waiting?: ApprovalWaiting | undefined | null;
 }) {
+  // One line while the line is at least 11 rem wide (the name keeps 4 rem beside 4 rem of what
+  // and when); narrower, as at large system text, what and when wraps under the name rather than
+  // shrink to a sliver. The parent is the `@container/line`.
   return (
-    <>
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 @min-[11rem]/line:flex-nowrap">
       <span
         data-slot="approval-kind"
         className="text-muted-foreground hidden shrink-0 text-xs sm:inline"
@@ -88,8 +91,7 @@ export function CompactLine({
         data-slot={detailError ? "approval-error" : "approval-detail"}
         role={detailError ? "status" : undefined}
         className={cn(
-          // One line while it keeps 64 px (a cut-short line stays readable); when the name
-          // leaves less, as at large system text, it wraps under the name (the row's flex-wrap).
+          // Never under 4 rem: a cut-short line stays readable.
           "min-w-16 flex-1 basis-0 truncate text-xs",
           detailError ? "text-destructive" : "text-muted-foreground",
         )}
@@ -102,6 +104,6 @@ export function CompactLine({
       {waiting && waiting.tone === "muted" && waiting.label === "Approved" ? (
         <WaitingWords waiting={waiting} className="shrink-0" />
       ) : null}
-    </>
+    </span>
   );
 }
