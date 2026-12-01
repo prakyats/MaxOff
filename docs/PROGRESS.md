@@ -15,7 +15,7 @@
 - No session logs here. The git log and your handoff file are the record.
 
 ## Current state (1 Dec 2026)
-- **Live:** `v3.0.1` (1 Dec, tag on `460059c5`, deploy run 46556776984). It carries v2.0.1, v2.1, #164–#166, v3.0 Reports (By Admin view, trimmed client summary) and v3.0.1 (Owner as a client's assignee, the "Yours" card). One tag, because v3.0's own merge commit had a red shard on `main`.
+- **Live:** `v3.1.0` (1 Dec, tag on `db236cfc`, deploy run 46569104278): v3.1 One truth (shared definitions, morning message, end-of-day report v2) on top of `v3.0.1` (v3.0 Reports + Owner as a client's assignee; tag on `460059c5`).
 - **Fast CI** (#168, 8 Playwright shards + `.next` cache) is on `main`.
 - **Resumed:** only the v3.1 builder. Every other builder stays stopped until the owner says start.
 - **New workflow (owner, 30 Nov):** lean process in CLAUDE.md → "How we ship". Each version ships under **its own tag** as soon as it's ready; the combined v2.0.1 → v4.5 release is dropped.
@@ -36,7 +36,7 @@
 | v7.5 Security | `phase-v75` @ f49120aa | CI green | pictures (IST window) → owner TOTP step → probe + India → READY | branch PROGRESS |
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
-| v3.1 One truth | merged (#175) @ `db236cfc` | on staging; India check waived (owner) | owner checks staging → tags `v3.1.0` | `docs/handoff/phase-v31-one-truth.md` |
+| v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
