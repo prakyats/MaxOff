@@ -24,7 +24,7 @@
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
-| v2.5 Revenue every day | `phase-v25-revenue-daily` @ 5b823158 | CI green, Owner + Admin probes PASS | merge `main`, full CI, India (owner) → READY → PR | branch PROGRESS → move to `docs/handoff/` |
+| v2.5 Revenue every day | `phase-v25-revenue-daily` (resumed 1 Dec) | `main` 7b710ac2 merged; Today line now shows Revenue's "On hold" (one truth) | check → push → full CI → probes → pictures → READY → PR | `docs/handoff/phase-v25-revenue-daily.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
