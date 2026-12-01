@@ -27,7 +27,7 @@
 | v2.5 Revenue every day | `phase-v25-revenue-daily` @ 5b823158 | CI green, Owner + Admin probes PASS | merge `main`, full CI, India (owner) → READY → PR | branch PROGRESS → move to `docs/handoff/` |
 | v3.0 Reports | `phase-v30-reports` @ 26ccb81a | READY (#89 7283041659): By Admin v2 + trimmed client summary, owner OK; probes PASS (/calendar by same-machine A/B, #89 7283030367) | advisor re-runs CI after 00:00 IST and merges → owner tags | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
-| v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, Owner + Crew probes PASS, Admin probe re-running at 5 samples | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
+| v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
 | v3.5 Month close | `phase-v35` @ 61f7807c | v2.5 merged in; walk had 4 fails (2 fixed by v2.5's migrations, 1 by #165) | merge `main` → owner re-checks 8, 17, 18, 22 | branch PROGRESS |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
