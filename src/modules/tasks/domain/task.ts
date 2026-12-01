@@ -1,3 +1,4 @@
+import { isTaskOverdue } from "@/core/lib/one-truth";
 import { formatDateTime, formatIST, formatTime, lateWords } from "@/core/time";
 
 import type {
@@ -28,14 +29,15 @@ export function isLocked(state: TaskState): boolean {
 }
 
 /**
- * Overdue is derived, never a state: past the deadline, not completed or cancelled, and not On hold
- * (v1.9 W7: a held task's clocks stop; it reads On hold, never overdue).
+ * Overdue is derived, never a state (v3.1 one truth, `isTaskOverdue` / `app.task_is_overdue`): still
+ * with its people, past the deadline, not On hold. A task handed in waits for a decision and is never
+ * overdue; a held task's clocks stop (v1.9 W7).
  */
 export function isOverdue(
   task: Pick<Task, "dueAt" | "state"> & { heldAt?: string | null },
   now: Date,
 ): boolean {
-  return !isFinal(task.state) && !task.heldAt && now.getTime() > Date.parse(task.dueAt);
+  return isTaskOverdue(task, now);
 }
 
 /**

@@ -212,7 +212,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
     const open = [
       {
         id: "a",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-06T00:00:00.000Z",
         primaryOwnerId: "asha",
         assigneeIds: ["asha", "farah"],
@@ -226,7 +226,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
       },
       {
         id: "c",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-20T00:00:00.000Z",
         primaryOwnerId: "ravi",
         assigneeIds: ["ravi"],
@@ -240,7 +240,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
       },
       {
         id: "e",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-01T00:00:00.000Z",
         primaryOwnerId: "farah",
         assigneeIds: ["farah"],

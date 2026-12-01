@@ -119,7 +119,7 @@ export const OWNER_GUIDE: Guide = {
               },
               'Read "My tasks": your own tasks, overdue or due today. Tap one to open it (each row ends in a ›). When there are more than it shows, "See all N of my tasks" opens them all in All tasks.',
               'Read "Today\'s tasks": one line, "N due today · M handed in".',
-              'Read "Client work": one red line when client items are overdue.',
+              'Read "Client work": one red line when deliverables are overdue.',
               'Read "Overdue and risks": overdue tasks, tasks nobody has noted, people on leave, and people who cannot be reached. The reason is a chip on the right, such as "2 days late" in red or "Not noted · 18 h" in amber, with the plain words under the task. Tap a row, or its chip, to open the task.',
               'Read "This week": up to seven days, each deadline by name and time with a "Due" chip, holidays, events and who is on leave, then "See the week". On a laptop it is a column on the right; in a narrow window or on a phone it sits below.',
             ),
@@ -856,19 +856,41 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-eod",
           title: "Read the End of day report",
-          summary: "Today and yesterday are live; older days are saved.",
+          summary: "The day in four numbers, then one row per Admin.",
           blocks: [
             text(
-              'End of day shows how each day closed. The attendance line counts who started late and who left early, and each person\'s row says it: "Late 22 min: “Traffic”", "Left early, approved" or "Left early, not answered".',
+              "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
             ),
             steps("Open Reports.", "Tap End of day, then the day you want.", {
-              text: 'Read "Attendance" (highlighted): the count line, then each person\'s day with Late and how they left.',
+              text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
               shot: "owner/report-eod",
             }),
+            text(
+              'Attendance is one row: "In 5" counts everyone who started, including days still waiting for your OK. A waiting day is never counted as present or absent until you decide it. Tap the row for each person\'s day, with Late and how they left.',
+            ),
+            text(
+              "Tasks are one row too. Each task sits in one list only. A task handed in waits for you; it is never counted as overdue.",
+            ),
             note("Today and yesterday are live. Earlier days are saved the morning after."),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
-          keywords: ["end of day", "daily report"],
+          keywords: ["end of day", "daily report", "overdue", "waiting"],
+        },
+        {
+          id: "owner-morning-message",
+          title: "Your 08:00 morning message",
+          summary: "One message a morning: what waits, who is behind, yesterday.",
+          blocks: [
+            text(
+              'Every morning at 08:00 MaxOff sends you one message, by notification and email: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done").',
+            ),
+            text("Tap it to open Today. Each line in the email opens its own screen."),
+            note(
+              "You are told once. An Admin's overdue deliverables reach you in this message, not as a separate alert. Urgent task escalations still come at once.",
+            ),
+          ],
+          link: { href: "/today", label: "Open Today" },
+          keywords: ["morning", "digest", "summary", "08:00", "behind"],
         },
         {
           id: "owner-report-people",
@@ -2182,7 +2204,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap a row to open the project on that deliverable's cycle.",
             ),
             next(
-              'Today shows "N client items overdue" in red when any are late. Tap it to open this list filtered to overdue.',
+              'Today shows "N deliverables overdue" in red when any are late. Tap it to open this list filtered to overdue.',
             ),
             note(
               '"Yours" holds the clients you run and the clients without an Admin, in one group.',
@@ -2245,7 +2267,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'In "Approvals": how often urgent tasks remind you (highlighted), the times for high priority and the daily time for medium and low.',
                 shot: "owner/thresholds-approvals",
               },
-              'In "Client work": the two escalations to you. In "Notifications": quiet hours, the email cap and the weekly summary\'s day.',
+              'In "Client work": when an Admin\'s overdue deliverables reach you (in your 08:00 morning message) and when undecided cycles escalate. In "Notifications": quiet hours, the email cap and the weekly summary\'s day.',
               'Tap "Save thresholds". It stays at the bottom of the screen and saves every group\'s changes at once.',
             ),
             next("A group with a value to fix opens by itself, with the message under the field."),

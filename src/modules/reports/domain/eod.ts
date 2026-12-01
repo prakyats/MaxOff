@@ -65,7 +65,16 @@ const clientWork = z
       z.object({
         admin_id: z.uuid().nullable(),
         name: z.string().max(200).nullable(),
+        /** v3.1: the By Admin status and the deliverables now; a report saved before has none. */
+        status: z.enum(["behind", "at_risk", "on_track"]).nullable().default(null),
+        pace: z
+          .object({ overdue: count, on_track: count, on_hold: count, due_next_3_days: count })
+          .nullable()
+          .default(null),
         done: clientGroup.default(EMPTY_CLIENT_GROUP),
+        /** v3.1: overdue at the day's end, under the client's Admin now. */
+        overdue: clientGroup.default(EMPTY_CLIENT_GROUP),
+        /** Before v3.1 only (the same as Done since D3): read, never shown. */
         approved: clientGroup.default(EMPTY_CLIENT_GROUP),
         sent_back: clientGroup.default(EMPTY_CLIENT_GROUP),
         /** The client's Admin reopened a done item (amendment D3; a report saved before has none). */
@@ -79,12 +88,26 @@ const clientWork = z
   .default({ admins: [] });
 
 export const eodReportSchema = z.object({
+  /** v3.1: 2 for a report built on the shared definitions; a report saved before has none. */
+  version: z.number().int().optional(),
+  /** v3.1 the top strip; a report saved before has none (derived by `eodStrip`). */
+  strip: z
+    .object({
+      deliverables_done: count,
+      overdue_now: count,
+      tasks_completed: count,
+      wait_for_you: count,
+    })
+    .optional(),
   date: isoDate,
   day_off: z
     .object({ holiday: z.string().max(200).nullable(), weekly_off: z.boolean() })
     .default({ holiday: null, weekly_off: false }),
   attendance: z.object({
     counts: z.object({
+      /** v3.1: started and not decided away (waiting included); a report saved before has none. */
+      in: count.optional(),
+      not_started: count.default(0),
       present: count,
       on_leave: count,
       absent: count,
@@ -165,7 +188,7 @@ export type EodClientAdmin = EodReport["client_work"]["admins"][number];
  */
 export const CLIENT_WORK_GROUPS = [
   { key: "done", title: "Done" },
-  { key: "approved", title: "Approved" },
+  { key: "overdue", title: "Overdue now" },
   { key: "sent_back", title: "Sent back" },
   { key: "reopened", title: "Reopened" },
   { key: "closed", title: "Closed" },
@@ -185,7 +208,7 @@ export function clientAdminName(admin: EodClientAdmin): string {
 export function clientWorkLine(admin: EodClientAdmin): string {
   const words: Record<(typeof CLIENT_WORK_GROUPS)[number]["key"], string> = {
     done: "done",
-    approved: "approved",
+    overdue: "overdue",
     sent_back: "sent back",
     reopened: "reopened",
     closed: "closed",
@@ -347,7 +370,11 @@ export const STATUS_WORDS: Record<NonNullable<EodPerson["status"]>, string> = {
 
 /** A person's status on the day: "Present", "Absent (proposed)", "Leave · waiting". */
 export function personStatus(person: EodPerson): string {
-  const base = person.status ? STATUS_WORDS[person.status] : "No choice";
+  // v3.1: a waiting day has no status (never present or absent until the Owner decides).
+  if (person.waiting && person.status === null) {
+    return person.proposed ? "Absent (proposed) · waiting" : "Waiting for you";
+  }
+  const base = person.status ? STATUS_WORDS[person.status] : "Not started";
   if (person.proposed) return `${base} (proposed)`;
   if (person.waiting) return `${base} · waiting`;
   return base;
@@ -483,4 +510,82 @@ export function isQuietDay(report: EodReport): boolean {
     report.tomorrow.events.length === 0 &&
     report.client_work.admins.length === 0
   );
+}
+
+// v3.1 "One truth" (spec §C): the strip, one row per Admin, attendance and tasks as one row each ------
+
+export type EodStrip = {
+  deliverablesDone: number;
+  /** Null on a report saved before v3.1 (it did not record the deliverables overdue). */
+  overdueNow: number | null;
+  tasksCompleted: number;
+  /** Null on a report saved before v3.1. */
+  waitForYou: number | null;
+};
+
+/** The top strip: deliverables done · overdue now · tasks completed · wait for you. */
+export function eodStrip(report: EodReport): EodStrip {
+  if (report.strip) {
+    return {
+      deliverablesDone: report.strip.deliverables_done,
+      overdueNow: report.strip.overdue_now,
+      tasksCompleted: report.strip.tasks_completed,
+      waitForYou: report.strip.wait_for_you,
+    };
+  }
+  return {
+    deliverablesDone: report.client_work.admins.reduce((sum, admin) => sum + admin.done.count, 0),
+    overdueNow: null,
+    tasksCompleted: report.tasks.completed.count,
+    waitForYou: null,
+  };
+}
+
+/** The By Admin status (behind: any overdue; at risk: due in 3 days; on track). */
+export type EodPace = "behind" | "at_risk" | "on_track";
+
+export const PACE_WORDS: Record<EodPace, string> = {
+  behind: "Behind",
+  at_risk: "At risk",
+  on_track: "On track",
+};
+
+/** An Admin's row: "9 done · 5 overdue"; the rest of the day's moves follow when they happened. */
+export function adminRowLine(admin: EodClientAdmin): string {
+  const parts = [`${admin.done.count} done`, `${admin.overdue.count} overdue`];
+  const extra: [number, string][] = [
+    [admin.sent_back.count, "sent back"],
+    [admin.reopened.count, "reopened"],
+    [admin.closed.count, "closed"],
+    [admin.carried.count, "carried"],
+    [admin.projects_completed.count, "projects completed"],
+  ];
+  for (const [n, word] of extra) if (n > 0) parts.push(`${n} ${word}`);
+  return parts.join(" · ");
+}
+
+/** Attendance as one row: "In 5 · 1 on leave · 1 absent · 2 waiting · 1 late · 1 not ended". */
+export function attendanceRow(counts: EodReport["attendance"]["counts"]): string {
+  if (counts.in === undefined) return attendanceLine(counts);
+  const parts = [`In ${counts.in}`];
+  if (counts.not_started > 0) parts.push(`${counts.not_started} not started`);
+  if (counts.on_leave > 0) parts.push(`${counts.on_leave} on leave`);
+  if (counts.absent > 0) parts.push(`${counts.absent} absent`);
+  if (counts.waiting > 0) parts.push(`${counts.waiting} waiting`);
+  if (counts.late > 0) parts.push(`${counts.late} late`);
+  if (counts.left_early > 0) parts.push(`${counts.left_early} left early`);
+  if (counts.end_not_recorded > 0) parts.push(`${counts.end_not_recorded} not ended`);
+  if (counts.overtime > 0) parts.push(`${counts.overtime} overtime`);
+  return parts.join(" · ");
+}
+
+/** Tasks as one row: "3 completed · 2 waiting for you · 1 overdue" (zero parts left out). */
+export function tasksRow(tasks: EodReport["tasks"]): string {
+  const parts: string[] = [];
+  if (tasks.completed.count > 0) parts.push(`${tasks.completed.count} completed`);
+  if (tasks.handed_in.count > 0) parts.push(`${tasks.handed_in.count} waiting for you`);
+  if (tasks.overdue.count > 0) parts.push(`${tasks.overdue.count} overdue`);
+  if (tasks.cancelled.count > 0) parts.push(`${tasks.cancelled.count} cancelled`);
+  if (tasks.created.count > 0) parts.push(`${tasks.created.count} created`);
+  return parts.join(" · ") || "Nothing completed, handed in, overdue, cancelled or created";
 }

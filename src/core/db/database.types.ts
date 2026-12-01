@@ -5910,6 +5910,7 @@ export type Database = {
           left_unanswered: number;
         }[];
       };
+      morning_message_preview: { Args: never; Returns: Json };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {

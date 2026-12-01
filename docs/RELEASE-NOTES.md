@@ -4,6 +4,29 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.1: one truth (numbers)
+
+**Not released yet.** Release candidate: `phase-v31-one-truth` (the head named in #89's READY FOR OWNER post). Ships after v3.0 and v3.0.1.
+
+One number, one meaning, one place: every report, email and notification now counts "overdue", "waiting" and "done" the same way (the glossary in PRODUCT §2.1).
+
+### Three wrong counts fixed
+- **A task handed in is no longer "overdue".** The end-of-day report, the morning summary and the weekly summary counted a task waiting for your approval as overdue. It now reads "waiting for you".
+- **A day waiting for your OK is no longer "present".** The end-of-day report and the morning summary counted a waiting day as present (or absent) by the person's choice. It now reads "waiting" until you decide it.
+- **A task sits in one list only.** The end-of-day report could show the same task under both "Handed in" and "Overdue".
+
+### What the Owner will notice
+- **One morning message at 08:00** (notification and email) replaces the morning summary: "‹n› decisions wait for you" (the same number as Approvals), who is behind ("Ravi: 3 overdue · 2 escalated (told 2 days ago)", the escalated part in red), overdue tasks, and one line on yesterday ("5 in, 1 absent, 12 deliverables done"). Tapping it opens Today.
+- **Told once:** an Admin's overdue deliverables reach you in the morning message, no longer as a separate 08:00 alert. Urgent task escalations still arrive at once.
+- **A new End of day report:** four numbers on top (deliverables done · overdue now · tasks completed · wait for you), then one row per Admin with Behind / At risk / On track and "9 done · 5 overdue", attendance in one row ("In 5 · 1 on leave · 2 waiting") and tasks in one row; tap a row for the details. The "Approved" group is gone (it was the same as Done).
+- **"Deliverables" everywhere,** never "client items".
+
+### What Admins will notice
+- Their overdue notice says "N deliverables overdue" (was "client items"). Nothing else changes.
+
+### What the Crew will notice
+- Nothing.
+
 ## v3.0: Reports
 
 **Not released yet.** Ships under its own tag once ready (lean workflow, owner 30 Nov 2026; the combined release is dropped).

@@ -1,3 +1,4 @@
+import { isTaskOverdue } from "@/core/lib/one-truth";
 import {
   addISTDays,
   formatIST,
@@ -301,7 +302,7 @@ export function overdueNow(
 ): Split<number> {
   const result = split(() => 0);
   for (const task of open) {
-    if (!FINAL.includes(task.state) && !task.heldAt && Date.parse(task.dueAt) < now.getTime()) {
+    if (isTaskOverdue(task, now)) {
       result[engagementOf(task.primaryOwnerId)] += 1;
     }
   }
@@ -326,7 +327,7 @@ export function loadThisWeek(
   const rows = new Map<string, LoadRow>();
   for (const task of open) {
     if (FINAL.includes(task.state) || toISTDate(task.dueAt) > weekEnd) continue;
-    const overdue = !task.heldAt && Date.parse(task.dueAt) < now.getTime();
+    const overdue = isTaskOverdue(task, now);
     for (const memberId of task.assigneeIds) {
       const row = rows.get(memberId) ?? { memberId, open: 0, overdue: 0 };
       row.open += 1;

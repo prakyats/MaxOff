@@ -1245,10 +1245,10 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/report-eod",
     path: () => `/reports/end-of-day/${todayIST()}`,
-    highlight: (page) => slot(page, "eod-attendance"),
+    highlight: (page) => slot(page, "eod-client-work"),
     crop: main,
     badge: 3,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
   },
   // v3.0: the Owner's reports.
   {

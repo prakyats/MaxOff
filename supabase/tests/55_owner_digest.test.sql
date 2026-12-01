@@ -11,7 +11,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(56);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -116,6 +116,9 @@ create function pg_temp.run_at() returns timestamptz language sql stable as $$ s
 create function pg_temp.payload() returns jsonb language sql stable as $$
   select app.owner_digest_payload(pg_temp.fx('org'), pg_temp.run_at());
 $$;
+create function pg_temp.mpayload() returns jsonb language sql stable as $$
+  select app.morning_message_payload(pg_temp.fx('org'), pg_temp.run_at());
+$$;
 
 insert into auth.users (id, email) select id, key || '@example.com' from fx where key <> 'org';
 insert into public.members (id, org_id, full_name, email, role, status, joined_at)
@@ -158,16 +161,17 @@ values
   (pg_temp.fx('kiran'), app.today_ist() - 2, 'pending_review', null, null, 'absent', true, null, null, false),
   (pg_temp.fx('lata'),  app.today_ist(),     'pending_review', null, null, 'absent', true, null, null, false);
 
-select is((pg_temp.payload() #>> '{attendance,present}')::integer, 2, 'present: an approved day and one still waiting with its Present choice');
+select is((pg_temp.payload() #>> '{attendance,present}')::integer, 1, 'present: only the decided day; a day still waiting with its Present choice is waiting (v3.1)');
+
 select is((pg_temp.payload() #>> '{attendance,on_leave}')::integer, 3, 'on leave: leave, half day and comp leave');
-select is((pg_temp.payload() #>> '{attendance,absent}')::integer, 7,
-  'absent: decided and still-proposed absences of active members, yesterday only');
-select is(pg_temp.payload() #> '{attendance,absent_names}', '["Asha", "Bala", "Chitra", "Dev", "Esha"]'::jsonb,
-  'the absent are named by name, at most 5');
-select is((pg_temp.payload() #>> '{attendance,absent_more}')::integer, 2, 'and the rest are counted (+2 more)');
+select is((pg_temp.payload() #>> '{attendance,absent}')::integer, 2,
+  'v3.1 absent: decided absences only (Bala, Chitra); a proposal still waiting is waiting, never absent');
+select is(pg_temp.payload() #> '{attendance,absent_names}', '["Bala", "Chitra"]'::jsonb,
+  'the absent are named by name, at most 5: the decided ones only');
+select is((pg_temp.payload() #>> '{attendance,absent_more}')::integer, 0, 'and none are left over (the 5 waiting proposals are not absent)');
 select is((pg_temp.payload() #> '{attendance}') - array['present', 'on_leave', 'absent', 'absent_names', 'absent_more'],
-  '{"day_not_ended": 1, "day_not_ended_names": ["Kiran"], "day_not_ended_more": 0}'::jsonb,
-  'day not ended: the count and the name');
+  '{"waiting": 6, "day_not_ended": 1, "day_not_ended_names": ["Kiran"], "day_not_ended_more": 0}'::jsonb,
+  'waiting: 6 days wait for the Owner (Lata with her Present choice and 5 proposed absences); day not ended: the count and the name');
 
 -- Tasks.
 create function pg_temp.task(k text, due timestamptz default now() + interval '3 days') returns uuid language plpgsql as $$
@@ -256,7 +260,7 @@ select ok(position('1234' in pg_temp.payload()::text) = 0 and position('777' in 
           and position('999' in pg_temp.payload()::text) = 0,
   'no claim amount appears in the payload');
 select is(app.owner_digest_text(pg_temp.payload()),
-  E'Attendance yesterday\nPresent: 2\nOn leave: 3\nAbsent: 7 (Asha, Bala, Chitra, Dev, Esha +2 more)\nDay not ended: 1 (Kiran)\n\n'
+  E'Attendance yesterday\nPresent: 1\nOn leave: 3\nAbsent: 2 (Bala, Chitra)\nDay not ended: 1 (Kiran)\n\n'
   || E'Tasks\nApproved yesterday: 1\nOverdue now: 1\nWaiting for your approval: 1\n\n'
   || E'Requests waiting for you\nLeave requests: 1\nExpense claims: 2\n\n'
   || E'Emails held back yesterday by the daily limit\n'
@@ -270,13 +274,15 @@ select is(public.digest_daily(pg_temp.run_at() + interval '5 minutes'), 0, 'a se
 select is((select count(*) from public.notifications where kind = 'owner_digest'), 1::bigint, 'one row');
 select is((select count(*) from public.notifications where kind = 'owner_digest' and recipient_id <> pg_temp.fx('owner')), 0::bigint,
   'to the Owner only');
-select is((select (title, link, read_at is not null)::text from public.notifications where kind = 'owner_digest'),
-  ('Your morning summary · ' || to_char(app.today_ist(), 'Dy FMDD Mon'), '/today', true)::text,
-  'the subject line as its title, read at once, linking to /today');
-select is((select payload from public.notifications where kind = 'owner_digest'), pg_temp.payload(),
-  'its payload is the counts at the run');
+select is((select (title, link, read_at is not null, body = left(app.morning_message_text(pg_temp.mpayload()), 2000))::text
+           from public.notifications where kind = 'owner_digest'),
+  (app.morning_message_title(pg_temp.mpayload()), '/today', true, true)::text,
+  'v3.1: the morning message''s title (decisions that wait), its body from morning_message_text, read at once, linking to /today');
+select is((select payload from public.notifications where kind = 'owner_digest'), pg_temp.mpayload(),
+  'its payload is the morning message''s (version 2) at the run');
 select is((select count(*) from public.notification_deliveries d join public.notifications n on n.id = d.notification_id
-           where n.kind = 'owner_digest'), 0::bigint, 'no push delivery (nor any delivery before the dispatcher)');
+           where n.kind = 'owner_digest' and d.channel = 'push'), 1::bigint,
+  'v3.1: one push delivery (tapping it opens Today); the email is queued by the dispatcher later');
 select is(public.digest_daily(pg_temp.run_at() + interval '1 day'), 1, 'the next IST day writes the next one');
 
 -- 4. Hidden in-app ----------------------------------------------------------------------------------------
@@ -414,6 +420,31 @@ select ok(has_function_privilege('authenticated', 'public.owner_digest_preview()
 -- history (everything above still holds), so no job calls it any more (pgTAP 64 has the schedule).
 select is((select count(*) from cron.job where jobname = 'digest_daily' or command like '%digest_daily%'), 0::bigint,
   'the daily digest''s cron row is gone since 6.5 (digest_weekly took its place; the function is history)');
+
+-- 8. The morning message (v3.1, spec §B) ---------------------------------------------------------------------
+select pg_temp.task('handed_late', pg_temp.run_at() - interval '1 hour');
+update public.tasks set state = 'submitted', submitted_at = now() where id = pg_temp.fx('handed_late');
+select is((pg_temp.mpayload() #>> '{decisions,total}')::integer,
+  (select sum(value::integer)::integer from jsonb_each_text(pg_temp.mpayload() -> 'decisions') where key <> 'total'),
+  'decisions.total equals the sum of its groups');
+select is((pg_temp.mpayload() ->> 'tasks_overdue')::integer, 1,
+  'a handed-in task past its deadline waits for the Owner and is not in tasks_overdue (only "Late" is)');
+select is((pg_temp.mpayload() #>> '{yesterday_line,waiting}')::integer, 6,
+  'yesterday_line.waiting: a day still waiting for the Owner (Lata and the 5 proposals) counts as waiting');
+select is((pg_temp.mpayload() #>> '{yesterday_line,in}')::integer, 2,
+  'yesterday_line.in: Kiran (decided present) and Lata (started, still waiting); a waiting day never started is not In');
+select is((pg_temp.mpayload() #>> '{yesterday_line,absent}')::integer, 2,
+  'yesterday_line.absent: Bala and Chitra only; a waiting proposed absence is never absent');
+create temporary table expected_morning as select app.morning_message_payload(pg_temp.fx('org'), now()) as p;
+grant all on expected_morning to authenticated;
+select pg_temp.as_member('owner');
+select is(public.morning_message_preview(), (select p from expected_morning),
+  'the Owner reads the morning message''s payload for now (version 2)');
+select pg_temp.as_member('admin1');
+select throws_ok($$select public.morning_message_preview()$$, 'P0001', 'FORBIDDEN', 'morning_message_preview: an Admin is refused');
+select pg_temp.as_anon();
+select throws_ok($$select public.morning_message_preview()$$, '42501', null, 'morning_message_preview: a signed-out caller cannot execute it');
+select pg_temp.as_system();
 
 -- The all-zero day: one line.
 delete from public.attendance_days;
