@@ -41,7 +41,7 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     expect(body, "restoreReducer moved").toBeDefined();
     // Noted right before the restore commits, with the tree it commits.
     expect(body).toMatch(
-      /noteRestoredTree\)?\(task\.route\);\s*return (\(0, _navigation\.)?completeTraverseNavigation\)?\(state, restoredUrl, renderedSearch, task\.node, task\.route,/,
+      /mx\)?\(task\.route, 1\);\s*return (\(0, _navigation\.)?completeTraverseNavigation\)?\(state, restoredUrl, renderedSearch, task\.node, task\.route,/,
     );
   });
 
@@ -49,7 +49,7 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     const body = functionSource(refresh, "refreshReducer");
     expect(body, "refreshReducer moved").toBeDefined();
     expect(body).toMatch(
-      /const refreshed = refreshDynamicData\(state, (_pprnavigations\.)?FreshnessPolicy\.RefreshAll, undefined\);\s*(\(0, _pprnavigations\.)?noteRefreshedTree\)?\(refreshed\.tree\);\s*return refreshed;/,
+      /const refreshed = refreshDynamicData\(state, (_pprnavigations\.)?FreshnessPolicy\.RefreshAll, undefined\);\s*(\(0, _pprnavigations\.)?mx\)?\(refreshed\.tree, 2\);\s*return refreshed;/,
     );
   });
 
@@ -61,7 +61,7 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     )?.[0];
     expect(dropped, "Next no longer drops a retry when the tree changed").toBeDefined();
     expect(dropped).toMatch(
-      /if \((\(0, _pprnavigations\.)?droppedRetryOutcome\)?\(state\.tree\) === 'skip'\) \{\s*return state;\s*\}\s*return (\(0, _refreshreducer\.)?refreshReducer\)?\(state,/,
+      /if \((\(0, _pprnavigations\.)?mx\)?\(state\.tree\)\) \{\s*return state;\s*\}\s*return (\(0, _refreshreducer\.)?refreshReducer\)?\(state,/,
     );
   });
 
@@ -74,31 +74,34 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
   });
 
   /**
-   * The patch's own helpers, run against the flag they guard. `mismatch()` is the two lines of
-   * dispatchRetryDueToTreeMismatch that read and set the flag (pinned above); `dropped(tree)` is
-   * serverPatchReducer's drop branch: the patch's outcome, then, unless it is "skip", a plain
-   * refresh (which commits a tree a later drop can see).
+   * The patch's own helper (`mx`), run against the flag it guards. `mismatch()` is the two lines
+   * of dispatchRetryDueToTreeMismatch that read and set the flag (pinned above); `dropped(tree)`
+   * is serverPatchReducer's drop branch, read by what the helper did: "skip" (the retry is let
+   * go, A2), "refresh" (the mismatch forgotten, then the plain refresh, A) or "upstream" (the
+   * plain refresh, and the mismatch still counts).
    */
   function router() {
-    const helpers = ["noteRestoredTree", "noteRefreshedTree", "droppedRetryOutcome"].map((name) =>
-      functionSource(ppr, name),
-    );
-    expect(helpers.every(Boolean), "the option A / A2 helpers are missing").toBe(true);
+    const helper = functionSource(ppr, "mx");
+    expect(helper, "the option A / A2 helper is missing").toBeDefined();
+    expect(ppr, "the helper's trees").toContain("const mxTrees = [];");
     return new Function(
       `let previousNavigationDidMismatch = false;
-       let lastRestoredTree = null;
-       let lastRefreshedTree = null;
-       ${helpers.join("\n")}
+       const mxTrees = [];
+       ${helper}
        return {
          mismatch() {
            const hard = previousNavigationDidMismatch;
            previousNavigationDidMismatch = true;
            return hard ? "hard" : "retry";
          },
-         restore() { const tree = {}; noteRestoredTree(tree); return tree; },
-         refresh() { const tree = {}; noteRefreshedTree(tree); return tree; },
+         restore() { const tree = {}; mx(tree, 1); return tree; },
+         refresh() { const tree = {}; mx(tree, 2); return tree; },
          navigate() { return {}; },
-         dropped: droppedRetryOutcome,
+         dropped(tree) {
+           const before = previousNavigationDidMismatch;
+           if (mx(tree)) return "skip";
+           return before && !previousNavigationDidMismatch ? "refresh" : "upstream";
+         },
        };`,
     )() as {
       mismatch: () => "hard" | "retry";
