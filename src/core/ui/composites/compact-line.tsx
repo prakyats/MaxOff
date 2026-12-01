@@ -87,17 +87,19 @@ export function CompactLine({
         {title}
       </span>
       {marker}
-      <span
-        data-slot={detailError ? "approval-error" : "approval-detail"}
-        role={detailError ? "status" : undefined}
-        className={cn(
-          // Never under 4 rem: a cut-short line stays readable.
-          "min-w-16 flex-1 basis-0 truncate text-xs",
-          detailError ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {detail}
-      </span>
+      {detail === "" || detail === null || detail === undefined ? null : (
+        <span
+          data-slot={detailError ? "approval-error" : "approval-detail"}
+          role={detailError ? "status" : undefined}
+          className={cn(
+            // Never under 4 rem: a cut-short line stays readable.
+            "min-w-16 flex-1 basis-0 truncate text-xs",
+            detailError ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {detail}
+        </span>
+      )}
       {waiting && waiting.tone !== "muted" ? (
         <WaitingWords waiting={waiting} className="shrink-0" />
       ) : null}

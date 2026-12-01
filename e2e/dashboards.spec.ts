@@ -575,15 +575,20 @@ test.describe("the Owner's Today (6.2)", () => {
         }
         // v3.2 (one truth spec §A): one line per row: the name, what and when, and the button
         // share one line (what and when is cut to fit; the row opens the whole of it).
+        // A task's row has none under a day (spec §A.1: its when is the waiting time's).
         const detail = row.locator('[data-slot="approval-detail"]');
-        expect(((await detail.textContent()) ?? "").trim()).toMatch(/\S/);
         const middle = (box: { y: number; height: number } | null) =>
           box ? box.y + box.height / 2 : Number.NaN;
         const title = middle(await row.locator('[data-slot="approval-title"]').boundingBox());
-        expect(
-          Math.abs(middle(await detail.boundingBox()) - title),
-          "what and when on the name's line",
-        ).toBeLessThanOrEqual(4);
+        if (kind !== "Task") {
+          expect(((await detail.textContent()) ?? "").trim()).toMatch(/\S/);
+        }
+        if ((await detail.count()) > 0) {
+          expect(
+            Math.abs(middle(await detail.boundingBox()) - title),
+            "what and when on the name's line",
+          ).toBeLessThanOrEqual(4);
+        }
         expect(
           Math.abs(middle(await buttons.boundingBox()) - title),
           "the button on the name's line",
@@ -1385,6 +1390,62 @@ test.describe("Realtime holds RLS (Kickoff 6 decision 8)", () => {
       await adminSide.client.removeAllChannels();
       await resetAttendanceAndLeave(crewId);
       await resetAttendanceAndLeave(adminId);
+    }
+  });
+});
+
+test.describe("the Owner's Today: a leave clash in Attention (owner amendment 1 Dec)", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("a task due on a day its person is on approved leave (today or tomorrow) is an Attention row, only while present", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
+    // The clash is looked for today and tomorrow (`leaveRisks`); the next working day is one of
+    // them except at a weekend.
+    const day = workingDay(0);
+    test.skip(day > addISTDays(todayIST(), 1), "no working day today or tomorrow");
+    const prefix = `${prefixOf(info)}clash `;
+    await removeTasksTitled(prefix);
+    const crewId = await memberIdOf(crew(info));
+    await resetAttendanceAndLeave(crewId);
+    const task = await adminCreates(info, {
+      title: `${prefix}while away`,
+      assignees: [crewId],
+      due: istInstant(workingDay(5), "18:00"),
+    });
+    await moveDue(info, task, istInstant(day, "23:59"));
+    try {
+      await page.goto("/today");
+      await hydrated(page);
+      const clash = page
+        .locator(
+          '[data-slot="today-attention"]:visible [data-slot="risk-row"][data-kind="on_leave"]',
+        )
+        .filter({ hasText: `${prefix}while away` });
+      // Not on leave yet: no row.
+      await expect(clash).toHaveCount(0);
+      const request = await rpcAs<string>(crew(info), PASSWORD, "leave_submit", {
+        type: "leave",
+        start_date: day,
+        end_date: day,
+      });
+      await rpcAs(USERS.owner.email, USERS.owner.password, "leave_decide", {
+        request_id: request,
+        decision: "approve",
+      });
+      await page.reload();
+      await hydrated(page);
+      await expect(clash).toHaveCount(1);
+      // Past Attention's first five rows it is behind "Show all" (a shared run's other risks).
+      if (!(await clash.isVisible())) {
+        await page.locator('[data-slot="today-risk-rows-more"]:visible > summary').click();
+      }
+      await expect(clash).toBeVisible();
+      await expect(clash.getByRole("link")).toHaveAttribute("href", `/tasks/${task}`);
+    } finally {
+      await resetAttendanceAndLeave(crewId);
+      await removeTasksTitled(prefix);
     }
   });
 });
