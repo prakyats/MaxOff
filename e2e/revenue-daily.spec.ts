@@ -656,7 +656,7 @@ test.describe("the Owner's Today line", () => {
       await expect(figures).toBeVisible();
       await expect(figures).toHaveText(
         new RegExp(
-          `^${month} · ₹[\\d,.]+ achieved of ₹[\\d,.]+( · \\d+ not priced)?( · \\d+ with no amount)?$`,
+          `^${month} · ₹[\\d,.]+ achieved of ₹[\\d,.]+( · On hold ₹[\\d,.]+)?( · \\d+ not priced)?( · \\d+ with no amount)?$`,
         ),
       );
       await expect(toggle).toHaveAttribute("aria-expanded", "true");

@@ -16,7 +16,10 @@ type OwnerReport = {
   permission?: PermissionKey;
 };
 
-/** The reports the Owner can open today (kickoff 3b decision 30: Month is the first; 6.5: End of day). */
+/**
+ * The reports the Owner can open (kickoff 3b decision 30: Month is the first; 6.5: End of day;
+ * 9.2: Revenue; v3.0: People, Stage durations and Client work).
+ */
 export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
   // 9.2 (v2.1): money, so only with `finance.view` (the Owner alone holds it). First: it is the
   // month's headline.
@@ -40,6 +43,26 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/end-of-day",
     description:
       "Each day's attendance, decisions, tasks, approvals and tomorrow's events: today live, every day before saved.",
+  },
+  {
+    key: "people",
+    label: "People",
+    href: "/reports/people",
+    description:
+      "Each person's tasks for the period you choose: completed, on time, revision loops, and the tasks that ran late.",
+  },
+  {
+    key: "stages",
+    label: "Stage durations",
+    href: "/reports/stages",
+    description:
+      "How long each deliverable stage takes, by stage name across projects and per project.",
+  },
+  {
+    key: "client-work",
+    label: "Client work",
+    href: "/reports/client-work",
+    description: "Each client's deliverables: planned and done, on time, overdue and on hold.",
   },
 ]);
 

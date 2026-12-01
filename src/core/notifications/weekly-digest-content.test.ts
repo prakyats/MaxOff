@@ -212,12 +212,44 @@ describe("the sections (decision 23: the week from the saved reports, now, the w
         text: "Ravi: 5 deliverables done, 2 overdue now, 1 project completed",
         link: "/clients/items?filter=overdue",
       },
-      { text: "No Admin (yours): 1 deliverable done", link: null },
+      { text: "Yours: 1 deliverable done", link: null },
     ]);
     // A digest saved before 7.4 has no client work and no section.
     const older: Partial<WeeklyDigestPayload> = payload();
     delete older.client_work;
     expect(parseWeeklyDigestPayload(older)?.client_work).toEqual([]);
+  });
+
+  it("adds the Owner's own clients into one Yours line: no Admin and run by him (v3.0.1)", () => {
+    const OWNER = "00000000-0000-4000-8000-0000000000aa";
+    const sections = weeklyDigestSections(
+      payload({
+        client_work: [
+          { admin_id: RAVI, name: "Ravi", done: 5, overdue: 0, projects_completed: 0 },
+          { admin_id: OWNER, name: "Prishit", done: 0, overdue: 2, projects_completed: 0 },
+          { admin_id: null, name: null, done: 1, overdue: 0, projects_completed: 1 },
+        ],
+      }),
+      OWNER,
+    );
+    expect(sections.find((section) => section.heading === "Client work")?.lines).toEqual([
+      { text: "Ravi: 5 deliverables done", link: null },
+      {
+        text: "Yours: 1 deliverable done, 2 overdue now, 1 project completed",
+        link: "/clients/items?filter=overdue",
+      },
+    ]);
+    // Without his id (an older caller), his row keeps his name: nothing is lost.
+    const unknown = weeklyDigestSections(
+      payload({
+        client_work: [
+          { admin_id: OWNER, name: "Prishit", done: 1, overdue: 0, projects_completed: 0 },
+        ],
+      }),
+    );
+    expect(unknown.find((section) => section.heading === "Client work")?.lines).toEqual([
+      { text: "Prishit: 1 deliverable done", link: null },
+    ]);
   });
 
   it("has no section when everything is zero", () => {

@@ -1223,6 +1223,13 @@ clients              id, org_id, name, legal_name, state client_state, admin_id 
                      -- field keeps its value. client_brand.colors ≤ 12 {name, hex #RRGGBB}, fonts ≤ 6
                      -- {family, usage?} (CHECKs app.brand_colors_ok / app.brand_fonts_ok).
                      -- Staff never read the table.
+                     -- v3.0.1 (owner 2026-11-30, #89 7275905224; migration owner_client_assignee, pgTAP
+                     -- 90): admin_id names who runs the client: an active Admin OR the Owner
+                     -- (app.client_check_admin accepts role admin or owner). An Owner-run client counts as
+                     -- assigned (activate, reactivate, cycles, labels); only clients.manage sets it, so an
+                     -- Admin never names the Owner. RLS unchanged: an Admin reads admin_id = self only, so
+                     -- an Owner-run client is invisible to every Admin. null still means "no Admin yet"
+                     -- (a draft). The column keeps its name (expand-only).
 client_private       client_id pk, owner_notes, created_at, updated_at   -- Owner-only table
                      -- 3.1: one row per client, created by trigger with the client; single policy
                      -- clients.private_notes for select and update. Its activity_log entries are
@@ -1238,6 +1245,8 @@ client_admin_assignments  id, client_id, admin_id, assigned_by, from_at, to_at n
                      -- Written only by client_assign_admin() (and the clients insert trigger for an
                      -- admin given at creation). RLS: clients.manage reads all; an Admin reads the
                      -- rows where they are the admin. No API write.
+                     -- v3.0.1: admin_id may name the Owner (he runs the client himself); the row is
+                     -- written the same way (client_assign_admin, the insert trigger).
 client_contacts      id, org_id, client_id, name, designation, email, phone, is_primary, custom_fields,
                      archived_at, created_at, updated_at
                      -- unique partial index (client_id) where is_primary and archived_at is null;
@@ -1794,7 +1803,7 @@ All amounts are `numeric(12,2)` in INR.
 
 **v2.5 "Revenue every day" (migration `revenue_every_day`, pgTAP 148).**
 - `project_billing_history(project_id, limit_count default 50) returns jsonb` (Q7; security invoker, FORBIDDEN without `finance.view`): the project's Billing history from the money tables' own `activity_log` rows (`project_billing`, its cycles' `cycle_billing`, its deliverables' `item_billing` **price changes only** (`value_set` / `value_cleared`; the bare "added" mark is not listed), its `project_advances`, and the `revenue_overrides` of the project or its cycles), newest first, at most 200: when, what (entity, action), who (the member's name), the old and new values, and the cycle or deliverable it was about. Never mixed into the project's Activity panel the Admin reads.
-- `revenue_month_totals() returns jsonb` (R5; same gate): this IST month's `potential`, `achieved` (the Owner-adjusted figure), `remaining`, and the `not_priced` and `no_amount` counts, for the Owner's Today line; it equals the Revenue page's month (pgTAP 148).
+- `revenue_month_totals() returns jsonb` (R5; same gate): this IST month's `potential`, `achieved` (the Owner-adjusted figure), `remaining`, and the `not_priced` and `no_amount` counts, for the Owner's Today line; it equals the Revenue page's month (pgTAP 148). *Since v2.5's resume (1 Dec 2026, one truth):* the app no longer calls it; the Today line's figures are the Revenue page's own (`revenue_month_read` for this month summed by the page's `totalsOf`, so its On hold is the page's). The function stays (expand-only).
 - `project_billing_read` gains `cycle.billing_status / billed_on / billing_note / achieved_calculated / override {adjusted_value, calculated_value, note, at}`, the same on a one-time `line` (with its `cycle_id`, through which it is marked Billed), and `items` (the cycle's plan deliverables with method and value); `revenue_month_read`'s cycles and projects gain `billing_status`, `billed_on`, `adjusted`. New keys only.
 - The notification `deliverable_not_priced` (WORKFLOWS §9) is raised by `app.item_billing_mark_added` when the cycle's amount is more than ₹0; it carries the project id, and `item_id` / `cycle_id` in its payload, never an amount.
 
@@ -2216,7 +2225,8 @@ eod_reports          id, org_id, report_date, data jsonb (check: an object), gen
                      -- location, people}]}, and since 7.4 (migration client_work_screens, kickoff 7
                      -- decision 25) client_work {admins [{admin_id (the client's Admin at the event's
                      -- moment, client_admin_assignments; null = a client with no Admin, the Owner's
-                     -- own), name, done, approved, sent_back, closed, carried, projects_completed:
+                     -- own, and since v3.0.1 also a client the Owner ran himself: one group "Yours",
+                     -- migration owner_client_assignee_yours), name, done, approved, sent_back, closed, carried, projects_completed:
                      -- each {count, more, items[≤50: id, title, project, client, reason (sent back,
                      -- closed)]}}], counts {done, approved, sent_back, closed, carried,
                      -- projects_completed}} (done = the history's `done` entries, each item once a
@@ -2232,6 +2242,37 @@ month_snapshots      id, org_id, month date (1st), version int, data jsonb, clos
                      -- (single policy has_permission('reports.all')). Admin scoped reports are computed live.
 feature_flags        key pk, enabled, description
 ```
+
+### 9.x One truth: the shared definitions (v3.1, migration `20261130140000_v31_one_truth`; PRODUCT §2.1)
+No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):
+- Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
+- Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
+- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery.
+- Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
+- Migration `20261130140505_v31_morning_escalated` (advisor 30 Nov): `app.morning_message_payload` / `_text` re-created; each `behind` row gains `escalated` (overdue deliverables whose E1 notice to that Admin counts and whose `item_overdue_escalate_hours` have passed, read from the notices, never from the escalation row), `told_at` and `told_days` ("Ravi: 3 overdue · 2 escalated (told 2 days ago)"; escalated rows first, the oldest told first).
+- Migration `20261130151500_v31_one_truth_yours` (after v3.0.1, advisor 30 Nov): re-creates `app.client_work_alerts` (v3.0.1's body from `20261130134139`, which sorts before v3.1, + v3.1's two edits), `app.eod_report_payload` (v3.1's v2 + v3.0.1's "Yours" attribution from `20261130140244`, which sorts after v3.1, the overdue-now group included), `app.deliverables_by_admin` (an Owner-run client under `admin_id` null, "Yours"), `app.morning_message_payload` (never escalated about an Owner-run client) and `app.morning_message_text` ("Yours"). pgTAP 90 and 151 prove both releases' rules on the final schema.
+- **Superseded, still callable (expand-only):** `app.owner_digest_text` (no writer since `digest_daily` writes the morning message; kept for a digest row written before), `public.owner_digest_preview` (the old daily sample; `/diagnostics/digest` shows the weekly one, `/diagnostics/morning` the morning message), `app.client_items_overdue` (already unread). `app.owner_digest_payload` is not superseded: the weekly digest and the morning message's held-back / unreachable lines read it.
+
+### 9x. v3.0 report functions (task 9.3, migration `v30_reports`)
+The Owner's reports read four functions; no table is added. Each is `security invoker` (every row policy still decides), `stable`, `search_path = ''`, granted to `authenticated` only, and refuses anyone without `reports.all` with FORBIDDEN through `app.report_window(p_from, p_to)`. That guard also refuses a period that ends before it starts, or is longer than 366 days (VALIDATION; kickoff 9 decision 12), and returns the period as `[start, end)` IST instants. No function reads a money table (invariant 2) or `activity_log`. pgTAP `144` covers each role and every figure.
+
+| Function | Returns, per row |
+|---|---|
+| `report_people(p_from, p_to)` | `member_id`, `completed` (Owner-approved tasks completed in the period, counted for every active assignee), `on_time` of `owned_completed` (the primary owner's first hand-in ≤ `due_at`), `revision_loops` (send-backs on those tasks), `hand_in_hours` (median, assignment → first hand-in), `ack_lag_hours` (median, notes tapped in the period), `open_now`, `overdue_now` (never a held task). The rows are every active non-Owner member plus anyone with a fact. |
+| `report_task_delays(p_from, p_to)` | The tasks due in the period that were handed in after `due_at`, or not handed in and past it (never held, cancelled or archived): `task_id`, `title`, `primary_owner_id`, `type_name`, `client_name` (the label), `due_at`, `handed_in_at`, `open`, `late_reason`. At most 500, by deadline. |
+| `report_stage_durations(p_from, p_to)` | Deliverable stages (`project_item_stage_list`, not archived) ticked in the period, **grouped by `lower(btrim(name))`** (R7). Rows with `project_id` null are overall; the others are per project, with `project_name` and `client_name`. Each row gives `ticks`, `median_days` and `longest_days`, counted from the latest earlier tick on the deliverable in stage order, else its cycle's `period_start` (IST), else its `created_at`. `stage_name` is the period's most common spelling of the name, a tie going to one neither all lower case nor all capitals (owner walk, `20261126071201_v30_stage_name_spelling`). |
+| `report_client_work(p_from, p_to)` | Per client: `planned` (deliverables planned in the period, not cancelled or carried), `done` and `done_on_time` of those (approved ≤ planned date), `done_in_period`, `overdue_now` (open, past the planned date, project working and not held), `on_hold`, `projects_completed`. Counts only. |
+| `report_client_deliverables(p_client_id, p_from, p_to)` | One client, one row (the Owner's summary on the client's page, owner 30 Nov 2026; migration `20261130111159_v30_client_deliverables`): `planned`, `done`, `done_on_time` as above; `pending` (planned and not done, overdue included), `pending_overdue` (of the pending, overdue), `overdue_now`, `on_hold`, `projects_completed`. The same definitions as `report_client_work`. `reports.all` only; counts only. |
+| `report_client_work_by_admin(p_from, p_to)` | Reports → Client work "By Admin" (owner 29 Nov 2026; migration `20261130121253_v30_client_work_by_admin`): per client as `report_client_work`, plus `admin_id` (the client's Admin now, null when none), `pending` and `pending_overdue`. The page groups by Admin; the Owner's own clients (null, or run by him since v3.0.1) are one "Yours" group. `reports.all` only; counts only. |
+| `report_client_board(p_from, p_to, p_prev_from, p_prev_to, p_client_id default null)` | **What the app reads** for By Admin and the client summary (owner 30 Nov 2026; migration `20261130130850_v30_client_board`). Per client (or one client) with `admin_id` (By Admin puts null and the Owner's own in one "Yours" card, v3.0.1, in `boardByAdmin`): the period's planned split into `done`, `overdue`, `held` and `on_track` (they add up to `planned`), `done_on_time`, `overdue_outside` (overdue planned outside the period, never in that sum), `oldest_overdue_days`, `due_so_far`, `due_next_3_days`, `projects_completed`, and the previous period's `prev_planned`, `prev_done`, `prev_done_on_time`, `prev_open`. Supersedes `report_client_deliverables`, `report_client_work_by_admin` and `report_client_pace` (left in place, unused). `reports.all` only; counts only. |
+
+**Indexes** (EXPLAIN on `scripts/measure-seed.sql` + `scripts/measure-seed-work.sql`) let the period reach its rows by index, so the row policy runs only on them:
+- `tasks_org_completed_at_idx (org_id, completed_at) where state = 'completed'`;
+- `tasks_org_open_idx (org_id, due_at)` over open, unarchived tasks;
+- `task_assignees_acknowledged_at_idx`;
+- `project_item_stage_list_org_done_at_idx`.
+
+The assignees of each task are read by a correlated subquery. A plain join scans every assignee row through `app.task_visible()`.
 
 ## 10. Key indexes
 - Every FK column.
