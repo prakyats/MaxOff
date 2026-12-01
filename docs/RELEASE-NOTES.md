@@ -13,6 +13,15 @@ After you switch a view on a screen (a task's Details or Chat on a phone, a list
 ### What everyone will notice
 - Nothing new on screen. The occasional full reload after a view switch, when a notification arrives, is gone.
 
+### Speed gate (every route, every role; paired with a fresh build of `main` 005c7b34, `main-maxoff-staging`)
+| Role | Run | Verdict |
+|---|---|---|
+| Crew | 46734175123 | PASS (16 routes) |
+| Owner | 46731801405 → re-probe 46736993104 | first run: /reports/people +110 ms, /settings +118 ms (most other routes faster, /clients −220); **re-probe PASS, all 25** (two-run rule: not slower) |
+| Admin | 46734961734 → re-probe 46738320051 | uniform +30–275 ms shift on server-only routes too (/login, /diagnostics/timing); slow twice: /approvals, /leave/expenses, a task, a person → **same-machine A/B PASS** |
+
+Same-machine A/B, Admin (`main` 005c7b34 as A vs branch a38f9483 as B; production builds, each behind its own +150 ms logging proxy, measure seeds, `perf-probe --pair`, 10 samples): every route within ±45 ms last byte (/approvals +25, /leave/expenses +1, a task −1, a person +1, /today −45). **Reads identical: 3,373 each, the same by method and path.** The patch is client-only router code; the CI shift was the runners. No India check (no read changed; Today, My Day and the shared layout untouched). First-load JS: /calendar 728,978 of 729,088 B, no budget raised.
+
 ### How to check it (staging)
 - On a phone, open a task, tap Details, and open and close History while someone sends you a notification: the page stays on Details, with no reload.
 
