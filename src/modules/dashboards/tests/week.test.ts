@@ -299,3 +299,27 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
     ]);
   });
 });
+
+describe("weekBlocks v3.2: the exceptions, the only rows with a chip on the Owner's Today", () => {
+  it("marks an overdue deadline, a person on leave and a holiday; a plain deadline and an event are none", () => {
+    const due = dueOn("2026-10-09", 2).map((task, index) => ({ ...task, overdue: index === 0 }));
+    const { blocks } = weekBlocks({
+      days: week({
+        "2026-10-09": { due, events: [{ id: "e", title: "Edit", startAt: null }] },
+        "2026-10-12": { holiday: "Diwali" },
+      }),
+      leave: [off("prakyat", "2026-10-14")],
+      nameOf,
+      today: TODAY,
+    });
+    expect(
+      blocks.flatMap((block) => block.rows.map((row) => [row.kind, row.exception ?? null])),
+    ).toEqual([
+      ["event", null],
+      ["due", "overdue"],
+      ["due", null],
+      ["holiday", "holiday"],
+      ["leave", "leave"],
+    ]);
+  });
+});

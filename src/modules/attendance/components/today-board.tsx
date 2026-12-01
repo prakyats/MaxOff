@@ -428,34 +428,3 @@ export function PersonTodayLineSkeleton() {
     </div>
   );
 }
-/**
- * The Owner's attendance section while Today loads: its heading and the strip of three (v3.2: In,
- * Not started, On leave), the same grid and cells. The red lines under it are not drawn: each shows only above zero and
- * nothing the loading screen traces sits under them.
- */
-export function TodayCardSkeleton() {
-  return (
-    <div
-      aria-hidden
-      data-slot="loading-today-card"
-      className="@container flex min-w-0 flex-col gap-2"
-    >
-      <div className="flex h-5 items-center">
-        <Skeleton className="h-4 w-24" />
-      </div>
-      <div className={TODAY_GRID}>
-        {(["in", "not_chosen", "on_leave"] as const).map((bucket) => (
-          <div key={bucket} className={COUNT_CELL}>
-            <div className="flex h-7 items-center gap-1.5">
-              <Skeleton className="size-2 rounded-full" />
-              <Skeleton className="h-6 w-6" />
-            </div>
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-3 w-12 max-w-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
