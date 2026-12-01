@@ -232,20 +232,13 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
  * server's tree. A back while that refresh is out (the History sheet closed: a popstate, a
  * router restore) changes the router's tree first; Next then drops the seeded retry for a plain
  * refresh of the stale tree, which mismatches a second time in a row and becomes a full load.
- * The live refresh is held at the network here, so the close lands inside it every time.
+ * The live refresh is held at the network here, so the close lands inside it every time. Fixed
+ * by the Next patch's option A (owner, 1 Dec): a retry dropped by a restore is not a second.
  */
 test("a view switch, then a live refresh while a layer closes: the page stays, on its view", async ({
   page,
 }, info) => {
   test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
-  // Expected to fail until the fix lands (advisor, 26 Nov): option D (keep Next's tree key in
-  // step with the view write) is ruled out, since it makes every view switch fetch; option A
-  // (Next patch: a dropped seeded retry is not a second mismatch) widens the owner's 3 Nov patch
-  // scope and waits on his decision. Remove this line with that fix; it must then pass.
-  test.fail(
-    true,
-    "a refresh dropped by a layer's restore after a view switch hard-loads (Next 16.3.5)",
-  );
   const title = `Live under a layer ${info.project.name}`;
   const taskId = await longTask(info, title, 56);
   await page.goto(`/tasks/${taskId}`);
