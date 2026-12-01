@@ -36,7 +36,7 @@
 | v7.5 Security | `phase-v75` @ f49120aa | CI green | pictures (IST window) → owner TOTP step → probe + India → READY | branch PROGRESS |
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
-| v3.1 One truth | `phase-v31-one-truth` @ bda2826f | main merged; CI green; probes running (Crew PASS) | India check → READY on #89 → PR → owner checks staging → tag | `docs/handoff/phase-v31-one-truth.md` |
+| v3.1 One truth | merged (#175) @ `db236cfc` | on staging; India check waived (owner) | owner checks staging → tags `v3.1.0` | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
