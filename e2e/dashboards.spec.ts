@@ -680,7 +680,7 @@ test.describe("the Owner's Today (6.2)", () => {
     expect(documents, "the tap was the app's, not a whole-document load").toBe(0);
   });
 
-  test("Needs you folds a person's several waiting days into one row; the count is the rows (L8, B2)", async ({
+  test("Needs you folds a person's several waiting days into one row; the count is the Approvals badge's (L8; v3.2)", async ({
     page,
   }, info) => {
     const crewId = await memberIdOf(crew(info));
@@ -714,16 +714,19 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(
         needs.locator('[data-slot="approval-row"]', { hasText: crewName(info) }),
       ).toHaveCount(0);
-      // B2: the heading counts rows, the folded one once.
-      const rowCount = await needs
-        .locator('[data-slot="approval-row"], [data-slot="approval-person-row"]')
-        .count();
+      // v3.2 (one truth spec §A, replacing B2's row count): the heading's number is the Approvals
+      // badge's, every waiting item counted (the folded row's days each), capped at 99+.
       const total = Number(
         (await page.locator("#today-approvals-title").innerText()).match(/· (\d+)/)?.[1],
       );
-      const seeAll = await page.locator('[data-slot="today-see-all-approvals"]').count();
-      if (seeAll === 0) expect(total).toBe(rowCount);
-      else expect(total).toBeGreaterThan(rowCount);
+      const badge = /^\s*(\d+\+?)/.exec(
+        (await page
+          .locator('[data-nav="approvals"] [data-slot="nav-badge"]:visible')
+          .first()
+          .textContent()) ?? "",
+      )?.[1];
+      expect(total).toBeGreaterThanOrEqual(days.length);
+      expect(badge).toBe(total > 99 ? "99+" : String(total));
       await folded.getByRole("link").click();
       await expect(page).toHaveURL(/\/approvals$/);
     } finally {
