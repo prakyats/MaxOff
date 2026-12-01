@@ -4,6 +4,18 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.1.1: a live update never reloads the page
+
+**Not released yet.** Release candidate: `fix-live-refresh-view-switch` (the head named in its READY post). Ships under its own tag after the Owner's staging check.
+
+After you switch a view on a screen (a task's Details or Chat on a phone, a list's filter), a live update that arrived while you closed a sheet, or two updates close together, could reload the whole page: a white flash, your place and anything half-typed lost. Now the screen just refreshes in place. This is a fix inside the app's router, not in any screen (ADR-0018).
+
+### What everyone will notice
+- Nothing new on screen. The occasional full reload after a view switch, when a notification arrives, is gone.
+
+### How to check it (staging)
+- On a phone, open a task, tap Details, and open and close History while someone sends you a notification: the page stays on Details, with no reload.
+
 ## v3.1: one truth (numbers)
 
 **Not released yet.** Release candidate: `phase-v31-one-truth` (the head named in #89's READY FOR OWNER post). Ships after v3.0 and v3.0.1.
