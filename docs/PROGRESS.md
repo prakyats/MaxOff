@@ -37,7 +37,7 @@
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
-| fix: live refresh (v3.1.1) | `fix-live-refresh-view-switch` | option A approved (1 Dec); building | patch + spec → full CI → probes → READY → PR | `docs/handoff/fix-live-refresh-view-switch.md` |
+| fix: live refresh (v3.1.1) | `fix-live-refresh-view-switch` | Next patch options A + A2 built; specs green, A/B vs main done | pnpm check → full CI → probes → READY → PR | `docs/handoff/fix-live-refresh-view-switch.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v2.5's India check: on its preview, or once on `main` before its tag.

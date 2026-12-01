@@ -1,5 +1,5 @@
-MaxOff patch of next@16.3.5 (v1.9, owner option (b) of 3 Nov 2026; widened by owner option A of
-1 Dec 2026, v3.1.1; issue #89 in prakyats/MaxOff).
+MaxOff patch of next@16.3.5 (v1.9, owner option (b) of 3 Nov 2026; widened by owner options A and A2
+of 1 Dec 2026, v3.1.1; issue #89 in prakyats/MaxOff).
 pnpm applies everything from the first "diff --git" line down; this header is for people.
 
 WHAT IT CHANGES (the same three edits in dist/client and dist/esm/client):
@@ -13,25 +13,35 @@ WHAT IT CHANGES (the same three edits in dist/client and dist/esm/client):
                                   else (undefined: a normal navigation, a history restore) is
                                   ScrollBehavior.Default exactly as before.
 
-OPTION A (owner, 1 Dec 2026), the same in dist/client and dist/esm/client:
-  router-reducer/ppr-navigations  keeps `lastRestoredTree` beside `previousNavigationDidMismatch`;
-                                  exports noteRestoredTree(tree) and
-                                  forgetMismatchOfRetryDroppedByRestore(currentTree).
+OPTIONS A AND A2 (owner, 1 Dec 2026), the same in dist/client and dist/esm/client:
+  router-reducer/ppr-navigations  keeps `lastRestoredTree` and `lastRefreshedTree` beside
+                                  `previousNavigationDidMismatch`; exports noteRestoredTree(tree),
+                                  noteRefreshedTree(tree) and droppedRetryOutcome(currentTree).
   reducers/restore-reducer        a history restore (popstate: a layer closing) notes the tree it
                                   commits.
-  reducers/server-patch-reducer   when a seeded retry is dropped (`previousTree !== state.tree`)
-                                  and the newer tree is the one a restore committed, the earlier
-                                  mismatch is forgotten before the plain refresh that replaces the
-                                  retry. That refresh is the first try on the restored tree: it may
-                                  mismatch once and retry from the server's tree, as any navigation.
+  reducers/refresh-reducer        a refresh (router.refresh(): a live update) notes the tree it
+                                  commits.
+  reducers/server-patch-reducer   when a seeded retry is dropped (`previousTree !== state.tree`),
+                                  droppedRetryOutcome(state.tree) decides:
+    A   the newer tree is the one a restore committed: the earlier mismatch is forgotten, then
+        the plain refresh runs as upstream (it is the first try on the restored tree). Only a
+        person going back makes a restore, so this cannot loop by itself.
+    A2  the newer tree is the one a refresh committed (an overlapping live refresh): the earlier
+        mismatch is forgotten and the dropped retry is let go, with NO replacement refresh. The
+        newer refresh re-fetches everything (RefreshAll) and, if it mismatches, retries from the
+        server's tree itself. Nothing new is fetched, so this cannot loop.
+        (A first A2, "forgive once per mismatch chain" with a replacement refresh, failed: two
+        overlapping chains share the one flag, each replacement refresh dropped the other's
+        retry and the third mismatch hard-navigated. Letting the retry go needs no bound.)
+    anything else (a navigation elsewhere): upstream, unchanged.
   Why: after a view control's hand-written address the tree keeps the old page key, so a live
-  router.refresh() mismatches once; a layer closing while it is out dropped the seeded retry, the
-  replacement refresh mismatched again and two-in-a-row became a full page load (CI flake
-  task-page.spec:1103, dashboards.spec:261; e2e/view-scroll.spec.ts "a view switch, then a live
-  refresh while a layer closes").
-Nothing else: no fetch, no history write. The two-in-a-row rule still holds for every other case
-(two mismatches with no restore between them still fall back to an MPA navigation, as upstream),
-so a retry loop still ends in a hard navigation.
+  router.refresh() mismatches once; a layer closing (A) or a second live refresh (A2) while it
+  is out dropped the seeded retry, the replacement refresh mismatched again and two-in-a-row
+  became a full page load (CI flake task-page.spec:1103, dashboards.spec:261;
+  e2e/view-scroll.spec.ts "...while a layer closes" and "...two live refreshes that overlap").
+Nothing else: no new fetch, no history write. Two mismatches in a row with no dropped retry
+between them still fall back to an MPA navigation, as upstream. tests/next-patch.test.ts pins
+all of it.
 
 REMOVE IT when upstream fixes the issue below. On every Next upgrade: pnpm refuses to install while
 this names a version that is not installed, so drop the entry in pnpm-workspace.yaml, upgrade,
@@ -61,32 +71,33 @@ READY-TO-FILE UPSTREAM ISSUE (github.com/vercel/next.js/issues/new, "Bug report"
     spawnDynamicRequests/finishNavigationTask onto the retry action and use it in
     serverPatchReducer (NoScroll stays NoScroll, Default stays Default).
   Second issue to file (option A above): "a seeded retry dropped by a history restore counts as
-    a second mismatch": in that state, refresh, then history.back() before it answers: the
-    serverPatchReducer drops the retry for refreshReducer, which mismatches again, and
-    `previousNavigationDidMismatch` turns it into an MPA navigation (a full page load).
+    a second mismatch": in that state, refresh, then history.back() (or a second refresh) before
+    it answers: the serverPatchReducer drops the retry for refreshReducer, which mismatches
+    again, and `previousNavigationDidMismatch` turns it into an MPA navigation (a full load).
     Check on every upgrade with the same spec file (it has the case).
 
 diff --git a/dist/client/components/router-reducer/ppr-navigations.js b/dist/client/components/router-reducer/ppr-navigations.js
-index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b3e8ed405 100644
+index 4d7571b5e7ee3e644659ec919652314f710554c1..98295780cc48fe3954561f7085e08c52d742d945 100644
 --- a/dist/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/client/components/router-reducer/ppr-navigations.js
-@@ -5,8 +5,10 @@ Object.defineProperty(exports, "__esModule", {
+@@ -5,8 +5,11 @@ Object.defineProperty(exports, "__esModule", {
  0 && (module.exports = {
      FreshnessPolicy: null,
      beginLockedNavigation: null,
-+    forgetMismatchOfRetryDroppedByRestore: null,
++    droppedRetryOutcome: null,
      createInitialCacheNodeForHydration: null,
      getCurrentNavigationLock: null,
++    noteRefreshedTree: null,
 +    noteRestoredTree: null,
      isDeferredRsc: null,
      resetNavigationLockToPending: null,
      spawnDynamicRequests: null,
-@@ -25,12 +27,18 @@ _export(exports, {
+@@ -25,12 +28,21 @@ _export(exports, {
      beginLockedNavigation: function() {
          return beginLockedNavigation;
      },
-+    forgetMismatchOfRetryDroppedByRestore: function() {
-+        return forgetMismatchOfRetryDroppedByRestore;
++    droppedRetryOutcome: function() {
++        return droppedRetryOutcome;
 +    },
      createInitialCacheNodeForHydration: function() {
          return createInitialCacheNodeForHydration;
@@ -94,33 +105,56 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
      getCurrentNavigationLock: function() {
          return getCurrentNavigationLock;
      },
++    noteRefreshedTree: function() {
++        return noteRefreshedTree;
++    },
 +    noteRestoredTree: function() {
 +        return noteRestoredTree;
 +    },
      isDeferredRsc: function() {
          return isDeferredRsc;
      },
-@@ -862,6 +870,19 @@ function compareSegments(newSegment, oldSegment) {
+@@ -862,6 +874,39 @@ function compareSegments(newSegment, oldSegment) {
  // A mismatch results in a refresh of the page. If there are two successive
  // mismatches, we will fall back to an MPA navigation, to prevent a retry loop.
  let previousNavigationDidMismatch = false;
-+// MaxOff patch (see patches/next@16.3.5.patch's header), option A of 1 Dec 2026: a seeded retry
-+// dropped because a history restore changed the tree is not a mismatch "in a row". The restore
-+// replaced the tree the retry was for, so the plain refresh that replaces the retry is the
-+// first try on that tree, not a second one: it may mismatch once and retry, as any navigation.
++// MaxOff patch (see patches/next@16.3.5.patch's header), options A and A2 of 1 Dec 2026: what to
++// do when a seeded retry is dropped because a newer navigation changed the tree
++// (serverPatchReducer's `previousTree !== state.tree`):
++//   A:  the newer tree is the one a history restore committed (a layer closing). The restore
++//       replaced the tree the retry was for, so the refresh that replaces the retry is the first
++//       try on that tree, not a mismatch "in a row". Only a person going back makes a restore.
++//   A2: the newer tree is the one a refresh committed (an overlapping live refresh). That
++//       refresh re-fetches everything and seeds its own retry if it mismatches, so the dropped
++//       retry is simply let go: no replacement refresh, and its mismatch does not count against
++//       the newer refresh. Nothing new is fetched, so this cannot loop.
++// Anything else (a navigation elsewhere) is upstream's: refresh, and two mismatches in a row
++// fall back to a hard navigation.
 +let lastRestoredTree = null;
++let lastRefreshedTree = null;
 +function noteRestoredTree(tree) {
 +    lastRestoredTree = tree;
 +}
-+function forgetMismatchOfRetryDroppedByRestore(currentTree) {
++function noteRefreshedTree(tree) {
++    lastRefreshedTree = tree;
++}
++/** "refresh" (A: forget the mismatch, then refresh), "skip" (A2: forget it, no refresh) or
++ * "upstream" (refresh; the mismatch counts). */
++function droppedRetryOutcome(currentTree) {
 +    if (currentTree !== null && currentTree === lastRestoredTree) {
 +        previousNavigationDidMismatch = false;
++        return 'refresh';
 +    }
++    if (currentTree !== null && currentTree === lastRefreshedTree) {
++        previousNavigationDidMismatch = false;
++        return 'skip';
++    }
++    return 'upstream';
 +}
  function spawnDynamicRequests(task, primaryUrl, nextUrl, freshnessPolicy, accumulation, // The route cache entry used for this navigation, if it came from route
  // prediction. Passed through so it can be marked as having a dynamic rewrite
  // if the server returns a different pathname than expected (indicating
-@@ -928,12 +949,12 @@ map, signal) {
+@@ -928,12 +973,12 @@ map, signal) {
      }
      // Further async operations are moved into this separate function to
      // discourage sequential network requests.
@@ -135,7 +169,16 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
      // Wait for all the requests to finish, or for the first one to fail.
      let exitStatus = await waitForRequestsToFinish(primaryRequestPromise, refreshRequestPromises);
      // Once the all the requests have finished, check the tree for any remaining
-@@ -970,7 +991,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -959,7 +1004,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+             {
+                 // The task has completely finished. There's no missing data. Exit.
+                 previousNavigationDidMismatch = false;
+-                return;
++                        return;
+             }
+         case 1:
+             {
+@@ -970,7 +1015,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -144,7 +187,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
                  return;
              }
          case 3:
-@@ -981,7 +1002,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -981,7 +1026,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -153,7 +196,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
                  return;
              }
          case 2:
-@@ -1053,7 +1074,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1053,7 +1098,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -163,7 +206,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1102,7 +1124,8 @@ retryFreshnessPolicy) {
+@@ -1102,7 +1148,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
@@ -173,6 +216,22 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..5cbc5e8e3f26e76604becb85c1c5137b
      };
      (0, _useactionqueue.dispatchAppRouterAction)(retryAction);
  }
+diff --git a/dist/client/components/router-reducer/reducers/refresh-reducer.js b/dist/client/components/router-reducer/reducers/refresh-reducer.js
+index 2205117619ccc7842cb6cfddb1796328b33fc0ac..1965f6db7d28a62f67fc743214424e4b04a50890 100644
+--- a/dist/client/components/router-reducer/reducers/refresh-reducer.js
++++ b/dist/client/components/router-reducer/reducers/refresh-reducer.js
+@@ -42,7 +42,10 @@ function refreshReducer(state, action) {
+         (0, _cache.invalidateSegmentCacheEntries)(currentNextUrl, currentRouterState);
+     }
+     // A full refresh has no HMR generation to cancel.
+-    return refreshDynamicData(state, _pprnavigations.FreshnessPolicy.RefreshAll, undefined);
++    // MaxOff patch (see patches/next@16.3.5.patch's header): remember the tree this refresh commits.
++    const refreshed = refreshDynamicData(state, _pprnavigations.FreshnessPolicy.RefreshAll, undefined);
++    (0, _pprnavigations.noteRefreshedTree)(refreshed.tree);
++    return refreshed;
+ }
+ function refreshDynamicData(state, freshnessPolicy, signal) {
+     // During a refresh, invalidate the BFCache, which may contain dynamic data.
 diff --git a/dist/client/components/router-reducer/reducers/restore-reducer.js b/dist/client/components/router-reducer/reducers/restore-reducer.js
 index fef284b4a0fdf045a9e84518fe5b4034e4dd8477..6457539542e315360af9c3fe4c4ec3cefb1da078 100644
 --- a/dist/client/components/router-reducer/reducers/restore-reducer.js
@@ -187,20 +246,22 @@ index fef284b4a0fdf045a9e84518fe5b4034e4dd8477..6457539542e315360af9c3fe4c4ec3ce
  }
  
 diff --git a/dist/client/components/router-reducer/reducers/server-patch-reducer.js b/dist/client/components/router-reducer/reducers/server-patch-reducer.js
-index 0da35753dba6c74795f19210b82d7a08d876cc72..42e1553c5cf47462e64a787055fa7b83b0152009 100644
+index 0da35753dba6c74795f19210b82d7a08d876cc72..b47d6122e52169a2e9746ca99356b811b2f22dae 100644
 --- a/dist/client/components/router-reducer/reducers/server-patch-reducer.js
 +++ b/dist/client/components/router-reducer/reducers/server-patch-reducer.js
-@@ -34,6 +34,9 @@ function serverPatchReducer(state, action) {
+@@ -34,6 +34,11 @@ function serverPatchReducer(state, action) {
          // There was another, more recent navigation since the once that
          // mismatched. We can abort the retry, but we still need to refresh the
          // page to evict any stale dynamic data.
-+        // MaxOff patch (see patches/next@16.3.5.patch's header): if that newer navigation was a history
-+        // restore, the refresh below is the first try on the restored tree, not a second mismatch.
-+        (0, _pprnavigations.forgetMismatchOfRetryDroppedByRestore)(state.tree);
++        // MaxOff patch (see patches/next@16.3.5.patch's header): after a restore the refresh below is not a
++        // second mismatch (A); after a newer refresh, that refresh stands in for this one (A2).
++        if ((0, _pprnavigations.droppedRetryOutcome)(state.tree) === 'skip') {
++            return state;
++        }
          return (0, _refreshreducer.refreshReducer)(state, {
              type: _routerreducertypes.ACTION_REFRESH
          });
-@@ -47,7 +50,9 @@ function serverPatchReducer(state, action) {
+@@ -47,7 +52,9 @@ function serverPatchReducer(state, action) {
      // (`HistoryTraversal`), since the data we received is correct.
      const retryCanonicalUrl = (0, _createhreffromurl.createHrefFromUrl)(retryUrl);
      const retryNextUrl = action.nextUrl;
@@ -228,30 +289,50 @@ index c10676759cfdfaeb8987d7d9c9da9d24bae04439..b6a9f8c35e8b6d3dfbe8c8a36998ae03
      // We special case navigations to the exact same URL as the current location.
      // It's a common UI pattern for apps to refresh when you click a link to the
 diff --git a/dist/esm/client/components/router-reducer/ppr-navigations.js b/dist/esm/client/components/router-reducer/ppr-navigations.js
-index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b2789277d60 100644
+index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..5ac6483bdd8fbf77aa27a371d9098bc027233c1f 100644
 --- a/dist/esm/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/esm/client/components/router-reducer/ppr-navigations.js
-@@ -845,6 +845,19 @@ function compareSegments(newSegment, oldSegment) {
+@@ -845,6 +845,39 @@ function compareSegments(newSegment, oldSegment) {
  // A mismatch results in a refresh of the page. If there are two successive
  // mismatches, we will fall back to an MPA navigation, to prevent a retry loop.
  let previousNavigationDidMismatch = false;
-+// MaxOff patch (see patches/next@16.3.5.patch's header), option A of 1 Dec 2026: a seeded retry
-+// dropped because a history restore changed the tree is not a mismatch "in a row". The restore
-+// replaced the tree the retry was for, so the plain refresh that replaces the retry is the
-+// first try on that tree, not a second one: it may mismatch once and retry, as any navigation.
++// MaxOff patch (see patches/next@16.3.5.patch's header), options A and A2 of 1 Dec 2026: what to
++// do when a seeded retry is dropped because a newer navigation changed the tree
++// (serverPatchReducer's `previousTree !== state.tree`):
++//   A:  the newer tree is the one a history restore committed (a layer closing). The restore
++//       replaced the tree the retry was for, so the refresh that replaces the retry is the first
++//       try on that tree, not a mismatch "in a row". Only a person going back makes a restore.
++//   A2: the newer tree is the one a refresh committed (an overlapping live refresh). That
++//       refresh re-fetches everything and seeds its own retry if it mismatches, so the dropped
++//       retry is simply let go: no replacement refresh, and its mismatch does not count against
++//       the newer refresh. Nothing new is fetched, so this cannot loop.
++// Anything else (a navigation elsewhere) is upstream's: refresh, and two mismatches in a row
++// fall back to a hard navigation.
 +let lastRestoredTree = null;
++let lastRefreshedTree = null;
 +export function noteRestoredTree(tree) {
 +    lastRestoredTree = tree;
 +}
-+export function forgetMismatchOfRetryDroppedByRestore(currentTree) {
++export function noteRefreshedTree(tree) {
++    lastRefreshedTree = tree;
++}
++/** "refresh" (A: forget the mismatch, then refresh), "skip" (A2: forget it, no refresh) or
++ * "upstream" (refresh; the mismatch counts). */
++export function droppedRetryOutcome(currentTree) {
 +    if (currentTree !== null && currentTree === lastRestoredTree) {
 +        previousNavigationDidMismatch = false;
++        return 'refresh';
 +    }
++    if (currentTree !== null && currentTree === lastRefreshedTree) {
++        previousNavigationDidMismatch = false;
++        return 'skip';
++    }
++    return 'upstream';
 +}
  // Writes a dynamic server response into the tree created by
  // updateCacheNodeOnNavigation. All pending promises that were spawned by the
  // navigation will be resolved, either with dynamic data from the server, or
-@@ -926,12 +939,12 @@ map, signal) {
+@@ -926,12 +959,12 @@ map, signal) {
      }
      // Further async operations are moved into this separate function to
      // discourage sequential network requests.
@@ -266,7 +347,16 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b27
      // Wait for all the requests to finish, or for the first one to fail.
      let exitStatus = await waitForRequestsToFinish(primaryRequestPromise, refreshRequestPromises);
      // Once the all the requests have finished, check the tree for any remaining
-@@ -968,7 +981,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -957,7 +990,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+             {
+                 // The task has completely finished. There's no missing data. Exit.
+                 previousNavigationDidMismatch = false;
+-                return;
++                        return;
+             }
+         case 1:
+             {
+@@ -968,7 +1001,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -275,7 +365,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b27
                  return;
              }
          case 3:
-@@ -979,7 +992,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -979,7 +1012,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -284,7 +374,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b27
                  return;
              }
          case 2:
-@@ -1051,7 +1064,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1051,7 +1084,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -294,7 +384,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b27
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1100,7 +1114,8 @@ retryFreshnessPolicy) {
+@@ -1100,7 +1134,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
@@ -304,6 +394,31 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ed16e1518308c60e29d7229317a67b27
      };
      dispatchAppRouterAction(retryAction);
  }
+diff --git a/dist/esm/client/components/router-reducer/reducers/refresh-reducer.js b/dist/esm/client/components/router-reducer/reducers/refresh-reducer.js
+index 13172b6be5a91646fb31c790970a9d660d5ce1c3..d22837876325351e33df68f7a7db303e3277a086 100644
+--- a/dist/esm/client/components/router-reducer/reducers/refresh-reducer.js
++++ b/dist/esm/client/components/router-reducer/reducers/refresh-reducer.js
+@@ -2,7 +2,7 @@ import { ScrollBehavior } from '../router-reducer-types';
+ import { convertServerPatchToFullTree, navigateToKnownRoute } from '../../segment-cache/navigation';
+ import { invalidateSegmentCacheEntries, segmentCacheMap } from '../../segment-cache/cache';
+ import { hasInterceptionRouteInCurrentTree } from './has-interception-route-in-current-tree';
+-import { FreshnessPolicy, getCurrentNavigationLock } from '../ppr-navigations';
++import { FreshnessPolicy, getCurrentNavigationLock, noteRefreshedTree } from '../ppr-navigations';
+ import { invalidateBfCache, UnknownDynamicStaleTime } from '../../segment-cache/bfcache';
+ export function refreshReducer(state, action) {
+     // During a refresh, we invalidate the segment cache but not the route cache.
+@@ -20,7 +20,10 @@ export function refreshReducer(state, action) {
+         invalidateSegmentCacheEntries(currentNextUrl, currentRouterState);
+     }
+     // A full refresh has no HMR generation to cancel.
+-    return refreshDynamicData(state, FreshnessPolicy.RefreshAll, undefined);
++    // MaxOff patch (see patches/next@16.3.5.patch's header): remember the tree this refresh commits.
++    const refreshed = refreshDynamicData(state, FreshnessPolicy.RefreshAll, undefined);
++    noteRefreshedTree(refreshed.tree);
++    return refreshed;
+ }
+ export function refreshDynamicData(state, freshnessPolicy, signal) {
+     // During a refresh, invalidate the BFCache, which may contain dynamic data.
 diff --git a/dist/esm/client/components/router-reducer/reducers/restore-reducer.js b/dist/esm/client/components/router-reducer/reducers/restore-reducer.js
 index 8fec4cf2ccfedd78c97965464854ae9d57440216..f1fb221e933dbe1a8b211760d29d3373f0e6b8c2 100644
 --- a/dist/esm/client/components/router-reducer/reducers/restore-reducer.js
@@ -325,7 +440,7 @@ index 8fec4cf2ccfedd78c97965464854ae9d57440216..f1fb221e933dbe1a8b211760d29d3373
  }
  
 diff --git a/dist/esm/client/components/router-reducer/reducers/server-patch-reducer.js b/dist/esm/client/components/router-reducer/reducers/server-patch-reducer.js
-index 3f84aefbe7d97362de1001e9c091422b9103a787..de469b8f7303ec68b21dc5e3081c21a666f110d9 100644
+index 3f84aefbe7d97362de1001e9c091422b9103a787..d10967c640b9edb6f05ce63c06e99977936fcd2e 100644
 --- a/dist/esm/client/components/router-reducer/reducers/server-patch-reducer.js
 +++ b/dist/esm/client/components/router-reducer/reducers/server-patch-reducer.js
 @@ -3,7 +3,7 @@ import { ACTION_REFRESH, ScrollBehavior } from '../router-reducer-types';
@@ -333,21 +448,23 @@ index 3f84aefbe7d97362de1001e9c091422b9103a787..de469b8f7303ec68b21dc5e3081c21a6
  import { segmentCacheMap } from '../../segment-cache/cache';
  import { refreshReducer } from './refresh-reducer';
 -import { getCurrentNavigationLock } from '../ppr-navigations';
-+import { forgetMismatchOfRetryDroppedByRestore, getCurrentNavigationLock } from '../ppr-navigations';
++import { droppedRetryOutcome, getCurrentNavigationLock } from '../ppr-navigations';
  export function serverPatchReducer(state, action) {
      // A "retry" is a navigation that happens due to a route mismatch. It's
      // similar to a refresh, because we will omit any existing dynamic data on
-@@ -24,6 +24,9 @@ export function serverPatchReducer(state, action) {
+@@ -24,6 +24,11 @@ export function serverPatchReducer(state, action) {
          // There was another, more recent navigation since the once that
          // mismatched. We can abort the retry, but we still need to refresh the
          // page to evict any stale dynamic data.
-+        // MaxOff patch (see patches/next@16.3.5.patch's header): if that newer navigation was a history
-+        // restore, the refresh below is the first try on the restored tree, not a second mismatch.
-+        forgetMismatchOfRetryDroppedByRestore(state.tree);
++        // MaxOff patch (see patches/next@16.3.5.patch's header): after a restore the refresh below is not a
++        // second mismatch (A); after a newer refresh, that refresh stands in for this one (A2).
++        if (droppedRetryOutcome(state.tree) === 'skip') {
++            return state;
++        }
          return refreshReducer(state, {
              type: ACTION_REFRESH
          });
-@@ -37,7 +40,9 @@ export function serverPatchReducer(state, action) {
+@@ -37,7 +42,9 @@ export function serverPatchReducer(state, action) {
      // (`HistoryTraversal`), since the data we received is correct.
      const retryCanonicalUrl = createHrefFromUrl(retryUrl);
      const retryNextUrl = action.nextUrl;

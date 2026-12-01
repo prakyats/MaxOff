@@ -1,4 +1,4 @@
-import { type Page, type Request, type TestInfo } from "@playwright/test";
+import { type Page, type Request, type Route, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -272,6 +272,103 @@ test("a view switch, then a live refresh while a layer closes: the page stays, o
     await serviceDelete(`notifications?id=eq.${id}`);
   }
 });
+
+/**
+ * A view switch, then two live refreshes that overlap (two notifications close together; on CI,
+ * another spec's notification for the shared Owner). The first refresh's answer mismatches the
+ * old page key, but the second refresh has changed the router's tree by then, so Next drops the
+ * first one's seeded retry; refreshing again from the stale tree made two mismatches in a row
+ * and a full load. With the patch's option A2 (owner, 1 Dec) the dropped retry is let go: the
+ * second refresh stands in for it and retries from the server's tree itself.
+ */
+test("a view switch, then two live refreshes that overlap: the page stays, on its view", async ({
+  page,
+}, info) => {
+  test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
+  const title = `Two live refreshes ${info.project.name}`;
+  const taskId = await longTask(info, title, 56);
+  await page.goto(`/tasks/${taskId}`);
+  await hydrated(page);
+  await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
+  await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+
+  await tab(page, "details").click();
+  await expect(panel(page, "details")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+
+  const fetches = watchScreenFetches(page);
+  const refreshes = await holdRefreshes(page, `/tasks/${taskId}`);
+  const ids = [await notifyOwner(`${title} first`)];
+  try {
+    // Both live refreshes are out (held at the network); the first answers first, after the
+    // second has changed the router's tree.
+    await refreshes.reached(1);
+    ids.push(await notifyOwner(`${title} second`));
+    await refreshes.reached(2);
+    await refreshes.answer(0);
+    await refreshes.answer(1);
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
+    await refreshSettled(page, fetches, 0);
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+  } finally {
+    refreshes.releaseAll();
+    for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
+  }
+});
+
+/**
+ * Holds every refresh of `path` (an RSC request, not a prefetch) at the network until the test
+ * answers it, in the order the test chooses; a refresh the test lets go of finishes in full
+ * before `answer` returns.
+ */
+async function holdRefreshes(page: Page, path: string) {
+  const releases: (() => void)[] = [];
+  const finished: Promise<void>[] = [];
+  const waiting: { count: number; resolve: () => void }[] = [];
+  let open = true;
+  const handler = async (route: Route) => {
+    const request = route.request();
+    const headers = request.headers();
+    const refresh =
+      headers["rsc"] === "1" &&
+      !headers["next-router-prefetch"] &&
+      new URL(request.url()).pathname === path;
+    if (!refresh || !open) return route.fallback();
+    const released = new Promise<void>((resolve) => releases.push(resolve));
+    finished.push(
+      new Promise<void>((resolve) => {
+        const done = (finishedRequest: Request) => {
+          if (finishedRequest !== request) return;
+          page.off("requestfinished", done);
+          page.off("requestfailed", done);
+          resolve();
+        };
+        page.on("requestfinished", done);
+        page.on("requestfailed", done);
+      }),
+    );
+    for (const wait of waiting) if (releases.length >= wait.count) wait.resolve();
+    await released;
+    await route.continue();
+  };
+  await page.route(`**${path}?*`, handler);
+  await page.route(`**${path}`, handler);
+  return {
+    reached: (count: number) =>
+      releases.length >= count
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => waiting.push({ count, resolve })),
+    answer: async (index: number) => {
+      releases[index]?.();
+      await finished[index];
+    },
+    releaseAll: () => {
+      open = false;
+      for (const release of releases) release();
+    },
+  };
+}
 
 /**
  * The owner's condition on the patch: a view switch is still the page's own state and its

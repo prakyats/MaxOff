@@ -5,6 +5,24 @@
 - **Paused at the advisor's instruction (owner, cost), before any work.** Nothing changed yet: `main` (7b710ac2) not merged in (the merge was started and aborted; only PROGRESS.md conflicted: take main's file and re-apply this branch's one row).
 - **On resume:** merge main → move this note's row into PROGRESS → option A in the patch + header + contract test (overlay-history.test.ts style) → remove the `test.fail` in e2e/view-scroll.spec.ts → run task-page, view-scroll, back-gesture, notifications, dashboards (incl. :261) → ARCHITECTURE §10 + ADR note (dated 1 Dec, option A) → pnpm check → push → one full CI → probe every route for every role, paired against main-preview (no India check unless a read changes) → READY on #89 → PR (ships as v3.1.1).
 
+## Status (1 Dec 2026, evening): options A and A2 built (owner-approved via the advisor)
+- **The patch** (`patches/next@16.3.5.patch`, both builds; the header has the details): when a seeded retry is dropped because the router's tree changed first:
+  - **A**: the newer tree is a restore's (a layer closed). The mismatch is forgotten, then the plain refresh runs.
+  - **A2**: the newer tree is a refresh's (an overlapping live refresh). The mismatch is forgotten and the retry is let go, with no replacement refresh.
+  - Anything else follows upstream. Neither A nor A2 adds a fetch, so neither can loop.
+- **Why A2 has no counter:** the advisor's first A2 shape, "forgive once per mismatch chain, then refresh", failed at `--workers=2`. The trace showed two overlapping refresh chains sharing Next's one flag: each replacement refresh dropped the other chain's retry, and the third mismatch went hard. The advisor was told (1 Dec).
+- **Tests:**
+  - `tests/next-patch.test.ts`: 20/20, both builds. It pins every patched hook and runs the patch's own helpers against the flag: A, A2, "A2 can't loop", the A+A2 trace, and the upstream cases.
+  - `e2e/view-scroll.spec.ts`: "…while a layer closes" (the `test.fail` is gone; 6/6 red before A), and a new "…two live refreshes that overlap" (both refreshes held, the first answered first; 4/4 red without A2, 4/4 green with it). The whole file passes 18/18 at `--workers=2`.
+- **Same-machine A/B against `main` 7b710ac2** (`task-page:1103` + `dashboards:261`, `--repeat-each=4 --workers=2`): the unrequested full load is gone on the branch and seen on `main`. Two failures remain on both, not this bug, both logged in IDEAS "Flaky on main": `task-page:1103`'s 200% layout poll and Send-in-viewport, and `dashboards:261`'s re-read of `/leave` (a plain refresh after the move, an app race).
+- Docs: ARCHITECTURE §14.2 d (the patch bullet) and §10 (a pointer), IDEAS. There is no ADR for the 3 Nov patch; I asked the advisor whether to write ADR-0018 or keep ARCHITECTURE as the record.
+- **Next:** finish the local specs (task-page, back-gesture, notifications, dashboards), run `pnpm check`, push, one full CI, then probes of every route for every role, paired with main-preview (slot order v2.5 → this → v3.2; check that no other perf-probe is running), then READY to the advisor and the PR.
+
+## Status (1 Dec 2026, paused)
+- Owner approved **option A** (1 Dec, via the advisor): extend `patches/next@16.3.5.patch` (main still pins next 16.3.5) so a seeded retry dropped by a router restore is not a second tree mismatch. D, B and C stay rejected.
+- **Paused at the advisor's instruction (owner, cost), before any work.** Nothing changed yet: `main` (7b710ac2) not merged in (the merge was started and aborted; only PROGRESS.md conflicted: take main's file and re-apply this branch's one row).
+- **On resume:** merge main → move this note's row into PROGRESS → option A in the patch + header + contract test (overlay-history.test.ts style) → remove the `test.fail` in e2e/view-scroll.spec.ts → run task-page, view-scroll, back-gesture, notifications, dashboards (incl. :261) → ARCHITECTURE §10 + ADR note (dated 1 Dec, option A) → pnpm check → push → one full CI → probe every route for every role, paired against main-preview (no India check unless a read changes) → READY on #89 → PR (ships as v3.1.1).
+
 ## Status (1 Dec 2026, ~16:55 UTC): option A built; STOPPED for an advisor decision
 - `main` 7b710ac2 is merged in. Option A is in `patches/next@16.3.5.patch` for both builds (header updated). The contract test `tests/next-patch.test.ts` pins both of the patch's halves against installed Next, cjs and esm (10/10). The spec's `test.fail` is removed. Typecheck, lint and format are clean on the changed files. `pnpm check` has not been run yet, and there is no CI or probe.
 - **Option A works for its case.** With one refresh in play (`--workers=1`), `view-scroll.spec.ts:238` passes 8/8 at 375 and 430. Before the patch it failed 6/6. The trace shows the restore noted, the retry dropped, the mismatch forgotten, the refresh mismatching once, and the seeded retry applied, with no document load.

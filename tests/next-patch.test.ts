@@ -27,6 +27,7 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
   const ppr = read(build, "ppr-navigations.js");
   const restore = read(build, "reducers/restore-reducer.js");
   const serverPatch = read(build, "reducers/server-patch-reducer.js");
+  const refresh = read(build, "reducers/refresh-reducer.js");
 
   it("a retry keeps a refresh's NoScroll (3 Nov, option b)", () => {
     expect(ppr).toContain("accumulation.scrollBehavior); // MaxOff patch");
@@ -44,7 +45,15 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     );
   });
 
-  it("a retry dropped by that restore forgets the mismatch, then refreshes (1 Dec, option A)", () => {
+  it("a refresh notes the tree it commits (1 Dec, option A2)", () => {
+    const body = functionSource(refresh, "refreshReducer");
+    expect(body, "refreshReducer moved").toBeDefined();
+    expect(body).toMatch(
+      /const refreshed = refreshDynamicData\(state, (_pprnavigations\.)?FreshnessPolicy\.RefreshAll, undefined\);\s*(\(0, _pprnavigations\.)?noteRefreshedTree\)?\(refreshed\.tree\);\s*return refreshed;/,
+    );
+  });
+
+  it("a dropped retry asks the patch first: let go (A2) or refresh as upstream (A, others)", () => {
     const body = functionSource(serverPatch, "serverPatchReducer");
     expect(body, "serverPatchReducer moved").toBeDefined();
     const dropped = body?.match(
@@ -52,11 +61,11 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     )?.[0];
     expect(dropped, "Next no longer drops a retry when the tree changed").toBeDefined();
     expect(dropped).toMatch(
-      /forgetMismatchOfRetryDroppedByRestore\)?\(state\.tree\);\s*return (\(0, _refreshreducer\.)?refreshReducer\)?\(state,/,
+      /if \((\(0, _pprnavigations\.)?droppedRetryOutcome\)?\(state\.tree\) === 'skip'\) \{\s*return state;\s*\}\s*return (\(0, _refreshreducer\.)?refreshReducer\)?\(state,/,
     );
   });
 
-  it("two mismatches in a row with no restore between them still hard-navigate", () => {
+  it("two mismatches in a row with no dropped retry between them still hard-navigate", () => {
     // The upstream guard against a retry loop stays as it was.
     const retry = functionSource(ppr, "dispatchRetryDueToTreeMismatch");
     expect(retry, "dispatchRetryDueToTreeMismatch moved").toBeDefined();
@@ -64,42 +73,89 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     expect(retry).toContain("previousNavigationDidMismatch = true;");
   });
 
-  it("forgets the mismatch only for the tree the last restore committed", () => {
-    // Run the patch's own two helpers against the flag they guard.
-    const note = functionSource(ppr, "noteRestoredTree");
-    const forget = functionSource(ppr, "forgetMismatchOfRetryDroppedByRestore");
-    expect(note && forget, "the option A helpers are missing").toBeTruthy();
-    const run = new Function(
-      `let previousNavigationDidMismatch = false; let lastRestoredTree = null;
-       ${note}
-       ${forget}
+  /**
+   * The patch's own helpers, run against the flag they guard. `mismatch()` is the two lines of
+   * dispatchRetryDueToTreeMismatch that read and set the flag (pinned above); `dropped(tree)` is
+   * serverPatchReducer's drop branch: the patch's outcome, then, unless it is "skip", a plain
+   * refresh (which commits a tree a later drop can see).
+   */
+  function router() {
+    const helpers = ["noteRestoredTree", "noteRefreshedTree", "droppedRetryOutcome"].map((name) =>
+      functionSource(ppr, name),
+    );
+    expect(helpers.every(Boolean), "the option A / A2 helpers are missing").toBe(true);
+    return new Function(
+      `let previousNavigationDidMismatch = false;
+       let lastRestoredTree = null;
+       let lastRefreshedTree = null;
+       ${helpers.join("\n")}
        return {
-         mismatch() { previousNavigationDidMismatch = true; },
-         flag: () => previousNavigationDidMismatch,
-         noteRestoredTree,
-         forgetMismatchOfRetryDroppedByRestore,
+         mismatch() {
+           const hard = previousNavigationDidMismatch;
+           previousNavigationDidMismatch = true;
+           return hard ? "hard" : "retry";
+         },
+         restore() { const tree = {}; noteRestoredTree(tree); return tree; },
+         refresh() { const tree = {}; noteRefreshedTree(tree); return tree; },
+         navigate() { return {}; },
+         dropped: droppedRetryOutcome,
        };`,
-    ) as () => {
-      mismatch: () => void;
-      flag: () => boolean;
-      noteRestoredTree: (tree: object) => void;
-      forgetMismatchOfRetryDroppedByRestore: (tree: object | null) => void;
+    )() as {
+      mismatch: () => "hard" | "retry";
+      restore: () => object;
+      refresh: () => object;
+      navigate: () => object;
+      dropped: (tree: object | null) => "refresh" | "skip" | "upstream";
     };
-    const restored = {};
-    const navigated = {};
-    const api = run();
+  }
 
-    api.mismatch();
-    api.forgetMismatchOfRetryDroppedByRestore(navigated);
-    expect(api.flag(), "no restore yet: the mismatch counts").toBe(true);
+  it("A: a retry dropped by a restore is forgotten, then refreshed", () => {
+    const r = router();
+    expect(r.mismatch()).toBe("retry");
+    expect(r.dropped(r.restore())).toBe("refresh");
+    expect(r.mismatch(), "the refresh after the restore retries").toBe("retry");
+    expect(r.dropped(r.restore()), "every restore: a person went back").toBe("refresh");
+    expect(r.mismatch()).toBe("retry");
+  });
 
-    api.noteRestoredTree(restored);
-    api.forgetMismatchOfRetryDroppedByRestore(navigated);
-    expect(api.flag(), "a newer tree that is not the restore's: it counts").toBe(true);
-    api.forgetMismatchOfRetryDroppedByRestore(null);
-    expect(api.flag()).toBe(true);
+  it("A2: a retry dropped by a newer refresh is let go; that refresh retries for itself", () => {
+    // Two live refreshes out together: the first mismatches after the second committed.
+    const r = router();
+    const second = r.refresh();
+    expect(r.mismatch(), "the first refresh mismatches").toBe("retry");
+    expect(r.dropped(second), "let go: no replacement refresh").toBe("skip");
+    expect(r.mismatch(), "the second refresh mismatches: a first, not a second").toBe("retry");
+  });
 
-    api.forgetMismatchOfRetryDroppedByRestore(restored);
-    expect(api.flag(), "the restore's tree: the dropped retry is forgotten").toBe(false);
+  it("A2 cannot loop: letting go spawns nothing, so the next mismatch of the same tree is hard", () => {
+    // A tree that keeps mismatching with no newer navigation still ends in a hard navigation.
+    const r = router();
+    const second = r.refresh();
+    r.mismatch();
+    expect(r.dropped(second)).toBe("skip");
+    expect(r.mismatch()).toBe("retry");
+    expect(r.mismatch(), "two in a row with nothing dropped between").toBe("hard");
+  });
+
+  it("A and A2 together (CI's trace): a layer closes, then a second live refresh", () => {
+    const r = router();
+    expect(r.mismatch()).toBe("retry");
+    expect(r.dropped(r.restore())).toBe("refresh");
+    const replacement = r.refresh(); // the refresh A ran
+    const live = r.refresh(); // the overlapping live refresh
+    expect(r.mismatch(), "the replacement mismatches").toBe("retry");
+    expect(r.dropped(live)).toBe("skip");
+    expect(r.mismatch(), "the live refresh retries for itself").toBe("retry");
+    expect(replacement).not.toBe(live);
+  });
+
+  it("anything else is upstream: a navigation elsewhere, or no tree", () => {
+    const r = router();
+    r.restore();
+    r.refresh();
+    expect(r.mismatch()).toBe("retry");
+    expect(r.dropped(r.navigate())).toBe("upstream");
+    expect(r.dropped(null)).toBe("upstream");
+    expect(r.mismatch(), "the mismatch still counts: hard").toBe("hard");
   });
 });
