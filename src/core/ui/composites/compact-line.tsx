@@ -88,7 +88,9 @@ export function CompactLine({
         data-slot={detailError ? "approval-error" : "approval-detail"}
         role={detailError ? "status" : undefined}
         className={cn(
-          "min-w-0 flex-1 truncate text-xs",
+          // One line while it keeps 64 px (a cut-short line stays readable); when the name
+          // leaves less, as at large system text, it wraps under the name (the row's flex-wrap).
+          "min-w-16 flex-1 basis-0 truncate text-xs",
           detailError ? "text-destructive" : "text-muted-foreground",
         )}
       >

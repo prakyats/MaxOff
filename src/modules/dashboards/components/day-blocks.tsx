@@ -268,8 +268,8 @@ const EXCEPTION_CHIP = {
  * One row of a day: an event or a deadline drills into its task; the rest open the calendar
  * (another tab). `chips`: "every-deadline" (a "Due" chip on each deadline, PP-today-4) or, on the
  * Owner's Today since v3.2, "exceptions" (a chip only for overdue, on leave or a holiday; a plain
- * deadline shows its time only). v3.2 fix: the row never wraps, so › stays on the title's line at
- * a laptop's narrow column; the title wraps inside its own space instead.
+ * deadline shows its time only). v3.2 fix: › never wraps onto a line of its own (a laptop's narrow
+ * column); the chip wraps under the title instead when the line is short.
  */
 function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
   const chip =
@@ -288,25 +288,30 @@ function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
       >
         {row.when}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span data-slot="week-row-title" className="font-medium break-words">
-          {row.title}
+      {/* The title and its chip share the flexible part: the chip sits on the title's line while
+          the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
+          never wraps. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
+          <span data-slot="week-row-title" className="font-medium break-words">
+            {row.title}
+          </span>
+          {row.detail ? (
+            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
+              {row.detail}
+            </span>
+          ) : null}
         </span>
-        {row.detail ? (
-          <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-            {row.detail}
+        {chip ? (
+          <span
+            data-slot="week-row-chip"
+            data-exception={row.exception ?? "due"}
+            className="shrink-0"
+          >
+            <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
           </span>
         ) : null}
       </span>
-      {chip ? (
-        <span
-          data-slot="week-row-chip"
-          data-exception={row.exception ?? "due"}
-          className="shrink-0"
-        >
-          <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
-        </span>
-      ) : null}
       <ChevronRightIcon
         data-slot="week-row-chevron"
         className="text-muted-foreground size-4 shrink-0"

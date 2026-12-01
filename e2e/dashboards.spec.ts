@@ -344,7 +344,7 @@ test.describe("the Owner's Today (6.2)", () => {
     });
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: late });
     await moveDue(info, late, istInstant(addISTDays(todayIST(), -1), "18:00"));
-    // A task due today, so "Today's tasks" has something to show (hidden when empty, decision 24).
+    // A task due today: a deadline row in This week.
     const dueToday = await adminCreates(info, {
       title: `${prefix}due today`,
       assignees: [crewId],
@@ -469,8 +469,11 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(due).toHaveCount(1);
       await expect(due.locator('[data-slot="week-row-when"]')).toHaveText("11:00 pm");
       await expect(due.locator('[data-slot="week-row-title"]')).toHaveText(`${prefix}due today`);
-      // v3.2: a plain deadline shows only its time; a chip only for an exception.
-      await expect(due.locator('[data-slot="badge"]')).toHaveCount(0);
+      // v3.2: a plain deadline shows only its time; a chip only for an exception: once 11 pm IST
+      // has passed (a late run), it is overdue and says so.
+      const passed = systemClock().getTime() > Date.parse(istInstant(todayIST(), "23:00"));
+      if (passed) await expect(due.locator('[data-slot="badge"]')).toHaveText("Overdue");
+      else await expect(due.locator('[data-slot="badge"]')).toHaveCount(0);
       await expect(due.getByRole("link")).toHaveAttribute("href", `/tasks/${dueToday}`);
     }
     const rows = week.locator('[data-slot="week-row"]');

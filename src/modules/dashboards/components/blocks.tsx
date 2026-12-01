@@ -184,7 +184,7 @@ export function ApprovalPersonRow({
         )}
       >
         {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
-        <span className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-4">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 py-2 pl-4">
           <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
         </span>
         <span className={cn(buttonVariants({ variant: "secondary" }), "shrink-0")}>{action}</span>

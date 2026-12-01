@@ -301,7 +301,7 @@ function PreviewRow({
       <Link
         href={`/approvals#${group}`}
         data-slot="approval-row-open"
-        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
         <CompactLine

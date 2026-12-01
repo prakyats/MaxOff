@@ -146,7 +146,8 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
             />
           ))}
         </span>
-        <span data-slot="routine-days-label" className="min-w-0 truncate text-sm font-medium">
+        {/* Never cut: at large system text it wraps (the row grows) rather than shrink to a sliver. */}
+        <span data-slot="routine-days-label" className="min-w-0 text-sm font-medium break-words">
           {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
         </span>
         {error ? (
