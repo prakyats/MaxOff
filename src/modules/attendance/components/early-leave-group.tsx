@@ -7,11 +7,8 @@ import { useState } from "react";
 import { cn } from "@/core/lib/utils";
 import { useAction } from "@/core/ui/action/use-action";
 
-import {
-  type ApprovalWaiting,
-  useApprovalGroupsShown,
-  WaitingWords,
-} from "@/core/ui/composites/approval-group";
+import { type ApprovalWaiting, useApprovalGroupsShown } from "@/core/ui/composites/approval-group";
+import { CompactLine } from "@/core/ui/composites/compact-line";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { APPROVAL_ROW_MIN_H, LIST_ROW_MIN_H } from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
@@ -296,7 +293,7 @@ function PreviewRow({
       data-group={group}
       data-state={done ? "decided" : "waiting"}
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
         done && "opacity-50",
       )}
@@ -304,38 +301,21 @@ function PreviewRow({
       <Link
         href={`/approvals#${group}`}
         data-slot="approval-row-open"
-        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-[1_1_10rem] flex-col justify-center gap-0.5 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
-        <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2">
-          <span data-slot="approval-kind" className="text-muted-foreground shrink-0 text-xs">
-            {waitingState ? "Leaving early" : "Left early"}
-          </span>
-          <span className="flex min-w-0 flex-[1_1_6rem] items-center gap-1.5">
-            <PersonAvatar
-              person={{
-                id: request.memberId,
-                name: request.memberName,
-                avatarFileId: request.memberAvatarFileId,
-              }}
-              size={20}
-            />
-            <span data-slot="approval-title" className="min-w-0 truncate text-sm font-medium">
-              {request.memberName}
-            </span>
-          </span>
-        </span>
-        <span
-          data-slot="approval-detail"
-          className="text-muted-foreground min-h-4 text-xs break-words"
-        >
-          {earlyLeavePreviewDetail(request, historyDate)}
-        </span>
-        {waiting ? <WaitingWords waiting={waiting} className="min-h-4" /> : null}
-        {error ? (
-          <span data-slot="approval-error" role="status" className="text-destructive text-xs">
-            {error}
-          </span>
-        ) : null}
+        {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
+        <CompactLine
+          kind={waitingState ? "Leaving early" : "Left early"}
+          avatar={{
+            id: request.memberId,
+            name: request.memberName,
+            avatarFileId: request.memberAvatarFileId,
+          }}
+          title={request.memberName}
+          detail={error ?? earlyLeavePreviewDetail(request, historyDate)}
+          detailError={Boolean(error)}
+          waiting={waiting}
+        />
       </Link>
       <Button
         variant="secondary"
@@ -343,7 +323,7 @@ function PreviewRow({
         disabled={busy}
         onClick={() => approve.run()}
         data-slot="early-leave-approve"
-        className="my-1 ml-auto"
+        className="shrink-0"
       >
         Approve
       </Button>

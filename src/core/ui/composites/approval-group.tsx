@@ -15,7 +15,8 @@ import { describeError } from "@/core/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
 import { APPROVAL_ROW_MIN_H, CARD_ROW_TRAILING, LIST_ROW_MIN_H } from "./row-metrics";
-import { StatusBadge, TONE_DOT_CLASSES } from "./status-badge";
+import { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
+import { StatusBadge } from "./status-badge";
 
 /**
  * How many groups on the screen have something waiting (Approvals sets it; no provider is one).
@@ -66,40 +67,7 @@ export type ApprovalRow = {
   waiting?: ApprovalWaiting | undefined;
 };
 
-/** "Waiting 4 days" and its colour (the dashboards' `waitingFor`, structurally). */
-export type ApprovalWaiting = { label: string; tone: "muted" | "attention" | "danger" };
-
-/**
- * How long a row has waited (B4): muted words under a day; from a day **a dot plus the word**,
- * amber, and red from three (FINAL 4: text colour alone never carries a state).
- */
-export function WaitingWords({
-  waiting,
-  className,
-}: {
-  waiting: ApprovalWaiting;
-  className?: string;
-}) {
-  return (
-    <span
-      data-slot="approval-waiting"
-      data-tone={waiting.tone}
-      className={cn(
-        "inline-flex items-center gap-1.5 text-xs break-words",
-        waiting.tone === "muted" ? "text-muted-foreground" : "text-foreground",
-        className,
-      )}
-    >
-      {waiting.tone === "muted" ? null : (
-        <span
-          aria-hidden
-          className={cn("size-2 shrink-0 rounded-full", TONE_DOT_CLASSES[waiting.tone])}
-        />
-      )}
-      {waiting.label}
-    </span>
-  );
-}
+export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
 
 /**
  * One group of the Approvals screen (PRODUCT "Approvals", WORKFLOWS §1 "Settled in 2.4"). Two
@@ -456,11 +424,10 @@ function CompactRow({
       data-group={group}
       data-state={held ? "approved" : "waiting"}
       {...intentHandlers(onIntent)}
-      // Large system text (§14.2 i): the title keeps 6rem and drops under the kind label, the
-      // meta lines wrap, and the button drops under the text. At the default size the three lines
-      // sit beside the button.
+      // v3.2 (one truth spec §A): one line, the outlined button at the row's end. The kind label
+      // shows from `sm`; the name keeps its width and the detail is cut short first.
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
         held && "opacity-50",
       )}
@@ -470,48 +437,32 @@ function CompactRow({
         onClick={onReview}
         disabled={held}
         data-slot="approval-row-open"
-        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-[1_1_10rem] flex-col justify-center gap-0.5 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
-        <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2">
-          <span data-slot="approval-kind" className="text-muted-foreground shrink-0 text-xs">
-            {kind}
-          </span>
-          {/* The photo stays with the name when the name drops under the kind (§14.2 i; #89). */}
-          <span className="flex min-w-0 flex-[1_1_6rem] items-center gap-1.5">
-            {row.avatar ? <PersonAvatar person={row.avatar} size={20} /> : null}
-            <span data-slot="approval-title" className="min-w-0 truncate text-sm font-medium">
-              {row.title}
-            </span>
-          </span>
-          {row.marker}
-        </span>
-        <span
-          data-slot="approval-detail"
-          className="text-muted-foreground min-h-4 text-xs break-words"
-        >
-          {row.subtitle}
-        </span>
-        {waiting ? <WaitingWords waiting={waiting} className="min-h-4" /> : null}
-        {error ? (
-          <span data-slot="approval-error" role="status" className="text-destructive text-xs">
-            {error}
-          </span>
-        ) : null}
+        <CompactLine
+          kind={kind}
+          avatar={row.avatar}
+          title={row.title}
+          marker={row.marker}
+          detail={error ?? row.subtitle}
+          detailError={Boolean(error)}
+          waiting={waiting}
+        />
       </button>
-      {/* `my-1`: room around it once it drops under. Approve keeps `commits` (it waits for a
-          connection) but looks like Review: one outlined neutral button per row. */}
+      {/* Approve keeps `commits` (it waits for a connection) but looks like Review: one outlined
+          neutral button per row. */}
       {onApprove ? (
         <Button
           variant="secondary"
           commits
           onClick={onApprove}
           disabled={held}
-          className="my-1 ml-auto"
+          className="shrink-0"
         >
           Approve
         </Button>
       ) : (
-        <Button variant="secondary" onClick={onReview} disabled={held} className="my-1 ml-auto">
+        <Button variant="secondary" onClick={onReview} disabled={held} className="shrink-0">
           Review
         </Button>
       )}

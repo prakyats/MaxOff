@@ -27,7 +27,7 @@ export const LIST_ROW_MIN_H = "min-h-11";
 
 /**
  * Height of one compact approval row (`ApprovalGroup` with `layout="rows"`, the Owner's Today):
- * three lines of text (the 20px kind-and-title line, then two 16px meta lines, 2px apart, 8px
- * above and below: 72px) beside a 44px button (owner 2026-10-09).
+ * v3.2 (one truth spec §A): one line of text beside a 44px button, 6px above and below it: 56px
+ * (the 44px tap target with room, spec rule 6).
  */
-export const APPROVAL_ROW_MIN_H = "min-h-18";
+export const APPROVAL_ROW_MIN_H = "min-h-14";

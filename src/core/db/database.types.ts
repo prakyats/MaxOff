@@ -5463,6 +5463,15 @@ export type Database = {
           state: string;
         }[];
       };
+      deliverables_behind: {
+        Args: never;
+        Returns: {
+          admin_id: string;
+          name: string;
+          overdue: number;
+          status: string;
+        }[];
+      };
       digest_daily: { Args: { p_now?: string }; Returns: number };
       digest_weekly: { Args: { p_now?: string }; Returns: number };
       early_leave_decide: {

@@ -6,7 +6,13 @@
  * migration `dashboards_today`) and their blocks, all server components (the first-load budget,
  * 6.0): nothing here hydrates, so the barrel exports no client component.
  */
-export { countHeldEmails, listLeaveDays, listNotNoted, listUnreachable } from "./data/signals";
+export {
+  countHeldEmails,
+  listDeliverablesBehind,
+  listLeaveDays,
+  listNotNoted,
+  listUnreachable,
+} from "./data/signals";
 export { clockWord, dateLine, dayContext, dayWord, inlineDay, nextDays } from "./domain/days";
 export {
   byStart,
