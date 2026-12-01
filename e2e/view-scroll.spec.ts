@@ -275,56 +275,65 @@ test("a view switch, then a live refresh while a layer closes: the page stays, o
 
 /**
  * A view switch, then two live refreshes that overlap (two notifications close together; on CI,
- * another spec's notification for the shared Owner). The first refresh's answer mismatches the
- * old page key, but the second refresh has changed the router's tree by then, so Next drops the
- * first one's seeded retry; refreshing again from the stale tree made two mismatches in a row
- * and a full load. With the patch's option A2 (owner, 1 Dec) the dropped retry is let go: the
- * second refresh stands in for it and retries from the server's tree itself.
+ * another spec's notification for the shared Owner). Whichever answers first, the other's tree
+ * has changed the router's by then, so Next drops a seeded retry; refreshing again from the stale
+ * tree made two mismatches in a row and a full load. With the patch's option A2 (owner, 1 Dec)
+ * the dropped retry is let go: the newer refresh stands in for it. Each refresh is read by the
+ * server when it goes out and handed back when the test says, the first before the Crew member
+ * notes the task, the second after: in either order the screen ends on the newer data ("All
+ * noted"), never the stale one.
  */
-test("a view switch, then two live refreshes that overlap: the page stays, on its view", async ({
-  page,
-}, info) => {
-  test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
-  const title = `Two live refreshes ${info.project.name}`;
-  const taskId = await longTask(info, title, 56);
-  await page.goto(`/tasks/${taskId}`);
-  await hydrated(page);
-  await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-  await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+for (const order of ["first", "second"] as const) {
+  test(`a view switch, then two live refreshes that overlap (the ${order} answers first): the page stays, on its view, with the newer data`, async ({
+    page,
+  }, info) => {
+    test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
+    const title = `Two live refreshes ${order} ${info.project.name}`;
+    const taskId = await longTask(info, title, 56);
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
 
-  await tab(page, "details").click();
-  await expect(panel(page, "details")).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-
-  const fetches = watchScreenFetches(page);
-  const refreshes = await holdRefreshes(page, `/tasks/${taskId}`);
-  const ids = [await notifyOwner(`${title} first`)];
-  try {
-    // Both live refreshes are out (held at the network); the first answers first, after the
-    // second has changed the router's tree.
-    await refreshes.reached(1);
-    ids.push(await notifyOwner(`${title} second`));
-    await refreshes.reached(2);
-    await refreshes.answer(0);
-    await refreshes.answer(1);
-    await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
-    await refreshSettled(page, fetches, 0);
+    await tab(page, "details").click();
     await expect(panel(page, "details")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-  } finally {
-    refreshes.releaseAll();
-    for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
-  }
-});
+    await expect(panel(page, "details")).toContainText("0 of 1 noted");
+
+    const fetches = watchScreenFetches(page);
+    const refreshes = await holdRefreshes(page, `/tasks/${taskId}`, 2);
+    const ids = [await notifyOwner(`${title} first`)];
+    try {
+      // The first refresh is read before the Crew member notes the task; the second, after.
+      await refreshes.read(1);
+      await rpcAs(staffOf(info), PASSWORD, "task_acknowledge", { task_id: taskId });
+      ids.push(await notifyOwner(`${title} second`));
+      await refreshes.read(2);
+      const [early, late] = order === "first" ? [0, 1] : [1, 0];
+      await refreshes.answer(early);
+      await refreshes.answer(late);
+      await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
+      await refreshSettled(page, fetches, 0);
+      await expect(panel(page, "details")).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+      await expect(panel(page, "details")).toContainText("All noted");
+      await expect(panel(page, "details")).not.toContainText("0 of 1 noted");
+    } finally {
+      refreshes.releaseAll();
+      for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
+    }
+  });
+}
 
 /**
- * Holds every refresh of `path` (an RSC request, not a prefetch) at the network until the test
- * answers it, in the order the test chooses; a refresh the test lets go of finishes in full
- * before `answer` returns.
+ * Holds the next `count` refreshes of `path` (RSC requests, not prefetches): each is sent to the
+ * server at once (so it is read as the data stands then) and its answer handed back to the page
+ * only when the test says, in the order the test chooses. Later refreshes pass straight through.
  */
-async function holdRefreshes(page: Page, path: string) {
+async function holdRefreshes(page: Page, path: string, count: number) {
   const releases: (() => void)[] = [];
   const finished: Promise<void>[] = [];
+  const read: Promise<void>[] = [];
   const waiting: { count: number; resolve: () => void }[] = [];
   let open = true;
   const handler = async (route: Route) => {
@@ -334,7 +343,7 @@ async function holdRefreshes(page: Page, path: string) {
       headers["rsc"] === "1" &&
       !headers["next-router-prefetch"] &&
       new URL(request.url()).pathname === path;
-    if (!refresh || !open) return route.fallback();
+    if (!refresh || !open || releases.length >= count) return route.fallback();
     const released = new Promise<void>((resolve) => releases.push(resolve));
     finished.push(
       new Promise<void>((resolve) => {
@@ -348,17 +357,24 @@ async function holdRefreshes(page: Page, path: string) {
         page.on("requestfailed", done);
       }),
     );
-    for (const wait of waiting) if (releases.length >= wait.count) wait.resolve();
+    let markRead: () => void = () => undefined;
+    read.push(new Promise<void>((resolve) => (markRead = resolve)));
+    const response = await route.fetch();
+    const body = await response.body();
+    markRead();
+    for (const wait of waiting) if (read.length >= wait.count) wait.resolve();
     await released;
-    await route.continue();
+    await route.fulfill({ response, body });
   };
   await page.route(`**${path}?*`, handler);
   await page.route(`**${path}`, handler);
   return {
-    reached: (count: number) =>
-      releases.length >= count
-        ? Promise.resolve()
-        : new Promise<void>((resolve) => waiting.push({ count, resolve })),
+    /** Resolves once the first `n` held refreshes have been read by the server. */
+    read: async (n: number) => {
+      if (read.length < n)
+        await new Promise<void>((resolve) => waiting.push({ count: n, resolve }));
+      await Promise.all(read.slice(0, n));
+    },
     answer: async (index: number) => {
       releases[index]?.();
       await finished[index];

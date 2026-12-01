@@ -149,6 +149,17 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     expect(replacement).not.toBe(live);
   });
 
+  it("the upstream guard: a genuine repeated mismatch with no newer refresh hard-navigates", () => {
+    // Nothing was dropped between the two mismatches: the patch is never asked, upstream rules.
+    const r = router();
+    expect(r.mismatch(), "the first mismatch retries from the server's tree").toBe("retry");
+    expect(r.mismatch(), "the retry mismatches again: a hard navigation").toBe("hard");
+    // And after a restore or a refresh that dropped nothing, the same holds.
+    r.restore();
+    r.refresh();
+    expect(r.mismatch()).toBe("hard");
+  });
+
   it("anything else is upstream: a navigation elsewhere, or no tree", () => {
     const r = router();
     r.restore();

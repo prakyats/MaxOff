@@ -15,7 +15,8 @@
   - `tests/next-patch.test.ts`: 20/20, both builds. It pins every patched hook and runs the patch's own helpers against the flag: A, A2, "A2 can't loop", the A+A2 trace, and the upstream cases.
   - `e2e/view-scroll.spec.ts`: "…while a layer closes" (the `test.fail` is gone; 6/6 red before A), and a new "…two live refreshes that overlap" (both refreshes held, the first answered first; 4/4 red without A2, 4/4 green with it). The whole file passes 18/18 at `--workers=2`.
 - **Same-machine A/B against `main` 7b710ac2** (`task-page:1103` + `dashboards:261`, `--repeat-each=4 --workers=2`): the unrequested full load is gone on the branch and seen on `main`. Two failures remain on both, not this bug, both logged in IDEAS "Flaky on main": `task-page:1103`'s 200% layout poll and Send-in-viewport, and `dashboards:261`'s re-read of `/leave` (a plain refresh after the move, an app race).
-- Docs: ARCHITECTURE §14.2 d (the patch bullet) and §10 (a pointer), IDEAS. There is no ADR for the 3 Nov patch; I asked the advisor whether to write ADR-0018 or keep ARCHITECTURE as the record.
+- Docs: **ADR-0018 "Patching Next's router"** (advisor: (b), it records the 3 Nov, A and A2 decisions); ARCHITECTURE §14.2 d and §10 are short pointers to it; IDEAS.
+- Advisor's extra assertions (1 Dec): the overlap spec runs in both answer orders and checks the screen ends on the newer refresh's data (the brief changed between the two reads); the contract test has "a genuine repeated mismatch with no newer refresh hard-navigates" (22/22).
 - **Next:** finish the local specs (task-page, back-gesture, notifications, dashboards), run `pnpm check`, push, one full CI, then probes of every route for every role, paired with main-preview (slot order v2.5 → this → v3.2; check that no other perf-probe is running), then READY to the advisor and the PR.
 
 ## Status (1 Dec 2026, paused)
