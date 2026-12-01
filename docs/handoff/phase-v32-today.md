@@ -16,8 +16,14 @@ Spec: `docs/handoff/one-truth-spec.md` §A (owner-approved 30 Nov; it wins over 
 - Attention also holds leave clashes (`leaveRisks`, today and tomorrow), who can't be reached (`readUnreachable`), emails held back (`heldEmailsLine`), only when present.
 - Today's tasks and Client work lines stay removed. Task rows in Needs you show who handed in and when ("Admin approved · …" after an Admin's check), never "Needs you".
 
+- Not started stays amber above zero (kickoff 6 decision 24; advisor confirmed (a), 1 Dec).
+- Task rows in Needs you: no meta under a day (only "Admin approved" / "late"); the row opens the review.
+- Large text: `CompactLine` is one line from an 11 rem line (container query `@container/line`), else what-and-when wraps (keeps 64 px); the routine label wraps; This week's chip wraps under the title, never the ›.
+
+## Status
+- Old-Today specs moved to v3.2 (order, three counts, one count = badge, one-line rows, exception chips, own tasks, leave clash, loading trace with the new row kinds).
+- Guide pictures retaken (owner/today, owner/attendance-board, owner/today-late-line), 10fe589c.
+- Full CI green: 46741734821 on 78ec638f. Watch: instant-skeleton owner installed ("skeleton never in the page") was red in 4 of 6 earlier runs (main 1/1 green; not reproducible locally in shard order, 1 CPU or with CI-like data); complete-prompt:133 red 2 of 4. Diagnostic branch `diag-v32-skeleton` (throwaway, never merged) records the /tasks prefetch around the tap.
+
 ## Open
-- Not started colour: decision 24 keeps amber above zero; asked the advisor whether to take a new "neutral before the start time" rule (kept (a) until answered).
-- Existing e2e that read the old Today (dashboards.spec, owner-review.spec counts, loading-screens Today trace, guide-shots `owner/attendance-board` / `owner/today`): update from the full CI run.
-- Guide pictures (owner/today, owner/attendance-board) once, before READY.
 - Probes: Today for every role, paired vs main-preview, samples 10 (Admin 5 if it hits the 20-min limit), two-run rule; slot after v2.5 and live-refresh. India check: the owner's (command in READY).
