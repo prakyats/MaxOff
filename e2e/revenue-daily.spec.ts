@@ -629,9 +629,10 @@ test.describe("the Owner's Today line", () => {
       await expect(toggle).toHaveText(`${month} · ₹ ••• achieved of ₹ ••• · Show`);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("main")).not.toContainText(AMOUNT);
-      expect(watch.server(), "Today's render reads no money").not.toContain(
-        "/rest/v1/rpc/revenue_month_totals",
-      );
+      // The tap reads the Revenue page's own month (one truth); neither read goes out with Today.
+      for (const read of ["/rest/v1/rpc/revenue_month_read", "/rest/v1/rpc/revenue_month_totals"]) {
+        expect(watch.server(), `Today's render reads no money (${read})`).not.toContain(read);
+      }
       expect(asked, "and the page asks for none").toEqual([]);
 
       // The main column's last line (Q12(a)); on a phone This week follows the main column.
@@ -664,7 +665,7 @@ test.describe("the Owner's Today line", () => {
       expect(await page.evaluate(() => history.length)).toBe(entries);
       expect(asked, "one request on the tap").toHaveLength(1);
       expect(
-        watch.server().filter((path) => path === "/rest/v1/rpc/revenue_month_totals"),
+        watch.server().filter((path) => path === "/rest/v1/rpc/revenue_month_read"),
       ).toHaveLength(1);
       // A second tap masks them again; a third shows them, without another request.
       await toggle.click();
@@ -695,7 +696,7 @@ test.describe("the Owner's Today line", () => {
     const session = await ownSession(page, owner.email, owner.password);
     const line = page.locator('[data-slot="today-revenue"]');
     const toggle = line.locator('[data-slot="today-revenue-toggle"]');
-    const held = await holdReads("/rest/v1/rpc/revenue_month_totals", session);
+    const held = await holdReads("/rest/v1/rpc/revenue_month_read", session);
     try {
       await page.goto("/today");
       await hydrated(page);
@@ -724,7 +725,7 @@ test.describe("the Owner's Today line", () => {
       held.release();
     }
 
-    const failing = await holdReads("/rest/v1/rpc/revenue_month_totals", session, "jwt-expired");
+    const failing = await holdReads("/rest/v1/rpc/revenue_month_read", session, "jwt-expired");
     try {
       await page.reload();
       await hydrated(page);
