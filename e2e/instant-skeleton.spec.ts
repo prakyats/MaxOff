@@ -573,6 +573,29 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
             return count("/tasks") >= 2 && count(second.href) >= 2 && count(SHELL_TASK_KEY) >= 2;
           })
           .toBe(true);
+        const diag: string[] = [];
+        const keysNow = () =>
+          page.evaluate(async (name) => {
+            const cache = await caches.open(name);
+            return (await cache.keys())
+              .map((r) => new URL(r.url))
+              .filter((u) => u.pathname === "/tasks")
+              .map((u) => `${u.searchParams.get("segment")}|${decodeURIComponent(u.searchParams.get("tree") ?? "").slice(0, 400)}`);
+          }, SHELL_CACHE);
+        diag.push(`KEPT-BEFORE-HOME ${JSON.stringify(await keysNow())}`);
+        page.on("request", (r) => {
+          const u = new URL(r.url());
+          if (u.pathname !== "/tasks" || !u.searchParams.has("_rsc")) return;
+          const h = r.headers();
+          diag.push(
+            `REQ t=${Date.now()} prefetch=${h["next-router-prefetch"] ?? "-"} seg=${h["next-router-segment-prefetch"] ?? "-"} tree=${decodeURIComponent(h["next-router-state-tree"] ?? "").slice(0, 400)} sw=${r.serviceWorker() ? "y" : "n"}`,
+          );
+        });
+        page.on("response", (r) => {
+          const u = new URL(r.url());
+          if (u.pathname !== "/tasks" || !u.searchParams.has("_rsc")) return;
+          diag.push(`RES t=${Date.now()} status=${r.status()} fromSW=${r.fromServiceWorker()}`);
+        });
         await page.locator(`[data-slot="bottom-nav"] a[href="${home}"]`).click();
         await expect(page).toHaveURL(new RegExp(`${home}$`));
 
@@ -584,13 +607,15 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         const historyAtHome = await page.evaluate(() => history.length);
 
         // A bottom-bar tab.
-        expectInstant(
-          "bar tab → Tasks",
-          await tapUntilSkeleton(
-            page.locator('[data-slot="bottom-nav"] a[href="/tasks"]'),
-            '[data-slot="loading-tasks"]',
-          ),
+        diag.push(`KEPT-BEFORE-TAP ${JSON.stringify(await keysNow())} tapAt=${Date.now()}`);
+        const outcome = await tapUntilSkeleton(
+          page.locator('[data-slot="bottom-nav"] a[href="/tasks"]'),
+          '[data-slot="loading-tasks"]',
         );
+        expectInstant("bar tab → Tasks", {
+          ...outcome,
+          trace: `${outcome.trace}\nDIAG\n${diag.join("\n")}`,
+        });
         // What follows is the network's: the task made after the skeletons were kept is there.
         await expect(page.getByText(FRESH_TASK).first()).toBeVisible({ timeout: COLD_MS * 4 });
         await expect(page.locator('[data-slot="loading-tasks"]')).toHaveCount(0);
