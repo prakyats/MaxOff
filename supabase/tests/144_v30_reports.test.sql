@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(109);
+select plan(110);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -528,6 +528,22 @@ select results_eq(
   'Owner: the Admin''s card facts: 1 sent back, approves in 0 hours, no escalation');
 select is((select count(*)::integer from public.report_admin_facts('2025-02-01', '2025-02-28')), 0,
   'Owner: a period with nothing reviewed or approved: no rows');
+
+-- An escalation open now (the morning message's rule): i3 (open, planned 15 March, the Admin's
+-- working project) was told to its Admin ten days ago, after its basis, and the escalate hours have
+-- passed since. The Admin has run the client since 1 March, so the basis is the overdue moment.
+select pg_temp.as_system();
+update public.client_admin_assignments set from_at = '2025-03-01 00:00+05:30'
+  where client_id = pg_temp.fx('client');
+insert into public.client_work_alerts (org_id, kind, entity_id, armed_for, sent_at, recipient_id, answers_at)
+values (pg_temp.fx('org'), 'item_overdue', pg_temp.fx('i3'), '2025-03-15', now() - interval '10 days',
+        pg_temp.fx('admin'), '2025-03-16 00:00+05:30');
+select pg_temp.as_member('owner');
+select results_eq(
+  $$ select escalated, told_at from public.report_admin_facts('2025-03-01', '2025-03-31')
+     where admin_id = pg_temp.fx('admin') $$,
+  $$ values (1, now() - interval '10 days') $$,
+  'Owner: an overdue deliverable told to its Admin past the escalate hours counts as escalated, with when it was told');
 select pg_temp.as_member('admin');
 select throws_ok($$ select * from public.report_admin_facts('2025-03-01', '2025-03-31') $$,
   'P0001', null, 'Admin: report_admin_facts refused');
