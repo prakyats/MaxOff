@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(97);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -36,7 +36,21 @@ insert into fx values
   ('i2',     '00000000-0000-4000-8000-000000144202'),
   ('i3',     '00000000-0000-4000-8000-000000144203'),
   ('i4',     '00000000-0000-4000-8000-000000144204'),
-  ('i5',     '00000000-0000-4000-8000-000000144205');
+  ('i5',     '00000000-0000-4000-8000-000000144205'),
+  ('client3','00000000-0000-4000-8000-000000144012'),
+  ('proj3',  '00000000-0000-4000-8000-000000144023'),
+  ('proj4',  '00000000-0000-4000-8000-000000144024'),
+  ('proj5',  '00000000-0000-4000-8000-000000144025'),
+  ('cyc3a',  '00000000-0000-4000-8000-000000144033'),
+  ('cyc3b',  '00000000-0000-4000-8000-000000144034'),
+  ('cyc4',   '00000000-0000-4000-8000-000000144035'),
+  ('cyc5',   '00000000-0000-4000-8000-000000144036'),
+  ('u1',     '00000000-0000-4000-8000-000000144301'),
+  ('u2',     '00000000-0000-4000-8000-000000144302'),
+  ('u3',     '00000000-0000-4000-8000-000000144303'),
+  ('u4',     '00000000-0000-4000-8000-000000144304'),
+  ('u5',     '00000000-0000-4000-8000-000000144305'),
+  ('u6',     '00000000-0000-4000-8000-000000144306');
 insert into fx select 'org', id from public.organizations limit 1;
 insert into fx select 'type', id from public.task_types where archived_at is null order by position limit 1;
 grant select on fx to authenticated;
@@ -380,6 +394,97 @@ select ok(not has_function_privilege('anon', 'public.report_client_board(date, d
   'anon may not call report_client_board');
 select ok(not has_function_privilege('service_role', 'public.report_client_board(date, date, date, date, uuid)', 'execute'),
   'service_role may not');
+select pg_temp.as_member('owner');
+
+-- 6f. Undated deliverables count (v3.0.2, owner 1 Dec 2026) ------------------------------------------
+-- client3, relative to today: proj3 (monthly) this month's cycle: u1 undated open (no date), u2 undated
+-- approved (done), u3 planned today (on track); last month's cycle: u4 undated open (overdue: its
+-- period ended). proj4 (weekly) a week from last month ending today: u5 undated open (counts this
+-- month, the month it ends: no date). proj5 (one-time) delivering this month's last day: u6 undated
+-- open (no date, placed by the delivery date).
+select pg_temp.as_system();
+insert into public.clients (id, org_id, name, state, admin_id, activated_at) values
+  (pg_temp.fx('client3'), pg_temp.fx('org'), 'Report client 144 c', 'active', pg_temp.fx('admin'), now());
+insert into public.projects (id, org_id, client_id, name, recurrence, state, created_by, delivery_date) values
+  (pg_temp.fx('proj3'), pg_temp.fx('org'), pg_temp.fx('client3'), 'Undated 144 monthly', 'monthly', 'in_progress', pg_temp.fx('owner'), null),
+  (pg_temp.fx('proj4'), pg_temp.fx('org'), pg_temp.fx('client3'), 'Undated 144 weekly', 'weekly', 'in_progress', pg_temp.fx('owner'), null),
+  (pg_temp.fx('proj5'), pg_temp.fx('org'), pg_temp.fx('client3'), 'Undated 144 one-time', 'one_time', 'in_progress', pg_temp.fx('owner'),
+    (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date);
+insert into public.project_cycles (id, org_id, project_id, period_start, period_end, label, state, generated_by) values
+  (pg_temp.fx('cyc3a'), pg_temp.fx('org'), pg_temp.fx('proj3'), date_trunc('month', app.today_ist())::date,
+    (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date, 'This month', 'open', 'manual'),
+  (pg_temp.fx('cyc3b'), pg_temp.fx('org'), pg_temp.fx('proj3'), (date_trunc('month', app.today_ist()) - interval '1 month')::date,
+    (date_trunc('month', app.today_ist()) - interval '1 day')::date, 'Last month', 'open', 'manual'),
+  (pg_temp.fx('cyc4'), pg_temp.fx('org'), pg_temp.fx('proj4'), (date_trunc('month', app.today_ist()) - interval '3 days')::date,
+    app.today_ist(), 'A week across two months', 'open', 'manual'),
+  (pg_temp.fx('cyc5'), pg_temp.fx('org'), pg_temp.fx('proj5'), null, null, null, 'open', 'manual');
+insert into public.project_items (id, org_id, project_id, cycle_id, origin_cycle_id, title, position, planned_date,
+  state, done_at, done_by, approved_at, approved_by) values
+  (pg_temp.fx('u1'), pg_temp.fx('org'), pg_temp.fx('proj3'), pg_temp.fx('cyc3a'), pg_temp.fx('cyc3a'), 'Undated 144 u1', 'a', null,
+    'open', null, null, null, null),
+  (pg_temp.fx('u2'), pg_temp.fx('org'), pg_temp.fx('proj3'), pg_temp.fx('cyc3a'), pg_temp.fx('cyc3a'), 'Undated 144 u2', 'b', null,
+    'approved', now(), pg_temp.fx('admin'), now(), pg_temp.fx('admin')),
+  (pg_temp.fx('u3'), pg_temp.fx('org'), pg_temp.fx('proj3'), pg_temp.fx('cyc3a'), pg_temp.fx('cyc3a'), 'Dated 144 u3', 'c', app.today_ist(),
+    'open', null, null, null, null),
+  (pg_temp.fx('u4'), pg_temp.fx('org'), pg_temp.fx('proj3'), pg_temp.fx('cyc3b'), pg_temp.fx('cyc3b'), 'Undated 144 u4', 'a', null,
+    'open', null, null, null, null),
+  (pg_temp.fx('u5'), pg_temp.fx('org'), pg_temp.fx('proj4'), pg_temp.fx('cyc4'), pg_temp.fx('cyc4'), 'Undated 144 u5', 'a', null,
+    'open', null, null, null, null),
+  (pg_temp.fx('u6'), pg_temp.fx('org'), pg_temp.fx('proj5'), pg_temp.fx('cyc5'), pg_temp.fx('cyc5'), 'Undated 144 u6', 'a', null,
+    'open', null, null, null, null);
+select pg_temp.as_member('owner');
+
+select results_eq(
+  $$ select planned, done, overdue, no_date, held, on_track, done_on_time, overdue_outside
+     from public.report_client_board_v2(date_trunc('month', app.today_ist())::date,
+       (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date,
+       (date_trunc('month', app.today_ist()) - interval '1 month')::date,
+       (date_trunc('month', app.today_ist()) - interval '1 day')::date, pg_temp.fx('client3')) $$,
+  $$ values (5, 1, 0, 3, 0, 1, 1, 1) $$,
+  'Owner: undated ones count this month: planned 5 = done 1 + no date 3 + on track 1; last month''s undated one is overdue outside');
+select is(
+  (select done + overdue + no_date + held + on_track - planned
+     from public.report_client_board_v2(date_trunc('month', app.today_ist())::date,
+       (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date,
+       (date_trunc('month', app.today_ist()) - interval '1 month')::date,
+       (date_trunc('month', app.today_ist()) - interval '1 day')::date, pg_temp.fx('client3'))),
+  0, 'the five parts add up to planned');
+select results_eq(
+  $$ select planned, done, overdue, no_date, on_track
+     from public.report_client_board_v2((date_trunc('month', app.today_ist()) - interval '1 month')::date,
+       (date_trunc('month', app.today_ist()) - interval '1 day')::date, '2000-01-01', '2000-01-31', pg_temp.fx('client3')) $$,
+  $$ values (1, 0, 1, 0, 0) $$,
+  'Owner: last month: its undated deliverable not done when the month ended is overdue (decision 4)');
+select results_eq(
+  $$ select planned, done, overdue, held, on_track
+     from public.report_client_board_v2('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28', pg_temp.fx('client')) $$,
+  $$ values (3, 2, 1, 0, 0) $$,
+  'Owner: dated deliverables count as before (the v1 figures)');
+select is(app.deliverable_status('open', null, app.today_ist() - 1, 'in_progress', null, app.today_ist()), 'overdue',
+  'status: undated, period ended: overdue');
+select is(app.deliverable_status('open', null, app.today_ist(), 'in_progress', null, app.today_ist()), 'no_date',
+  'status: undated, period not ended: no date');
+select is(app.deliverable_status('open', null, app.today_ist() - 1, 'in_progress', now(), app.today_ist()), 'on_hold',
+  'status: a held project''s undated one: on hold, never overdue');
+select is(app.deliverable_status('open', app.today_ist(), app.today_ist(), 'in_progress', null, app.today_ist()), 'on_track',
+  'status: dated, due today: on track');
+select is(app.deliverable_period_date(null, '2026-12-06', '2026-12-31'), date '2026-12-06',
+  'period date: undated: the cycle''s end (a week across two months counts in the month it ends)');
+select is(app.deliverable_period_date(null, null, '2026-12-31'), date '2026-12-31',
+  'period date: undated, one-time: the delivery date');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_client_board_v2('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Admin: report_client_board_v2 refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_client_board_v2('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_client_board_v2('2025-03-01', '2025-03-31', '2025-02-01', '2025-02-28') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_client_board_v2(date, date, date, date, uuid)', 'execute')
+  and not has_function_privilege('service_role', 'public.report_client_board_v2(date, date, date, date, uuid)', 'execute'),
+  'anon and service_role may not call report_client_board_v2');
 select pg_temp.as_member('owner');
 
 -- 7. Nothing written --------------------------------------------------------------------------------

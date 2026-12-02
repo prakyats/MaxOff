@@ -5017,6 +5017,27 @@ export type Database = {
           },
         ];
       };
+      pg_all_foreign_keys: {
+        Row: {
+          fk_columns: unknown[] | null;
+          fk_constraint_name: unknown;
+          fk_schema_name: unknown;
+          fk_table_name: unknown;
+          fk_table_oid: unknown;
+          is_deferrable: boolean | null;
+          is_deferred: boolean | null;
+          match_type: string | null;
+          on_delete: string | null;
+          on_update: string | null;
+          pk_columns: unknown[] | null;
+          pk_constraint_name: unknown;
+          pk_index_name: unknown;
+          pk_schema_name: unknown;
+          pk_table_name: unknown;
+          pk_table_oid: unknown;
+        };
+        Relationships: [];
+      };
       revenue_advances_v: {
         Row: {
           advance_id: string | null;
@@ -5129,8 +5150,42 @@ export type Database = {
           },
         ];
       };
+      tap_funky: {
+        Row: {
+          args: string | null;
+          is_definer: boolean | null;
+          is_strict: boolean | null;
+          is_visible: boolean | null;
+          kind: unknown;
+          langoid: unknown;
+          name: unknown;
+          oid: unknown;
+          owner: unknown;
+          returns: string | null;
+          returns_set: boolean | null;
+          schema: unknown;
+          volatility: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
+      _cleanup: { Args: never; Returns: boolean };
+      _contract_on: { Args: { "": string }; Returns: unknown };
+      _currtest: { Args: never; Returns: number };
+      _db_privs: { Args: never; Returns: unknown[] };
+      _extensions: { Args: never; Returns: unknown[] };
+      _get: { Args: { "": string }; Returns: number };
+      _get_latest: { Args: { "": string }; Returns: number[] };
+      _get_note: { Args: { "": string }; Returns: string };
+      _is_verbose: { Args: never; Returns: boolean };
+      _prokind: { Args: { p_oid: unknown }; Returns: unknown };
+      _query: { Args: { "": string }; Returns: string };
+      _refine_vol: { Args: { "": string }; Returns: string };
+      _retval: { Args: { "": string }; Returns: string };
+      _table_privs: { Args: never; Returns: unknown[] };
+      _temptypes: { Args: { "": string }; Returns: string };
+      _todo: { Args: never; Returns: string };
       advance_record: {
         Args: {
           amount: number;
@@ -5408,6 +5463,42 @@ export type Database = {
           total: number;
         }[];
       };
+      col_is_null:
+        | {
+            Args: {
+              column_name: unknown;
+              description?: string;
+              schema_name: unknown;
+              table_name: unknown;
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              column_name: unknown;
+              description?: string;
+              table_name: unknown;
+            };
+            Returns: string;
+          };
+      col_not_null:
+        | {
+            Args: {
+              column_name: unknown;
+              description?: string;
+              schema_name: unknown;
+              table_name: unknown;
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              column_name: unknown;
+              description?: string;
+              table_name: unknown;
+            };
+            Returns: string;
+          };
       comp_leave_balance: {
         Args: { member_id?: string };
         Returns: {
@@ -5467,8 +5558,23 @@ export type Database = {
           state: string;
         }[];
       };
+      diag:
+        | {
+            Args: { msg: unknown };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.diag(msg => text), public.diag(msg => anyelement). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          }
+        | {
+            Args: { msg: string };
+            Returns: {
+              error: true;
+            } & "Could not choose the best candidate function between: public.diag(msg => text), public.diag(msg => anyelement). Try renaming the parameters or the function itself in the database so function overloading can be resolved";
+          };
+      diag_test_name: { Args: { "": string }; Returns: string };
       digest_daily: { Args: { p_now?: string }; Returns: number };
       digest_weekly: { Args: { p_now?: string }; Returns: number };
+      do_tap: { Args: never; Returns: string[] } | { Args: { "": string }; Returns: string[] };
       early_leave_decide: {
         Args: {
           decision: string;
@@ -5550,6 +5656,7 @@ export type Database = {
         };
         Returns: string;
       };
+      fail: { Args: never; Returns: string } | { Args: { "": string }; Returns: string };
       file_begin: {
         Args: {
           file_id: string;
@@ -5621,7 +5728,14 @@ export type Database = {
       };
       file_fail: { Args: { file_id: string }; Returns: string };
       file_mark_deleted: { Args: { file_id: string }; Returns: string };
+      findfuncs: { Args: { "": string }; Returns: string[] };
+      finish: { Args: { exception_on_failure?: boolean }; Returns: string[] };
+      format_type_string: { Args: { "": string }; Returns: string };
+      has_unique: { Args: { "": string }; Returns: string };
       holiday_delete: { Args: { holiday_id: string }; Returns: undefined };
+      in_todo: { Args: never; Returns: boolean };
+      is_empty: { Args: { "": string }; Returns: string };
+      isnt_empty: { Args: { "": string }; Returns: string };
       item_add: {
         Args: {
           custom_fields?: Json;
@@ -5823,6 +5937,7 @@ export type Database = {
         Args: { direction: string; item_id: string; list_key: string };
         Returns: string;
       };
+      lives_ok: { Args: { "": string }; Returns: string };
       member_accept_invite: { Args: never; Returns: string };
       member_add_freelancer: {
         Args: {
@@ -5915,6 +6030,7 @@ export type Database = {
         }[];
       };
       morning_message_preview: { Args: never; Returns: Json };
+      no_plan: { Args: never; Returns: boolean[] };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {
@@ -5964,11 +6080,17 @@ export type Database = {
           notifications: number;
         }[];
       };
+      num_failed: { Args: never; Returns: number };
       onboarding_finish: { Args: { p_via: string }; Returns: boolean };
+      os_name: { Args: never; Returns: string };
       own_comp_leave: { Args: never; Returns: Json };
       own_week: { Args: { from_date: string; to_date: string }; Returns: Json };
       owner_digest_preview: { Args: never; Returns: Json };
       owner_digest_weekly_preview: { Args: never; Returns: Json };
+      pass: { Args: never; Returns: string } | { Args: { "": string }; Returns: string };
+      pg_version: { Args: never; Returns: string };
+      pg_version_num: { Args: never; Returns: number };
+      pgtap_version: { Args: never; Returns: number };
       project_activity: {
         Args: {
           before_at?: string;
@@ -6232,6 +6354,36 @@ export type Database = {
           projects_completed: number;
         }[];
       };
+      report_client_board_v2: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
       report_client_deliverables: {
         Args: { p_client_id: string; p_from: string; p_to: string };
         Returns: {
@@ -6349,6 +6501,7 @@ export type Database = {
         };
         Returns: string;
       };
+      runtests: { Args: never; Returns: string[] } | { Args: { "": string }; Returns: string[] };
       session_bundle: {
         Args: never;
         Returns: {
@@ -6373,6 +6526,9 @@ export type Database = {
         Args: { ip_hash?: string; user_agent?: string };
         Returns: string;
       };
+      skip:
+        | { Args: { "": string }; Returns: string }
+        | { Args: { how_many: number; why: string }; Returns: string };
       task_acknowledge: {
         Args: { on_behalf_of?: string; task_id: string };
         Returns: string;
@@ -6527,6 +6683,15 @@ export type Database = {
         Returns: Json;
       };
       templates_library: { Args: never; Returns: Json };
+      throws_ok: { Args: { "": string }; Returns: string };
+      todo:
+        | { Args: { how_many: number }; Returns: boolean[] }
+        | { Args: { how_many: number; why: string }; Returns: boolean[] }
+        | { Args: { why: string }; Returns: boolean[] }
+        | { Args: { how_many: number; why: string }; Returns: boolean[] };
+      todo_end: { Args: never; Returns: boolean[] };
+      todo_start:
+        { Args: never; Returns: boolean[] } | { Args: { "": string }; Returns: boolean[] };
       unused_delete: {
         Args: { kind: string; target_id: string };
         Returns: undefined;
@@ -6584,7 +6749,9 @@ export type Database = {
       task_type_kind: "normal" | "event" | "custom";
     };
     CompositeTypes: {
-      [_ in never]: never;
+      _time_trial_type: {
+        a_time: number | null;
+      };
     };
   };
 };

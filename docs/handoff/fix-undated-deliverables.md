@@ -46,4 +46,17 @@ Not chosen: a default day on item lists.
 - **Remove the separate per-Admin summary strip** above the cards (today it shows "Prakyat 0/0").
 
 ## Status
-- 2 Dec: branch created; the brief recorded here. Next: read the current SQL (`report_client_board`, `report_client_work`, `deliverables_by_admin`, `deliverable_status`) and the sample, then plan the helper and `report_client_board_v2`.
+- **2 Dec, step 1 done:** migration `20261202041500_v302_undated_deliverables.sql` adds:
+  - `app.deliverable_period_date(planned, period_end, delivery)`;
+  - a six-argument `app.deliverable_status(state, planned, period, project_state, held, today)`, which adds `no_date` and makes an undated item overdue once its period has ended;
+  - `public.report_client_board_v2` with a `no_date` column; v1 is kept.
+  - pgTAP 144 is now `plan(97)`, adding a §6f undated section (this month, last month, a week across two months, a one-time project) and refusals per role. `pnpm check` passes.
+- **Asked the advisor (2 Dec), building around it meanwhile:**
+  - (1) Decision 4 and the E1 alert (`client_items_overdue_due` / `client_work_alerts`): reports-only (recommended), or E1 too, which would newly alert Admins?
+  - (2) Who receives the "no date" nudge: is there an Admin 08:00 message, or a per-Admin line in the Owner's morning message?
+- **Next:**
+  - `deliverables_by_admin` v2, which the EOD report and morning message read (status via the new overload, plus a `no_date` count);
+  - the TS data layer to `report_client_board_v2` (`BoardFacts.noDate`, `boardBar` with five parts);
+  - sample screenshots of the By Admin card (375 + 1280) built from the approved sample.
+- Facts row data: `item_reviews` (Sent back), approval median, `client_work_alerts` escalations. Check whether it needs a new read (speed gate) before adding it.
+- Reference: the approved sample is in the scratchpad copy of `docs/design/reports-at-a-glance-sample.html` (from `origin/ci-staging-screenshots`).
