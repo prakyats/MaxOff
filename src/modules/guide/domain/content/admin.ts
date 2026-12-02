@@ -812,7 +812,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Month, End of day, People, Stage durations and Client work are the Owner’s reports. You will not see them.",
+              text: "Month, End of day, People, Where work is stuck and Client work are the Owner’s reports. You will not see them.",
             },
           ],
           link: { href: "/reports", label: "Open Reports" },

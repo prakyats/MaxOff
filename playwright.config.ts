@@ -98,6 +98,8 @@ const REVENUE_DAILY_SPECS = /revenue-daily\.spec\.ts$/;
 const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
 // Fresh data on back and reload (6b.17a): both phone widths, as every navigation spec.
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
+// v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
+const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -299,6 +301,7 @@ export default defineConfig({
         VIEW_SCROLL_SPECS,
         BILLING_SPECS,
         REVENUE_SPECS,
+        WORK_STUCK_SPECS,
         COMPLETE_PROMPT_SPECS,
         REVENUE_DAILY_SPECS,
       ],

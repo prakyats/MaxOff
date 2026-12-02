@@ -4,6 +4,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 2 Dec 2026 | **Released `v3.1.1` to production** (owner checked staging, tagged `c17187ad`, approved the deploy). A live update never reloads the page or resets the view. A first tag on `0bff8a3e` was refused by the deploy guard (CI not green on that commit) and moved; nothing deployed from it. | Screens jumping back on a live update. | tag `v3.1.1`, PR #184 |
 | 2 Dec 2026 | **v3.1.1 Live refresh merged** (#184): a live update never reloads the page or resets the view. On staging; the owner checks, then tags `v3.1.1`. | Fix for screens jumping back on a live update (options A + A2). | PR #184 |
 | 2 Dec 2026 | **Released `v2.5.0` to production** (owner walked staging, tagged `22b27ad8`, approved the deploy). Owner-only: Today money line, project Billing, billed / not billed on Revenue. Admins and Crew see no change. | Revenue every day. | tag `v2.5.0`, PR #182 |
 | 2 Dec 2026 | **India check replaced by real-phone timing** (to be built, shown as one small line at the end of Settings or Me, no new page; timings only, kept 30 days). Waived for v2.5 and v3.2 until it ships. | Owner: no keys or passwords per release; real numbers from the team in India. | `CLAUDE.md` speed gate |

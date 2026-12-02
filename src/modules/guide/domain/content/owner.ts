@@ -830,7 +830,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each person's month in IST, live.",
           blocks: [
             text(
-              'Reports opens with this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Month, End of day, People, Stage durations and Client work. Month shows each person\'s IST month, live.',
+              'Reports opens with this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live.',
             ),
             steps(
               "Open Reports.",
@@ -920,19 +920,35 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-report-stages",
-          title: "Read Stage durations",
-          summary: "How long each deliverable stage takes.",
+          title: "See where work is stuck",
+          summary: "What waits too long now, the slowest steps, and each project's slowest stage.",
           blocks: [
             text(
-              'Stage durations shows how long each stage of a deliverable took, from the stage before it (or the cycle\'s start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.',
+              'Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle\'s start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.',
             ),
-            steps("Open Reports.", "Tap Stage durations.", "Choose Week, Month or Custom.", {
-              text: 'Read "Every project" (highlighted): each stage name with its median and longest time and how many were done, slowest first. "By project" below shows the same for each project.',
+            steps("Open Reports.", "Tap Where work is stuck.", "Choose Week, Month or Custom.", {
+              text: 'Read "Stuck now" (highlighted, shown only when something waits): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber from 3 days, red from 5. Tap one to open it.',
               shot: "owner/report-stages",
             }),
+            text(
+              '"Slowest steps" lists the steps done 3 or more times in the period that typically take a day or more, with how many were done and the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.',
+            ),
+            text(
+              '"Projects" shows one row per project with its slowest stage. Tap a project to see all its stages: the typical (median) and longest time and how many were done, slowest first.',
+            ),
+            note(
+              "Stuck now is always today's, whatever period you choose. On hold projects never count.",
+            ),
           ],
-          link: { href: "/reports/stages", label: "Open Stage durations" },
-          keywords: ["stage durations", "slowest stage", "how long"],
+          link: { href: "/reports/stages", label: "Open Where work is stuck" },
+          keywords: [
+            "where work is stuck",
+            "stuck",
+            "waiting",
+            "stage durations",
+            "slowest stage",
+            "how long",
+          ],
         },
         {
           id: "owner-report-client-work",
