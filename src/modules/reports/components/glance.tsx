@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/core/lib/utils";
 
 import {
@@ -123,16 +125,22 @@ export function PartCount({
   swatch,
   tone,
   part,
+  extra,
 }: {
   label: string;
   value: number;
   swatch: string;
   tone?: Tone;
   part: keyof BoardBar;
+  /** v3.4: words after the label on their own line when they don't fit ("· 16 from earlier"). */
+  extra?: ReactNode;
 }) {
   return (
     <div
-      className="flex min-w-0 items-baseline gap-1.5 text-sm whitespace-nowrap sm:gap-2"
+      className={cn(
+        "flex min-w-0 items-baseline gap-1.5 text-sm sm:gap-2",
+        extra ? "flex-wrap gap-y-0" : "whitespace-nowrap",
+      )}
       data-slot="admin-card-count"
       data-part={part}
     >
@@ -145,14 +153,15 @@ export function PartCount({
       >
         {value}
       </strong>
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground whitespace-nowrap">{label}</span>
+      {extra}
     </div>
   );
 }
 
 /** The ring's four open parts, in the owner's order (the ring itself is the fifth: done). */
 export const COMPACT_COUNTS =
-  "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5";
+  "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5";
 
 export function PartCounts({
   overdue,
@@ -160,11 +169,17 @@ export function PartCounts({
   onTrack,
   held,
   compact = false,
+  overdueEarlier = 0,
 }: {
   overdue: number;
   noDate: number;
   onTrack: number;
   held: number;
+  /**
+   * v3.4 (the By Admin card): overdue from earlier periods beside the period's own, in red, so a
+   * Behind status is always explained on the card.
+   */
+  overdueEarlier?: number;
   /** Two columns at every width (the brief, the client page): never spread across a laptop. */
   compact?: boolean;
 }) {
@@ -173,11 +188,24 @@ export function PartCounts({
       className={
         compact
           ? COMPACT_COUNTS
-          : "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5"
+          : "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5"
       }
       data-slot="admin-card-counts"
     >
-      <PartCount part="overdue" label="Overdue" value={overdue} swatch="bg-danger" tone="bad" />
+      <PartCount
+        part="overdue"
+        label="Overdue"
+        value={overdue}
+        swatch="bg-danger"
+        tone="bad"
+        extra={
+          overdueEarlier > 0 ? (
+            <span className="text-danger font-medium whitespace-nowrap" data-slot="overdue-earlier">
+              · {overdueEarlier} from earlier
+            </span>
+          ) : undefined
+        }
+      />
       <PartCount part="noDate" label="No date" value={noDate} swatch="bg-attention" tone="warn" />
       <PartCount part="onTrack" label="On track" value={onTrack} swatch="bg-neutral/40" />
       <PartCount part="held" label="On hold" value={held} swatch="held-stripes" />
@@ -205,8 +233,11 @@ export function MonthClock({
   share,
   daysLeft,
   clockWords,
+  action,
 }: {
   facts: BoardFacts;
+  /** v3.4 (the By Admin card): the next action in place of the pace words. */
+  action?: ReactNode;
   /** The share of the period gone (0–100). */
   share: number;
   /** Days left in the period counting today; null once it has ended (no pace then). */
@@ -234,7 +265,9 @@ export function MonthClock({
         <span>
           <b className="font-semibold">{open} not done</b> {clockWords}
         </span>
-        {pace ? (
+        {action !== undefined ? (
+          action
+        ) : pace ? (
           <span className={cn("font-medium", TONE_TEXT[pace.tone])} data-slot="pace">
             {pace.text}
           </span>

@@ -1,4 +1,4 @@
-import { formatIST } from "@/core/time";
+import { formatIST, type ISODate, istDayStart } from "@/core/time";
 
 import { ENGAGEMENTS, type Engagement, hoursWords, type Split } from "./work-report";
 
@@ -582,6 +582,24 @@ export type AdminFacts = {
   /** Escalations open now (the morning message's rule), and when the oldest was told. */
   escalated: number;
   toldAt: string | null;
+  /** v3.4: open overdue deliverables from before the period (`report_admin_facts_v2`). */
+  overdueEarlier: number;
+  /** v3.4: open on-track deliverables planned from today to Sunday (IST). */
+  dueThisWeek: number;
+  /** v3.4: the open overdue deliverable with the earliest date, any period. */
+  oldestOverdue: (CardDeliverable & { days: number }) | null;
+  /** v3.4: the open on-track deliverable planned soonest from today. */
+  nextDue: (CardDeliverable & { date: string }) | null;
+};
+
+/** A deliverable the By Admin card names (v3.4's next action), with where it opens. */
+export type CardDeliverable = {
+  itemId: string;
+  projectId: string;
+  cycleId: string | null;
+  clientId: string;
+  title: string;
+  clientName: string;
 };
 
 export const EMPTY_ADMIN_FACTS: Omit<AdminFacts, "adminId"> = {
@@ -589,7 +607,56 @@ export const EMPTY_ADMIN_FACTS: Omit<AdminFacts, "adminId"> = {
   approveMedianHours: null,
   escalated: 0,
   toldAt: null,
+  overdueEarlier: 0,
+  dueThisWeek: 0,
+  oldestOverdue: null,
+  nextDue: null,
 };
+
+/** Where a named deliverable opens: its project, with the deliverable's sheet open (as Stuck now). */
+export function deliverableHref(item: CardDeliverable): string {
+  const cycle = item.cycleId ? `cycle=${item.cycleId}&` : "";
+  return `/clients/${item.clientId}/projects/${item.projectId}?${cycle}item=${item.itemId}`;
+}
+
+/**
+ * The By Admin card's next action (owner 2 Dec 2026; replaces the pace words on the month line):
+ * the oldest overdue deliverable, else what is due this week and the next one, else (every open one
+ * undated) a nudge to add dates. Null when nothing is open.
+ */
+export function nextActionWords(
+  facts: Pick<AdminFacts, "oldestOverdue" | "nextDue" | "dueThisWeek">,
+  totals: Pick<BoardFacts, "noDate">,
+  today: string,
+): { text: string; tone: Tone; href: string | null } | null {
+  const named = (item: CardDeliverable) => `${item.title} (${item.clientName})`;
+  if (facts.oldestOverdue) {
+    const days = facts.oldestOverdue.days;
+    return {
+      text: `Oldest overdue: ${named(facts.oldestOverdue)}, ${days === 1 ? "1 day" : `${days} days`}`,
+      tone: "bad",
+      href: deliverableHref(facts.oldestOverdue),
+    };
+  }
+  if (facts.nextDue) {
+    return {
+      text: `Due this week: ${facts.dueThisWeek} · next ${named(facts.nextDue)}, ${dueDayWords(facts.nextDue.date, today)}`,
+      tone: "quiet",
+      href: deliverableHref(facts.nextDue),
+    };
+  }
+  if (totals.noDate > 0) return { text: "Add dates to track deadlines", tone: "warn", href: null };
+  return null;
+}
+
+/** "today", "tomorrow", "Friday" within the week ahead, else "12 Dec" (IST dates, `core/time`). */
+function dueDayWords(date: string, today: string): string {
+  const day = istDayStart(date as ISODate);
+  const days = Math.round((day.getTime() - istDayStart(today as ISODate).getTime()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return formatIST(day, days < 7 ? "EEEE" : "d MMM");
+}
 
 /** "Approves in": "3 h" under a day, "1.4 d" from a day on, "—" when nothing was approved. */
 export function approveWords(hours: number | null): string {

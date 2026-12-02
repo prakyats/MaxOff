@@ -6,8 +6,16 @@ Owner-approved 1–2 Dec 2026 (sample on PR #181: `docs/design/reports-at-a-glan
 - Local commits only (lane held by v3.2.1 + a tests-only PR). **Do not push until the advisor says "your turn".** Then: merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run), then the speed gate (Owner probe of `/reports` and `/clients/:client` against `main-maxoff-staging`, when the advisor says the baseline is fresh).
 - `pnpm check` green locally (pgTAP needs a fresh `pnpm db:reset` after any e2e run).
 - e2e green locally: `reports-glance.spec.ts` (desktop, mobile, mobile-lg: 18/18), `client-deliverables`, `revenue`, `owner-reports`, `month-summary`, `loading-screens`, `mobile`, `where-work-is-stuck`, `on-hold`, `first-wave` (/reports ≤ 6 reads with the brief's two).
-- Guide text updated (owner: new topic "Read Reports at a glance"; Month, client summary, On hold and Revenue topics). **Pictures not retaken yet:** `pnpm guide:screenshots` for `owner/reports` and `owner/client-summary` in one run inside its IST daytime window, then commit `public/guide/owner/*.webp` + `shots.generated.ts`.
+- Guide text updated (owner: new topic "Read Reports at a glance"; Month, client summary, On hold and Revenue topics). **Pictures not retaken yet (advisor: before the push, tomorrow's daytime window, no GUIDE_ANYTIME):** `pnpm guide:screenshots` for `owner/reports`, `owner/client-summary` and `owner/report-client-work-admin` in one run inside its IST daytime window, then commit `public/guide/owner/*.webp` + `shots.generated.ts`.
 - Sample shots: `docs/handoff/samples/v34-{reports,client}-{375,1280}.png` (local data, made-up names).
+
+## Addition (owner 2 Dec 2026, via the advisor): the By Admin card's next action
+- Migration `20261202172822_v34_admin_facts_v2` (expand-only, new function beside `report_admin_facts`): `report_admin_facts_v2` adds `overdue_earlier`, `due_this_week` (today → Sunday IST), `oldest_overdue_*` and `next_due_*` (undated-aware, held never counts). Security definer, `app.report_window` first. pgTAP `155_v34_admin_facts_v2` (16: each path + every role). DATA-MODEL row added.
+- `listAdminFacts` now reads v2 (still ONE read, By Admin view only, in parallel as before).
+- Card: the pace words on the month line are replaced by `nextActionWords` (oldest overdue, red, links to the deliverable; else "Due this week: n · next ‹item› (‹client›), ‹day›"; else "Add dates to track deadlines", words only). Overdue count shows "· n from earlier" in red. The brief keeps its pace words.
+- e2e `reports-glance.spec.ts` "By Admin: the card's next action": the three cases + the 44 px tap target opening the deliverable; one Admin per case.
+- Guide: the By Admin paragraph and the `owner/report-client-work-admin` alt; its picture joins tomorrow's single run.
+- Speed gate scope adds `/reports/client-work?view=admin` by a same-machine A/B (the probe takes no query).
 
 ## What changed
 - `modules/reports/components/glance.tsx`: the shared ring (`DoneRing`), `PartCounts` (with `compact`), `PartsBar`, `MonthClock`, `TONE_TEXT`. By Admin uses it (unchanged look).

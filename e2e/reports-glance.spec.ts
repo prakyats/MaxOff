@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  acceptFixtureInvite,
   expectBackStack,
+  inviteFixturePerson,
+  removeFixturePerson,
   expectNoHorizontalScroll,
   expectSettled,
   hydrated,
@@ -16,7 +19,7 @@ import {
   storageStateFor,
   USERS,
 } from "./helpers";
-import { systemClock } from "../src/core/time";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
 
 /**
  * v3.4 "Reports at a glance", part 1 (owner 1–2 Dec 2026): the Owner's Reports opens on the brief
@@ -242,6 +245,121 @@ test.describe("Reports at a glance", () => {
       expect(await page.content()).not.toContain("reports-brief");
     } finally {
       await context.close();
+    }
+  });
+});
+
+/**
+ * v3.4 addition (owner 2 Dec 2026): each By Admin card ends its month line with the next action
+ * (the oldest overdue deliverable; else what is due this week and the next one; else, every open
+ * one undated, "Add dates to track deadlines"), and its Overdue count shows the ones from earlier.
+ * One Admin of this spec's own per case, so the card holds only its client.
+ */
+test.describe("By Admin: the card's next action", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  async function caseAdmin(
+    info: { project: { name: string } },
+    key: string,
+    dates: (string | null)[],
+  ): Promise<{ name: string; client: string; cleanup: () => Promise<void> }> {
+    const email = `glance-${key}-${info.project.name}@maxoff.local`;
+    const name = `Glance ${key} Admin ${info.project.name}`;
+    const clientName = `Glance ${key} client ${info.project.name}`;
+    await removeClientFixture(clientName);
+    const invited = await inviteFixturePerson(email, name, "admin");
+    await acceptFixtureInvite(invited.id, email, "glance-local-password");
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name: clientName,
+      admin_id: invited.id,
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+      client_id: client.id,
+    });
+    const project = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "project_create", {
+      client_id: client.id,
+      name: `${clientName} project`,
+      recurrence: "monthly",
+      stages: [],
+      items: dates.map((_, index) => `Glance item ${index + 1}`),
+    });
+    for (const [index, date] of dates.entries()) {
+      await serviceUpdate(
+        `project_items?project_id=eq.${project}&title=eq.${encodeURIComponent(`Glance item ${index + 1}`)}`,
+        { planned_date: date },
+      );
+    }
+    return {
+      name,
+      client: clientName,
+      cleanup: async () => {
+        await removeClientFixture(clientName);
+        await removeFixturePerson(email);
+      },
+    };
+  }
+
+  const cardOf = (page: Page, name: string) =>
+    page.locator(`[data-slot="admin-work-card"][aria-label="${name}'s clients"]`);
+  const byAdmin = "/reports/client-work?period=month&view=admin";
+
+  test("overdue: the oldest one by name, red, with the ones from earlier; one tap opens it", async ({
+    page,
+  }, info) => {
+    const today = todayIST();
+    const fixture = await caseAdmin(info, "late", [addISTDays(today, -40), today]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const card = cardOf(page, fixture.name);
+      await expect(card).toHaveAttribute("data-status", "behind");
+      const action = card.locator('[data-slot="next-action"]');
+      await expect(action).toHaveText(`Oldest overdue: Glance item 1 (${fixture.client}), 40 days`);
+      await expect(action).toHaveClass(/text-danger/);
+      // 40 days ago is always before this month: the Behind chip is explained on the card.
+      await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveText("· 1 from earlier");
+      expect((await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await action.click();
+      await expect(page).toHaveURL(
+        /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\?(cycle=[0-9a-f-]{36}&)?item=[0-9a-f-]{36}$/,
+      );
+      await page.goBack();
+      await expect(page).toHaveURL(/view=admin$/);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("nothing overdue: what is due this week and the next one", async ({ page }, info) => {
+    const today = todayIST();
+    const fixture = await caseAdmin(info, "next", [addISTDays(today, 1)]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const card = cardOf(page, fixture.name);
+      await expect(card.locator('[data-slot="next-action"]')).toHaveText(
+        new RegExp(`^Due this week: [01] · next Glance item 1 \\(${fixture.client}\\), tomorrow$`),
+      );
+      await expect(card.locator('[data-slot="next-action"]')).toHaveAttribute("href", /item=/);
+      await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveCount(0);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("every open deliverable undated: add dates, words only", async ({ page }, info) => {
+    const fixture = await caseAdmin(info, "undated", [null, null]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const action = cardOf(page, fixture.name).locator('[data-slot="next-action"]');
+      await expect(action).toHaveText("Add dates to track deadlines");
+      await expect(action).not.toHaveAttribute("href", /./);
+      await expect(action).toHaveClass(/text-attention/);
+    } finally {
+      await fixture.cleanup();
     }
   });
 });

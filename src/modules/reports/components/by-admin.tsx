@@ -13,6 +13,7 @@ import {
   boardBar,
   clientKeyNumber,
   EMPTY_ADMIN_FACTS,
+  nextActionWords,
   openCount,
   PACE_STATUS_LABELS,
   paceStatus,
@@ -171,6 +172,7 @@ export function AdminCard({
   periodWords,
   versus,
   toldDays,
+  today,
 }: {
   group: BoardGroup;
   /** The Admin (or, for Yours, the Owner): the avatar. */
@@ -187,6 +189,8 @@ export function AdminCard({
   versus: string;
   /** Days since the oldest escalation was told (IST), when there is one. */
   toldDays: number | null;
+  /** Today's IST date (the next action's day words). */
+  today: string;
 }) {
   const totals = group.totals;
   const yours = group.adminId === null;
@@ -232,12 +236,19 @@ export function AdminCard({
           noDate={totals.noDate}
           onTrack={totals.onTrack}
           held={totals.held}
+          overdueEarlier={card.overdueEarlier}
         />
       </div>
 
       <PartsBar bar={boardBar(totals)} label={partsLabel(totals)} className="h-3" />
 
-      <MonthClock facts={totals} share={share} daysLeft={daysLeft} clockWords={clockWords} />
+      <MonthClock
+        facts={totals}
+        share={share}
+        daysLeft={daysLeft}
+        clockWords={clockWords}
+        action={<NextAction action={nextActionWords(card, totals, today)} />}
+      />
 
       <div className="grid grid-cols-3 gap-2" data-slot="admin-card-facts">
         <FactBox
@@ -272,6 +283,34 @@ export function AdminCard({
         ))}
       </ul>
     </article>
+  );
+}
+
+/**
+ * The card's next action (owner 2 Dec 2026): one tap opens the named deliverable (a drill-down,
+ * §14.2); "Add dates to track deadlines" names none, so it is words only.
+ */
+function NextAction({ action }: { action: ReturnType<typeof nextActionWords> }) {
+  if (!action) return null;
+  const words = cn("text-sm font-medium", TONE_TEXT[action.tone]);
+  if (!action.href) {
+    return (
+      <span className={words} data-slot="next-action">
+        {action.text}
+      </span>
+    );
+  }
+  return (
+    <DrillLink
+      href={action.href}
+      data-slot="next-action"
+      className={cn(
+        words,
+        "focus-visible:ring-ring -my-2.5 inline-flex min-h-11 min-w-0 items-center rounded-sm break-words outline-none hover:underline focus-visible:ring-2",
+      )}
+    >
+      {action.text}
+    </DrillLink>
   );
 }
 

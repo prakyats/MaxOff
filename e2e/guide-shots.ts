@@ -1364,7 +1364,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
     crop: main,
     badge: 2,
-    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+    alt: "Client work By Admin with an Admin's card highlighted: the done ring and status, Overdue with the ones from earlier, No date, On track and On hold, the bar that adds up, the month line with the next thing to do, the facts row, and each client on one line with its own bar.",
   },
   {
     id: "owner/client-summary",

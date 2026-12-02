@@ -10,6 +10,7 @@ import {
   clientTotals,
   daysWords,
   delayPatterns,
+  nextActionWords,
   delayWords,
   type DelayFact,
   EMPTY_BOARD,
@@ -539,5 +540,63 @@ describe("the By Admin card's words (owner 1 Dec 2026)", () => {
     expect(approveWords(null)).toBe("—");
     expect(approveWords(3.4)).toBe("3 h");
     expect(approveWords(33.6)).toBe("1.4 d");
+  });
+});
+
+describe("the By Admin card's next action (v3.4, owner 2 Dec 2026)", () => {
+  const item = {
+    itemId: "i1",
+    projectId: "p1",
+    cycleId: "c1",
+    clientId: "k1",
+    title: "Reel 3",
+    clientName: "North Studio",
+  };
+  const none = { oldestOverdue: null, nextDue: null, dueThisWeek: 0 };
+
+  it("names the oldest overdue deliverable first, in red, opening it", () => {
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, days: 16 }, nextDue: { ...item, date: "2026-12-04" } },
+        { noDate: 2 },
+        "2026-12-02",
+      ),
+    ).toEqual({
+      text: "Oldest overdue: Reel 3 (North Studio), 16 days",
+      tone: "bad",
+      href: "/clients/k1/projects/p1?cycle=c1&item=i1",
+    });
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, cycleId: null, days: 1 } },
+        { noDate: 0 },
+        "2026-12-02",
+      ),
+    ).toMatchObject({
+      text: "Oldest overdue: Reel 3 (North Studio), 1 day",
+      href: "/clients/k1/projects/p1?item=i1",
+    });
+  });
+
+  it("else what is due this week and the next one, with its IST day", () => {
+    const at = (date: string, week = 2) =>
+      nextActionWords(
+        { ...none, dueThisWeek: week, nextDue: { ...item, date } },
+        { noDate: 0 },
+        "2026-12-02",
+      )?.text;
+    expect(at("2026-12-02")).toBe("Due this week: 2 · next Reel 3 (North Studio), today");
+    expect(at("2026-12-03")).toBe("Due this week: 2 · next Reel 3 (North Studio), tomorrow");
+    expect(at("2026-12-04")).toBe("Due this week: 2 · next Reel 3 (North Studio), Friday");
+    expect(at("2026-12-12", 0)).toBe("Due this week: 0 · next Reel 3 (North Studio), 12 Dec");
+  });
+
+  it("asks for dates when every open deliverable is undated; nothing when nothing is open", () => {
+    expect(nextActionWords(none, { noDate: 3 }, "2026-12-02")).toEqual({
+      text: "Add dates to track deadlines",
+      tone: "warn",
+      href: null,
+    });
+    expect(nextActionWords(none, { noDate: 0 }, "2026-12-02")).toBeNull();
   });
 });

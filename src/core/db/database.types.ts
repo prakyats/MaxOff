@@ -6222,6 +6222,32 @@ export type Database = {
           told_at: string;
         }[];
       };
+      report_admin_facts_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          due_this_week: number;
+          escalated: number;
+          next_due_client_id: string;
+          next_due_client_name: string;
+          next_due_cycle_id: string;
+          next_due_date: string;
+          next_due_item_id: string;
+          next_due_project_id: string;
+          next_due_title: string;
+          oldest_overdue_client_id: string;
+          oldest_overdue_client_name: string;
+          oldest_overdue_cycle_id: string;
+          oldest_overdue_days: number;
+          oldest_overdue_item_id: string;
+          oldest_overdue_project_id: string;
+          oldest_overdue_title: string;
+          overdue_earlier: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
       report_client_board: {
         Args: {
           p_client_id?: string;
