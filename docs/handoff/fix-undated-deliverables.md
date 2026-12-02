@@ -81,7 +81,8 @@ Not chosen: a default day on item lists.
   - Guide: Owner Client work and client summary, Admin bulk edit note. Pictures retaken: `owner/report-client-work-admin`, `owner/client-summary`.
   - e2e: the undated client summary (client-deliverables.spec), 33/33 at 1280/375/430.
 - **Next:**
-  - The Owner's Today Attention row "‹Admin› · ‹n› without dates", after v3.2 merges.
+  - ~~The Owner's Today Attention row~~ **Not in v3.0.2 (advisor, 2 Dec):** v3.0.2 ships without it; the row "‹Admin› · ‹n› without dates" is a tiny follow-up PR after v3.2 merges (IDEAS). "At risk" beside "On pace" stays as specified.
+  - owner-assignee.spec reads the card's new name ("Your clients", 781c21db).
   - The speed gate: `/reports/client-work` (including `?view=admin`) and `/clients/<id>`, as the Owner.
   - Full CI, then READY and the PR.
 - Reference: the approved sample is in the scratchpad copy of `docs/design/reports-at-a-glance-sample.html` (from `origin/ci-staging-screenshots`).
