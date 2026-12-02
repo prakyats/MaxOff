@@ -201,16 +201,22 @@ function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
             {facts.done} of {facts.planned} done
           </span>
         )}
+        {facts.noDate > 0 ? (
+          <span className="text-attention text-sm font-medium" data-slot="summary-no-date">
+            · {facts.noDate} {facts.noDate === 1 ? "has" : "have"} no date
+          </span>
+        ) : null}
       </p>
       <SummaryBar
         bar={boardBar(facts)}
-        label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.onTrack} on track, ${facts.held} on hold; ${openCount(facts)} not done`}
+        label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.noDate} with no date, ${facts.onTrack} on track, ${facts.held} on hold; ${openCount(facts)} not done`}
       />
       <SummaryKey
         done={facts.done}
+        overdue={facts.overdue}
+        noDate={facts.noDate}
         onTrack={facts.onTrack}
         held={facts.held}
-        overdue={facts.overdue}
       />
       {extras.length > 0 ? (
         <p className="text-muted-foreground text-xs" data-slot="summary-extras">

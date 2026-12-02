@@ -376,6 +376,30 @@ export function periodShare(period: Pick<Period, "from" | "to">, today: ISODate)
   return (days({ from: period.from, to: today }) / days(period)) * 100;
 }
 
+/**
+ * Days left in the period counting today (IST), or null when today is not in it (a past or a
+ * future period): the By Admin card's pace reads it (owner 1 Dec 2026).
+ */
+export function daysLeftIn(period: Pick<Period, "from" | "to">, today: ISODate): number | null {
+  if (today < period.from || today > period.to) return null;
+  return days({ from: today, to: period.to });
+}
+
+/**
+ * The month clock's words for what is still open (owner 1 Dec 2026): "this month" while the period
+ * runs; "at month end" once it has ended (the week's end, the period's end alike).
+ */
+export function clockWords(period: Period, today: ISODate): string {
+  if (today <= period.to) {
+    if (period.kind === "month") return "this month";
+    if (period.kind === "week") return "this week";
+    return "in this period";
+  }
+  if (period.kind === "month") return "at month end";
+  if (period.kind === "week") return "at the week's end";
+  return "at the period's end";
+}
+
 /** The period before, in a few words: "vs Oct", "vs last week", "vs the days before". */
 export function previousWords(period: Period, today: ISODate): string {
   const before = previousPeriod(period);

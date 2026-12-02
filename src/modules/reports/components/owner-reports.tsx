@@ -380,9 +380,9 @@ export function ClientDeliverablesSkeleton({
 }
 
 /**
- * The By Admin view while it loads (owner 30 Nov 2026), traced: the team strip's four tiles, the
- * compare block with three rows, then two Admin cards of the card's own shape (ring and name,
- * the bar, the pace line, the four tiles, the extras line and three client lines).
+ * The By Admin view while it loads, traced: the team strip's four tiles, then two Admin cards of
+ * the approved card's shape (1 Dec 2026: header, ring and four counts, the bar, the month clock,
+ * the facts row and three 44 px client rows).
  */
 export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string }) {
   return (
@@ -400,48 +400,58 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
           </div>
         ))}
       </div>
-      <div className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3">
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="grid min-h-11 grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 px-1 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
-          >
-            <Skeleton className="h-3.5 w-20 max-w-full" />
-            <Skeleton className="h-3 w-full max-w-full rounded-full" />
-            <Skeleton className="ml-auto h-3 w-8" />
-          </div>
-        ))}
-      </div>
       <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
         {[0, 1].map((card) => (
           <div
             key={card}
-            className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+            className="border-border bg-card grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border px-4 py-4 sm:px-5"
           >
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-14 rounded-full" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-4 w-32 max-w-full" />
-                <Skeleton className="h-6 w-28 max-w-full" />
+            {/* The card's header: avatar, name and sub-line, status chip (wraps, as the card's). */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-48 max-w-full" />
+              </div>
+              <Skeleton className="h-6 w-16 max-w-full shrink-0 rounded-full" />
+            </div>
+            {/* The ring and the four counts. */}
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+              <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
+              <div className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5">
+                {[0, 1, 2, 3].map((count) => (
+                  <div key={count} className="flex h-7 min-w-0 items-center gap-1.5">
+                    <Skeleton className="size-2.5 rounded-sm" />
+                    <Skeleton className="h-5 w-16 max-w-full" />
+                  </div>
+                ))}
               </div>
             </div>
-            <Skeleton className="h-2.5 w-full max-w-full rounded-full" />
-            <Skeleton className="h-3 w-40 max-w-full" />
-            <div className="grid grid-cols-4 gap-2">
-              {[0, 1, 2, 3].map((tile) => (
-                <Skeleton key={tile} className="h-12 rounded-md" />
+            <Skeleton className="h-3 w-full max-w-full rounded-full" />
+            {/* The month clock: its track and the line under it. */}
+            <div>
+              <Skeleton className="mb-1.5 h-1.5 w-full max-w-full rounded-full" />
+              <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
+                <Skeleton className="h-3.5 w-36 max-w-full" />
+                <Skeleton className="h-3.5 w-16 max-w-full" />
+              </div>
+            </div>
+            {/* The facts row. */}
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((fact) => (
+                <Skeleton key={fact} className="h-14 rounded-lg" />
               ))}
             </div>
-            <Skeleton className="h-3 w-56 max-w-full" />
-            <div className="flex flex-col">
+            {/* The clients, each a 44 px row. */}
+            <div className="border-border flex flex-col border-t">
               {[0, 1, 2].map((line) => (
                 <div
                   key={line}
-                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
+                  className="my-1 grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-2.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,5.25rem)_auto]"
                 >
                   <Skeleton className="h-3.5 w-24 max-w-full" />
                   <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
-                  <Skeleton className="ml-auto h-3 w-16" />
+                  <Skeleton className="ml-auto h-3 w-16 max-w-full" />
                 </div>
               ))}
             </div>

@@ -48,6 +48,7 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
   - (8) **Project stages** added, renamed, reordered freely; removed = archived (`project_stages.archived_at`), ticks kept in the history.
   - (9) **The item list feeds later cycles only**; the current cycle's items are edited on the cycle; new items never in a past cycle; **≤ 100 items per cycle**.
   - (10) **Planned date** optional, any date; overdue = before today (IST) and still open.
+    **Owner amendment (1 Dec 2026, v3.0.2):** an undated deliverable counts in its period by its period date (planned date, else the cycle's end, else the delivery date); it is "No date" (amber) while its period runs and **overdue once its period has ended without it being done**, in the reports, the end-of-day report and the morning message (the per-item E1 notice stays for dated ones only). Planned dates stay optional. WORKFLOWS §5.4 item 10.
   - (11) **Done-but-unapproved items are not in the carry decision**; they wait for approval in their cycle; rejected after the period, they join the carry list.
   - (12) **A carried item takes** title, notes, custom fields and stage ticks (original times and people); planned date cleared; "Carried from September".
   - (13) **Carry forward refused on an Inactive client** (Close or Leave pending only); allowed on Paused (creates the next cycle).

@@ -141,9 +141,10 @@ export function SummaryPager({
 }
 
 /**
- * The period's planned deliverables as one bar of four parts that add up to it: done (green), on
- * track (neutral), on hold (a lighter neutral) and overdue (red, the only red on the card: the
- * colour rule). `label` is what assistive tech reads.
+ * The period's planned deliverables as one bar of five parts that add up to it, in the owner's
+ * order (1 Dec 2026): done (green), overdue (red, the only red on the card: the colour rule), no
+ * date (amber, never red), on track (neutral) and on hold (a lighter neutral). `label` is what
+ * assistive tech reads.
  */
 export function SummaryBar({
   bar,
@@ -162,13 +163,18 @@ export function SummaryBar({
       className={cn("bg-neutral-soft flex h-2.5 w-full overflow-hidden rounded-full", className)}
     >
       <span className="bg-success h-full" style={{ width: `${bar.done}%` }} data-part="done" />
+      <span className="bg-danger h-full" style={{ width: `${bar.overdue}%` }} data-part="overdue" />
+      <span
+        className="bg-attention h-full"
+        style={{ width: `${bar.noDate}%` }}
+        data-part="no-date"
+      />
       <span
         className="bg-neutral/40 h-full"
         style={{ width: `${bar.onTrack}%` }}
         data-part="on-track"
       />
       <span className="bg-neutral/15 h-full" style={{ width: `${bar.held}%` }} data-part="held" />
-      <span className="bg-danger h-full" style={{ width: `${bar.overdue}%` }} data-part="overdue" />
     </div>
   );
 }
@@ -176,14 +182,16 @@ export function SummaryBar({
 /** The key under the bar: each part with its count (the counts add up to the planned). */
 export function SummaryKey({
   done,
+  overdue,
+  noDate,
   onTrack,
   held,
-  overdue,
 }: {
   done: number;
+  overdue: number;
+  noDate: number;
   onTrack: number;
   held: number;
-  overdue: number;
 }) {
   const item = "flex items-center gap-1.5";
   return (
@@ -199,6 +207,12 @@ export function SummaryKey({
         <li className={cn(item, "text-danger")}>
           <span aria-hidden className="bg-danger size-2 rounded-full" />
           {overdue} overdue
+        </li>
+      ) : null}
+      {noDate > 0 ? (
+        <li className={cn(item, "text-attention")} data-part="no-date">
+          <span aria-hidden className="bg-attention size-2 rounded-full" />
+          {noDate} no date
         </li>
       ) : null}
       <li className={item}>

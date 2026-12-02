@@ -7,7 +7,7 @@ The audit behind it: the same concept is computed differently on different scree
 ## Rules for every screen
 
 1. **One definition per word** (the glossary below), computed in ONE place (one SQL function or one TS domain function) and reused by every screen, report and email. A contract test proves they agree.
-2. **Numbers on a card add up.** For deliverables: Done + Overdue + On track + On hold = Planned. A bar shows exactly those four parts (green, red, grey, hatched).
+2. **Numbers on a card add up.** For deliverables: Done + Overdue + No date + On track + On hold = Planned. A bar shows exactly those parts (green, red, amber, grey, hatched); No date since v3.0.2 (an undated deliverable in a running cycle; overdue once its period ends).
 3. **One home per question:**
 
    | Question | Home |

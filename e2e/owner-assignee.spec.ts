@@ -171,12 +171,12 @@ test.describe("the Owner", () => {
       await page.goto("/reports/client-work?view=admin");
       await hydrated(page);
       const view = page.locator('[data-slot="client-work-by-admin"]');
-      const yours = view.locator('[data-slot="admin-work-card"][aria-label="Yours"]');
+      const yours = view.locator('[data-slot="admin-work-card"][aria-label="Your clients"]');
       await expect(yours).toHaveCount(1);
       await expect(yours).toContainText(name);
-      await expect(view.locator(`[data-slot="admin-work-card"][aria-label="${me}"]`)).toHaveCount(
-        0,
-      );
+      await expect(
+        view.locator(`[data-slot="admin-work-card"][aria-label="${me}'s clients"]`),
+      ).toHaveCount(0);
     } finally {
       await removeClientFixture(name);
     }

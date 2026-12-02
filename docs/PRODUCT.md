@@ -45,13 +45,14 @@ It answers these questions every day:
 |---|---|---|
 | **Overdue** | Not done, and its date or deadline has passed. A task handed in and waiting for the Owner is **"waiting for you"**, never overdue. Held work is never overdue. | `app.task_is_overdue()`, `app.deliverable_is_overdue()`; TS `isTaskOverdue`, `deliverableStatus` |
 | **Pending** (deliverables) | Planned, not done, not yet due, not on hold. Called **"On track"** on screen. | `app.deliverable_status()` |
+| **No date** (deliverables, v3.0.2) | Planned in a running cycle with no planned date, not done, period not yet ended. Shown in amber. Its period date is the cycle's end (or the project's delivery date); once that passes it is **Overdue**. | `app.deliverable_period_date()`, `app.deliverable_status()` |
 | **Done** | Finished. A deliverable is done when approved (since D3, the same step). Revenue still counts a one-time project when the project completes, and Revenue says so. | `app.deliverable_status()` |
 | **On time** | "x of y done (z%)": done on or before its date. The denominator is always "done". | `onTimeLabel` |
 | **Waiting** | Needs the Owner's decision. A waiting attendance day is never counted as present or absent anywhere. | `app.decisions_waiting()`, `app.attendance_bucket()` |
 | **Late** (attendance) | A cleared Late disappears everywhere: Today, the end-of-day report, the month counts. | (v7.0) |
 | **Free / Half day** | Someone on a half day is "Half day", never "Free". | (v6.0) |
 
-Rules that follow from it: numbers on a card add up (deliverables: Done + Overdue + On track + On hold = Planned); one home per question (what needs me now → Today; what do I decide → Approvals; how did we do over a period → Reports; money → Revenue; who's where → Calendar; the others link to the home); the same words everywhere ("deliverables", never "client items"; one time format: "3 h late", "2 days late", "waiting 1 day"); told once (one fact reaches the Owner once a morning, in the 08:00 IST morning message, WORKFLOWS §9).
+Rules that follow from it: numbers on a card add up (deliverables: Done + Overdue + No date + On track + On hold = Planned); one home per question (what needs me now → Today; what do I decide → Approvals; how did we do over a period → Reports; money → Revenue; who's where → Calendar; the others link to the home); the same words everywhere ("deliverables", never "client items"; one time format: "3 h late", "2 days late", "waiting 1 day"); told once (one fact reaches the Owner once a morning, in the 08:00 IST morning message, WORKFLOWS §9).
 
 ---
 
