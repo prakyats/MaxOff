@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { COMPACT_COUNTS } from "./glance";
+import { COMPACT_COUNTS, RING_SIZE } from "./glance";
 
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
@@ -148,7 +148,7 @@ export function SummaryBodySkeleton() {
   return (
     <div aria-hidden className={SUMMARY_BODY_CLASS}>
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-        <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
+        <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />
         <div className={COMPACT_COUNTS}>
           {[0, 1, 2, 3].map((count) => (
             <div key={count} className="flex h-7 items-center">

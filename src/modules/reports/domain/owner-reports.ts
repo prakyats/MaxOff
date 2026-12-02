@@ -667,24 +667,6 @@ export function approveWords(hours: number | null): string {
 
 export type Tone = "good" | "warn" | "bad" | "quiet";
 
-/**
- * The month clock's pace (owner 1 Dec 2026), only while the period runs (`daysLeft` not null):
- * "On pace" when the share done keeps up with the share of the period gone, else how many a day
- * finish what is open in the days left ("2 a day to finish"), red when something is overdue.
- */
-export function paceWords(
-  facts: BoardFacts,
-  share: number,
-  daysLeft: number | null,
-): { text: string; tone: Tone } | null {
-  if (daysLeft === null) return null;
-  const open = facts.planned - facts.done - facts.held;
-  const donePercent = facts.planned > 0 ? (facts.done / facts.planned) * 100 : 100;
-  if (open <= 0 || donePercent >= share) return { text: "On pace", tone: "good" };
-  const perDay = Math.ceil(open / Math.max(1, daysLeft));
-  return { text: `${perDay} a day to finish`, tone: facts.overdue > 0 ? "bad" : "warn" };
-}
-
 /** A client's one key number on the card (owner 1 Dec 2026): the worst thing about it first. */
 export function clientKeyNumber(client: BoardFacts): { text: string; tone: Tone } {
   if (client.overdue > 0) return { text: `${client.overdue} overdue`, tone: "bad" };

@@ -2,13 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 
-import {
-  type BoardBar,
-  type BoardFacts,
-  paceWords,
-  percentOf,
-  type Tone,
-} from "../domain/owner-reports";
+import { type BoardBar, type BoardFacts, percentOf, type Tone } from "../domain/owner-reports";
 
 /**
  * Reports at a glance (owner 1–2 Dec 2026, `docs/design/reports-at-a-glance-sample.html`): one
@@ -26,7 +20,20 @@ export const TONE_TEXT: Record<Tone, string> = {
   quiet: "text-muted-foreground",
 };
 
-/** The ring: the share done, "17 / of 24 done" in it. */
+/**
+ * The ring's size (owner 2 Dec 2026): 88 px on a phone so it shares one band with its four counts,
+ * 112 px from `sm` up. Shared with the skeletons that trace it.
+ */
+export const RING_SIZE = "size-[5.5rem] sm:size-28";
+
+/** The ring's circle: radius and stroke in its 100-unit box (the label keeps clear of the stroke). */
+const RING_R = 44;
+const RING_STROKE = 8;
+
+/**
+ * The ring: the share done, the done count big inside it and "of 16" small under it (owner 2 Dec
+ * 2026: the label never touches the stroke, at any width or text size; "done" is in the name).
+ */
 export function DoneRing({
   done,
   planned,
@@ -42,32 +49,43 @@ export function DoneRing({
       role="img"
       aria-label={planned === 0 ? "Nothing planned" : `${done} of ${planned} done (${value}%)`}
       data-slot="done-ring"
-      className={cn("relative size-24 shrink-0 sm:size-28", className)}
+      className={cn("relative shrink-0", RING_SIZE, className)}
     >
       <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
         <circle
           cx="50"
           cy="50"
-          r="42"
+          r={RING_R}
           fill="none"
-          strokeWidth="10"
+          strokeWidth={RING_STROKE}
           className="stroke-neutral-soft"
         />
         <circle
           cx="50"
           cy="50"
-          r="42"
+          r={RING_R}
           fill="none"
-          strokeWidth="10"
+          strokeWidth={RING_STROKE}
           pathLength={100}
           strokeDasharray={`${value} ${100 - value}`}
           strokeLinecap={value > 0 && value < 100 ? "round" : "butt"}
           className="stroke-success"
+          data-slot="done-ring-stroke"
         />
       </svg>
-      <span className="absolute inset-0 grid place-content-center text-center leading-none">
-        <span className="text-2xl font-semibold tabular-nums">{done}</span>
-        <span className="text-muted-foreground mt-1 text-xs">of {planned} done</span>
+      <span className="absolute inset-0 grid place-content-center text-center">
+        <span
+          aria-hidden
+          data-slot="done-ring-label"
+          className="flex flex-col items-center gap-0.5 leading-none"
+        >
+          <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">
+            {done}
+          </span>
+          <span className="text-muted-foreground text-xs leading-none tabular-nums">
+            of {planned}
+          </span>
+        </span>
       </span>
     </div>
   );
@@ -160,6 +178,13 @@ export function PartCount({
 }
 
 /** The ring's four open parts, in the owner's order (the ring itself is the fifth: done). */
+/**
+ * The By Admin card's counts: a 2×2 grid beside the ring on a phone (owner 2 Dec 2026: one band),
+ * as many columns as fit from `sm` up.
+ */
+export const ADMIN_COUNTS =
+  "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] sm:gap-x-3.5";
+
 export const COMPACT_COUNTS =
   "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5";
 
@@ -184,14 +209,7 @@ export function PartCounts({
   compact?: boolean;
 }) {
   return (
-    <div
-      className={
-        compact
-          ? COMPACT_COUNTS
-          : "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5"
-      }
-      data-slot="admin-card-counts"
-    >
+    <div className={compact ? COMPACT_COUNTS : ADMIN_COUNTS} data-slot="admin-card-counts">
       <PartCount
         part="overdue"
         label="Overdue"
@@ -236,7 +254,10 @@ export function MonthClock({
   action,
 }: {
   facts: BoardFacts;
-  /** v3.4 (the By Admin card): the next action in place of the pace words. */
+  /**
+   * v3.4 (owner 2 Dec 2026): the By Admin card's next action at the line's end. The pace words
+   * ("On pace", "2 a day to finish") are gone everywhere: the owner found them unhelpful.
+   */
   action?: ReactNode;
   /** The share of the period gone (0–100). */
   share: number;
@@ -246,7 +267,6 @@ export function MonthClock({
   clockWords: string;
 }) {
   const open = facts.planned - facts.done - facts.held;
-  const pace = paceWords(facts, share, daysLeft);
   return (
     <div data-slot="month-clock">
       {daysLeft !== null ? (
@@ -265,13 +285,7 @@ export function MonthClock({
         <span>
           <b className="font-semibold">{open} not done</b> {clockWords}
         </span>
-        {action !== undefined ? (
-          action
-        ) : pace ? (
-          <span className={cn("font-medium", TONE_TEXT[pace.tone])} data-slot="pace">
-            {pace.text}
-          </span>
-        ) : null}
+        {action}
       </p>
     </div>
   );

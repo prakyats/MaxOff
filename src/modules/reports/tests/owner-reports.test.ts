@@ -21,7 +21,6 @@ import {
   outsideWords,
   overdueAll,
   paceStatus,
-  paceWords,
   peopleRows,
   percentOf,
   type PersonFacts,
@@ -492,23 +491,7 @@ describe("the By Admin card's words (owner 1 Dec 2026)", () => {
     expect(paceStatus(facts({ planned: 4, onTrack: 4 }))).toBe("on-track");
   });
 
-  it("the month clock: on pace, or how many a day finish what is open", () => {
-    // 14 of 28 done with 71% of the month gone and 9 days left: 14 open, 2 a day.
-    expect(paceWords(facts({ planned: 28, done: 14, noDate: 9, onTrack: 5 }), 71, 9)).toEqual({
-      text: "2 a day to finish",
-      tone: "warn",
-    });
-    expect(
-      paceWords(facts({ planned: 36, done: 18, overdue: 8, noDate: 4, onTrack: 6 }), 71, 9),
-    ).toEqual({
-      text: "2 a day to finish",
-      tone: "bad",
-    });
-    expect(paceWords(facts({ planned: 24, done: 17, onTrack: 3, held: 4 }), 70, 9)).toEqual({
-      text: "On pace",
-      tone: "good",
-    });
-    expect(paceWords(facts({ planned: 4, done: 1, onTrack: 3 }), 50, null)).toBeNull();
+  it("the month clock's days left and words", () => {
     expect(daysLeftIn(monthOf(TODAY), TODAY)).toBe(6);
     expect(daysLeftIn(monthOf("2026-10-05"), TODAY)).toBeNull();
     expect(clockWords(monthOf(TODAY), TODAY)).toBe("this month");

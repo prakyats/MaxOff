@@ -57,7 +57,7 @@ export const OWNER_GUIDE: Guide = {
               "On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.",
             ),
             text(
-              "On a laptop, Help (this guide) is in the account menu under your name, beside Me, and at the foot of the sidebar.",
+              "On a laptop, your photo (or initials) at the top right opens Me in one click. Help (this guide) is at the foot of the sidebar.",
             ),
           ],
           keywords: ["more", "bottom bar", "menu", "phone", "navigation", "title bar", "sheet"],
@@ -83,7 +83,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Your own page: profile, notifications, appearance and help.",
           blocks: [
             text(
-              "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              "Me opens with who you are: your photo, name, role and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             ),
             text("You do not mark attendance or take leave, so Me has no My work rows for you."),
           ],
@@ -830,7 +830,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables, the pace and what is stuck, on one screen.",
           blocks: [
             text(
-              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month" and the pace: "On pace", or how many a day finish the month. In the corner, the days left in the month, today included.',
+              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month". In the corner, the days left in the month, today included.',
             ),
             steps(
               "Open More, then Reports.",

@@ -6,7 +6,15 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { type BoardFacts, boardBar } from "../domain/owner-reports";
 import { briefStuckWords, daysLeftWords, type RowKey } from "../domain/brief";
-import { COMPACT_COUNTS, DoneRing, MonthClock, PartCounts, PartsBar, partsLabel } from "./glance";
+import {
+  COMPACT_COUNTS,
+  DoneRing,
+  MonthClock,
+  PartCounts,
+  PartsBar,
+  partsLabel,
+  RING_SIZE,
+} from "./glance";
 
 /**
  * The Reports brief (v3.4 "Reports at a glance", owner 1–2 Dec 2026): the first thing on the
@@ -113,7 +121,7 @@ export function ReportsBriefSkeleton({ month }: { month: string }) {
         </span>
       </BriefHeader>
       <div aria-hidden className="flex flex-wrap items-center gap-3 sm:gap-4">
-        <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
+        <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />
         <div className={COMPACT_COUNTS}>
           {[0, 1, 2, 3].map((count) => (
             <div key={count} className="flex h-7 items-center">

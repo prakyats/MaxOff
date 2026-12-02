@@ -17,6 +17,12 @@ Owner-approved 1–2 Dec 2026 (sample on PR #181: `docs/design/reports-at-a-glan
 - Guide: the By Admin paragraph and the `owner/report-client-work-admin` alt; its picture joins tomorrow's single run.
 - Speed gate scope adds `/reports/client-work?view=admin` by a same-machine A/B (the probe takes no query).
 
+## Addition 2 (owner 2 Dec 2026, via the advisor): ring, pace, avatar
+- Ring (`glance.tsx`, all three places): 88 px on phones (`RING_SIZE`), 112 px from `sm`; stroke 8 at r 44; label = the done count + "of N" in `text-xs` (the advisor asked 13 px; the design-tokens lint allows only the type scale, so 12 px). The By Admin counts are 2×2 beside the ring on phones (`ADMIN_COUNTS`). e2e `ringLabelsClear` checks the label sits inside the inner circle with 8 px clear at 100/130/200 %.
+- Pace words removed everywhere (brief and card; `paceWords` and its test deleted). The brief keeps "30 days left, including today" and the stuck line.
+- Laptop header: the avatar is a plain link to `/me` (aria-label "Me", 44 px), drawn by the server `PersonAvatar` (no JS); the account menu (`user-menu`, `account-menu`, `account-menu-trigger`) is deleted; `ShellViewer` gains `id`. First-load JS shrinks (/calendar 711.8 → 704.7 KB, /today 660 → 654 KB). Specs: `shell.spec` (click → /me, back), `auth.spec`, `back-link.spec` (the theme menu is now its laptop overlay). Guide: way-finding and Use Me for Owner, Admin and Crew.
+- Speed gate scope: **every route for every role** (shared layout change), one probe set after the push.
+
 ## What changed
 - `modules/reports/components/glance.tsx`: the shared ring (`DoneRing`), `PartCounts` (with `compact`), `PartsBar`, `MonthClock`, `TONE_TEXT`. By Admin uses it (unchanged look).
 - `components/brief.tsx` + `domain/brief.ts`: `ReportsBrief` / skeleton, `ReportRowKey` / skeleton; `daysLeftWords`, `briefStuckWords`, `clientWorkKey`, `stuckKey`, `monthKey` (unit tests `tests/brief.test.ts`).

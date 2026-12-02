@@ -83,6 +83,58 @@ async function noScrollAtLargeText(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Owner 2 Dec 2026: every ring's label sits inside the ring's inner circle, at least 8 px from the
+ * stroke, at 100, 130 and 200 % text: its box's corners within the inner radius, and each edge
+ * 8 px inside it along both axes.
+ */
+async function ringLabelsClear(page: Page): Promise<void> {
+  for (const scale of [100, 130, 200]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, scale);
+    const rings = await page.locator('[data-slot="done-ring"]:visible').evaluateAll((all) =>
+      all.map((ring) => {
+        const box = ring.getBoundingClientRect();
+        const circle = ring.querySelector("circle");
+        const r = Number(circle?.getAttribute("r") ?? 0);
+        const stroke = Number(circle?.getAttribute("stroke-width") ?? 0);
+        const inner = ((r - stroke / 2) / 100) * box.width;
+        const label = ring.querySelector('[data-slot="done-ring-label"]')!.getBoundingClientRect();
+        const cx = box.left + box.width / 2;
+        const cy = box.top + box.height / 2;
+        const corners = [
+          [label.left, label.top],
+          [label.right, label.top],
+          [label.left, label.bottom],
+          [label.right, label.bottom],
+        ].map(([x, y]) => Math.hypot(x! - cx, y! - cy));
+        return {
+          inner,
+          corner: Math.max(...corners),
+          halfWidth: label.width / 2,
+          halfHeight: label.height / 2,
+        };
+      }),
+    );
+    expect(rings.length, "a ring on screen").toBeGreaterThan(0);
+    for (const ring of rings) {
+      expect(ring.corner, `the label inside the ring at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner,
+      );
+      expect(ring.halfWidth, `8 px clear sideways at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner - 8,
+      );
+      expect(ring.halfHeight, `8 px clear above and below at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner - 8,
+      );
+    }
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+}
+
 test.describe("Reports at a glance", () => {
   test.use({ storageState: storageStateFor("owner") });
 
@@ -154,6 +206,7 @@ test.describe("Reports at a glance", () => {
         (await card.locator('[data-slot="brief-stuck"]').boundingBox())?.height ?? 0,
       ).toBeGreaterThanOrEqual(44);
       await noScrollAtLargeText(page);
+      await ringLabelsClear(page);
 
       await card.locator('[data-slot="brief-stuck"]').click();
       await expect(page).toHaveURL(/\/reports\/stages$/);
@@ -189,6 +242,7 @@ test.describe("Reports at a glance", () => {
       expect(
         await widthsAddUp(page, '[data-slot="client-deliverables"] [data-slot="summary-bar"]'),
       ).toBeCloseTo(100);
+      await ringLabelsClear(page);
       if (info.project.name === "desktop") {
         // At 1280 the client's tab bar is wider than the screen at 200 % text (on main before
         // v3.4, IDEAS 2026-12-02): here only the summary itself is held to the screen.
@@ -344,6 +398,15 @@ test.describe("By Admin: the card's next action", () => {
       );
       await expect(card.locator('[data-slot="next-action"]')).toHaveAttribute("href", /item=/);
       await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveCount(0);
+      await ringLabelsClear(page);
+      // On a phone the ring and its four counts share one band (owner 2 Dec 2026).
+      if (info.project.name !== "desktop") {
+        const ring = await card.locator('[data-slot="done-ring"]').boundingBox();
+        const counts = await card.locator('[data-slot="admin-card-counts"]').boundingBox();
+        expect(ring?.width ?? 0).toBeLessThanOrEqual(90);
+        expect(counts!.x).toBeGreaterThan(ring!.x + ring!.width);
+        expect(counts!.y + counts!.height).toBeLessThanOrEqual(ring!.y + ring!.height + 8);
+      }
     } finally {
       await fixture.cleanup();
     }

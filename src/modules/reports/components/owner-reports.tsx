@@ -10,6 +10,7 @@ import {
   SummaryPager,
   SummarySwitch,
 } from "./client-deliverables-view";
+import { ADMIN_COUNTS, RING_SIZE } from "./glance";
 
 import {
   type ClientWorkFacts,
@@ -417,8 +418,8 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
             </div>
             {/* The ring and the four counts. */}
             <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
-              <div className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5">
+              <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
+              <div className={ADMIN_COUNTS}>
                 {[0, 1, 2, 3].map((count) => (
                   <div key={count} className="flex h-7 min-w-0 items-center gap-1.5">
                     <Skeleton className="size-2.5 rounded-sm" />
