@@ -157,9 +157,7 @@ test.describe("the Owner's client deliverable summary", () => {
 test.describe("By Admin on a phone: no accidental taps (owner 30 Nov 2026)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("the compare rows and client lines are 44 px or taller, 8 px apart", async ({
-    page,
-  }, info) => {
+  test("the client rows are 44 px or taller, 8 px apart", async ({ page }, info) => {
     test.skip(!isPhone(info), "the phone widths, 375 and 430");
     const client = await summaryClient(info);
     try {
@@ -172,10 +170,7 @@ test.describe("By Admin on a phone: no accidental taps (owner 30 Nov 2026)", () 
             return { top: box.top, bottom: box.bottom, height: box.height };
           }),
         );
-      for (const selector of [
-        '[data-slot="compare-bars"] > button',
-        '[data-slot="admin-work-clients"] > li > a',
-      ]) {
+      for (const selector of ['[data-slot="admin-work-clients"] > li > a']) {
         const rows = await boxes(selector);
         expect(rows.length, selector).toBeGreaterThan(0);
         for (const row of rows) expect(row.height, selector).toBeGreaterThanOrEqual(44);

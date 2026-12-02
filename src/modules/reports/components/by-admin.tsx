@@ -14,7 +14,6 @@ import {
   boardBar,
   clientKeyNumber,
   EMPTY_ADMIN_FACTS,
-  onTimeWords,
   openCount,
   PACE_STATUS_LABELS,
   paceStatus,
@@ -65,7 +64,7 @@ function DoneRing({ done, planned }: { done: number; planned: number }) {
       role="img"
       aria-label={planned === 0 ? "Nothing planned" : `${done} of ${planned} done (${value}%)`}
       data-slot="done-ring"
-      className="relative size-24 shrink-0"
+      className="relative size-24 shrink-0 sm:size-28"
     >
       <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
         <circle
@@ -171,7 +170,7 @@ export function TeamStrip({ totals, versus }: { totals: BoardFacts; versus: stri
         label="On time"
         value={onTime === null ? "—" : `${onTime}%`}
         big
-        note={points(onTime, prevOnTime) ?? onTimeWords(totals.doneOnTime, totals.done)}
+        note={points(onTime, prevOnTime) ?? `${totals.doneOnTime} of ${totals.done} done`}
       />
     </div>
   );
@@ -324,7 +323,7 @@ export function AdminCard({
       data-slot="admin-work-card"
       data-status={group.status}
       className={cn(
-        "border-border bg-card grid min-w-0 scroll-mt-20 gap-3 rounded-xl border px-4 py-4 sm:px-5",
+        "border-border bg-card grid min-w-0 scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border px-4 py-4 sm:px-5",
         group.status === "behind" && "border-l-danger border-l-4",
         group.status === "at-risk" && "border-l-attention border-l-4",
       )}
@@ -348,10 +347,10 @@ export function AdminCard({
         <StatusChip status={group.status} />
       </header>
 
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:gap-4">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <DoneRing done={totals.done} planned={totals.planned} />
         <div
-          className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:gap-x-3.5"
+          className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5"
           data-slot="admin-card-counts"
         >
           <PartCount label="Overdue" value={totals.overdue} swatch="bg-danger" tone="bad" />
@@ -436,11 +435,11 @@ function ClientRow({ client }: { client: BoardClient }) {
     <li
       data-slot="admin-work-client"
       data-status={paceStatus(client)}
-      className="border-border border-b last:border-b-0"
+      className="border-border border-b py-1 last:border-b-0"
     >
       <DrillLink
         href={`/clients/${client.clientId}`}
-        className="focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-2.5 rounded-sm py-1.5 text-sm outline-none focus-visible:ring-2 sm:grid-cols-[minmax(0,1fr)_5.25rem_auto]"
+        className="focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-2.5 rounded-sm py-1.5 text-sm outline-none focus-visible:ring-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,5.25rem)_auto]"
       >
         <span className="truncate">{client.clientName}</span>
         <PartsBar bar={boardBar(client)} className="h-1.5" />

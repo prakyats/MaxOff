@@ -365,7 +365,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work",
     marker: 'data-slot="loading-client-work-report"',
-    hold: "/rest/v1/rpc/report_client_work",
+    hold: "/rest/v1/rpc/report_client_work_v2",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
@@ -382,7 +382,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work?period=month&view=admin",
     marker: 'data-slot="loading-by-admin"',
-    hold: "/rest/v1/rpc/report_client_board",
+    hold: "/rest/v1/rpc/report_client_board_v2",
     fixture: "client work",
     trace: {
       "team strip": {

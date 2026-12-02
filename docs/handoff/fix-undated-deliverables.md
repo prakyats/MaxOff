@@ -60,7 +60,19 @@ Not chosen: a default day on item lists.
   - `held-stripes` utility in `globals.css`.
   - Samples: `docs/handoff/samples/v302-by-admin-1280.png`, `v302-by-admin-375.png`, `v302-card-375.png`, from local data loaded by a scratchpad fixture (local only).
   - **Still to do on the card:** `AdminWorkSkeleton` (owner-reports.tsx) must trace the new card (no compare bars); e2e (owner-reports.spec By Admin, client-deliverables.spec's 44 px test, which uses `compare-bars`); the footer link "Open ‹Admin›'s clients ›" (the clients list has no Admin filter; asked).
-- **Asked the advisor (2 Dec), building around it meanwhile:**
+- **2 Dec, step 3 polish (the advisor's look):**
+  - Footer link dropped (the `?admin=` Clients filter is in IDEAS).
+  - "Behind" for any overdue is kept, a deliberate change from the sample, where Yours read On track.
+  - The facts differ per card in the fixture: report_admin_facts is per Admin, checked by a direct query.
+  - The ring is 112 px from `sm`.
+  - The strip's on-time note has no repeated %.
+  - The skeleton traces the new card; the card grid is `grid-cols-[minmax(0,1fr)]`, so nothing overflows at 200% text.
+  - The client rows sit 8 px apart.
+  - e2e updated: owner-reports By Admin (name order, the parts add up), client-deliverables (the 44 px rows), loading-screens (the `_v2` reads). All 24 affected tests pass.
+- **Advisor's answers (2 Dec):**
+  - (1) E1 is unchanged, dated items only; (b) is logged in IDEAS for the owner.
+  - (2) The nudge goes through the 08:00 `client_work_alerts` job to the client's Admin, ONE per client per cycle: "‹n› deliverables in ‹client› have no date". It's idempotent. Plus the Owner's Today Attention row "‹Admin› · ‹n› without dates". No line in the Owner's morning message. WORKFLOWS §9 row plus pgTAP: the Admin gets it, Crew doesn't, no duplicate on a re-run, none at 0. The guide too.
+
   - (1) Decision 4 and the E1 alert (`client_items_overdue_due` / `client_work_alerts`): reports-only (recommended), or E1 too, which would newly alert Admins?
   - (2) Who receives the "no date" nudge: is there an Admin 08:00 message, or a per-Admin line in the Owner's morning message?
 - **Next:**
