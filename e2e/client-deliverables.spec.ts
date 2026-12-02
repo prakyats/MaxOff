@@ -70,6 +70,35 @@ async function summaryClient(
 
 const summary = (page: Page) => page.locator('[data-slot="client-deliverables"]');
 
+/** v3.0.2: an Active client whose three deliverables this month have no planned date, one done. */
+async function undatedClient(info: TestInfo): Promise<{ id: string; name: string }> {
+  const name = `Undated client ${info.project.name} ${info.title.slice(0, 24)}`;
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const client = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name,
+    admin_id: await memberIdOf(USERS.admin.email),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+    client_id: client.id,
+  });
+  const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+    client_id: client.id,
+    name: "Undated project",
+    recurrence: "monthly",
+    stages: [],
+    items: ["Undated done", "Undated two", "Undated three"],
+  });
+  await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: null });
+  await serviceUpdate(`project_items?project_id=eq.${project}&title=eq.Undated%20done`, {
+    state: "done",
+    done_at: systemClock().toISOString(),
+    done_by: await memberIdOf(USERS.admin.email),
+  });
+  return { id: client.id, name };
+}
+
 test.describe("the Owner's client deliverable summary", () => {
   test.use({ storageState: storageStateFor("owner") });
 
@@ -126,6 +155,39 @@ test.describe("the Owner's client deliverable summary", () => {
       ).toBeVisible();
       expect(page.url()).toBe(url);
       expect(await page.evaluate(() => history.length)).toBe(entries);
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+
+  test("v3.0.2: deliverables with no date count, in amber, never as nothing planned", async ({
+    page,
+  }, info) => {
+    const client = await undatedClient(info);
+    try {
+      await page.goto(`/clients/${client.id}`);
+      await hydrated(page);
+      const section = summary(page);
+      await expect(section.locator('[data-slot="summary-empty"]')).toHaveCount(0);
+      await expect(section.locator('[data-slot="summary-headline"]')).toContainText("1 of 3 done");
+      await expect(section.locator('[data-slot="summary-no-date"]')).toHaveText("· 2 have no date");
+      await expect(
+        section.locator('[data-slot="summary-bar"] [data-part="no-date"]'),
+      ).toHaveAttribute("style", /width: ?66\./);
+      const parts = await section
+        .locator('[data-slot="summary-bar"] [data-part]')
+        .evaluateAll((spans) =>
+          spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
+        );
+      expect(parts.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100);
+      await expect(section.locator('[data-slot="summary-key"] [data-part="no-date"]')).toHaveText(
+        "2 no date",
+      );
+      // Nothing wider than the screen at 375 and 430.
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
     } finally {
       await removeClientFixture(client.name);
     }
