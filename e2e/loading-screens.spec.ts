@@ -349,15 +349,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/stages",
     marker: 'data-slot="loading-stages-report"',
-    hold: "/rest/v1/rpc/report_stage_durations",
+    // v3.3 Where work is stuck: one read; the first card (Stuck now, else Slowest steps, else the
+    // empty line) sits where the skeleton's first card does.
+    hold: "/rest/v1/rpc/report_work_stuck",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "first heading": {
-        held: '[data-slot="loading-stages-report"] h2',
-        settled: '[data-slot="stages-report"] h2',
+      "first card": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"]',
+        settled: '[data-slot="stages-report"] > :first-child',
       },
     },
   },

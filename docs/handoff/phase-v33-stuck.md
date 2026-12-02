@@ -28,5 +28,29 @@ Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; �
 - **Sample approved** (05:06). Polish done: (a) a truncated row line keeps its full text as a `title`; (b) the Stuck now edge is red only when a row has waited 5 days or more, else amber.
 - ROADMAP has no v3.3 section to tick.
 
+## Speed gate (Owner only; advisor 2 Dec)
+- CI probes, paired against `main-maxoff-staging`:
+  - 46815694049: `/reports` +2 ms and `/reports/stages` −50 ms last byte, both PASS. The run failed on 4 untouched routes.
+  - 46816596363: `/reports` −3 ms PASS, `/reports/stages` +63 ms (once). Untouched `/approvals`, `/reports/client-work` and a person were slow twice, with a uniform TTFB shift of about +110 ms.
+- **Same-machine A/B (the advisor's rule): PASS twice.** Setup: `main` c17187a (A) vs 335abc0 (B); production builds, each behind its own +150 ms logging proxy to local Supabase; `measure-seed.sql` + `measure-seed-work.sql`; `perf-probe --pair`; 10 samples; Owner.
+- Last byte, B vs A, run 1 / run 2 (ms):
+
+  | Route | Run 1 | Run 2 |
+  |---|---|---|
+  | `/approvals` | +3 | −44 |
+  | `/reports/client-work` | +5 | 0 |
+  | a person | −3 | +2 |
+  | `/clients` | +2 | 0 |
+  | `/notifications` | +1 | −2 |
+  | `/reports` | −1 | 0 |
+  | `/reports/stages` | +29 | +23 |
+  | a task | 0 | 0 |
+
+- Gate PASS on all 25 routes in both runs.
+- Reads: 3,120 each, identical by method and path except the intended swap on `/reports/stages` (`report_stage_durations` → `report_work_stuck`, one RPC each).
+
+## Full CI
+- 46815570099 was red, and the red was this branch's own: `loading-screens.spec` `/reports/stages` still held `report_stage_durations` and traced an `h2`. Fixed: it holds `report_work_stuck` and traces the first card (`stuck-card-skeleton`). Green locally at 1280, 375 and 430.
+
 ## Next
-Advisor feedback on the sample → polish (design passes by hand vs DESIGN.md) → guide picture → merge `main` → full CI (`gh workflow run CI --ref phase-v33-stuck -f full=true`) → speed gate on `/reports/stages` for the Owner (tell the advisor before dispatch; baseline `main-maxoff-staging`) → PR → READY.
+Full CI green on the fix → guide picture (daytime window) → PR → READY.

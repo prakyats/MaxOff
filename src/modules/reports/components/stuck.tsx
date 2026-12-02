@@ -286,7 +286,7 @@ export function StuckCardSkeleton({
   folded?: number;
 }) {
   return (
-    <div className={CARD_CLASS} aria-hidden>
+    <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
       <span className="flex h-5 items-center">
         <Skeleton className="h-4 w-36" />
       </span>
