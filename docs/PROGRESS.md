@@ -42,6 +42,7 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh (v3.1.1) | merged (#184) | **live** as `v3.1.1` (2 Dec, tag on c17187ad) | — | `docs/handoff/fix-live-refresh-view-switch.md` |
+| fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | PR #191 (A/Bs pass) → merge | `docs/handoff/fix-extra-work-held-tap.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).

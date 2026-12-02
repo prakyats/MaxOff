@@ -4,12 +4,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * `data-hold-tap` is for view controls only (ARCHITECTURE §14.2 l; the advisor on #89,
- * 2026-11-10): the calendar's handle, day boxes, tabs, toggles. A write replayed up to 2 s after
- * the tap would surprise people and skip a confirm sheet not yet drawn. The head script refuses a
- * submit button or one in a form or commit footer (`NEVER_HELD`); this holds the source to the
- * same rule: no marked element is a submit button or a solid commit action (the colour rule's
- * `primary`, `danger`, `approve`, or the `destructive` prop; ADR-0015). Batch 5 M3 widened it.
+ * `data-hold-tap` is for view controls and layer openers only (ARCHITECTURE §14.2 l; the advisor
+ * on #89, 2026-11-10, and on #191, 2026-12-02): the calendar's handle, day boxes, tabs, toggles,
+ * and buttons that only open a dialog or sheet (Add note, Request leave). A write replayed up to
+ * 2 s after the tap would surprise people and skip a confirm sheet not yet drawn. The head script
+ * refuses a submit button or one in a form or commit footer (`NEVER_HELD`); this holds the source
+ * to the same rule: no marked element is a submit button or a solid commit action (the colour
+ * rule's `primary`, `danger`, `approve`, or the `destructive` prop; ADR-0015). Batch 5 M3 widened
+ * it. A marked button says `type="button"`, and its name is unique on its screen (a replay finds
+ * the tapped control by name: a shared one could open another row's sheet).
  */
 const ROOT = join(process.cwd(), "src");
 
@@ -55,7 +58,40 @@ function markedTags(source: string): string[] {
   return tags;
 }
 
-describe("data-hold-tap marks view controls only", () => {
+/**
+ * The fixed names, each on a control drawn once on any screen (checked by hand, 2 Dec 2026):
+ * a new fixed name fails `names each control once` until it is checked and added here.
+ */
+const DRAWN_ONCE = new Set([
+  "calendar-handle", // the calendar's one handle
+  "working-today", // the day strip's one action (My Day, Today)
+  "hours", // the day strip's hours
+  "late-add-reason", // the day strip's late reason
+  "new-project", // a client's Projects tab
+  "new-task", // the Tasks header (page-actions)
+  "suggest-task", // one per screen: Tasks, requests, My Day, the calendar
+  "add-expense", // Expenses: the empty state's or the list's, never both
+  "request-leave", // the Leave header (page-actions)
+]);
+
+/** Whether `at` sits inside a `.map(` call's parentheses in `source`. */
+function insideMap(source: string, at: number): boolean {
+  for (const match of source.matchAll(/\.map\(/g)) {
+    const open = match.index + match[0].length - 1;
+    if (open > at) break;
+    let depth = 0;
+    for (let index = open; index < source.length; index++) {
+      if (source[index] === "(") depth++;
+      else if (source[index] === ")" && --depth === 0) {
+        if (at < index) return true;
+        break;
+      }
+    }
+  }
+  return false;
+}
+
+describe("data-hold-tap marks view controls and layer openers only", () => {
   const uses = walk(ROOT).flatMap((file) =>
     markedTags(readFileSync(file, "utf8")).map((tag) => ({ file, tag })),
   );
@@ -67,6 +103,42 @@ describe("data-hold-tap marks view controls only", () => {
   it("is never on a submit button or a solid commit action", () => {
     const offending = uses.filter(({ tag }) => COMMIT.test(tag));
     expect(offending.map(({ file, tag }) => `${file}: ${tag.slice(0, 80)}`)).toEqual([]);
+  });
+
+  it('says type="button": a button with no type is a submit, which the head script never holds', () => {
+    // main CI 46811816327 (2 Dec 2026): "Add note" was marked but had no type, so its tap before
+    // hydration was let through and lost. The `Button` primitive sets no type of its own.
+    const untyped = uses.filter(({ tag }) => !/\stype=["{]?["']?button["']?/.test(tag));
+    expect(untyped.map(({ file, tag }) => `${file}: ${tag.slice(0, 80)}`)).toEqual([]);
+  });
+
+  it("names each control once: a fixed name only on a control drawn once per screen", () => {
+    // A replay looks the tapped button up by its name when React swapped it, so two controls on
+    // one screen must never share one (#191 review: Billing's dozen buttons, Stay until's rows).
+    // A fixed name is allowed only here, each checked to be drawn once on any screen; a control
+    // drawn per row, item or day builds its name from its own id.
+    const literal = uses
+      .map(({ file, tag }) => ({ file, key: /data-hold-tap="([^"]*)"/.exec(tag)?.[1] }))
+      .filter((use): use is { file: string; key: string } => use.key !== undefined);
+    const unvetted = literal.filter(({ key }) => !DRAWN_ONCE.has(key));
+    expect(unvetted.map(({ file, key }) => `${file}: "${key}"`)).toEqual([]);
+  });
+
+  it("never puts a fixed name on a control inside a .map() (one per row)", () => {
+    const mapped = walk(ROOT).flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      return markedTags(source)
+        .filter((tag) => /data-hold-tap="/.test(tag) && insideMap(source, source.indexOf(tag)))
+        .map((tag) => `${file}: ${tag.slice(0, 80)}`);
+    });
+    expect(mapped).toEqual([]);
+  });
+
+  it("spots a fixed name inside a .map() (the guard's own check)", () => {
+    const source =
+      'rows.map((row) => (\n  <button type="button" data-hold-tap="open">{row.name}</button>\n))';
+    expect(insideMap(source, source.indexOf("<button"))).toBe(true);
+    expect(insideMap('<button type="button" data-hold-tap="open" />', 0)).toBe(false);
   });
 
   it("finds a mark on a commit action, written out or spread (the guard's own check)", () => {
