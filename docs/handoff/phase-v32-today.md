@@ -11,11 +11,18 @@ Spec: `docs/handoff/one-truth-spec.md` §A (owner-approved 30 Nov; it wins over 
 - Guide: `owner-today`, `owner-today-needs-you` rewritten. Release notes v3.2.
 - Tests: unit (isRoutineDay, In count, approvalsWaiting, week exceptions); pgTAP 152; e2e `today-v32.spec.ts` (order + one count, fold + sheet + Cancel, Undo, 44 px / 12 px at 375/430, installed back closes the sheet).
 
-## PAUSED (2 Dec, owner: one piece of work at a time; v3.2 is 4th in the queue)
+## Resumed (2 Dec, advisor: v3.2's turn); paused earlier the same day (owner: one piece of work at a time)
 - Walk PASSED (owner, 2 Dec). Review of #190 fixed (42e50fb7) and the large-text squeeze fixed (e2c73422); head **e2c73422**, PR #190.
 - Last full CI 46839834237 on e2c73422: every Today spec green, instant-skeleton green; two reds not in v3.2's files (below).
 - **No pushes, no CI, no probes until the advisor says it's v3.2's turn.** #190's pull_request run is then the only full run (never also dispatch; cancel superseded runs).
 - **On resume:** merge main → instant-skeleton trace (below) → fix at the cause → push once → the PR run green → merge.
+
+### instant-skeleton: the trace (2 Dec, resumed; main f80d2dca merged)
+- Installed Owner at 375 px, CPU 4× (CDP), CI-like Today data, longtask observer, the 2 s after hydration, 5 rounds a side, same machine:
+  - branch c694781f: 2.6 long tasks per round, 177 ms of long-task time per round;
+  - main f80d2dca: 3.6 per round, 259 ms.
+- The same shape on both (the hydration task, ~55 ms right after it, one 60-75 ms task 250-600 ms later); main has extra 50-55 ms tasks the branch lacks. **No branch-only long task: nothing to fix.**
+- Locally with one worker (as CI's shards): the Today specs, large text and instant-skeleton, 56/56. Run with several workers locally, the shared Owner's Today churns (other projects' fixtures, live refresh), which reds what is measured mid-change; CI runs one worker per shard.
 
 ### instant-skeleton (required before merge)
 - On this branch it redded in 6 of 9 full runs, across three steps:
