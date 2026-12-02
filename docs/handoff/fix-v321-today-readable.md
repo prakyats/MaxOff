@@ -13,6 +13,13 @@ A same-day fix for the live app (advisor brief, 2 Dec): what the owner saw on hi
 - Tests: unit (week leave parts, `dueWhen`, revenue two lines); e2e today-v32 long names (≥ 24 chars) at 375/412/430 px and 100/130/200 % (nothing cut below 64 px, nothing past the edge, the name whole or cut only at its line's end); dashboards (two lines, task line 2, week rows, leave row), client-work (behind chip), revenue-daily (the row and Show), working-hours (late row inside the card, 48 px), owner-review / dashboards ("Everyone" link).
 - No new read; no money outside v2.5's Owner-only path.
 
-## Next
-- Merge the latest main (v3.0.2 #195 may land first: report SQL and By Admin, not Today UI).
-- ONE push; the PR run is the only full run; the Owner /today probe vs main-maxoff-staging (a same-machine A/B only if slow twice); READY on #89.
+## State (2 Dec, owner pause until the morning)
+- PR #197, pushed head **c02538bf** (contains main e0e1944e). GitHub never created a pull_request run for the first head (9711cc1c); the advisor dispatched the one full CI run, which went red on the budget: `/calendar: 712.0 KB is over its budget of 712.0 KB`.
+- Budget fix (46f70cb3): the revenue Show button uses the shared `Button` primitive instead of importing `buttonVariants`, whose direct import regrouped a chunk every route shares (+37 B). `/calendar` = 729,048 B, the same as main's build; budget unchanged. `pnpm check` green; revenue-daily + today-v32 (43) and today-routine × 3 widths (13) passed locally.
+- Speed gate PASS: Owner probe 46929054203 vs `main-maxoff-staging` (ac6f760b): `/today` warm TTFB 352 vs 366, last byte −21 ms. Only `/today` is touched, so only `/today` is gated (advisor); in the PR body.
+- The advisor dispatched CI on c02538bf (run 46934…); it may finish overnight.
+
+## Next (on resume)
+1. Read c02538bf's CI run (the advisor's dispatch). Green → the advisor merges. Red → fix at the cause, `pnpm check`, merge the latest main, ONE push.
+2. Cancel any CI run that appears for 46f70cb3 (superseded).
+3. After the merge: READY on #89 with the probe table, the guide topics changed (owner-today, needs-you, revenue, late line) and the walk script (Today at 375/412 px: Needs you, the Attendance card, the revenue Show, This week).
