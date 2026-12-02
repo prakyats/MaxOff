@@ -4,6 +4,8 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 2 Dec 2026 | **India check replaced by real-phone timing** (to be built, shown as one small line at the end of Settings or Me, no new page; timings only, kept 30 days). Waived for v2.5 and v3.2 until it ships. | Owner: no keys or passwords per release; real numbers from the team in India. | `CLAUDE.md` speed gate |
+| 1 Dec 2026 | **Speed baseline corrected:** probes now pair against `main-maxoff-staging` (rebuilt from `main`). `main-preview` was a stale branch from #138, so earlier "no slower than main" comparisons used an old baseline. | Found by the builders; fixed caps were unaffected. | `CLAUDE.md` speed gate |
 | 1 Dec 2026 | **Released `v3.1.0` to production** (owner checked staging, tagged `db236cfc`, approved the deploy). | One truth: handed-in tasks read "waiting for you", waiting days read "waiting", one list per task; morning message and end-of-day report v2. | tag `v3.1.0`, PR #175 |
 | 1 Dec 2026 | **v3.1 One truth merged** (#175): a task handed in to you reads "waiting for you", never overdue; a day waiting for your OK reads "waiting", never present or absent; a task sits in one list only; morning message and end-of-day report v2. On staging; the owner checks, then tags `v3.1.0`. | One number, one meaning (spec approved 30 Nov). | PR #175 |
 | 1 Dec 2026 | **India check waived for v3.1** (owner, in chat). GitHub runners can't measure from India; v3.1 changes Today's counts, not its layout; the US paired probes pass for every role. Still required for v3.2. | Owner's decision. | PR #175 comment |
