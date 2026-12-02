@@ -1,5 +1,4 @@
 import { ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
 
 import { cn } from "@/core/lib/utils";
 import { toISTTime } from "@/core/time";
@@ -23,7 +22,6 @@ import {
   TODAY_CARD_LABELS,
   TODAY_CARD_LINES,
   TODAY_CARD_TONES,
-  TODAY_STRIP_COUNTS,
   type BoardBucket,
   type CountTone,
   type TodayPerson,
@@ -62,14 +60,9 @@ const COUNT_DOT: Record<CountTone | "zero", string> = {
   zero: "bg-muted-foreground/40",
 };
 
-/**
- * The strip: the four counts in one row (owner 2026-10-09). A container query, in rem, so it holds
- * four only while four fit their labels on one line: a 375px phone at the default text size has
- * room (21rem of 21.4rem); at large system text (§14.2 i) it is two rows of two, never a label
- * wrapped or cut.
- */
-const COUNT_GRID =
-  "border-border bg-card grid grid-cols-2 gap-1 rounded-lg border p-1 @min-[21rem]:grid-cols-4";
+/** v3.2: the Owner's three counts (In, Not started, On leave); In takes the wider first column. */
+const TODAY_GRID =
+  "border-border bg-card grid grid-cols-[1.6fr_1fr_1fr] gap-1 rounded-lg border p-1";
 /** One count: the dot and the number (20 px, one step up: PP-today-3) on a 28px line, the label
  * under it; 44px tall at least. */
 const COUNT_CELL =
@@ -127,12 +120,53 @@ export function TodayAttendanceCard({
           <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         </DrillLink>
       </h2>
-      <span className={COUNT_GRID} data-slot="today-strip">
-        {TODAY_STRIP_COUNTS.map((count) => {
+      {/* v3.2 (one truth spec §A): "In ‹n› (‹k› await your OK) · Not started ‹n› · On leave ‹n›":
+          a started day waiting for the Owner counts as In, never "Waiting 2 · Present 0". */}
+      <span className={TODAY_GRID} data-slot="today-strip">
+        <DrillLink
+          href="/today/people"
+          data-slot="today-count"
+          data-bucket="in"
+          className={COUNT_CELL}
+        >
+          <span className="flex h-7 items-center gap-1.5">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                COUNT_DOT[summary.in.count > 0 ? "neutral" : "zero"],
+              )}
+            />
+            <span
+              className={cn(
+                "text-xl font-semibold tabular-nums",
+                COUNT_NUMBER[summary.in.count > 0 ? "neutral" : "zero"],
+              )}
+            >
+              {summary.in.count}
+            </span>
+          </span>
+          <span
+            data-slot="today-count-label"
+            className="text-muted-foreground text-xs whitespace-nowrap"
+          >
+            In
+            {summary.in.awaiting > 0 ? (
+              <span data-slot="today-in-awaiting"> ({summary.in.awaiting} await your OK)</span>
+            ) : null}
+          </span>
+        </DrillLink>
+        {(["not_chosen", "on_leave"] as const).map((count) => {
           const value = summary.counts[count];
           const tone = value > 0 ? TODAY_CARD_TONES[count] : "zero";
-          const content = (
-            <>
+          return (
+            <DrillLink
+              key={count}
+              href={`/today/people?group=${count}`}
+              data-slot="today-count"
+              data-bucket={count}
+              className={COUNT_CELL}
+            >
               <span className="flex h-7 items-center gap-1.5">
                 <span aria-hidden className={cn("size-2 shrink-0 rounded-full", COUNT_DOT[tone])} />
                 <span
@@ -148,27 +182,6 @@ export function TodayAttendanceCard({
               >
                 {TODAY_CARD_LABELS[count]}
               </span>
-            </>
-          );
-          return count === "waiting" ? (
-            <Link
-              key={count}
-              href="/approvals"
-              data-slot="today-count"
-              data-bucket={count}
-              className={cn("pressable-row", COUNT_CELL)}
-            >
-              {content}
-            </Link>
-          ) : (
-            <DrillLink
-              key={count}
-              href={`/today/people?group=${count}`}
-              data-slot="today-count"
-              data-bucket={count}
-              className={COUNT_CELL}
-            >
-              {content}
             </DrillLink>
           );
         })}
@@ -309,6 +322,38 @@ export function PeopleBoard({
 }
 
 /**
+ * The Owner's attendance card while Today loads (v3.2; advisor review of #190, M4; §14.1): the
+ * "Attendance" heading, then the three counts in their row (`TODAY_GRID`: In the wider first
+ * column, a dot and number over a label), the same heights as the card.
+ */
+export function TodayCardSkeleton() {
+  return (
+    <div
+      aria-hidden
+      data-slot="loading-today-card"
+      className="@container flex min-w-0 flex-col gap-2"
+    >
+      <div className="flex min-h-5 items-center">
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className={TODAY_GRID}>
+        {[0, 1, 2].map((cell) => (
+          <div key={cell} className={COUNT_CELL}>
+            <div className="flex h-7 items-center gap-1.5">
+              <Skeleton className="size-2 rounded-full" />
+              <Skeleton className="h-6 w-6" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton className={cell === 0 ? "h-3 w-24 max-w-full" : "h-3 w-12 max-w-full"} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The card and the board while `/today` loads: the same boxes, rows and counts. Each bar sits in
  * the line box of the text it stands for (the card's title and a bucket heading `text-sm`, 20px;
  * a count `text-2xl`, 32px, over its `text-xs` label, 16px), so nothing moves when they arrive.
@@ -415,37 +460,6 @@ export function PersonTodayLineSkeleton() {
     >
       <Skeleton className="h-3.5 w-12" />
       <Skeleton className="h-3.5 w-40" />
-    </div>
-  );
-}
-/**
- * The Owner's attendance section while Today loads: its heading and the strip of four, the same
- * container query and cells. The red lines under it are not drawn: each shows only above zero and
- * nothing the loading screen traces sits under them.
- */
-export function TodayCardSkeleton() {
-  return (
-    <div
-      aria-hidden
-      data-slot="loading-today-card"
-      className="@container flex min-w-0 flex-col gap-2"
-    >
-      <div className="flex h-5 items-center">
-        <Skeleton className="h-4 w-24" />
-      </div>
-      <div className={COUNT_GRID}>
-        {TODAY_STRIP_COUNTS.map((bucket) => (
-          <div key={bucket} className={COUNT_CELL}>
-            <div className="flex h-7 items-center gap-1.5">
-              <Skeleton className="size-2 rounded-full" />
-              <Skeleton className="h-6 w-6" />
-            </div>
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-3 w-12 max-w-full" />
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

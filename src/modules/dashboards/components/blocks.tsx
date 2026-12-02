@@ -3,10 +3,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
-import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
+import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
+  APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
   CARD_ROW_TITLE,
   CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
@@ -159,61 +163,39 @@ export function ApprovalPersonRow({
   person,
   detail,
   waiting,
+  action = "Review",
+  slot = "approval-person-row",
 }: {
   href: string;
   kind: string;
   name: string;
+  /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
+  action?: string;
+  slot?: string;
   /** Their photo before the name, as the compact approval row beside it (#89). */
   person?: AvatarPerson;
   detail: string;
   waiting: { label: string; tone: "muted" | "attention" | "danger" } | null;
 }) {
   return (
-    <li data-slot="approval-person-row" className="min-w-0">
+    <li data-slot={slot} className="min-w-0">
       <Link
         href={href}
         className={cn(
-          "pressable-row focus-visible:ring-ring flex min-w-0 flex-wrap items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_MIN_H,
+          APPROVAL_ROW_WRAP,
         )}
       >
-        <span className="flex min-w-0 flex-[1_1_10rem] flex-col justify-center gap-0.5 py-2 pl-4">
-          <span className="flex min-h-5 min-w-0 flex-wrap items-center gap-x-2">
-            <span className="text-muted-foreground shrink-0 text-xs">{kind}</span>
-            <span className="flex min-w-0 flex-[1_1_6rem] items-center gap-1.5">
-              {person ? <PersonAvatar person={person} size={20} /> : null}
-              <span data-slot="approval-title" className="min-w-0 truncate text-sm font-medium">
-                {name}
-              </span>
-            </span>
-          </span>
-          <span data-slot="approval-detail" className="text-muted-foreground text-xs break-words">
-            {detail}
-          </span>
-          {/* FINAL 4: from a day, a dot plus the word (amber, red from three), never colour alone. */}
-          {waiting ? (
-            <span
-              data-slot="approval-waiting"
-              data-tone={waiting.tone}
-              className={cn(
-                "inline-flex items-center gap-1.5 text-xs break-words",
-                waiting.tone === "muted" ? "text-muted-foreground" : "text-foreground",
-              )}
-            >
-              {waiting.tone === "muted" ? null : (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-2 shrink-0 rounded-full",
-                    waiting.tone === "danger" ? "bg-danger" : "bg-attention",
-                  )}
-                />
-              )}
-              {waiting.label}
-            </span>
-          ) : null}
+        {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
+        <span
+          className={cn("@container/line flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}
+        >
+          <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
         </span>
-        <span className={cn(buttonVariants({ variant: "secondary" }), "my-1 ml-auto")}>Review</span>
+        <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
+          {action}
+        </span>
       </Link>
     </li>
   );

@@ -81,11 +81,9 @@ export function TaskApprovalGroup({
         rows={tasks.map((task) => ({
           id: task.id,
           title: task.title,
-          // A compact row's first meta line: the step's words ("Admin approved · needs you"),
-          // and "late" when it was handed in late; who and when are in the review.
-          subtitle: preview
-            ? `${task.statusLabel}${task.lateReason ? " · late" : ""}`
-            : task.subtitle,
+          // A Today row (v3.2, one line): "needs you" is the block's own heading and when is the
+          // waiting time's, so only an Admin's check and "late" are named.
+          subtitle: preview ? previewDetail(task) : task.subtitle,
           status: task.status,
           statusLabel: task.statusLabel,
           approvedLabel: task.approvedLabel,
@@ -161,4 +159,15 @@ export function TaskApprovalGroup({
       />
     </>
   );
+}
+
+/**
+ * The Today row's meta (v3.2, spec §A.1: nothing under a day but the waiting time, from a day): only
+ * an Admin's check ("Admin approved") and "late"; the rest is one tap away, in the review.
+ */
+function previewDetail(task: { statusLabel: string; lateReason: string | null }): string {
+  const step = task.statusLabel.replace(/ · needs you$/i, "");
+  return [step === task.statusLabel ? null : step, task.lateReason ? "late" : null]
+    .filter(Boolean)
+    .join(" · ");
 }

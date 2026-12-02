@@ -505,7 +505,7 @@ test("⋯ Deliverables list: a new line starts next month; this month's delivera
   await removeClientFixture(client);
 });
 
-test("the Owner's Today: N deliverables overdue, the list grouped by Admin", async ({
+test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.2)", async ({
   browser,
 }, info) => {
   const client = nameOf(info, "overdue");
@@ -521,22 +521,21 @@ test("the Owner's Today: N deliverables overdue, the list grouped by Admin", asy
   const context = await browser.newContext({ storageState: storageStateFor("owner") });
   const page = await context.newPage();
   await page.goto("/today");
-  const line = page.locator('[data-slot="today-items-overdue"]');
-  await expect(line).toContainText(/deliverables? overdue/);
-  // Red for overdue with its dot, the line's one status signal (the Today refresh, 2026-10-09).
-  await expect(line.locator('[data-slot="today-items-overdue-signal"]')).toHaveAttribute(
-    "data-tone",
-    "danger",
-  );
-  await line.click();
-  await expect(page).toHaveURL(/\/clients\/items\?filter=overdue$/);
-  const group = page.locator('[data-slot="item-group"]', {
-    has: page.locator('[data-slot="item-list-row"]', { hasText: nameOf(info, "late") }),
-  });
   const [named] = await serviceSelect<{ full_name: string }>(
     `members?email=eq.${encodeURIComponent(admin.email)}&select=full_name`,
   );
-  await expect(group.locator("h2")).toContainText(named?.full_name ?? "admin");
+  // v3.2 (one truth spec §A): Attention names each Admin behind on deliverables, in red, by v3.1's
+  // one By Admin rule ("Ravi's clients · 2 overdue"), opening the By Admin view.
+  const line = page
+    .locator('[data-slot="today-attention"]:visible [data-slot="today-behind-row"]')
+    .filter({ hasText: `${named?.full_name ?? "admin"}'s clients` });
+  await expect(line).toHaveCount(1);
+  await expect(line).toContainText(/· [1-9]\d* overdue$/);
+  await expect(line.locator('[data-tone="danger"]')).toHaveCount(1);
+  await expect(line.getByRole("link")).toHaveAttribute("href", "/reports/client-work?view=admin");
+  await line.getByRole("link").click();
+  await expect(page).toHaveURL(/\/reports\/client-work\?view=admin$/);
+  await expect(page.locator("main")).toContainText(named?.full_name ?? "admin");
   await context.close();
   await removeClientFixture(client);
 });

@@ -44,3 +44,9 @@ export const PreviewTasks = dynamic(() =>
     (module) => module.TaskApprovalGroup,
   ),
 );
+/** v3.2: the routine attendance days folded into one row with Approve all… (its own chunk). */
+export const PreviewRoutineDays = dynamic(() =>
+  import("@/modules/attendance/components/routine-days-row").then(
+    (module) => module.RoutineDaysRow,
+  ),
+);

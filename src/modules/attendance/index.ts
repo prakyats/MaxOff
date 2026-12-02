@@ -55,6 +55,8 @@ export { ExtraWorkNotesList } from "./components/extra-work-notes-list";
 export type { NoteDay } from "./domain/notes";
 export {
   pendingDayRows,
+  isRoutineDay,
+  routineDaysLabel,
   type PendingDayRow,
   type PendingPersonDays,
   summariseToday,

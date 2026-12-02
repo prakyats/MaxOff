@@ -309,7 +309,8 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
     /^Leave at \d{1,2}:\d{2} [ap]m · “Doctor's appointment at 5”$/,
   );
-  await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveText(/^Waiting /);
+  // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
+  await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);
   await expect(todayRow.locator("[data-variant]")).toHaveAttribute("data-variant", "secondary");
   await expect(todayRow.locator("[data-variant]")).toHaveText("Approve");

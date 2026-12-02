@@ -398,13 +398,13 @@ export const GUIDE_SHOTS: Readonly<
   "owner/today": {
     src: "/guide/owner/today.webp",
     width: 1216,
-    height: 738,
-    alt: "Today with the Needs you card highlighted, listing what waits for a decision.",
+    height: 654,
+    alt: "Today with Needs you highlighted: one line per decision, the routine days folded into Approve all.",
   },
   "owner/attendance-board": {
     src: "/guide/owner/attendance-board.webp",
     width: 1216,
-    height: 738,
+    height: 654,
     alt: "Today with the attendance counts highlighted.",
   },
   "owner/today-late-line": {

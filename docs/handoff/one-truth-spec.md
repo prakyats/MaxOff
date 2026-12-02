@@ -64,6 +64,12 @@ Four blocks, in this order. Nothing appears twice.
    - Fix the laptop bug where each row's › arrow wraps onto its own line.
 - **Laptop:** two columns. Left: Needs you, Attention, Attendance. Right: This week.
 
+- **Owner amendment, 1 Dec 2026** (the scope question, answered "recommendation"; it wins over the lines above):
+  1. The Owner's own tasks due today stay on Today, as rows in Needs you (each with Open). The overdue ones are in Attention only, never both.
+  2. Leave clashes (a task due today or tomorrow whose assignee is on leave), people who can't be reached and emails held back move into Attention, shown only when present; not a separate block. The Calendar keeps the leave clashes and the 08:00 message keeps unreachable / held too.
+  3. The "Today's tasks" line and the "Client work" line are removed.
+  Still four blocks, nothing twice. In Needs you the task rows drop the "Needs you" status words (the block says it); the waiting time shows from 1 day.
+
 ### B. The morning message (08:00 IST)
 - One message replaces the daily digest, plus the E1 overdue notice and escalation where they repeat each other:
   - "‹n› decisions wait for you";

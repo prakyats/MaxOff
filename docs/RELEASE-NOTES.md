@@ -4,6 +4,39 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.2: Today
+
+**Not released yet.** Release candidate: `phase-v32-today` (the head named in #89's READY FOR OWNER post).
+
+The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing twice, every number the same as everywhere else.
+
+### What the Owner will notice
+- **Needs you:** one line per thing waiting, its button at the end; how long it waited shows only from a day (amber; red from three). At most 5 rows, then "+N more · Approvals". The number beside "Needs you" is always the Approvals badge's.
+- **Approve the routine days together:** "3 days, all on time · Approve all…" opens a sheet listing each person and their start time; "Approve 3 days", then a 6-second Undo. You still decide each day; a tap on a row never approves.
+- **Your own tasks due today** are rows in Needs you, each with Open, in the same five rows (decisions first, the rest behind "+N more · My tasks"); an overdue one is under Attention instead, never both.
+- **Attention**, only when something is there: overdue tasks (a task handed in is never overdue), each Admin behind on deliverables ("Ravi's clients · 2 overdue", opening By Admin), tasks nobody has noted, a task due today or tomorrow whose person is on leave, someone who can't be reached, emails held back by the daily limit.
+- **Attendance:** "In 5 (2 await your OK) · Not started 3 · On leave 1". Someone who started but is not approved yet is In, never "Waiting · Present 0".
+- **This week:** a chip only for an exception (overdue, on leave, a holiday); on a laptop the arrow no longer drops onto its own line.
+- **Gone from Today** (nothing twice): the "Today's tasks" line and the "Client work" line (the Admins behind are under Attention).
+
+### What Admins will notice
+- Nothing.
+
+### Speed gate (every route, every role; paired with `main-maxoff-staging`, a build of `main` 005c7b34)
+The (app) layout changed (the badge's sum is one function now, no new read), so every route was probed for every role.
+
+| Role | Run | Verdict |
+|---|---|---|
+| Owner | 46747086863 | PASS (25 routes). Today: warm first byte 295 vs 445 ms, finished page 1196 vs 1284 (−88) |
+| Admin | 46808323078 → 46810979910 → 46811987089 → samples 10: 46822130059 | each run's reds were one-off, on screens v3.2 does not touch ("a person", /approvals, /settings, a client, a project); slow twice: /leave and /diagnostics/timing, settled by the A/B below. **Samples 10: PASS, all 25** (Today +22 last byte, /leave +26, /diagnostics/timing +23) |
+| Crew | 46812987003 | /my-day PASS (−19); /leave +110 (its second slow run), settled by the A/B below |
+
+**Same-machine A/B** (`main` 005c7b34 as A vs branch ab566c96 as B; production builds, each behind its own +150 ms logging proxy, measure seed, `perf-probe --pair`, 10 samples): /leave as Crew 182 vs 181 ms (+1), /diagnostics/timing as Admin 166 vs 166 (+0), every other route within ±4 ms (Admin Today 653 vs 652). **Reads identical**: Crew 1,353 each, Admin 2,870 each, the same by method and path.
+
+**A/A noise floor** (46813900172, `main` probed on its own): `main`'s /leave finished page moved from 347 ms (LAX) to 590 ms (PDX) between two runs, the same build.
+
+India check: **waived by the owner, 2 Dec** (replaced by real-phone timing in a later version).
+
 ## v3.1.1: a live update never reloads the page
 
 **Not released yet.** Release candidate: `fix-live-refresh-view-switch` (the head named in its READY post). Ships under its own tag after the Owner's staging check.

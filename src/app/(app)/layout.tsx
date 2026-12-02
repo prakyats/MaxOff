@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { LogoutProvider } from "@/core/auth/components/logout-confirm";
 import { getRealtimeAuth, requireMember, startShellRead } from "@/core/auth/server";
+import { approvalsWaiting } from "@/core/auth/approvals-count";
 import { getSessionBundle, type SessionBundle } from "@/core/auth/session-bundle";
 import { orNone } from "@/core/lib/or-none";
 import { startEarly } from "@/core/lib/start-early";
@@ -37,22 +38,11 @@ import { StartDayPromptLazy } from "@/modules/attendance/components/start-day-pr
  */
 function navBadges(role: Parameters<typeof can>[0], bundle: SessionBundle): NavBadges {
   const tasks = can(role, "tasks.work") ? bundle.tasks : null;
-  const alerts = bundle.unread.count;
-  if (!can(role, "attendance.decide")) {
-    return { tasks: tasks?.badge ?? 0, approvals: tasks?.toDecide ?? 0, alerts };
-  }
-  const { days, requests, notes, claims, earlyLeaves } = bundle.pending;
-  const claimsToDecide = can(role, "expenses.decide") ? (claims ?? 0) : 0;
+  // v3.2 one truth: the same function as the Owner's Today "Needs you" heading.
   return {
     tasks: tasks?.badge ?? 0,
-    approvals:
-      (days ?? 0) +
-      (requests ?? 0) +
-      (notes ?? 0) +
-      claimsToDecide +
-      earlyLeaves +
-      (tasks?.toDecide ?? 0),
-    alerts,
+    approvals: approvalsWaiting(role, bundle),
+    alerts: bundle.unread.count,
   };
 }
 
