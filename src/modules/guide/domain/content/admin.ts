@@ -1405,8 +1405,14 @@ export const ADMIN_GUIDE: Guide = {
               kind: "note",
               text: "Edit N counts only the open deliverables you selected. An edit is all or nothing: if one of them cannot change, nothing changes and the message names it.",
             },
+            {
+              kind: "note",
+              text: "Deliverables with no planned date: once per cycle, at 8:00 am, you get “3 deliverables in ‹client› have no date”. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. Select them and use Set planned date… to give them one.",
+            },
           ],
           keywords: [
+            "no date",
+            "undated",
             "bulk edit",
             "rename",
             "planned date",
