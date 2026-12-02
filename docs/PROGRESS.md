@@ -46,6 +46,7 @@
 | fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | PR #191 (A/Bs pass) → merge | `docs/handoff/fix-extra-work-held-tap.md` |
 | fix: live refresh after a move (dashboards:261) | `fix-live-refresh-move-race` (#193) | spec only (advisor): 261 drains the late notice first; the app is unchanged | PR run → merge | `docs/handoff/fix-live-refresh-move-race.md` |
 | fix: specs wait for hydration / layout | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | ONE push → PR (its run is the only run) | `docs/handoff/fix-tasks-spec-hydrated.md` |
+| v3.4 Reports at a glance (part 1) | `phase-v34-reports-glance` (local, not pushed) | brief, row keys, masked Revenue line, client summary ring; `pnpm check` green; reports-glance e2e green at 1280/375/430 | guide pictures (daytime run) → advisor's "your turn": merge `main`, check, ONE push + PR → speed gate (/reports, /clients/:client) | `docs/handoff/phase-v34-reports-glance.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
