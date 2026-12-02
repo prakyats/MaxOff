@@ -6334,6 +6334,27 @@ export type Database = {
           type_name: string;
         }[];
       };
+      report_work_stuck: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          cycle_id: string;
+          item_id: string;
+          item_title: string;
+          kind: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+          waiting_days: number;
+        }[];
+      };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
       revenue_override_clear: {
