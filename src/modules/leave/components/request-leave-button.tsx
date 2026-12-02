@@ -3,6 +3,7 @@
 import { CalendarPlusIcon } from "lucide-react";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { CompBalance } from "../domain/credits";
@@ -24,7 +25,13 @@ export function RequestLeaveButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="strong" onClick={() => setOpen(true)}>
+      <Button
+        variant="strong"
+        type="button"
+        ref={markLive}
+        data-hold-tap="request-leave"
+        onClick={() => setOpen(true)}
+      >
         <CalendarPlusIcon aria-hidden />
         Request leave
       </Button>
