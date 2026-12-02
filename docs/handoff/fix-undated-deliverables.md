@@ -73,11 +73,15 @@ Not chosen: a default day on item lists.
   - (1) E1 is unchanged, dated items only; (b) is logged in IDEAS for the owner.
   - (2) The nudge goes through the 08:00 `client_work_alerts` job to the client's Admin, ONE per client per cycle: "‹n› deliverables in ‹client› have no date". It's idempotent. Plus the Owner's Today Attention row "‹Admin› · ‹n› without dates". No line in the Owner's morning message. WORKFLOWS §9 row plus pgTAP: the Admin gets it, Crew doesn't, no duplicate on a re-run, none at 0. The guide too.
 
-  - (1) Decision 4 and the E1 alert (`client_items_overdue_due` / `client_work_alerts`): reports-only (recommended), or E1 too, which would newly alert Admins?
-  - (2) Who receives the "no date" nudge: is there an Admin 08:00 message, or a per-Admin line in the Owner's morning message?
+- **2 Dec, step 4 done (07081d51, 9361d990):**
+  - Migration `20261202093000_v302_no_date_nudge.sql`: kind `deliverables_no_date` (in-app + push, never email), alert kind `no_date_notice`, and `app.client_work_alerts` with the nudge as its last section. pgTAP 152 (9).
+  - Migration `20261202101500_v302_deliverables_by_admin.sql`: `app.deliverables_by_admin` (No date counts as on track for the pace, makes the person at risk) and the EOD overdue group are undated-aware; E1 is unchanged. pgTAP 151 §8.
+  - pgTAP 40, 69 and 71: their fixtures have undated deliverables in running cycles, so the 08:00 run now also sends the nudges. Counts 2 → 4, plus an assertion that the extras are the nudges, to Admins only.
+  - Docs: WORKFLOWS §5.4 item 10 and §9, kickoff (10), DATA-MODEL, the PRODUCT glossary (No date), one-truth-spec.
+  - Guide: Owner Client work and client summary, Admin bulk edit note. Pictures retaken: `owner/report-client-work-admin`, `owner/client-summary`.
+  - e2e: the undated client summary (client-deliverables.spec), 33/33 at 1280/375/430.
 - **Next:**
-  - `deliverables_by_admin` v2, which the EOD report and morning message read (status via the new overload, plus a `no_date` count);
-  - the TS data layer to `report_client_board_v2` (`BoardFacts.noDate`, `boardBar` with five parts);
-  - sample screenshots of the By Admin card (375 + 1280) built from the approved sample.
-- Facts row data: `item_reviews` (Sent back), approval median, `client_work_alerts` escalations. Check whether it needs a new read (speed gate) before adding it.
+  - The Owner's Today Attention row "‹Admin› · ‹n› without dates", after v3.2 merges.
+  - The speed gate: `/reports/client-work` (including `?view=admin`) and `/clients/<id>`, as the Owner.
+  - Full CI, then READY and the PR.
 - Reference: the approved sample is in the scratchpad copy of `docs/design/reports-at-a-glance-sample.html` (from `origin/ci-staging-screenshots`).
