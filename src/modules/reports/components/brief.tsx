@@ -1,0 +1,140 @@
+import { ArrowRightIcon } from "lucide-react";
+
+import { cn } from "@/core/lib/utils";
+import { DrillLink } from "@/core/ui/composites/drill-link";
+import { Skeleton } from "@/core/ui/primitives/skeleton";
+
+import { type BoardFacts, boardBar } from "../domain/owner-reports";
+import { briefStuckWords, daysLeftWords } from "../domain/brief";
+import { DoneRing, MonthClock, PartCounts, PartsBar, partsLabel } from "./glance";
+
+/**
+ * The Reports brief (v3.4 "Reports at a glance", owner 1–2 Dec 2026): the first thing on the
+ * Owner's Reports. This month's deliverables for every client in the ring and the adding-up bar
+ * (the By Admin card's own parts, `report_client_board_v2` summed), the month clock with the pace,
+ * the days left in the month (shown only here), then how many deliverables are stuck over 3 days
+ * (`report_work_stuck`), one tap to Where work is stuck. Counts only, never money. A server
+ * component; `ReportsBriefSkeleton` traces it.
+ */
+
+const FRAME =
+  "border-border bg-card shadow-raised grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border px-4 py-4 sm:px-5";
+
+const STUCK_ROW =
+  "border-border -mx-4 -mb-4 flex min-h-12 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
+
+function BriefHeader({ month, children }: { month: string; children: React.ReactNode }) {
+  return (
+    <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+      <h2 id="reports-brief-title" className="text-base leading-tight font-semibold">
+        {month} so far
+      </h2>
+      {children}
+    </header>
+  );
+}
+
+export function ReportsBrief({
+  totals,
+  stuck,
+  month,
+  share,
+  daysLeft,
+}: {
+  /** Every client's figures this month, summed (`sumBoard`). */
+  totals: BoardFacts;
+  /** Deliverables waiting more than 3 days at a stage now. */
+  stuck: number;
+  /** "December". */
+  month: string;
+  /** The share of the month gone (0–100). */
+  share: number;
+  /** Days left in the month counting today (the pace's own count). */
+  daysLeft: number | null;
+}) {
+  return (
+    <section aria-labelledby="reports-brief-title" data-slot="reports-brief" className={FRAME}>
+      <BriefHeader month={month}>
+        {daysLeft !== null ? (
+          <span className="text-muted-foreground text-sm" data-slot="days-left">
+            {daysLeftWords(daysLeft, month)}
+          </span>
+        ) : null}
+      </BriefHeader>
+      {totals.planned === 0 ? (
+        <p className="text-muted-foreground text-sm" data-slot="brief-empty">
+          No deliverables planned this month.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <DoneRing done={totals.done} planned={totals.planned} />
+            <PartCounts
+              overdue={totals.overdue}
+              noDate={totals.noDate}
+              onTrack={totals.onTrack}
+              held={totals.held}
+            />
+          </div>
+          <PartsBar bar={boardBar(totals)} label={partsLabel(totals)} className="h-3" />
+          <MonthClock facts={totals} share={share} daysLeft={daysLeft} clockWords="this month" />
+        </>
+      )}
+      <DrillLink
+        href="/reports/stages"
+        data-slot="brief-stuck"
+        className={cn(
+          STUCK_ROW,
+          "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+        )}
+      >
+        <span className={cn("min-w-0 flex-1", stuck > 0 ? "font-medium" : "text-muted-foreground")}>
+          {briefStuckWords(stuck)}
+        </span>
+        <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      </DrillLink>
+    </section>
+  );
+}
+
+/** The brief while it reads: the header, the ring beside its counts, the bar, the clock, the stuck row. */
+export function ReportsBriefSkeleton({ month }: { month: string }) {
+  return (
+    <section
+      aria-labelledby="reports-brief-title"
+      aria-busy="true"
+      data-slot="reports-brief-loading"
+      className={FRAME}
+    >
+      <BriefHeader month={month}>
+        <span className="flex h-5 items-center">
+          <Skeleton className="h-3.5 w-36" />
+        </span>
+      </BriefHeader>
+      <div aria-hidden className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
+        <div className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5">
+          {[0, 1, 2, 3].map((count) => (
+            <div key={count} className="flex h-7 items-center">
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <Skeleton aria-hidden className="h-3 w-full rounded-full" />
+      <div aria-hidden>
+        <Skeleton className="mb-1.5 h-1.5 w-full rounded-full" />
+        <div className="flex h-5 items-center justify-between">
+          <Skeleton className="h-3.5 w-36" />
+          <Skeleton className="h-3.5 w-24" />
+        </div>
+      </div>
+      <div aria-hidden className={STUCK_ROW}>
+        <span className="flex h-5 min-w-0 flex-1 items-center">
+          <Skeleton className="h-3.5 w-44" />
+        </span>
+        <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" />
+      </div>
+    </section>
+  );
+}

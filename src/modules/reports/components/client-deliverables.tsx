@@ -28,12 +28,11 @@ import {
   previousPeriod,
   weekOf,
 } from "../domain/work-report";
+import { DoneRing, PartCounts, PartsBar, partsLabel } from "./glance";
 import {
-  SummaryBar,
   SummaryBodySkeleton,
   SummaryFrame,
   SUMMARY_BODY_CLASS,
-  SummaryKey,
   SummaryPager,
   SummarySwitch,
   type SummaryKind,
@@ -186,37 +185,22 @@ function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
   const extras = summaryExtras(facts);
   return (
     <div className={SUMMARY_BODY_CLASS}>
-      <p className="flex min-h-8 items-baseline gap-2" data-slot="summary-headline">
-        {facts.overdue > 0 ? (
-          <>
-            <span className="text-danger text-2xl leading-none font-semibold tabular-nums">
-              {facts.overdue} overdue
-            </span>
-            <span className="text-muted-foreground text-sm">
-              · {facts.done} of {facts.planned} done
-            </span>
-          </>
-        ) : (
-          <span className="text-2xl leading-none font-semibold tabular-nums">
-            {facts.done} of {facts.planned} done
-          </span>
-        )}
-        {facts.noDate > 0 ? (
-          <span className="text-attention text-sm font-medium" data-slot="summary-no-date">
-            · {facts.noDate} {facts.noDate === 1 ? "has" : "have"} no date
-          </span>
-        ) : null}
-      </p>
-      <SummaryBar
+      {/* Reports at a glance (owner 1–2 Dec 2026): the ring, the four open parts as its key, and
+          the bar of all five that adds up to the planned, as on the By Admin card. */}
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4" data-slot="summary-glance">
+        <DoneRing done={facts.done} planned={facts.planned} />
+        <PartCounts
+          overdue={facts.overdue}
+          noDate={facts.noDate}
+          onTrack={facts.onTrack}
+          held={facts.held}
+        />
+      </div>
+      <PartsBar
         bar={boardBar(facts)}
-        label={`${facts.planned} planned: ${facts.done} done, ${facts.overdue} overdue, ${facts.noDate} with no date, ${facts.onTrack} on track, ${facts.held} on hold; ${openCount(facts)} not done`}
-      />
-      <SummaryKey
-        done={facts.done}
-        overdue={facts.overdue}
-        noDate={facts.noDate}
-        onTrack={facts.onTrack}
-        held={facts.held}
+        slot="summary-bar"
+        label={`${facts.planned} planned: ${partsLabel(facts)}; ${openCount(facts)} not done`}
+        className="h-3"
       />
       {extras.length > 0 ? (
         <p className="text-muted-foreground text-xs" data-slot="summary-extras">

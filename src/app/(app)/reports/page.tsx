@@ -9,8 +9,20 @@ import { requirePermission } from "@/core/permissions/server";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { PageHeader } from "@/core/ui/composites/page-header";
 
-import { parsePeriod } from "@/modules/reports";
-import { type ISODate, todayIST } from "@/core/time";
+import {
+  type BoardClient,
+  daysLeftIn,
+  listClientBoard,
+  listWorkStuck,
+  monthOf as periodMonthOf,
+  parsePeriod,
+  periodShare,
+  previousPeriod,
+  ReportsBrief,
+  ReportsBriefSkeleton,
+  sumBoard,
+} from "@/modules/reports";
+import { formatIST, type ISODate, istDayStart, todayIST } from "@/core/time";
 import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/attendance";
 import { listOnHold } from "@/modules/client-work";
 import { formatRupees } from "@/core/lib/rupees";
@@ -64,10 +76,30 @@ export default async function ReportsPage({
   // v1.9 W8: "On hold · n deliverables" this month (every client's, a count: never money).
   const range = monthRange(month);
   const held = listOnHold(range.first as ISODate, range.last as ISODate);
-  startEarly(summaries, approved, held);
+  // v3.4 the brief (Reports at a glance): this month's deliverables for every client (the By Admin
+  // board's own read, summed) and what is stuck over 3 days (Where work is stuck's own read). Both
+  // after the permission check, both counts only, streamed behind the brief's skeleton.
+  const today = todayIST();
+  const period = periodMonthOf(today);
+  const before = previousPeriod(period);
+  const board = listClientBoard(period.from, period.to, before.from, before.to);
+  const stuck = listWorkStuck(period.from, period.to);
+  startEarly(summaries, approved, held, board, stuck);
+  const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
     <>
       <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
+      <div className="mb-4">
+        <Suspense fallback={<ReportsBriefSkeleton month={monthName} />}>
+          <BriefSection
+            board={board}
+            stuck={stuck}
+            month={monthName}
+            share={periodShare(period, today)}
+            daysLeft={daysLeftIn(period, today)}
+          />
+        </Suspense>
+      </div>
       <Suspense fallback={<MonthStripSkeleton />}>
         <MonthStripSection summaries={summaries} approved={approved} month={monthLabel(month)} />
       </Suspense>
@@ -95,6 +127,32 @@ export default async function ReportsPage({
         ))}
       </ul>
     </>
+  );
+}
+
+/** The brief (v3.4), streamed: its two reads together, then the ring, the bar and the stuck row. */
+async function BriefSection({
+  board,
+  stuck,
+  month,
+  share,
+  daysLeft,
+}: {
+  board: Promise<BoardClient[]>;
+  stuck: Promise<{ stuck: unknown[] }>;
+  month: string;
+  share: number;
+  daysLeft: number | null;
+}) {
+  const [clients, waiting] = await Promise.all([board, stuck]);
+  return (
+    <ReportsBrief
+      totals={sumBoard(clients)}
+      stuck={waiting.stuck.length}
+      month={month}
+      share={share}
+      daysLeft={daysLeft}
+    />
   );
 }
 
