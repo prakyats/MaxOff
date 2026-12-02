@@ -86,3 +86,9 @@ Not chosen: a default day on item lists.
   - The speed gate: `/reports/client-work` (including `?view=admin`) and `/clients/<id>`, as the Owner.
   - Full CI, then READY and the PR.
 - Reference: the approved sample is in the scratchpad copy of `docs/design/reports-at-a-glance-sample.html` (from `origin/ci-staging-screenshots`).
+- **2 Dec, speed gate (Owner):**
+  - The CI probe 46905536934 against the rebuilt `main-maxoff-staging`: /reports/client-work +42, a client −54, /today −204, PASS. Its fails were on routes v3.0.2 does not touch.
+  - The same-machine A/B on the measure seed found a real slowdown: /reports/client-work +687 ms and `?view=admin` +2348 ms. `report_client_board_v2` took 2.2 s and `report_client_work_v2` 0.57 s, because the planner looped the per-client aggregate once per client under the row policy.
+  - Fixed in `20261202145550_v302_reports_per_client_once`: materialized CTEs, the window applied to `planned_date` first, and the two helpers in PL/pgSQL (ARCHITECTURE §205).
+  - The re-run A/B passes: client-work +14, `?view=admin` +13, a client +4, /today +16. Reads are the same except one `report_admin_facts` per Client work load.
+
