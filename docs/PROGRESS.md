@@ -41,7 +41,7 @@
 | fix: live refresh (v3.1.1) | merged (#184) | **live** as `v3.1.1` (2 Dec, tag on c17187ad) | — | `docs/handoff/fix-live-refresh-view-switch.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-2. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
+1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
 
 ## Owner decisions not yet built
 - **v3.2 Today redesign** (spec approved 30 Nov, `docs/handoff/one-truth-spec.md` part A).
