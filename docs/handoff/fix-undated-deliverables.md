@@ -74,7 +74,7 @@ Not chosen: a default day on item lists.
   - (2) The nudge goes through the 08:00 `client_work_alerts` job to the client's Admin, ONE per client per cycle: "‹n› deliverables in ‹client› have no date". It's idempotent. Plus the Owner's Today Attention row "‹Admin› · ‹n› without dates". No line in the Owner's morning message. WORKFLOWS §9 row plus pgTAP: the Admin gets it, Crew doesn't, no duplicate on a re-run, none at 0. The guide too.
 
 - **2 Dec, step 4 done (07081d51, 9361d990):**
-  - Migration `20261202093000_v302_no_date_nudge.sql`: kind `deliverables_no_date` (in-app + push, never email), alert kind `no_date_notice`, and `app.client_work_alerts` with the nudge as its last section. pgTAP 152 (9).
+  - Migration `20261202093000_v302_no_date_nudge.sql`: kind `deliverables_no_date` (in-app + push, never email), alert kind `no_date_notice`, and `app.client_work_alerts` with the nudge as its last section. pgTAP 153 (9).
   - Migration `20261202101500_v302_deliverables_by_admin.sql`: `app.deliverables_by_admin` (No date counts as on track for the pace, makes the person at risk) and the EOD overdue group are undated-aware; E1 is unchanged. pgTAP 151 §8.
   - pgTAP 40, 69 and 71: their fixtures have undated deliverables in running cycles, so the 08:00 run now also sends the nudges. Counts 2 → 4, plus an assertion that the extras are the nudges, to Admins only.
   - Docs: WORKFLOWS §5.4 item 10 and §9, kickoff (10), DATA-MODEL, the PRODUCT glossary (No date), one-truth-spec.
