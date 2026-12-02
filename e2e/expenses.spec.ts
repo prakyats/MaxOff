@@ -6,6 +6,7 @@ import { addISTDays, todayIST } from "../src/core/time";
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
   resetAttendanceAndLeave,
   resetExpenseClaims,
@@ -219,6 +220,7 @@ test("Settings → Expenses: the Owner's categories and receipt amount", async (
   test.skip(info.project.name !== "desktop", "one organization: the desktop project owns it");
   await signInOwner(page);
   await page.goto("/settings");
+  await hydrated(page);
   await page.getByRole("link", { name: "Expenses" }).click();
   await expect(page).toHaveURL(/\/settings\/expenses$/);
   const list = page.locator('[data-slot="list-items"]');
@@ -380,6 +382,7 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     await runInstalled(page);
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: "Expenses" }).click();
     await expect(page).toHaveURL(/\/settings\/expenses$/);
     const actions = page.locator('[data-slot="list-item-actions"]');

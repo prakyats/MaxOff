@@ -168,6 +168,7 @@ test.describe("Owner", () => {
   }) => {
     if (isMobile) await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await expect(pageHeader(page)).toBeVisible();
     await page.getByRole("link", { name: "Custom fields", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/custom-fields$/);
@@ -201,6 +202,7 @@ test.describe("Owner", () => {
     });
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await expect(pageHeader(page)).toBeVisible();
     await page.getByRole("link", { name: "Custom fields", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/custom-fields$/);

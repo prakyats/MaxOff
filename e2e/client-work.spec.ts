@@ -780,6 +780,7 @@ test("Settings → Templates → Stage presets: an Admin adds, edits and deletes
   const name = nameOf(info, "preset");
   await serviceRest(`stage_presets?name=eq.${encodeURIComponent(name)}`, { method: "DELETE" });
   await page.goto("/settings");
+  await hydrated(page);
   // The Stage presets card left the Settings grid: they are the Templates page's first section
   // (6b.6 owner note).
   await page.getByRole("link", { name: "Templates", exact: true }).click();
