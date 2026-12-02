@@ -1331,8 +1331,8 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/reports/stages?period=month",
     highlight: (page) => slot(page, "stages-report").locator("section").first(),
     crop: main,
-    badge: 2,
-    alt: "Stage durations with Every project highlighted: each stage name with its median and longest time and how many were done.",
+    badge: 3,
+    alt: "Where work is stuck with Stuck now highlighted: each deliverable waiting more than 3 days, with its client, stage, who runs the client and the days, oldest first.",
   },
   {
     id: "owner/report-client-work",

@@ -8,47 +8,52 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   PeriodControls,
   clippedWords,
-  CARD_GRID_CLASS,
-  listStageDurations,
+  listWorkStuck,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
-  ReportHeading,
+  periodLabel,
+  projectRows,
+  ProjectStages,
+  SlowestSteps,
+  sortStuck,
+  splitSteps,
   type StageFact,
-  StageOverall,
-  StageProjectCard,
   stageReport,
+  type StuckItem,
+  StuckNow,
 } from "@/modules/reports";
 
-import { STAGES_DESCRIPTION } from "../copy";
+import { STAGES_DESCRIPTION, STAGES_TITLE } from "../copy";
 import { CustomRange } from "../custom-range";
 import { StagesSkeleton } from "./stages-skeleton";
 
-export const metadata: Metadata = { title: "Stage durations" };
+export const metadata: Metadata = { title: STAGES_TITLE };
 
 const BASE = "/reports/stages";
 
 /**
- * The Owner's stage durations (v3.0, 9.3; kickoff 9 decision 14; the refresh's R7: grouped by
- * stage name, ignoring case, so "Edit" and "edit" are one stage, and groups and revision rounds are
- * just stages): for the deliverable stages ticked in the period, the median and longest time from
- * the stage before (or the cycle's start), first across every project by name, then each project's
- * own, slowest first. One read (`report_stage_durations()`), streamed behind its skeleton.
+ * Where work is stuck (v3.3, owner 1–2 Dec 2026; replaces Stage durations, same address): Stuck
+ * now (open deliverables whose next stage has waited more than 3 days, shown only when there are
+ * any), the period's Slowest steps (done 3+ times, a day or more) with the rest folded into two
+ * lines, and one row per project with its slowest stage, which unfolds into the project's full stage
+ * list (the old per-project card's rows). One read
+ * (`report_work_stuck()`), streamed behind its skeleton. The Owner's (`reports.all`).
  */
 export default async function StagesReportPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
+  const [member, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
-  const facts = listStageDurations(period.from, period.to);
+  const facts = listWorkStuck(period.from, period.to);
   startEarly(facts);
   return (
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="Stage durations"
+        title={STAGES_TITLE}
         description={STAGES_DESCRIPTION}
         help={STAGES_DESCRIPTION}
       />
@@ -65,40 +70,38 @@ export default async function StagesReportPage({
         </div>
       ) : null}
       <Suspense fallback={<StagesSkeleton />}>
-        <StagesSection facts={facts} />
+        <StuckSection facts={facts} label={periodLabel(period, today)} viewerId={member.id} />
       </Suspense>
     </>
   );
 }
 
-async function StagesSection({ facts }: { facts: Promise<StageFact[]> }) {
-  const { overall, projects } = stageReport(await facts);
-  if (overall.length === 0) {
-    return (
-      <div className="flex min-w-0 flex-col gap-6" data-slot="stages-report">
-        <section aria-labelledby="stages-overall-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="stages-overall-title">Every project</ReportHeading>
-          <p className="text-muted-foreground text-sm" data-slot="stages-empty">
-            No deliverable stage was ticked in this period.
-          </p>
-        </section>
-      </div>
-    );
-  }
+async function StuckSection({
+  facts,
+  label,
+  viewerId,
+}: {
+  facts: Promise<{ stuck: StuckItem[]; stages: StageFact[] }>;
+  label: string;
+  viewerId: string;
+}) {
+  const { stuck, stages } = await facts;
+  const { overall, projects } = stageReport(stages);
+  const steps = splitSteps(overall);
+  const rows = projectRows(projects);
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-slot="stages-report">
-      <section aria-labelledby="stages-overall-title" className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="stages-overall-title">Every project</ReportHeading>
-        <StageOverall stages={overall} />
-      </section>
-      <section aria-labelledby="stages-projects-title" className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="stages-projects-title">By project</ReportHeading>
-        <div className={CARD_GRID_CLASS}>
-          {projects.map((project) => (
-            <StageProjectCard key={project.projectId} project={project} />
-          ))}
-        </div>
-      </section>
+    <div className="flex min-w-0 flex-col gap-4" data-slot="stages-report">
+      {stuck.length > 0 ? <StuckNow items={sortStuck(stuck)} viewerId={viewerId} /> : null}
+      {overall.length === 0 ? (
+        <p className="text-muted-foreground text-sm" data-slot="stages-empty">
+          No deliverable stage was ticked in this period.
+        </p>
+      ) : (
+        <>
+          <SlowestSteps periodLabel={label} {...steps} />
+          <ProjectStages periodLabel={label} rows={rows} />
+        </>
+      )}
     </div>
   );
 }

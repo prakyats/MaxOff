@@ -1,23 +1,28 @@
 # Handoff: v3.3 "Where work is stuck" (`phase-v33-stuck`)
 
-Only this branch writes this file. **Brief** written 1 Dec 2026 by the v2.5 builder from the advisor's message (owner-approved 1 Dec); not started. A fresh session builds it.
+Only this branch writes this file. Brief written 1 Dec 2026 (owner-approved); built from 2 Dec 2026 by session `session_015vyzMUVc93j3UWX2wrosVd`.
 
-## What
-Replaces Reports → **Stage durations**. Rename the page **"Where work is stuck"** (the Reports hub row label too). Keep Week / Month / Custom and the month arrows.
+## What (the brief, kept)
+Replaces Reports → **Stage durations** at the same address `/reports/stages`, renamed **"Where work is stuck"** (hub row too). Week / Month / Custom and the arrows kept. Design: `docs/design/where-work-is-stuck-sample.html` (PR #181).
+1. **Stuck now** (only when non-empty, red edge): open deliverables whose next unticked stage waited > 3 days; amber from 3, red from 5; tap opens the deliverable.
+2. **Slowest steps**: done ≥ 3 times, median ≥ 1 day; two folded lines below ("slow steps done only once", "quick steps, ticked together").
+3. **Projects**: one row per project with its slowest stage; tap → that project's full stage list.
 
-Design: `docs/design/where-work-is-stuck-sample.html` (PR #181), in the visual language of `docs/design/reports-at-a-glance-sample.html` (rows with a mini bar, the same colour tokens).
+Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; ≥3 done & median ≥1 d; one row per project.
 
-1. **Stuck now**, shown only when non-empty, with a red edge: open deliverables (not done, not held, not cancelled) whose **next unticked stage** has waited **more than 3 days** since the previous tick (or since the item started if none is ticked), oldest first. Row: client · deliverable, "At ‹stage› · Admin ‹name›", a days bar, "waiting ‹n› d"; amber from 3 days, red from 5 (the colours may be tuned later). Tap opens the deliverable.
-2. **Slowest steps** for the selected period: only stage names done **≥ 3 times** with a **median ≥ 1 day**, as rows (the median as the bar, "‹n› done · longest ‹x›"). Then two folded lines: "‹n› slow steps done only once" and "‹n› quick steps, ticked together (under an hour)", each expanding to the existing list.
-3. **Projects**: one row per project with its slowest stage; tap → today's full per-project stage list (the existing view, one tap deeper).
+## As built (2 Dec)
+- **SQL:** `supabase/migrations/20261202044625_v33_where_work_is_stuck.sql` → `public.report_work_stuck(p_from, p_to)` (security invoker, stable, `search_path=''`, `app.report_window` guard = `reports.all`, revoke public/anon, grant authenticated + service_role). Returns `kind='stuck'` rows + `report_stage_durations` rows. DATA-MODEL §9x row added. pgTAP `supabase/tests/152_v33_where_work_is_stuck.test.sql` (31: roles, period guard, every stuck path).
+- **Domain:** `src/modules/reports/domain/stuck.ts` (cuts, words, tones, sort; unit tests `tests/stuck.test.ts`). **Data:** `listWorkStuck` in `data/owner-reports.ts`. **UI:** `components/stuck.tsx` (`StuckNow`, `SlowestSteps`, `ProjectStages`, `StuckCardSkeleton`); page `src/app/(app)/reports/stages/page.tsx`, skeleton/loading traced.
+- **Project tap:** the project row **unfolds in place** (`<details>`) into the old per-project stage lines. No drill route: it needs no second read, no history (§14.2), and no new guide gap (a drill route had failed `guide-coverage`).
+- **Folded lines:** steps neither slowest nor quick (e.g. done twice) go in the first line, which reads "n slow steps done only once" when every one was done once, else "n other steps, done less often or quicker" (told the advisor).
+- **Colours:** red/amber only on Stuck now; Slowest-step and project bars neutral (ADR-0015).
+- **Guide:** owner topic `owner-report-stages` rewritten ("See where work is stuck"), Admin and Reports-hub mentions renamed; `e2e/guide-shots.ts` alt + badge updated. **Picture not retaken yet** (once per release, daytime window).
+- **e2e:** new `e2e/where-work-is-stuck.spec.ts` (desktop, 375, 430: stuck row red + link + 44 px, unfold with no history + installed back, Admin kept away); `owner-reports`, `back-gesture`, `mobile` renamed. Local: 29 + 6 passed.
+- **Sample screenshots:** `docs/handoff/samples/v33-stuck-375.png`, `v33-stuck-1280.png` (local data, neutral names; custom range 3 Nov–2 Dec).
 
-## Data and rules
-- Existing ticks only (`project_item_stages.done_at`, `project_item_stage_list`); **no new columns**.
-- **One SQL read** (expand-only, a new function, `security invoker`, `set search_path = ''`): the Owner and the client's Admin per the existing RLS; the Crew nothing. Explicit `revoke … from public` + `grant execute … to authenticated, service_role`; pgTAP per role (allowed and denied, anon refused) and per path.
-- Its migration timestamp must sort after `main`'s latest.
+## Open with the advisor
+- Q1 Admin access (default: Owner only, as every `report_*`). Q2 a count on the Reports hub (default: none). Middle bucket wording (above).
+- ROADMAP has no v3.3 section to tick.
 
-## Definition of Done (CLAUDE.md applies in full)
-Unit tests, pgTAP per role, e2e at 1280 / 375 / 430 with 44 px tap targets, a `loading.tsx` skeleton that traces the screen, the installed-mode back-gesture spec, the guide updated with pictures (once, in the daytime window), the speed gate on the page for each role that opens it (pair against `main-maxoff-staging`, see `phase-v25-revenue-daily.md`).
-
-## Process
-**Sample first:** screenshots of the built screen at 375 and 1280 to the advisor before polish. Live updates to the advisor at each step (CLAUDE.md "How we ship").
+## Next
+Advisor feedback on the sample → polish (design passes by hand vs DESIGN.md) → guide picture → merge `main` → full CI (`gh workflow run CI --ref phase-v33-stuck -f full=true`) → speed gate on `/reports/stages` for the Owner (tell the advisor before dispatch; baseline `main-maxoff-staging`) → PR → READY.
