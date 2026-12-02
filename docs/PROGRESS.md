@@ -21,6 +21,9 @@
 - **New workflow (owner, 30 Nov):** lean process in CLAUDE.md → "How we ship". Each version ships under **its own tag** as soon as it's ready; the combined v2.0.1 → v4.5 release is dropped.
 - **First after the restart (owner, 30 Nov):** the **"By Admin" view** in Reports → Client work (#89 7252669735), built on `phase-v30-reports` and shipped with v3.0. The v3.0 builder alone is resumed.
 
+## Queue (one at a time, owner 2 Dec)
+1. Held tap on layer openers (#191) → 2. Live refresh: never re-read after a tap (`fix-live-refresh-move-race`) → 3. Specs wait for hydration → 4. v3.2 Today (walk passed) → 5. v3.0.2 By Admin + undated deliverables → then Reports at a glance, real-phone timing.
+
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
