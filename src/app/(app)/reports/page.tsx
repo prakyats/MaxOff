@@ -11,20 +11,26 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 
 import {
   type BoardClient,
+  clientWorkKey,
   daysLeftIn,
   listClientBoard,
   listWorkStuck,
+  monthKey,
   monthOf as periodMonthOf,
   parsePeriod,
   periodShare,
   previousPeriod,
+  ReportRowKey,
+  ReportRowKeySkeleton,
   ReportsBrief,
   ReportsBriefSkeleton,
+  type StuckItem,
+  stuckKey,
   sumBoard,
 } from "@/modules/reports";
-import { formatIST, type ISODate, istDayStart, todayIST } from "@/core/time";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/attendance";
-import { listOnHold } from "@/modules/client-work";
+import { TodayRevenueLine } from "@/modules/revenue";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
 import type { MonthSummary } from "@/modules/attendance";
@@ -33,7 +39,6 @@ import { AdminReport } from "./admin-report";
 import { REPORTS_DESCRIPTION } from "./copy";
 import { monthStrip } from "./month-strip";
 import { MonthStripSkeleton, MonthStripView } from "./month-strip-view";
-import { type HeldProject, OnHoldLine } from "./on-hold-line";
 import {
   OWNER_REPORTS,
   REPORT_LINES_CLASS,
@@ -73,9 +78,6 @@ export default async function ReportsPage({
   const approved = can(viewer.role, "expenses.decide")
     ? listApprovedInMonth(monthRange(month))
     : Promise.resolve(null);
-  // v1.9 W8: "On hold · n deliverables" this month (every client's, a count: never money).
-  const range = monthRange(month);
-  const held = listOnHold(range.first as ISODate, range.last as ISODate);
   // v3.4 the brief (Reports at a glance): this month's deliverables for every client (the By Admin
   // board's own read, summed) and what is stuck over 3 days (Where work is stuck's own read). Both
   // after the permission check, both counts only, streamed behind the brief's skeleton.
@@ -84,7 +86,7 @@ export default async function ReportsPage({
   const before = previousPeriod(period);
   const board = listClientBoard(period.from, period.to, before.from, before.to);
   const stuck = listWorkStuck(period.from, period.to);
-  startEarly(summaries, approved, held, board, stuck);
+  startEarly(summaries, approved, board, stuck);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
     <>
@@ -103,28 +105,42 @@ export default async function ReportsPage({
       <Suspense fallback={<MonthStripSkeleton />}>
         <MonthStripSection summaries={summaries} approved={approved} month={monthLabel(month)} />
       </Suspense>
-      <Suspense fallback={null}>
-        <OnHoldSection held={held} />
-      </Suspense>
       <ul data-slot="reports-list" className={REPORTS_LIST_CLASS}>
-        {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) => (
-          <li key={report.key}>
-            <DrillLink
-              href={report.href}
-              data-slot="report-link"
-              className={cn(
-                REPORT_ROW_CLASS,
-                "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-              )}
-            >
-              <span className={REPORT_LINES_CLASS}>
-                <span className="text-sm font-medium">{report.label}</span>
-                <span className="text-muted-foreground text-sm">{report.description}</span>
-              </span>
-              <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            </DrillLink>
-          </li>
-        ))}
+        {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) =>
+          report.glance === "revenue" ? (
+            // v3.4: the masked Today line (v2.5), its own Show and Open Revenue; no money read.
+            <li key={report.key}>
+              <TodayRevenueLine today={today} variant="row" />
+            </li>
+          ) : (
+            <li key={report.key}>
+              <DrillLink
+                href={report.href}
+                data-slot="report-link"
+                className={cn(
+                  REPORT_ROW_CLASS,
+                  "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                )}
+              >
+                <span className={REPORT_LINES_CLASS}>
+                  <span className="text-sm font-medium">{report.label}</span>
+                  {report.glance ? (
+                    <Suspense fallback={<ReportRowKeySkeleton />}>
+                      <RowKeySection
+                        glance={report.glance}
+                        board={board}
+                        stuck={stuck}
+                        summaries={summaries}
+                      />
+                    </Suspense>
+                  ) : null}
+                  <span className="text-muted-foreground text-sm">{report.description}</span>
+                </span>
+                <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              </DrillLink>
+            </li>
+          ),
+        )}
       </ul>
     </>
   );
@@ -139,7 +155,7 @@ async function BriefSection({
   daysLeft,
 }: {
   board: Promise<BoardClient[]>;
-  stuck: Promise<{ stuck: unknown[] }>;
+  stuck: Promise<{ stuck: StuckItem[] }>;
   month: string;
   share: number;
   daysLeft: number | null;
@@ -180,13 +196,26 @@ async function MonthStripSection({
   return <MonthStripView strip={strip} month={month} />;
 }
 
-/** "On hold · n deliverables" (v1.9 W8), streamed: nothing at all when no project is on hold. */
-async function OnHoldSection({ held }: { held: Promise<HeldProject[]> }) {
-  const projects = await held;
-  if (projects.every((project) => project.deliverables === 0)) return null;
-  return (
-    <div className="mb-4">
-      <OnHoldLine held={projects} />
-    </div>
-  );
+/**
+ * A report row's key number and mini bar (v3.4), streamed from the reads the page already makes:
+ * the board (Client work), the stuck list (Where work is stuck), the month summary (Month).
+ */
+async function RowKeySection({
+  glance,
+  board,
+  stuck,
+  summaries,
+}: {
+  glance: "month" | "stuck" | "client-work";
+  board: Promise<BoardClient[]>;
+  stuck: Promise<{ stuck: StuckItem[] }>;
+  summaries: Promise<MonthSummary[]>;
+}) {
+  const rowKey =
+    glance === "client-work"
+      ? clientWorkKey(sumBoard(await board))
+      : glance === "stuck"
+        ? stuckKey((await stuck).stuck)
+        : monthKey(await summaries);
+  return <ReportRowKey rowKey={rowKey} />;
 }

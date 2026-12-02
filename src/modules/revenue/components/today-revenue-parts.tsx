@@ -1,3 +1,5 @@
+import { ChevronRightIcon } from "lucide-react";
+
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 /**
@@ -7,6 +9,9 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  */
 export const TODAY_REVENUE_CARD =
   "border-border bg-card shadow-raised flex min-h-16 items-center gap-3 overflow-hidden rounded-lg border px-4 py-2 text-sm";
+/** The same line as a row of the Owner's Reports list (v3.4): the list draws the border. */
+export const TODAY_REVENUE_ROW =
+  "flex min-h-14 items-center gap-3 overflow-hidden px-4 py-1.5 text-sm";
 export const TODAY_REVENUE_LINK =
   "pressable text-foreground hover:bg-muted focus-visible:ring-ring rounded-control flex min-h-11 shrink-0 items-center gap-1 px-2 font-medium outline-none focus-visible:ring-2";
 /** The line's text box: one 44 px tap target across the free width. */
@@ -50,5 +55,32 @@ export function TodayRevenueLoading() {
     >
       <Skeleton className="h-3.5 w-3/4" />
     </span>
+  );
+}
+
+/**
+ * The line on a loading screen (v3.4, the Reports list): the masked words exactly as the line
+ * draws them (they hold no figure), with nothing to tap, so nothing moves when the page arrives.
+ */
+export function TodayRevenueLineSkeleton({
+  words,
+  variant = "card",
+}: {
+  words: string;
+  variant?: "card" | "row";
+}) {
+  return (
+    <div aria-hidden className={variant === "row" ? TODAY_REVENUE_ROW : TODAY_REVENUE_CARD}>
+      <span className={`${TOGGLE} text-muted-foreground flex items-center`}>
+        <span>
+          {words}
+          <span className="font-medium"> · Show</span>
+        </span>
+      </span>
+      <span className={TODAY_REVENUE_LINK}>
+        Open Revenue
+        <ChevronRightIcon aria-hidden className="text-muted-foreground size-4" />
+      </span>
+    </div>
   );
 }

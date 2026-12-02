@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { COMPACT_COUNTS } from "./glance";
+
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
  * (`ClientDeliverablesSummary`) and its skeleton (`ClientDeliverablesSkeleton`) share, so the
@@ -24,7 +26,7 @@ export type SummaryKind = (typeof SUMMARY_KINDS)[number]["kind"];
  * The summary body's box: headline, bar, key and the extras line; the empty state and the
  * skeleton keep its height, so nothing below moves (owner 30 Nov 2026, the trimmed design).
  */
-export const SUMMARY_BODY_CLASS = "flex min-h-[7.5rem] flex-col gap-3 sm:min-h-[8.5rem]";
+export const SUMMARY_BODY_CLASS = "flex min-h-[9.25rem] flex-col gap-3 sm:min-h-[10.25rem]";
 
 export function SummaryFrame({
   children,
@@ -147,7 +149,7 @@ export function SummaryBodySkeleton() {
     <div aria-hidden className={SUMMARY_BODY_CLASS}>
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
-        <div className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5">
+        <div className={COMPACT_COUNTS}>
           {[0, 1, 2, 3].map((count) => (
             <div key={count} className="flex h-7 items-center">
               <Skeleton className="h-4 w-20" />

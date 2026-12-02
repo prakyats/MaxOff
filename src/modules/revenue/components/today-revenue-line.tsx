@@ -7,6 +7,7 @@ import { maskedTodayLine } from "../domain/today";
 import {
   TODAY_REVENUE_CARD,
   TODAY_REVENUE_LINK,
+  TODAY_REVENUE_ROW,
   TodayRevenueLoading,
   TodayRevenueToggle,
 } from "./today-revenue-parts";
@@ -27,12 +28,19 @@ import { TodayRevenueShow } from "./today-revenue-show";
  * Today renders this only for a viewer with `finance.view` (the Owner); an Admin's Today has no
  * line, and the address refuses anyone else (invariant 2).
  */
-export function TodayRevenueLine({ today }: { today: string }) {
+export function TodayRevenueLine({
+  today,
+  variant = "card",
+}: {
+  today: string;
+  /** "row": a row of the Owner's Reports list (v3.4), the list's border around it. */
+  variant?: "card" | "row";
+}) {
   return (
     <section
       aria-label="Revenue this month"
       data-slot="today-revenue"
-      className={TODAY_REVENUE_CARD}
+      className={variant === "row" ? TODAY_REVENUE_ROW : TODAY_REVENUE_CARD}
     >
       <TodayRevenueShow masked={maskedTodayLine(today)} loading={<TodayRevenueLoading />}>
         <TodayRevenueToggle words={maskedTodayLine(today)} shown={false} />

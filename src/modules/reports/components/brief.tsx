@@ -5,8 +5,8 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { type BoardFacts, boardBar } from "../domain/owner-reports";
-import { briefStuckWords, daysLeftWords } from "../domain/brief";
-import { DoneRing, MonthClock, PartCounts, PartsBar, partsLabel } from "./glance";
+import { briefStuckWords, daysLeftWords, type RowKey } from "../domain/brief";
+import { COMPACT_COUNTS, DoneRing, MonthClock, PartCounts, PartsBar, partsLabel } from "./glance";
 
 /**
  * The Reports brief (v3.4 "Reports at a glance", owner 1–2 Dec 2026): the first thing on the
@@ -57,7 +57,7 @@ export function ReportsBrief({
       <BriefHeader month={month}>
         {daysLeft !== null ? (
           <span className="text-muted-foreground text-sm" data-slot="days-left">
-            {daysLeftWords(daysLeft, month)}
+            {daysLeftWords(daysLeft)}
           </span>
         ) : null}
       </BriefHeader>
@@ -74,6 +74,7 @@ export function ReportsBrief({
               noDate={totals.noDate}
               onTrack={totals.onTrack}
               held={totals.held}
+              compact
             />
           </div>
           <PartsBar bar={boardBar(totals)} label={partsLabel(totals)} className="h-3" />
@@ -113,7 +114,7 @@ export function ReportsBriefSkeleton({ month }: { month: string }) {
       </BriefHeader>
       <div aria-hidden className="flex flex-wrap items-center gap-3 sm:gap-4">
         <Skeleton className="size-24 shrink-0 rounded-full sm:size-28" />
-        <div className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5">
+        <div className={COMPACT_COUNTS}>
           {[0, 1, 2, 3].map((count) => (
             <div key={count} className="flex h-7 items-center">
               <Skeleton className="h-4 w-20" />
@@ -136,5 +137,58 @@ export function ReportsBriefSkeleton({ month }: { month: string }) {
         <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" />
       </div>
     </section>
+  );
+}
+
+const ROW_PART: Record<string, string> = {
+  done: "bg-success",
+  overdue: "bg-danger",
+  noDate: "bg-attention",
+  onTrack: "bg-neutral/40",
+  held: "held-stripes",
+  red: "bg-danger",
+  amber: "bg-attention",
+  worked: "bg-success",
+};
+
+/** The key line: the mini bar, then the number; it wraps under itself at large text. */
+const ROW_KEY = "flex min-h-5 flex-wrap items-center gap-x-2.5 gap-y-1";
+const ROW_BAR = "bg-neutral-soft flex h-1.5 w-20 shrink-0 gap-px overflow-hidden rounded-full";
+
+/** A report row's key number and its mini bar (v3.4), under the row's label. */
+export function ReportRowKey({ rowKey }: { rowKey: RowKey }) {
+  return (
+    <span className={ROW_KEY} data-slot="report-key">
+      <span aria-hidden className={ROW_BAR}>
+        {rowKey.parts.map((part) => (
+          <span
+            key={part.part}
+            data-part={part.part}
+            className={cn("h-full", ROW_PART[part.part])}
+            style={{ width: `${part.share}%` }}
+          />
+        ))}
+      </span>
+      <span
+        className={cn(
+          "text-sm leading-5 tabular-nums",
+          rowKey.tone === "quiet" ? "text-muted-foreground" : "font-semibold",
+        )}
+      >
+        {rowKey.text}
+      </span>
+    </span>
+  );
+}
+
+/** The key line while it reads: the bar and one bar for the words, at the line's height. */
+export function ReportRowKeySkeleton() {
+  return (
+    <span aria-hidden className={ROW_KEY}>
+      <Skeleton className="h-1.5 w-20 rounded-full" />
+      <span className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-24" />
+      </span>
+    </span>
   );
 }

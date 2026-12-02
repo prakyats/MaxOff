@@ -151,20 +151,30 @@ export function PartCount({
 }
 
 /** The ring's four open parts, in the owner's order (the ring itself is the fifth: done). */
+export const COMPACT_COUNTS =
+  "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5";
+
 export function PartCounts({
   overdue,
   noDate,
   onTrack,
   held,
+  compact = false,
 }: {
   overdue: number;
   noDate: number;
   onTrack: number;
   held: number;
+  /** Two columns at every width (the brief, the client page): never spread across a laptop. */
+  compact?: boolean;
 }) {
   return (
     <div
-      className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5"
+      className={
+        compact
+          ? COMPACT_COUNTS
+          : "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5"
+      }
       data-slot="admin-card-counts"
     >
       <PartCount part="overdue" label="Overdue" value={overdue} swatch="bg-danger" tone="bad" />

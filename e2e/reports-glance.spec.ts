@@ -1,0 +1,247 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import {
+  expectBackStack,
+  expectNoHorizontalScroll,
+  expectSettled,
+  hydrated,
+  memberIdOf,
+  removeClientFixture,
+  rpcAs,
+  runInstalled,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  storageStateFor,
+  USERS,
+} from "./helpers";
+import { systemClock } from "../src/core/time";
+
+/**
+ * v3.4 "Reports at a glance", part 1 (owner 1–2 Dec 2026): the Owner's Reports opens on the brief
+ * (this month's deliverables as a ring, four counts and the adding-up bar, the month clock, the
+ * days left, and how many are stuck over 3 days, one tap to Where work is stuck); the report rows
+ * carry their key number and mini bar; Revenue is the masked Today line (no figure until a tap).
+ * The client page's Deliverables summary is the same ring and bar. Nothing is wider than the
+ * screen at 375, 430 and 1280, at 130 % and 200 % text. An Admin's Reports has none of it. Runs on
+ * desktop, mobile and mobile-lg with a client named per project.
+ */
+
+const brief = (page: Page) => page.locator('[data-slot="reports-brief"]');
+
+/** An Active client of the seeded Admin's whose one deliverable has waited 6 days at Shoot. */
+async function glanceClient(name: string): Promise<string> {
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const client = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name,
+    admin_id: await memberIdOf(USERS.admin.email),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+    client_id: client.id,
+  });
+  const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+    client_id: client.id,
+    name: `${name} project`,
+    recurrence: "monthly",
+    stages: ["Script", "Shoot"],
+    items: ["Glance reel", "Glance post"],
+  });
+  const [item] = await serviceSelect<{ id: string }>(
+    `project_items?project_id=eq.${project}&title=eq.Glance%20reel&select=id`,
+  );
+  await serviceUpdate(`project_item_stage_list?item_id=eq.${item?.id}&name=eq.Script`, {
+    done_at: new Date(systemClock().getTime() - 6 * 86_400_000).toISOString(),
+    done_by: await memberIdOf(USERS.admin.email),
+  });
+  return client.id;
+}
+
+async function widthsAddUp(page: Page, bar: string): Promise<number> {
+  const widths = await page
+    .locator(`${bar} [data-part]`)
+    .evaluateAll((spans) =>
+      spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
+    );
+  return widths.reduce((sum, width) => sum + width, 0);
+}
+
+async function noScrollAtLargeText(page: Page): Promise<void> {
+  for (const scale of [130, 200]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, scale);
+    await expectNoHorizontalScroll(page);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+}
+
+test.describe("Reports at a glance", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("the brief first, the rows with their key numbers, Revenue masked; nothing too wide", async ({
+    page,
+  }, info) => {
+    const name = `Glance client ${info.project.name}`;
+    await glanceClient(name);
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      await expectSettled(page);
+      const card = brief(page);
+      await expect(card.getByRole("heading", { name: /so far$/ })).toBeVisible();
+      await expect(card.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        /^\d+ of \d+ done \(\d+%\)$/,
+      );
+      for (const part of ["overdue", "noDate", "onTrack", "held"]) {
+        await expect(
+          card.locator(`[data-slot="admin-card-count"][data-part="${part}"] strong`),
+        ).toHaveText(/^\d+$/);
+      }
+      expect(
+        await widthsAddUp(page, '[data-slot="reports-brief"] [data-slot="parts-bar"]'),
+      ).toBeCloseTo(100);
+      await expect(card.locator('[data-slot="month-clock"]')).toContainText(/\d+ not done/);
+      await expect(card.locator('[data-slot="days-left"]')).toHaveText(
+        /^(\d+ days left, including today|Last day of the month)$/,
+      );
+      // At least this spec's own deliverable waits over 3 days.
+      await expect(card.locator('[data-slot="brief-stuck"]')).toHaveText(
+        /^\d+\+? stuck over 3 days$/,
+      );
+      // Counts only: the brief holds no money.
+      await expect(card).not.toContainText("₹");
+
+      // The brief comes before the list.
+      const order = await page.evaluate(() => {
+        const first = document.querySelector('[data-slot="reports-brief"]');
+        const list = document.querySelector('[data-slot="reports-list"]');
+        return first && list
+          ? first.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+          : 0;
+      });
+      expect(order).toBeTruthy();
+      // The On hold line is folded into the brief's counts (owner 2 Dec 2026).
+      await expect(page.locator('[data-slot="report-on-hold"]')).toHaveCount(0);
+
+      const list = page.locator('[data-slot="reports-list"]');
+      const key = (label: RegExp) =>
+        list
+          .locator('[data-slot="report-link"]', { hasText: label })
+          .locator('[data-slot="report-key"]');
+      await expect(key(/^Client work/)).toContainText(/^\d+ of \d+ done$|^Nothing planned$/);
+      await expect(key(/^Where work is stuck/)).toHaveText(/^\d+\+? waiting$/);
+      await expect(key(/^Month/)).toHaveText(/days worked$|^No working days yet$/);
+      // People and End of day carry no number in part 1.
+      await expect(key(/^People/)).toHaveCount(0);
+      await expect(key(/^End of day/)).toHaveCount(0);
+      // Revenue: the masked line; nothing of the money until a tap.
+      await expect(list.locator('[data-slot="today-revenue-masked"]')).toContainText("₹ •••");
+      await expect(list).not.toContainText(/₹\s?\d/);
+
+      for (const row of await list.locator('[data-slot="report-link"]').all()) {
+        expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      expect(
+        (await card.locator('[data-slot="brief-stuck"]').boundingBox())?.height ?? 0,
+      ).toBeGreaterThanOrEqual(44);
+      await noScrollAtLargeText(page);
+
+      await card.locator('[data-slot="brief-stuck"]').click();
+      await expect(page).toHaveURL(/\/reports\/stages$/);
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("Revenue's Show reveals the month's figures in place; no history", async ({ page }) => {
+    await page.goto("/reports");
+    await hydrated(page);
+    const entries = await page.evaluate(() => history.length);
+    const list = page.locator('[data-slot="reports-list"]');
+    await list.locator('[data-slot="today-revenue-toggle"]').click();
+    await expect(list.locator('[data-slot="today-revenue-figures"]')).toContainText("achieved of");
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test("the client page's summary: the ring, its counts and the bar; nothing too wide", async ({
+    page,
+  }, info) => {
+    const name = `Glance page client ${info.project.name}`;
+    const clientId = await glanceClient(name);
+    try {
+      await page.goto(`/clients/${clientId}`);
+      await hydrated(page);
+      await expectSettled(page);
+      const section = page.locator('[data-slot="client-deliverables"]');
+      await expect(section.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        /^0 of 2 done \(0%\)$/,
+      );
+      expect(
+        await widthsAddUp(page, '[data-slot="client-deliverables"] [data-slot="summary-bar"]'),
+      ).toBeCloseTo(100);
+      if (info.project.name === "desktop") {
+        // At 1280 the client's tab bar is wider than the screen at 200 % text (on main before
+        // v3.4, IDEAS 2026-12-02): here only the summary itself is held to the screen.
+        for (const scale of [130, 200]) {
+          await page.evaluate((percent) => {
+            document.documentElement.style.fontSize = `${percent}%`;
+          }, scale);
+          const box = await section.evaluate((element) => ({
+            right: element.getBoundingClientRect().right,
+            viewport: document.documentElement.clientWidth,
+          }));
+          expect(box.right, `the summary fits at ${scale} %`).toBeLessThanOrEqual(box.viewport);
+          await expect(section.locator('[data-slot="summary-glance"]')).toBeVisible();
+        }
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "";
+        });
+      } else {
+        await noScrollAtLargeText(page);
+      }
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("installed: the stuck line opens Where work is stuck; one back returns to Reports", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "desktop", "the installed app is a phone");
+    const name = `Glance back client ${info.project.name}`;
+    await glanceClient(name);
+    try {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await brief(page).locator('[data-slot="brief-stuck"]').click();
+      await expect(page).toHaveURL(/\/reports\/stages$/);
+      await expectBackStack(page, [{ url: /\/reports$/ }]);
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("an Admin's Reports has no brief and no Revenue line", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: storageStateFor("admin") });
+    const page = await context.newPage();
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      await expect(page.locator('[data-slot="report-period"]:visible')).toBeVisible();
+      await expect(brief(page)).toHaveCount(0);
+      await expect(page.locator('[data-slot="today-revenue"]')).toHaveCount(0);
+      expect(await page.content()).not.toContain("reports-brief");
+    } finally {
+      await context.close();
+    }
+  });
+});

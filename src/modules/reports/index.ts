@@ -169,5 +169,17 @@ export {
 } from "./components/client-work-view";
 export { AdminCard, TeamStrip } from "./components/by-admin";
 /** Reports at a glance (v3.4): the brief at the top of the Owner's Reports. */
-export { ReportsBrief, ReportsBriefSkeleton } from "./components/brief";
-export { briefStuckWords, daysLeftWords } from "./domain/brief";
+export {
+  ReportRowKey,
+  ReportRowKeySkeleton,
+  ReportsBrief,
+  ReportsBriefSkeleton,
+} from "./components/brief";
+export {
+  briefStuckWords,
+  clientWorkKey,
+  daysLeftWords,
+  monthKey,
+  type RowKey,
+  stuckKey,
+} from "./domain/brief";

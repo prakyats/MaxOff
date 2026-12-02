@@ -194,6 +194,7 @@ function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
           noDate={facts.noDate}
           onTrack={facts.onTrack}
           held={facts.held}
+          compact
         />
       </div>
       <PartsBar
