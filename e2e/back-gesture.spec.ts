@@ -319,7 +319,7 @@ test.describe("installed: overlays and view controls", () => {
     // Reports and the next leaves it.
     for (const report of [
       { name: "People", path: "/reports/people" },
-      { name: "Stage durations", path: "/reports/stages" },
+      { name: "Where work is stuck", path: "/reports/stages" },
       { name: "Client work", path: "/reports/client-work" },
     ]) {
       test(`${report.path}: the period controls add no history; back returns to Reports`, async ({

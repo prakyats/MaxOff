@@ -70,7 +70,39 @@ export {
   listDelays,
   listPeopleFacts,
   listStageDurations,
+  listWorkStuck,
 } from "./data/owner-reports";
+/** Where work is stuck (v3.3; replaces Stage durations): one read, `report_work_stuck`. */
+export {
+  barShare,
+  otherWords,
+  projectRows,
+  projectWords,
+  quickWords,
+  shortDays,
+  sortStuck,
+  splitSteps,
+  STUCK_LIMIT,
+  stuckCount,
+  stepWords,
+  STUCK_AMBER_DAYS,
+  STUCK_RED_DAYS,
+  stuckHref,
+  stuckTone,
+  stuckWhere,
+  waitingWords,
+  type ProjectRow,
+  type StepSplit,
+  type StuckItem,
+  type StuckTone,
+} from "./domain/stuck";
+export {
+  NoTicksCards,
+  ProjectStages,
+  SlowestSteps,
+  StuckCardSkeleton,
+  StuckNow,
+} from "./components/stuck";
 export {
   boardBar,
   boardByAdmin,
