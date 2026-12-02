@@ -16,7 +16,7 @@ Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; �
 - **Project tap (approved by the advisor):** the project row **unfolds in place** (`<details>`) into the old per-project stage lines. No drill route: it needs no second read, no history (§14.2), and no new guide gap (a drill route had failed `guide-coverage`).
 - **Folded lines:** steps neither slowest nor quick (e.g. done twice) go in the first line, which reads "n slow steps done only once" when every one was done once, else "n other steps, done less often or quicker" (told the advisor).
 - **Colours:** red/amber only on Stuck now; Slowest-step and project bars neutral (ADR-0015).
-- **Guide:** owner topic `owner-report-stages` rewritten ("See where work is stuck"), Admin and Reports-hub mentions renamed; `e2e/guide-shots.ts` alt + badge updated. **Picture not retaken yet** (once per release, daytime window).
+- **Guide:** owner topic `owner-report-stages` rewritten ("See where work is stuck"), Admin and Reports-hub mentions renamed; `e2e/guide-shots.ts` alt + badge updated. **Picture retaken** 2 Dec ~11:45 IST (`GUIDE_ONLY=owner/report-stages`): its `prepare` ticks the demo Reel 3's and Launch film's Script 6 and 4 days back, so Stuck now shows a red and an amber row (only count pictures follow it in the Owner's run).
 - **e2e:** new `e2e/where-work-is-stuck.spec.ts` (desktop, 375, 430: stuck row red + link + 44 px, unfold with no history + installed back, Admin kept away); `owner-reports`, `back-gesture`, `mobile` renamed. Local: 29 + 6 passed.
 - **Sample screenshots:** `docs/handoff/samples/v33-stuck-375.png`, `v33-stuck-1280.png` (local data, neutral names; custom range 3 Nov–2 Dec).
 
@@ -53,4 +53,4 @@ Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; �
 - 46815570099 was red, and the red was this branch's own: `loading-screens.spec` `/reports/stages` still held `report_stage_durations` and traced an `h2`. Fixed: it holds `report_work_stuck` and traces the first card (`stuck-card-skeleton`). Green locally at 1280, 375 and 430.
 
 ## Next
-Full CI green on the fix → guide picture (daytime window) → PR → READY.
+Full CI green on the final head → PR → READY.
