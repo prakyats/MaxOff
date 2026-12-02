@@ -1,9 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
-import { buttonVariants } from "@/core/ui/primitives/button-variants";
+import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 /**
@@ -61,16 +60,16 @@ export function TodayRevenueToggle({
         }
         sub={sub}
       />
-      <button
+      <Button
         type="button"
-        className={cn(buttonVariants({ variant: "secondary" }), "h-11 shrink-0 md:h-8")}
+        className="h-11 shrink-0 md:h-8"
         aria-expanded={shown}
         aria-label={shown ? "Hide the revenue figures" : "Show the revenue figures"}
         data-slot="today-revenue-toggle"
         onClick={onPress}
       >
         {shown ? "Hide" : "Show"}
-      </button>
+      </Button>
     </>
   );
 }
@@ -92,14 +91,14 @@ export function TodayRevenueLoading() {
         }
         sub="Revenue achieved"
       />
-      <button
+      <Button
         type="button"
-        className={cn(buttonVariants({ variant: "secondary" }), "h-11 shrink-0 md:h-8")}
+        className="h-11 shrink-0 md:h-8"
         disabled
         data-slot="today-revenue-toggle"
       >
         Show
-      </button>
+      </Button>
     </>
   );
 }
@@ -120,14 +119,14 @@ export function TodayRevenueFailed({ onRetry }: { onRetry: () => void }) {
         }
         sub="Revenue achieved"
       />
-      <button
+      <Button
         type="button"
-        className={cn(buttonVariants({ variant: "secondary" }), "h-11 shrink-0 md:h-8")}
+        className="h-11 shrink-0 md:h-8"
         data-slot="today-revenue-toggle"
         onClick={onRetry}
       >
         Show
-      </button>
+      </Button>
     </>
   );
 }
