@@ -39,6 +39,7 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
+| v3.0.2 Undated deliverables count | `fix-undated-deliverables` | started 2 Dec (brief in the handoff) | SQL helper + `report_client_board_v2` → sample screenshots → card from the approved sample | `docs/handoff/fix-undated-deliverables.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v2.5's India check: on its preview, or once on `main` before its tag.

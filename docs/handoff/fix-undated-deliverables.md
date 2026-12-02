@@ -1,0 +1,49 @@
+# Handoff: fix-undated-deliverables (v3.0.2 "Undated deliverables count")
+
+Branch from `main` 3fc29300 (2 Dec 2026). Builder: the v3.0 builder. Started once v3.1.1 was READY (PR #184).
+
+## The brief (advisor, 1 Dec 2026, from the owner's decisions)
+
+**Problem** (Fable research, origin/main bb14f2c3):
+- `report_client_board` (`20261130130850_v30_client_board.sql`) counts a deliverable only by `planned_date`: the items CTE (lines 67–69), `in_period` (line 73) and the client drop (line 113). So undated deliverables vanish from By Admin, the client summary and By client (`report_client_work`, 20261125121000:361–375).
+- Undated is the normal case: blueprints have no date, and carried items lose theirs (decision 12).
+- `app.deliverables_by_admin` (20261130151500:721) counts undated as On track (`deliverable_status`), so the end-of-day report and the morning message never show an Admin as behind.
+- Staging bug to prove fixed in e2e: Yamuna (10 open, undated) and Shetty (4) show "Nothing planned" or are missing today.
+
+**Owner decisions (1 Dec):**
+1. Planned dates stay **optional** (no compulsory field).
+2. A deliverable's period date = `coalesce(planned_date, cycle.period_end, project.delivery_date)`. A week that spans two months counts in the month it **ends**. One SQL helper (e.g. `app.deliverable_period_date`) used by every surface.
+3. A new visible part, **"No date"**: open, not held, undated. **Amber, never red.** It adds up: Done + Overdue + On track + No date + On hold = Planned. Card copy like "3 of 8 done · 5 have no date". On track then requires a date.
+4. An undated deliverable not done when its cycle or month has **ended** counts as **Overdue**. This amends kickoff 7 decision 10 ("undated is never overdue"), for after the period only. Record it in WORKFLOWS §5.4 and the kickoff block as an owner amendment dated 1 Dec.
+   - Check what it does to E1 alerts and escalations, and follow WORKFLOWS §9 for recipients.
+   - **If it would newly alert someone, ask the advisor first.**
+5. Nudge:
+   - The 08:00 message tells the Admin, once per cycle, "‹n› deliverables in ‹client› have no date".
+   - The Owner's Today Attention gets an amber line, "‹Admin› · ‹n› without dates". Today's layout is v3.2's (`phase-v32-today`), so ship the data and SQL here and add the Attention line after v3.2 merges, or tell the advisor.
+
+Not chosen: a default day on item lists.
+
+**Surfaces to fix:** By Admin, the client page summary, By client, `deliverables_by_admin` (and through it the end-of-day report and the morning message), and the contract test (151) with undated cases.
+
+**Rules:**
+- Migrations are expand-only. The return type changes, so add `report_client_board_v2` and keep the old one.
+- pgTAP 144/151 for each role (non-Owner refused), unit tests, e2e at 1280/375/430.
+- Guide text and pictures.
+- DATA-MODEL, the PRODUCT glossary and `one-truth-spec.md` updated.
+- **Sample first:** screenshots of an Admin card with a No date part (375 + 1280) before polish.
+- Speed gate: `/reports/client-work` and `/clients/<id>` for the Owner.
+- Live updates to the advisor.
+
+**By Admin card (owner APPROVED 1 Dec; the design is `docs/design/reports-at-a-glance-sample.html` on PR #181, branch `ci-staging-screenshots`, its "By Admin" section; build it exactly):**
+- **Header:** avatar, "‹Admin›'s clients" (or "Your clients"), sub-line "‹n› clients · ‹N› deliverables this month", a status chip, and a red or amber left edge for Behind or At risk.
+- **Ring:** "‹done› of ‹N› done".
+- **Four numbers:** Overdue, No date, On track, On hold.
+- **The adding-up bar:** Done + Overdue + No date + On track + On hold = N.
+- **Month-clock line:** "‹n› not done this month" plus the pace ("‹k› a day to finish" or "On pace"). **No days-left on the card**; days left appears only on the Reports brief, which is not this release.
+- **Facts row:** On time ‹%› vs last month, Approves in ‹median›, Sent back ‹n›; plus "‹n› escalations open · told ‹d› ago" when there are any. These come from data that exists (`item_reviews`, approval times, `client_work_alerts`). **If any needs a new read that hurts the speed gate, tell the advisor first.**
+- **Clients inside:** worst first, each row with a mini bar and its one key number.
+- **Name order across cards** (Yours last), no ranking.
+- **Remove the separate per-Admin summary strip** above the cards (today it shows "Prakyat 0/0").
+
+## Status
+- 2 Dec: branch created; the brief recorded here. Next: read the current SQL (`report_client_board`, `report_client_work`, `deliverables_by_admin`, `deliverable_status`) and the sample, then plan the helper and `report_client_board_v2`.
