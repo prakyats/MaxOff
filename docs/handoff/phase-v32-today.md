@@ -11,6 +11,35 @@ Spec: `docs/handoff/one-truth-spec.md` §A (owner-approved 30 Nov; it wins over 
 - Guide: `owner-today`, `owner-today-needs-you` rewritten. Release notes v3.2.
 - Tests: unit (isRoutineDay, In count, approvalsWaiting, week exceptions); pgTAP 152; e2e `today-v32.spec.ts` (order + one count, fold + sheet + Cancel, Undo, 44 px / 12 px at 375/430, installed back closes the sheet).
 
+## PAUSED (2 Dec, owner: one piece of work at a time; v3.2 is 4th in the queue)
+- Walk PASSED (owner, 2 Dec). Review of #190 fixed (42e50fb7) and the large-text squeeze fixed (e2c73422); head **e2c73422**, PR #190.
+- Last full CI 46839834237 on e2c73422: every Today spec green, instant-skeleton green; two reds not in v3.2's files (below).
+- **No pushes, no CI, no probes until the advisor says it's v3.2's turn.** #190's pull_request run is then the only full run (never also dispatch; cancel superseded runs).
+- **On resume:** merge main → instant-skeleton trace (below) → fix at the cause → push once → the PR run green → merge.
+
+### instant-skeleton (required before merge)
+- On this branch it redded in 6 of 9 full runs, across three steps:
+  - Owner "bar tab → Tasks: skeleton never in the page": 46696281800, 46703658068, 46720790938, 46731635318;
+  - Admin variant, mobile-lg: 46830418308, cancelled run;
+  - Owner "More sheet → Clients" 307 ms vs 300: 46833728229.
+- Green in 46726059749, 46741734821, 46824868638, 46839834237 and the diag run 46738185455.
+- Main: 0 reds today.
+- Ruled out so far:
+  - Today's first-paint prefetch order (the same as main; /tasks in the first wave).
+  - Local counts, same machine, CI-like data, `--repeat-each=10 --workers=1`: branch 39/40, main 40/40; the "never" mode 0 of 80.
+- **Next (advisor):** trace the installed Owner mobile flow from Today on this head, locally with CPU 4× throttle; list long tasks over 50 ms in the 2 s after hydration, branch vs main; fix any branch-only long task at its cause.
+- Suspects to check first:
+  - the routine row's module-scope `RoutineBatch` and its listeners;
+  - the lazy chunks of Needs you;
+  - Realtime subscribe work on Today;
+  - `useSyncExternalStore` `data-ready` re-render.
+- Never raise the 300 ms.
+
+### Reds seen on e2c73422 / cd6722f8, not v3.2's (log on main's IDEAS when the advisor's queue item 3 takes them; here only for now)
+- `where-work-is-stuck.spec.ts:97` [mobile] (v3.3, Reports stages): `summary` box 0 vs ≥ 44 right after goto. Same-machine A/B, `--repeat-each=3`, mobile + mobile-lg: main 7ab3aa3c 2/6 red the same way; branch 1/6.
+- `owner-assignee.spec.ts:60` [mobile-lg] (client screens): a tap target measured 43.99994 px vs ≥ 44 (subpixel); branch 6/6 green locally.
+- `expenses.spec.ts:377` [mobile-lg] (46833728229): an unasked document load of /settings/expenses. The Settings link was tapped at `live:false, hydrated:false` (the pre-hydration tap fallback, as task-requests:337 in IDEAS). Not Today's; the held-tap work (#191) is in that area.
+
 ## Owner amendment (1 Dec, recorded in the spec §A)
 - The Owner's own tasks due today: Needs-you rows (`today-my-task-row`, "Open", `ownerMyTasks` over the not-overdue tasks; "+n more · My tasks" past 3); overdue ones in Attention only.
 - Attention also holds leave clashes (`leaveRisks`, today and tomorrow), who can't be reached (`readUnreachable`), emails held back (`heldEmailsLine`), only when present.
