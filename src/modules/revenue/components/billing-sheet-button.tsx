@@ -22,6 +22,19 @@ const BillingSheet = dynamic(
  * Mark returned. A neutral outline trigger; the sheet it opens holds the one solid commit
  * (ADR-0015). Back closes the sheet (the Dialog registers with the overlay history, §14.2).
  */
+/**
+ * The held tap's name (ARCHITECTURE §14.2 l): one per control. A project's page draws a dozen of
+ * these (the amount, each cycle, each item's price), so a shared name would let a tap on one,
+ * swapped before it went live, replay on the first visible other (advisor's review of #191).
+ */
+function billingHoldKey(slot: string, sheet: BillingSheetRequest): string {
+  const fields = sheet as Partial<Record<string, unknown>>;
+  const id = ["itemId", "cycleId", "advanceId", "refId", "projectId"]
+    .map((key) => fields[key])
+    .find((value) => typeof value === "string");
+  return `billing:${slot}:${sheet.kind}:${typeof id === "string" ? id : ""}`;
+}
+
 export function BillingSheetButton({
   label,
   name,
@@ -46,7 +59,7 @@ export function BillingSheetButton({
         data-slot={slot}
         onClick={() => setOpen(true)}
         ref={markLive}
-        data-hold-tap="billing-sheet"
+        data-hold-tap={billingHoldKey(slot, sheet)}
       >
         {label}
       </Button>

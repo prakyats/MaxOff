@@ -447,7 +447,7 @@ const OPENERS: { role: "staff" | "admin"; path: string; mark: string; dialog: st
   {
     role: "staff",
     path: "/leave/extra-work",
-    mark: "add-note:any",
+    mark: "add-note:empty",
     dialog: '[data-slot="extra-work-note-dialog"]',
   },
   {
@@ -488,7 +488,7 @@ for (const role of ["staff", "admin"] as const) {
       test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }) => {
         const release = await beforeHydration(page, path);
         // By its mark, not its role: once the dialog is open the page behind it leaves the tree.
-        const opener = page.locator(`[data-hold-tap="${mark}"]:visible`).first();
+        const opener = page.locator(`[data-hold-tap^="${mark.split(":")[0]}"]:visible`).first();
         await expect(opener).toBeVisible();
         await expect(opener, "the tap lands before hydration").not.toHaveAttribute("data-live");
         const box = await opener.boundingBox();

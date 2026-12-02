@@ -25,12 +25,15 @@ export function AddNoteButton({
   label = "Add note",
   size = "default",
   variant = "secondary",
+  place,
 }: {
   days: NoteDay[];
   initialDate?: string;
   label?: string;
   size?: "default" | "sm";
   variant?: "secondary" | "strong";
+  /** Where it sits, when a screen could draw it more than once (its held tap's name). */
+  place?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -43,7 +46,7 @@ export function AddNoteButton({
         onClick={() => setOpen(true)}
         type="button"
         ref={markLive}
-        data-hold-tap={`add-note:${initialDate ?? "any"}`}
+        data-hold-tap={`add-note:${place ?? initialDate ?? "any"}`}
         data-slot="add-note"
       >
         {label}

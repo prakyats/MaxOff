@@ -29,7 +29,7 @@ export function StayUntilButton({ target }: { target: StayUntilTarget }) {
         onClick={() => setOpen(true)}
         type="button"
         ref={markLive}
-        data-hold-tap="stay-until"
+        data-hold-tap={`stay-until:${target.memberId}`}
       >
         <MoreHorizontalIcon aria-hidden />
       </Button>
