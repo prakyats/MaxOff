@@ -293,6 +293,7 @@ describe("client work", () => {
     doneOnTime: 1,
     doneInPeriod: 2,
     overdueNow: 1,
+    noDate: 2,
     onHold: 0,
     projectsCompleted: 1,
   };
@@ -303,6 +304,7 @@ describe("client work", () => {
       ["On time", "1 of 2 done (50%)"],
       ["Done in the period", "2 deliverables"],
       ["Overdue now", "1 deliverable"],
+      ["No date now", "2 deliverables"],
       ["On hold now", "0 deliverables"],
       ["Projects completed", "1 project"],
     ]);
@@ -319,12 +321,13 @@ describe("client work", () => {
       clientName: "All clients",
       planned: 4,
       done: 4,
+      noDate: 4,
       projectsCompleted: 1,
     });
   });
 });
 
-describe("the client figures: four parts that add up (owner 30 Nov 2026)", () => {
+describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", () => {
   const board = (over: Partial<BoardClient> = {}): BoardClient => ({
     ...EMPTY_BOARD,
     clientId: "c",
@@ -354,6 +357,30 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
       "oldest overdue 5 days",
     ]);
     expect(summaryExtras(board({ done: 0, doneOnTime: 0, held: 0 }))).toEqual([]);
+  });
+
+  it("No date is its own part: the five add up to the planned (owner 1 Dec 2026)", () => {
+    const facts = board({ planned: 12, noDate: 3 });
+    const bar = boardBar(facts);
+    expect(bar.done + bar.overdue + bar.noDate + bar.onTrack + bar.held).toBeCloseTo(100);
+    expect(bar.noDate).toBeCloseTo(25);
+    expect(openCount(facts)).toBe(7);
+    const total = sumBoard([
+      facts,
+      board({ planned: 4, done: 1, overdue: 0, held: 0, onTrack: 1, noDate: 2 }),
+    ]);
+    expect(total).toMatchObject({
+      planned: 16,
+      done: 6,
+      overdue: 2,
+      noDate: 5,
+      onTrack: 2,
+      held: 1,
+    });
+    expect(total.done + total.overdue + total.noDate + total.onTrack + total.held).toBe(
+      total.planned,
+    );
+    expect(boardBar(EMPTY_BOARD)).toEqual({ done: 0, overdue: 0, noDate: 0, onTrack: 0, held: 0 });
   });
 
   it("one on time everywhere: of those done", () => {

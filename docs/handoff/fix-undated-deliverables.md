@@ -51,6 +51,7 @@ Not chosen: a default day on item lists.
   - a six-argument `app.deliverable_status(state, planned, period, project_state, held, today)`, which adds `no_date` and makes an undated item overdue once its period has ended;
   - `public.report_client_board_v2` with a `no_date` column; v1 is kept.
   - pgTAP 144 is now `plan(97)`, adding a §6f undated section (this month, last month, a week across two months, a one-time project) and refusals per role. `pnpm check` passes.
+- **2 Dec, step 2 done:** migration `20261202050500_v302_client_work_v2.sql` adds `public.report_client_work_v2` (By client, with a `no_date` column). The TS data layer reads both v2 functions: `BoardFacts.noDate`; `boardBar`, `openCount` and `sumBoard` now have five parts; `ClientWorkFacts.noDate` and a "No date now" line. The client page summary has a five-part bar (amber No date), its key, and the headline "· n have no date". pgTAP 144 `plan(103)`; unit 48/48 in reports. `pnpm check` passes.
 - **Asked the advisor (2 Dec), building around it meanwhile:**
   - (1) Decision 4 and the E1 alert (`client_items_overdue_due` / `client_work_alerts`): reports-only (recommended), or E1 too, which would newly alert Admins?
   - (2) Who receives the "no date" nudge: is there an Admin 08:00 message, or a per-Admin line in the Owner's morning message?

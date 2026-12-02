@@ -278,6 +278,8 @@ export type ClientWorkFacts = {
   doneOnTime: number;
   doneInPeriod: number;
   overdueNow: number;
+  /** Open, project working, undated, its period not ended (owner 1 Dec 2026). */
+  noDate: number;
   onHold: number;
   projectsCompleted: number;
 };
@@ -301,6 +303,7 @@ export function clientLines(row: ClientWorkFacts): FactLine[] {
     },
     { key: "done", label: "Done in the period", value: deliverables(row.doneInPeriod) },
     { key: "overdue", label: "Overdue now", value: deliverables(row.overdueNow) },
+    { key: "no-date", label: "No date now", value: deliverables(row.noDate) },
     { key: "held", label: "On hold now", value: deliverables(row.onHold) },
     {
       key: "projects",
@@ -320,6 +323,7 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
     doneOnTime: 0,
     doneInPeriod: 0,
     overdueNow: 0,
+    noDate: 0,
     onHold: 0,
     projectsCompleted: 0,
   };
@@ -329,6 +333,7 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
     total.doneOnTime += row.doneOnTime;
     total.doneInPeriod += row.doneInPeriod;
     total.overdueNow += row.overdueNow;
+    total.noDate += row.noDate;
     total.onHold += row.onHold;
     total.projectsCompleted += row.projectsCompleted;
   }
@@ -337,14 +342,19 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
 
 /**
  * One client's figures for a period (`report_client_board`; owner 30 Nov 2026: the By Admin view
- * and the client summary). The period's planned deliverables split into four parts that add up
- * to `planned`: done, overdue, held (project on hold) and on track (not yet due). Overdue from
+ * and the client summary). The period's planned deliverables split into five parts that add up
+ * to `planned`: done, overdue, no date (open and undated, its period not ended: owner 1 Dec 2026),
+ * held (project on hold) and on track (dated, not yet due). Each deliverable counts in the period of
+ * its period date (`app.deliverable_period_date`: planned date, else its cycle's end, else the
+ * project's delivery date). Overdue from
  * outside the period is apart (`overdueOutside`), never in that sum. Counts only, never money.
  */
 export type BoardFacts = {
   planned: number;
   done: number;
   overdue: number;
+  /** Open, project working, undated, its period not ended (amber, never red: owner 1 Dec 2026). */
+  noDate: number;
   held: number;
   onTrack: number;
   doneOnTime: number;
@@ -372,6 +382,7 @@ export const EMPTY_BOARD: BoardFacts = {
   planned: 0,
   done: 0,
   overdue: 0,
+  noDate: 0,
   held: 0,
   onTrack: 0,
   doneOnTime: 0,
@@ -386,9 +397,9 @@ export const EMPTY_BOARD: BoardFacts = {
   prevOpen: 0,
 };
 
-/** Not done yet: overdue, on track and on hold (they add up with done to planned). */
+/** Not done yet: overdue, no date, on track and on hold (they add up with done to planned). */
 export function openCount(facts: BoardFacts): number {
-  return facts.overdue + facts.onTrack + facts.held;
+  return facts.overdue + facts.noDate + facts.onTrack + facts.held;
 }
 
 /** Everything overdue now: the period's and earlier ones. */
@@ -396,17 +407,24 @@ export function overdueAll(facts: BoardFacts): number {
   return facts.overdue + facts.overdueOutside;
 }
 
-/** The bar: each part's share of the planned, in order done, on track, on hold, overdue. */
-export type BoardBar = { done: number; onTrack: number; held: number; overdue: number };
+/** The bar: each part's share of the planned (owner's order: done, overdue, no date, on track, on hold). */
+export type BoardBar = {
+  done: number;
+  overdue: number;
+  noDate: number;
+  onTrack: number;
+  held: number;
+};
 
 export function boardBar(facts: BoardFacts): BoardBar {
-  if (facts.planned <= 0) return { done: 0, onTrack: 0, held: 0, overdue: 0 };
+  if (facts.planned <= 0) return { done: 0, overdue: 0, noDate: 0, onTrack: 0, held: 0 };
   const share = (count: number) => (Math.max(0, count) / facts.planned) * 100;
   return {
     done: share(facts.done),
+    overdue: share(facts.overdue),
+    noDate: share(facts.noDate),
     onTrack: share(facts.onTrack),
     held: share(facts.held),
-    overdue: share(facts.overdue),
   };
 }
 
@@ -479,6 +497,7 @@ export function sumBoard(rows: readonly BoardFacts[]): BoardFacts {
     total.planned += row.planned;
     total.done += row.done;
     total.overdue += row.overdue;
+    total.noDate += row.noDate;
     total.held += row.held;
     total.onTrack += row.onTrack;
     total.doneOnTime += row.doneOnTime;

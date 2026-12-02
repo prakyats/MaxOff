@@ -88,11 +88,14 @@ export const listStageDurations = cache(
   },
 );
 
-/** Each client's deliverables for the period (`report_client_work`): counts, never money. */
+/**
+ * Each client's deliverables for the period (`report_client_work_v2`: every deliverable by its
+ * period date, undated ones included; owner 1 Dec 2026): counts, never money.
+ */
 export const listClientWork = cache(
   async (from: ISODate, to: ISODate): Promise<ClientWorkFacts[]> => {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_work", { p_from: from, p_to: to });
+    const { data, error } = await supabase.rpc("report_client_work_v2", { p_from: from, p_to: to });
     if (error) throw error;
     return data.map((row) => ({
       clientId: row.client_id,
@@ -102,13 +105,14 @@ export const listClientWork = cache(
       doneOnTime: num(row.done_on_time) ?? 0,
       doneInPeriod: num(row.done_in_period) ?? 0,
       overdueNow: num(row.overdue_now) ?? 0,
+      noDate: num(row.no_date) ?? 0,
       onHold: num(row.on_hold) ?? 0,
       projectsCompleted: num(row.projects_completed) ?? 0,
     }));
   },
 );
 
-type BoardRow = Database["public"]["Functions"]["report_client_board"]["Returns"][number];
+type BoardRow = Database["public"]["Functions"]["report_client_board_v2"]["Returns"][number];
 
 function toBoard(row: BoardRow): BoardClient {
   return {
@@ -118,6 +122,7 @@ function toBoard(row: BoardRow): BoardClient {
     planned: num(row.planned) ?? 0,
     done: num(row.done) ?? 0,
     overdue: num(row.overdue) ?? 0,
+    noDate: num(row.no_date) ?? 0,
     held: num(row.held) ?? 0,
     onTrack: num(row.on_track) ?? 0,
     doneOnTime: num(row.done_on_time) ?? 0,
@@ -135,7 +140,8 @@ function toBoard(row: BoardRow): BoardClient {
 
 /**
  * Every client's figures with its Admin now, for the period and the one before
- * (`report_client_board`; the By Admin view). Counts only.
+ * (`report_client_board_v2`: every deliverable by its period date, No date its own part; the By
+ * Admin view). Counts only.
  */
 export const listClientBoard = cache(
   async (
@@ -145,7 +151,7 @@ export const listClientBoard = cache(
     prevTo: ISODate,
   ): Promise<BoardClient[]> => {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_board", {
+    const { data, error } = await supabase.rpc("report_client_board_v2", {
       p_from: from,
       p_to: to,
       p_prev_from: prevFrom,
@@ -166,7 +172,7 @@ export const getClientBoard = cache(
     prevTo: ISODate,
   ): Promise<BoardFacts> => {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_client_board", {
+    const { data, error } = await supabase.rpc("report_client_board_v2", {
       p_from: from,
       p_to: to,
       p_prev_from: prevFrom,
