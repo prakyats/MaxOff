@@ -24,7 +24,7 @@
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
-| v2.5 Revenue every day | merged (#182, 1 Dec, `main` 22b27ad8) | READY posted (#89 7324185601); speed gate by same-machine A/B (accepted) | owner: staging walk, India check (commands in #182), tag | `docs/handoff/phase-v25-revenue-daily.md` |
+| v2.5 Revenue every day | merged (#182) | **live** as `v2.5.0` (2 Dec, tag on 22b27ad8); India check waived (owner) | — | `docs/handoff/phase-v25-revenue-daily.md` |
 | v3.3 Where work is stuck | `phase-v33-stuck` (not started; a fresh session) | brief written | start from the brief | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
@@ -38,10 +38,10 @@
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
-| fix: live refresh (v3.1.1) | `fix-live-refresh-view-switch` | **READY** (1 Dec): full CI green, speed gate PASS (Owner, Crew; Admin by same-machine A/B) | owner: staging check → tag v3.1.1 | `docs/handoff/fix-live-refresh-view-switch.md` |
+| fix: live refresh (v3.1.1) | merged (#184, 2 Dec, `main` 0bff8a3e) | full CI green on 7fa9e326; speed gate PASS (Owner, Crew; Admin by same-machine A/B) | owner: staging check → tag v3.1.1 on 0bff8a3e | `docs/handoff/fix-live-refresh-view-switch.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-1. v2.5's India check: on its preview, or once on `main` before its tag.
+1. v3.1.1: staging check, then tag `v3.1.1` on 0bff8a3e.
 2. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
 
 ## Owner decisions not yet built
