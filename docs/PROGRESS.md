@@ -21,11 +21,14 @@
 - **New workflow (owner, 30 Nov):** lean process in CLAUDE.md → "How we ship". Each version ships under **its own tag** as soon as it's ready; the combined v2.0.1 → v4.5 release is dropped.
 - **First after the restart (owner, 30 Nov):** the **"By Admin" view** in Reports → Client work (#89 7252669735), built on `phase-v30-reports` and shipped with v3.0. The v3.0 builder alone is resumed.
 
+## Queue (one at a time, owner 2 Dec)
+1. Held tap on layer openers (#191) → 2. Live refresh: never re-read after a tap (`fix-live-refresh-move-race`) → 3. Specs wait for hydration → 4. v3.2 Today (walk passed) → 5. v3.0.2 By Admin + undated deliverables → then Reports at a glance, real-phone timing.
+
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | v2.5 Revenue every day | merged (#182) | **live** as `v2.5.0` (2 Dec, tag on 22b27ad8); India check waived (owner) | — | `docs/handoff/phase-v25-revenue-daily.md` |
-| v3.3 Where work is stuck | `phase-v33-stuck` (PR #189) | **READY** (2 Dec); the advisor's 2 review fixes are in; full CI on the new head | advisor: merge after the owner's walk → owner: tag | `docs/handoff/phase-v33-stuck.md` |
+| v3.3 Where work is stuck | merged (#189) | **live** as `v3.3.0` (2 Dec, tag on 7ab3aa3c) | — | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
@@ -39,6 +42,7 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh (v3.1.1) | merged (#184) | **live** as `v3.1.1` (2 Dec, tag on c17187ad) | — | `docs/handoff/fix-live-refresh-view-switch.md` |
+| fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | PR #191 (A/Bs pass) → merge | `docs/handoff/fix-extra-work-held-tap.md` |
 | fix: tasks.spec waits for hydration | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | push → full CI → PR (after (b)) | `docs/handoff/fix-tasks-spec-hydrated.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)

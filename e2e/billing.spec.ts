@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -121,6 +121,37 @@ const fieldError = (dialog: Locator) => dialog.locator('[data-slot="field-error"
 
 test.describe("the Owner's Billing section", () => {
   test.use({ storageState: storageStateFor("owner") });
+
+  test("tapped before hydration, an added deliverable's price opens its own sheet (#191 review)", async ({
+    page,
+  }, info) => {
+    // Each Billing button holds its tap under its own name: a shared one would let a tap on the
+    // second row, swapped before it went live, open the first row's sheet.
+    const clientId = await workClient(nameOf(info, "held tap"));
+    const projectId = await makeProject(clientId, "Billing held", { items: ["Reel 1"] });
+    const cycle = await cycleOf(projectId);
+    for (const title of ["Extra one", "Extra two"]) {
+      await rpcAs(admin.email, admin.password, "item_add", { cycle_id: cycle.id, title });
+    }
+    const held: Route[] = [];
+    let flow = false;
+    await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+      if (flow) return route.fallback();
+      held.push(route);
+    });
+    await page.goto(`/clients/${clientId}/projects/${projectId}`, { waitUntil: "commit" });
+    const second = section(page).getByRole("button", { name: "Set price of Extra two" });
+    await expect(second).toBeVisible();
+    await expect(second, "the tap lands before hydration").not.toHaveAttribute("data-live");
+    // Playwright's click waits for the button to stand still (the page is still streaming) and
+    // to be the one under the pointer; it does not wait for hydration.
+    await second.click();
+    flow = true;
+    for (const route of held.splice(0)) await route.fallback();
+    const price = sheet(page, "Set the price");
+    await expect(price, "the held tap opened the tapped row's sheet").toContainText("Extra two");
+    await expect(price).not.toContainText("Extra one");
+  });
 
   test("a retainer: the first amount and Potential, the category, an added deliverable priced", async ({
     page,
