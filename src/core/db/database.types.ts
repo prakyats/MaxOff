@@ -5322,6 +5322,10 @@ export type Database = {
         };
         Returns: number;
       };
+      billing_mark_unbilled: {
+        Args: { billed_on: string; cycle_ids: string[] };
+        Returns: number;
+      };
       billing_set_cycle_amount: {
         Args: { amount: number; cycle_id: string };
         Returns: boolean;
@@ -5994,6 +5998,10 @@ export type Database = {
           meta: Json;
         }[];
       };
+      project_billing_history: {
+        Args: { limit_count?: number; project_id: string };
+        Returns: Json;
+      };
       project_billing_read: {
         Args: { cycle_id?: string; project_id: string };
         Returns: Json;
@@ -6336,6 +6344,7 @@ export type Database = {
         }[];
       };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
+      revenue_month_totals: { Args: never; Returns: Json };
       revenue_override_clear: {
         Args: { note: string; ref_id: string; scope: string };
         Returns: boolean;

@@ -25,5 +25,10 @@ Spec: `docs/handoff/one-truth-spec.md` §A (owner-approved 30 Nov; it wins over 
 - Guide pictures retaken (owner/today, owner/attendance-board, owner/today-late-line), 10fe589c.
 - Full CI green: 46741734821 on 78ec638f. Watch: instant-skeleton owner installed ("skeleton never in the page") was red in 4 of 6 earlier runs (main 1/1 green; not reproducible locally in shard order, 1 CPU or with CI-like data); complete-prompt:133 red 2 of 4. Diagnostic branch `diag-v32-skeleton` (throwaway, never merged) records the /tasks prefetch around the tap.
 
+## Speed and instant-skeleton (2 Dec)
+- Probes, the A/B and the A/A: in RELEASE-NOTES v3.2 "Speed gate". India check waived by the owner (2 Dec).
+- instant-skeleton: logged in IDEAS "Flaky on main" (advisor accepted; local 39/40 branch vs 40/40 main; the CI failure mode 0 of 80). The final full CI on the READY head must be green on every shard.
+- Merged `main` c17187ad (2 Dec): v2.5's revenue line stays the main column's last line, under Attendance.
+
 ## Open
 - Probes: Today for every role, paired vs main-preview, samples 10 (Admin 5 if it hits the 20-min limit), two-run rule; slot after v2.5 and live-refresh. India check: the owner's (command in READY).

@@ -22,8 +22,66 @@ The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing tw
 ### What Admins will notice
 - Nothing.
 
+### Speed gate (every route, every role; paired with `main-maxoff-staging`, a build of `main` 005c7b34)
+The (app) layout changed (the badge's sum is one function now, no new read), so every route was probed for every role.
+
+| Role | Run | Verdict |
+|---|---|---|
+| Owner | 46747086863 | PASS (25 routes). Today: warm first byte 295 vs 445 ms, finished page 1196 vs 1284 (−88) |
+| Admin | 46808323078 → 46810979910 → 46811987089 → samples 10: 46822130059 | each run's reds were one-off, on screens v3.2 does not touch ("a person", /approvals, /settings, a client, a project); slow twice: /leave and /diagnostics/timing, settled by the A/B below. **Samples 10: PASS, all 25** (Today +22 last byte, /leave +26, /diagnostics/timing +23) |
+| Crew | 46812987003 | /my-day PASS (−19); /leave +110 (its second slow run), settled by the A/B below |
+
+**Same-machine A/B** (`main` 005c7b34 as A vs branch ab566c96 as B; production builds, each behind its own +150 ms logging proxy, measure seed, `perf-probe --pair`, 10 samples): /leave as Crew 182 vs 181 ms (+1), /diagnostics/timing as Admin 166 vs 166 (+0), every other route within ±4 ms (Admin Today 653 vs 652). **Reads identical**: Crew 1,353 each, Admin 2,870 each, the same by method and path.
+
+**A/A noise floor** (46813900172, `main` probed on its own): `main`'s /leave finished page moved from 347 ms (LAX) to 590 ms (PDX) between two runs, the same build.
+
+India check: **waived by the owner, 2 Dec** (replaced by real-phone timing in a later version).
+
+## v3.1.1: a live update never reloads the page
+
+**Not released yet.** Release candidate: `fix-live-refresh-view-switch` (the head named in its READY post). Ships under its own tag after the Owner's staging check.
+
+After you switch a view on a screen (a task's Details or Chat on a phone, a list's filter), a live update that arrived while you closed a sheet, or two updates close together, could reload the whole page: a white flash, your place and anything half-typed lost. Now the screen just refreshes in place. This is a fix inside the app's router, not in any screen (ADR-0018).
+
+### What everyone will notice
+- Nothing new on screen. The occasional full reload after a view switch, when a notification arrives, is gone.
+
+### Speed gate (every route, every role; paired with a fresh build of `main` 005c7b34, `main-maxoff-staging`)
+| Role | Run | Verdict |
+|---|---|---|
+| Crew | 46734175123 | PASS (16 routes) |
+| Owner | 46731801405 → re-probe 46736993104 | first run: /reports/people +110 ms, /settings +118 ms (most other routes faster, /clients −220); **re-probe PASS, all 25** (two-run rule: not slower) |
+| Admin | 46734961734 → re-probe 46738320051 | uniform +30–275 ms shift on server-only routes too (/login, /diagnostics/timing); slow twice: /approvals, /leave/expenses, a task, a person → **same-machine A/B PASS** |
+
+Same-machine A/B, Admin (`main` 005c7b34 as A vs branch a38f9483 as B; production builds, each behind its own +150 ms logging proxy, measure seeds, `perf-probe --pair`, 10 samples): every route within ±45 ms last byte (/approvals +25, /leave/expenses +1, a task −1, a person +1, /today −45). **Reads identical: 3,373 each, the same by method and path.** The patch is client-only router code; the CI shift was the runners. No India check (no read changed; Today, My Day and the shared layout untouched). First-load JS: /calendar 728,978 of 729,088 B, no budget raised.
+
+### How to check it (staging)
+- On a phone, open a task, tap Details, and open and close History while someone sends you a notification: the page stays on Details, with no reload.
+
+## v2.5: revenue every day
+
+**Not released yet.** Release candidate: `phase-v25-revenue-daily` (the head named in #89's READY FOR OWNER post). Ships under its own tag (owner, 30 Nov: the combined release is dropped).
+
+The second part of Revenue (phase 9): the Owner keeps track of billing and sees the month's money every day. **Only the Owner sees any of it.**
+
+### What the Owner will notice
+- **Billed / Not billed** in each project's Billing section: for the month or week in view, or a one-time project as a whole. "Mark billed" (a day, today unless changed, and a note such as the invoice number) and "Mark not billed".
+- **Adjust what was achieved**: set the month's (or a completed one-time project's) Achieved by hand with a note; Billing then shows "Owner adjusted" with "System calculated" beside it. "Back to calculated" undoes it, with a note.
+- **A planned deliverable's own value**: under "Planned deliverables", give one deliverable its own value off the top of the month's amount (the others share the rest), or put it back to its share.
+- **Billing history** on every project: each change to its money, who made it and when, newest first, with "Show older".
+- **On the Revenue page**: "On hold ₹X" inside Remaining (work waiting on held projects, neither earned nor lost), "Billed" / "Not billed" and "Adjusted" on every line, and "Mark all N billed" for the month. "Mark all" counts only the lines not billed yet that have something to bill: a line with no amount set or at ₹0 is left out, a line on hold is included, and a line you billed on another screen meanwhile keeps its own date and note.
+- **The last line of Today's main list** (above "This week" on a phone): "November · ₹ ••• achieved of ₹ ••• · Show". The figures are fetched only when you tap it (they are never part of Today itself), then it reads "November · ₹45,000 achieved of ₹1,20,000 · On hold ₹12,000 · 2 not priced · Hide". Its figures are the Revenue page's own: "On hold" is the same amount as the Revenue page's On hold for the month (one truth). Tap again to hide them; they are hidden again whenever Today opens. "Open Revenue" opens the month. If the figures can't load, the line says "Revenue couldn't load" beside "Open Revenue".
+- **A notification when someone adds a deliverable to a priced month**: "‹project›: a deliverable isn't priced". It opens that month's Billing, where the deliverable waits for its price. It never shows an amount.
+
+### What Admins will notice
+- Nothing. No amount, no billing word and no new notification.
+
 ### What the Crew will notice
 - Nothing.
+
+### Deploying
+- **Any time of day.** Three expand-only migrations: `20261125160001_revenue_every_day` (the "isn't priced" notification kind, two new Owner-only reads, three reads re-created with new keys), `20261125170001_revenue_every_day_review` ("Mark all billed", the history read on its index) and `20261125220000_billing_mark_unbilled_one_call` (one call, one transaction). Their timestamps sort before v3.0's and v3.1's; production applies them with `--include-all`, and no later migration touches the functions they define.
+- **Nothing happens on its own:** no job, no backfill.
 
 ## v3.1: one truth (numbers)
 

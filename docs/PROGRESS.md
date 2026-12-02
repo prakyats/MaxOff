@@ -24,10 +24,11 @@
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
-| v2.5 Revenue every day | `phase-v25-revenue-daily` @ 5b823158 | CI green, Owner + Admin probes PASS | merge `main`, full CI, India (owner) → READY → PR | branch PROGRESS → move to `docs/handoff/` |
+| v2.5 Revenue every day | merged (#182) | **live** as `v2.5.0` (2 Dec, tag on 22b27ad8); India check waived (owner) | — | `docs/handoff/phase-v25-revenue-daily.md` |
+| v3.3 Where work is stuck | `phase-v33-stuck` (not started; a fresh session) | brief written | start from the brief | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
-| v3.2 Today | `phase-v32-today` | built + owner amendment (1 Dec); full CI green 46741734821 (78ec638f) | probes (slot after v2.5, v3.1.1) → READY | `docs/handoff/phase-v32-today.md` |
+| v3.2 Today | `phase-v32-today` | speed gate passed (paired probes + same-machine A/B, 2 Dec); India waived (owner) | final full CI on the READY head → READY | `docs/handoff/phase-v32-today.md` |
 | v3.5 Month close | `phase-v35` @ 61f7807c | v2.5 merged in; walk had 4 fails (2 fixed by v2.5's migrations, 1 by #165) | merge `main` → owner re-checks 8, 17, 18, 22 | branch PROGRESS |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
@@ -37,12 +38,11 @@
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
-| fix: live refresh | `fix-live-refresh-view-switch` @ 73fd60a8 | parked (expected-fail spec) | waits on owner: widen the Next patch (option A)? | branch PROGRESS |
+| fix: live refresh (v3.1.1) | merged (#184, 2 Dec, `main` 0bff8a3e) | full CI green on 7fa9e326; speed gate PASS (Owner, Crew; Admin by same-machine A/B) | owner: staging check → tag v3.1.1 on 0bff8a3e | `docs/handoff/fix-live-refresh-view-switch.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-1. v2.5's India check: on its preview, or once on `main` before its tag.
+1. v3.1.1: staging check, then tag `v3.1.1` on 0bff8a3e.
 2. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
-3. Live-refresh fix: widen the 3 Nov Next patch scope (option A, needs an ADR note)?
 
 ## Owner decisions not yet built
 - **v3.2 Today redesign** (spec approved 30 Nov, `docs/handoff/one-truth-spec.md` part A).

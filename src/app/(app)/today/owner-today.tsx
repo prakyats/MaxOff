@@ -20,6 +20,7 @@ import {
   TodayAttendanceCard,
 } from "@/modules/attendance";
 import { buildCalendar, parseCalendarQuery } from "@/modules/calendar";
+import { TodayRevenueLine } from "@/modules/revenue";
 import {
   ApprovalPersonRow,
   DashSection,
@@ -98,6 +99,10 @@ import {
  *    started day waiting for the Owner is In, never Present), then the late / absent / not-ended lines.
  * 4. **This week**: a chip only for an exception (overdue, on leave, holiday); a plain deadline shows its
  *    time only. On a laptop the right column; Needs you, Attention and Attendance on the left.
+ *
+ * **v2.5 (R5):** the main column's last line is the month's revenue for whoever holds
+ * `finance.view` (the Owner), its amounts masked; the figures are read only when he taps it (v2.5
+ * review, owner answer), so Today's render reads no money (`TodayRevenueLine`).
  */
 export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   const today = todayIST();
@@ -142,6 +147,9 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     // The shell's counts (the layout's own read, memoized): the one "Needs you" count.
     getSessionBundle(),
   ]);
+  // v2.5 (R5): the Owner's revenue line. It reads nothing here: its figures load on his tap
+  // (v2.5 review), so no amount is in Today's HTML or payload, and Today's reads are unchanged.
+  const revenue = can(viewer.role, "finance.view");
   const [days, requests, notes, claims, toDecide, earlyLeave] = approvals;
   // v1.9 W4 Q2: "Leaving early" first (it is decided within the hour), then "Left early, not
   // answered", both in Needs you's one list; Approvals has their Stay and Correct….
@@ -436,6 +444,10 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
 
             {/* 3. Attendance. */}
             <TodayAttendanceCard summary={summary} hours={hoursTodayCounts(hoursToday)} />
+
+            {/* v2.5 (R5, Q12(a)): the month's revenue, the Owner's alone, the main column's last
+                line (on a phone, above This week, which follows the main column there). */}
+            {revenue ? <TodayRevenueLine today={today} /> : null}
           </>
         }
       />
