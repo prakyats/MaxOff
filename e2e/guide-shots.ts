@@ -1299,10 +1299,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/reports",
     path: "/reports",
-    highlight: (page) => page.getByRole("link", { name: /^Month/ }),
+    // v3.4: the brief first (Reports at a glance).
+    highlight: (page) => slot(page, "reports-brief"),
     crop: main,
     badge: 2,
-    alt: "Reports with the Month report highlighted.",
+    alt: "Reports with the brief highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, the pace and days left, and how many are stuck over 3 days.",
   },
   {
     id: "owner/report-month-counts",
@@ -1372,7 +1373,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     // The section alone: the Overview above it is taller than the picture.
     crop: (page) => page.locator('[data-slot="client-deliverables"]'),
     badge: 2,
-    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
+    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
   },
 ];
 

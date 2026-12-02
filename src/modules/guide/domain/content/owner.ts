@@ -825,24 +825,43 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["deactivate", "profile", "invite link", "coordinator"],
         },
         {
+          id: "owner-reports-brief",
+          title: "Read Reports at a glance",
+          summary: "This month's deliverables, the pace and what is stuck, on one screen.",
+          blocks: [
+            text(
+              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month" and the pace: "On pace", or how many a day finish the month. In the corner, the days left in the month, today included.',
+            ),
+            steps(
+              "Open More, then Reports.",
+              {
+                text: "Read the brief at the top (highlighted).",
+                shot: "owner/reports",
+              },
+              'Tap "‹n› stuck over 3 days" to open Where work is stuck.',
+            ),
+            text(
+              "Under it are this month's team tiles (days worked, days waiting for you, overtime notes, expenses to pay), then the list of reports. Client work, Where work is stuck and Month each show their number with a small bar. Revenue is the same line as on Today: the amounts stay hidden until you tap Show, and Open Revenue opens the page.",
+            ),
+            note(
+              "The brief is counts only, never amounts. A deliverable with no date counts in its cycle's period. Admins never see it.",
+            ),
+          ],
+          link: { href: "/reports", label: "Open Reports" },
+          keywords: ["brief", "at a glance", "ring", "pace", "days left", "stuck", "this month"],
+        },
+        {
           id: "owner-report-month",
           title: "Read the Month report",
           summary: "Each person's month in IST, live.",
           blocks: [
             text(
-              'Reports opens with this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live.',
+              'Under the brief (Read Reports at a glance), Reports shows this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Revenue, Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live; its row says how many days the team has worked of its working days so far.',
             ),
-            steps(
-              "Open Reports.",
-              {
-                text: 'Tap "Month" (highlighted).',
-                shot: "owner/reports",
-              },
-              {
-                text: 'Read each person\'s four counts (highlighted): Late, Left early (not answered), Early approved and Half days; a zero shows as "—" and Late is amber.',
-                shot: "owner/report-month-counts",
-              },
-            ),
+            steps("Open Reports.", 'Tap "Month".', {
+              text: 'Read each person\'s four counts (highlighted): Late, Left early (not answered), Early approved and Half days; a zero shows as "—" and Late is amber.',
+              shot: "owner/report-month-counts",
+            }),
             text(
               'A person\'s Month tab lists them as rows: "Late days" (with the minutes in all), "Left early, not answered", "Early leaves approved" and "Half days" (morning and afternoon).',
             ),
@@ -1123,7 +1142,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period. The headline is the overdue count in red, with how many are done beside it; with nothing overdue it reads "6 of 9 done". With deliverables that have no planned date, it adds "· 5 have no date" in amber. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
+              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports brief. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",
@@ -1644,7 +1663,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             next(
-              'Reports show "On hold · n deliverables" for this month: tap it to see them. They are neither done nor closed, and never money.',
+              'Reports count them as "On hold" in the brief at the top of Reports, beside Overdue, No date and On track. They are neither done nor closed, and never money.',
             ),
             note(
               'While a project is on hold there is no carry-forward and no "decide these" reminder at the month\'s end; the resume asks instead. Edits and Close still work.',
@@ -1787,7 +1806,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap "Revenue". The page shows one month, with three figures for the whole month at the top (highlighted).',
+              text: 'Tap "Open Revenue" on the Revenue line (the amounts stay hidden there until you tap Show). The page shows one month, with three figures for the whole month at the top (highlighted).',
               shot: "owner/revenue",
             }),
             text(
@@ -1830,7 +1849,7 @@ export const OWNER_GUIDE: Guide = {
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',
             ),
             note(
-              `Only the Owner sees the Revenue page. Admins and ${CREW} have no Revenue row in Reports and cannot open it.`,
+              `Only the Owner sees the Revenue page. Admins and ${CREW} have no Revenue line in Reports and cannot open it.`,
             ),
           ],
           link: { href: "/reports/revenue", label: "Open Revenue" },
