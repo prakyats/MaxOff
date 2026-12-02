@@ -21,11 +21,14 @@
 - **New workflow (owner, 30 Nov):** lean process in CLAUDE.md → "How we ship". Each version ships under **its own tag** as soon as it's ready; the combined v2.0.1 → v4.5 release is dropped.
 - **First after the restart (owner, 30 Nov):** the **"By Admin" view** in Reports → Client work (#89 7252669735), built on `phase-v30-reports` and shipped with v3.0. The v3.0 builder alone is resumed.
 
+## Queue (one at a time, owner 2 Dec)
+1. Held tap on layer openers (#191) → 2. Live refresh: never re-read after a tap (`fix-live-refresh-move-race`) → 3. Specs wait for hydration → 4. v3.2 Today (walk passed) → 5. v3.0.2 By Admin + undated deliverables → then Reports at a glance, real-phone timing.
+
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | v2.5 Revenue every day | merged (#182) | **live** as `v2.5.0` (2 Dec, tag on 22b27ad8); India check waived (owner) | — | `docs/handoff/phase-v25-revenue-daily.md` |
-| v3.3 Where work is stuck | `phase-v33-stuck` (PR #189) | **READY** (2 Dec); the advisor's 2 review fixes are in; full CI on the new head | advisor: merge after the owner's walk → owner: tag | `docs/handoff/phase-v33-stuck.md` |
+| v3.3 Where work is stuck | merged (#189) | **live** as `v3.3.0` (2 Dec, tag on 7ab3aa3c) | — | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
