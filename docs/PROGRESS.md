@@ -22,7 +22,7 @@
 - **First after the restart (owner, 30 Nov):** the **"By Admin" view** in Reports → Client work (#89 7252669735), built on `phase-v30-reports` and shipped with v3.0. The v3.0 builder alone is resumed.
 
 ## Queue (one at a time, owner 2 Dec)
-1. v3.0.2 By Admin + undated deliverables (#195: fixing a report slowdown found by the A/B) → then Reports at a glance, real-phone timing.
+1. v3.2.1 Today readability (#197) → v3.0.2 tests follow-up → Reports at a glance part 1 (brief + client page) → part 2 (Revenue, Month, People) → real-phone timing.
 
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
