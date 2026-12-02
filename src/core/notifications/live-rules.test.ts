@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  catchUpRefreshes,
   LIVE_DASHBOARD_ROUTES,
   LIVE_DASHBOARD_TABLES,
   liveDashboard,
-  lastMoveFrom,
-  liveRefreshAnswered,
+  catchUpRefreshes,
   liveRefreshWaits,
   TOKEN_GRACE_MS,
   TOKEN_RETRY_MS,
@@ -69,41 +67,5 @@ describe("liveDashboard (the day screens, 6A decision 8; Approvals, kickoff 7 de
     expect([...LIVE_DASHBOARD_TABLES].sort()).toEqual(
       ["attendance_days", "leave_requests", "project_items", "task_assignees", "tasks"].sort(),
     );
-  });
-});
-
-describe("liveRefreshAnswered (a tap's forward move answers a scheduled re-read; 2 Dec 2026)", () => {
-  const heard = 10_000;
-
-  it("drops the re-read when a tap's move began after the event was heard", () => {
-    expect(liveRefreshAnswered(heard, { kind: "tap", startedAt: heard + 120 })).toBe(true);
-    expect(liveRefreshAnswered(heard, { kind: "tap", startedAt: heard })).toBe(true);
-  });
-
-  it("keeps it when the tap came before the event (the screen it fetched missed the change)", () => {
-    expect(liveRefreshAnswered(heard, { kind: "tap", startedAt: heard - 1 })).toBe(false);
-  });
-
-  it("keeps it for a back or forward (the router's cache may restore the screen)", () => {
-    expect(liveRefreshAnswered(heard, { kind: "history", startedAt: heard + 120 })).toBe(false);
-  });
-
-  it("keeps it for a move the router began on its own, and when nothing moved", () => {
-    expect(liveRefreshAnswered(heard, { kind: "router", startedAt: heard + 120 })).toBe(false);
-    expect(liveRefreshAnswered(heard, null)).toBe(false);
-  });
-});
-
-describe("lastMoveFrom (html[data-last-move])", () => {
-  it("reads the kind and when it began", () => {
-    expect(lastMoveFrom("tap 1733120000000")).toEqual({ kind: "tap", startedAt: 1733120000000 });
-    expect(lastMoveFrom("history 5")).toEqual({ kind: "history", startedAt: 5 });
-  });
-
-  it("is null before any move, or for anything else", () => {
-    expect(lastMoveFrom(undefined)).toBeNull();
-    expect(lastMoveFrom("")).toBeNull();
-    expect(lastMoveFrom("swipe 5")).toBeNull();
-    expect(lastMoveFrom("tap soon")).toBeNull();
   });
 });
