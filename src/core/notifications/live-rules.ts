@@ -93,3 +93,34 @@ export const LIVE_DASHBOARD_TABLES = [
 export function liveDashboard(pathname: string | null): boolean {
   return pathname !== null && LIVE_DASHBOARD_ROUTES.includes(pathname);
 }
+
+/**
+ * Whether a screen re-read scheduled for a new notification is already answered by a move (2 Dec
+ * 2026, `dashboards.spec:261`): a **tap's forward move** that began after the event was heard
+ * fetches its screen from the server after the change, so re-reading it again is a second fetch
+ * of a screen the person has only just opened. A back or forward (`history`) may restore its
+ * screen from the router's cache, and a move the router began on its own (a redirect) is not the
+ * person's: both keep the re-read. Only the screen re-read is dropped; the bell's count is still
+ * read (`readUnreadCount`).
+ *
+ * Realtime can deliver an INSERT late: under load it reads the WAL behind, so a notification
+ * written before the page loaded (already in its count) can arrive seconds after the channel
+ * joined, just as the person leaves the screen.
+ */
+export function liveRefreshAnswered(
+  heardAt: number,
+  move: { kind: "tap" | "router" | "history"; startedAt: number } | null,
+): boolean {
+  return move !== null && move.kind === "tap" && move.startedAt >= heardAt;
+}
+
+/** The last move `NavProgress` began, from `html[data-last-move]` ("tap 1733120000000"). */
+export function lastMoveFrom(
+  value: string | undefined,
+): { kind: "tap" | "router" | "history"; startedAt: number } | null {
+  const [kind, at] = (value ?? "").split(" ");
+  const startedAt = Number(at);
+  if ((kind !== "tap" && kind !== "router" && kind !== "history") || !Number.isFinite(startedAt))
+    return null;
+  return { kind, startedAt };
+}

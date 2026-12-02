@@ -248,6 +248,8 @@ export function NavProgress() {
       // A back or forward has already changed the address: it is measured from where it left.
       from = origin;
       kind.current = how;
+      // The last move, for the live bell (`liveRefreshAnswered`): "<kind> <started at>".
+      html.dataset.lastMove = `${how} ${startedAt}`;
       // A tap's own router fetch went out before this (`headingElsewhere`): it still counts.
       track = trackBegin(track, origin);
       movedAt = 0;

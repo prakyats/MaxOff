@@ -264,27 +264,50 @@ test.describe("Crew: My Day (6.1)", () => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
     const prefix = prefixOf(info);
     const crewId = await memberIdOf(crew(info));
+    // Realtime's frames as they arrive, and the screen fetches of My Day (when each went out and
+    // whether it was answered), in one order.
+    let order = 0;
+    const frames: { at: number; text: string }[] = [];
+    page.on("websocket", (socket) => {
+      socket.on("framereceived", ({ payload }) => {
+        const text = String(payload);
+        if (text.includes("postgres_changes")) frames.push({ at: ++order, text });
+      });
+    });
+    const myDay: { at: number; answered: boolean }[] = [];
+    page.on("request", (request) => {
+      const headers = request.headers();
+      if (
+        headers["rsc"] === "1" &&
+        !headers["next-router-prefetch"] &&
+        new URL(request.url()).pathname === "/my-day"
+      ) {
+        const entry = { at: ++order, answered: false };
+        myDay.push(entry);
+        void request.response().then(() => (entry.answered = true));
+      }
+    });
+    await signIn(page, crew(info), PASSWORD);
+    await expect(page).toHaveURL(/\/my-day$/);
+    await hydrated(page);
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    await expect(page.locator("html")).toHaveAttribute("data-live-dashboard", "on");
+    // The task is made once the page listens, and its own notice is heard and re-read here first.
+    // Realtime reads the database's log in order (and behind, under load), so once this notice's
+    // frame has come no older change is still on its way to land after the tap (2 Dec 2026).
     const id = await adminCreates(info, {
       title: `${prefix}left`,
       assignees: [crewId],
       due: istInstant(workingDay(6), "18:00"),
     });
-    // The moment the page hears the change: Realtime's frame carrying it.
-    let markHeard: () => void = () => undefined;
-    const heard = new Promise<void>((resolve) => {
-      markHeard = resolve;
-    });
-    page.on("websocket", (socket) => {
-      socket.on("framereceived", ({ payload }) => {
-        if (String(payload).includes("postgres_changes") && String(payload).includes(id)) {
-          markHeard();
-        }
-      });
-    });
-    await signIn(page, crew(info), PASSWORD);
-    await expect(page).toHaveURL(/\/my-day$/);
-    await hydrated(page);
-    await expect(page.locator("html")).toHaveAttribute("data-live-dashboard", "on");
+    const frameOf = (table: string, event: string) =>
+      frames.find(
+        ({ text }) =>
+          text.includes(`"${table}"`) && text.includes(`"${event}"`) && text.includes(id),
+      );
+    await expect.poll(() => frameOf("notifications", "INSERT") !== undefined).toBe(true);
+    const notice = frameOf("notifications", "INSERT")!.at;
+    await expect.poll(() => myDay.some((fetch) => fetch.at > notice && fetch.answered)).toBe(true);
     // Every screen fetch of /leave from the tap on: the move's own, and any re-read after it.
     const fetches: string[] = [];
     page.on("request", (request) => {
@@ -296,15 +319,87 @@ test.describe("Crew: My Day (6.1)", () => {
       )
         fetches.push(request.url());
     });
-    // A change to their own task is heard, and the screen is left before its re-read is due.
+    // A change to their own task is heard on the day screen's channel (the acknowledgement: an
+    // UPDATE of their task_assignees row), and the screen is left before its re-read is due.
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: id });
-    await heard;
+    await expect.poll(() => frameOf("task_assignees", "UPDATE") !== undefined).toBe(true);
     await page.locator('a[href="/leave"]:visible').first().click();
     await expect(page).toHaveURL(/\/leave$/);
     await expect(pageHeader(page)).toContainText(/leave/i);
     // Past the re-read's moment (400 ms after the event) and its answer.
     await page.waitForTimeout(1_500);
     expect(fetches, "the move's own fetch, and no re-read after it").toHaveLength(1);
+  });
+
+  test("a notice heard just before leaving My Day never re-reads the screen it moved to; the bell still counts it", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
+    // The member channel's rule (2 Dec 2026, `liveRefreshAnswered`): a tap's move begun after a
+    // notice was heard fetches its screen afresh, so the notice's re-read is dropped there; the
+    // bell's count is still read.
+    const prefix = prefixOf(info);
+    const crewId = await memberIdOf(crew(info));
+    await serviceUpdate(`notifications?recipient_id=eq.${crewId}&read_at=is.null`, {
+      read_at: systemClock().toISOString(),
+    });
+    // The page's own moment of hearing a notice: its Realtime socket's message, in the page (the
+    // live bell's handler runs in the same dispatch, so it has run by the next check).
+    await page.addInitScript(() => {
+      const w = window as unknown as { noticesHeard: number };
+      w.noticesHeard = 0;
+      const Real = window.WebSocket;
+      window.WebSocket = class extends Real {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          this.addEventListener("message", (event) => {
+            const text = String(event.data);
+            if (text.includes("postgres_changes") && text.includes('"notifications"')) {
+              w.noticesHeard += 1;
+            }
+          });
+        }
+      };
+    });
+    await signIn(page, crew(info), PASSWORD);
+    await expect(page).toHaveURL(/\/my-day$/);
+    await hydrated(page);
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    await expect(page.locator("html")).toHaveAttribute("data-live-dashboard", "on");
+    const fetches: string[] = [];
+    page.on("request", (request) => {
+      const headers = request.headers();
+      if (
+        headers["rsc"] === "1" &&
+        !headers["next-router-prefetch"] &&
+        new URL(request.url()).pathname === "/leave"
+      )
+        fetches.push(request.url());
+    });
+    const before = await page.evaluate(
+      () => (window as unknown as { noticesHeard: number }).noticesHeard,
+    );
+    // A new task for them: its notice is heard, and the screen is left before its re-read is due.
+    await adminCreates(info, {
+      title: `${prefix}notice`,
+      assignees: [crewId],
+      due: istInstant(workingDay(6), "18:00"),
+    });
+    await page.waitForFunction(
+      (count) => (window as unknown as { noticesHeard: number }).noticesHeard > count,
+      before,
+    );
+    await page.locator('a[href="/leave"]:visible').first().click();
+    await expect(page).toHaveURL(/\/leave$/);
+    await expect(pageHeader(page)).toContainText(/leave/i);
+    // Past the re-read's moment (400 ms after the notice) and its answer.
+    await page.waitForTimeout(1_500);
+    expect(fetches, "the move's own fetch, and no re-read after it").toHaveLength(1);
+    // The bell still counts the notice (its count read, not the screen).
+    // The phone's title-bar bell, or the desktop's Notifications link in the top bar.
+    await expect(
+      page.locator('a[href="/notifications"]:visible [data-slot="nav-badge"]').first(),
+    ).toHaveText("1");
   });
 
   test("installed: My Day → a task → one back lands on My Day", async ({ page }, info) => {

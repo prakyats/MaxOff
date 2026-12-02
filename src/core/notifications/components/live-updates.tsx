@@ -14,7 +14,9 @@ import {
   LIVE_DASHBOARD_TABLES,
   LIVE_REFRESH_DELAY_MS,
   LIVE_REFRESH_RETRY_MS,
+  lastMoveFrom,
   liveDashboard,
+  liveRefreshAnswered,
   liveRefreshWaits,
   OWN_READ_QUIET_MS,
   TOKEN_RETRY_MS,
@@ -95,11 +97,23 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
     }, LIVE_REFRESH_DELAY_MS);
   }, []);
 
+  // `heardAt`: when the notification event that asks for it was heard. A tap's move to another
+  // screen begun since then already fetched that screen afresh (`liveRefreshAnswered`): the
+  // screen is not re-read again, only the bell's count is (2 Dec 2026, `dashboards.spec:261`).
   const refreshSoon = useCallback(
-    (delay: number) => {
+    (delay: number, heardAt?: number) => {
       const schedule = (wait: number) => {
         window.clearTimeout(timer.current);
         timer.current = window.setTimeout(() => {
+          if (
+            heardAt !== undefined &&
+            liveRefreshAnswered(heardAt, lastMoveFrom(document.documentElement.dataset.lastMove))
+          ) {
+            void readUnreadCount().then((result) => {
+              if (result.ok) serverUnreadSeen(result.data);
+            });
+            return;
+          }
           if (
             liveRefreshWaits({
               sendWaiting: anySendWaiting(),
@@ -164,7 +178,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
               if (readsUnconfirmed()) confirmSoon();
               return;
             }
-            refreshSoon(LIVE_REFRESH_DELAY_MS);
+            refreshSoon(LIVE_REFRESH_DELAY_MS, systemClock().getTime());
           },
         )
         .subscribe((status) => {
