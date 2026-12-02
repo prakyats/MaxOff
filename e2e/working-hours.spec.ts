@@ -1,4 +1,4 @@
-import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
+import type { Browser, Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -610,6 +610,42 @@ test("the switch off: Start day and End day are today's, no Late, no ask", async
   await expect(strip(page).getByRole("button", { name: "End day" })).toBeVisible();
   await expect(strip(page).locator('[data-slot="attendance-hours"]')).toHaveCount(0);
   expect((await dayOf(email))?.late_minutes ?? null).toBeNull();
+});
+
+test("Stay until: row 2's ⋯, tapped before hydration, opens row 2's sheet (#191 review)", async ({
+  browser,
+}, info) => {
+  // Every row's ⋯ held its tap under one name, so a row swapped before it went live could replay
+  // on the first visible row. Each row's name carries its person now.
+  await hoursAround(5, 120);
+  for (const kind of ["staff", "half"] as const) {
+    await resetAttendanceAndLeaveOf(person(kind, info));
+    await rpcAs(person(kind, info), PASSWORD, "attendance_start_day", {});
+  }
+  const owner = await ownerPage(browser, info);
+  const held: Route[] = [];
+  let flow = false;
+  await owner.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+    if (flow) return route.fallback();
+    held.push(route);
+  });
+  await owner.goto("/today/people", { waitUntil: "commit" });
+  const rows = owner.getByRole("button", { name: /^Stay until for / });
+  await expect(rows.nth(1)).toBeVisible();
+  const second = rows.nth(1);
+  const name = ((await second.getAttribute("aria-label")) ?? "").replace(/^Stay until for /, "");
+  expect(name, "the second row names its person").not.toBe("");
+  await expect(second, "the tap lands before hydration").not.toHaveAttribute("data-live");
+  // Playwright's click waits for the button to stand still (the page is still streaming); it
+  // does not wait for hydration.
+  await second.click();
+  flow = true;
+  for (const route of held.splice(0)) await route.fallback();
+  await expect(
+    owner.locator('[data-slot="stay-until-sheet"]'),
+    "the held tap opened the tapped row's sheet",
+  ).toContainText(`${name} · Stay until`);
+  await owner.context().close();
 });
 
 test.describe("installed (ARCHITECTURE §14.2): the new sheets close one per back", () => {

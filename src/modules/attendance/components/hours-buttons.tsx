@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { systemClock } from "@/core/time/clock";
 import { useFollowUpTrigger } from "@/core/ui/composites/follow-up";
 import { Button } from "@/core/ui/primitives/button";
@@ -33,6 +34,9 @@ export function AskLeaveEarlyButton({
         variant="strong"
         size={size}
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap="hours"
         data-slot="ask-leave-early"
       >
         Ask to leave early
@@ -68,6 +72,9 @@ export function LateReasonButton({
         size="sm"
         className="text-muted-foreground"
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap="late-add-reason"
         data-slot="late-add-reason"
       >
         Add a reason

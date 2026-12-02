@@ -3,6 +3,7 @@ import { type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -49,7 +50,13 @@ async function seedClient(name: string, runner?: string): Promise<string> {
 const menu = (page: Page, name: string) =>
   page.getByRole("button", { name: `Actions for ${name}`, exact: true });
 
+/**
+ * A 44 px target (ARCHITECTURE §14.1), measured at rest: the menu or sheet that holds it slides
+ * in, and a box read mid-slide carries the fractional offset (43.99994 px on mobile-lg, 2 Dec
+ * 2026; its layout height is exactly 44).
+ */
 async function expectTapTarget(page: Page, target: ReturnType<Page["getByRole"]>): Promise<void> {
+  await animationsSettled(page);
   const box = await target.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 }

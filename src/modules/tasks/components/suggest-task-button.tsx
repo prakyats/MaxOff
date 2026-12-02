@@ -4,6 +4,7 @@ import { LightbulbIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { cn } from "@/core/lib/utils";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -55,6 +56,9 @@ export function SuggestTaskButton({
       <Button
         variant={variant === "quiet" || row ? "ghost" : variant}
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap="suggest-task"
         data-slot="suggest-task"
         data-quiet={variant === "quiet" ? "" : undefined}
         data-row={row ? "" : undefined}

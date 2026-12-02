@@ -118,6 +118,9 @@ test.describe("Where work is stuck", () => {
         hasText: `${name} project`,
       });
       const summary = project.locator("summary");
+      // The row streams in after the page: measured once it is laid out (it read 0 px before:
+      // main 2 of 6, 2 Dec 2026).
+      await expect(summary).toBeVisible();
       expect((await summary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await summary.click();
       await expect(project.locator('[data-slot="stage-row"][data-stage="script"]')).toBeVisible();
