@@ -2278,7 +2278,7 @@ The Owner's reports read four functions; no table is added. Each is `security in
 The assignees of each task are read by a correlated subquery. A plain join scans every assignee row through `app.task_visible()`.
 
 ### 9.y v3.2 Today (migration `20261201164357_v32_today_behind`)
-- `public.deliverables_behind()` → (admin_id, name, overdue, status): the Owner's Today Attention, "Ravi's clients · n overdue". A thin read over v3.1's `app.deliverables_by_admin` (the By Admin rule; admin_id null = the Owner's own, "Yours"), rows with overdue > 0, the caller's organisation, `reports.all` only (anyone else: no row). security definer (`app.deliverables_by_admin` needs `app.org_owner_id`, which members cannot run). pgTAP 152. No table change.
+- `public.deliverables_behind()` → (admin_id, name, overdue, status): the Owner's Today Attention, "Ravi's clients · n overdue". A thin read over v3.1's `app.deliverables_by_admin` (the By Admin rule; admin_id null = the Owner's own, "Yours"), rows with overdue > 0, the caller's organisation, `reports.all` only (anyone else: no row). security definer (`app.deliverables_by_admin` needs `app.org_owner_id`, which members cannot run). pgTAP 154 (renumbered from 152 on 2 Dec 2026: v3.3 holds 152). No table change.
 
 ## 10. Key indexes
 - Every FK column.
