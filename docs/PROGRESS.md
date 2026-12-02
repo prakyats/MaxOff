@@ -39,6 +39,7 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | fix: live refresh (v3.1.1) | merged (#184, 2 Dec, `main` 0bff8a3e) | full CI green on 7fa9e326; speed gate PASS (Owner, Crew; Admin by same-machine A/B) | owner: staging check → tag v3.1.1 on 0bff8a3e | `docs/handoff/fix-live-refresh-view-switch.md` |
+| fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | `pnpm check` → full CI → PR | `docs/handoff/fix-extra-work-held-tap.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v3.1.1: staging check, then tag `v3.1.1` on 0bff8a3e.

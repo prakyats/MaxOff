@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { BillingSheetRequest } from "./billing-sheets";
@@ -44,6 +45,8 @@ export function BillingSheetButton({
         aria-label={name}
         data-slot={slot}
         onClick={() => setOpen(true)}
+        ref={markLive}
+        data-hold-tap="billing-sheet"
       >
         {label}
       </Button>

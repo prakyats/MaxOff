@@ -69,6 +69,13 @@ describe("data-hold-tap marks view controls only", () => {
     expect(offending.map(({ file, tag }) => `${file}: ${tag.slice(0, 80)}`)).toEqual([]);
   });
 
+  it('says type="button": a button with no type is a submit, which the head script never holds', () => {
+    // main CI 46811816327 (2 Dec 2026): "Add note" was marked but had no type, so its tap before
+    // hydration was let through and lost. The `Button` primitive sets no type of its own.
+    const untyped = uses.filter(({ tag }) => !/\stype=["{]?["']?button["']?/.test(tag));
+    expect(untyped.map(({ file, tag }) => `${file}: ${tag.slice(0, 80)}`)).toEqual([]);
+  });
+
   it("finds a mark on a commit action, written out or spread (the guard's own check)", () => {
     for (const source of [
       '<Button variant="primary" data-hold-tap="save">',

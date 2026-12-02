@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { NoteDay } from "../domain/notes";
@@ -34,7 +35,17 @@ export function AddNoteButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} size={size} onClick={() => setOpen(true)} data-slot="add-note">
+      {/* Held before hydration (ARCHITECTURE §14.2 l): the button only opens the dialog, so a tap
+          in the gap before React answers is kept and replayed once, never lost (main CI, 2 Dec). */}
+      <Button
+        variant={variant}
+        size={size}
+        onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap={`add-note:${initialDate ?? "any"}`}
+        data-slot="add-note"
+      >
         {label}
       </Button>
       {open ? (

@@ -442,3 +442,43 @@ test.describe("a tap on the calendar before its script is live is held, never lo
     );
   });
 });
+
+test.describe("a tap on a first screen's opener before its script is live is held, never lost", () => {
+  // main CI 46811816327 (2 Dec 2026): "Add note" tapped in the gap before its chunk hydrated did
+  // nothing, so its dialog never came (extra-work.spec:62). An opener that only shows a layer is
+  // marked `data-hold-tap`: the tap is held and replayed once, at every width.
+  test.use({ storageState: storageStateFor("staff"), serviceWorkers: "block" });
+
+  async function beforeHydration(page: Page, path: string) {
+    const held: Route[] = [];
+    let flow = false;
+    await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+      if (flow) return route.fallback();
+      held.push(route);
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    await expect(pageHeader(page)).toBeVisible();
+    return async () => {
+      flow = true;
+      for (const route of held.splice(0)) await route.fallback();
+    };
+  }
+
+  for (const { path, mark, dialog } of [
+    { path: "/leave/extra-work", mark: "add-note:any", dialog: "extra-work-note-dialog" },
+    { path: "/leave/expenses", mark: "add-expense", dialog: "expense-claim-dialog" },
+  ]) {
+    test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }) => {
+      const release = await beforeHydration(page, path);
+      // By its mark, not its role: once the dialog is open the page behind it leaves the tree.
+      const opener = page.locator(`[data-hold-tap="${mark}"]:visible`).first();
+      await expect(opener).toBeVisible();
+      await expect(opener, "the tap lands before hydration").not.toHaveAttribute("data-live");
+      const box = await opener.boundingBox();
+      if (!box) throw new Error("the opener is not on screen");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await release();
+      await expect(page.locator(`[data-slot="${dialog}"]`), "the held tap opened it").toBeVisible();
+    });
+  }
+});
