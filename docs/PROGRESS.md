@@ -25,7 +25,7 @@
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | v2.5 Revenue every day | merged (#182) | **live** as `v2.5.0` (2 Dec, tag on 22b27ad8); India check waived (owner) | — | `docs/handoff/phase-v25-revenue-daily.md` |
-| v3.3 Where work is stuck | `phase-v33-stuck` | sample approved by the advisor (2 Dec); polish done; `main` merged | full CI → speed gate (Owner, ask the advisor first) → guide picture → READY | `docs/handoff/phase-v33-stuck.md` |
+| v3.3 Where work is stuck | `phase-v33-stuck` @ 95b8bba (PR #189) | **READY** (2 Dec): full CI green; speed gate passed by the same-machine A/B for the Owner (twice); guide picture retaken | advisor: merge → owner: phone walk, tag | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |

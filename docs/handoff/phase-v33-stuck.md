@@ -52,5 +52,13 @@ Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; �
 ## Full CI
 - 46815570099 was red, and the red was this branch's own: `loading-screens.spec` `/reports/stages` still held `report_stage_durations` and traced an `h2`. Fixed: it holds `report_work_stuck` and traces the first card (`stuck-card-skeleton`). Green locally at 1280, 375 and 430.
 
+## READY (2 Dec 2026)
+- **Full CI 46821211593 on 95b8bba: green, every job** (pgTAP, all 8 Playwright shards).
+  - The first attempt lost pgTAP and shard 1 to a runner port clash (54322 in use) before any test ran.
+  - Shard 8 hit `dashboards.spec:261`, already in IDEAS "Flaky on main". The rerun of the failed jobs passed.
+- **PR #189.**
+
 ## Next
-Full CI green on the final head → PR → READY.
+- The advisor merges.
+- The owner's phone walk: Reports → Where work is stuck, then Stuck now, Slowest steps, a project unfolding, and the guide topic.
+- The owner tags.
