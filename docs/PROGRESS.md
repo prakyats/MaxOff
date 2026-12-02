@@ -32,6 +32,7 @@
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.2 Today | `phase-v32-today` | speed gate passed (paired probes + same-machine A/B, 2 Dec); India waived (owner) | final full CI on the READY head → READY | `docs/handoff/phase-v32-today.md` |
+| v3.2.1 Today readable | `fix-v321-today-readable` | sample approved (owner, advisor 2 Dec); built, specs green locally | merge main → one push → PR run + Owner /today probe → READY | `docs/handoff/fix-v321-today-readable.md` |
 | v3.5 Month close | `phase-v35` @ 61f7807c | v2.5 merged in; walk had 4 fails (2 fixed by v2.5's migrations, 1 by #165) | merge `main` → owner re-checks 8, 17, 18, 22 | branch PROGRESS |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |

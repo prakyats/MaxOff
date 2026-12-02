@@ -20,7 +20,7 @@ import {
   riskWords,
   RISKS_SHOWN,
 } from "../domain/today";
-import { SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
+import { dueWhen, SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
 
 import { DashSection, LinkRow, RowList, ShowFirst } from "./blocks";
 
@@ -272,21 +272,32 @@ const EXCEPTION_CHIP = {
  * column); the chip wraps under the title instead when the line is short.
  */
 function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
-  const chip =
-    chips === "exceptions"
-      ? row.exception
+  const owner = chips === "exceptions";
+  const chip = owner
+    ? row.exception === "leave" && row.leave?.kind === "half_day"
+      ? ({ label: "Half day", tone: "attention" } as const)
+      : row.exception
         ? EXCEPTION_CHIP[row.exception]
         : null
-      : row.kind === "due"
-        ? ({ label: "Due", tone: "attention" } as const)
-        : null;
+    : row.kind === "due"
+      ? ({ label: "Due", tone: "attention" } as const)
+      : null;
+  // v3.2.1 (owner-approved sample): on the Owner's Today one row per item, time | name or title |
+  // one chip: a leave row is the person (its span's end under it), never "X on leave" beside an
+  // "On leave" chip; a deadline's time column says "Due 6 pm".
+  const when = owner && row.kind === "due" ? dueWhen(row.when) : row.when;
+  const title = owner && row.leave ? row.leave.who : row.title;
+  const detail = owner && row.leave ? row.leave.until : row.detail;
   const content = (
     <>
       <span
         data-slot="week-row-when"
-        className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums"
+        className={cn(
+          "text-muted-foreground shrink-0 text-xs tabular-nums",
+          owner ? "w-20" : "w-16",
+        )}
       >
-        {row.when}
+        {when}
       </span>
       {/* The title and its chip share the flexible part: the chip sits on the title's line while
           the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
@@ -294,11 +305,11 @@ function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
           <span data-slot="week-row-title" className="font-medium break-words">
-            {row.title}
+            {title}
           </span>
-          {row.detail ? (
+          {detail ? (
             <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-              {row.detail}
+              {detail}
             </span>
           ) : null}
         </span>
@@ -407,15 +418,65 @@ export function DayColumns({
   );
 }
 
+/**
+ * The Owner's Today, Attention: each Admin behind on deliverables (v3.2, v3.1's By Admin rule;
+ * v3.2.1: the risk rows' two-line shape). Line 1 "Ravi's clients" ("Your clients" for the Owner's
+ * own, `adminId` null), line 2 what it is, the count as the row's one red chip, then ›; it opens
+ * the By Admin view.
+ */
+export function BehindRows({
+  rows,
+}: {
+  rows: readonly { adminId: string | null; name: string | null; overdue: number }[];
+}) {
+  return (
+    <RowList label="Behind on deliverables" slot="today-behind">
+      {rows.map((row) => (
+        <ListRow
+          key={row.adminId ?? "yours"}
+          slot="today-behind-row"
+          href="/reports/client-work?view=admin"
+          title={row.adminId === null ? "Your clients" : `${row.name ?? "An Admin"}'s clients`}
+          meta="Deliverables overdue · By Admin"
+          chips={
+            <StatusBadge
+              status="overdue"
+              tone="danger"
+              label={`${row.overdue} overdue`}
+              className="whitespace-nowrap"
+            />
+          }
+        />
+      ))}
+    </RowList>
+  );
+}
+
 /** "Calendar ›" beside a section's heading: another tab, a 44px target on a 20px line. */
 export function CalendarHeaderLink() {
+  return <SectionHeaderLink href="/calendar" slot="open-calendar" label="Calendar" />;
+}
+
+/**
+ * A section heading's own link on its right ("Calendar ›", "Approvals ›", "Everyone ›"): another
+ * tab or the full list, muted, a 44px target (v3.2.1).
+ */
+export function SectionHeaderLink({
+  href,
+  slot,
+  label,
+}: {
+  href: string;
+  slot: string;
+  label: string;
+}) {
   return (
     <Link
-      href="/calendar"
-      data-slot="open-calendar"
+      href={href}
+      data-slot={slot}
       className="pressable focus-visible:ring-ring text-muted-foreground hover:text-foreground -my-3 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm font-medium outline-none focus-visible:ring-2"
     >
-      Calendar
+      {label}
       <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
     </Link>
   );
