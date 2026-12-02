@@ -71,6 +71,12 @@ test.describe("Where work is stuck", () => {
       ).toBeVisible();
       const row = page.locator('[data-slot="stuck-row"]', { hasText: `${name} · Stuck reel` });
       await expect(row).toHaveAttribute("data-tone", "red");
+      // Red is never decorative: the card's edge is red only because a row is 5 days or more.
+      await expect(page.locator('[data-slot="stuck-now"]')).toHaveAttribute("data-tone", "red");
+      await expect(row.getByText("At Shoot · Admin")).toHaveAttribute(
+        "title",
+        /^At Shoot · Admin /,
+      );
       await expect(row).toContainText("At Shoot · Admin");
       await expect(row).toContainText("waiting 6 d");
       const link = row.getByRole("link");

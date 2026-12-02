@@ -57,8 +57,13 @@ function Bar({ share, tone }: { share: number; tone: keyof typeof BAR_TONE }) {
 function Words({ title, line }: { title: string; line: string }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate font-medium">{title}</span>
-      <span className="text-muted-foreground truncate text-xs">{line}</span>
+      {/* `title`: a long name truncates on a phone; the whole line stays reachable. */}
+      <span className="truncate font-medium" title={title}>
+        {title}
+      </span>
+      <span className="text-muted-foreground truncate text-xs" title={line}>
+        {line}
+      </span>
     </span>
   );
 }
@@ -79,10 +84,13 @@ function CardHeading({ id, title, aside }: { id: string; title: string; aside?: 
 /** Open deliverables waiting more than 3 days at their next stage, oldest first; tap opens one. */
 export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; viewerId: string }) {
   const longest = items[0]?.waitingDays ?? 0;
+  // The edge takes the worst row's tone: red only when something has waited 5 days or more.
+  const edge = stuckTone(longest) === "red" ? "border-l-danger" : "border-l-attention";
   return (
     <section
       aria-labelledby="stuck-now-title"
-      className={cn(CARD_CLASS, "border-l-danger border-l-4")}
+      className={cn(CARD_CLASS, "border-l-4", edge)}
+      data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
       <CardHeading id="stuck-now-title" title={`Stuck now · ${items.length}`} />
