@@ -1,9 +1,10 @@
-import { CARD_GRID_CLASS, ReportHeading, StageCardSkeleton } from "@/modules/reports";
+import { StuckCardSkeleton } from "@/modules/reports";
 
 /**
- * The stage durations while they load: "Every project" over one card of stage rows, then "By
- * project" over two project cards (a title, a client line and their rows), in the page's own
- * section and grid classes.
+ * Where work is stuck while it loads: the Stuck now card as a heading and one row (exactly the
+ * card on a day nothing waits, and the first row's place when something does), Slowest steps
+ * (three rows and the two folded lines), then Projects (three rows and its note), in the page's
+ * own card, row and gap classes.
  */
 export function StagesSkeleton({
   slot = "loading-stages-report",
@@ -12,19 +13,11 @@ export function StagesSkeleton({
   slot?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-6" role="status" aria-busy="true" data-slot={slot}>
-      <span className="sr-only">Loading the stage durations</span>
-      <div className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="loading-stages-overall">Every project</ReportHeading>
-        <StageCardSkeleton rows={4} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="loading-stages-projects">By project</ReportHeading>
-        <div className={CARD_GRID_CLASS}>
-          <StageCardSkeleton rows={3} title />
-          <StageCardSkeleton rows={3} title />
-        </div>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
+      <span className="sr-only">Loading where work is stuck</span>
+      <StuckCardSkeleton rows={1} />
+      <StuckCardSkeleton rows={3} folded={2} />
+      <StuckCardSkeleton rows={3} note />
     </div>
   );
 }

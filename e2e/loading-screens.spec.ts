@@ -349,15 +349,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/stages",
     marker: 'data-slot="loading-stages-report"',
-    hold: "/rest/v1/rpc/report_stage_durations",
+    // v3.3 Where work is stuck: one read; the first card (always Stuck now, with its rows or one
+    // quiet line) sits where the skeleton's first card does.
+    hold: "/rest/v1/rpc/report_work_stuck",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "first heading": {
-        held: '[data-slot="loading-stages-report"] h2',
-        settled: '[data-slot="stages-report"] h2',
+      "first card": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"]',
+        settled: '[data-slot="stages-report"] > :first-child',
+      },
+      // Stuck now's first line sits where the skeleton's one row does, both when nothing waits
+      // (the quiet line, the card then exactly the skeleton's) and when something does (the
+      // first row): the shared e2e database may hold either.
+      "Stuck now's first line": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"] [data-slot="stuck-skeleton-row"]',
+        settled:
+          '[data-slot="stuck-now"] [data-slot="stuck-none"], [data-slot="stuck-now"] [data-slot="stuck-row"]',
       },
     },
   },

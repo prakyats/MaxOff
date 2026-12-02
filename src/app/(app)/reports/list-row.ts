@@ -18,7 +18,8 @@ type OwnerReport = {
 
 /**
  * The reports the Owner can open (kickoff 3b decision 30: Month is the first; 6.5: End of day;
- * 9.2: Revenue; v3.0: People, Stage durations and Client work).
+ * 9.2: Revenue; v3.0: People, Stage durations and Client work; v3.3: Stage durations became Where work
+ * is stuck).
  */
 export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
   // 9.2 (v2.1): money, so only with `finance.view` (the Owner alone holds it). First: it is the
@@ -53,10 +54,10 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
   },
   {
     key: "stages",
-    label: "Stage durations",
+    label: "Where work is stuck",
     href: "/reports/stages",
     description:
-      "How long each deliverable stage takes, by stage name across projects and per project.",
+      "Deliverables waiting more than 3 days at a stage, the slowest steps, and each project's slowest stage.",
   },
   {
     key: "client-work",

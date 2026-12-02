@@ -299,6 +299,7 @@ test.describe("installed: overlays and view controls", () => {
       // serial push-cron project may move it (push-quiet.spec), so no push elsewhere is held.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       // 6b.6: the group opens in place (a view control): no history either.
@@ -319,7 +320,7 @@ test.describe("installed: overlays and view controls", () => {
     // Reports and the next leaves it.
     for (const report of [
       { name: "People", path: "/reports/people" },
-      { name: "Stage durations", path: "/reports/stages" },
+      { name: "Where work is stuck", path: "/reports/stages" },
       { name: "Client work", path: "/reports/client-work" },
     ]) {
       test(`${report.path}: the period controls add no history; back returns to Reports`, async ({
@@ -394,6 +395,7 @@ test.describe("installed: overlays and view controls", () => {
       // 5.3. Opened and looked at, never saved: the default is the organisation's.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       await openThresholdGroups(page, "Tasks");
@@ -414,6 +416,7 @@ test.describe("installed: overlays and view controls", () => {
     }) => {
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Task types", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/task-types$/);
       await page.getByRole("button", { name: "Add task type" }).click();
@@ -980,6 +983,7 @@ test.describe("tab history", () => {
   test("installed: a detail route inside a tab still pushes", async ({ page }) => {
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: /Job titles/ }).click();
     await expect(page).toHaveURL(/\/settings\/job-titles$/);
 

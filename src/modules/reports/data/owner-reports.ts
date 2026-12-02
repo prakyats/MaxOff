@@ -17,6 +17,7 @@ import {
   type PersonFacts,
   type StageFact,
 } from "../domain/owner-reports";
+import type { StuckItem } from "../domain/stuck";
 
 /**
  * The Owner's reports' reads (v3.0, 9.3): one database function each, counted in the database and
@@ -86,6 +87,51 @@ export const listStageDurations = cache(
       medianDays: num(row.median_days) ?? 0,
       longestDays: num(row.longest_days) ?? 0,
     }));
+  },
+);
+
+/**
+ * Where work is stuck (v3.3, `report_work_stuck`): in one read, the open deliverables whose next
+ * stage has waited more than 3 days (now, oldest first) and the period's stage durations (the rows
+ * `report_stage_durations` gives, overall and per project).
+ */
+export const listWorkStuck = cache(
+  async (from: ISODate, to: ISODate): Promise<{ stuck: StuckItem[]; stages: StageFact[] }> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_work_stuck", { p_from: from, p_to: to });
+    if (error) throw error;
+    const stuck: StuckItem[] = [];
+    const stages: StageFact[] = [];
+    for (const row of data) {
+      if (row.kind === "stuck") {
+        if (!row.item_id || !row.project_id || !row.client_id) continue;
+        stuck.push({
+          itemId: row.item_id,
+          cycleId: row.cycle_id ?? null,
+          projectId: row.project_id,
+          clientId: row.client_id,
+          projectName: row.project_name ?? "A project",
+          clientName: row.client_name ?? "",
+          itemTitle: row.item_title ?? "A deliverable",
+          stageName: row.stage_name,
+          adminId: row.admin_id ?? null,
+          adminName: row.admin_name ?? null,
+          waitingDays: num(row.waiting_days) ?? 0,
+        });
+      } else {
+        stages.push({
+          projectId: row.project_id ?? null,
+          projectName: row.project_name ?? null,
+          clientName: row.client_name ?? null,
+          stageKey: row.stage_key,
+          stageName: row.stage_name,
+          ticks: num(row.ticks) ?? 0,
+          medianDays: num(row.median_days) ?? 0,
+          longestDays: num(row.longest_days) ?? 0,
+        });
+      }
+    }
+    return { stuck, stages };
   },
 );
 

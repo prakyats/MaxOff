@@ -16,9 +16,9 @@ import { todayIST } from "../src/core/time";
 
 /**
  * The Owner's reports (v3.0, 9.3; PRODUCT §4.13; kickoff 9 decisions 12–14, the refresh's R7 and
- * Q5): Reports lists People, Stage durations and Client work; each opens with the week, switches
+ * Q5): Reports lists People, Where work is stuck (v3.3, was Stage durations) and Client work; each opens with the week, switches
  * to the month or a custom range, and shows its sections (People: the employees' block, and in the
- * Month view the attendance lines; the late tasks; Stage durations: every project; Client work:
+ * Month view the attendance lines; the late tasks; Where work is stuck: its report (its own spec: `where-work-is-stuck.spec.ts`); Client work:
  * the totals). Nothing is ranked: the person cards are in name order. An Admin and the Crew open
  * none of them (`reports.all`), and an Admin's own report is unchanged at /reports.
  */
@@ -31,7 +31,7 @@ test.describe("the Owner's reports", () => {
     const list = page.locator('[data-slot="reports-list"]');
     for (const [name, path] of [
       ["People", "/reports/people"],
-      ["Stage durations", "/reports/stages"],
+      ["Where work is stuck", "/reports/stages"],
       ["Client work", "/reports/client-work"],
     ] as const) {
       await expect(list.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute(
@@ -114,9 +114,12 @@ test.describe("the Owner's reports", () => {
     }
   });
 
-  test("Stage durations and Client work open on their sections", async ({ page }) => {
+  test("Where work is stuck and Client work open on their sections", async ({ page }) => {
     await page.goto("/reports/stages?period=month");
-    await expect(page.getByRole("heading", { name: "Every project" })).toBeVisible();
+    await expect(
+      pageHeader(page).getByRole("heading", { name: "Where work is stuck" }),
+    ).toBeVisible();
+    await expect(page.locator('[data-slot="stages-report"]')).toBeVisible();
     await page.goto("/reports/client-work?period=month");
     await expect(page.getByRole("heading", { name: "Totals" })).toBeVisible();
     await expect(page.locator('[data-slot="client-work-card"]').first()).toContainText(

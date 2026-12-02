@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  hydrated,
   memberIdOf,
   openThresholdGroups,
   removeJobTitles,
@@ -53,6 +54,7 @@ test.describe("Owner", () => {
       ["Templates", "Templates"],
     ] as const) {
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name, exact: true }).click();
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       await page.getByRole("link", { name: "Settings" }).first().click();
