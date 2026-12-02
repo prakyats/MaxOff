@@ -31,3 +31,14 @@ export const LIST_ROW_MIN_H = "min-h-11";
  * (the 44px tap target with room, spec rule 6).
  */
 export const APPROVAL_ROW_MIN_H = "min-h-14";
+
+/**
+ * A compact approval row at large system text (v3.2; CI 46833728229, `mobile.spec` /today at 130 %
+ * and 200 %): the row wraps (`APPROVAL_ROW_WRAP` on the row), its words keep at least 10 rem or the
+ * whole width (`APPROVAL_ROW_WORDS`), so when the button no longer fits beside them it moves under
+ * them, right-aligned (`APPROVAL_ROW_BUTTON`), instead of squeezing the name to a sliver. At the
+ * default text size it stays one line beside the button (6px above and below the 44px target).
+ */
+export const APPROVAL_ROW_WRAP = "flex-wrap";
+export const APPROVAL_ROW_WORDS = "min-w-[min(100%,10rem)] flex-1";
+export const APPROVAL_ROW_BUTTON = "ms-auto my-1.5 shrink-0";

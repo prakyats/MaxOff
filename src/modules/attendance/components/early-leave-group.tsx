@@ -10,7 +10,13 @@ import { useAction } from "@/core/ui/action/use-action";
 import { type ApprovalWaiting, useApprovalGroupsShown } from "@/core/ui/composites/approval-group";
 import { CompactLine } from "@/core/ui/composites/compact-line";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { APPROVAL_ROW_MIN_H, LIST_ROW_MIN_H } from "@/core/ui/composites/row-metrics";
+import {
+  APPROVAL_ROW_BUTTON,
+  APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
+  LIST_ROW_MIN_H,
+} from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError, toastResult } from "@/core/ui/toast";
 
@@ -293,15 +299,19 @@ function PreviewRow({
       data-group={group}
       data-state={done ? "decided" : "waiting"}
       className={cn(
-        "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
+        APPROVAL_ROW_WRAP,
         done && "opacity-50",
       )}
     >
       <Link
         href={`/approvals#${group}`}
         data-slot="approval-row-open"
-        className="pressable-row focus-visible:ring-ring @container/line flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className={cn(
+          "pressable-row focus-visible:ring-ring @container/line flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          APPROVAL_ROW_WORDS,
+        )}
       >
         {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
         <CompactLine
@@ -323,7 +333,7 @@ function PreviewRow({
         disabled={busy}
         onClick={() => approve.run()}
         data-slot="early-leave-approve"
-        className="shrink-0"
+        className={APPROVAL_ROW_BUTTON}
       >
         Approve
       </Button>

@@ -547,17 +547,46 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(needs).toBeVisible();
       // No heading per kind: the groups' rows share one list.
       await expect(needs.locator('[data-slot="approval-group"]')).toHaveCount(0);
-      const rows = needs.locator('[data-slot="today-approval-rows"] [data-slot="approval-row"]');
+      const rows = needs.locator(
+        '[data-slot="today-approval-rows"] [data-slot="approval-row"]:visible',
+      );
       await expect(rows.first()).toBeVisible();
       const shown = await rows.count();
       expect(shown).toBeGreaterThan(0);
       expect(shown).toBeLessThanOrEqual(5);
-      for (let index = 0; index < shown; index++) {
-        const row = rows.nth(index);
+      // Every row measured in one pass over the page as it is: another project's fixtures come and
+      // go on the shared Owner's Today (a live refresh redraws the list), so the rows are read
+      // together, never one locator at a time.
+      const measured = await rows.evaluateAll((els) =>
+        els.map((row) => {
+          const middle = (el: Element | null) => {
+            if (!el) return null;
+            const box = el.getBoundingClientRect();
+            return box.height > 0 ? box.top + box.height / 2 : null;
+          };
+          const buttons = [...row.querySelectorAll<HTMLElement>("[data-variant]")];
+          const waited = row.querySelector<HTMLElement>('[data-slot="approval-waiting"]');
+          const detail = row.querySelector('[data-slot="approval-detail"]');
+          return {
+            kind: row.querySelector('[data-slot="approval-kind"]')?.textContent?.trim() ?? "",
+            buttons: buttons.map((button) => ({
+              label: button.innerText.trim(),
+              variant: button.getAttribute("data-variant"),
+              height: button.getBoundingClientRect().height,
+              middle: middle(button),
+            })),
+            title: middle(row.querySelector('[data-slot="approval-title"]')),
+            detail: detail
+              ? { text: detail.textContent?.trim() ?? "", middle: middle(detail) }
+              : null,
+            waited: waited
+              ? { words: waited.innerText.trim(), tone: waited.getAttribute("data-tone") }
+              : null,
+          };
+        }),
+      );
+      for (const row of measured) {
         // The kind's words: shown from `sm`, still the row's first words for a screen reader.
-        const kind = (
-          (await row.locator('[data-slot="approval-kind"]').textContent()) ?? ""
-        ).trim();
         // v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"), first.
         expect([
           "Leaving early",
@@ -567,49 +596,41 @@ test.describe("the Owner's Today (6.2)", () => {
           "Extra work",
           "Expense",
           "Task",
-        ]).toContain(kind);
+        ]).toContain(row.kind);
         // One button: Approve, or Review where the decision needs the review (as on Approvals).
         // Outlined and neutral in every row, Approve and Review alike: no solid button repeated
         // down the list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
-        const buttons = row.locator("[data-variant]");
-        await expect(buttons).toHaveCount(1);
-        const label = (await buttons.innerText()).trim();
-        expect(label).toBe(kind === "Extra work" || kind === "Expense" ? "Review" : "Approve");
-        await expect(buttons).toHaveAttribute("data-variant", "secondary");
+        expect(row.buttons).toHaveLength(1);
+        const [button] = row.buttons;
+        expect(button?.label).toBe(
+          row.kind === "Extra work" || row.kind === "Expense" ? "Review" : "Approve",
+        );
+        expect(button?.variant).toBe("secondary");
         if (isPhone(info)) {
-          const box = await buttons.boundingBox();
-          expect(box?.height ?? 0, `${label} is a 44px target`).toBeGreaterThanOrEqual(44);
+          expect(button?.height ?? 0, `${button?.label} is a 44px target`).toBeGreaterThanOrEqual(
+            44,
+          );
         }
         // v3.2 (one truth spec §A): one line per row: the name, what and when, and the button
         // share one line (what and when is cut to fit; the row opens the whole of it).
         // A task's row has none under a day (spec §A.1: its when is the waiting time's).
-        const detail = row.locator('[data-slot="approval-detail"]');
-        const middle = (box: { y: number; height: number } | null) =>
-          box ? box.y + box.height / 2 : Number.NaN;
-        const title = middle(await row.locator('[data-slot="approval-title"]').boundingBox());
-        if (kind !== "Task") {
-          expect(((await detail.textContent()) ?? "").trim()).toMatch(/\S/);
-        }
-        if ((await detail.count()) > 0) {
+        expect(row.title, "the name is on screen").not.toBeNull();
+        if (row.kind !== "Task") expect(row.detail?.text ?? "").toMatch(/\S/);
+        if (row.detail) {
           expect(
-            Math.abs(middle(await detail.boundingBox()) - title),
+            Math.abs((row.detail.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
             "what and when on the name's line",
           ).toBeLessThanOrEqual(4);
         }
         expect(
-          Math.abs(middle(await buttons.boundingBox()) - title),
+          Math.abs((button?.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
           "the button on the name's line",
         ).toBeLessThanOrEqual(4);
         // How long it has waited: only from a day, amber from one, red from three.
-        const waited = row.locator('[data-slot="approval-waiting"]');
-        if ((await waited.count()) > 0) {
-          const words = (await waited.innerText()).trim();
-          const match = words.match(/^Waiting (\d+) days?$/);
-          expect(match, words).not.toBeNull();
-          await expect(waited).toHaveAttribute(
-            "data-tone",
-            Number(match?.[1]) >= 3 ? "danger" : "attention",
-          );
+        if (row.waited) {
+          const match = row.waited.words.match(/^Waiting (\d+) days?$/);
+          expect(match, row.waited.words).not.toBeNull();
+          expect(row.waited.tone).toBe(Number(match?.[1]) >= 3 ? "danger" : "attention");
         }
       }
       // One solid button per layer (§14.1): none in the list.

@@ -7,7 +7,10 @@ import { CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
+  APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
   CARD_ROW_TITLE,
   CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
@@ -179,15 +182,20 @@ export function ApprovalPersonRow({
       <Link
         href={href}
         className={cn(
-          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_MIN_H,
+          APPROVAL_ROW_WRAP,
         )}
       >
         {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
-        <span className="@container/line flex min-w-0 flex-1 items-center gap-2 py-2 pl-4">
+        <span
+          className={cn("@container/line flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}
+        >
           <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
         </span>
-        <span className={cn(buttonVariants({ variant: "secondary" }), "shrink-0")}>{action}</span>
+        <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
+          {action}
+        </span>
       </Link>
     </li>
   );

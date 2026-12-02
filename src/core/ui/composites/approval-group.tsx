@@ -14,7 +14,14 @@ import { describeError } from "@/core/ui/toast";
 
 import { ConfirmDialog } from "./confirm-dialog";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
-import { APPROVAL_ROW_MIN_H, CARD_ROW_TRAILING, LIST_ROW_MIN_H } from "./row-metrics";
+import {
+  APPROVAL_ROW_BUTTON,
+  APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
+  CARD_ROW_TRAILING,
+  LIST_ROW_MIN_H,
+} from "./row-metrics";
 import { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
 import { StatusBadge } from "./status-badge";
 
@@ -427,8 +434,9 @@ function CompactRow({
       // v3.2 (one truth spec §A): one line, the outlined button at the row's end. The kind label
       // shows from `sm`; the name keeps its width and the detail is cut short first.
       className={cn(
-        "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
+        APPROVAL_ROW_WRAP,
         held && "opacity-50",
       )}
     >
@@ -437,7 +445,10 @@ function CompactRow({
         onClick={onReview}
         disabled={held}
         data-slot="approval-row-open"
-        className="pressable-row focus-visible:ring-ring @container/line flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className={cn(
+          "pressable-row focus-visible:ring-ring @container/line flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          APPROVAL_ROW_WORDS,
+        )}
       >
         <CompactLine
           kind={kind}
@@ -457,12 +468,17 @@ function CompactRow({
           commits
           onClick={onApprove}
           disabled={held}
-          className="shrink-0"
+          className={APPROVAL_ROW_BUTTON}
         >
           Approve
         </Button>
       ) : (
-        <Button variant="secondary" onClick={onReview} disabled={held} className="shrink-0">
+        <Button
+          variant="secondary"
+          onClick={onReview}
+          disabled={held}
+          className={APPROVAL_ROW_BUTTON}
+        >
           Review
         </Button>
       )}

@@ -8,7 +8,12 @@ import { cn } from "@/core/lib/utils";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { APPROVAL_ROW_MIN_H } from "@/core/ui/composites/row-metrics";
+import {
+  APPROVAL_ROW_BUTTON,
+  APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
+} from "@/core/ui/composites/row-metrics";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
 import { Button } from "@/core/ui/primitives/button";
@@ -120,8 +125,9 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
       data-state={held ? "approved" : "waiting"}
       data-ready={ready ? "" : undefined}
       className={cn(
-        "flex min-w-0 items-center gap-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
+        APPROVAL_ROW_WRAP,
         held && "opacity-50",
       )}
     >
@@ -131,7 +137,10 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
         onClick={() => setOpen(true)}
         disabled={held}
         data-slot="routine-days-open"
-        className="pressable-row focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        className={cn(
+          "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          APPROVAL_ROW_WORDS,
+        )}
       >
         <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">Attendance</span>
         <span className="flex shrink-0 -space-x-1.5" aria-hidden>
@@ -164,7 +173,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
         onClick={() => setOpen(true)}
         disabled={held}
         data-slot="routine-days-approve-all"
-        className="shrink-0"
+        className={APPROVAL_ROW_BUTTON}
       >
         Approve all…
       </Button>
