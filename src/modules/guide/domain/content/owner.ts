@@ -956,14 +956,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each client's deliverables for the period.",
           blocks: [
             text(
-              "Client work shows each client's deliverables for the period, with the totals for all clients first.",
+              "Client work shows each client's deliverables for the period, with the totals for all clients first. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
             ),
             steps("Open Reports.", "Tap Client work.", "Choose Week, Month or Custom.", {
-              text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, On hold now and Projects completed. Tap a client's name to open the client.",
+              text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, No date now, On hold now and Projects completed. Tap a client's name to open the client.",
               shot: "owner/report-client-work",
             }),
             steps('Tap "By Admin" at the top.', {
-              text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before ("▲3 vs Oct"). Under them, one bar per Admin on the same scale; tap one to jump to their card. Each Admin\'s card (highlighted) shows the % done ring and a status: Behind (anything overdue), At risk (due in the next 3 days) or On track. Its bar splits the planned deliverables into done (green), on track (grey), on hold (light grey) and overdue (red), and they always add up. The thin mark on the bar is today. Overdue from earlier periods is a separate red line. Each client is one line with its own bar, worst first; clients with everything done fold into one line. Clients you run yourself and clients with no Admin share one card, "Yours".',
+              text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before ("▲3 vs Oct"). Then one card per Admin, in name order, with "Your clients" last. Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Under it, "14 not done this month" and the pace: "On pace", or how many a day finish the month. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
               shot: "owner/report-client-work-admin",
             }),
             note("This report counts deliverables only. It shows no amounts."),
@@ -1123,7 +1123,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period. The headline is the overdue count in red, with how many are done beside it; with nothing overdue it reads "6 of 9 done". The bar splits the planned into done (green), overdue (red), on track (grey) and on hold (light grey), and they add up. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
+              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period. The headline is the overdue count in red, with how many are done beside it; with nothing overdue it reads "6 of 9 done". With deliverables that have no planned date, it adds "· 5 have no date" in amber. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",

@@ -7,7 +7,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(37);
 
 delete from public.early_leave_requests;
 delete from public.client_work_alerts;
@@ -261,6 +261,57 @@ select is((select (x #>> '{pace,overdue}')::int from surf2, jsonb_array_elements
            where x -> 'admin_id' = 'null'::jsonb), 2, 'the end-of-day report''s "Yours" row says the same');
 select is((select (x ->> 'overdue')::int from surf2, jsonb_array_elements(mm -> 'behind') x
            where x -> 'admin_id' = 'null'::jsonb), 2, 'and so does the morning message');
+
+-- 8. v3.0.2 (owner 1 Dec 2026): undated deliverables count. Asha gets a monthly client whose last month's
+-- cycle still holds an undated, unfinished deliverable (overdue: its period ended) and this month's an
+-- undated one (No date). A new Admin, Mira, has only an undated one this month: At risk, never Behind.
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000015107', 'mira@example.com');
+insert into public.members (id, org_id, full_name, email, role, status, joined_at) values
+  ('00000000-0000-4000-8000-000000015107', pg_temp.fx('org'), 'Mira', 'mira@example.com', 'admin', 'active', now() - interval '60 days');
+insert into public.clients (id, org_id, name, state, admin_id, activated_at) values
+  ('00000000-0000-4000-8000-000000015115', pg_temp.fx('org'), 'Undated Asha Co', 'active', pg_temp.fx('asha'), now()),
+  ('00000000-0000-4000-8000-000000015116', pg_temp.fx('org'), 'Undated Mira Co', 'active', '00000000-0000-4000-8000-000000015107', now());
+insert into public.projects (id, org_id, client_id, name, recurrence, state, created_by) values
+  ('00000000-0000-4000-8000-000000015120', pg_temp.fx('org'), '00000000-0000-4000-8000-000000015115', 'Undated Asha', 'monthly', 'in_progress', pg_temp.fx('owner')),
+  ('00000000-0000-4000-8000-000000015121', pg_temp.fx('org'), '00000000-0000-4000-8000-000000015116', 'Undated Mira', 'monthly', 'in_progress', pg_temp.fx('owner'));
+insert into public.project_cycles (id, org_id, project_id, period_start, period_end, label, state, generated_by) values
+  ('00000000-0000-4000-8000-000000015130', pg_temp.fx('org'), '00000000-0000-4000-8000-000000015120',
+    (date_trunc('month', app.today_ist()) - interval '1 month')::date, (date_trunc('month', app.today_ist()) - interval '1 day')::date,
+    'Last month', 'open', 'manual'),
+  ('00000000-0000-4000-8000-000000015131', pg_temp.fx('org'), '00000000-0000-4000-8000-000000015120',
+    date_trunc('month', app.today_ist())::date, (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date,
+    'This month', 'open', 'manual'),
+  ('00000000-0000-4000-8000-000000015132', pg_temp.fx('org'), '00000000-0000-4000-8000-000000015121',
+    date_trunc('month', app.today_ist())::date, (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date,
+    'This month', 'open', 'manual');
+insert into public.project_items (org_id, project_id, cycle_id, origin_cycle_id, title, position, planned_date, state) values
+  (pg_temp.fx('org'), '00000000-0000-4000-8000-000000015120', '00000000-0000-4000-8000-000000015130',
+    '00000000-0000-4000-8000-000000015130', 'U past', 'a', null, 'open'),
+  (pg_temp.fx('org'), '00000000-0000-4000-8000-000000015120', '00000000-0000-4000-8000-000000015131',
+    '00000000-0000-4000-8000-000000015131', 'U now', 'a', null, 'open'),
+  (pg_temp.fx('org'), '00000000-0000-4000-8000-000000015121', '00000000-0000-4000-8000-000000015132',
+    '00000000-0000-4000-8000-000000015132', 'M now', 'a', null, 'open');
+create temporary table by_admin3 as select * from app.deliverables_by_admin(pg_temp.fx('org'), app.today_ist());
+create temporary table surf3 as select
+  app.eod_report_payload(pg_temp.fx('org'), app.today_ist(), now()) as eod,
+  app.morning_message_payload(pg_temp.fx('org'), now()) as mm;
+select results_eq(
+  $$ select overdue, status from by_admin3 where admin_id = pg_temp.fx('asha') $$,
+  $$ values (1, 'behind') $$,
+  'Asha: last month''s undated deliverable, not done when the month ended, is overdue: Behind');
+select results_eq(
+  $$ select overdue, on_track, status from by_admin3 where admin_id = '00000000-0000-4000-8000-000000015107' $$,
+  $$ values (0, 1, 'at_risk') $$,
+  'Mira: an undated deliverable this month is pending (no date): At risk, never Behind');
+select is((select (eod #>> '{strip,overdue_now}')::int from surf3), (select sum(overdue)::int from by_admin3),
+  'the end-of-day strip counts the undated overdue one too');
+select is((select sum((x ->> 'overdue')::int)::int from surf3, jsonb_array_elements(mm -> 'behind') x),
+  (select sum(overdue)::int from by_admin3), 'and so does the morning message''s "who is behind"');
+select ok(not exists (select 1 from app.client_items_overdue_due(pg_temp.fx('org'), app.today_ist()) o
+                      where o.title in ('U past', 'U now', 'M now')),
+  'E1 stays dated-only: no per-item overdue notice for an undated deliverable (advisor option a)');
+select is(app.deliverable_status('open', null, (date_trunc('month', app.today_ist()) - interval '1 day')::date,
+  'in_progress', null, app.today_ist()), 'overdue', 'the six-argument status the rollup reads');
 
 select * from finish();
 rollback;

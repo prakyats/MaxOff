@@ -278,6 +278,8 @@ export type ClientWorkFacts = {
   doneOnTime: number;
   doneInPeriod: number;
   overdueNow: number;
+  /** Open, project working, undated, its period not ended (owner 1 Dec 2026). */
+  noDate: number;
   onHold: number;
   projectsCompleted: number;
 };
@@ -301,6 +303,7 @@ export function clientLines(row: ClientWorkFacts): FactLine[] {
     },
     { key: "done", label: "Done in the period", value: deliverables(row.doneInPeriod) },
     { key: "overdue", label: "Overdue now", value: deliverables(row.overdueNow) },
+    { key: "no-date", label: "No date now", value: deliverables(row.noDate) },
     { key: "held", label: "On hold now", value: deliverables(row.onHold) },
     {
       key: "projects",
@@ -320,6 +323,7 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
     doneOnTime: 0,
     doneInPeriod: 0,
     overdueNow: 0,
+    noDate: 0,
     onHold: 0,
     projectsCompleted: 0,
   };
@@ -329,6 +333,7 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
     total.doneOnTime += row.doneOnTime;
     total.doneInPeriod += row.doneInPeriod;
     total.overdueNow += row.overdueNow;
+    total.noDate += row.noDate;
     total.onHold += row.onHold;
     total.projectsCompleted += row.projectsCompleted;
   }
@@ -337,14 +342,19 @@ export function clientTotals(rows: readonly ClientWorkFacts[]): ClientWorkFacts 
 
 /**
  * One client's figures for a period (`report_client_board`; owner 30 Nov 2026: the By Admin view
- * and the client summary). The period's planned deliverables split into four parts that add up
- * to `planned`: done, overdue, held (project on hold) and on track (not yet due). Overdue from
+ * and the client summary). The period's planned deliverables split into five parts that add up
+ * to `planned`: done, overdue, no date (open and undated, its period not ended: owner 1 Dec 2026),
+ * held (project on hold) and on track (dated, not yet due). Each deliverable counts in the period of
+ * its period date (`app.deliverable_period_date`: planned date, else its cycle's end, else the
+ * project's delivery date). Overdue from
  * outside the period is apart (`overdueOutside`), never in that sum. Counts only, never money.
  */
 export type BoardFacts = {
   planned: number;
   done: number;
   overdue: number;
+  /** Open, project working, undated, its period not ended (amber, never red: owner 1 Dec 2026). */
+  noDate: number;
   held: number;
   onTrack: number;
   doneOnTime: number;
@@ -372,6 +382,7 @@ export const EMPTY_BOARD: BoardFacts = {
   planned: 0,
   done: 0,
   overdue: 0,
+  noDate: 0,
   held: 0,
   onTrack: 0,
   doneOnTime: 0,
@@ -386,9 +397,9 @@ export const EMPTY_BOARD: BoardFacts = {
   prevOpen: 0,
 };
 
-/** Not done yet: overdue, on track and on hold (they add up with done to planned). */
+/** Not done yet: overdue, no date, on track and on hold (they add up with done to planned). */
 export function openCount(facts: BoardFacts): number {
-  return facts.overdue + facts.onTrack + facts.held;
+  return facts.overdue + facts.noDate + facts.onTrack + facts.held;
 }
 
 /** Everything overdue now: the period's and earlier ones. */
@@ -396,17 +407,24 @@ export function overdueAll(facts: BoardFacts): number {
   return facts.overdue + facts.overdueOutside;
 }
 
-/** The bar: each part's share of the planned, in order done, on track, on hold, overdue. */
-export type BoardBar = { done: number; onTrack: number; held: number; overdue: number };
+/** The bar: each part's share of the planned (owner's order: done, overdue, no date, on track, on hold). */
+export type BoardBar = {
+  done: number;
+  overdue: number;
+  noDate: number;
+  onTrack: number;
+  held: number;
+};
 
 export function boardBar(facts: BoardFacts): BoardBar {
-  if (facts.planned <= 0) return { done: 0, onTrack: 0, held: 0, overdue: 0 };
+  if (facts.planned <= 0) return { done: 0, overdue: 0, noDate: 0, onTrack: 0, held: 0 };
   const share = (count: number) => (Math.max(0, count) / facts.planned) * 100;
   return {
     done: share(facts.done),
+    overdue: share(facts.overdue),
+    noDate: share(facts.noDate),
     onTrack: share(facts.onTrack),
     held: share(facts.held),
-    overdue: share(facts.overdue),
   };
 }
 
@@ -455,7 +473,8 @@ export type PaceStatus = "behind" | "at-risk" | "on-track";
 
 export function paceStatus(facts: BoardFacts): PaceStatus {
   if (overdueAll(facts) > 0) return "behind";
-  if (facts.dueNext3Days > 0) return "at-risk";
+  // Undated deliverables are a risk until they get a date (owner 1 Dec 2026: amber, never red).
+  if (facts.dueNext3Days > 0 || facts.noDate > 0) return "at-risk";
   return "on-track";
 }
 
@@ -479,6 +498,7 @@ export function sumBoard(rows: readonly BoardFacts[]): BoardFacts {
     total.planned += row.planned;
     total.done += row.done;
     total.overdue += row.overdue;
+    total.noDate += row.noDate;
     total.held += row.held;
     total.onTrack += row.onTrack;
     total.doneOnTime += row.doneOnTime;
@@ -518,11 +538,10 @@ function urgency(
 }
 
 /**
- * By Admin (owner 29 and 30 Nov 2026): the clients grouped by their Admin now, each group with its
- * totals and status; groups and their clients Behind → At risk → On track, then by overdue, then
- * open, then name. An Admin with no client in the rows is not listed. The Owner's own clients (no
- * Admin, or run by him: `ownerId`) are ONE group, "Yours" (`adminId` null; v3.0.1, owner 30 Nov
- * 2026), never a card under his name.
+ * By Admin (owner 29 and 30 Nov 2026; the card approved 1 Dec): the clients grouped by their Admin
+ * now, each group with its totals and status. The cards stand in name order with "Yours" (the
+ * Owner's own clients, and those with no Admin) last: no ranking. Inside a card its clients go
+ * worst first (Behind → At risk → On track, then by overdue, then by what is open).
  */
 export function boardByAdmin(
   rows: readonly BoardClient[],
@@ -546,9 +565,69 @@ export function boardByAdmin(
       ),
     };
   });
-  return groups.sort((a, b) =>
-    urgency({ name: a.name, facts: a.totals }, { name: b.name, facts: b.totals }),
+  return groups.sort(
+    (a, b) =>
+      Number(a.adminId === null) - Number(b.adminId === null) ||
+      a.name.localeCompare(b.name, "en-IN"),
   );
+}
+
+/** One By Admin card's facts row (`report_admin_facts`; null admin: Yours). Never money. */
+export type AdminFacts = {
+  adminId: string | null;
+  /** Deliverables rejected in the period. */
+  sentBack: number;
+  /** The median hours from done to approved, for those approved in the period; null: none. */
+  approveMedianHours: number | null;
+  /** Escalations open now (the morning message's rule), and when the oldest was told. */
+  escalated: number;
+  toldAt: string | null;
+};
+
+export const EMPTY_ADMIN_FACTS: Omit<AdminFacts, "adminId"> = {
+  sentBack: 0,
+  approveMedianHours: null,
+  escalated: 0,
+  toldAt: null,
+};
+
+/** "Approves in": "3 h" under a day, "1.4 d" from a day on, "—" when nothing was approved. */
+export function approveWords(hours: number | null): string {
+  if (hours === null) return "—";
+  if (hours < 24) return `${Math.round(hours)} h`;
+  return `${(hours / 24).toFixed(1)} d`;
+}
+
+export type Tone = "good" | "warn" | "bad" | "quiet";
+
+/**
+ * The month clock's pace (owner 1 Dec 2026), only while the period runs (`daysLeft` not null):
+ * "On pace" when the share done keeps up with the share of the period gone, else how many a day
+ * finish what is open in the days left ("2 a day to finish"), red when something is overdue.
+ */
+export function paceWords(
+  facts: BoardFacts,
+  share: number,
+  daysLeft: number | null,
+): { text: string; tone: Tone } | null {
+  if (daysLeft === null) return null;
+  const open = facts.planned - facts.done - facts.held;
+  const donePercent = facts.planned > 0 ? (facts.done / facts.planned) * 100 : 100;
+  if (open <= 0 || donePercent >= share) return { text: "On pace", tone: "good" };
+  const perDay = Math.ceil(open / Math.max(1, daysLeft));
+  return { text: `${perDay} a day to finish`, tone: facts.overdue > 0 ? "bad" : "warn" };
+}
+
+/** A client's one key number on the card (owner 1 Dec 2026): the worst thing about it first. */
+export function clientKeyNumber(client: BoardFacts): { text: string; tone: Tone } {
+  if (client.overdue > 0) return { text: `${client.overdue} overdue`, tone: "bad" };
+  if (client.overdueOutside > 0)
+    return { text: `${client.overdueOutside} overdue earlier`, tone: "bad" };
+  if (client.noDate > 0) return { text: `${client.noDate} no date`, tone: "warn" };
+  if (client.planned === 0) return { text: "Nothing planned", tone: "quiet" };
+  if (openCount(client) === 0) return { text: "All done", tone: "good" };
+  if (client.onTrack === 0 && client.held > 0) return { text: "On hold", tone: "quiet" };
+  return { text: `${client.onTrack} on track`, tone: "quiet" };
 }
 
 /** "▲3", "▼2" or "=" against the period before (neutral words: the arrow carries it). */

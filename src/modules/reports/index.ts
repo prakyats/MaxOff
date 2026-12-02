@@ -21,6 +21,8 @@ export {
   overdueNow,
   parsePeriod,
   periodHref,
+  clockWords,
+  daysLeftIn,
   periodPhrase,
   periodShare,
   previousWords,
@@ -65,6 +67,7 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  */
 export {
   getClientBoard,
+  listAdminFacts,
   listClientWork,
   listClientBoard,
   listDelays,
@@ -104,6 +107,7 @@ export {
   StuckNow,
 } from "./components/stuck";
 export {
+  type AdminFacts,
   boardBar,
   boardByAdmin,
   type BoardClient,
@@ -163,4 +167,4 @@ export {
   type ClientWorkView,
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
-export { CompareBars, PacedAdminCard, TeamStrip } from "./components/by-admin";
+export { AdminCard, TeamStrip } from "./components/by-admin";

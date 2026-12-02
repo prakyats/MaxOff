@@ -127,7 +127,7 @@ test.describe("the Owner's reports", () => {
     );
   });
 
-  test("Client work By Admin: a card per Admin, most overdue first, the period kept", async ({
+  test("Client work By Admin: a card per Admin in name order, the parts add up, the period kept", async ({
     page,
   }) => {
     await page.goto("/reports/client-work?period=week");
@@ -144,31 +144,30 @@ test.describe("the Owner's reports", () => {
     await expect(
       page.locator('[data-slot="report-period"]:visible [aria-current="page"]'),
     ).toHaveText("Week");
-    // Counts only (invariant 2); Behind, then At risk, then On track.
+    // Counts only (invariant 2). The approved card (owner 1 Dec 2026): name order, Yours last.
     await expect(view).not.toContainText("₹");
-    const rank = { behind: 0, "at-risk": 1, "on-track": 2 } as Record<string, number>;
-    const order = await view
+    await expect(view.locator('[data-slot="compare-bars"]')).toHaveCount(0);
+    const names = await view
       .locator('[data-slot="admin-work-card"]')
-      .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-status") ?? "on-track"));
-    expect(order.map((status) => rank[status])).toEqual(
-      [...order.map((status) => rank[status])].sort((a, b) => (a ?? 0) - (b ?? 0)),
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute("aria-label") ?? ""));
+    const admins = names.filter((name) => name !== "Your clients");
+    expect(admins).toEqual([...admins].sort((a, b) => a.localeCompare(b, "en-IN")));
+    if (names.includes("Your clients")) expect(names.at(-1)).toBe("Your clients");
+    // Every card adds up: done + Overdue + No date + On track + On hold = N (the ring's "of N").
+    const sums = await view.locator('[data-slot="admin-work-card"]').evaluateAll((cards) =>
+      cards.map((card) => {
+        const ring =
+          card.querySelector('[data-slot="done-ring"]')?.getAttribute("aria-label") ?? "";
+        const [, done, planned] = ring.match(/^(\d+) of (\d+) done/) ?? [];
+        const counts = [...card.querySelectorAll('[data-slot="admin-card-count"] strong')].map(
+          (count) => Number(count.textContent ?? 0),
+        );
+        return [
+          Number(done ?? 0) + counts.reduce((sum, value) => sum + value, 0),
+          Number(planned ?? -1),
+        ];
+      }),
     );
-    // Every full card adds up: Done + Overdue + On track + On hold = the planned (owner 30 Nov).
-    const sums = await view
-      .locator('[data-slot="admin-work-card"]:not([data-calm])')
-      .evaluateAll((cards) =>
-        cards.map((card) => {
-          const tiles = [...card.querySelectorAll('[data-slot="admin-work-tiles"] > div')].map(
-            (tile) => Number(tile.textContent?.match(/^\d+/)?.[0] ?? 0),
-          );
-          const planned = Number(
-            card
-              .querySelector('[data-slot="admin-work-pending"]')
-              ?.textContent?.match(/of (\d+)/)?.[1] ?? -1,
-          );
-          return [tiles.reduce((sum, value) => sum + value, 0), planned];
-        }),
-      );
     for (const [sum, planned] of sums) expect(sum).toBe(planned);
   });
 
