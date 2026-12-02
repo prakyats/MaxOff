@@ -12,6 +12,7 @@ import {
   splitSteps,
   stepWords,
   type StuckItem,
+  stuckCount,
   stuckHref,
   stuckTone,
   stuckWhere,
@@ -53,6 +54,12 @@ describe("stuck now", () => {
     expect(stuckTone(4.9)).toBe("amber");
     expect(stuckTone(5)).toBe("red");
     expect(stuckTone(9)).toBe("red");
+  });
+
+  it("counts the rows, and says 200+ when the read hit its limit", () => {
+    expect(stuckCount(3)).toBe("3");
+    expect(stuckCount(199)).toBe("199");
+    expect(stuckCount(200)).toBe("200+");
   });
 
   it("words the wait in whole days", () => {

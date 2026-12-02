@@ -58,6 +58,15 @@ Owner decisions (1–2 Dec): replace, no new page; no phases; 3/5 day colours; �
   - Shard 8 hit `dashboards.spec:261`, already in IDEAS "Flaky on main". The rerun of the failed jobs passed.
 - **PR #189.**
 
+## Advisor review of #189 (2 Dec): two must-fix items, both done
+1. **Skeleton jump.**
+   - Stuck now is always drawn. When nothing waits, it is a neutral card (no coloured edge) with its heading and one quiet line, "Nothing waiting more than 3 days." That line is a row's height.
+   - The skeleton's Stuck now card is now a heading and one row, so on a quiet day it is exactly that card, and on a stuck day the first row sits where the skeleton's row does.
+   - A period with no tick keeps both the Slowest steps and Projects cards, each with its heading and one quiet line, so the screen has the skeleton's shape.
+   - `loading-screens.spec` also traces "Stuck now's first line" (the quiet line or the first row).
+2. **"200+"** when the read hits its limit of 200 (`STUCK_LIMIT`, `stuckCount`, unit-tested). The function's signature is unchanged.
+- **Nice-to-have, partly done:** the stage-order note is in `domain/stuck.ts`. The SQL comment is not added: the migration is final since its first push (it is on staging), and a re-comment would need a new migration for a comment only.
+
 ## Next
 - The advisor merges.
 - The owner's phone walk: Reports → Where work is stuck, then Stuck now, Slowest steps, a project unfolding, and the guide topic.

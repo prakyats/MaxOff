@@ -14,6 +14,7 @@ import {
   shortDays,
   stepWords,
   type StuckItem,
+  stuckCount,
   stuckHref,
   stuckTone,
   stuckWhere,
@@ -81,8 +82,40 @@ function CardHeading({ id, title, aside }: { id: string; title: string; aside?: 
 
 // Stuck now ---------------------------------------------------------------------------------------
 
-/** Open deliverables waiting more than 3 days at their next stage, oldest first; tap opens one. */
+/**
+ * A card's one quiet line in place of its rows (nothing waits, nothing was ticked): a row's height,
+ * so the card is the size of its skeleton's (a heading and one row) and nothing moves on arrival.
+ */
+function QuietLine({ children, slot }: { children: ReactNode; slot: string }) {
+  return (
+    <p
+      className="text-muted-foreground flex min-h-12 items-center px-1 py-1.5 text-sm"
+      data-slot={slot}
+    >
+      {children}
+    </p>
+  );
+}
+
+/**
+ * Open deliverables waiting more than 3 days at their next stage, oldest first; tap opens one.
+ * With none, a neutral card (no coloured edge) says so in one quiet line, the size of the
+ * skeleton's first card.
+ */
 export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; viewerId: string }) {
+  if (items.length === 0) {
+    return (
+      <section
+        aria-labelledby="stuck-now-title"
+        className={CARD_CLASS}
+        data-tone="none"
+        data-slot="stuck-now"
+      >
+        <CardHeading id="stuck-now-title" title="Stuck now" />
+        <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
+      </section>
+    );
+  }
   const longest = items[0]?.waitingDays ?? 0;
   // The edge takes the worst row's tone: red only when something has waited 5 days or more.
   const edge = stuckTone(longest) === "red" ? "border-l-danger" : "border-l-attention";
@@ -93,7 +126,7 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
       data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
-      <CardHeading id="stuck-now-title" title={`Stuck now · ${items.length}`} />
+      <CardHeading id="stuck-now-title" title={`Stuck now · ${stuckCount(items.length)}`} />
       <ul className={LIST_CLASS}>
         {items.map((item) => {
           const tone = stuckTone(item.waitingDays);
@@ -273,6 +306,33 @@ export function ProjectStages({
   );
 }
 
+/**
+ * A period with no stage ticked: the Slowest steps and Projects cards keep their place, each with
+ * its heading and one quiet line, so the screen has the shape its skeleton promised.
+ */
+export function NoTicksCards({ periodLabel }: { periodLabel: string }) {
+  return (
+    <>
+      <section
+        aria-labelledby="slowest-steps-title"
+        className={CARD_CLASS}
+        data-slot="slowest-steps"
+      >
+        <CardHeading id="slowest-steps-title" title={`Slowest steps · ${periodLabel}`} />
+        <QuietLine slot="stages-empty">No deliverable stage was ticked in this period.</QuietLine>
+      </section>
+      <section
+        aria-labelledby="project-stages-title"
+        className={CARD_CLASS}
+        data-slot="project-stages"
+      >
+        <CardHeading id="project-stages-title" title={`Projects · ${periodLabel}`} />
+        <QuietLine slot="projects-empty">No project has a stage ticked in this period.</QuietLine>
+      </section>
+    </>
+  );
+}
+
 // Skeletons ---------------------------------------------------------------------------------------
 
 /** A card of rows while it loads: its heading, then rows of the same height and columns. */
@@ -292,7 +352,7 @@ export function StuckCardSkeleton({
       </span>
       <span className={LIST_CLASS}>
         {Array.from({ length: rows }, (_, index) => (
-          <span key={index} className={ROW_CLASS}>
+          <span key={index} className={ROW_CLASS} data-slot="stuck-skeleton-row">
             <span className="flex min-w-0 flex-col">
               <span className="flex h-5 items-center">
                 <Skeleton className="h-3.5 w-40 max-w-full" />

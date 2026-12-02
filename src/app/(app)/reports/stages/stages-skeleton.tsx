@@ -1,9 +1,10 @@
 import { StuckCardSkeleton } from "@/modules/reports";
 
 /**
- * Where work is stuck while it loads: the Stuck now card (three rows and its note; most days there
- * is something waiting), Slowest steps (three rows and the two folded lines), then Projects (three
- * rows and its note), in the page's own card, row and gap classes.
+ * Where work is stuck while it loads: the Stuck now card as a heading and one row (exactly the
+ * card on a day nothing waits, and the first row's place when something does), Slowest steps
+ * (three rows and the two folded lines), then Projects (three rows and its note), in the page's
+ * own card, row and gap classes.
  */
 export function StagesSkeleton({
   slot = "loading-stages-report",
@@ -14,7 +15,7 @@ export function StagesSkeleton({
   return (
     <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
       <span className="sr-only">Loading where work is stuck</span>
-      <StuckCardSkeleton rows={3} note />
+      <StuckCardSkeleton rows={1} />
       <StuckCardSkeleton rows={3} folded={2} />
       <StuckCardSkeleton rows={3} note />
     </div>

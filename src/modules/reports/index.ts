@@ -82,6 +82,8 @@ export {
   shortDays,
   sortStuck,
   splitSteps,
+  STUCK_LIMIT,
+  stuckCount,
   stepWords,
   STUCK_AMBER_DAYS,
   STUCK_RED_DAYS,
@@ -94,7 +96,13 @@ export {
   type StuckItem,
   type StuckTone,
 } from "./domain/stuck";
-export { ProjectStages, SlowestSteps, StuckCardSkeleton, StuckNow } from "./components/stuck";
+export {
+  NoTicksCards,
+  ProjectStages,
+  SlowestSteps,
+  StuckCardSkeleton,
+  StuckNow,
+} from "./components/stuck";
 export {
   boardBar,
   boardByAdmin,

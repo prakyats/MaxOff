@@ -9,6 +9,7 @@ import {
   PeriodControls,
   clippedWords,
   listWorkStuck,
+  NoTicksCards,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   periodLabel,
@@ -33,8 +34,8 @@ const BASE = "/reports/stages";
 
 /**
  * Where work is stuck (v3.3, owner 1–2 Dec 2026; replaces Stage durations, same address): Stuck
- * now (open deliverables whose next stage has waited more than 3 days, shown only when there are
- * any), the period's Slowest steps (done 3+ times, a day or more) with the rest folded into two
+ * now (open deliverables whose next stage has waited more than 3 days; with none, one quiet line
+ * in the same card), the period's Slowest steps (done 3+ times, a day or more) with the rest folded into two
  * lines, and one row per project with its slowest stage, which unfolds into the project's full stage
  * list (the old per-project card's rows). One read
  * (`report_work_stuck()`), streamed behind its skeleton. The Owner's (`reports.all`).
@@ -91,11 +92,9 @@ async function StuckSection({
   const rows = projectRows(projects);
   return (
     <div className="flex min-w-0 flex-col gap-4" data-slot="stages-report">
-      {stuck.length > 0 ? <StuckNow items={sortStuck(stuck)} viewerId={viewerId} /> : null}
+      <StuckNow items={sortStuck(stuck)} viewerId={viewerId} />
       {overall.length === 0 ? (
-        <p className="text-muted-foreground text-sm" data-slot="stages-empty">
-          No deliverable stage was ticked in this period.
-        </p>
+        <NoTicksCards periodLabel={label} />
       ) : (
         <>
           <SlowestSteps periodLabel={label} {...steps} />

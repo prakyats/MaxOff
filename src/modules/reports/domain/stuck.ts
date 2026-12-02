@@ -1,7 +1,9 @@
 /**
  * v3.3 "Where work is stuck" (owner 1–2 Dec 2026; replaces Stage durations): what is waiting now,
  * the few slow steps of the period, and one row per project. Pure: the facts come from one read
- * (`report_work_stuck`), these functions only sort, cut and word them.
+ * (`report_work_stuck`), these functions only sort, cut and word them. Its "next stage" follows the
+ * stage order `report_stage_durations` uses (ungrouped first, then group position, group label,
+ * position, id), so a stage's wait and its duration count from the same earlier tick.
  *
  * The owner's cuts (2 Dec 2026): Stuck now is amber from 3 days and red from 5 (the database sends
  * only waits over 3 days); a step is one of the Slowest steps when it was done at least 3 times with
@@ -28,6 +30,14 @@ export type StuckItem = {
 /** Amber from 3 days, red from 5 (owner 2 Dec 2026; "the colours may be tuned later"). */
 export const STUCK_AMBER_DAYS = 3;
 export const STUCK_RED_DAYS = 5;
+
+/** The most Stuck now rows the read returns (`report_work_stuck`'s `limit 200`). */
+export const STUCK_LIMIT = 200;
+
+/** "3", or "200+" when the read hit its limit (more may wait). */
+export function stuckCount(count: number): string {
+  return count >= STUCK_LIMIT ? `${STUCK_LIMIT}+` : String(count);
+}
 
 /** A Slowest step: done at least this often in the period … */
 export const SLOW_MIN_TICKS = 3;
