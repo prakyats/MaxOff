@@ -13,7 +13,7 @@ The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing tw
 ### What the Owner will notice
 - **Needs you:** one line per thing waiting, its button at the end; how long it waited shows only from a day (amber; red from three). At most 5 rows, then "+N more · Approvals". The number beside "Needs you" is always the Approvals badge's.
 - **Approve the routine days together:** "3 days, all on time · Approve all…" opens a sheet listing each person and their start time; "Approve 3 days", then a 6-second Undo. You still decide each day; a tap on a row never approves.
-- **Your own tasks due today** are rows in Needs you, each with Open; an overdue one is under Attention instead, never both.
+- **Your own tasks due today** are rows in Needs you, each with Open, in the same five rows (decisions first, the rest behind "+N more · My tasks"); an overdue one is under Attention instead, never both.
 - **Attention**, only when something is there: overdue tasks (a task handed in is never overdue), each Admin behind on deliverables ("Ravi's clients · 2 overdue", opening By Admin), tasks nobody has noted, a task due today or tomorrow whose person is on leave, someone who can't be reached, emails held back by the daily limit.
 - **Attendance:** "In 5 (2 await your OK) · Not started 3 · On leave 1". Someone who started but is not approved yet is In, never "Waiting · Present 0".
 - **This week:** a chip only for an exception (overdue, on leave, a holiday); on a laptop the arrow no longer drops onto its own line.

@@ -41,6 +41,7 @@ export {
   PersonTodayLineSkeleton,
   TodayAttendanceCard,
   TodayBoardSkeleton,
+  TodayCardSkeleton,
 } from "./components/today-board";
 export {
   countPendingDays,

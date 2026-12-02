@@ -40,11 +40,15 @@ export type PendingDay = {
 
 /**
  * v3.2 (one truth spec §A): a routine day the Owner can approve with the others in one go (still
- * each day decided, invariant 7): the person chose Present themselves, started on time, left no
- * note, and nothing about the day needs a look (not proposed, not a day off, not on approved leave).
+ * each day decided, invariant 7): the person chose Present themselves, started on time against set
+ * hours, left no note, and nothing about the day needs a look (not proposed, not a day off, not on
+ * approved leave). `setHours`: the day had working hours to be on time against (today's
+ * `rulesOn`); without them "on time" means nothing (`lateMinutes` is null either way), so the day
+ * is not routine and keeps its own review (advisor review of #190, M5).
  */
-export function isRoutineDay(day: PendingDay): boolean {
+export function isRoutineDay(day: PendingDay, setHours: boolean): boolean {
   return (
+    setHours &&
     day.submittedChoice === "present" &&
     !day.proposedBySystem &&
     day.startedAt !== null &&

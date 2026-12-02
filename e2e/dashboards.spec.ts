@@ -1492,10 +1492,22 @@ test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)"
     const dueRow = needs.locator('[data-slot="today-my-task-row"]').filter({
       hasText: `${prefix}due`,
     });
-    await expect(dueRow).toHaveCount(1);
-    await expect(dueRow).toContainText("Due today, 11:59 pm");
-    await expect(dueRow.getByRole("link")).toHaveAttribute("href", `/tasks/${due}`);
-    await expect(dueRow.getByRole("link")).toContainText("Open");
+    // One budget of five rows for the block, approvals first (M3): on a run whose Owner has five
+    // or more decisions waiting, the own tasks are behind "+n more · My tasks" instead.
+    await expect(needs.locator('[data-slot="today-approval-rows"]')).toBeVisible();
+    const rows = await needs.locator('[data-slot="today-approval-rows"] > li').count();
+    expect(rows).toBeLessThanOrEqual(5);
+    if ((await dueRow.count()) === 0) {
+      expect(rows, "the own task is cut only when the five rows are full").toBe(5);
+      await expect(needs.locator('[data-slot="today-see-all-my-tasks"]')).toContainText(
+        /^\+\d+ more · My tasks/,
+      );
+    } else {
+      await expect(dueRow).toHaveCount(1);
+      await expect(dueRow).toContainText("Due today, 11:59 pm");
+      await expect(dueRow.getByRole("link")).toHaveAttribute("href", `/tasks/${due}`);
+      await expect(dueRow.getByRole("link")).toContainText("Open");
+    }
     // The overdue one is red, so it is in Attention, once, and not in Needs you.
     const attention = page.locator('[data-slot="today-attention"]:visible');
     const lateRow = attention

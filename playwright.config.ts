@@ -34,7 +34,8 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * of the other specs would feel. So the suite runs with the switch off (`global-setup.ts`) and
  * these specs run alone, one file at a time, after every other project (like owner-bulk).
  */
-const WORKING_HOURS_SPECS = /working-hours\.spec\.ts$/;
+// v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts).
+const WORKING_HOURS_SPECS = /(working-hours|today-routine)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).

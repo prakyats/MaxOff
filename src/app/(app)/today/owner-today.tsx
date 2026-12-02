@@ -89,7 +89,8 @@ import {
  *    start time ("Approve ‹n› days", then 6 s Undo; the Owner still decides every day, invariant 7).
  *    At most five rows, then "+n more · Approvals ›". The heading's count is `approvalsWaiting`, the
  *    same function as the Approvals tab badge.
- *    The Owner's own tasks due today follow as rows of their own ("Open"; owner amendment 1 Dec).
+ *    The Owner's own tasks due today follow ("Open"; owner amendment 1 Dec), in the same budget of
+ *    five rows (approvals first), the rest behind "+n more · My tasks".
  * 2. **Attention**, only when something is present: overdue tasks (`isTaskOverdue`: never one handed in
  *    or held; the Owner's own overdue ones only here), each Admin behind on deliverables ("Ravi's
  *    clients · 2 overdue ›", v3.1's `app.deliverables_by_admin`, opening By Admin), tasks not noted
@@ -172,7 +173,14 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
 
   // v3.2: the routine days (two or more) fold into one row; the others keep their own rows, and a
   // person's several waiting days are one row (L8).
-  const routineAll = days.filter(isRoutineDay);
+  // Who had set hours today: working hours on (`rulesOn`) on a working day (not the org's weekly off
+  // or a holiday). Only their days can be on time (M5); an older day waiting keeps its own row.
+  const setHoursToday = new Set(
+    people.isDayOff ? [] : hoursToday.filter((row) => row.rulesOn).map((row) => row.memberId),
+  );
+  const routineAll = days.filter((day) =>
+    isRoutineDay(day, day.workDate === today && setHoursToday.has(day.memberId)),
+  );
   const routine = routineAll.length >= 2 ? routineAll : [];
   const routineIds = new Set(routine.map((day) => day.id));
   const dayRows = pendingDayRows(days.filter((day) => !routineIds.has(day.id)));
@@ -199,15 +207,30 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     shown.notes.length +
     shown.claims.length +
     shown.toDecide.length;
-  const more = Math.max(0, total - shownItems);
+  // "+n more · Approvals": what the heading counts and the rows don't show, from the heading's own
+  // count, so the two always agree (advisor review of #190, S6).
+  const more = Math.max(0, count - shownItems);
   // Owner amendment 1 Dec: the Owner's own tasks due today are Needs-you rows; an overdue one is in
-  // Attention only (never both).
-  const mine = ownerMyTasks(
+  // Attention only (never both). One budget of five rows for the whole block (M3): the approvals
+  // first, then these in what is left; the rest behind "+n more · My tasks".
+  const approvalRowsShown =
+    (routine.length > 0 ? 1 : 0) +
+    shownRows.early.length +
+    shownRows.days.length +
+    shown.requests.length +
+    shown.notes.length +
+    shown.claims.length +
+    shown.toDecide.length;
+  const ownDue = ownerMyTasks(
     open.filter((row) => !isOverdue(row, now)),
     viewer.id,
     now,
     today,
   );
+  const mine = {
+    rows: ownDue.rows.slice(0, Math.max(0, OWNER_APPROVALS_SHOWN - approvalRowsShown)),
+    total: ownDue.total,
+  };
   // The task rows' unread comments (Kickoff 4 decision 28), for the rows shown only (A-S4).
   const unread = await listUnreadCounts(shown.toDecide.map((item) => item.row.id));
   const tasks = shown.toDecide.map((item) => ({
@@ -283,6 +306,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                   <ul
                     aria-label="Waiting for you"
                     data-slot="today-approval-rows"
+                    data-shown-items={shownItems}
                     className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
                   >
                     {/* Each group's rows come in their own chunk, in their own boundary whose

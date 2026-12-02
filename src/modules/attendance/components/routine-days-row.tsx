@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
@@ -9,32 +9,59 @@ import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { APPROVAL_ROW_MIN_H } from "@/core/ui/composites/row-metrics";
-import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
+import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 
 import { clockTime } from "../domain/history";
 import { routineDaysLabel, type PendingDay } from "../domain/review";
+import { RoutineBatch } from "./routine-batch";
 
 /** The same delayed send as one row's Approve (it outlives the page). */
 const APPROVE_URL = "/api/approvals/approve";
-/** One send for the whole batch: its Undo takes back every day at once. */
-const BATCH = "routine-days";
+/** The batch's toast: one Undo for every day at once. */
+const TOAST = "routine-days";
 /** Nothing to subscribe to: `ready` only tells the server's HTML from the hydrated row. */
 const noChanges = () => () => {};
 
 /**
+ * The one Approve-all batch of this page (advisor review of #190, M1 and M2): the days the Owner
+ * confirmed, copied when they confirm, sent after the 6-second Undo by their own transitions. It
+ * lives here, at module scope, so the row unmounting (a refresh leaves fewer than two routine
+ * days) neither cancels it nor sends it early. Leaving the page sends it at once.
+ */
+const batch = new RoutineBatch(async (ids) => {
+  toast.dismiss(TOAST);
+  const results = await Promise.all(
+    ids.map((id) => postKeepalive<null>(APPROVE_URL, { kind: "day", id })),
+  );
+  const failed = results.find((result) => !result.ok);
+  if (failed && !failed.ok) {
+    const { title, description } = describeError(failed.error);
+    return { ok: false, message: description ?? title };
+  }
+  return { ok: true };
+});
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => batch.flush());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") batch.flush();
+  });
+}
+
+/**
  * The Owner's Today, Needs you (v3.2, one truth spec §A): the routine attendance days (each person
- * chose Present, started on time, left no note) folded into one row, "3 days, all on time ·
- * Approve all…". Its button opens a confirm sheet that lists each person and their start time,
- * with one named button, "Approve 3 days"; then a 6-second Undo, as one row's Approve. The Owner
- * still decides every day (invariant 7): each is approved by its own transition, the same send as
- * the row's Approve. No tap approves anything without the sheet (no accidental taps, spec rule 6).
+ * chose Present, started on time against their set hours, left no note) folded into one row, "3
+ * days, all on time · Approve all…". Its button opens a confirm sheet that lists each person and
+ * their start time, with one named button, "Approve 3 days"; then a 6-second Undo, as one row's
+ * Approve. The Owner still decides every day (invariant 7): exactly the days the sheet listed are
+ * sent, each by its own transition. No tap approves anything without the sheet (spec rule 6).
  */
 export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const [open, setOpen] = useState(false);
-  const [held, setHeld] = useState(false);
+  // A batch still waiting when the row comes back (a refresh) shows as approved.
+  const [held, setHeld] = useState(() => batch.waiting());
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   // False in the server's HTML, true once this chunk has hydrated: its buttons answer taps from
@@ -44,50 +71,22 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
     () => true,
     () => false,
   );
-  // The ids the batch approves: the rows on screen now (read when the delayed send fires).
-  const ids = useRef<string[]>([]);
-  useEffect(() => {
-    ids.current = days.map((day) => day.id);
-  }, [days]);
-
-  // The batch waits 6 seconds for Undo; leaving the page, or hiding it, sends it at once.
-  const sends = useRef<DelayedSends | null>(null);
-  useEffect(() => {
-    const current = new DelayedSends(() => {
-      toast.dismiss(BATCH);
-      void Promise.all(
-        ids.current.map((id) => postKeepalive<null>(APPROVE_URL, { kind: "day", id })),
-      ).then(
-        (results) => {
-          const failed = results.find((result) => !result.ok);
-          if (failed && !failed.ok) {
-            const { title, description } = describeError(failed.error);
-            setError(description ?? title);
-            setHeld(false);
-          }
-          router.refresh();
-        },
-        () => {
-          setError(`${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
+  // How the batch ended, while the row is on screen. Unmounting only stops listening (M2).
+  useEffect(
+    () =>
+      batch.subscribe((outcome) => {
+        if ("undone" in outcome) {
           setHeld(false);
-          router.refresh();
-        },
-      );
-    }, UNDO_MS);
-    sends.current = current;
-    const onHidden = () => {
-      if (document.visibilityState === "hidden") current.flush();
-    };
-    const onPageHide = () => current.flush();
-    document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("pagehide", onPageHide);
-      current.flush();
-      sends.current = null;
-    };
-  }, [router]);
+          return;
+        }
+        if (!outcome.ok) {
+          setError(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
+          setHeld(false);
+        }
+        router.refresh();
+      }),
+    [router],
+  );
 
   if (days.length === 0) return null;
   const count = days.length;
@@ -95,17 +94,20 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const confirmLabel = `Approve ${count} ${count === 1 ? "day" : "days"}`;
 
   function approveAll() {
+    // The snapshot: exactly the days the sheet listed (M1).
+    const listed = days.map((day) => day.id);
+    if (!batch.start(listed)) return false;
     setError(null);
     setHeld(true);
-    sends.current?.schedule(BATCH);
-    toast(`Approved ${count} ${count === 1 ? "day" : "days"}`, {
-      id: BATCH,
+    const approved = `Approved ${listed.length} ${listed.length === 1 ? "day" : "days"}`;
+    toast(approved, {
+      id: TOAST,
       duration: UNDO_MS,
       action: {
         label: "Undo",
         onClick: () => {
-          if (sends.current?.undo(BATCH)) setHeld(false);
-          else toast("Already sent", { description: "Undo came too late: they were approved." });
+          if (!batch.undo())
+            toast("Already sent", { description: "Undo came too late: they were approved." });
         },
       },
     });

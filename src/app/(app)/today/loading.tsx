@@ -2,7 +2,7 @@ import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { ApprovalRowsSkeleton } from "@/core/ui/composites/approval-group-skeleton";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { TodayAttendanceStripSkeleton } from "@/modules/attendance";
+import { TodayAttendanceStripSkeleton, TodayCardSkeleton } from "@/modules/attendance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { todayIST } from "@/core/time";
 import {
@@ -18,9 +18,9 @@ import { TaskRowsSkeleton } from "@/modules/tasks";
 /**
  * Today as it renders (6.2, 6.3), traced per role (ARCHITECTURE §14.1). **The Owner's** (v3.2, one
  * truth spec §A): "Needs you", its heading and two one-line approval rows (the same row height, the
- * kind label from `sm`, the person's photo, the name and detail, the one outlined button). Attention
- * follows only when something is red, so the attendance card's place is not known until the data
- * arrives: nothing is traced after Needs you, and nothing traced moves. **An Admin's:** the one-line attendance strip, then "Needs
+ * kind label from `sm`, the person's photo, the name and detail, the one outlined button), then the
+ * attendance card (`TodayCardSkeleton`: its heading and the three counts; M4). Attention, shown only
+ * when something is there, comes between them once the data arrives. **An Admin's:** the one-line attendance strip, then "Needs
  * you": its heading and two `TaskRow`s (led by the primary owner's photo), then Client work (7.3): its heading and two rows. A Crew
  * member who types the address is taken to My Day, whose shape this is too (the strip and a
  * section). **V5b major change 1:** the header's date line (and the phone's), and the two
@@ -52,8 +52,9 @@ export default async function Loading() {
                 <TaskRowsSkeleton rows={2} notes={2} label="Needs you" avatars />
               )}
             </section>
-            {/* v3.2: the Owner's Attention shows only when something is red, so the attendance card's
-                place is not known until the data arrives: nothing is traced after Needs you. */}
+            {/* v3.2 (M4): the Owner's attendance card after Needs you. Attention, only when something
+                is there, comes in between once the data arrives. */}
+            {owner ? <TodayCardSkeleton /> : null}
             {owner ? null : (
               // The Admin's Client work (7.3): its heading and two item rows (title over the project ·
               // client · date line and the stages in miniature, 6b.11) with their Mark done.

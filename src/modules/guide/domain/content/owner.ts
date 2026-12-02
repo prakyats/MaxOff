@@ -139,7 +139,7 @@ export const OWNER_GUIDE: Guide = {
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
               "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant.",
               'Routine days come together as one row, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
-              "Tap anywhere else on a row to open the full review. A tap on a row never approves anything; only the button does.",
+              "Tap anywhere else on a row to open the full review; on the routine days row, the same sheet as Approve all… opens. A tap on a row never approves anything; only a button does.",
             ),
             next(
               "After Approve, a 6-second Undo appears, for one row or for the routine days together.",

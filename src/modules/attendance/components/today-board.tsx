@@ -322,6 +322,38 @@ export function PeopleBoard({
 }
 
 /**
+ * The Owner's attendance card while Today loads (v3.2; advisor review of #190, M4; §14.1): the
+ * "Attendance" heading, then the three counts in their row (`TODAY_GRID`: In the wider first
+ * column, a dot and number over a label), the same heights as the card.
+ */
+export function TodayCardSkeleton() {
+  return (
+    <div
+      aria-hidden
+      data-slot="loading-today-card"
+      className="@container flex min-w-0 flex-col gap-2"
+    >
+      <div className="flex min-h-5 items-center">
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className={TODAY_GRID}>
+        {[0, 1, 2].map((cell) => (
+          <div key={cell} className={COUNT_CELL}>
+            <div className="flex h-7 items-center gap-1.5">
+              <Skeleton className="size-2 rounded-full" />
+              <Skeleton className="h-6 w-6" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton className={cell === 0 ? "h-3 w-24 max-w-full" : "h-3 w-12 max-w-full"} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The card and the board while `/today` loads: the same boxes, rows and counts. Each bar sits in
  * the line box of the text it stands for (the card's title and a bucket heading `text-sm`, 20px;
  * a count `text-2xl`, 32px, over its `text-xs` label, 16px), so nothing moves when they arrive.
