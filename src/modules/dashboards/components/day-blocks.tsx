@@ -6,7 +6,7 @@ import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { ListRow } from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import type { ISODate } from "@/core/time";
@@ -210,7 +210,18 @@ export function RiskRows({
  * its task (an event) or the calendar's day; "See the week" only when rows were left out. The
  * section's header carries "Calendar ›" (`CalendarHeaderLink`); no separate calendar card.
  */
-export function WeekBlocks({ blocks, hidden }: { blocks: readonly WeekBlock[]; hidden: number }) {
+/** Which rows carry a chip: every deadline ("Due"), or only the exceptions (the Owner's Today, v3.2). */
+export type WeekChips = "every-deadline" | "exceptions";
+
+export function WeekBlocks({
+  blocks,
+  hidden,
+  chips = "every-deadline",
+}: {
+  blocks: readonly WeekBlock[];
+  hidden: number;
+  chips?: WeekChips;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-2" data-slot="week-blocks">
       <ul
@@ -230,7 +241,7 @@ export function WeekBlocks({ blocks, hidden }: { blocks: readonly WeekBlock[]; h
             <ul className="flex flex-col pb-1">
               {block.rows.map((row) => (
                 <li key={row.key} data-slot="week-row" data-kind={row.kind}>
-                  <WeekRowLink row={row} />
+                  <WeekRowLink row={row} chips={chips} />
                 </li>
               ))}
             </ul>
@@ -246,11 +257,29 @@ export function WeekBlocks({ blocks, hidden }: { blocks: readonly WeekBlock[]; h
   );
 }
 
+/** v3.2: an exception's chip words and tone (the colour rule: red only for overdue). */
+const EXCEPTION_CHIP = {
+  overdue: { label: "Overdue", tone: "danger" },
+  leave: { label: "On leave", tone: "attention" },
+  holiday: { label: "Holiday", tone: "neutral" },
+} as const;
+
 /**
  * One row of a day: an event or a deadline drills into its task; the rest open the calendar
- * (another tab). A deadline carries a "Due" chip (PP-today-4); an event its place on a muted line.
+ * (another tab). `chips`: "every-deadline" (a "Due" chip on each deadline, PP-today-4) or, on the
+ * Owner's Today since v3.2, "exceptions" (a chip only for overdue, on leave or a holiday; a plain
+ * deadline shows its time only). v3.2 fix: › never wraps onto a line of its own (a laptop's narrow
+ * column); the chip wraps under the title instead when the line is short.
  */
-function WeekRowLink({ row }: { row: WeekRow }) {
+function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
+  const chip =
+    chips === "exceptions"
+      ? row.exception
+        ? EXCEPTION_CHIP[row.exception]
+        : null
+      : row.kind === "due"
+        ? ({ label: "Due", tone: "attention" } as const)
+        : null;
   const content = (
     <>
       <span
@@ -259,28 +288,39 @@ function WeekRowLink({ row }: { row: WeekRow }) {
       >
         {row.when}
       </span>
-      <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-        <span data-slot="week-row-title" className="font-medium break-words">
-          {row.title}
+      {/* The title and its chip share the flexible part: the chip sits on the title's line while
+          the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
+          never wraps. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
+          <span data-slot="week-row-title" className="font-medium break-words">
+            {row.title}
+          </span>
+          {row.detail ? (
+            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
+              {row.detail}
+            </span>
+          ) : null}
         </span>
-        {row.detail ? (
-          <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-            {row.detail}
+        {chip ? (
+          <span
+            data-slot="week-row-chip"
+            data-exception={row.exception ?? "due"}
+            className="shrink-0"
+          >
+            <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
           </span>
         ) : null}
       </span>
-      {row.kind === "due" ? (
-        <span className={CARD_ROW_TRAILING}>
-          <StatusBadge status="due" tone="attention" label="Due" />
-        </span>
-      ) : null}
-      <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      <ChevronRightIcon
+        data-slot="week-row-chevron"
+        className="text-muted-foreground size-4 shrink-0"
+        aria-hidden
+      />
     </>
   );
-  // `flex-wrap`, as every row with `CARD_ROW_TITLE`: at large system text the time, the title's
-  // 6rem and the chevron no longer fit one line at 375px.
   const className =
-    "focus-visible:ring-ring flex min-h-11 flex-wrap items-center gap-3 px-4 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
+    "focus-visible:ring-ring flex min-h-11 items-center gap-3 px-4 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
   return row.kind === "event" || row.kind === "due" ? (
     <DrillLink href={row.href} className={className}>
       {content}
@@ -301,15 +341,17 @@ export function ThisWeek({
   blocks,
   hidden,
   slot = "today-events",
+  chips,
 }: {
   blocks: readonly WeekBlock[];
   hidden: number;
   slot?: string;
+  chips?: WeekChips;
 }) {
   if (blocks.length === 0) return null;
   return (
     <DashSection title="This week" slot={slot} action={<CalendarHeaderLink />}>
-      <WeekBlocks blocks={blocks} hidden={hidden} />
+      <WeekBlocks blocks={blocks} hidden={hidden} {...(chips ? { chips } : {})} />
     </DashSection>
   );
 }

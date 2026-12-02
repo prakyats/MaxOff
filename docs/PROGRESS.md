@@ -31,7 +31,7 @@
 | v3.3 Where work is stuck | merged (#189) | **live** as `v3.3.0` (2 Dec, tag on 7ab3aa3c) | — | `docs/handoff/phase-v33-stuck.md` |
 | v3.0 Reports | merged (#172) | **live in v3.0.1** (1 Dec) | — | `docs/handoff/phase-v30-reports.md` |
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
-| v3.1 One truth: numbers | `phase-v31-one-truth` @ bda2826f (PR #175) | READY on #89 (1 Dec): full CI green, speed gate PASS for Owner, Admin and Crew | owner: India check, walk, tag after v3.0 / v3.0.1 | `docs/handoff/phase-v31-one-truth.md` |
+| v3.2 Today | `phase-v32-today` | speed gate passed (paired probes + same-machine A/B, 2 Dec); India waived (owner) | final full CI on the READY head → READY | `docs/handoff/phase-v32-today.md` |
 | v3.5 Month close | `phase-v35` @ 61f7807c | v2.5 merged in; walk had 4 fails (2 fixed by v2.5's migrations, 1 by #165) | merge `main` → owner re-checks 8, 17, 18, 22 | branch PROGRESS |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |

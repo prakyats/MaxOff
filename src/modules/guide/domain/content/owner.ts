@@ -99,56 +99,54 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today",
           title: "Read your Today screen",
-          summary: "Needs you, attendance, your tasks, risks and the week ahead.",
+          summary: "Needs you, Attention, Attendance and This week.",
           blocks: [
             text(
-              "Today answers one question: who is in, and what needs you. Today's date is under the title. The sections come in this order; a section with nothing in it is not shown.",
+              "Today answers one question: what needs you now. Today's date is under the title. Four blocks, in this order, and nothing appears twice. On a laptop, This week is a column on the right.",
             ),
             steps(
               {
-                text: 'Open Today and read "Needs you" (highlighted): the oldest 5 waiting rows, in this order: requests to leave early ("Leaving early", then "Left early"), attendance days, leave requests, extra-work notes, expense claims, tasks. A person with several days waiting is one row, such as "Asha · 5 days proposed absent · Review", which opens Approvals. The count beside "Needs you" is the number of rows. "See all N" opens Approvals.',
+                text: 'Read "Needs you" (highlighted): one line per thing waiting, with its button at the end. The number beside "Needs you" is the same as the Approvals badge. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
                 shot: "owner/today",
               },
+              'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
               {
-                text: 'Read "Attendance" (highlighted): four counts, Not started, Waiting, Present and On leave. Red lines appear only when something is wrong, such as someone absent.',
+                text: 'Read "Attendance" (highlighted): "In 5 (2 await your OK)", Not started and On leave. Someone who started but is not approved yet counts as In, never as Present. Red lines appear only when something is wrong, such as someone absent.',
                 shot: "owner/attendance-board",
               },
               {
                 text: 'An amber line, "1 started late today" (highlighted), and a quiet one, "2 ended after the end time", appear only above zero and open everyone today, whose rows say who and why.',
                 shot: "owner/today-late-line",
               },
-              'Read "My tasks": your own tasks, overdue or due today. Tap one to open it (each row ends in a ›). When there are more than it shows, "See all N of my tasks" opens them all in All tasks.',
-              'Read "Today\'s tasks": one line, "N due today · M handed in".',
-              'Read "Client work": one red line when deliverables are overdue.',
-              'Read "Overdue and risks": overdue tasks, tasks nobody has noted, people on leave, and people who cannot be reached. The reason is a chip on the right, such as "2 days late" in red or "Not noted · 18 h" in amber, with the plain words under the task. Tap a row, or its chip, to open the task.',
-              'Read "This week": up to seven days, each deadline by name and time with a "Due" chip, holidays, events and who is on leave, then "See the week". On a laptop it is a column on the right; in a narrow window or on a phone it sits below.',
+              'Read "This week": up to seven days. Only an exception has a chip: an overdue task, someone on leave, a holiday. A plain deadline shows just its time. "See the week" opens the rest.',
             ),
             note(
-              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." If everything below it is empty too, the screen says "Nothing else needs you today."',
+              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
             ),
           ],
           link: { href: "/today", label: "Open Today" },
-          keywords: ["home", "dashboard", "needs you", "overdue", "risks"],
+          keywords: ["home", "dashboard", "needs you", "attention", "overdue", "in"],
         },
         {
           id: "owner-today-needs-you",
           title: "Decide from the Needs you list",
-          summary: "Approve in one tap, or tap the row to review first.",
+          summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              "Each row shows what it is (Attendance, Leave, Extra work, Expense or Task), who it is about, and how long it has waited.",
+              "Each row shows what it is (Attendance, Leave, Extra work, Expense or Task) and who it is about. How long it has waited shows only from a day: amber after a day, red after three.",
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
-              "Tap Approve to decide at once.",
-              "Extra work shows Review instead, because you choose how much comp leave to grant.",
-              "Tap anywhere else on the row to open the full review.",
+              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant.",
+              'Routine days come together as one row, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
+              "Tap anywhere else on a row to open the full review; on the routine days row, the same sheet as Approve all… opens. A tap on a row never approves anything; only a button does.",
             ),
-            next("After Approve, a 6-second Undo appears."),
-            note("A row turns amber after a day of waiting and red after three."),
+            next(
+              "After Approve, a 6-second Undo appears, for one row or for the routine days together.",
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["approve", "undo", "waiting"],
+          keywords: ["approve", "approve all", "undo", "waiting", "on time"],
         },
         {
           id: "owner-everyone-today",

@@ -22,6 +22,7 @@ import {
   listLeaveDays,
   listNotNoted,
   listUnreachable,
+  listDeliverablesBehind,
 } from "@/modules/dashboards";
 import { listPendingClaims } from "@/modules/expenses";
 import { listPendingRequests } from "@/modules/leave";
@@ -76,6 +77,8 @@ export const readLeaveDays = cache(listLeaveDays);
 export const readNotNoted = cache(listNotNoted);
 export const readUnreachable = cache(listUnreachable);
 export const readHeldEmails = cache(countHeldEmails);
+/** v3.2 Attention: each Admin behind on deliverables now (v3.1's `app.deliverables_by_admin`). */
+export const readDeliverablesBehind = cache(listDeliverablesBehind);
 export const readClients = cache(() => listClients());
 /** The Owner's approvals, every group (the preview takes the oldest five in group order). */
 export const readApprovals = cache(() =>

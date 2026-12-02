@@ -35,7 +35,7 @@ export type WeekDay = {
   date: ISODate;
   holiday: string | null;
   /** The open tasks due that day that are not events (the calendar's "3 due"), each by name. */
-  due: readonly { id: string; title: string; dueAt: string }[];
+  due: readonly { id: string; title: string; dueAt: string; overdue?: boolean }[];
   /** The day's event tasks, in the calendar's order (all-day first, then by time). */
   events: readonly { id: string; title: string; startAt: string | null; detail?: string | null }[];
 };
@@ -43,6 +43,12 @@ export type WeekDay = {
 /** A row: the time column, the words, where a tap goes, and what it is. */
 export type WeekRow = {
   kind: "holiday" | "leave" | "event" | "due";
+  /**
+   * v3.2 (one truth spec §A): what makes the row an exception, the only rows that carry a chip on the
+   * Owner's Today: a deadline overdue (by the one definition), someone on leave, a holiday. A plain
+   * deadline or an event is none.
+   */
+  exception?: "overdue" | "leave" | "holiday" | null;
   /** "All day", "11:49 am", "6:00 pm". */
   when: string;
   title: string;
@@ -127,6 +133,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   if (day.holiday !== null) {
     rows.push({
       kind: "holiday",
+      exception: "holiday",
       when: "All day",
       title: `Holiday: ${day.holiday}`,
       href: dayHref(day.date, today),
@@ -150,6 +157,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   for (const task of due) {
     rows.push({
       kind: "due",
+      exception: task.overdue ? "overdue" : null,
       when: clockWord(task.dueAt),
       title: task.title,
       href: `/tasks/${task.id}`,
@@ -184,6 +192,7 @@ export function weekBlocks(input: {
     const rows = leaveByDay.get(span.from) ?? [];
     rows.push({
       kind: "leave",
+      exception: "leave",
       when: "All day",
       title: `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}${spanTail(span.from, span.to, input.today)}`,
       href: dayHref(span.from, input.today),
