@@ -8,7 +8,7 @@
 -- past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(103);
+select plan(109);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -513,6 +513,34 @@ select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_client_work_v2(date, date)', 'execute')
   and not has_function_privilege('service_role', 'public.report_client_work_v2(date, date)', 'execute'),
   'anon and service_role may not call report_client_work_v2');
+select pg_temp.as_member('owner');
+
+-- The By Admin card's facts (report_admin_facts): one deliverable sent back in March, both March
+-- approvals made at their done time (a median of 0 hours), no escalation.
+select pg_temp.as_system();
+insert into public.item_reviews (org_id, item_id, decision, reason, reviewer_id, at) values
+  (pg_temp.fx('org'), pg_temp.fx('i2'), 'rejected', 'Recut the ending', pg_temp.fx('owner'), pg_temp.at('13 10:00'));
+select pg_temp.as_member('owner');
+select results_eq(
+  $$ select sent_back, approve_median_hours, escalated, told_at
+     from public.report_admin_facts('2025-03-01', '2025-03-31') where admin_id = pg_temp.fx('admin') $$,
+  $$ values (1, 0.0::numeric, 0, null::timestamptz) $$,
+  'Owner: the Admin''s card facts: 1 sent back, approves in 0 hours, no escalation');
+select is((select count(*)::integer from public.report_admin_facts('2025-02-01', '2025-02-28')), 0,
+  'Owner: a period with nothing reviewed or approved: no rows');
+select pg_temp.as_member('admin');
+select throws_ok($$ select * from public.report_admin_facts('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Admin: report_admin_facts refused');
+select pg_temp.as_member('staff');
+select throws_ok($$ select * from public.report_admin_facts('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'Crew: refused');
+select pg_temp.as_member('free');
+select throws_ok($$ select * from public.report_admin_facts('2025-03-01', '2025-03-31') $$,
+  'P0001', null, 'a freelancer: refused');
+select pg_temp.as_system();
+select ok(not has_function_privilege('anon', 'public.report_admin_facts(date, date)', 'execute')
+  and not has_function_privilege('service_role', 'public.report_admin_facts(date, date)', 'execute'),
+  'anon and service_role may not call report_admin_facts');
 select pg_temp.as_member('owner');
 
 -- 7. Nothing written --------------------------------------------------------------------------------

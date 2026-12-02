@@ -52,6 +52,14 @@ Not chosen: a default day on item lists.
   - `public.report_client_board_v2` with a `no_date` column; v1 is kept.
   - pgTAP 144 is now `plan(97)`, adding a §6f undated section (this month, last month, a week across two months, a one-time project) and refusals per role. `pnpm check` passes.
 - **2 Dec, step 2 done:** migration `20261202050500_v302_client_work_v2.sql` adds `public.report_client_work_v2` (By client, with a `no_date` column). The TS data layer reads both v2 functions: `BoardFacts.noDate`; `boardBar`, `openCount` and `sumBoard` now have five parts; `ClientWorkFacts.noDate` and a "No date now" line. The client page summary has a five-part bar (amber No date), its key, and the headline "· n have no date". pgTAP 144 `plan(103)`; unit 48/48 in reports. `pnpm check` passes.
+- **2 Dec, step 3 (the card), sample sent:**
+  - Migration `20261202063000_v302_admin_facts.sql` adds `public.report_admin_facts` (sent back, approve median hours, escalations open and told at, per card; security definer behind `app.report_window`). pgTAP 144 is `plan(109)`.
+  - `AdminCard` (`by-admin.tsx`) replaces `PacedAdminCard`; `CompareBars` (the "Prakyat 0/0" strip) is gone.
+  - Cards are in name order with Yours last; At risk now also covers No date.
+  - Domain: `paceWords`, `clientKeyNumber`, `approveWords`, `daysLeftIn`, `clockWords`.
+  - `held-stripes` utility in `globals.css`.
+  - Samples: `docs/handoff/samples/v302-by-admin-1280.png`, `v302-by-admin-375.png`, `v302-card-375.png`, from local data loaded by a scratchpad fixture (local only).
+  - **Still to do on the card:** `AdminWorkSkeleton` (owner-reports.tsx) must trace the new card (no compare bars); e2e (owner-reports.spec By Admin, client-deliverables.spec's 44 px test, which uses `compare-bars`); the footer link "Open ‹Admin›'s clients ›" (the clients list has no Admin filter; asked).
 - **Asked the advisor (2 Dec), building around it meanwhile:**
   - (1) Decision 4 and the E1 alert (`client_items_overdue_due` / `client_work_alerts`): reports-only (recommended), or E1 too, which would newly alert Admins?
   - (2) Who receives the "no date" nudge: is there an Admin 08:00 message, or a per-Admin line in the Owner's morning message?

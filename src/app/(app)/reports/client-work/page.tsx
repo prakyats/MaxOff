@@ -3,13 +3,18 @@ import { Suspense } from "react";
 
 import { startEarly } from "@/core/lib/start-early";
 import { requirePermission } from "@/core/permissions/server";
-import { todayIST } from "@/core/time";
+import { istDayStart, todayIST, toISTDate } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
+  AdminCard,
+  type AdminFacts,
   AdminWorkSkeleton,
-  CompareBars,
-  PacedAdminCard,
   boardByAdmin,
+  clockWords,
+  daysLeftIn,
+  listAdminFacts,
+  type Period,
+  periodPhrase,
   periodShare,
   previousPeriod,
   previousWords,
@@ -69,7 +74,9 @@ export default async function ClientWorkReportPage({
   const board =
     view === "admin" ? listClientBoard(period.from, period.to, before.from, before.to) : null;
   const directory = view === "admin" ? readDirectory() : null;
-  startEarly(...[facts, board, directory].filter((read) => read !== null));
+  // The cards' facts row (owner 1 Dec 2026): its own read, side by side with the board's.
+  const adminFacts = view === "admin" ? listAdminFacts(period.from, period.to) : null;
+  startEarly(...[facts, board, directory, adminFacts].filter((read) => read !== null));
   return (
     <>
       <PageHeader
@@ -97,14 +104,15 @@ export default async function ClientWorkReportPage({
           <ClientWorkSection facts={facts} />
         </Suspense>
       ) : null}
-      {board && directory ? (
+      {board && directory && adminFacts ? (
         <Suspense fallback={<AdminWorkSkeleton />}>
           <ByAdminSection
             rows={board}
             directory={directory}
+            adminFacts={adminFacts}
             ownerId={me.id}
-            share={periodShare(period, today)}
-            versus={previousWords(period, today)}
+            period={period}
+            today={today}
           />
         </Suspense>
       ) : null}
@@ -141,27 +149,34 @@ async function ClientWorkSection({ facts }: { facts: Promise<ClientWorkFacts[]> 
 }
 
 /**
- * By Admin (owner 29 Nov 2026; at a glance, owner 30 Nov): one card per Admin with clients in
- * the period, and one "Yours" card for the Owner's own (no Admin, or run by him; v3.0.1), most
- * overdue first. An Admin with no client in the period is not shown.
+ * By Admin (owner 29 Nov 2026; the card approved 1 Dec): the team strip, then one card per Admin
+ * with clients in the period in name order, and one "Yours" card for the Owner's own (no Admin, or
+ * run by him; v3.0.1) last. An Admin with no client in the period is not shown.
  */
 async function ByAdminSection({
   rows,
   directory,
+  adminFacts,
   ownerId,
-  share,
-  versus,
+  period,
+  today,
 }: {
   rows: Promise<BoardClient[]>;
   directory: Promise<TeamMember[]>;
+  adminFacts: Promise<AdminFacts[]>;
   /** The Owner (the viewer: `reports.all`): a client he runs joins "Yours". */
   ownerId: string;
-  share: number;
-  versus: string;
+  period: Period;
+  today: string;
 }) {
-  const [clients, members] = await Promise.all([rows, directory]);
-  const names = new Map(members.map((member) => [member.id, member.fullName]));
-  const groups = boardByAdmin(clients, (id) => names.get(id) ?? "An Admin", ownerId);
+  const [clients, members, factRows] = await Promise.all([rows, directory, adminFacts]);
+  const people = new Map(members.map((member) => [member.id, member]));
+  const groups = boardByAdmin(clients, (id) => people.get(id)?.fullName ?? "An Admin", ownerId);
+  const factsOf = new Map(factRows.map((row) => [row.adminId, row]));
+  const share = periodShare(period, today);
+  const versus = previousWords(period, today);
+  const daysAgo = (at: string) =>
+    Math.round((istDayStart(today).getTime() - istDayStart(toISTDate(at)).getTime()) / 86_400_000);
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="client-work-by-admin">
       {groups.length === 0 ? (
@@ -171,20 +186,33 @@ async function ByAdminSection({
       ) : (
         <>
           <TeamStrip totals={sumBoard(clients)} versus={versus} />
-          <CompareBars groups={groups} />
           {/* Two Admin cards per row where each stays 440 px or wider (a laptop), one column below (owner 30 Nov 2026). */}
           <div
             className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2"
             data-slot="admin-cards"
           >
-            {groups.map((group) => (
-              <PacedAdminCard
-                key={group.adminId ?? "yours"}
-                group={group}
-                share={share}
-                versus={versus}
-              />
-            ))}
+            {groups.map((group) => {
+              const member = people.get(group.adminId ?? ownerId);
+              const facts = factsOf.get(group.adminId) ?? null;
+              return (
+                <AdminCard
+                  key={group.adminId ?? "yours"}
+                  group={group}
+                  person={
+                    member
+                      ? { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId }
+                      : null
+                  }
+                  facts={facts}
+                  share={share}
+                  daysLeft={daysLeftIn(period, today)}
+                  clockWords={clockWords(period, today)}
+                  periodWords={periodPhrase(period, today)}
+                  versus={versus}
+                  toldDays={facts?.toldAt ? daysAgo(facts.toldAt) : null}
+                />
+              );
+            })}
           </div>
         </>
       )}

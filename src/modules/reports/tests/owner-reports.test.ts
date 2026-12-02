@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  approveWords,
   type BoardClient,
   boardBar,
   boardByAdmin,
+  clientKeyNumber,
   clientLines,
   clientTotals,
   daysWords,
@@ -18,6 +20,7 @@ import {
   outsideWords,
   overdueAll,
   paceStatus,
+  paceWords,
   peopleRows,
   percentOf,
   type PersonFacts,
@@ -31,6 +34,8 @@ import {
 } from "../domain/owner-reports";
 import {
   clippedWords,
+  clockWords,
+  daysLeftIn,
   monthOf,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
@@ -396,7 +401,7 @@ describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", (
     expect(isSettled(board({ overdue: 0, held: 0, onTrack: 0 }))).toBe(true);
   });
 
-  it("By Admin: grouped, Yours apart, Behind → At risk → On track, then by overdue", () => {
+  it("By Admin: grouped, name order with Yours last; clients worst first", () => {
     const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
     const groups = boardByAdmin(
       [
@@ -420,14 +425,16 @@ describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", (
       ],
       (id) => names[id] ?? "An Admin",
     );
+    // The approved card (owner 1 Dec 2026): name order, Yours last, no ranking.
     expect(groups.map((group) => [group.name, group.status])).toEqual([
-      ["Bina", "behind"],
-      ["Yours", "behind"],
       ["Asha", "at-risk"],
+      ["Bina", "behind"],
       ["Chetan", "on-track"],
+      ["Yours", "behind"],
     ]);
-    expect(groups[0]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
-    expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
+    expect(groups[1]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
+    // Inside a card, its clients worst first.
+    expect(groups[1]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
     expect(sumBoard([]).oldestOverdueDays).toBeNull();
   });
 
@@ -442,10 +449,10 @@ describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", (
       "owner",
     );
     expect(groups.map((group) => [group.name, group.adminId])).toEqual([
-      ["Yours", null],
       ["Asha", "a"],
+      ["Yours", null],
     ]);
-    expect(groups[0]?.clients.map((client) => client.clientName).sort()).toEqual(["Mine", "Rao"]);
+    expect(groups[1]?.clients.map((client) => client.clientName).sort()).toEqual(["Mine", "Rao"]);
     expect(groups.some((group) => group.name === "Prakyat")).toBe(false);
   });
 
@@ -466,5 +473,71 @@ describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", (
     expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
       "/reports/client-work?period=month&at=2026-11-01&view=admin",
     );
+  });
+});
+
+describe("the By Admin card's words (owner 1 Dec 2026)", () => {
+  const facts = (over: Partial<BoardClient> = {}): BoardClient => ({
+    ...EMPTY_BOARD,
+    clientId: "c",
+    clientName: "Client",
+    adminId: "a",
+    ...over,
+  });
+
+  it("undated deliverables make a card At risk, never Behind", () => {
+    expect(paceStatus(facts({ planned: 4, noDate: 2, onTrack: 2 }))).toBe("at-risk");
+    expect(paceStatus(facts({ planned: 4, noDate: 2, overdue: 1, onTrack: 1 }))).toBe("behind");
+    expect(paceStatus(facts({ planned: 4, onTrack: 4 }))).toBe("on-track");
+  });
+
+  it("the month clock: on pace, or how many a day finish what is open", () => {
+    // 14 of 28 done with 71% of the month gone and 9 days left: 14 open, 2 a day.
+    expect(paceWords(facts({ planned: 28, done: 14, noDate: 9, onTrack: 5 }), 71, 9)).toEqual({
+      text: "2 a day to finish",
+      tone: "warn",
+    });
+    expect(
+      paceWords(facts({ planned: 36, done: 18, overdue: 8, noDate: 4, onTrack: 6 }), 71, 9),
+    ).toEqual({
+      text: "2 a day to finish",
+      tone: "bad",
+    });
+    expect(paceWords(facts({ planned: 24, done: 17, onTrack: 3, held: 4 }), 70, 9)).toEqual({
+      text: "On pace",
+      tone: "good",
+    });
+    expect(paceWords(facts({ planned: 4, done: 1, onTrack: 3 }), 50, null)).toBeNull();
+    expect(daysLeftIn(monthOf(TODAY), TODAY)).toBe(6);
+    expect(daysLeftIn(monthOf("2026-10-05"), TODAY)).toBeNull();
+    expect(clockWords(monthOf(TODAY), TODAY)).toBe("this month");
+    expect(clockWords(monthOf("2026-10-05"), TODAY)).toBe("at month end");
+    expect(clockWords(weekOf(TODAY), TODAY)).toBe("this week");
+  });
+
+  it("each client's one key number, the worst thing first", () => {
+    expect(clientKeyNumber(facts({ planned: 9, overdue: 5, noDate: 1 }))).toEqual({
+      text: "5 overdue",
+      tone: "bad",
+    });
+    expect(clientKeyNumber(facts({ planned: 11, done: 5, noDate: 6 }))).toEqual({
+      text: "6 no date",
+      tone: "warn",
+    });
+    expect(clientKeyNumber(facts({ planned: 4, done: 4 }))).toEqual({
+      text: "All done",
+      tone: "good",
+    });
+    expect(clientKeyNumber(facts({ planned: 7, done: 3, held: 4 }))).toEqual({
+      text: "On hold",
+      tone: "quiet",
+    });
+    expect(clientKeyNumber(facts())).toEqual({ text: "Nothing planned", tone: "quiet" });
+  });
+
+  it("approves in, in hours under a day and days after", () => {
+    expect(approveWords(null)).toBe("—");
+    expect(approveWords(3.4)).toBe("3 h");
+    expect(approveWords(33.6)).toBe("1.4 d");
   });
 });

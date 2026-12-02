@@ -6203,6 +6203,16 @@ export type Database = {
           state: string;
         }[];
       };
+      report_admin_facts: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          escalated: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
       report_client_board: {
         Args: {
           p_client_id?: string;

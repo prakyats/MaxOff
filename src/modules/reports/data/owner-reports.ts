@@ -8,6 +8,7 @@ import type { ISODate } from "@/core/time";
 import type { Database } from "@/core/db/database.types";
 
 import {
+  type AdminFacts,
   type BoardClient,
   type BoardFacts,
   type ClientWorkFacts,
@@ -161,6 +162,24 @@ export const listClientBoard = cache(
     return data.map(toBoard);
   },
 );
+
+/**
+ * The By Admin cards' facts row for the period (`report_admin_facts`; owner 1 Dec 2026): sent back,
+ * approves in, escalations open. One row per card (null admin: Yours); a card with nothing to say
+ * has no row. Never money.
+ */
+export const listAdminFacts = cache(async (from: ISODate, to: ISODate): Promise<AdminFacts[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_admin_facts", { p_from: from, p_to: to });
+  if (error) throw error;
+  return data.map((row) => ({
+    adminId: row.admin_id ?? null,
+    sentBack: num(row.sent_back) ?? 0,
+    approveMedianHours: num(row.approve_median_hours),
+    escalated: num(row.escalated) ?? 0,
+    toldAt: row.told_at ?? null,
+  }));
+});
 
 /** One client's figures (the Owner's summary on the client's page). */
 export const getClientBoard = cache(
