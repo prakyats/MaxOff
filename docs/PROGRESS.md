@@ -43,12 +43,13 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | v3.0.2 Undated deliverables count | `fix-undated-deliverables` | helpers, v2 reads, By Admin card, no-date nudge, docs, guide + pictures, e2e done; `pnpm check` green | Owner Today row after v3.2 → speed gate → full CI → READY | `docs/handoff/fix-undated-deliverables.md` |
+| v3.0.2 tests follow-up | `test-v302-followup` | pgTAP 144 (an escalation) and 153 (window, no Admin, next morning, new cycle); local | after v3.2.1 and #195 merge: merge `main` → ONE push → PR | `docs/handoff/test-v302-followup.md` |
 | fix: live refresh (v3.1.1) | merged (#184) | **live** as `v3.1.1` (2 Dec, tag on c17187ad) | — | `docs/handoff/fix-live-refresh-view-switch.md` |
 | fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | PR #191 (A/Bs pass) → merge | `docs/handoff/fix-extra-work-held-tap.md` |
 | fix: live refresh after a move (dashboards:261) | `fix-live-refresh-move-race` (#193) | spec only (advisor): 261 drains the late notice first; the app is unchanged | PR run → merge | `docs/handoff/fix-live-refresh-move-race.md` |
 | fix: specs wait for hydration / layout | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | ONE push → PR (its run is the only run) | `docs/handoff/fix-tasks-spec-hydrated.md` |
-| v3.4 Reports at a glance (part 1) | `phase-v34-reports-glance` (#199) | pushed 16204dd; A/B Admin + Crew PASS; Owner /reports fixed by `report_work_stuck_count`; review fixes + Needs you line 2 batched | Owner A/B re-run → ONE push → PR run → READY | `docs/handoff/phase-v34-reports-glance.md` |
-| v3.6 Reports at a glance (part 2) | `phase-v36-reports-glance-2` @ 6fe0da7 (local) | built: Revenue ring + six months, Month ring + row bars, People day strips (below the tasks); guide + pictures; e2e + `pnpm check` green | v3.4 live → merge `main` → ONE push → PR run → A/B (all roles for the touched routes) → READY | `docs/handoff/phase-v36-reports-glance-2.md` |
+| v3.4 Reports at a glance (part 1) | merged (#199) | **live** as `v3.4.0` (3 Dec 2026: tagged 8de71a2e, production deploy 47080104716 success, health 200) | — | `docs/handoff/phase-v34-reports-glance.md` |
+| v3.6 Reports at a glance (part 2) | `phase-v36-reports-glance-2` | locked + corrected design: Revenue ring, six months, one Remaining (`app.revenue_parts`); Month strips, declutter, ½ waiting days (`month_summary_v2`), past months; Tasks by person; project Billing Remaining; `pnpm check` + touched e2e | ONE push → PR run (speed A/B in CI) → walk → READY | `docs/handoff/phase-v36-reports-glance-2.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
