@@ -1,0 +1,462 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+import {
+  acceptFixtureInvite,
+  expectBackStack,
+  inviteFixturePerson,
+  removeFixturePerson,
+  expectNoHorizontalScroll,
+  expectSettled,
+  hydrated,
+  memberIdOf,
+  removeClientFixture,
+  rpcAs,
+  runInstalled,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  storageStateFor,
+  USERS,
+} from "./helpers";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
+
+/**
+ * v3.4 "Reports at a glance", part 1 (owner 1–2 Dec 2026): the Owner's Reports opens on the brief
+ * (this month's deliverables as a ring, four counts and the adding-up bar, the month clock, the
+ * days left, and how many are stuck over 3 days, one tap to Where work is stuck); the report rows
+ * carry their key number and mini bar; Revenue is the masked Today line (no figure until a tap).
+ * The client page's Deliverables summary is the same ring and bar. Nothing is wider than the
+ * screen at 375, 430 and 1280, at 130 % and 200 % text. An Admin's Reports has none of it. Runs on
+ * desktop, mobile and mobile-lg with a client named per project.
+ */
+
+const brief = (page: Page) => page.locator('[data-slot="reports-brief"]');
+
+/** An Active client of the seeded Admin's whose one deliverable has waited 6 days at Shoot. */
+async function glanceClient(name: string): Promise<string> {
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const client = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name,
+    admin_id: await memberIdOf(USERS.admin.email),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+    client_id: client.id,
+  });
+  const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+    client_id: client.id,
+    name: `${name} project`,
+    recurrence: "monthly",
+    stages: ["Script", "Shoot"],
+    items: ["Glance reel", "Glance post"],
+  });
+  const [item] = await serviceSelect<{ id: string }>(
+    `project_items?project_id=eq.${project}&title=eq.Glance%20reel&select=id`,
+  );
+  await serviceUpdate(`project_item_stage_list?item_id=eq.${item?.id}&name=eq.Script`, {
+    done_at: new Date(systemClock().getTime() - 6 * 86_400_000).toISOString(),
+    done_by: await memberIdOf(USERS.admin.email),
+  });
+  return client.id;
+}
+
+async function widthsAddUp(page: Page, bar: string): Promise<number> {
+  const widths = await page
+    .locator(`${bar} [data-part]`)
+    .evaluateAll((spans) =>
+      spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
+    );
+  return widths.reduce((sum, width) => sum + width, 0);
+}
+
+async function noScrollAtLargeText(page: Page): Promise<void> {
+  for (const scale of [130, 200]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, scale);
+    await expectNoHorizontalScroll(page);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+}
+
+/**
+ * Owner 2 Dec 2026: every ring's label sits inside the ring's inner circle, at least 8 px from the
+ * stroke, at 100, 130 and 200 % text: its box's corners within the inner radius, and each edge
+ * 8 px inside it along both axes.
+ */
+async function ringLabelsClear(page: Page): Promise<void> {
+  // The rings stream in with their section: measure once one is on screen.
+  await expect(page.locator('[data-slot="done-ring"]:visible').first()).toBeVisible();
+  for (const scale of [100, 130, 200]) {
+    await page.evaluate((percent) => {
+      document.documentElement.style.fontSize = `${percent}%`;
+    }, scale);
+    const rings = await page.locator('[data-slot="done-ring"]:visible').evaluateAll((all) =>
+      all.map((ring) => {
+        const box = ring.getBoundingClientRect();
+        const circle = ring.querySelector("circle");
+        const r = Number(circle?.getAttribute("r") ?? 0);
+        const stroke = Number(circle?.getAttribute("stroke-width") ?? 0);
+        const inner = ((r - stroke / 2) / 100) * box.width;
+        const label = ring.querySelector('[data-slot="done-ring-label"]')!.getBoundingClientRect();
+        const cx = box.left + box.width / 2;
+        const cy = box.top + box.height / 2;
+        const corners = [
+          [label.left, label.top],
+          [label.right, label.top],
+          [label.left, label.bottom],
+          [label.right, label.bottom],
+        ].map(([x, y]) => Math.hypot(x! - cx, y! - cy));
+        return {
+          inner,
+          corner: Math.max(...corners),
+          halfWidth: label.width / 2,
+          halfHeight: label.height / 2,
+        };
+      }),
+    );
+    expect(rings.length, "a ring on screen").toBeGreaterThan(0);
+    for (const ring of rings) {
+      expect(ring.corner, `the label inside the ring at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner,
+      );
+      expect(ring.halfWidth, `8 px clear sideways at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner - 8,
+      );
+      expect(ring.halfHeight, `8 px clear above and below at ${scale} %`).toBeLessThanOrEqual(
+        ring.inner - 8,
+      );
+    }
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+}
+
+test.describe("Reports at a glance", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("the brief first, the rows with their key numbers, Revenue masked; nothing too wide", async ({
+    page,
+  }, info) => {
+    const name = `Glance client ${info.project.name}`;
+    await glanceClient(name);
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      await expectSettled(page);
+      const card = brief(page);
+      await expect(card.getByRole("heading", { name: /so far$/ })).toBeVisible();
+      await expect(card.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        /^\d+ of \d+ done \(\d+%\)$/,
+      );
+      for (const part of ["overdue", "noDate", "onTrack", "held"]) {
+        await expect(
+          card.locator(`[data-slot="admin-card-count"][data-part="${part}"] strong`),
+        ).toHaveText(/^\d+$/);
+      }
+      expect(
+        await widthsAddUp(page, '[data-slot="reports-brief"] [data-slot="parts-bar"]'),
+      ).toBeCloseTo(100);
+      await expect(card.locator('[data-slot="month-clock"]')).toContainText(/\d+ not done/);
+      await expect(card.locator('[data-slot="days-left"]')).toHaveText(
+        /^(\d+ days left, including today|Last day of the month)$/,
+      );
+      // At least this spec's own deliverable waits over 3 days.
+      await expect(card.locator('[data-slot="brief-stuck"]')).toHaveText(
+        /^\d+\+? stuck over 3 days$/,
+      );
+      // Counts only: the brief holds no money.
+      await expect(card).not.toContainText("₹");
+
+      // The brief comes before the list.
+      const order = await page.evaluate(() => {
+        const first = document.querySelector('[data-slot="reports-brief"]');
+        const list = document.querySelector('[data-slot="reports-list"]');
+        return first && list
+          ? first.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+          : 0;
+      });
+      expect(order).toBeTruthy();
+      // The On hold line is folded into the brief's counts (owner 2 Dec 2026).
+      await expect(page.locator('[data-slot="report-on-hold"]')).toHaveCount(0);
+
+      const list = page.locator('[data-slot="reports-list"]');
+      const key = (label: RegExp) =>
+        list
+          .locator('[data-slot="report-link"]', { hasText: label })
+          .locator('[data-slot="report-key"]');
+      await expect(key(/^Client work/)).toContainText(/^\d+ of \d+ done$|^Nothing planned$/);
+      await expect(key(/^Where work is stuck/)).toHaveText(/^\d+\+? waiting$/);
+      await expect(key(/^Month/)).toHaveText(/days worked$|^No working days yet$/);
+      // People and End of day carry no number in part 1.
+      await expect(key(/^People/)).toHaveCount(0);
+      await expect(key(/^End of day/)).toHaveCount(0);
+      // Revenue: the masked line; nothing of the money until a tap.
+      await expect(list.locator('[data-slot="today-revenue-masked"]')).toContainText("₹ •••");
+      await expect(list).not.toContainText(/₹\s?\d/);
+
+      for (const row of await list.locator('[data-slot="report-link"]').all()) {
+        expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      expect(
+        (await card.locator('[data-slot="brief-stuck"]').boundingBox())?.height ?? 0,
+      ).toBeGreaterThanOrEqual(44);
+      await noScrollAtLargeText(page);
+      await ringLabelsClear(page);
+
+      await card.locator('[data-slot="brief-stuck"]').click();
+      await expect(page).toHaveURL(/\/reports\/stages$/);
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("Revenue's Show reveals the month's figures in place; no history", async ({ page }) => {
+    await page.goto("/reports");
+    await hydrated(page);
+    const entries = await page.evaluate(() => history.length);
+    const list = page.locator('[data-slot="reports-list"]');
+    await list.locator('[data-slot="today-revenue-toggle"]').click();
+    await expect(list.locator('[data-slot="today-revenue-figures"]')).toHaveText(/₹.+ of ₹/);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test("the client page's summary: the ring, its counts and the bar; nothing too wide", async ({
+    page,
+  }, info) => {
+    const name = `Glance page client ${info.project.name}`;
+    const clientId = await glanceClient(name);
+    try {
+      await page.goto(`/clients/${clientId}`);
+      await hydrated(page);
+      await expectSettled(page);
+      const section = page.locator('[data-slot="client-deliverables"]');
+      await expect(section.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        /^0 of 2 done \(0%\)$/,
+      );
+      expect(
+        await widthsAddUp(page, '[data-slot="client-deliverables"] [data-slot="summary-bar"]'),
+      ).toBeCloseTo(100);
+      await ringLabelsClear(page);
+      if (info.project.name === "desktop") {
+        // At 1280 the client's tab bar is wider than the screen at 200 % text (on main before
+        // v3.4, IDEAS 2026-12-02): here only the summary itself is held to the screen.
+        for (const scale of [130, 200]) {
+          await page.evaluate((percent) => {
+            document.documentElement.style.fontSize = `${percent}%`;
+          }, scale);
+          const box = await section.evaluate((element) => ({
+            right: element.getBoundingClientRect().right,
+            viewport: document.documentElement.clientWidth,
+          }));
+          expect(box.right, `the summary fits at ${scale} %`).toBeLessThanOrEqual(box.viewport);
+          await expect(section.locator('[data-slot="summary-glance"]')).toBeVisible();
+        }
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "";
+        });
+      } else {
+        await noScrollAtLargeText(page);
+      }
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("installed: the stuck line opens Where work is stuck; one back returns to Reports", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "desktop", "the installed app is a phone");
+    const name = `Glance back client ${info.project.name}`;
+    await glanceClient(name);
+    try {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await brief(page).locator('[data-slot="brief-stuck"]').click();
+      await expect(page).toHaveURL(/\/reports\/stages$/);
+      await expectBackStack(page, [{ url: /\/reports$/ }]);
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
+  test("an Admin's Reports has no brief and no Revenue line", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: storageStateFor("admin") });
+    const page = await context.newPage();
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      await expect(page.locator('[data-slot="report-period"]:visible')).toBeVisible();
+      await expect(brief(page)).toHaveCount(0);
+      await expect(page.locator('[data-slot="today-revenue"]')).toHaveCount(0);
+      expect(await page.content()).not.toContain("reports-brief");
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+/**
+ * v3.4 addition (owner 2 Dec 2026): each By Admin card ends its month line with the next action
+ * (the oldest overdue deliverable; else what is due this week and the next one; else, every open
+ * one undated, "Add dates to track deadlines"), and its Overdue count shows the ones from earlier.
+ * One Admin of this spec's own per case, so the card holds only its client.
+ */
+test.describe("By Admin: the card's next action", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  async function caseAdmin(
+    info: { project: { name: string } },
+    key: string,
+    dates: (string | null)[],
+  ): Promise<{ name: string; client: string; cleanup: () => Promise<void> }> {
+    const email = `glance-${key}-${info.project.name}@maxoff.local`;
+    const name = `Glance ${key} Admin ${info.project.name}`;
+    const clientName = `Glance ${key} client ${info.project.name}`;
+    await removeClientFixture(clientName);
+    const invited = await inviteFixturePerson(email, name, "admin");
+    await acceptFixtureInvite(invited.id, email, "glance-local-password");
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name: clientName,
+      admin_id: invited.id,
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+      client_id: client.id,
+    });
+    const project = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "project_create", {
+      client_id: client.id,
+      name: `${clientName} project`,
+      recurrence: "monthly",
+      stages: [],
+      items: dates.map((_, index) => `Glance item ${index + 1}`),
+    });
+    for (const [index, date] of dates.entries()) {
+      await serviceUpdate(
+        `project_items?project_id=eq.${project}&title=eq.${encodeURIComponent(`Glance item ${index + 1}`)}`,
+        { planned_date: date },
+      );
+    }
+    return {
+      name,
+      client: clientName,
+      cleanup: async () => {
+        await removeClientFixture(clientName);
+        await removeFixturePerson(email);
+      },
+    };
+  }
+
+  const cardOf = (page: Page, name: string) =>
+    page.locator(`[data-slot="admin-work-card"][aria-label="${name}'s clients"]`);
+  const byAdmin = "/reports/client-work?period=month&view=admin";
+
+  test("overdue: the oldest one by name, red, with the ones from earlier; one tap opens it", async ({
+    page,
+  }, info) => {
+    const today = todayIST();
+    const fixture = await caseAdmin(info, "late", [addISTDays(today, -40), today]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const card = cardOf(page, fixture.name);
+      await expect(card).toHaveAttribute("data-status", "behind");
+      const action = card.locator('[data-slot="next-action"]');
+      await expect(action).toHaveText(`Oldest overdue: Glance item 1 (${fixture.client}), 40 days`);
+      await expect(action).toHaveClass(/text-danger/);
+      // 40 days ago is always before this month: the Behind chip is explained on the card.
+      await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveText("· 1 from earlier");
+      // Measured once laid out (a live refresh can replace the card's nodes as it settles).
+      await expect
+        .poll(async () => (await action.boundingBox())?.height ?? 0, { message: "44 px to tap" })
+        .toBeGreaterThanOrEqual(44);
+      await action.click();
+      await expect(page).toHaveURL(
+        /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\?(cycle=[0-9a-f-]{36}&)?item=[0-9a-f-]{36}$/,
+      );
+      await page.goBack();
+      await expect(page).toHaveURL(/view=admin$/);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("the Reports brief: the overdue from earlier months follow Overdue, in red", async ({
+    page,
+  }, info) => {
+    const today = todayIST();
+    // 40 days ago is always before this month: one deliverable overdue from earlier.
+    const fixture = await caseAdmin(info, "earlier", [addISTDays(today, -40)]);
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      const earlier = brief(page).locator('[data-slot="overdue-earlier"]');
+      await expect(earlier).toHaveText(/^· \d+ from earlier$/);
+      await expect(earlier).toHaveClass(/text-danger/);
+      // The same count as Client work's "from earlier": every client's, this one's included.
+      expect(Number((await earlier.textContent())?.match(/\d+/)?.[0] ?? 0)).toBeGreaterThanOrEqual(
+        1,
+      );
+      // The words wrap inside the counts, never past the ring: the band (and so the skeleton's
+      // boxes under it) keeps its height.
+      const ring = await brief(page).locator('[data-slot="done-ring"]').boundingBox();
+      const counts = await brief(page).locator('[data-slot="admin-card-counts"]').boundingBox();
+      expect(counts?.height ?? 999).toBeLessThanOrEqual((ring?.height ?? 0) + 1);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("nothing overdue: what is due this week and the next one", async ({ page }, info) => {
+    const today = todayIST();
+    const fixture = await caseAdmin(info, "next", [addISTDays(today, 1)]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const card = cardOf(page, fixture.name);
+      await expect(card.locator('[data-slot="next-action"]')).toHaveText(
+        // Tomorrow is this week, unless today is Sunday: then nothing is due this week (advisor).
+        new RegExp(
+          `^(Due this week: 1 · next|Next:) Glance item 1 \\(${fixture.client}\\), tomorrow$`,
+        ),
+      );
+      await expect(card.locator('[data-slot="next-action"]')).toHaveAttribute("href", /item=/);
+      await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveCount(0);
+      await ringLabelsClear(page);
+      // On a phone the ring and its four counts share one band (owner 2 Dec 2026).
+      if (info.project.name !== "desktop") {
+        const ring = await card.locator('[data-slot="done-ring"]').boundingBox();
+        const counts = await card.locator('[data-slot="admin-card-counts"]').boundingBox();
+        expect(ring?.width ?? 0).toBeLessThanOrEqual(90);
+        expect(counts!.x).toBeGreaterThan(ring!.x + ring!.width);
+        expect(counts!.y + counts!.height).toBeLessThanOrEqual(ring!.y + ring!.height + 8);
+      }
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("every open deliverable undated: add dates, words only", async ({ page }, info) => {
+    const fixture = await caseAdmin(info, "undated", [null, null]);
+    try {
+      await page.goto(byAdmin);
+      await hydrated(page);
+      const action = cardOf(page, fixture.name).locator('[data-slot="next-action"]');
+      await expect(action).toHaveText("Add dates to track deadlines");
+      await expect(action).not.toHaveAttribute("href", /./);
+      await expect(action).toHaveClass(/text-attention/);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+});

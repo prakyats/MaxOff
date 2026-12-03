@@ -14,6 +14,11 @@ type OwnerReport = {
   href: string;
   description: string;
   permission?: PermissionKey;
+  /**
+   * v3.4 at a glance: the row's key number and mini bar, from a read already on the page
+   * ("revenue" is the masked Today line instead: nothing of the money is read until a tap).
+   */
+  glance?: "revenue" | "month" | "stuck" | "client-work";
 };
 
 /**
@@ -30,6 +35,7 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/revenue",
     description: "Client work in rupees: Potential, Achieved and Remaining, client by client.",
     permission: "finance.view",
+    glance: "revenue",
   },
   {
     key: "month",
@@ -37,6 +43,7 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/month",
     description:
       "Everyone's month: days worked, additional leave, comp leave, overtime and expenses to pay.",
+    glance: "month",
   },
   {
     key: "end-of-day",
@@ -58,12 +65,14 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/stages",
     description:
       "Deliverables waiting more than 3 days at a stage, the slowest steps, and each project's slowest stage.",
+    glance: "stuck",
   },
   {
     key: "client-work",
     label: "Client work",
     href: "/reports/client-work",
     description: "Each client's deliverables: planned and done, on time, overdue and on hold.",
+    glance: "client-work",
   },
 ]);
 

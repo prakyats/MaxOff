@@ -502,7 +502,7 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
   section one short line (the shared editors' extra hints off) and a real **Browse templates**
   button (secondary, with an icon), never text that looks like a link.
 - **Words (W1–W4, V4):** "deliverables" wherever people read (never "items"); the bell's screen is
-  **Alerts** and the profile is **Me** everywhere (the account menu says Me, then Help); a
+  **Alerts** and the profile is **Me** everywhere (on a laptop the avatar at the top right opens Me; Help is at the sidebar's foot, v3.4); a
   destructive question's way out names what is kept ("Keep project" beside "Cancel project"); a
   line is written for the person reading it (no "the Owner changes this" to the Owner).
 

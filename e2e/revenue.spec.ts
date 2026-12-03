@@ -22,6 +22,7 @@ import {
   watchReads,
 } from "./helpers";
 import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
+import { todayRevenueHeadline } from "../src/modules/revenue/domain/today";
 
 /**
  * The Owner's Revenue page (v2.1 "Money in", unit 9.2; WORKFLOWS §6): More → Reports → Revenue.
@@ -157,10 +158,14 @@ test.describe("the Owner's Revenue page", () => {
     const client = nameOf(info, "month");
     const made = await revenueFixture(client);
     try {
-      // Reports lists Revenue for the Owner; the row opens the page.
+      // Reports lists Revenue for the Owner (v3.4: the masked Today line, no figure until a tap);
+      // its Open Revenue opens the page.
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await expect(
+        page.locator('[data-slot="reports-list"] [data-slot="today-revenue-masked"]'),
+      ).toHaveText(todayRevenueHeadline(todayIST(), null));
+      await page.locator('[data-slot="reports-list"] [data-slot="today-revenue-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
       await expectSettled(page);
@@ -245,7 +250,7 @@ test.describe("the Owner's Revenue page", () => {
     try {
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await page.locator('[data-slot="reports-list"] [data-slot="today-revenue-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
       await expectSettled(page);
@@ -364,7 +369,7 @@ test.describe("installed: the Revenue page (§14.2)", () => {
       await page.goto("/today");
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await page.locator('[data-slot="reports-list"] [data-slot="today-revenue-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
       const filter = page.locator('[data-slot="revenue-filter"]');

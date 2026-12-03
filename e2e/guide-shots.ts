@@ -1299,10 +1299,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/reports",
     path: "/reports",
-    highlight: (page) => page.getByRole("link", { name: /^Month/ }),
+    // v3.4: the brief first (Reports at a glance).
+    highlight: (page) => slot(page, "reports-brief"),
     crop: main,
     badge: 2,
-    alt: "Reports with the Month report highlighted.",
+    alt: "Reports with the brief highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, the pace and days left, and how many are stuck over 3 days.",
   },
   {
     id: "owner/report-month-counts",
@@ -1363,16 +1364,21 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
     crop: main,
     badge: 2,
-    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+    alt: "Client work By Admin with an Admin's card highlighted: the done ring and status, Overdue with the ones from earlier, No date, On track and On hold, the bar that adds up, the month line with the next thing to do, the facts row, and each client on one line with its own bar.",
   },
   {
     id: "owner/client-summary",
     path: (demo) => `/clients/${demo.clientId}`,
+    // v3.4: the ring makes the section taller; it is centred so it is whole in the picture.
+    prepare: (page) =>
+      page
+        .locator('[data-slot="client-deliverables"]')
+        .evaluate((section) => section.scrollIntoView({ block: "center" })),
     highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
     // The section alone: the Overview above it is taller than the picture.
     crop: (page) => page.locator('[data-slot="client-deliverables"]'),
     badge: 2,
-    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
+    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
   },
 ];
 

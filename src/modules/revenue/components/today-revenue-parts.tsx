@@ -17,6 +17,8 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  */
 export const TODAY_REVENUE_CARD =
   "border-border bg-card shadow-raised flex min-h-16 items-center gap-3 overflow-hidden rounded-lg border pr-3 text-sm";
+/** The same row inside the Owner's Reports list (v3.4): the list draws the border. */
+export const TODAY_REVENUE_ROW = "flex min-h-16 items-center gap-3 overflow-hidden pr-3 text-sm";
 /** The row's words: the link to Revenue across the free width, a 44 px target at least. */
 const WORDS =
   "pressable-row focus-visible:ring-ring flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-inset";
@@ -128,5 +130,31 @@ export function TodayRevenueFailed({ onRetry }: { onRetry: () => void }) {
         Show
       </Button>
     </>
+  );
+}
+
+/**
+ * The row on a loading screen (v3.4, the Reports list): line 1's masked words exactly as the row
+ * draws them (they hold no figure), "Revenue achieved" and the Show button's place, with nothing
+ * to tap and no client code, so nothing moves when the page arrives.
+ */
+export function TodayRevenueLineSkeleton({
+  words,
+  variant = "card",
+}: {
+  words: string;
+  variant?: "card" | "row";
+}) {
+  return (
+    <div aria-hidden className={variant === "row" ? TODAY_REVENUE_ROW : TODAY_REVENUE_CARD}>
+      <span className="flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-4">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium tabular-nums">{words}</span>
+          <span className="text-muted-foreground truncate">Revenue achieved</span>
+        </span>
+        <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      </span>
+      <Skeleton className="h-11 w-16 shrink-0 rounded-md md:h-8" />
+    </div>
   );
 }
