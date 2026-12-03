@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { getInBackground } from "@/core/http/background";
 
-import { type MonthTotals, todayRevenueLine } from "../domain/today";
+import { type MonthTotals, todayRevenueHeadline, todayRevenueSub } from "../domain/today";
 
-import { TODAY_REVENUE_TEXT, TodayRevenueLoading, TodayRevenueToggle } from "./today-revenue-parts";
+import { TodayRevenueFailed, TodayRevenueLoading, TodayRevenueToggle } from "./today-revenue-parts";
 
 type View =
   | { kind: "masked" }
@@ -24,10 +24,11 @@ type View =
  * the same box, muted, beside "Open Revenue"; no amount is in any message.
  */
 export function TodayRevenueReveal({
-  masked,
+  today,
   startShown,
 }: {
-  masked: string;
+  /** Today's IST date: the masked line's month (no figure). */
+  today: string;
   /** The stand-in was tapped before this code arrived: read straight away. */
   startShown: boolean;
 }) {
@@ -39,6 +40,7 @@ export function TodayRevenueReveal({
     asked.current = true;
     setView({ kind: "loading" });
     void getInBackground<MonthTotals>("/api/revenue/month-totals").then((result) => {
+      if (!result.ok) asked.current = false;
       setView(result.ok ? { kind: "shown", totals: result.data } : { kind: "failed" });
     });
   };
@@ -50,21 +52,12 @@ export function TodayRevenueReveal({
   }, []);
 
   if (view.kind === "loading") return <TodayRevenueLoading />;
-  if (view.kind === "failed") {
-    return (
-      <p
-        className={`${TODAY_REVENUE_TEXT} text-muted-foreground break-words`}
-        role="status"
-        data-slot="today-revenue-failed"
-      >
-        Revenue couldn&apos;t load ·
-      </p>
-    );
-  }
+  if (view.kind === "failed") return <TodayRevenueFailed onRetry={read} />;
   if (view.kind === "shown") {
     return (
       <TodayRevenueToggle
-        words={todayRevenueLine(view.totals, { masked: false })}
+        words={todayRevenueHeadline(today, view.totals)}
+        sub={todayRevenueSub(view.totals)}
         shown
         onPress={() => setView({ kind: "hidden", totals: view.totals })}
       />
@@ -72,7 +65,8 @@ export function TodayRevenueReveal({
   }
   return (
     <TodayRevenueToggle
-      words={masked}
+      words={todayRevenueHeadline(today, null)}
+      sub={todayRevenueSub(null)}
       shown={false}
       onPress={() =>
         view.kind === "hidden" ? setView({ kind: "shown", totals: view.totals }) : read()

@@ -15,11 +15,11 @@ const loadReveal = () =>
  * shows the loading bar, and the figures are asked for as soon as it arrives (`startShown`).
  */
 export function TodayRevenueShow({
-  masked,
+  today,
   loading,
   children,
 }: {
-  masked: string;
+  today: string;
   loading: ReactNode;
   children: ReactNode;
 }) {
@@ -27,13 +27,21 @@ export function TodayRevenueShow({
   return (
     <AfterPage
       load={loadReveal}
-      props={{ masked, startShown: wanted }}
+      props={{ today, startShown: wanted }}
       fallback={
         wanted ? (
           loading
         ) : (
           // pressable: none, not a control: it only hears the tap of the masked button inside it.
-          <div className="contents" onClick={() => setWanted(true)}>
+          <div
+            className="contents"
+            onClick={(event) => {
+              // Only the Show button asks for the figures; the words are the link to Revenue.
+              if ((event.target as Element).closest('[data-slot="today-revenue-toggle"]')) {
+                setWanted(true);
+              }
+            }}
+          >
             {children}
           </div>
         )

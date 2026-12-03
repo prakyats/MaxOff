@@ -472,7 +472,20 @@ test("the Owner's Today: the Late line (amber), and the month counts", async ({
   const owner = await ownerPage(browser, info);
   await owner.goto("/today");
   const late = owner.locator('[data-slot="today-hours-line"][data-line="late"]');
-  await expect(late).toHaveText(/^\d+ started late today$/);
+  // v3.2.1: a footer row inside the attendance card, 48 px.
+  await expect(late).toHaveText(/^\d+ started late$/);
+  expect(
+    await owner
+      .locator(
+        '[data-slot="today-attendance-card"] [data-slot="today-hours-line"][data-line="late"]',
+      )
+      .count(),
+    "inside the card",
+  ).toBe(1);
+  // The card can re-render as Today refreshes live; read the row's box once it is drawn.
+  await expect
+    .poll(async () => (await late.boundingBox())?.height ?? 0, { message: "the late row, 48 px" })
+    .toBeGreaterThanOrEqual(48);
   await expect(late).toHaveAttribute("data-tone", "attention");
 
   // The month counts (owner 2026-10-22): the Month report's row and the person's Month tab.

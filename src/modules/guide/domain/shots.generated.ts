@@ -398,20 +398,20 @@ export const GUIDE_SHOTS: Readonly<
   "owner/today": {
     src: "/guide/owner/today.webp",
     width: 1216,
-    height: 654,
-    alt: "Today with Needs you highlighted: one line per decision, the routine days folded into Approve all.",
+    height: 800,
+    alt: "Today with Needs you highlighted: two lines per decision, the name over what it is, the routine days folded into Approve all.",
   },
   "owner/attendance-board": {
     src: "/guide/owner/attendance-board.webp",
-    width: 1216,
-    height: 654,
-    alt: "Today with the attendance counts highlighted.",
+    width: 1215,
+    height: 800,
+    alt: "Today with the Attendance card's three counts highlighted.",
   },
   "owner/today-late-line": {
     src: "/guide/owner/today-late-line.webp",
-    width: 850,
-    height: 192,
-    alt: "Today's Attendance card with the amber 1 started late today line highlighted.",
+    width: 848,
+    height: 249,
+    alt: "Today's Attendance card with its amber 1 started late row highlighted.",
   },
   "owner/everyone-today": {
     src: "/guide/owner/everyone-today.webp",
@@ -685,9 +685,9 @@ export const GUIDE_SHOTS: Readonly<
   },
   "owner/today-revenue": {
     src: "/guide/owner/today-revenue.webp",
-    width: 827,
-    height: 94,
-    alt: "The last line of Today's main list: this month's achieved and potential amounts hidden as dots with Show, highlighted, and Open Revenue beside it.",
+    width: 812,
+    height: 105,
+    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
   },
   "owner/revenue": {
     src: "/guide/owner/revenue.webp",

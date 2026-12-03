@@ -742,17 +742,24 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
       at: istInstant(yesterday, `10:${String(index).padStart(2, "0")}`),
     }));
     await postComments(helper.email, taskId, earlier);
-    await postComments(staff.email, taskId, [
-      { body: "Morning", at: istInstant(todayIST(), "00:05") },
-    ]);
+    // Today's three sit just before now, never after it: fixed times (00:05 to 00:07) made the
+    // fresh message below older than them in the first minutes after IST midnight, so it was not
+    // the latest and Jump to latest never showed (CI, 2 Dec, 00:03 IST).
+    const dayStart = Date.parse(istInstant(todayIST(), "00:00"));
+    await expect
+      .poll(() => systemClock().getTime() - dayStart, { message: "3 s into the IST day" })
+      .toBeGreaterThan(3000);
+    const base = Math.max(dayStart, systemClock().getTime() - 3 * 60_000);
+    const todayAt = (second: number) => new Date(base + second * 1000).toISOString();
+    await postComments(staff.email, taskId, [{ body: "Morning", at: todayAt(0) }]);
     await postComments(helper.email, taskId, [
-      { body: "On it", at: istInstant(todayIST(), "00:06") },
-      { body: "Uploading now", at: istInstant(todayIST(), "00:07") },
+      { body: "On it", at: todayAt(1) },
+      { body: "Uploading now", at: todayAt(2) },
     ]);
     // The Crew member read up to their own "Morning": the helper's two after it are new.
     await rpcAs(staff.email, PASSWORD, "task_mark_read", {
       task_id: taskId,
-      up_to: istInstant(todayIST(), "00:05"),
+      up_to: todayAt(0),
     });
     await fixtureNotificationsRead(taskId);
 
