@@ -66,3 +66,33 @@ export async function listActivity(
   if (error) throw error;
   return activityFrom(data);
 }
+
+/** The most rows `listActivitySince` returns (PostgREST's own row limit). */
+export const ACTIVITY_SINCE_LIMIT = 1000;
+
+/** One change, without its diff or meta (which may hold amounts on the money tables). */
+export type ActivityFact = { actorId: string | null; entity: string; action: string; at: string };
+
+/**
+ * Every entry since `since`, newest first, under RLS: only who, what kind and when, **never the
+ * diff or meta** (the master export's "What changed"; ADR-0007 amendment 2026-12-03: no money from
+ * activity_log). The export's own rows are left out.
+ */
+export async function listActivitySince(since: string): Promise<ActivityFact[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("activity_log")
+    .select("actor_id, entity, action, at")
+    .gte("at", since)
+    .neq("entity", "export")
+    .order("at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(ACTIVITY_SINCE_LIMIT);
+  if (error) throw error;
+  return data.map((row) => ({
+    actorId: row.actor_id,
+    entity: row.entity,
+    action: row.action,
+    at: row.at,
+  }));
+}

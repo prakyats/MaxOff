@@ -103,3 +103,7 @@ comment on function public.export_state(text) is
 
 revoke all on function public.export_state(text) from public, anon, service_role;
 grant execute on function public.export_state(text) to authenticated;
+
+-- "What changed since …" reads activity_log by time across the organization (never its diff or
+-- meta): an index on the time, so the read never scans the whole log.
+create index activity_log_org_at_idx on public.activity_log (org_id, at desc);
