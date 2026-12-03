@@ -826,29 +826,49 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-reports-brief",
-          title: "Read Reports at a glance",
-          summary: "This month's deliverables, the pace and what is stuck, on one screen.",
+          title: "Read the Reports landing",
+          summary: "Four cards: client work, tasks, the team and money. Each opens its report.",
           blocks: [
             text(
-              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month". In the corner, the days left in the month, today included.',
+              "Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, Tasks by person, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day.",
             ),
             steps(
               "Open More, then Reports.",
               {
-                text: "Read the brief at the top (highlighted).",
+                text: '"‹Month› so far" is your client work this month (highlighted). Under the title, the working days left ("12 working days left, including today"). The ring shows how many deliverables are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them adds up to the month. Then how much of the month\'s working days has gone against how much is done ("56% of working days gone · 48% done"), and "9 not done this month". At the bottom, "‹n› stuck over 3 days" opens Where work is stuck, and "‹n› clients with nothing planned" (Active clients with no deliverable this month) opens Client work.',
                 shot: "owner/reports",
               },
-              'Tap "‹n› stuck over 3 days" to open Where work is stuck.',
-            ),
-            text(
-              "Under it are this month's team tiles (days worked, days waiting for you, overtime notes, expenses to pay), then the list of reports. Client work, Where work is stuck and Month each show their number with a small bar. Revenue is the same row as on Today: the amounts stay hidden until you tap Show, and tapping its words (“Revenue achieved”) opens the page.",
+              {
+                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on People). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("Nov, same point: 84%"); then the revision loops. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
+                shot: "owner/reports-tasks",
+              },
+              {
+                text: 'Team is the month\'s attendance: days worked of the working days so far, then leave, absences (red) and days you have not decided yet (amber). Late starts names the person with the most; Overtime notes says how many earned comp leave. At the bottom, the expenses to pay: every approved claim not paid yet, with "· 2 from earlier" for claims from earlier months; tap to open Month and mark them paid (highlighted).',
+                shot: "owner/reports-team",
+              },
+              {
+                text: "Money is this month's revenue, hidden until you tap Show (highlighted). Then it shows the revenue achieved of the potential, the bar, what is on hold and how many deliverables still need a price. Hide masks it again. Tap Revenue at the top to open the page.",
+                shot: "owner/reports-money",
+              },
             ),
             note(
-              "The brief is counts only, never amounts. A deliverable with no date counts in its cycle's period. Admins never see it.",
+              "Work, Tasks and Team are counts only; amounts are only on Money, and only after Show. Admins never see this page: their Reports is their own work report.",
             ),
           ],
           link: { href: "/reports", label: "Open Reports" },
-          keywords: ["brief", "at a glance", "ring", "pace", "days left", "stuck", "this month"],
+          keywords: [
+            "landing",
+            "at a glance",
+            "ring",
+            "stuck",
+            "nothing planned",
+            "tasks",
+            "most open",
+            "late starts",
+            "expenses to pay",
+            "money",
+            "this month",
+          ],
         },
         {
           id: "owner-report-month",
@@ -860,7 +880,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "Open Reports.",
-              'Tap "Month".',
+              'Tap "Month" at the top right of the Team card.',
               'Read "Team · ‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
               {
                 text: 'Under it, By person has a row for each person: their days worked out of the working days so far ("14 of 16"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none. The approved expenses still to pay come last.',
@@ -894,7 +914,7 @@ export const OWNER_GUIDE: Guide = {
             text(
               "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
             ),
-            steps("Open Reports.", "Tap End of day, then the day you want.", {
+            steps("Open Reports.", "Under More reports, tap End of day, then the day you want.", {
               text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
               shot: "owner/report-eod",
             }),
@@ -935,7 +955,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "Open Reports.",
-              "Tap Tasks by person.",
+              "Tap Tasks by person at the top right of the Tasks card.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               {
                 text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. This report is tasks only: days, leave and lateness are on Month.",
@@ -969,10 +989,15 @@ export const OWNER_GUIDE: Guide = {
             text(
               'Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle\'s start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.',
             ),
-            steps("Open Reports.", "Tap Where work is stuck.", "Choose Week, Month or Custom.", {
-              text: 'Read "Stuck now" (highlighted, shown only when something waits): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber from 3 days, red from 5. Tap one to open it.',
-              shot: "owner/report-stages",
-            }),
+            steps(
+              "Open Reports.",
+              'Tap "‹n› stuck over 3 days" on the Work card.',
+              "Choose Week, Month or Custom.",
+              {
+                text: 'Read "Stuck now" (highlighted, shown only when something waits): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber from 3 days, red from 5. Tap one to open it.',
+                shot: "owner/report-stages",
+              },
+            ),
             text(
               '"Slowest steps" lists the steps done 3 or more times in the period that typically take a day or more, with how many were done and the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.',
             ),
@@ -1001,10 +1026,15 @@ export const OWNER_GUIDE: Guide = {
             text(
               "Client work shows each client's deliverables for the period, with the totals for all clients first. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
             ),
-            steps("Open Reports.", "Tap Client work.", "Choose Week, Month or Custom.", {
-              text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, No date now, On hold now and Projects completed. Tap a client's name to open the client.",
-              shot: "owner/report-client-work",
-            }),
+            steps(
+              "Open Reports.",
+              "Tap Client work at the top right of the Work card.",
+              "Choose Week, Month or Custom.",
+              {
+                text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, No date now, On hold now and Projects completed. Tap a client's name to open the client.",
+                shot: "owner/report-client-work",
+              },
+            ),
             steps('Tap "By Admin" at the top.', {
               text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before ("▲3 vs Oct"). Then one card per Admin, in name order, with "Your clients" last. Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red, with "· 16 from earlier" when deliverables from earlier periods are still overdue), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Under it, "14 not done this month" and the next thing to do: "Oldest overdue: ‹deliverable› (‹client›), 16 days" in red when anything is overdue; otherwise "Due this week: 3 · next ‹deliverable› (‹client›), Friday"; or, when every open deliverable has no date, "Add dates to track deadlines". Tap it to open that deliverable. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
               shot: "owner/report-client-work-admin",
@@ -1687,7 +1717,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             next(
-              'Reports count them as "On hold" in the brief at the top of Reports, beside Overdue, No date and On track. They are neither done nor closed, and never money.',
+              'Reports count them as "On hold" on the Work card at the top of Reports, beside Overdue, No date and On track. They are neither done nor closed, and never money.',
             ),
             note(
               'While a project is on hold there is no carry-forward and no "decide these" reminder at the month\'s end; the resume asks instead. Edits and Close still work.',
@@ -1830,7 +1860,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet.',
+              text: 'Tap Revenue at the top right of the Money card (its amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet.',
               shot: "owner/revenue",
             }),
             text(
@@ -1944,7 +1974,7 @@ export const OWNER_GUIDE: Guide = {
               "A month can be closed once it has ended, from the first month that has an amount. The current month says it hasn't ended yet. A closed month is never reopened: a mistake is fixed with a correction.",
             ),
             text(
-              'Under the Revenue line in Reports, a line shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it names the last month you closed, for example "November closed 3 Dec · v1" ("No month waiting to close" before your first close), and opens Revenue.',
+              'The last row of the Money card on Reports shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it names the last month you closed, for example "November closed 3 Dec · v1", and opens that month\'s close screen (before your first close it says "No month waiting to close" and opens Revenue).',
             ),
             note(
               "Your weekly summary email says the same line under Now, when the week has anything else to tell you. Neither ever shows an amount.",

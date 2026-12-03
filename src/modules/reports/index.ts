@@ -67,7 +67,9 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  */
 export {
   getClientBoard,
-  getWorkStuckCount,
+  getLandingWork,
+  type LandingWork,
+  getTasksMonth,
   listPeopleDays,
   listAdminFacts,
   listClientWork,
@@ -169,20 +171,15 @@ export {
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
 export { AdminCard, TeamStrip } from "./components/by-admin";
-/** Reports at a glance (v3.4): the brief at the top of the Owner's Reports. */
-export {
-  ReportRowKey,
-  ReportRowKeySkeleton,
-  ReportsBrief,
-  ReportsBriefSkeleton,
-} from "./components/brief";
+/** The Reports landing (v3.7): the Work and Tasks cards (Team and Money are their modules'). */
+export { WorkCard, WorkCardSkeleton } from "./components/brief";
+export { TasksCard, TasksCardSkeleton } from "./components/tasks-card";
 export {
   briefStuckWords,
-  clientWorkKey,
+  clockCaption,
   daysLeftWords,
-  monthKey,
-  type RowKey,
-  stuckKey,
+  unplannedWords,
+  workingDaysLeftWords,
 } from "./domain/brief";
 /** The Month report's day strips (v3.6, `report_people_days_v2`: one row per person). */
 export { stripLabel, stripsOf, stripTally } from "./domain/people-days";

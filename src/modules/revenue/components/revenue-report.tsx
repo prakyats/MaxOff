@@ -61,6 +61,8 @@ import {
   REVENUE_PAGE,
   REVENUE_PAGER,
   REVENUE_SECTION,
+  MONEY_FILLS,
+  MONEY_NAMES,
 } from "./revenue-layout";
 
 /**
@@ -331,20 +333,6 @@ function PagerLink({
     </Button>
   );
 }
-
-const MONEY_FILLS = {
-  achieved: "bg-success",
-  remaining: "bg-neutral/40",
-  onHold: "held-stripes",
-  // The locked Reports design (3 Dec 2026): closed, not achieved is neutral, never red.
-  notAchieved: "bg-neutral-soft",
-} as const;
-const MONEY_NAMES = {
-  achieved: "Achieved",
-  remaining: "Remaining",
-  onHold: "On hold",
-  notAchieved: "Closed, not achieved",
-} as const;
 
 /**
  * The month's money at a glance (v3.6; the locked Reports design, 3 Dec 2026): the ring is the

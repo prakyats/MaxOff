@@ -69,6 +69,7 @@ export {
 export { approveDay } from "./actions/review";
 /** The month summary (3b.4): one person's IST month or the team's, for the Owner. */
 export { getMonthSummary } from "./data/summary";
+export { TeamCard, TeamCardSkeleton } from "./components/team-card";
 export type { MonthCalendar, MonthSummary } from "./domain/summary";
 export { monthAlso, monthDaysWords, teamMonthWords, workingSoFar } from "./domain/summary";
 export {

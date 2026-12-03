@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  unpaidSoFar,
   claimActions,
   claimDetail,
   claimOutcome,
@@ -145,5 +146,21 @@ describe("the schemas", () => {
   it("the receipt amount may be zero, never negative", () => {
     expect(receiptAboveSchema.safeParse({ receiptAbove: 0 }).success).toBe(true);
     expect(receiptAboveSchema.safeParse({ receiptAbove: -1 }).success).toBe(false);
+  });
+});
+
+describe("the Reports landing's expenses to pay (v3.7)", () => {
+  it("adds every approved, unpaid claim exactly, and counts the ones dated before this month", () => {
+    expect(
+      unpaidSoFar(
+        [
+          { amount: 0.1, expenseDate: "2026-11-28" },
+          { amount: 0.2, expenseDate: "2026-12-02" },
+          { amount: 1200, expenseDate: "2026-12-01" },
+        ],
+        "2026-12-01",
+      ),
+    ).toEqual({ paise: 120030, count: 3, earlier: 1 });
+    expect(unpaidSoFar([], "2026-12-01")).toEqual({ paise: 0, count: 0, earlier: 0 });
   });
 });

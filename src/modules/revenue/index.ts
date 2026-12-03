@@ -24,6 +24,8 @@ export { RevenueSkeleton } from "./components/revenue-skeleton";
 export { readRevenueMonth, readRevenueMonths } from "./data/revenue";
 export { RevenueMonths, RevenueMonthsSkeleton } from "./components/revenue-months";
 export { parseCategory, parseMonth } from "./domain/revenue";
+export { MoneyCard, MoneyCardSkeleton } from "./components/money-card";
+export { MoneyCloseRow, MoneyCloseRowSkeleton } from "./components/money-close-row";
 // The month close (v3.5 U3): the one read and its shape, for the close screen (U4) and a closed month
 // on the Revenue page (U5). The close and the correction are this module's actions, reached only
 // through the close screen's own client components (U4). `MonthCloseScreen` and

@@ -645,7 +645,12 @@ test.describe("the month close reminder on Reports (U6)", () => {
       await expect(line.locator('[data-slot="report-month-close-text"]')).toHaveText(
         reminderWords(named),
       );
-      await expect(line).toContainText(monthReminderAction({ month: named, more: 0 }, today));
+      // The row's words, then the page it opens; its whole name says the action too.
+      await expect(line).toContainText("Month close");
+      await expect(line).toHaveAttribute(
+        "aria-label",
+        new RegExp(`\\. ${monthReminderAction({ month: named, more: 0 }, today)}$`),
+      );
       await expect(line).toHaveAttribute("href", `/reports/close/${slug(named)}`);
       await expect(line).not.toContainText("₹");
       await expectNoHorizontalScroll(page);
@@ -665,7 +670,8 @@ test.describe("the month close reminder on Reports (U6)", () => {
       await page.goto("/reports");
       await hydrated(page);
       await expectSettled(page);
-      // The line stays in its box (advisor 3 Dec): the next month due, or the quiet line to Revenue.
+      // The row stays in its box (advisor 3 Dec): the next month due, or the quiet row: the latest
+      // closed month (opening its close screen), or nothing closed (opening Revenue).
       const after = reminderLine(page);
       await expect(after).toHaveCount(1);
       if ((await after.getAttribute("data-state")) === "quiet") {
@@ -673,7 +679,7 @@ test.describe("the month close reminder on Reports (U6)", () => {
         await expect(after.locator('[data-slot="report-month-close-text"]')).toHaveText(
           /^(No month waiting to close|.+ closed \d{1,2} [A-Z][a-z]{2} · v\d+)$/,
         );
-        await expect(after).toHaveAttribute("href", "/reports/revenue");
+        await expect(after).toHaveAttribute("href", /^\/reports\/(close\/\d{4}-\d{2}|revenue)$/);
       } else {
         await expect(after).not.toHaveAttribute("data-month", slug(month));
       }

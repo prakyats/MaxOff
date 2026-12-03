@@ -104,10 +104,7 @@ test.describe("Where work is stuck", () => {
       await page.goto("/today");
       await page.goto("/reports");
       await hydrated(page);
-      await page
-        .locator('[data-slot="reports-list"]')
-        .getByRole("link", { name: /^Where work is stuck/ })
-        .click();
+      await page.locator('[data-slot="work-stuck"]').click();
       await expect(page).toHaveURL(/\/reports\/stages$/);
       // The tick sits before this month's cycle start: a custom range holds it.
       await page.goto(range());
