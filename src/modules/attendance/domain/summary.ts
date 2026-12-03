@@ -102,3 +102,54 @@ export function pendingText(pendingDays: number): string | null {
   if (pendingDays === 0) return null;
   return `${pendingDays} ${pendingDays === 1 ? "day" : "days"} waiting for your review`;
 }
+
+/**
+ * A month at a glance (v3.6 "Reports at a glance" part 2, owner-approved 2–3 Dec 2026): the
+ * working days split into worked, leave, absent, waiting for the Owner and still ahead, as shares
+ * (0–100) that add up to the working days. One person's, or the team's summed (`sumMonth`).
+ */
+export type MonthGlancePart = "worked" | "leave" | "absent" | "waiting" | "ahead";
+
+export function monthGlance(
+  month: Pick<
+    MonthSummary,
+    "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"
+  >,
+): { percent: number; parts: { part: MonthGlancePart; share: number }[] } {
+  if (month.workingDays <= 0) return { percent: 0, parts: [] };
+  const share = (days: number) => (Math.max(0, days) / month.workingDays) * 100;
+  const used = month.daysWorked + month.leaveDays + month.absentDays + month.pendingDays;
+  const parts = [
+    { part: "worked" as const, share: share(month.daysWorked) },
+    { part: "leave" as const, share: share(month.leaveDays) },
+    { part: "absent" as const, share: share(month.absentDays) },
+    { part: "waiting" as const, share: share(month.pendingDays) },
+    { part: "ahead" as const, share: share(month.workingDays - used) },
+  ];
+  // Days worked on days off can lift the total past the working days: scale back to the whole.
+  const total = parts.reduce((sum, part) => sum + part.share, 0);
+  const scaled =
+    total > 100 ? parts.map((part) => ({ ...part, share: (part.share / total) * 100 })) : parts;
+  return {
+    percent: Math.min(100, Math.round(share(month.daysWorked))),
+    parts: scaled.filter((part) => part.share > 0),
+  };
+}
+
+/** The team's month: every person's figures added up (the Month report's ring). */
+export function sumMonth(
+  people: readonly Pick<
+    MonthSummary,
+    "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"
+  >[],
+): Pick<MonthSummary, "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"> {
+  const add = (pick: (p: (typeof people)[number]) => number) =>
+    people.reduce((sum, person) => sum + pick(person), 0);
+  return {
+    workingDays: add((p) => p.workingDays),
+    daysWorked: add((p) => p.daysWorked),
+    leaveDays: add((p) => p.leaveDays),
+    absentDays: add((p) => p.absentDays),
+    pendingDays: add((p) => p.pendingDays),
+  };
+}

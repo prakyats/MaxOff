@@ -7,9 +7,11 @@ import {
   CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { TeamMonthGlanceSkeleton } from "@/modules/attendance";
 
 /**
- * The team's month (3b.4): the header with its back, the month switcher row, then one row per
+ * The team's month (3b.4): the header with its back, the month switcher row, the team's month at a
+ * glance (v3.6), then one row per
  * person traced as `TeamMonthList` draws it (3b review): the name over the days line on the
  * left, the four month counts (v1.9 W4), the unpaid figure and the chevron on the right. A row
  * with days waiting adds one line.
@@ -27,7 +29,9 @@ export default function Loading() {
         <Skeleton className="h-4 w-28" />
         <Skeleton className="size-11 rounded-md md:size-8" />
       </div>
-      <div>
+      <div className="flex flex-col gap-4">
+        {/* v3.6: the team's month at a glance (the ring, its counts, the bar and its key). */}
+        <TeamMonthGlanceSkeleton />
         <ul
           aria-hidden
           data-slot="loading-team-month"
@@ -45,6 +49,8 @@ export default function Loading() {
               <span className={cn("flex flex-col gap-1.5", CARD_ROW_TITLE)}>
                 <Skeleton className="h-4 w-2/5" />
                 <Skeleton className="h-3.5 w-3/4" />
+                {/* v3.6: the person's month bar. */}
+                <Skeleton className="h-1.5 w-full max-w-48 rounded-full" />
               </span>
               {/* v1.9 W4: the four month counts, two rows of two on a phone, four labelled
                   columns on a laptop (`MonthHoursFigures`). */}

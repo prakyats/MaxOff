@@ -11,6 +11,7 @@ import {
   monthLabel,
   monthOf,
   monthRange,
+  TeamMonthGlance,
   TeamMonthList,
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
@@ -87,7 +88,8 @@ export default async function TeamMonthPage({
         previousLabel="Previous month"
         nextLabel="Next month"
       />
-      <div>
+      <div className="flex flex-col gap-4">
+        {summaries.length > 0 ? <TeamMonthGlance summaries={summaries} /> : null}
         <TeamMonthList summaries={summaries} month={month} extra={extra} />
       </div>
     </>

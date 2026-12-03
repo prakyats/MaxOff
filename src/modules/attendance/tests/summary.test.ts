@@ -6,6 +6,8 @@ import {
   pendingText,
   summaryLines,
   workedHalfDays,
+  monthGlance,
+  sumMonth,
 } from "../domain/summary";
 
 const SUMMARY: MonthSummary = {
@@ -131,5 +133,44 @@ describe("pendingText", () => {
     expect(pendingText(0)).toBeNull();
     expect(pendingText(1)).toBe("1 day waiting for your review");
     expect(pendingText(3)).toBe("3 days waiting for your review");
+  });
+});
+
+describe("the month at a glance (v3.6)", () => {
+  const month = (over: Partial<Parameters<typeof monthGlance>[0]>) => ({
+    workingDays: 22,
+    daysWorked: 0,
+    leaveDays: 0,
+    absentDays: 0,
+    pendingDays: 0,
+    ...over,
+  });
+
+  it("splits the working days into worked, leave, absent, waiting and ahead, adding up", () => {
+    const glance = monthGlance(
+      month({ daysWorked: 11, leaveDays: 2, absentDays: 1, pendingDays: 2 }),
+    );
+    expect(glance.percent).toBe(50);
+    expect(glance.parts.map((part) => part.part)).toEqual([
+      "worked",
+      "leave",
+      "absent",
+      "waiting",
+      "ahead",
+    ]);
+    expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
+  });
+
+  it("days worked on days off never push the bar past the whole; no working days, nothing", () => {
+    const glance = monthGlance(month({ workingDays: 10, daysWorked: 12 }));
+    expect(glance.percent).toBe(100);
+    expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
+    expect(monthGlance(month({ workingDays: 0 }))).toEqual({ percent: 0, parts: [] });
+  });
+
+  it("adds the team up", () => {
+    expect(
+      sumMonth([month({ daysWorked: 5, leaveDays: 1 }), month({ daysWorked: 3, pendingDays: 2 })]),
+    ).toEqual({ workingDays: 44, daysWorked: 8, leaveDays: 1, absentDays: 0, pendingDays: 2 });
   });
 });
