@@ -33,7 +33,7 @@
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.2 Today | merged (#190) | **live** as `v3.2.0` (2 Dec, tag on 029ce7ca; with #191 held tap on layer openers, #193/#194 spec fixes) | — | `docs/handoff/phase-v32-today.md` |
 | v3.2.1 Today readable | merged (#197) | **live** as `v3.2.1` (3 Dec 2026: owner checked staging, tagged c7584e6f, approved the deploy) | — | `docs/handoff/fix-v321-today-readable.md` |
-| v3.5 Month close | `v35-month-close` (local, not pushed) | v3.6 merged in (b2a37f0); Remaining = open work, stored On hold for closed months, close states on Revenue's six months, page 12, Reports close line; check + touched e2e green | HOLD for the advisor's GO (after the CI ports PR) → ONE push → PR | `docs/handoff/v35-month-close.md` |
+| v3.5 Month close | `v35-month-close` (#204 open; local head ahead, not pushed) | v3.7 merged in; close row in the Money card (`month_close_line`); check + touched e2e green; pictures retaken | GO on 6 Dec morning: merge main → PATCH PR body → ONE push → owner walks (November) | `docs/handoff/v35-month-close.md` |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
 | v6.0 Admin calendar | `phase-v60` @ bd8b8ed5 (#154) | conflicts with `main` | merge `main`, full CI | branch PROGRESS |
