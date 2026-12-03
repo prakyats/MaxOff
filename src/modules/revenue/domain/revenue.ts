@@ -533,6 +533,8 @@ export type RevenueView = {
   empty: boolean;
   /** v2.5: the lines shown that are not billed yet, by cycle, for "Mark all N billed". */
   unbilled: string[];
+  /** v3.6 (locked design): the lines with a deliverable not priced yet ("2 lines not priced yet"). */
+  notPricedLines: number;
 };
 
 export function revenueView(read: RevenueMonth, filter: CategoryFilter): RevenueView {
@@ -546,6 +548,7 @@ export function revenueView(read: RevenueMonth, filter: CategoryFilter): Revenue
     clients: groupByClient(lines),
     empty: lines.length === 0 && advances.received === 0 && advances.returned === 0,
     unbilled: unbilledCycleIds(lines),
+    notPricedLines: lines.filter((line) => line.kind === "cycle" && line.notPricedCount > 0).length,
   };
 }
 
@@ -564,6 +567,25 @@ export type MoneyGlance = {
  * less what waits on held projects and what was closed, not achieved), On hold and Not achieved.
  * An override that lifts Achieved above Potential fills the whole bar with Achieved.
  */
+/**
+ * The money ring's four figures (v3.6; the locked Reports design, 3 Dec 2026): Achieved, what is
+ * still open (Remaining less what waits on held projects and what was closed), On hold and Closed,
+ * not achieved. They add up to Potential, as the bar's parts do.
+ */
+export function moneyParts(totals: Totals): {
+  achieved: number;
+  open: number;
+  onHold: number;
+  closedNotAchieved: number;
+} {
+  return {
+    achieved: totals.achieved,
+    open: Math.max(0, totals.remaining - totals.onHold - totals.closedNotAchieved),
+    onHold: totals.onHold,
+    closedNotAchieved: totals.closedNotAchieved,
+  };
+}
+
 export function moneyGlance(totals: Totals): MoneyGlance {
   const whole = Math.max(totals.potential, totals.achieved);
   if (whole <= 0) return { percent: 0, parts: [] };

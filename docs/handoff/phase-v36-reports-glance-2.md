@@ -45,6 +45,15 @@ Branched from `phase-v34-reports-glance` (part 1, #199) after `main` merged into
 ## Loading trace for People's strips (advisor 3 Dec, option 2)
 - Since Days sits under "Tasks by person" (option a), the strips' skeleton is measured only after that section has settled: `loading-screens.spec.ts` gained a `beforeMeasure` hook (beside `settle`), and the strips entry waits for "Tasks by person" (no `loading-people-report`, a `people-block` or `people-empty` shown). No assertion was weakened; "Tasks by person" keeps its own entry. Green on desktop, mobile and mobile-lg, twice each.
 
+## Locked Reports design (owner, 3 Dec 2026): v3.6 aligned
+`docs/design/reports-final-locked.html` (cherry-picked d179904d). Changed to match it:
+- **Month:** each person's row carries the day strip (moved from People) in place of the 4-part bar, the legend under the card; the Team card is "Team · ‹Month› so far" with the working days gone and how many people, the ring of days worked of the working days so far, Leave / Absent / Not decided / Half days and the bar of those parts (no key). Month now reads `report_people_days`.
+- **People:** tasks only (no Days, no attendance lines; its `month_summary` read is gone).
+- **Day strip** (`core/ui/composites/day-strip.tsx`) in the locked colours.
+- **Revenue:** the ring says "54% achieved"; the four figures (Achieved, Remaining = what is still open, On hold, Closed, not achieved, neutral) are the bar's key and add up to Potential, said under the bar with the lines not priced yet; the last six months newest first under By client, "So far" on this month, two-decimal lakhs, a bar on one scale with Potential marked.
+- Header lines as drawn. The strips' `beforeMeasure` hook went with People's strips (Month's own trace covers them).
+- Left for later units (the file's "new"/"planned"): Month's late starts / overtime / comp leave row, "waiting for your review" foot, Expenses card with Mark paid, per-person non-zero facts row (v3.11); Revenue's By category, By client bars, Not billed / Advances / trends / freelancer slots, close state on the six months (v3.5); People's comparable row, Sort, delay charts, Free now (v3.10).
+
 ## Next
 1. Wait for the advisor: v3.4 live, then "your turn".
 2. Merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run).

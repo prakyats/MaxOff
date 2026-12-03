@@ -27,4 +27,10 @@ describe("formatRupeesShort (v3.4 part 2)", () => {
     expect(formatRupeesShort(0)).toBe("₹0");
     expect(formatRupeesShort(-42_000)).toBe("−₹42k");
   });
+
+  it("takes two decimals where a row asks (Revenue's months), never a trailing zero", () => {
+    expect(formatRupeesShort(6_55_000, 2)).toBe("₹6.55 L");
+    expect(formatRupeesShort(4_10_000, 2)).toBe("₹4.1 L");
+    expect(formatRupeesShort(6_00_000, 2)).toBe("₹6 L");
+  });
 });

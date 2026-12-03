@@ -583,87 +583,77 @@ test.describe("Reports at a glance, part 2", () => {
     if ((await page.locator('[data-slot="revenue-bar"] [data-part]').count()) > 0) {
       expect(await widthsAddUp(page, '[data-slot="revenue-bar"]')).toBeCloseTo(100, 0);
     }
+    // The locked design (3 Dec): newest first, this month marked "So far".
     const rows = page.locator('[data-slot="revenue-month-row"]');
     await expect(rows).toHaveCount(6);
-    await expect(rows.last().locator("a")).toHaveAttribute("aria-current", "page");
-    // A month opens in place, and the list then ends with it (the six months up to the one shown).
-    const tapped = (await rows.nth(4).locator("a").getAttribute("aria-label"))?.split(":")[0] ?? "";
+    await expect(rows.first().locator("a")).toHaveAttribute("aria-current", "page");
+    await expect(rows.first().locator('[data-slot="revenue-month-state"]')).toHaveText("So far");
+    await expect(page.locator('[data-slot="revenue-potential"]')).toHaveText(/^Potential ₹/);
+    // A month opens in place, and the list then starts with it (the six months up to the one shown).
+    const tapped = (await rows.nth(1).locator("a").getAttribute("aria-label"))?.split(":")[0] ?? "";
     const before = await page.evaluate(() => history.length);
-    await rows.nth(4).locator("a").click();
+    await rows.nth(1).locator("a").click();
     await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
-    await expect(rows.last().locator("a")).toHaveAttribute("aria-current", "page");
-    await expect(rows.last().locator("a")).toHaveAttribute("aria-label", new RegExp(`^${tapped}:`));
+    await expect(rows.first().locator("a")).toHaveAttribute("aria-current", "page");
+    await expect(rows.first().locator("a")).toHaveAttribute(
+      "aria-label",
+      new RegExp(`^${tapped}:`),
+    );
     expect(await page.evaluate(() => history.length), "a month is a view: no history").toBe(before);
     await ringLabelsClear(page, "revenue-ring");
     await noScrollAtLargeText(page);
   });
 
-  test("Month: the team's ring, three counts and the bar that adds up; a bar per person", async ({
+  test("Month: the team's ring, four counts and the bar; a day strip per person, the legend under", async ({
     page,
   }) => {
     await page.goto("/reports/month");
     await hydrated(page);
     const glance = page.locator('[data-slot="team-month-glance"]');
+    await expect(glance.getByRole("heading", { name: /^Team · \w+ so far$/ })).toBeVisible();
+    await expect(glance).toContainText(/\d+ of \d+ working days gone · \d+ (person|people)/);
     await expect(glance.locator('[data-slot="month-ring"]')).toHaveAttribute(
       "aria-label",
       /of \d+ working days worked \(\d+%\)$/,
     );
-    await expect(glance.locator('[data-slot="team-month-counts"] > div')).toHaveCount(3);
-    expect(
-      await widthsAddUp(page, '[data-slot="team-month-glance"] [data-slot="month-bar"]'),
-    ).toBeCloseTo(100, 0);
+    await expect(glance.locator('[data-slot="team-month-counts"] > div')).toHaveCount(4);
+    for (const label of ["Leave", "Absent", "Not decided", "Half days"]) {
+      await expect(glance.locator('[data-slot="team-month-counts"]')).toContainText(label);
+    }
+    if ((await glance.locator('[data-slot="month-bar"] [data-part]').count()) > 0) {
+      expect(
+        await widthsAddUp(page, '[data-slot="team-month-glance"] [data-slot="month-bar"]'),
+      ).toBeLessThanOrEqual(100.5);
+    }
+    // Every person of the month has their strip (the read pages past PostgREST's 1000 rows), one
+    // cell a day of the month, today outlined.
     const rows = page.locator('[data-slot="team-month-row"]');
-    expect(await rows.count()).toBeGreaterThan(0);
-    await expect(rows.first().locator('[data-slot="month-bar"]')).toHaveCount(1);
+    const people = await rows.count();
+    expect(people).toBeGreaterThan(0);
+    await expect(page.locator('[data-slot="team-month-strip"]')).toHaveCount(people);
+    const today = todayIST();
+    const [y, m] = today.split("-").map(Number) as [number, number];
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const strip = rows.first().locator('[data-slot="day-strip"]');
+    await expect(strip.locator("[data-status]")).toHaveCount(days);
+    await expect(strip.locator("[data-today]")).toHaveCount(1);
+    await expect(strip).toHaveAttribute("aria-label", /: /);
+    await expect(page.locator('[data-slot="day-strip-key"]')).toContainText("Not decided");
+    // The 4-part bar per person is gone: the strip is the row's month.
+    await expect(rows.first().locator('[data-slot="month-bar"]')).toHaveCount(0);
     await ringLabelsClear(page, "month-ring");
     await noScrollAtLargeText(page);
   });
 
-  test("People: a strip per person, one cell a day; Week and Month, Custom up to 31 days", async ({
-    page,
-  }) => {
-    await page.goto("/reports/people?period=week");
-    await hydrated(page);
-    const strip = page.locator('[data-slot="people-strip"]').first();
-    await expect(strip.locator("[data-status]")).toHaveCount(7);
-    await expect(strip).toHaveAttribute("aria-label", /: .*(tasks?|No tasks)/);
-
-    // Every person of the month, however many (the read pages past PostgREST's 1000 rows): the
-    // same people as the Month report's rows (both month_summary's people).
-    await page.goto("/reports/month");
-    await hydrated(page);
-    const people = await page.locator('[data-slot="team-month-row"]').count();
+  test("People: tasks only, no day strips (they are on Month)", async ({ page }) => {
     await page.goto("/reports/people?period=month");
     await hydrated(page);
-    await expect(page.locator('[data-slot="people-strip-row"]')).toHaveCount(people);
-    const today = todayIST();
-    const [y, m] = today.split("-").map(Number) as [number, number];
-    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    await expect(
-      page.locator('[data-slot="people-strip"]').first().locator("[data-status]"),
-    ).toHaveCount(days);
-    await noScrollAtLargeText(page);
-
-    // A row opens the person; one back returns to the report.
-    const row = page.locator('[data-slot="people-strip-row"]').first();
-    await row.locator("a").click();
-    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}/);
-    await expectBackStack(page, [{ url: /\/reports\/people\?period=month$/ }]);
-
-    // Custom over 31 days: one line instead of the strips.
-    await page.goto(`/reports/people?from=${addISTDays(today, -40)}&to=${today}`);
-    await hydrated(page);
-    await expect(page.locator('[data-slot="people-strips-note"]')).toBeVisible();
-    await expect(page.locator('[data-slot="people-strips"]')).toHaveCount(0);
-    // Up to 31 days: the strips, a cell a day.
-    await page.goto(`/reports/people?from=${addISTDays(today, -30)}&to=${today}`);
-    await hydrated(page);
-    await expect(
-      page.locator('[data-slot="people-strip"]').first().locator("[data-status]"),
-    ).toHaveCount(31);
+    await expect(page.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Days", exact: true })).toHaveCount(0);
   });
 
-  test("installed: a month row leaves Revenue in one back; a strip row opens the person, one back returns", async ({
+  test("installed: a month row leaves Revenue in one back; a Month row with its strip opens the person's month, one back returns", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "desktop", "the installed app is a phone");
@@ -679,10 +669,10 @@ test.describe("Reports at a glance, part 2", () => {
     await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
     await expectBackStack(page, [{ url: /\/reports$/ }]);
 
-    await page.goto("/reports/people?period=month");
+    await page.goto("/reports/month");
     await hydrated(page);
-    await page.locator('[data-slot="people-strip-row"] a').first().click();
-    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
-    await expectBackStack(page, [{ url: /\/reports\/people\?period=month$/ }]);
+    await page.locator('[data-slot="team-month-row"] a').first().click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/month\?month=/);
+    await expectBackStack(page, [{ url: /\/reports\/month$/ }]);
   });
 });

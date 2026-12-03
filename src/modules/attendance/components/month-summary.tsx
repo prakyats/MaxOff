@@ -18,12 +18,11 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { type MonthHours, monthHoursCounts } from "../domain/hours";
 import {
   dayFigure,
-  type MonthGlancePart,
-  monthGlance,
   type MonthSummary,
   pendingText,
   sumMonth,
   summaryLines,
+  teamSoFar,
 } from "../domain/summary";
 
 /**
@@ -144,6 +143,47 @@ function MonthHoursFigures({ hours }: { hours: MonthHours }) {
   );
 }
 
+const NO_HOURS: MonthHours = {
+  lateDays: 0,
+  lateMinutes: 0,
+  leftUnanswered: 0,
+  earlyLeavesApproved: 0,
+  halfDaysMorning: 0,
+  halfDaysAfternoon: 0,
+};
+
+/**
+ * The four counts while they read (the Month report's loading screen): the same grid and cells,
+ * each label's and figure's own words drawn unseen so they wrap and sit on the page's baseline
+ * ("Left early, not answered" takes two lines in a laptop column).
+ */
+export function MonthHoursFiguresSkeleton() {
+  return (
+    <span
+      aria-hidden
+      className="order-last grid basis-full grid-cols-2 gap-x-4 gap-y-1 text-sm md:order-none md:basis-auto md:grid-cols-4 md:gap-x-3"
+    >
+      {monthHoursCounts(NO_HOURS).map((count) => (
+        <span
+          key={count.key}
+          className="flex min-w-0 items-baseline justify-between gap-2 md:w-28 md:flex-col md:items-end md:justify-start md:gap-0 md:text-right"
+        >
+          <span className="text-xs leading-tight md:w-full">
+            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+              {count.short}
+            </span>
+          </span>
+          <span className="font-medium tabular-nums">
+            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+              {count.value}
+            </span>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Which of the ten lines carry a detail line under the label (`summaryLines`). */
 const LINES_WITH_DETAIL = [false, true, false, false, false, false, true, false, true, true];
 /** v1.9 W4: the four month counts under them (each detail line only above zero: not reserved). */
@@ -186,10 +226,13 @@ export function TeamMonthList({
   summaries,
   month,
   extra,
+  strips,
 }: {
   summaries: MonthSummary[];
   month: string;
   extra?: Readonly<Record<string, ReactNode>>;
+  /** v3.6: each person's day strip by member id, drawn by the page (`DayStrip`). */
+  strips?: Readonly<Record<string, ReactNode>>;
 }) {
   if (summaries.length === 0) {
     return (
@@ -222,8 +265,6 @@ export function TeamMonthList({
                   Worked {dayFigure(summary.daysWorked)} of {summary.workingDays} · additional leave{" "}
                   {dayFigure(summary.additionalLeave)}
                 </span>
-                {/* v3.6: their month as the team's bar, small (worked, leave, absent, waiting). */}
-                <MonthBar month={summary} className="mt-1 h-1.5 max-w-48" />
                 {summary.pendingDays > 0 ? (
                   <StatusDot
                     status="pending_review"
@@ -246,6 +287,12 @@ export function TeamMonthList({
                 <span className="min-w-0 text-right">{extra?.[summary.memberId] ?? null}</span>
                 <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
               </span>
+              {/* v3.6 (locked design): their month day by day, across the row (the page's strip). */}
+              {strips?.[summary.memberId] ? (
+                <span className="basis-full pt-1" data-slot="team-month-strip">
+                  {strips[summary.memberId]}
+                </span>
+              ) : null}
             </DrillLink>
           </li>
         ))}
@@ -254,144 +301,153 @@ export function TeamMonthList({
   );
 }
 
-/** The month's parts in order (v3.6): green worked, grey leave, red absent, amber waiting. */
-const MONTH_FILLS: Record<MonthGlancePart, string> = {
+/** The team bar's parts (locked Reports design): worked green, leave grey, absent red, not decided amber. */
+const TEAM_FILLS = {
   worked: "bg-success",
   leave: "bg-neutral/40",
   absent: "bg-danger",
   waiting: "bg-attention",
-  ahead: "bg-transparent",
-};
-const MONTH_NAMES: Record<MonthGlancePart, string> = {
+} as const;
+const TEAM_NAMES = {
   worked: "Worked",
   leave: "Leave",
   absent: "Absent",
-  waiting: "Waiting for you",
-  ahead: "Still ahead",
-};
+  waiting: "Not decided",
+} as const;
 
-function MonthBar({
-  month,
-  className,
-  label,
-}: {
-  month: Parameters<typeof monthGlance>[0];
-  className: string;
-  label?: string;
-}) {
+/** The card's frame, shared with its skeleton. */
+const TEAM_CARD =
+  "border-border bg-card shadow-raised flex flex-col gap-3 rounded-xl border px-4 py-4 sm:px-5";
+
+function TeamCardHead({ title, sub }: { title: string; sub: ReactNode }) {
   return (
-    <GlanceBar
-      slot="month-bar"
-      className={className}
-      label={label}
-      parts={monthGlance(month).parts.map((part) => ({ ...part, fill: MONTH_FILLS[part.part] }))}
-    />
+    <header className="flex flex-col gap-0.5">
+      <h2 className="text-base leading-tight font-semibold">Team · {title}</h2>
+      <div className="text-muted-foreground text-sm">{sub}</div>
+    </header>
   );
 }
 
 /**
- * The team's month at a glance (v3.6 "Reports at a glance" part 2): the ring of days worked of the
- * working days, the leave, absent and waiting counts beside it, and the bar that adds up to the
- * working days, with its key. From `month_summary()`, the read the page already makes.
+ * The team's month at a glance (v3.6; the locked Reports design, 3 Dec 2026): "Team · December so
+ * far", the month's working days gone and how many people, the ring of days worked of the working
+ * days so far (every person's, from the day strips), Leave, Absent, Not decided and Half days
+ * beside it, and the bar of those parts. From `month_summary()` and the strips' tally.
  */
-export function TeamMonthGlance({ summaries }: { summaries: MonthSummary[] }) {
+export function TeamMonthGlance({
+  summaries,
+  title,
+  days,
+}: {
+  summaries: MonthSummary[];
+  /** "December so far" (this month) or "November". */
+  title: string;
+  /** The month's working days, those gone, and every person's working days so far, summed. */
+  days: { working: number; gone: number; soFarTotal: number };
+}) {
   const team = sumMonth(summaries);
-  const glance = monthGlance(team);
-  const counts: [MonthGlancePart, number][] = [
-    ["leave", team.leaveDays],
-    ["absent", team.absentDays],
-    ["waiting", team.pendingDays],
-  ];
+  const glance = teamSoFar(team, days.soFarTotal);
+  const sub =
+    days.gone < days.working
+      ? `${days.gone} of ${days.working} working days gone · ${peopleWords(summaries.length)}`
+      : `${days.working} working days · ${peopleWords(summaries.length)}`;
+  const counts = [
+    { part: "leave", label: "Leave", value: team.leaveDays, fill: TEAM_FILLS.leave, tone: "" },
+    {
+      part: "absent",
+      label: "Absent",
+      value: team.absentDays,
+      fill: TEAM_FILLS.absent,
+      tone: "text-danger",
+    },
+    {
+      part: "waiting",
+      label: "Not decided",
+      value: team.pendingDays,
+      fill: TEAM_FILLS.waiting,
+      tone: "text-attention",
+    },
+    { part: "half", label: "Half days", value: team.halfDays, fill: "bg-neutral-soft", tone: "" },
+  ] as const;
   return (
-    <section
-      aria-label="The team's month"
-      data-slot="team-month-glance"
-      className="border-border bg-card shadow-raised flex flex-col gap-3 rounded-lg border px-4 py-4"
-    >
+    <section aria-label="The team's month" data-slot="team-month-glance" className={TEAM_CARD}>
+      <TeamCardHead title={title} sub={sub} />
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <GlanceRing
           value={glance.percent}
           slot="month-ring"
-          label={`${dayFigure(team.daysWorked)} of ${team.workingDays} working days worked (${glance.percent}%)`}
+          label={`${dayFigure(team.daysWorked)} of ${days.soFarTotal} working days worked (${glance.percent}%)`}
         >
           <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">
             {dayFigure(team.daysWorked)}
           </span>
           <span className="text-muted-foreground text-xs leading-none tabular-nums">
-            of {team.workingDays}
+            of {days.soFarTotal}
           </span>
         </GlanceRing>
         <dl
-          className="grid min-w-0 flex-1 basis-40 grid-cols-1 gap-1.5 text-sm"
+          className="grid min-w-0 flex-1 basis-48 grid-cols-2 items-start gap-x-3 gap-y-1.5 text-sm"
           data-slot="team-month-counts"
         >
-          {counts.map(([part, days]) => (
-            <div key={part} className="flex items-baseline gap-2" data-part={part}>
+          {counts.map((count) => (
+            <div
+              key={count.part}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
+              data-part={count.part}
+            >
               <span
                 aria-hidden
-                className={cn("size-2.5 shrink-0 self-center rounded-sm", MONTH_FILLS[part])}
+                className={cn("size-2.5 shrink-0 self-center rounded-sm", count.fill)}
               />
               <dd
-                className={cn(
-                  "min-w-[1.4em] text-right text-lg font-semibold tabular-nums",
-                  days > 0 && part === "absent" && "text-danger",
-                  days > 0 && part === "waiting" && "text-attention",
-                )}
+                className={cn("text-lg font-semibold tabular-nums", count.value > 0 && count.tone)}
               >
-                {dayFigure(days)}
+                {dayFigure(count.value)}
               </dd>
-              <dt className="text-muted-foreground">{MONTH_NAMES[part]}</dt>
+              <dt className="text-muted-foreground">{count.label}</dt>
             </div>
           ))}
         </dl>
       </div>
-      <MonthBar
-        month={team}
+      <GlanceBar
+        slot="month-bar"
         className="h-3"
         label={glance.parts
-          .map((part) => `${MONTH_NAMES[part.part]} ${Math.round(part.share)}%`)
+          .map((part) => `${TEAM_NAMES[part.part]} ${Math.round(part.share)}%`)
           .join(", ")}
+        parts={glance.parts.map((part) => ({ ...part, fill: TEAM_FILLS[part.part] }))}
       />
-      <ul
-        className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
-        data-slot="month-key"
-      >
-        {glance.parts
-          .filter((part) => part.part !== "ahead")
-          .map((part) => (
-            <li key={part.part} className="flex items-center gap-1.5" data-part={part.part}>
-              <span aria-hidden className={cn("size-2.5 rounded-sm", MONTH_FILLS[part.part])} />
-              {MONTH_NAMES[part.part]}
-            </li>
-          ))}
-      </ul>
     </section>
   );
 }
 
-/** The team's month card while it reads: the ring beside its lines, the bar and the key. */
-export function TeamMonthGlanceSkeleton() {
+function peopleWords(count: number): string {
+  return `${count} ${count === 1 ? "person" : "people"}`;
+}
+
+/** The team's month card while it reads: its header (the words drawn unseen), the ring and counts, the bar. */
+export function TeamMonthGlanceSkeleton({ title }: { title: string }) {
   return (
-    <div
-      aria-hidden
-      data-slot="team-month-glance-loading"
-      className="border-border bg-card shadow-raised flex flex-col gap-3 rounded-lg border px-4 py-4"
-    >
+    <div aria-hidden data-slot="team-month-glance-loading" className={TEAM_CARD}>
+      <TeamCardHead
+        title={title}
+        sub={
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+          </span>
+        }
+      />
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />
-        <div className="grid min-w-0 flex-1 basis-40 grid-cols-1 gap-1.5">
-          {[0, 1, 2].map((line) => (
+        <div className="grid min-w-0 flex-1 basis-48 grid-cols-2 gap-x-3 gap-y-1.5">
+          {[0, 1, 2, 3].map((line) => (
             <span key={line} className="flex h-7 items-center">
-              <Skeleton className="h-4 w-32 max-w-full" />
+              <Skeleton className="h-4 w-24 max-w-full" />
             </span>
           ))}
         </div>
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
-      <div className="flex h-4 items-center gap-4">
-        <Skeleton className="h-3 w-14" />
-        <Skeleton className="h-3 w-14" />
-      </div>
     </div>
   );
 }

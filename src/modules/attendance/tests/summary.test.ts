@@ -6,7 +6,7 @@ import {
   pendingText,
   summaryLines,
   workedHalfDays,
-  monthGlance,
+  teamSoFar,
   sumMonth,
 } from "../domain/summary";
 
@@ -136,9 +136,8 @@ describe("pendingText", () => {
   });
 });
 
-describe("the month at a glance (v3.6)", () => {
-  const month = (over: Partial<Parameters<typeof monthGlance>[0]>) => ({
-    workingDays: 22,
+describe("the team's month so far (v3.6, locked design)", () => {
+  const team = (over: Partial<Parameters<typeof teamSoFar>[0]>) => ({
     daysWorked: 0,
     leaveDays: 0,
     absentDays: 0,
@@ -146,31 +145,37 @@ describe("the month at a glance (v3.6)", () => {
     ...over,
   });
 
-  it("splits the working days into worked, leave, absent, waiting and ahead, adding up", () => {
-    const glance = monthGlance(
-      month({ daysWorked: 11, leaveDays: 2, absentDays: 1, pendingDays: 2 }),
+  it("splits the working days so far into worked, leave, absent and not decided", () => {
+    const glance = teamSoFar(
+      team({ daysWorked: 131.5, leaveDays: 8, absentDays: 2, pendingDays: 2.5 }),
+      144,
     );
-    expect(glance.percent).toBe(50);
-    expect(glance.parts.map((part) => part.part)).toEqual([
-      "worked",
-      "leave",
-      "absent",
-      "waiting",
-      "ahead",
-    ]);
+    expect(glance.percent).toBe(91);
+    expect(glance.parts.map((part) => part.part)).toEqual(["worked", "leave", "absent", "waiting"]);
     expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
   });
 
-  it("days worked on days off never push the bar past the whole; no working days, nothing", () => {
-    const glance = monthGlance(month({ workingDays: 10, daysWorked: 12 }));
+  it("never past the whole; nothing so far, nothing", () => {
+    const glance = teamSoFar(team({ daysWorked: 12 }), 10);
     expect(glance.percent).toBe(100);
     expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
-    expect(monthGlance(month({ workingDays: 0 }))).toEqual({ percent: 0, parts: [] });
+    expect(teamSoFar(team({}), 0)).toEqual({ percent: 0, parts: [] });
   });
 
-  it("adds the team up", () => {
+  it("adds the team up, half days too", () => {
+    const person = (over: object) => ({ workingDays: 22, halfDays: 0, ...team(over) });
     expect(
-      sumMonth([month({ daysWorked: 5, leaveDays: 1 }), month({ daysWorked: 3, pendingDays: 2 })]),
-    ).toEqual({ workingDays: 44, daysWorked: 8, leaveDays: 1, absentDays: 0, pendingDays: 2 });
+      sumMonth([
+        person({ daysWorked: 5, leaveDays: 1, halfDays: 1 }),
+        person({ daysWorked: 3, pendingDays: 2 }),
+      ]),
+    ).toEqual({
+      workingDays: 44,
+      daysWorked: 8,
+      leaveDays: 1,
+      absentDays: 0,
+      pendingDays: 2,
+      halfDays: 1,
+    });
   });
 });

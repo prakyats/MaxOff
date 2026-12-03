@@ -76,6 +76,7 @@ export {
   MonthSummarySkeleton,
   TeamMonthGlance,
   TeamMonthGlanceSkeleton,
+  MonthHoursFiguresSkeleton,
   TeamMonthList,
 } from "./components/month-summary";
 /** The Review panel's context (B4): the person's week, behind `GET /api/attendance/review-context`. */

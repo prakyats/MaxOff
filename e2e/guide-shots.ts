@@ -1422,16 +1422,19 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   // v3.6: People's day strips, one row per person.
   {
     id: "owner/report-people-days",
-    path: () => `/reports/people?period=month&at=${lastMonth()}`,
+    // The locked design (3 Dec): the day strips are on Month, across each person's row.
+    path: () => `/reports/month?month=${lastMonth().slice(0, 7)}`,
     prepare: async (page) => {
       await decidedLastMonth();
       await page.reload();
     },
     highlight: (page) =>
-      page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
-    crop: (page) => page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
+      page
+        .locator('[data-slot="team-month-row"]', { hasText: "Sample Member" })
+        .locator('[data-slot="team-month-strip"]'),
+    crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
     badge: 5,
-    alt: "A person's row in the People report's Days, last month: a small square per day coloured by how the day went (in, late, half day, leave, absent), then the days that need a word and their tasks.",
+    alt: "A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).",
   },
   {
     id: "owner/report-people",

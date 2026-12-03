@@ -528,11 +528,13 @@ test.describe("the Revenue page, v2.5", () => {
       await hydrated(page);
       await expectSettled(page);
       await expect(page.locator('[data-slot="revenue-month-label"]')).toHaveText(monthLabel(month));
-      await expect(page.locator('[data-slot="revenue-potential"] dd')).toHaveText("₹90,000");
-      await expect(page.locator('[data-slot="revenue-remaining"] dd').first()).toHaveText(
-        "₹90,000",
+      // The locked design (3 Dec): the four figures add up to Potential; Remaining is what is
+      // still open, On hold beside it.
+      await expect(page.locator('[data-slot="revenue-potential"]')).toHaveText(
+        /^Potential ₹90,000/,
       );
-      await expect(page.locator('[data-slot="revenue-on-hold"]')).toHaveText("On hold ₹30,000");
+      await expect(page.locator('[data-slot="revenue-remaining"] dd')).toHaveText("₹60,000");
+      await expect(page.locator('[data-slot="revenue-on-hold"] dd')).toHaveText("₹30,000");
       const card = page.locator('[data-slot="revenue-client"]', { hasText: name });
       await expect(card).toContainText("Remaining ₹90,000 (On hold ₹30,000)");
       const line = (project: string) =>

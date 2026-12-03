@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { formatRupees, formatRupeesShort } from "@/core/lib/rupees";
+import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -24,6 +24,7 @@ import {
   lineStatus,
   markAllLabel,
   moneyGlance,
+  moneyParts,
   monthSwitcher,
   onHoldText,
   type RevenueException,
@@ -39,7 +40,6 @@ import { BillingSheetButton } from "./billing-sheet-button";
 import {
   REVENUE_CARD,
   REVENUE_CLIENT_HEAD,
-  REVENUE_FIGURE,
   REVENUE_FILTER,
   REVENUE_GLANCE,
   REVENUE_GLANCE_BAND,
@@ -76,7 +76,7 @@ export async function RevenueReport({
   months,
 }: {
   read: Promise<RevenueMonth>;
-  /** v3.6: the six month rows, streamed in their own boundary under the summary card. */
+  /** v3.6: the six month rows, streamed in their own boundary at the page's end. */
   months?: ReactNode;
   category: CategoryFilter;
   /** Today in IST (`todayIST()`): "Mark all N billed" marks them on this day by default. */
@@ -150,7 +150,7 @@ export async function RevenueReport({
       </nav>
 
       <div className={REVENUE_CARD} data-slot="revenue-summary">
-        <MoneyGlanceBand totals={view.totals} />
+        <MoneyGlanceBand totals={view.totals} notPricedLines={view.notPricedLines} />
         {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
         {view.unbilled.length > 0 ? (
           <div className={REVENUE_LINE} data-slot="revenue-mark-all">
@@ -186,17 +186,7 @@ export async function RevenueReport({
             ) : null}
           </p>
         ) : null}
-        {view.totals.closedNotAchieved > 0 ? (
-          <p
-            className="text-muted-foreground px-4 py-3 break-words tabular-nums"
-            data-slot="revenue-closed"
-          >
-            Closed, not achieved {formatRupees(view.totals.closedNotAchieved)}
-          </p>
-        ) : null}
       </div>
-
-      {months}
 
       {view.empty ? (
         <EmptyState title="No revenue this month." />
@@ -217,6 +207,9 @@ export async function RevenueReport({
           ) : null}
         </>
       )}
+
+      {/* v3.6 (locked design): the last six months, under By client. */}
+      {months}
     </div>
   );
 }
@@ -247,13 +240,20 @@ function PagerLink({
 }
 
 /**
- * v3.4 part 2 (the owner-approved sample): the month's money at a glance. The ring is Achieved of
- * Potential, the three exact figures sit beside it, and the bar splits Potential into Achieved,
- * what is still open, what waits on held projects and what was closed, not achieved (red: lost
- * money, as the sample), with its key. Owner only, like the page.
+ * The month's money at a glance (v3.6; the locked Reports design, 3 Dec 2026): the ring is the
+ * share achieved ("54% achieved"), the four figures beside it (Achieved, Remaining, On hold,
+ * Closed, not achieved) are the bar's parts and its key, and they add up to Potential, said under
+ * the bar with the lines not priced yet. Owner only, like the page.
  */
-function MoneyGlanceBand({ totals }: { totals: Totals }) {
+function MoneyGlanceBand({ totals, notPricedLines }: { totals: Totals; notPricedLines: number }) {
   const glance = moneyGlance(totals);
+  const parts = moneyParts(totals);
+  const figures = [
+    ["achieved", parts.achieved, "revenue-achieved"],
+    ["remaining", parts.open, "revenue-remaining"],
+    ["onHold", parts.onHold, "revenue-on-hold"],
+    ["notAchieved", parts.closedNotAchieved, "revenue-closed"],
+  ] as const;
   return (
     <div className={REVENUE_GLANCE} data-slot="revenue-glance">
       <div className={REVENUE_GLANCE_BAND}>
@@ -262,67 +262,47 @@ function MoneyGlanceBand({ totals }: { totals: Totals }) {
           slot="revenue-ring"
           label={`${formatRupees(totals.achieved)} achieved of ${formatRupees(totals.potential)} (${glance.percent}%)`}
         >
-          <span className="text-sm leading-none font-semibold tabular-nums sm:text-lg">
-            {formatRupeesShort(totals.achieved)}
+          <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">
+            {glance.percent}%
           </span>
-          <span className="text-muted-foreground text-xs leading-none tabular-nums">
-            of {formatRupeesShort(totals.potential)}
-          </span>
+          <span className="text-muted-foreground text-xs leading-none">achieved</span>
         </GlanceRing>
-        <Figures totals={totals} className={REVENUE_GLANCE_FIGURES} />
+        <dl className={REVENUE_GLANCE_FIGURES} data-slot="revenue-figures">
+          {figures.map(([part, value, slot]) => (
+            <div
+              key={slot}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
+              data-slot={slot}
+            >
+              <span
+                aria-hidden
+                className={cn("size-2.5 shrink-0 self-center rounded-sm", MONEY_FILLS[part])}
+              />
+              <dd className="font-semibold break-words tabular-nums">{formatRupees(value)}</dd>
+              <dt className="text-muted-foreground text-sm">{MONEY_NAMES[part]}</dt>
+            </div>
+          ))}
+        </dl>
       </div>
       {glance.parts.length > 0 ? (
-        <>
-          <GlanceBar
-            slot="revenue-bar"
-            className="h-3"
-            label={glance.parts
-              .map((part) => `${MONEY_NAMES[part.part]} ${Math.round(part.share)}%`)
-              .join(", ")}
-            parts={glance.parts.map((part) => ({ ...part, fill: MONEY_FILLS[part.part] }))}
-          />
-          <ul
-            className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
-            data-slot="revenue-key"
-          >
-            {glance.parts.map((part) => (
-              <li key={part.part} className="flex items-center gap-1.5" data-part={part.part}>
-                <span aria-hidden className={cn("size-2.5 rounded-sm", MONEY_FILLS[part.part])} />
-                {MONEY_NAMES[part.part]}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+        <GlanceBar
+          slot="revenue-bar"
+          className="h-3"
+          label={glance.parts
+            .map((part) => `${MONEY_NAMES[part.part]} ${Math.round(part.share)}%`)
+            .join(", ")}
+          parts={glance.parts.map((part) => ({ ...part, fill: MONEY_FILLS[part.part] }))}
+        />
+      ) : (
+        <div aria-hidden className="bg-neutral-soft h-3 w-full rounded-full" />
+      )}
+      <p className="text-muted-foreground text-sm tabular-nums" data-slot="revenue-potential">
+        Potential {formatRupees(totals.potential)}
+        {notPricedLines > 0
+          ? ` · ${notPricedLines} ${notPricedLines === 1 ? "line" : "lines"} not priced yet`
+          : null}
+      </p>
     </div>
-  );
-}
-
-function Figures({ totals, className }: { totals: Totals; className: string }) {
-  const figures = [
-    ["Potential", totals.potential, "revenue-potential"],
-    ["Achieved", totals.achieved, "revenue-achieved"],
-    ["Remaining", totals.remaining, "revenue-remaining"],
-  ] as const;
-  // v2.5 (R3): what of Remaining waits on held projects, inside Remaining: neither earned nor lost.
-  const onHold = onHoldText(totals.onHold);
-  return (
-    <dl className={className} data-slot="revenue-figures">
-      {figures.map(([label, value, slot]) => (
-        <div key={slot} className={REVENUE_FIGURE} data-slot={slot}>
-          <dt className="text-muted-foreground text-xs">{label}</dt>
-          <dd className="font-medium break-words tabular-nums">{formatRupees(value)}</dd>
-          {slot === "revenue-remaining" && onHold ? (
-            <dd
-              className="text-muted-foreground text-xs break-words tabular-nums"
-              data-slot="revenue-on-hold"
-            >
-              {onHold}
-            </dd>
-          ) : null}
-        </div>
-      ))}
-    </dl>
   );
 }
 

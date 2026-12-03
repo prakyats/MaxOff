@@ -1,8 +1,6 @@
-import { type ISODate, istDayStart } from "@/core/time";
-
 /**
- * The People report's day strips (v3.6 "Reports at a glance" part 2, owner-approved sample 1–2 Dec
- * 2026): one cell per IST day, in one word from `report_people_days`. Pure.
+ * The day strips (v3.6 "Reports at a glance" part 2; the locked Reports design, 3 Dec 2026, put them
+ * on Month, each person's row): one cell per IST day, in one word from `report_people_days`. Pure.
  */
 
 export const DAY_STATUSES = [
@@ -18,19 +16,8 @@ export const DAY_STATUSES = [
 ] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 
-/** The longest period a strip draws (advisor 3 Dec): Week and Month always, Custom up to this. */
-export const STRIP_MAX_DAYS = 31;
-
 export function isDayStatus(value: unknown): value is DayStatus {
   return typeof value === "string" && (DAY_STATUSES as readonly string[]).includes(value);
-}
-
-/** Whether a period's strip is drawn: at most `STRIP_MAX_DAYS` days, both ends counted. */
-export function showsStrip(period: { from: string; to: string }): boolean {
-  const span =
-    istDayStart(period.to as ISODate).getTime() - istDayStart(period.from as ISODate).getTime();
-  const days = Math.round(span / 86_400_000) + 1;
-  return days <= STRIP_MAX_DAYS;
 }
 
 export type PersonDays = { memberId: string; days: { date: string; status: DayStatus }[] };
@@ -51,24 +38,46 @@ export function stripsOf(
   }));
 }
 
-/**
- * The row's end, as the sample: the days that need a word ("3 late · 1 absent · 1 waiting"), then
- * the tasks ("7 tasks · 6 on time"). Each only above zero; "No tasks" when none were completed.
- */
-export function stripWords(
-  days: readonly { status: DayStatus }[],
-  tasks: { completed: number; onTime: number } | null,
-): string {
+/** The days that need a word ("3 late · 1 absent · 1 waiting"), each only above zero. */
+export function dayWords(days: readonly { status: DayStatus }[]): string[] {
   const count = (status: DayStatus) => days.filter((day) => day.status === status).length;
-  const attendance = [
+  return [
     count("late") > 0 ? `${count("late")} late` : null,
     count("absent") > 0 ? `${count("absent")} absent` : null,
     count("leave") > 0 ? `${count("leave")} on leave` : null,
     count("waiting") > 0 ? `${count("waiting")} waiting` : null,
   ].filter((part): part is string => part !== null);
-  const work =
-    tasks && tasks.completed > 0
-      ? `${tasks.completed} ${tasks.completed === 1 ? "task" : "tasks"} · ${tasks.onTime} on time`
-      : "No tasks";
-  return [...attendance, work].join(" · ");
+}
+
+/** A strip's spoken label on Month: its name, then the days that need a word, or that none do. */
+export function stripLabel(name: string, days: readonly { status: DayStatus }[]): string {
+  const words = dayWords(days);
+  return `${name}: ${words.length > 0 ? words.join(" · ") : "no late, absent, leave or waiting days"}`;
+}
+
+/**
+ * The month's working days from the strips (locked Reports design, 3 Dec 2026: "16 of 27 working
+ * days gone"): `working` the month's working days (every day but a day off), `gone` those up to
+ * today, from the calendar (the first strip: days off and holidays are the same for everyone), and
+ * each person's working days so far, the ring's and the row's "of 16".
+ */
+export function stripTally(strips: readonly PersonDays[]): {
+  working: number;
+  gone: number;
+  soFar: ReadonlyMap<string, number>;
+  soFarTotal: number;
+} {
+  const first = strips[0]?.days ?? [];
+  const soFar = new Map(
+    strips.map((strip) => [
+      strip.memberId,
+      strip.days.filter((day) => day.status !== "off" && day.status !== "ahead").length,
+    ]),
+  );
+  return {
+    working: first.filter((day) => day.status !== "off").length,
+    gone: first.filter((day) => day.status !== "off" && day.status !== "ahead").length,
+    soFar,
+    soFarTotal: [...soFar.values()].reduce((total, days) => total + days, 0),
+  };
 }
