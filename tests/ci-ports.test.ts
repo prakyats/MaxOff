@@ -64,6 +64,31 @@ describe("the CI jobs that start the local stack", () => {
     }
   });
 
+  it("reserve them first, before checkout or any connection (3 Dec 2026)", () => {
+    // A socket opened before the reservation keeps the port it was handed (open, or 60 s in
+    // TIME_WAIT), so a setup connection (checkout, setup-node, pnpm install, downloads) could
+    // still hold 54322 when the stack started: runs 47058394383 and 47115447677.
+    for (const [id, job] of starting) {
+      const firstStep = job.indexOf("\n      - ");
+      expect(firstStep, id).toBeGreaterThan(-1);
+      expect(job.search(RESERVE), `${id}: the reservation is the first step`).toBeLessThan(
+        job.indexOf("\n      - ", firstStep + 1),
+      );
+      expect(job.search(RESERVE), id).toBeLessThan(job.indexOf("actions/checkout"));
+    }
+  });
+
+  it("list any socket on those ports right before the stack starts, as evidence, never a retry", () => {
+    for (const [id, job] of starting) {
+      const evidence = job.indexOf("Nothing holds the local stack's ports");
+      expect(evidence, id).toBeGreaterThan(-1);
+      expect(evidence, id).toBeLessThan(job.indexOf("supabase start"));
+      expect(job.slice(evidence, job.indexOf("supabase start")), id).toContain(
+        "ss -tanpH '( sport >= :54320 and sport <= :54331 )'",
+      );
+    }
+  });
+
   it("cover every port of config.toml and the hold proxy inside the ephemeral range", () => {
     const ports = stackPorts();
     expect(ports).toEqual(expect.arrayContaining([54321, 54322, HOLD_PROXY_PORT]));
