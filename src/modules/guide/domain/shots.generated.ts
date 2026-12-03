@@ -680,7 +680,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/revenue-mark-all": {
     src: "/guide/owner/revenue-mark-all.webp",
     width: 1184,
-    height: 355,
+    height: 359,
     alt: "The Revenue page's figures for this month with the Mark all billed button highlighted under them.",
   },
   "owner/today-revenue": {
@@ -746,7 +746,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/report-month-counts": {
     src: "/guide/owner/report-month-counts.webp",
     width: 1182,
-    height: 133,
+    height: 151,
     alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
   },
   "owner/report-eod": {
@@ -757,14 +757,14 @@ export const GUIDE_SHOTS: Readonly<
   },
   "owner/report-people-days": {
     src: "/guide/owner/report-people-days.webp",
-    width: 1220,
-    height: 117,
-    alt: "A person's row in the People report's Days, last month: a small square per day coloured by how the day went (in, late, half day, leave, absent), then the days that need a word and their tasks.",
+    width: 1198,
+    height: 145,
+    alt: "A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).",
   },
   "owner/report-people": {
     src: "/guide/owner/report-people.webp",
     width: 1216,
-    height: 800,
+    height: 674,
     alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
   },
   "owner/report-stages": {

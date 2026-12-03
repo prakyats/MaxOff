@@ -58,7 +58,7 @@ export function RevenueSkeleton() {
             <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
             <div className={REVENUE_GLANCE_FIGURES}>
               {[0, 1, 2, 3].map((cell) => (
-                <span key={cell} className="flex h-6 items-center">
+                <span key={cell} className="flex h-5 items-center">
                   <Skeleton className="h-3.5 w-36 max-w-full" />
                 </span>
               ))}

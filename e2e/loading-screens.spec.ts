@@ -90,12 +90,6 @@ type LoadingScreen = {
   fixture?: Fixture;
   /** What the settled page waits for before it is measured (a sheet that slides in). */
   settle?: (page: Page) => Promise<void>;
-  /**
-   * What the held page waits for before its skeleton is measured: a section above the held one
-   * that streams on its own read (People's Days under "Tasks by person", v3.6 option a), so the
-   * skeleton's place is measured with the page above it settled, as the settled page is.
-   */
-  beforeMeasure?: (page: Page) => Promise<void>;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -519,8 +513,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // v3.6: Revenue's last six months stream in below the month's figures, behind six rows of their
-  // own, held by their one read: the heading, the first and last rows, and the box after them.
+  // v3.6: Revenue's last six months stream in at the page's end (the locked design), behind six rows
+  // of their own, held by their one read: the heading, and the first and last rows.
   {
     role: "owner",
     path: "/reports/revenue",
@@ -538,10 +532,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "the last month": {
         held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :last-child',
         settled: '[data-slot="revenue-month-row"]:last-child',
-      },
-      "below the months": {
-        held: '[data-slot="revenue-months-pending"] + *',
-        settled: '[data-slot="revenue-months"] + *',
       },
     },
   },
@@ -561,32 +551,14 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-team-month"] > :first-child',
         settled: '[data-slot="team-month-row"]:first-child',
       },
-    },
-  },
-  // v3.6: People's day strips stream in under Days, held by their own read: the first row starts
-  // where the skeleton's does (how many rows depends on the team).
-  {
-    role: "owner",
-    path: "/reports/people?period=month",
-    marker: 'data-slot="people-strips-pending"',
-    hold: "/rest/v1/rpc/report_people_days",
-    // Days sits under "Tasks by person" (advisor 3 Dec, option a), which streams on its own read
-    // (its own entry traces it): measure the strips' skeleton once that section has settled.
-    beforeMeasure: async (page) => {
-      await expect(page.locator('[data-slot="loading-people-report"]')).toHaveCount(0);
-      await expect(
-        page.locator('[data-slot="people-block"], [data-slot="people-empty"]').first(),
-      ).toBeVisible();
-    },
-    trace: {
+      // The locked design (3 Dec): each row's day strip, moved here from People, under its row.
       "the first person's strip": {
-        held: '[data-slot="people-strips-pending"] [data-slot="people-strips-loading"] > :first-child > :first-child',
-        settled: '[data-slot="people-strip-row"]:first-child',
+        held: '[data-slot="loading-team-month"] > :first-child > :last-child',
+        settled: '[data-slot="team-month-row"]:first-child [data-slot="team-month-strip"]',
       },
-      // The second row: each row's height, its divider outside the 44 px as on the page.
-      "the second person's strip": {
-        held: '[data-slot="people-strips-pending"] [data-slot="people-strips-loading"] > :first-child > :nth-child(2)',
-        settled: '[data-slot="people-strip-row"]:nth-child(2)',
+      "the second person": {
+        held: '[data-slot="loading-team-month"] > :nth-child(2)',
+        settled: '[data-slot="team-month-row"]:nth-child(2)',
       },
     },
   },
@@ -1178,7 +1150,6 @@ for (const role of ["owner", "admin", "staff"] as const) {
           await expect
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
-          await screen.beforeMeasure?.(page);
           const skeleton = await topsOf(page, pick(screen.trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {

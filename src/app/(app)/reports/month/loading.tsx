@@ -7,7 +7,7 @@ import {
   CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { TeamMonthGlanceSkeleton } from "@/modules/attendance";
+import { MonthHoursFiguresSkeleton, TeamMonthGlanceSkeleton } from "@/modules/attendance";
 import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { DayStripLegend, DayStripSkeleton } from "@/core/ui/composites/day-strip";
 
@@ -57,23 +57,18 @@ export default function Loading() {
                 CARD_ROW_PADDING,
               )}
             >
-              <span className={cn("flex flex-col gap-1.5", CARD_ROW_TITLE)}>
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="h-3.5 w-3/4" />
+              {/* The name's 24 px line over the days line's 20 px, as the row draws them. */}
+              <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
+                <span className="flex h-6 items-center">
+                  <Skeleton className="h-4 w-2/5" />
+                </span>
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-3/4" />
+                </span>
               </span>
               {/* v1.9 W4: the four month counts, two rows of two on a phone, four labelled
-                  columns on a laptop (`MonthHoursFigures`). */}
-              <span className="order-last grid basis-full grid-cols-2 gap-x-4 gap-y-1 md:order-none md:basis-auto md:grid-cols-4 md:gap-x-3">
-                {[0, 1, 2, 3].map((cell) => (
-                  <span
-                    key={cell}
-                    className="flex h-5 items-center justify-between gap-2 md:h-auto md:w-28 md:flex-col md:items-end md:gap-1"
-                  >
-                    <Skeleton className="h-3 w-16" />
-                    <Skeleton className="h-3.5 w-4" />
-                  </span>
-                ))}
-              </span>
+                  columns on a laptop, their labels' own words unseen (`MonthHoursFigures`). */}
+              <MonthHoursFiguresSkeleton />
               <span className={cn("flex items-center gap-2", CARD_ROW_TRAILING)}>
                 <Skeleton className="h-3.5 w-32" />
                 <Skeleton className="size-4" />

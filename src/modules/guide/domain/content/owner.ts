@@ -856,15 +856,19 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each person's month in IST, live.",
           blocks: [
             text(
-              'Under the brief (Read Reports at a glance), Reports shows this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Revenue, Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live; its row says how many days the team has worked of its working days so far.',
+              "Month shows the team's IST month, live: days worked, leave, absences, days you have not decided yet, and each person's month day by day.",
             ),
             steps(
               "Open Reports.",
               'Tap "Month".',
-              "Read the team's month at the top: the ring shows the days the team worked out of the month's working days (\"41 of 88\"), with Leave, Absent (red) and Waiting for you (amber) beside it. The bar splits the working days into worked, leave, absent, waiting and still ahead, and they add up.",
+              'Read "Team · ‹Month› so far" at the top: how many of the month\'s working days are gone and how many people, then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
               {
-                text: 'Under it, each person has a row: their days worked, a small bar of their own month split the same way, and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
+                text: 'Under it, each person has a row: their days worked and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
                 shot: "owner/report-month-counts",
+              },
+              {
+                text: "Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided; an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the list. Tap a row to open that person's month.",
+                shot: "owner/report-people-days",
               },
             ),
             text(
@@ -927,20 +931,13 @@ export const OWNER_GUIDE: Guide = {
               "Tap People.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               {
-                text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. In the Month view the card also shows Days worked, Additional leave, Comp leave, Late days, Left early (not answered), Early leaves approved and Half days.",
+                text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. People is tasks only: days, leave and lateness are on Month.",
                 shot: "owner/report-people",
-              },
-              {
-                text: 'Under the cards, read "Days" (highlighted): one row per person, with one small square per day. Green is in, amber a late start, pale green a half day, grey leave, red absent, an amber outline a day waiting for you; faint squares are days off and dashed ones days still ahead. At the row\'s end, what needs a word and their tasks ("2 late · 1 waiting · 7 tasks · 6 on time"). Tap a row to open the person.',
-                shot: "owner/report-people-days",
               },
               'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
             ),
             note(
               "Completed counts tasks you approved, for every person on them. People with no tasks in the period are named in one line under the cards.",
-            ),
-            note(
-              "Days shows for a Week, a Month, or a Custom range of up to 31 days; a longer range says so in one line.",
             ),
             note(
               "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",
@@ -1827,11 +1824,11 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), a ring shows Achieved out of Potential ("₹42k of ₹1.2 L"), with the three exact figures beside it. The bar under them splits Potential into Achieved, Remaining, On hold and Not achieved (red: work with a value that was closed), and they add up.',
+              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet.',
               shot: "owner/revenue",
             }),
             text(
-              'Just under it, "Last six months" has one row per month, ending with the month on screen: a small bar split the same way, and "₹42k of ₹1.2 L" achieved of potential. Tap a month to open it.',
+              'At the end of the page, "Last 6 months" has one row per month, newest first ("So far" on this one): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six, achieved filled and potential marked. Tap a month to open it.',
             ),
             text(
               "Potential is what the month can bring in: every monthly or weekly project's amount for the month, plus the priced extras, plus every one-time project due this month.",
@@ -1839,7 +1836,9 @@ export const OWNER_GUIDE: Guide = {
             text(
               "Achieved is the part that is earned. On a monthly or weekly project it is the value of the deliverables that are done. On a one-time project it is the whole amount, once the project is completed.",
             ),
-            text("Remaining is Potential minus Achieved."),
+            text(
+              "Remaining is what is still open: Potential less Achieved, less what waits on held projects and what was closed.",
+            ),
             text(
               '"Advances received" is on its own line, with what was returned. An advance is never part of Achieved. "Closed, not achieved" appears when work with a value was cancelled.',
             ),

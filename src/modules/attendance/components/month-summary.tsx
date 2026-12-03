@@ -143,6 +143,47 @@ function MonthHoursFigures({ hours }: { hours: MonthHours }) {
   );
 }
 
+const NO_HOURS: MonthHours = {
+  lateDays: 0,
+  lateMinutes: 0,
+  leftUnanswered: 0,
+  earlyLeavesApproved: 0,
+  halfDaysMorning: 0,
+  halfDaysAfternoon: 0,
+};
+
+/**
+ * The four counts while they read (the Month report's loading screen): the same grid and cells,
+ * each label's and figure's own words drawn unseen so they wrap and sit on the page's baseline
+ * ("Left early, not answered" takes two lines in a laptop column).
+ */
+export function MonthHoursFiguresSkeleton() {
+  return (
+    <span
+      aria-hidden
+      className="order-last grid basis-full grid-cols-2 gap-x-4 gap-y-1 text-sm md:order-none md:basis-auto md:grid-cols-4 md:gap-x-3"
+    >
+      {monthHoursCounts(NO_HOURS).map((count) => (
+        <span
+          key={count.key}
+          className="flex min-w-0 items-baseline justify-between gap-2 md:w-28 md:flex-col md:items-end md:justify-start md:gap-0 md:text-right"
+        >
+          <span className="text-xs leading-tight md:w-full">
+            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+              {count.short}
+            </span>
+          </span>
+          <span className="font-medium tabular-nums">
+            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+              {count.value}
+            </span>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** Which of the ten lines carry a detail line under the label (`summaryLines`). */
 const LINES_WITH_DETAIL = [false, true, false, false, false, false, true, false, true, true];
 /** v1.9 W4: the four month counts under them (each detail line only above zero: not reserved). */
@@ -282,7 +323,7 @@ function TeamCardHead({ title, sub }: { title: string; sub: ReactNode }) {
   return (
     <header className="flex flex-col gap-0.5">
       <h2 className="text-base leading-tight font-semibold">Team · {title}</h2>
-      <p className="text-muted-foreground text-sm">{sub}</p>
+      <div className="text-muted-foreground text-sm">{sub}</div>
     </header>
   );
 }
@@ -390,7 +431,11 @@ export function TeamMonthGlanceSkeleton({ title }: { title: string }) {
     <div aria-hidden data-slot="team-month-glance-loading" className={TEAM_CARD}>
       <TeamCardHead
         title={title}
-        sub={<Skeleton className="inline-block h-3.5 w-56 max-w-full align-middle" />}
+        sub={
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+          </span>
+        }
       />
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />
