@@ -639,7 +639,10 @@ test.describe("Reports at a glance, part 2", () => {
   test("People: tasks only, no day strips (they are on Month)", async ({ page }) => {
     await page.goto("/reports/people?period=month");
     await hydrated(page);
-    await expect(page.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    // The page is "Tasks by person" (renamed 3 Dec); its section heading keeps the words until
+    // v3.10 redraws the rows as Employees and Freelancers.
+    await expect(page.getByRole("heading", { level: 1, name: "Tasks by person" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Tasks by person" })).toBeVisible();
     await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Days", exact: true })).toHaveCount(0);
   });
