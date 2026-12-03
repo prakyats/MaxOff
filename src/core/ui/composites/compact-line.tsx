@@ -46,10 +46,24 @@ export function WaitingWords({
   );
 }
 
+/** "Waiting 3 days" → "3 days": in a row's second line the dot and colour say it is a wait. */
+function shortWaiting(label: string): string {
+  return label.replace(/^Waiting /, "");
+}
+
+/** The detail without the kind it starts with ("Leave · Sat 6 Dec" under the kind "Leave"). */
+function withoutKind(kind: string, detail: ReactNode): ReactNode {
+  if (typeof detail !== "string") return detail;
+  const prefix = `${kind} · `;
+  return detail.startsWith(prefix) ? detail.slice(prefix.length) : detail;
+}
+
 /**
- * A compact row's one line (v3.2, one truth spec §A): the kind (from `sm`), the photo, the name,
- * then the detail, cut short first, and how long it has waited only from a day (amber; red from
- * three). Shared by every row of Today's Needs you, so they line up.
+ * One Needs you row's words (v3.2.1, owner-approved sample, 2 Dec): two lines beside the person's
+ * photo. Line 1: the name or title in full (cut with "…" only when it truly cannot fit). Line 2,
+ * 14 px muted: the kind first ("Leave", "Expense", "Attendance"), then what and when, then, from a
+ * day, the waiting chip ("1 day" amber, red from three). The row's one button sits beside both
+ * lines. On the owner's 412 px phone the one-line row cut names to a letter ("R", "I…").
  */
 export function CompactLine({
   kind,
@@ -68,44 +82,51 @@ export function CompactLine({
   detailError?: boolean;
   waiting?: ApprovalWaiting | undefined | null;
 }) {
-  // One line while the line is at least 11 rem wide (the name keeps 4 rem beside 4 rem of what
-  // and when); narrower, as at large system text, what and when wraps under the name rather than
-  // shrink to a sliver. The parent is the `@container/line`.
+  const what = detailError ? detail : withoutKind(kind, detail);
+  const hasWhat = what !== "" && what !== null && what !== undefined;
+  const shownWaiting =
+    waiting && (waiting.tone !== "muted" || waiting.label === "Approved") ? waiting : null;
   return (
-    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 @min-[11rem]/line:flex-nowrap">
-      <span
-        data-slot="approval-kind"
-        className="text-muted-foreground hidden shrink-0 text-xs sm:inline"
-      >
-        {kind}
-      </span>
-      {avatar ? <PersonAvatar person={avatar} size={20} /> : null}
-      <span
-        data-slot="approval-title"
-        className="max-w-[70%] min-w-0 shrink truncate text-sm font-medium"
-      >
-        {title}
-      </span>
-      {marker}
-      {detail === "" || detail === null || detail === undefined ? null : (
-        <span
-          data-slot={detailError ? "approval-error" : "approval-detail"}
-          role={detailError ? "status" : undefined}
-          className={cn(
-            // Never under 4 rem: a cut-short line stays readable.
-            "min-w-16 flex-1 basis-0 truncate text-xs",
-            detailError ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {detail}
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      {avatar ? <PersonAvatar person={avatar} size={28} /> : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span data-slot="approval-title" className="min-w-0 truncate text-sm font-medium">
+            {title}
+          </span>
+          {marker}
         </span>
-      )}
-      {waiting && waiting.tone !== "muted" ? (
-        <WaitingWords waiting={waiting} className="shrink-0" />
-      ) : null}
-      {waiting && waiting.tone === "muted" && waiting.label === "Approved" ? (
-        <WaitingWords waiting={waiting} className="shrink-0" />
-      ) : null}
+        <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
+          {/* Each part its own box, so a cut detail is clipped in its own place (never past the
+              row's edge), and keeps 4 rem: narrower (large text), it wraps under the kind. */}
+          <span data-slot="approval-kind" className="shrink-0">
+            {kind}
+          </span>
+          {hasWhat ? (
+            <>
+              <span aria-hidden className="shrink-0">
+                ·
+              </span>
+              <span
+                data-slot={detailError ? "approval-error" : "approval-detail"}
+                role={detailError ? "status" : undefined}
+                className={cn(
+                  "min-w-16 flex-1 basis-16 truncate",
+                  detailError && "text-destructive",
+                )}
+              >
+                {what}
+              </span>
+            </>
+          ) : null}
+          {shownWaiting ? (
+            <WaitingWords
+              waiting={{ ...shownWaiting, label: shortWaiting(shownWaiting.label) }}
+              className="shrink-0"
+            />
+          ) : null}
+        </span>
+      </span>
     </span>
   );
 }

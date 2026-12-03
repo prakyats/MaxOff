@@ -886,7 +886,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/today",
     highlight: (page) => slot(page, "today-approvals"),
     crop: main,
-    alt: "Today with Needs you highlighted: one line per decision, the routine days folded into Approve all.",
+    alt: "Today with Needs you highlighted: two lines per decision, the name over what it is, the routine days folded into Approve all.",
   },
   {
     id: "owner/attendance-board",
@@ -894,7 +894,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "today-strip"),
     crop: main,
     badge: 2,
-    alt: "Today with the attendance counts highlighted.",
+    alt: "Today with the Attendance card's three counts highlighted.",
   },
   {
     id: "owner/today-late-line",
@@ -902,7 +902,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="today-hours-line"][data-line="late"]:visible'),
     crop: (page) => slot(page, "today-attendance-card"),
     badge: 3,
-    alt: "Today's Attendance card with the amber 1 started late today line highlighted.",
+    alt: "Today's Attendance card with its amber 1 started late row highlighted.",
   },
   {
     id: "owner/everyone-today",
@@ -1223,11 +1223,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/today-revenue",
     path: "/today",
-    // The main column's last line (above This week on a phone): masked, before the tap.
+    // The main column's last row (above This week on a phone): masked, before the tap.
     prepare: (page) => slot(page, "today-revenue").scrollIntoViewIfNeeded(),
     highlight: (page) => slot(page, "today-revenue-toggle"),
     crop: (page) => slot(page, "today-revenue"),
-    alt: "The last line of Today's main list: this month's achieved and potential amounts hidden as dots with Show, highlighted, and Open Revenue beside it.",
+    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
   },
   // v2.1 (9.2): Reports → Revenue, the month in rupees. The Owner's alone.
   {

@@ -221,7 +221,7 @@ test.describe("Reports at a glance", () => {
     const entries = await page.evaluate(() => history.length);
     const list = page.locator('[data-slot="reports-list"]');
     await list.locator('[data-slot="today-revenue-toggle"]').click();
-    await expect(list.locator('[data-slot="today-revenue-figures"]')).toContainText("achieved of");
+    await expect(list.locator('[data-slot="today-revenue-figures"]')).toHaveText(/₹.+ of ₹/);
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 

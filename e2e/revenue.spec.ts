@@ -22,7 +22,7 @@ import {
   watchReads,
 } from "./helpers";
 import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
-import { maskedTodayLine } from "../src/modules/revenue/domain/today";
+import { todayRevenueHeadline } from "../src/modules/revenue/domain/today";
 
 /**
  * The Owner's Revenue page (v2.1 "Money in", unit 9.2; WORKFLOWS §6): More → Reports → Revenue.
@@ -164,7 +164,7 @@ test.describe("the Owner's Revenue page", () => {
       await hydrated(page);
       await expect(
         page.locator('[data-slot="reports-list"] [data-slot="today-revenue-masked"]'),
-      ).toHaveText(maskedTodayLine(todayIST()));
+      ).toHaveText(todayRevenueHeadline(todayIST(), null));
       await page.locator('[data-slot="reports-list"] [data-slot="today-revenue-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);

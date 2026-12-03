@@ -138,12 +138,12 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
         disabled={held}
         data-slot="routine-days-open"
         className={cn(
-          "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex items-center gap-3 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_WORDS,
         )}
       >
-        <span className="text-muted-foreground hidden shrink-0 text-xs sm:inline">Attendance</span>
-        <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+        {/* The photos from `sm`: on a phone the words need the width beside "Approve all…". */}
+        <span className="hidden shrink-0 -space-x-2 sm:flex" aria-hidden>
           {days.slice(0, 3).map((day) => (
             <PersonAvatar
               key={day.id}
@@ -152,20 +152,26 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
                 name: day.memberName,
                 avatarFileId: day.memberAvatarFileId ?? null,
               }}
-              size={20}
+              size={28}
               className="ring-card ring-2"
             />
           ))}
         </span>
-        {/* Never cut: at large system text it wraps (the row grows) rather than shrink to a sliver. */}
-        <span data-slot="routine-days-label" className="min-w-0 text-sm font-medium break-words">
-          {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
-        </span>
-        {error ? (
-          <span role="status" className="text-destructive min-w-0 truncate text-xs">
-            {error}
+        {/* v3.2.1: two lines, as every Needs you row; never cut (at large text the words wrap). */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span data-slot="routine-days-label" className="text-sm font-medium break-words">
+            {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
           </span>
-        ) : null}
+          {error ? (
+            <span role="status" className="text-destructive text-sm break-words">
+              {error}
+            </span>
+          ) : (
+            <span data-slot="routine-days-detail" className="text-muted-foreground text-sm">
+              Started on time · ready to approve
+            </span>
+          )}
+        </span>
       </button>
       <Button
         variant="secondary"

@@ -11,7 +11,7 @@ import {
   ReportRowKeySkeleton,
   ReportsBriefSkeleton,
 } from "@/modules/reports";
-import { maskedTodayLine, TodayRevenueLineSkeleton } from "@/modules/revenue";
+import { TodayRevenueLineSkeleton, todayRevenueHeadline } from "@/modules/revenue";
 
 import { ADMIN_REPORT_DESCRIPTION, REPORTS_DESCRIPTION } from "./copy";
 import {
@@ -52,7 +52,10 @@ export default async function Loading() {
               report.glance === "revenue" ? (
                 // The masked Revenue line (v3.4): its own words hold no figure.
                 <li key={report.key}>
-                  <TodayRevenueLineSkeleton words={maskedTodayLine(today)} variant="row" />
+                  <TodayRevenueLineSkeleton
+                    words={todayRevenueHeadline(today, null)}
+                    variant="row"
+                  />
                 </li>
               ) : (
                 <li key={report.key} className={REPORT_ROW_CLASS}>

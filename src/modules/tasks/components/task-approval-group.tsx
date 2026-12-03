@@ -81,8 +81,8 @@ export function TaskApprovalGroup({
         rows={tasks.map((task) => ({
           id: task.id,
           title: task.title,
-          // A Today row (v3.2, one line): "needs you" is the block's own heading and when is the
-          // waiting time's, so only an Admin's check and "late" are named.
+          // A Today row (v3.2.1): "needs you" is the block's own heading; the step, the deadline
+          // and "late" make the second line.
           subtitle: preview ? previewDetail(task) : task.subtitle,
           status: task.status,
           statusLabel: task.statusLabel,
@@ -162,12 +162,21 @@ export function TaskApprovalGroup({
 }
 
 /**
- * The Today row's meta (v3.2, spec §A.1: nothing under a day but the waiting time, from a day): only
- * an Admin's check ("Admin approved") and "late"; the rest is one tap away, in the review.
+ * The Today row's second line after "Task" (v3.2.1, advisor: more than "Task", nothing new read):
+ * an Admin's check ("Admin approved"), the deadline ("due Wed 2 Dec, 6:00 pm") and "late". Never
+ * when it was handed in: from a day, that is the waiting chip's (spec §A.1).
  */
-function previewDetail(task: { statusLabel: string; lateReason: string | null }): string {
+function previewDetail(task: {
+  statusLabel: string;
+  deadline: string;
+  lateReason: string | null;
+}): string {
   const step = task.statusLabel.replace(/ · needs you$/i, "");
-  return [step === task.statusLabel ? null : step, task.lateReason ? "late" : null]
+  return [
+    step === task.statusLabel ? null : step,
+    task.deadline ? `due ${task.deadline}` : null,
+    task.lateReason ? "late" : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 }

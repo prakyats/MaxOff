@@ -106,19 +106,19 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): one line per thing waiting, with its button at the end. The number beside "Needs you" is the same as the Approvals badge. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
+                text: 'Read "Needs you" (highlighted): two lines per thing waiting, the name on the first, what it is and when on the second, its button beside them. The number beside "Needs you" is the same as the Approvals badge; "Approvals" on its right opens them all. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
                 shot: "owner/today",
               },
               'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
               {
-                text: 'Read "Attendance" (highlighted): "In 5 (2 await your OK)", Not started and On leave. Someone who started but is not approved yet counts as In, never as Present. Red lines appear only when something is wrong, such as someone absent.',
+                text: 'Read "Attendance" (highlighted): one card, In, Not started and On leave in big numbers. Someone who started but is not approved yet counts as In, never as Present. "Everyone" on its right opens the whole list.',
                 shot: "owner/attendance-board",
               },
               {
-                text: 'An amber line, "1 started late today" (highlighted), and a quiet one, "2 ended after the end time", appear only above zero and open everyone today, whose rows say who and why.',
+                text: 'Inside the card, rows appear only above zero, each opening the list: "2 await your OK" (amber, opens Approvals), "1 started late" (amber, highlighted), "3 stayed past end time", and in red anyone absent or who didn\'t end their day yesterday.',
                 shot: "owner/today-late-line",
               },
-              'Read "This week": up to seven days. Only an exception has a chip: an overdue task, someone on leave, a holiday. A plain deadline shows just its time. "See the week" opens the rest.',
+              'Read "This week": up to seven days, one row per item: the time, the name or title, and at most one chip. A deadline reads "Due 6 pm"; someone on leave shows their name with "On leave" (or "Half day"); an overdue task says "Overdue". "See the week" opens the rest.',
             ),
             note(
               'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
@@ -133,7 +133,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              "Each row shows what it is (Attendance, Leave, Extra work, Expense or Task) and who it is about. How long it has waited shows only from a day: amber after a day, red after three.",
+              'Each row shows who it is about on the first line, and on the second what it is (Attendance, Leave, Extra work, Expense or Task) and when. How long it has waited shows only from a day: "1 day" in amber, red from three.',
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
@@ -220,7 +220,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("They are told your answer at once."),
             note(
-              'A late start notifies nobody: Today shows "N started late today" in amber, and the end-of-day report names who and why.',
+              'A late start notifies nobody: Today\'s Attendance card shows "N started late" in amber, and the end-of-day report names who and why.',
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -841,7 +841,7 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" to open Where work is stuck.',
             ),
             text(
-              "Under it are this month's team tiles (days worked, days waiting for you, overtime notes, expenses to pay), then the list of reports. Client work, Where work is stuck and Month each show their number with a small bar. Revenue is the same line as on Today: the amounts stay hidden until you tap Show, and Open Revenue opens the page.",
+              "Under it are this month's team tiles (days worked, days waiting for you, overtime notes, expenses to pay), then the list of reports. Client work, Where work is stuck and Month each show their number with a small bar. Revenue is the same row as on Today: the amounts stay hidden until you tap Show, and tapping its words (“Revenue achieved”) opens the page.",
             ),
             note(
               "The brief is counts only, never amounts. A deliverable with no date counts in its cycle's period. Admins never see it.",
@@ -1806,7 +1806,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap "Open Revenue" on the Revenue line (the amounts stay hidden there until you tap Show). The page shows one month, with three figures for the whole month at the top (highlighted).',
+              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month, with three figures for the whole month at the top (highlighted).',
               shot: "owner/revenue",
             }),
             text(
@@ -2020,20 +2020,21 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today-revenue",
           title: "This month's revenue on Today",
-          summary: "One line at the end of Today's main list, its amounts hidden until you tap it.",
+          summary:
+            "One row at the end of Today's main list, its amounts hidden until you tap Show.",
           blocks: [
             text(
-              'The last line of Today\'s main list (above "This week" on a phone) reads, for example, "November · ₹ ••• achieved of ₹ ••• · Show". The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
+              'The last row of Today\'s main list (above "This week" on a phone) reads, for example, "December · ₹ ••• of ₹ •••" over "Revenue achieved", with a Show button beside it. The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
             ),
             steps({
-              text: "Tap the line (highlighted): the figures are fetched at that moment (a short grey bar while they come) and shown; tap it again to hide them.",
+              text: "Tap Show (highlighted): the figures are fetched at that moment (a short grey bar while they come) and shown; tap Hide to hide them again. Tap the words to open Revenue.",
               shot: "owner/today-revenue",
             }),
             next(
-              'It then reads "November · ₹45,000 achieved of ₹1,20,000 · Hide". "On hold ₹12,000" is the part still waiting on projects you put on hold, the same amount as the Revenue page\'s On hold. "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount. Tap "Open Revenue" for the whole month.',
+              'It then reads "December · ₹45,000 of ₹1,20,000", and under it "Revenue achieved" with what needs a look: "On hold ₹12,000" is the part still waiting on projects you put on hold, the same amount as the Revenue page\'s On hold; "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount.',
             ),
             note(
-              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the line says "Revenue couldn't load" beside "Open Revenue". Admins and ${CREW} never see this line.`,
+              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the row says "Revenue couldn't load"; Show tries again. Admins and ${CREW} never see this line.`,
             ),
           ],
           keywords: ["today", "revenue", "achieved", "hidden", "masked", "this month", "money"],
