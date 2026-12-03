@@ -338,6 +338,61 @@ function keptAddresses(page: Page): Promise<string[]> {
   }, SHELL_CACHE);
 }
 
+/** Every key the worker keeps, as "path segment=… tree=…" (the tree decoded), for a red's report. */
+function keptKeys(page: Page): Promise<string[]> {
+  return page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    return (await cache.keys()).map((request) => {
+      const url = new URL(request.url);
+      const tree = url.searchParams.get("tree") ?? "";
+      let decoded = tree;
+      try {
+        decoded = decodeURIComponent(tree);
+      } catch {
+        // kept as stored
+      }
+      return `${url.pathname} segment=${url.searchParams.get("segment") ?? ""} tree=${decoded}`;
+    });
+  }, SHELL_CACHE);
+}
+
+/**
+ * Whether the worker keeps the skeleton a cold reopen asks for at `path`: the key whose router
+ * state tree marks the address's own top segment "refetch" (a fresh router's prefetch of a bar
+ * link). The worker keys a skeleton by that tree (`shellKey`), and a prefetch made from inside
+ * the page after a quick tap marks the segment below instead: a different answer and a different
+ * key, which a cold reopen never hits (3 Dec 2026, #197's run 47042508132: the tap waited 3 s for
+ * the Worker, no skeleton).
+ */
+function keepsColdOpen(page: Page, path: string): Promise<boolean> {
+  return page.evaluate(
+    async ({ name, path }) => {
+      const segment = path.split("/")[1];
+      const marked = (node: unknown): boolean => {
+        if (!Array.isArray(node)) return false;
+        if (node[0] === segment) return node[3] === "refetch";
+        const children = node[1];
+        return (
+          !!children &&
+          typeof children === "object" &&
+          Object.values(children as Record<string, unknown>).some(marked)
+        );
+      };
+      const cache = await caches.open(name);
+      return (await cache.keys()).some((request) => {
+        const url = new URL(request.url);
+        if (url.pathname !== path) return false;
+        try {
+          return marked(JSON.parse(decodeURIComponent(url.searchParams.get("tree") ?? "")));
+        } catch {
+          return false;
+        }
+      });
+    },
+    { name: SHELL_CACHE, path },
+  );
+}
+
 /**
  * A finger on `target`'s centre: the browser's own touch input (trusted touchstart and touchend,
  * held `TAP_HOLD_MS`; the browser makes the click from them), as a phone's touchscreen sends it.
@@ -552,6 +607,22 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         // later), so the row is found once Tasks is the page.
         await page.goto(home);
         await hydrated(page);
+        // The day's first open: the bar's Tasks link is prefetched from home before anyone taps it,
+        // and the worker keeps it in the form a cold reopen asks for (`keepsColdOpen`). Keys, not
+        // addresses: a Today task row's prefetch sent before the bar's held the `tasks` segment, so
+        // the bar's went as `(list)` "refetch" under another key, which a reopen in the other order
+        // missed (1 run in 10). Today's task rows now wait for the bar's to leave
+        // (`tab-prefetch-gate.ts`), so the order, and the key, is always the same.
+        try {
+          await expect.poll(() => keepsColdOpen(page, "/tasks")).toBe(true);
+        } catch (error) {
+          // The evidence for a red: every key the worker keeps, with its segment and tree.
+          await test.info().attach("kept shell keys", {
+            body: (await keptKeys(page)).join("\n"),
+            contentType: "text/plain",
+          });
+          throw error;
+        }
         await page.locator('[data-slot="bottom-nav"] a[href="/tasks"]').click();
         await expect(page).toHaveURL(/\/tasks$/);
         const row = page
