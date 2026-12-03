@@ -354,10 +354,11 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      // The employees' block label: every seeded employee has one (a card, or the quiet line).
-      "employees label": {
-        held: '[data-slot="loading-people-report"] h3',
-        settled: '[data-slot="people-block"] h3',
+      // The employees' block heading: every seeded employee has one (a card, or the quiet line).
+      // As drawn (advisor 3 Dec 2026): no wrapper heading, the blocks' own h2s head the section.
+      "employees heading": {
+        held: '[data-slot="loading-people-report"] h2',
+        settled: '[data-slot="people-block"] h2',
       },
     },
   },
@@ -510,6 +511,56 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "first section's first card": {
         held: '[data-slot="loading-revenue-summary"] + * > :nth-child(2)',
         settled: '[data-slot="revenue-summary"] + section > :nth-child(2)',
+      },
+    },
+  },
+  // v3.6: Revenue's last six months stream in at the page's end (the locked design), behind six rows
+  // of their own, held by their one read: the heading, and the first and last rows.
+  {
+    role: "owner",
+    path: "/reports/revenue",
+    marker: 'data-slot="revenue-months-pending"',
+    hold: "/rest/v1/rpc/revenue_months_summary",
+    trace: {
+      "the months' heading": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :first-child',
+        settled: '[data-slot="revenue-months"] > h2',
+      },
+      "the first month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :first-child',
+        settled: '[data-slot="revenue-month-row"]:first-child',
+      },
+      "the last month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :last-child',
+        settled: '[data-slot="revenue-month-row"]:last-child',
+      },
+    },
+  },
+  // v3.6: the Month report opens on the team's month at a glance, then the rows; held by the
+  // month's summary read (the whole page waits on it).
+  {
+    role: "owner",
+    path: "/reports/month",
+    marker: 'data-slot="team-month-glance-loading"',
+    hold: "/rest/v1/rpc/month_summary_v2",
+    trace: {
+      "the team's month": {
+        held: '[data-slot="team-month-glance-loading"]',
+        settled: '[data-slot="team-month-glance"]',
+      },
+      "the first person": {
+        held: '[data-slot="loading-team-month-rows"] > :first-child',
+        settled: '[data-slot="team-month-row"]:first-child',
+      },
+      // The locked design (3 Dec, decluttered): each row's day strip, moved here from People
+      // (under the name on a phone, its own column on a laptop).
+      "the first person's strip": {
+        held: '[data-slot="loading-team-month-rows"] > :first-child [data-slot="loading-team-month-strip"]',
+        settled: '[data-slot="team-month-row"]:first-child [data-slot="team-month-strip"]',
+      },
+      "the second person": {
+        held: '[data-slot="loading-team-month-rows"] > :nth-child(2)',
+        settled: '[data-slot="team-month-row"]:nth-child(2)',
       },
     },
   },

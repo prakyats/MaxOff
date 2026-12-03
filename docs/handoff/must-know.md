@@ -69,6 +69,7 @@ Distilled on 30 Nov 2026 from the archived PROGRESS ("Things the next session mu
 
 ## Database and code pitfalls
 - PostgREST answers at most 1000 rows (`supabase/config.toml` `max_rows`, same on hosted). Any read that can pass it pages or slices (`listLeaveDays`, `listKpiFacts`, `listAvailability`); id lists in `in.(...)` are chunked at 150.
+  - **A per-person-per-day read must never page serially on a page's path** (advisor, 3 Dec 2026; v3.6's speed A/B: Month's day strips read a row a day, ~4,100 rows on the measure seed, page after page, +690 ms last byte). Return one row per person with the days as an array (`report_people_days_v2`), so a team up to 1000 people is one call; serial pages are for background or export reads only.
 - Realtime does not check a DELETE against RLS (it carries the id only): listen to INSERT and UPDATE only.
 - Next memoizes identical GET fetches for a whole request: a re-read after a write in the same render must opt out (`{ fresh: true }`). `(app)` layout and page render in parallel; never assume the layout's work has run.
 - Job dates are derived (`app.job_day(now(), '23:59')`), never read off the clock; each nightly job covers the last 7 IST dates and is idempotent. Re-run by hand as postgres: `select * from app.absent_check('2026-09-24')`.

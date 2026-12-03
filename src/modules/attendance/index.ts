@@ -69,8 +69,16 @@ export {
 export { approveDay } from "./actions/review";
 /** The month summary (3b.4): one person's IST month or the team's, for the Owner. */
 export { getMonthSummary } from "./data/summary";
-export type { MonthSummary } from "./domain/summary";
-export { MonthSummaryCard, MonthSummarySkeleton, TeamMonthList } from "./components/month-summary";
+export type { MonthCalendar, MonthSummary } from "./domain/summary";
+export { monthAlso, monthDaysWords, teamMonthWords, workingSoFar } from "./domain/summary";
+export {
+  MonthSummaryCard,
+  MonthSummarySkeleton,
+  TeamMonthGlance,
+  TeamMonthGlanceSkeleton,
+  TeamMonthList,
+  TeamMonthListSkeleton,
+} from "./components/month-summary";
 /** The Review panel's context (B4): the person's week, behind `GET /api/attendance/review-context`. */
 export { readLateRule, readReviewWeek } from "./actions/background";
 export type { ReviewContext, WeekDay } from "./domain/review-context";

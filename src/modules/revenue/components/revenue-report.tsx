@@ -1,15 +1,18 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { GlanceBar, GlanceRing } from "@/core/ui/composites/glance";
 import { OnHoldBadge } from "@/core/ui/composites/status-badge";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
+  CATEGORY_CHIP_LABELS,
   CATEGORY_FILTER_LABELS,
   CATEGORY_FILTERS,
   type CategoryFilter,
@@ -21,8 +24,11 @@ import {
   lineNotes,
   lineStatus,
   markAllLabel,
+  moneyGlance,
+  moneyParts,
   monthSwitcher,
   onHoldText,
+  remainingOpen,
   type RevenueException,
   revenueHref,
   type RevenueLine,
@@ -36,9 +42,10 @@ import { BillingSheetButton } from "./billing-sheet-button";
 import {
   REVENUE_CARD,
   REVENUE_CLIENT_HEAD,
-  REVENUE_FIGURE,
-  REVENUE_FIGURES,
   REVENUE_FILTER,
+  REVENUE_GLANCE,
+  REVENUE_GLANCE_BAND,
+  REVENUE_GLANCE_FIGURES,
   REVENUE_FILTER_CELL,
   REVENUE_LINE,
   REVENUE_LINE_FIGURE,
@@ -66,8 +73,11 @@ export async function RevenueReport({
   read,
   category,
   today,
+  months,
 }: {
   read: Promise<RevenueMonth>;
+  /** v3.6: the six month rows, streamed in their own boundary at the page's end. */
+  months?: ReactNode;
   category: CategoryFilter;
   /** Today in IST (`todayIST()`): "Mark all N billed" marks them on this day by default. */
   today: string;
@@ -119,28 +129,41 @@ export async function RevenueReport({
         </PagerLink>
       </div>
 
-      <nav aria-label="Category" className={REVENUE_FILTER} data-slot="revenue-filter">
+      {/* One line of chips (corrected locked design, 3 Dec 2026): at large text the row scrolls
+          sideways inside itself, never the page (data-scroll-x, Kickoff 4 decision 32). */}
+      <nav
+        aria-label="Category"
+        className={REVENUE_FILTER}
+        data-slot="revenue-filter"
+        data-scroll-x=""
+      >
         {CATEGORY_FILTERS.map((option) => (
           <ViewLink
             key={option}
             href={href({ category: option })}
             scroll={false}
             aria-current={option === category ? "page" : undefined}
+            // "Extra work" on the chip; the full category name is what assistive tech reads.
+            aria-label={
+              CATEGORY_CHIP_LABELS[option] === CATEGORY_FILTER_LABELS[option]
+                ? undefined
+                : CATEGORY_FILTER_LABELS[option]
+            }
             className={cn(
               REVENUE_FILTER_CELL,
               "focus-visible:ring-ring outline-none select-none focus-visible:ring-2",
               option === category
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground active:bg-background/60",
+                ? "border-foreground bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground active:bg-muted/60",
             )}
           >
-            {CATEGORY_FILTER_LABELS[option]}
+            {CATEGORY_CHIP_LABELS[option]}
           </ViewLink>
         ))}
       </nav>
 
       <div className={REVENUE_CARD} data-slot="revenue-summary">
-        <Figures totals={view.totals} />
+        <MoneyGlanceBand totals={view.totals} notPricedLines={view.notPricedLines} />
         {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
         {view.unbilled.length > 0 ? (
           <div className={REVENUE_LINE} data-slot="revenue-mark-all">
@@ -165,24 +188,19 @@ export async function RevenueReport({
           </div>
         ) : null}
         {view.advances.received > 0 || view.advances.returned > 0 ? (
-          <p className="px-4 py-3 break-words tabular-nums" data-slot="revenue-advances">
-            Advances received{" "}
-            <span className="font-medium">{formatRupees(view.advances.received)}</span>
-            {view.advances.returned > 0 ? (
-              <span className="text-muted-foreground">
-                {" "}
-                · {formatRupees(view.advances.returned)} returned
-              </span>
-            ) : null}
-          </p>
-        ) : null}
-        {view.totals.closedNotAchieved > 0 ? (
-          <p
-            className="text-muted-foreground px-4 py-3 break-words tabular-nums"
-            data-slot="revenue-closed"
-          >
-            Closed, not achieved {formatRupees(view.totals.closedNotAchieved)}
-          </p>
+          // The summary card's footer, the locked design's Advances place (owner, 3 Dec 2026).
+          <div className="flex min-h-12 items-center px-4 py-2">
+            <p className="min-w-0 break-words tabular-nums" data-slot="revenue-advances">
+              Advances received{" "}
+              <span className="font-medium">{formatRupees(view.advances.received)}</span>
+              {view.advances.returned > 0 ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {formatRupees(view.advances.returned)} returned
+                </span>
+              ) : null}
+            </p>
+          </div>
         ) : null}
       </div>
 
@@ -205,6 +223,9 @@ export async function RevenueReport({
           ) : null}
         </>
       )}
+
+      {/* v3.6 (locked design): the last six months, under By client. */}
+      {months}
     </div>
   );
 }
@@ -234,31 +255,84 @@ function PagerLink({
   );
 }
 
-function Figures({ totals }: { totals: Totals }) {
+const MONEY_FILLS = {
+  achieved: "bg-success",
+  remaining: "bg-neutral/40",
+  onHold: "held-stripes",
+  // The locked Reports design (3 Dec 2026): closed, not achieved is neutral, never red.
+  notAchieved: "bg-neutral-soft",
+} as const;
+const MONEY_NAMES = {
+  achieved: "Achieved",
+  remaining: "Remaining",
+  onHold: "On hold",
+  notAchieved: "Closed, not achieved",
+} as const;
+
+/**
+ * The month's money at a glance (v3.6; the locked Reports design, 3 Dec 2026): the ring is the
+ * share achieved ("54% achieved"), the four figures beside it (Achieved, Remaining, On hold,
+ * Closed, not achieved) are the bar's parts and its key, and they add up to Potential, said under
+ * the bar with the lines not priced yet. Owner only, like the page.
+ */
+function MoneyGlanceBand({ totals, notPricedLines }: { totals: Totals; notPricedLines: number }) {
+  const glance = moneyGlance(totals);
+  const parts = moneyParts(totals);
   const figures = [
-    ["Potential", totals.potential, "revenue-potential"],
-    ["Achieved", totals.achieved, "revenue-achieved"],
-    ["Remaining", totals.remaining, "revenue-remaining"],
+    ["achieved", parts.achieved, "revenue-achieved"],
+    ["remaining", parts.open, "revenue-remaining"],
+    ["onHold", parts.onHold, "revenue-on-hold"],
+    ["notAchieved", parts.closedNotAchieved, "revenue-closed"],
   ] as const;
-  // v2.5 (R3): what of Remaining waits on held projects, inside Remaining: neither earned nor lost.
-  const onHold = onHoldText(totals.onHold);
   return (
-    <dl className={REVENUE_FIGURES} data-slot="revenue-figures">
-      {figures.map(([label, value, slot]) => (
-        <div key={slot} className={REVENUE_FIGURE} data-slot={slot}>
-          <dt className="text-muted-foreground text-xs">{label}</dt>
-          <dd className="font-medium break-words tabular-nums">{formatRupees(value)}</dd>
-          {slot === "revenue-remaining" && onHold ? (
-            <dd
-              className="text-muted-foreground text-xs break-words tabular-nums"
-              data-slot="revenue-on-hold"
+    <div className={REVENUE_GLANCE} data-slot="revenue-glance">
+      <div className={REVENUE_GLANCE_BAND}>
+        <GlanceRing
+          value={glance.percent}
+          slot="revenue-ring"
+          label={`${formatRupees(totals.achieved)} achieved of ${formatRupees(totals.potential)} (${glance.percent}%)`}
+        >
+          <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">
+            {glance.percent}%
+          </span>
+          <span className="text-muted-foreground text-xs leading-none">achieved</span>
+        </GlanceRing>
+        <dl className={REVENUE_GLANCE_FIGURES} data-slot="revenue-figures">
+          {figures.map(([part, value, slot]) => (
+            <div
+              key={slot}
+              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
+              data-slot={slot}
             >
-              {onHold}
-            </dd>
-          ) : null}
-        </div>
-      ))}
-    </dl>
+              <span
+                aria-hidden
+                className={cn("size-2.5 shrink-0 self-center rounded-sm", MONEY_FILLS[part])}
+              />
+              <dd className="font-semibold break-words tabular-nums">{formatRupees(value)}</dd>
+              <dt className="text-muted-foreground text-sm">{MONEY_NAMES[part]}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {glance.parts.length > 0 ? (
+        <GlanceBar
+          slot="revenue-bar"
+          className="h-3"
+          label={glance.parts
+            .map((part) => `${MONEY_NAMES[part.part]} ${Math.round(part.share)}%`)
+            .join(", ")}
+          parts={glance.parts.map((part) => ({ ...part, fill: MONEY_FILLS[part.part] }))}
+        />
+      ) : (
+        <div aria-hidden className="bg-neutral-soft h-3 w-full rounded-full" />
+      )}
+      <p className="text-muted-foreground text-sm tabular-nums" data-slot="revenue-potential">
+        Potential {formatRupees(totals.potential)}
+        {notPricedLines > 0
+          ? ` · ${notPricedLines} ${notPricedLines === 1 ? "line" : "lines"} not priced yet`
+          : null}
+      </p>
+    </div>
   );
 }
 
@@ -298,10 +372,11 @@ function ClientCard({ client }: { client: ClientGroup }) {
       <div className={REVENUE_CLIENT_HEAD}>
         <h3 className="font-medium break-words">{client.clientName}</h3>
         <p className="text-muted-foreground text-xs break-words tabular-nums">
+          {/* Remaining is only the work still open (owner, 3 Dec 2026); On hold is its own figure. */}
           Potential {formatRupees(totals.potential)} · Achieved {formatRupees(totals.achieved)} ·
-          Remaining {formatRupees(totals.remaining)}
+          Remaining {formatRupees(remainingOpen(totals))}
           {totals.onHold > 0 ? (
-            <span data-slot="revenue-client-on-hold"> ({onHoldText(totals.onHold)})</span>
+            <span data-slot="revenue-client-on-hold"> · {onHoldText(totals.onHold)}</span>
           ) : null}
         </p>
       </div>

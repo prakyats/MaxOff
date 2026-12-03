@@ -54,7 +54,8 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
   },
   {
     key: "people",
-    label: "People",
+    // Renamed (corrected locked design, 3 Dec 2026), so it is not mistaken for the People section.
+    label: "Tasks by person",
     href: "/reports/people",
     description:
       "Each person's tasks for the period you choose: completed, on time, revision loops, and the tasks that ran late.",

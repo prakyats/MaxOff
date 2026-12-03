@@ -28,6 +28,7 @@ export function BillingSkeleton({
   cycle = true,
   status = false,
   completed = false,
+  parts = false,
 }: {
   retainer: boolean;
   /**
@@ -39,6 +40,8 @@ export function BillingSkeleton({
   status?: boolean;
   /** A one-time project: completed, so its Adjust row shows (v2.5). */
   completed?: boolean;
+  /** A retainer's cycle: its On hold / Closed, not achieved line under the figures (v3.6). */
+  parts?: boolean;
 }) {
   return (
     <div aria-hidden className={BILLING_SECTION} data-slot="billing-skeleton">
@@ -89,6 +92,11 @@ export function BillingSkeleton({
                     </span>
                   ))}
                 </div>
+                {parts ? (
+                  <span className="flex h-4 items-center" data-slot="billing-skeleton-parts">
+                    <Skeleton className="h-3 w-40" />
+                  </span>
+                ) : null}
               </div>
               <TwoLineRow slot="billing-skeleton-billed" />
               <AdjustRowSkeleton />

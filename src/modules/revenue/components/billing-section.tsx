@@ -32,6 +32,7 @@ import {
   type RetainerBilling,
   shortDay,
 } from "../domain/billing";
+import { revenueParts } from "../domain/revenue";
 
 import {
   BILLING_CARD,
@@ -70,10 +71,20 @@ import { BillingSheetButton } from "./billing-sheet-button";
 export async function BillingSection({
   read,
   today,
+  held = false,
+  parts = false,
 }: {
   read: Promise<ProjectBilling>;
   /** Today in IST (`todayIST()`), for the sheets' dates and the first amount's month. */
   today: string;
+  /** The project is on hold (`held_at` set): its cycle's open work waits (`revenueParts`). */
+  held?: boolean;
+  /**
+   * A retainer's cycle shows On hold and Closed, not achieved under its figures (owner, 3 Dec
+   * 2026): the page decides it from what it knows without the money read (held, or a cancelled
+   * deliverable in the cycle), so `BillingSkeleton` draws the same line.
+   */
+  parts?: boolean;
 }) {
   let billing: ProjectBilling;
   try {
@@ -133,7 +144,7 @@ export async function BillingSection({
           />
         </div>
         {billing.kind === "retainer" ? (
-          <RetainerRows billing={billing} today={today} />
+          <RetainerRows billing={billing} today={today} held={held} parts={parts} />
         ) : (
           <OneTimeRows billing={billing} today={today} />
         )}
@@ -372,7 +383,17 @@ function Figure({ label, value, slot }: { label: string; value: number; slot: st
  * (an earlier cycle's own amount, the deliverables added on top), which only grows downward.
  * Without a cycle in view, Billing history alone.
  */
-function RetainerRows({ billing, today }: { billing: RetainerBilling; today: string }) {
+function RetainerRows({
+  billing,
+  today,
+  held,
+  parts,
+}: {
+  billing: RetainerBilling;
+  today: string;
+  held: boolean;
+  parts: boolean;
+}) {
   const { cycle, added, recurrence } = billing;
   const history = (
     <BillingHistory
@@ -383,6 +404,7 @@ function RetainerRows({ billing, today }: { billing: RetainerBilling; today: str
   );
   if (!cycle) return history;
   const period = periodWord(recurrence);
+  const split = revenueParts({ ...cycle, held });
   return (
     <>
       <div className={BILLING_FIGURES} data-slot="billing-cycle">
@@ -395,8 +417,18 @@ function RetainerRows({ billing, today }: { billing: RetainerBilling; today: str
         <dl className={BILLING_FIGURES_GRID}>
           <Figure label="Potential" value={cycle.potential} slot="billing-potential" />
           <Figure label="Achieved" value={cycle.achieved} slot="billing-achieved" />
-          <Figure label="Remaining" value={cycle.remaining} slot="billing-remaining" />
+          {/* Only what is still open (owner, 3 Dec 2026): on hold and closed are said apart. */}
+          <Figure label="Remaining" value={split.open} slot="billing-remaining" />
         </dl>
+        {parts ? (
+          <p
+            className="text-muted-foreground text-xs break-words tabular-nums"
+            data-slot="billing-parts"
+          >
+            {held ? `On hold ${formatRupees(split.onHold)} · ` : null}
+            Closed, not achieved {formatRupees(split.closedNotAchieved)}
+          </p>
+        ) : null}
       </div>
       <BilledRow
         cycleId={cycle.cycleId}

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
-import { todayIST } from "@/core/time";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
+import { DayStrip, DayStripLegend } from "@/core/ui/composites/day-strip";
+import { listPeopleDays, stripLabel, stripTally, stripsOf } from "@/modules/reports";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   addMonths,
@@ -10,18 +12,19 @@ import {
   historyMonth,
   monthLabel,
   monthOf,
+  monthDaysWords,
   monthRange,
+  TeamMonthGlance,
   TeamMonthList,
+  workingSoFar,
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
 
 import { LeavePager } from "../../leave/leave-nav";
+import { MONTH_DESCRIPTION } from "../copy";
 
 export const metadata: Metadata = { title: "Month" };
-
-const DESCRIPTION =
-  "Each person's IST month, live: days worked, additional leave (leave + ½ × half days + absent), comp leave, overtime and approved expenses not yet paid. MaxOff holds no salary; pay is worked out from these.";
 
 /** How far back the pager goes: two years of months. */
 const MONTHS_BACK = 23;
@@ -47,28 +50,55 @@ export default async function TeamMonthPage({
     current,
   });
   const seesExpenses = can(viewer.role, "expenses.decide");
-  const [summaries, approved] = await Promise.all([
+  const range = monthRange(month);
+  // v3.6 (locked design): each person's day strip, moved here from People; one more read.
+  // The rows show each person's initials (advisor 3 Dec, Q4 (a)): the directory's photos were one
+  // more read, and the speed A/B asked for every millisecond back.
+  const [summaries, approved, days] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
-    seesExpenses ? listApprovedInMonth(monthRange(month)) : Promise.resolve([]),
+    seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
+    listPeopleDays(range.first, range.last),
   ]);
+  const today = todayIST();
+  const personStrips = stripsOf(days);
+  const calendar = {
+    ...stripTally(personStrips, today),
+    current: month === current,
+  };
+  // Each person's working days so far (the row's "of 16"; the ring's total).
+  const soFar = new Map(
+    summaries.map((summary) => [summary.memberId, workingSoFar(summary.workingDays, calendar)]),
+  );
+  const soFarTotal = [...soFar.values()].reduce((total, n) => total + n, 0);
+  const strips = Object.fromEntries(
+    personStrips.map((strip) => {
+      const name = summaries.find((summary) => summary.memberId === strip.memberId)?.fullName;
+      return [
+        strip.memberId,
+        <DayStrip
+          key={strip.memberId}
+          days={strip.days}
+          today={today}
+          label={stripLabel(name ?? "Someone", strip.days)}
+        />,
+      ];
+    }),
+  );
+  const monthName = formatIST(istDayStart(range.first), "MMMM");
+  const title = calendar.current ? `${monthName} so far` : monthName;
+  const daysWords = monthDaysWords(
+    range.first,
+    calendar.current ? today : range.last,
+    calendar.current ? calendar.soFarDays : calendar.working,
+  );
 
-  // Paise as integers, so a column of amounts adds up exactly; the count beside the total
-  // (kickoff 3b decision 18: approved-and-unpaid, total and count).
-  const unpaid = new Map<string, { paise: number; count: number }>();
+  // Paise as integers, so a person's claims add up exactly (kickoff 3b decision 18).
+  const unpaid = new Map<string, number>();
   for (const claim of approved) {
-    const sum = unpaid.get(claim.memberId) ?? { paise: 0, count: 0 };
-    unpaid.set(claim.memberId, {
-      paise: sum.paise + Math.round(claim.amount * 100),
-      count: sum.count + 1,
-    });
+    unpaid.set(claim.memberId, (unpaid.get(claim.memberId) ?? 0) + Math.round(claim.amount * 100));
   }
-  const extra = Object.fromEntries(
-    [...unpaid].map(([memberId, { paise, count }]) => [
-      memberId,
-      <span key={memberId} data-slot="team-month-unpaid" className="tabular-nums">
-        {formatRupees(paise / 100)} to pay · {count} {count === 1 ? "claim" : "claims"}
-      </span>,
-    ]),
+  const toPay = Object.fromEntries(
+    [...unpaid].map(([memberId, paise]) => [memberId, formatRupees(paise / 100)]),
   );
   const href = (m: string) => `/reports/month?month=${m}`;
 
@@ -77,8 +107,8 @@ export default async function TeamMonthPage({
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
         title="Month"
-        description={DESCRIPTION}
-        help={DESCRIPTION}
+        description={MONTH_DESCRIPTION}
+        help={MONTH_DESCRIPTION}
       />
       <LeavePager
         label={monthLabel(month)}
@@ -87,8 +117,19 @@ export default async function TeamMonthPage({
         previousLabel="Previous month"
         nextLabel="Next month"
       />
-      <div>
-        <TeamMonthList summaries={summaries} month={month} extra={extra} />
+      <div className="flex flex-col gap-4">
+        {summaries.length > 0 ? (
+          <TeamMonthGlance summaries={summaries} title={title} days={{ ...calendar, soFarTotal }} />
+        ) : null}
+        <TeamMonthList
+          summaries={summaries}
+          month={month}
+          days={daysWords}
+          soFar={soFar}
+          toPay={toPay}
+          strips={strips}
+          legend={<DayStripLegend />}
+        />
       </div>
     </>
   );

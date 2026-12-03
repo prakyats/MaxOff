@@ -92,10 +92,10 @@ export function ReportHeadingSkeleton({ width = "w-28" }: { width?: string }) {
 // People ------------------------------------------------------------------------------------------
 
 /**
- * One person's card: their name, the task facts (always all seven, in a fixed order) and, in the
- * Month view only (Q5), their attendance lines and working-hours counts (`attendance`).
+ * One person's card: their name and the task facts (always all seven, in a fixed order). Tasks
+ * only (the locked Reports design, 3 Dec 2026): days, leave and lateness are on Month, once.
  */
-export function PersonCard({ row, attendance }: { row: PersonRow; attendance?: ReactNode }) {
+export function PersonCard({ row }: { row: PersonRow }) {
   return (
     <section
       className={CARD_CLASS}
@@ -105,35 +105,20 @@ export function PersonCard({ row, attendance }: { row: PersonRow; attendance?: R
     >
       <h3 className="truncate text-sm font-semibold">{row.fullName}</h3>
       <Facts lines={personLines(row)} slot="person-facts" />
-      {attendance ?? null}
     </section>
   );
 }
 
 export const PERSON_FACT_COUNT = 7;
 
-/** `attendance`: the Month view's attendance facts (their count), else none. */
-export function PersonCardSkeleton({ attendance = 0 }: { attendance?: number }) {
+/** A person's card while it reads: the name and the seven facts. */
+export function PersonCardSkeleton() {
   return (
     <div className={CARD_CLASS} aria-hidden data-slot="person-card-skeleton">
       <span className="flex h-5 items-center">
         <Skeleton className="h-3.5 w-32" />
       </span>
       <FactsSkeleton count={PERSON_FACT_COUNT} />
-      {attendance > 0 ? (
-        <div className="border-border flex flex-col gap-2 border-t pt-3">
-          <FactsSkeleton count={attendance} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** A person's attendance facts (the Month view only), in the card's own fact layout. */
-export function AttendanceFacts({ lines }: { lines: readonly FactLine[] }) {
-  return (
-    <div className="border-border flex flex-col gap-2 border-t pt-3">
-      <Facts lines={lines} slot="person-attendance" />
     </div>
   );
 }
