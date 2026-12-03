@@ -101,7 +101,7 @@ test("the team's month, one person's month, and the month's claims marked paid",
     await page.goto("/reports");
   }
   await expect(page).toHaveURL(/\/reports$/);
-  await page.locator('[data-slot="report-link"]').filter({ hasText: "Month" }).click();
+  await page.locator('[data-slot="landing-team-open"]').click();
   await expect(page).toHaveURL(/\/reports\/month$/);
 
   // Last month, through the switcher: this person's row.
@@ -178,7 +178,7 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     // A tap before hydration is a full document load (found by main's CI on 9a25f066, when the
     // installed app's first open re-fetched its chunks): the walk is about client navigation.
     await hydrated(page);
-    await page.locator('[data-slot="report-link"]').filter({ hasText: "Month" }).click();
+    await page.locator('[data-slot="landing-team-open"]').click();
     await expect(page).toHaveURL(/\/reports\/month$/);
     await page.getByRole("link", { name: "Previous month" }).click();
     await expect(page).toHaveURL(new RegExp(`/reports/month\\?month=${month}$`));

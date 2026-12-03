@@ -52,7 +52,13 @@ export function LandingCard({
         <h2 id={id} className="min-w-0 text-base leading-tight font-semibold">
           {title}
         </h2>
-        {link ? (
+        {link && busy ? (
+          // The skeleton draws the link's words in its place, not a second link with its slot.
+          <span className="text-muted-foreground -mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 px-2 text-sm">
+            {link.label}
+            <ChevronRightIcon aria-hidden className="size-4" />
+          </span>
+        ) : link ? (
           <DrillLink
             href={link.href}
             data-slot={`${slot}-open`}
@@ -166,7 +172,8 @@ export function LandingCell({
         </strong>
         <span className="text-muted-foreground">{label}</span>
       </p>
-      <p className="text-muted-foreground min-h-4 text-xs leading-4 break-words">{second}</p>
+      {/* One line always (it ends with "…" when it can't fit), so the cell's height is fixed. */}
+      <p className="text-muted-foreground min-h-4 truncate text-xs leading-4">{second}</p>
     </div>
   );
 }

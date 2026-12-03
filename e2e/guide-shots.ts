@@ -1362,11 +1362,35 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/reports",
     path: "/reports",
-    // v3.4: the brief first (Reports at a glance).
-    highlight: (page) => slot(page, "reports-brief"),
+    // v3.7: the landing; the Work card first.
+    highlight: (page) => slot(page, "landing-work"),
     crop: main,
     badge: 2,
-    alt: "Reports with the brief highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, the pace and days left, and how many are stuck over 3 days.",
+    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, what is not done and the days left, then how many are stuck over 3 days and how many clients have nothing planned.",
+  },
+  {
+    id: "owner/reports-tasks",
+    path: "/reports",
+    highlight: (page) => slot(page, "tasks-most-open"),
+    crop: (page) => slot(page, "landing-tasks"),
+    badge: 3,
+    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month and revision loops, with the most open tasks highlighted at the bottom.",
+  },
+  {
+    id: "owner/reports-team",
+    path: "/reports",
+    highlight: (page) => slot(page, "team-expenses"),
+    crop: (page) => slot(page, "landing-team"),
+    badge: 4,
+    alt: "The Team card: days worked of the working days, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
+  },
+  {
+    id: "owner/reports-money",
+    path: "/reports",
+    highlight: (page) => slot(page, "money-toggle"),
+    crop: (page) => slot(page, "landing-money"),
+    badge: 5,
+    alt: "The Money card with its amounts hidden and the Show button highlighted.",
   },
   {
     id: "owner/report-month-counts",

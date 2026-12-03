@@ -14,6 +14,7 @@ import {
   rpcAs,
   runInstalled,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
@@ -31,7 +32,7 @@ import { addISTDays, systemClock, todayIST } from "../src/core/time";
  * desktop, mobile and mobile-lg with a client named per project.
  */
 
-const brief = (page: Page) => page.locator('[data-slot="reports-brief"]');
+const brief = (page: Page) => page.locator('[data-slot="landing-work"]');
 
 /** An Active client of the seeded Admin's whose one deliverable has waited 6 days at Shoot. */
 async function glanceClient(name: string): Promise<string> {
@@ -142,7 +143,7 @@ async function ringLabelsClear(page: Page, ring = "done-ring"): Promise<void> {
 test.describe("Reports at a glance", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("the brief first, the rows with their key numbers, Revenue masked; nothing too wide", async ({
+  test("the landing: four cards, each naming the page it opens; More reports; nothing too wide", async ({
     page,
   }, info) => {
     const name = `Glance client ${info.project.name}`;
@@ -151,82 +152,178 @@ test.describe("Reports at a glance", () => {
       await page.goto("/reports");
       await hydrated(page);
       await expectSettled(page);
-      const card = brief(page);
-      await expect(card.getByRole("heading", { name: /so far$/ })).toBeVisible();
-      await expect(card.locator('[data-slot="done-ring"]')).toHaveAttribute(
+      // Each card names the page its glance opens (v3.7: nothing repeats).
+      for (const [slot, href, label] of [
+        ["landing-work", "/reports/client-work", "Client work"],
+        ["landing-tasks", "/reports/people", "People"],
+        ["landing-team", "/reports/month", "Month"],
+        ["landing-money", "/reports/revenue", "Revenue"],
+      ] as const) {
+        const open = page.locator(`[data-slot="${slot}-open"]`);
+        await expect(open).toHaveAttribute("href", href);
+        await expect(open).toHaveText(label);
+        expect((await open.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      // Work: the brief's glance, then its two rows.
+      const work = page.locator('[data-slot="landing-work"]');
+      await expect(work.getByRole("heading", { name: /so far$/ })).toBeVisible();
+      await expect(work.locator('[data-slot="done-ring"]')).toHaveAttribute(
         "aria-label",
         /^\d+ of \d+ done \(\d+%\)$/,
       );
       for (const part of ["overdue", "noDate", "onTrack", "held"]) {
         await expect(
-          card.locator(`[data-slot="admin-card-count"][data-part="${part}"] strong`),
+          work.locator(`[data-slot="admin-card-count"][data-part="${part}"] strong`),
         ).toHaveText(/^\d+$/);
       }
       expect(
-        await widthsAddUp(page, '[data-slot="reports-brief"] [data-slot="parts-bar"]'),
+        await widthsAddUp(page, '[data-slot="landing-work"] [data-slot="parts-bar"]'),
       ).toBeCloseTo(100);
-      await expect(card.locator('[data-slot="month-clock"]')).toContainText(/\d+ not done/);
-      await expect(card.locator('[data-slot="days-left"]')).toHaveText(
-        /^(\d+ days left, including today|Last day of the month)$/,
+      await expect(work.locator('[data-slot="month-clock"]')).toContainText(
+        /\d+ not done this month · (\d+ days left, including today|Last day of the month)/,
       );
       // At least this spec's own deliverable waits over 3 days.
-      await expect(card.locator('[data-slot="brief-stuck"]')).toHaveText(
-        /^\d+\+? stuck over 3 days$/,
+      await expect(work.locator('[data-slot="work-stuck"]')).toContainText(
+        /^\d+\+? stuck over 3 days/,
       );
-      // Counts only: the brief holds no money.
-      await expect(card).not.toContainText("₹");
+      await expect(work.locator('[data-slot="work-stuck-page"]')).toHaveText("Where work is stuck");
+      await expect(work.locator('[data-slot="work-unplanned"]')).toContainText(
+        /^(\d+ clients? with nothing planned|Every active client has work planned)/,
+      );
+      await expect(work).not.toContainText("₹");
 
-      // The brief comes before the list.
-      const order = await page.evaluate(() => {
-        const first = document.querySelector('[data-slot="reports-brief"]');
-        const list = document.querySelector('[data-slot="reports-list"]');
-        return first && list
-          ? first.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
-          : 0;
-      });
-      expect(order).toBeTruthy();
-      // The On hold line is folded into the brief's counts (owner 2 Dec 2026).
-      await expect(page.locator('[data-slot="report-on-hold"]')).toHaveCount(0);
+      // Tasks: done of due, late, on time against last month, loops, most open.
+      const tasks = page.locator('[data-slot="landing-tasks"]');
+      await expect(tasks.locator('[data-slot="tasks-due"]')).toHaveText(
+        /^\d+ of \d+ due this month done$/,
+      );
+      await expect(tasks.locator('[data-slot="tasks-late"]')).toHaveText(
+        /completed late this month$/,
+      );
+      await expect(tasks.locator('[data-slot="tasks-on-time"]')).toContainText(/(\d+%|—)On time/);
+      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(/\d+Revision loops?/);
+      await expect(tasks.locator('[data-slot="tasks-most-open"]')).toContainText(
+        /^(Most open: .+ \d+|No open tasks)/,
+      );
+      // No "overdue now": Today holds it.
+      await expect(tasks).not.toContainText(/overdue/i);
 
+      // Team: days worked, the away line, late starts, overtime, expenses to pay.
+      const team = page.locator('[data-slot="landing-team"]');
+      await expect(team.locator('[data-slot="team-worked"]')).toHaveText(
+        /^\S+ of \d+ days worked$/,
+      );
+      await expect(team.locator('[data-slot="team-late"]')).toContainText(/Late starts?/);
+      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Overtime notes?/);
+      await expect(team.locator('[data-slot="team-expenses"]')).toContainText(
+        /expenses to pay|No expenses to pay/i,
+      );
+      // The tile for days waiting is gone (Approvals holds them).
+      await expect(page.locator('[data-slot="report-strip"]')).toHaveCount(0);
+
+      // Money: masked, nothing of the money until Show.
+      const money = page.locator('[data-slot="landing-money"]');
+      await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
+      await expect(money).not.toContainText(/₹\s?\d/);
+
+      // More reports: End of day alone.
       const list = page.locator('[data-slot="reports-list"]');
-      const key = (label: RegExp) =>
-        list
-          .locator('[data-slot="report-link"]', { hasText: label })
-          .locator('[data-slot="report-key"]');
-      await expect(key(/^Client work/)).toContainText(/^\d+ of \d+ done$|^Nothing planned$/);
-      await expect(key(/^Where work is stuck/)).toHaveText(/^\d+\+? waiting$/);
-      await expect(key(/^Month/)).toHaveText(/days worked$|^No working days yet$/);
-      // People and End of day carry no number in part 1.
-      await expect(key(/^People/)).toHaveCount(0);
-      await expect(key(/^End of day/)).toHaveCount(0);
-      // Revenue: the masked line; nothing of the money until a tap.
-      await expect(list.locator('[data-slot="today-revenue-masked"]')).toContainText("₹ •••");
-      await expect(list).not.toContainText(/₹\s?\d/);
+      await expect(list.locator('[data-slot="report-link"]')).toHaveCount(1);
+      await expect(list.locator('[data-slot="report-link"]')).toContainText("End of day");
 
-      for (const row of await list.locator('[data-slot="report-link"]').all()) {
+      for (const row of await page
+        .locator(
+          '[data-slot="reports-landing"] [data-slot^="work-"], [data-slot="tasks-most-open"], [data-slot="team-expenses"]',
+        )
+        .filter({ has: page.locator("svg") })
+        .all()) {
         expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      expect(
-        (await card.locator('[data-slot="brief-stuck"]').boundingBox())?.height ?? 0,
-      ).toBeGreaterThanOrEqual(44);
+
+      // The layout: one column on a phone in the owner's order; 2 × 2 on a laptop.
+      const tops = await page.evaluate(() =>
+        ["landing-work", "landing-tasks", "landing-team", "landing-money"].map((slot) => {
+          const box = document.querySelector(`[data-slot="${slot}"]`)!.getBoundingClientRect();
+          return { top: Math.round(box.top), left: Math.round(box.left) };
+        }),
+      );
+      if (info.project.name === "desktop") {
+        expect(tops[0]!.top).toBe(tops[1]!.top);
+        expect(tops[2]!.top).toBe(tops[3]!.top);
+        expect(tops[2]!.top).toBeGreaterThan(tops[0]!.top);
+        expect(tops[1]!.left).toBeGreaterThan(tops[0]!.left);
+      } else {
+        for (let k = 1; k < tops.length; k += 1) {
+          expect(tops[k]!.top).toBeGreaterThan(tops[k - 1]!.top);
+          expect(tops[k]!.left).toBe(tops[0]!.left);
+        }
+      }
+
       await noScrollAtLargeText(page);
       await ringLabelsClear(page);
 
-      await card.locator('[data-slot="brief-stuck"]').click();
+      await work.locator('[data-slot="work-stuck"]').click();
       await expect(page).toHaveURL(/\/reports\/stages$/);
     } finally {
       await removeClientFixture(name);
     }
   });
 
-  test("Revenue's Show reveals the month's figures in place; no history", async ({ page }) => {
+  test("Money's Show reveals the month's figures in place, Hide masks them; no history", async ({
+    page,
+  }) => {
     await page.goto("/reports");
     await hydrated(page);
     const entries = await page.evaluate(() => history.length);
-    const list = page.locator('[data-slot="reports-list"]');
-    await list.locator('[data-slot="today-revenue-toggle"]').click();
-    await expect(list.locator('[data-slot="today-revenue-figures"]')).toHaveText(/₹.+ of ₹/);
+    const money = page.locator('[data-slot="landing-money"]');
+    await money.locator('[data-slot="money-toggle"]').click();
+    await expect(money.locator('[data-slot="money-hero"]')).toHaveText(/^₹.+ of ₹/);
+    await expect(money.locator('[data-slot="money-on-hold"]')).toContainText(/₹\s?\d/);
+    await expect(money.locator('[data-slot="money-not-priced"]')).toContainText(/\d+Not priced/);
+    await money.locator('[data-slot="money-toggle"]').click();
+    await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
     expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test("Team's expenses to pay: every approved claim not yet paid, the ones from earlier said", async ({
+    page,
+  }, info) => {
+    const memberId = await memberIdOf(USERS.staff.email);
+    const owner = await memberIdOf(USERS.owner.email);
+    const note = `Landing claim ${info.project.name}`;
+    const [travel] = await serviceSelect<{ id: string }>(
+      "list_items?list_key=eq.expense_category&archived_at=is.null&select=id&limit=1",
+    );
+    // A claim from last month, approved and not paid: counted, and said to be from earlier.
+    const lastMonthDay = addISTDays(`${todayIST().slice(0, 7)}-01`, -5);
+    await serviceRest(`expense_claims?note=eq.${encodeURIComponent(note)}`, { method: "DELETE" });
+    await serviceInsert("expense_claims", {
+      member_id: memberId,
+      expense_date: lastMonthDay,
+      amount: 250,
+      category_id: travel?.id,
+      note,
+      state: "approved",
+      decided_by: owner,
+      decided_at: systemClock().toISOString(),
+    });
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      const row = page.locator('[data-slot="team-expenses"]');
+      await expect(row).toContainText(/^₹[\d,]+ expenses to pay/);
+      await expect(row.locator('[data-slot="expenses-earlier"]')).toHaveText(
+        /^ · \d+ from earlier$/,
+      );
+      await expect(row.locator('[data-slot="team-expenses-page"]')).toHaveText(
+        /^\d+ claims? · Month$/,
+      );
+      await row.click();
+      await expect(page).toHaveURL(/\/reports\/month$/);
+    } finally {
+      await serviceRest(`expense_claims?note=eq.${encodeURIComponent(note)}`, { method: "DELETE" });
+    }
   });
 
   test("the client page's summary: the ring, its counts and the bar; nothing too wide", async ({
@@ -283,7 +380,7 @@ test.describe("Reports at a glance", () => {
       await page.goto("/today");
       await page.goto("/reports");
       await hydrated(page);
-      await brief(page).locator('[data-slot="brief-stuck"]').click();
+      await brief(page).locator('[data-slot="work-stuck"]').click();
       await expect(page).toHaveURL(/\/reports\/stages$/);
       await expectBackStack(page, [{ url: /\/reports$/ }]);
     } finally {
@@ -299,7 +396,7 @@ test.describe("Reports at a glance", () => {
       await hydrated(page);
       await expect(page.locator('[data-slot="report-period"]:visible')).toBeVisible();
       await expect(brief(page)).toHaveCount(0);
-      await expect(page.locator('[data-slot="today-revenue"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="landing-money"]')).toHaveCount(0);
       expect(await page.content()).not.toContain("reports-brief");
     } finally {
       await context.close();

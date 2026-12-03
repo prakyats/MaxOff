@@ -93,7 +93,7 @@ export default async function ReportsPage({
         <Suspense
           fallback={
             // The page's own wait for the Work card (loading-screens holds its board read here).
-            <div data-slot="reports-brief-pending" className="min-w-0">
+            <div data-slot="reports-brief-pending" className="grid min-w-0">
               <WorkCardSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
             </div>
           }
@@ -108,7 +108,7 @@ export default async function ReportsPage({
         </Suspense>
         <Suspense
           fallback={
-            <div data-slot="landing-tasks-pending" className="min-w-0">
+            <div data-slot="landing-tasks-pending" className="grid min-w-0">
               <TasksCardSkeleton />
             </div>
           }
@@ -117,7 +117,7 @@ export default async function ReportsPage({
         </Suspense>
         <Suspense
           fallback={
-            <div data-slot="landing-team-pending" className="min-w-0">
+            <div data-slot="landing-team-pending" className="grid min-w-0">
               <TeamCardSkeleton />
             </div>
           }

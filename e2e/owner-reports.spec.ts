@@ -26,21 +26,18 @@ import { todayIST } from "../src/core/time";
 test.describe("the Owner's reports", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("Reports lists the three new reports, each opening its own screen", async ({ page }) => {
+  test("the Reports landing opens the three reports, each from its card", async ({ page }) => {
     await page.goto("/reports");
-    const list = page.locator('[data-slot="reports-list"]');
-    for (const [name, path] of [
-      ["People", "/reports/people"],
-      ["Where work is stuck", "/reports/stages"],
-      ["Client work", "/reports/client-work"],
+    // v3.7: People from the Tasks card, Where work is stuck and Client work from the Work card.
+    for (const [slot, path] of [
+      ["landing-tasks-open", "/reports/people"],
+      ["work-stuck", "/reports/stages"],
+      ["landing-work-open", "/reports/client-work"],
     ] as const) {
-      await expect(list.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute(
-        "href",
-        path,
-      );
+      await expect(page.locator(`[data-slot="${slot}"]`)).toHaveAttribute("href", path);
     }
     await hydrated(page);
-    await list.getByRole("link", { name: /^People/ }).click();
+    await page.locator('[data-slot="landing-tasks-open"]').click();
     await expect(page).toHaveURL(/\/reports\/people$/);
     await expect(pageHeader(page).getByRole("heading", { name: "People" })).toBeVisible();
   });

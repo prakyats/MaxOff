@@ -76,7 +76,7 @@ export function lateWords(late: number): string {
 /** The On time cell's second line: last month's share ("November 80%"), or that it had none. */
 export function lastMonthOnTime(month: TasksMonth, lastMonthName: string): string {
   const share = percent(month.prevOnTime, month.prevOwnedCompleted);
-  return share === null ? `${lastMonthName}: none completed` : `${lastMonthName} ${share}%`;
+  return share === null ? `None in ${lastMonthName}` : `${lastMonthName} ${share}%`;
 }
 
 /** "Most open: Asha 9 · Ravi 7", or the quiet line that keeps the row's place. */
