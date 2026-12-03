@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { createClient } from "@supabase/supabase-js";
 import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
@@ -29,6 +31,7 @@ import {
   answerStartPrompt,
   ownSession,
   controlHits,
+  watchReads,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
 import { NETWORK_ERROR_CREATE_MESSAGE } from "../src/core/ui/action/network-error";
@@ -217,19 +220,72 @@ async function lastMonthCycle(projectId: string): Promise<string> {
 
 test.use({ storageState: storageStateFor("admin") });
 
+/** The browser session's id from its auth cookie (the access token's `session_id`), for a watch. */
+async function cookieSession(page: Page): Promise<string | null> {
+  const parts = (await page.context().cookies())
+    .filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+    .map((cookie) => cookie.value)
+    .join("");
+  try {
+    const json = Buffer.from(parts.replace(/^base64-/, ""), "base64").toString("utf8");
+    const token = (JSON.parse(json) as { access_token?: string }).access_token ?? "";
+    const payload = token.split(".")[1] ?? "";
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      session_id?: string;
+    };
+    return claims.session_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 test("an Admin adds their own client: Active and theirs (amendment B)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one run is enough");
-  const name = nameOf(info, "own client");
+  // A name of this run's own (3 Dec 2026): a create that answered after an earlier run had given up
+  // committed after that run's cleanup, and the next run's create met it ("Another client already
+  // has this name"). The checks below read this name, so they check the same thing.
+  const name = `${nameOf(info, "own client")} ${randomUUID().slice(0, 8)}`;
   await removeClientFixture(name);
-  await page.goto("/clients");
-  await hydrated(page);
-  await page.getByRole("button", { name: "New client" }).click();
-  const dialog = page.getByRole("dialog", { name: "New client" });
-  await expect(dialog.getByText("It starts Active, and you run it.")).toBeVisible();
-  await expect(dialog.getByLabel("Admin")).toHaveCount(0);
-  await dialog.getByLabel("Client name").fill(name);
-  await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  // A red's evidence (client-work:220 went red on CI with the create still pending after 5 s, the
+  // cause on the server unseen): the browser's requests and the server's PostgREST calls for this
+  // session, attached only when the test fails. Nothing the test does depends on them.
+  const requests: string[] = [];
+  let t0 = performance.now();
+  page.on("request", (request) => {
+    if (request.resourceType() !== "fetch" && request.resourceType() !== "document") return;
+    const at = () => Math.round(performance.now() - t0);
+    const label = `${request.method()} ${new URL(request.url()).pathname}`;
+    requests.push(`${at()} sent ${label}`);
+    request
+      .response()
+      .then((response) => requests.push(`${at()} done ${label} ${response?.status() ?? "-"}`))
+      .catch(() => requests.push(`${at()} failed ${label}`));
+  });
+  const session = await cookieSession(page);
+  const watch = session ? await watchReads(session).catch(() => null) : null;
+  try {
+    await page.goto("/clients");
+    await hydrated(page);
+    await page.getByRole("button", { name: "New client" }).click();
+    const dialog = page.getByRole("dialog", { name: "New client" });
+    await expect(dialog.getByText("It starts Active, and you run it.")).toBeVisible();
+    await expect(dialog.getByLabel("Admin")).toHaveCount(0);
+    await dialog.getByLabel("Client name").fill(name);
+    t0 = performance.now();
+    requests.push("0 Create client tapped");
+    await dialog.getByRole("button", { name: "Create client" }).click();
+    await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  } catch (error) {
+    await info.attach("browser requests", { body: requests.join("\n"), contentType: "text/plain" });
+    await info.attach("server PostgREST calls (this session)", {
+      body: watch ? watch.server().join("\n") : "no watch (session not read)",
+      contentType: "text/plain",
+    });
+    throw error;
+  } finally {
+    watch?.stop();
+  }
   const [row] = await serviceSelect<{ state: string; admin_id: string }>(
     `clients?name=eq.${encodeURIComponent(name)}&select=state,admin_id`,
   );
