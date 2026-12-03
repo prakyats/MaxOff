@@ -147,6 +147,21 @@ export async function listApprovedInMonth(range: {
 }
 
 /**
+ * v3.7 the Reports landing's expenses row (owner-approved 3 Dec 2026): every claim approved and not
+ * yet paid, whatever month it is dated in (one read, no date bound), with its date so the row can
+ * say how many are from earlier months. The Owner's (`expenses.decide`; the table's policy decides).
+ */
+export async function listApprovedUnpaid(): Promise<{ amount: number; expenseDate: string }[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("expense_claims")
+    .select("amount, expense_date")
+    .eq("state", "approved");
+  if (error) throw error;
+  return data.map((row) => ({ amount: Number(row.amount), expenseDate: row.expense_date }));
+}
+
+/**
  * The claim form's setup: the active categories in the Owner's order, and the receipt amount.
  * Once per request (`cache()`): My Day and Today start it beside reads they already wait for
  * (never in the first wave), and its promise goes to End day's claim form.

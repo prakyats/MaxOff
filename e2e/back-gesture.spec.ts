@@ -329,9 +329,11 @@ test.describe("installed: overlays and view controls", () => {
         await runInstalled(page);
         await page.goto("/today");
         await page.goto("/reports");
+        // v3.7: each report is opened from its landing card (the header link or a footer row).
+        await hydrated(page);
         await page
-          .locator('[data-slot="reports-list"]')
-          .getByRole("link", { name: new RegExp(`^${report.name}`) })
+          .locator(`[data-slot="reports-landing"] a[href="${report.path}"]`)
+          .first()
           .click();
         await expect(page).toHaveURL(new RegExp(`${report.path}$`));
         const period = page.locator('[data-slot="report-period"]:visible');
@@ -356,10 +358,8 @@ test.describe("installed: overlays and view controls", () => {
       await runInstalled(page);
       await page.goto("/today");
       await page.goto("/reports");
-      await page
-        .locator('[data-slot="reports-list"]')
-        .getByRole("link", { name: /^Client work/ })
-        .click();
+      await hydrated(page);
+      await page.locator('[data-slot="landing-work-open"]').click();
       await expect(page).toHaveURL(/\/reports\/client-work$/);
       await hydrated(page);
       const views = page.locator('[data-slot="client-work-view"]:visible');

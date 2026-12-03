@@ -24,6 +24,8 @@ export type MonthTotals = {
   remaining: number;
   /** The part of Remaining whose project is on hold: the Revenue page's "On hold". */
   onHold: number;
+  /** v3.7: work with a value that was closed, not achieved (the money bar's red part). */
+  closedNotAchieved: number;
   /** Deliverables added on top of a priced cycle and still without a price. */
   notPriced: number;
   /** Cycles and one-time projects of the month without an amount. */
@@ -45,6 +47,7 @@ export function monthTotalsOf(read: Pick<RevenueMonth, "month" | "lines">): Mont
     achieved: totals.achieved,
     remaining: totals.remaining,
     onHold: totals.onHold,
+    closedNotAchieved: totals.closedNotAchieved,
     notPriced: read.lines.reduce(
       (sum, line) => sum + (line.kind === "cycle" ? line.notPricedCount : 0),
       0,

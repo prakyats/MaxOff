@@ -15,6 +15,7 @@ const totals = (over: Partial<MonthTotals> = {}): MonthTotals => ({
   achieved: 45000,
   remaining: 75000,
   onHold: 0,
+  closedNotAchieved: 0,
   notPriced: 0,
   noAmount: 0,
   ...over,
@@ -120,6 +121,7 @@ describe("monthTotalsOf: the Today line's figures are the Revenue page's (one tr
       achieved: 0,
       remaining: 0,
       onHold: 0,
+      closedNotAchieved: 0,
       notPriced: 0,
       noAmount: 0,
     });
