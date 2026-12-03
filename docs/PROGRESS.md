@@ -49,7 +49,7 @@
 | fix: live refresh after a move (dashboards:261) | `fix-live-refresh-move-race` (#193) | spec only (advisor): 261 drains the late notice first; the app is unchanged | PR run → merge | `docs/handoff/fix-live-refresh-move-race.md` |
 | fix: specs wait for hydration / layout | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | ONE push → PR (its run is the only run) | `docs/handoff/fix-tasks-spec-hydrated.md` |
 | v3.4 Reports at a glance (part 1) | merged (#199) | **live** as `v3.4.0` (3 Dec 2026: tagged 8de71a2e, production deploy 47080104716 success, health 200) | — | `docs/handoff/phase-v34-reports-glance.md` |
-| v3.6 Reports at a glance (part 2) | merged (#202, main 667ea463, 3 Dec 2026) | owner walk passed; CI green (speed A/B incl. /reports/month) | Owner tags | `docs/handoff/phase-v36-reports-glance-2.md` |
+| v3.6 Reports at a glance (part 2) | merged (#202) | **live** as `v3.6.0` (3 Dec, tag on 667ea463, deploy 47127067291, health 200) | — | `docs/handoff/phase-v36-reports-glance-2.md` |
 | v3.7 Reports landing, final | `phase-v37-reports-landing` (local, main 667ea463 merged) | ships before v3.5 (owner 3 Dec): corrections a–q, s; Money's close row reserved, empty | PR open: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-v37-reports-landing.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
