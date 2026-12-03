@@ -4,7 +4,6 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   REVENUE_CARD,
   REVENUE_CLIENT_HEAD,
-  REVENUE_FIGURE,
   REVENUE_FILTER,
   REVENUE_GLANCE,
   REVENUE_GLANCE_BAND,
@@ -21,8 +20,8 @@ import { RevenueMonthsSkeleton } from "./revenue-months";
 
 /**
  * The Revenue page traced (ARCHITECTURE §14.1), in the page's own boxes: the month row with its
- * two arrows, the category filter's four cells, the ring beside the month's three figures with the bar and its
- * key (v3.4 part 2) and, under them, the
+ * two arrows, the category filter's four cells, the ring beside the month's four figures with the bar and
+ * the Potential line (v3.6, the locked design) and, under them, the
  * "Mark all N billed" row (v2.5 review M1: the usual state, a line not billed yet; the page has
  * no such row only once every line is billed), then the first section's heading and one card with
  * two lines ("By client", or "Needs a look", which sits in the same boxes). The "On hold ₹X" line
@@ -53,28 +52,22 @@ export function RevenueSkeleton() {
         ))}
       </div>
       <div aria-hidden className={REVENUE_CARD} data-slot="loading-revenue-summary">
-        {/* v3.4 part 2: the ring beside the three figures, then the bar and its key. */}
+        {/* v3.6 (locked design): the ring beside its four figures, then the bar and Potential. */}
         <div className={REVENUE_GLANCE}>
           <div className={REVENUE_GLANCE_BAND}>
             <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
             <div className={REVENUE_GLANCE_FIGURES}>
-              {[0, 1, 2].map((cell) => (
-                <span key={cell} className={REVENUE_FIGURE}>
-                  <span className="flex h-4 items-center">
-                    <Skeleton className="h-3 w-14" />
-                  </span>
-                  <span className="flex h-5 items-center">
-                    <Skeleton className="h-3.5 w-16" />
-                  </span>
+              {[0, 1, 2, 3].map((cell) => (
+                <span key={cell} className="flex h-6 items-center">
+                  <Skeleton className="h-3.5 w-36 max-w-full" />
                 </span>
               ))}
             </div>
           </div>
           <Skeleton className="h-3 w-full rounded-full" />
-          <div className="flex h-4 items-center gap-4">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-3 w-16" />
-          </div>
+          <span className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-40" />
+          </span>
         </div>
         {/* v2.5: "Billing · N lines not billed yet" beside "Mark all N billed". */}
         <div className={REVENUE_LINE} data-slot="loading-revenue-mark-all">
@@ -89,8 +82,6 @@ export function RevenueSkeleton() {
           <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-8" />
         </div>
       </div>
-      {/* v3.6: the six month rows. */}
-      <RevenueMonthsSkeleton />
       <div aria-hidden className={REVENUE_SECTION}>
         <span className="flex h-5 items-center">
           <Skeleton className="h-3.5 w-16" />
@@ -127,6 +118,8 @@ export function RevenueSkeleton() {
           ))}
         </div>
       </div>
+      {/* v3.6 (locked design): the six month rows, at the page's end. */}
+      <RevenueMonthsSkeleton />
       <span className="sr-only">Loading revenue</span>
     </div>
   );

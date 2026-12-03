@@ -146,7 +146,6 @@ export {
   type StageProject,
 } from "./domain/owner-reports";
 export {
-  AttendanceFacts,
   AdminWorkSkeleton,
   CARD_GRID_CLASS,
   ClientDeliverablesSkeleton,
@@ -186,5 +185,4 @@ export {
   stuckKey,
 } from "./domain/brief";
 /** The People report's day strips (v3.6, `report_people_days`). */
-export { PeopleStrips, PeopleStripsSkeleton } from "./components/people-strips";
-export { showsStrip, STRIP_MAX_DAYS, stripsOf } from "./domain/people-days";
+export { stripLabel, stripsOf, stripTally } from "./domain/people-days";

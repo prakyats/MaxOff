@@ -104,45 +104,41 @@ export function pendingText(pendingDays: number): string | null {
 }
 
 /**
- * A month at a glance (v3.6 "Reports at a glance" part 2, owner-approved 2–3 Dec 2026): the
- * working days split into worked, leave, absent, waiting for the Owner and still ahead, as shares
- * (0–100) that add up to the working days. One person's, or the team's summed (`sumMonth`).
+ * The team's month so far (v3.6; the locked Reports design, 3 Dec 2026): the working days so far
+ * (every person's, from the day strips) split into worked, leave, absent and not decided, as shares
+ * (0–100) of that whole, and the share worked for the ring. Days worked on days off can lift the sum
+ * past the whole: the parts are then scaled back to it.
  */
-export type MonthGlancePart = "worked" | "leave" | "absent" | "waiting" | "ahead";
+export type TeamSoFarPart = "worked" | "leave" | "absent" | "waiting";
 
-export function monthGlance(
-  month: Pick<
-    MonthSummary,
-    "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"
-  >,
-): { percent: number; parts: { part: MonthGlancePart; share: number }[] } {
-  if (month.workingDays <= 0) return { percent: 0, parts: [] };
-  const share = (days: number) => (Math.max(0, days) / month.workingDays) * 100;
-  const used = month.daysWorked + month.leaveDays + month.absentDays + month.pendingDays;
+export function teamSoFar(
+  team: Pick<MonthSummary, "daysWorked" | "leaveDays" | "absentDays" | "pendingDays">,
+  soFar: number,
+): { percent: number; parts: { part: TeamSoFarPart; share: number }[] } {
+  if (soFar <= 0) return { percent: 0, parts: [] };
+  const share = (days: number) => (Math.max(0, days) / soFar) * 100;
   const parts = [
-    { part: "worked" as const, share: share(month.daysWorked) },
-    { part: "leave" as const, share: share(month.leaveDays) },
-    { part: "absent" as const, share: share(month.absentDays) },
-    { part: "waiting" as const, share: share(month.pendingDays) },
-    { part: "ahead" as const, share: share(month.workingDays - used) },
+    { part: "worked" as const, share: share(team.daysWorked) },
+    { part: "leave" as const, share: share(team.leaveDays) },
+    { part: "absent" as const, share: share(team.absentDays) },
+    { part: "waiting" as const, share: share(team.pendingDays) },
   ];
-  // Days worked on days off can lift the total past the working days: scale back to the whole.
   const total = parts.reduce((sum, part) => sum + part.share, 0);
   const scaled =
     total > 100 ? parts.map((part) => ({ ...part, share: (part.share / total) * 100 })) : parts;
   return {
-    percent: Math.min(100, Math.round(share(month.daysWorked))),
+    percent: Math.min(100, Math.round(share(team.daysWorked))),
     parts: scaled.filter((part) => part.share > 0),
   };
 }
 
 /** The team's month: every person's figures added up (the Month report's ring). */
-export function sumMonth(
-  people: readonly Pick<
-    MonthSummary,
-    "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"
-  >[],
-): Pick<MonthSummary, "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays"> {
+type TeamFigures = Pick<
+  MonthSummary,
+  "workingDays" | "daysWorked" | "leaveDays" | "absentDays" | "pendingDays" | "halfDays"
+>;
+
+export function sumMonth(people: readonly TeamFigures[]): TeamFigures {
   const add = (pick: (p: (typeof people)[number]) => number) =>
     people.reduce((sum, person) => sum + pick(person), 0);
   return {
@@ -151,5 +147,6 @@ export function sumMonth(
     leaveDays: add((p) => p.leaveDays),
     absentDays: add((p) => p.absentDays),
     pendingDays: add((p) => p.pendingDays),
+    halfDays: add((p) => p.halfDays),
   };
 }

@@ -8,6 +8,8 @@ import {
 } from "@/core/ui/composites/row-metrics";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamMonthGlanceSkeleton } from "@/modules/attendance";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
+import { DayStripLegend, DayStripSkeleton } from "@/core/ui/composites/day-strip";
 
 import { MONTH_DESCRIPTION } from "../copy";
 
@@ -37,8 +39,10 @@ export default function Loading() {
         <Skeleton className="size-11 rounded-md md:size-8" />
       </div>
       <div className="flex flex-col gap-4">
-        {/* v3.6: the team's month at a glance (the ring, its counts, the bar and its key). */}
-        <TeamMonthGlanceSkeleton />
+        {/* v3.6: the team's month at a glance (its header, the ring, its counts and the bar). */}
+        <TeamMonthGlanceSkeleton
+          title={`${formatIST(istDayStart(`${todayIST().slice(0, 7)}-01`), "MMMM")} so far`}
+        />
         <ul
           aria-hidden
           data-slot="loading-team-month"
@@ -56,8 +60,6 @@ export default function Loading() {
               <span className={cn("flex flex-col gap-1.5", CARD_ROW_TITLE)}>
                 <Skeleton className="h-4 w-2/5" />
                 <Skeleton className="h-3.5 w-3/4" />
-                {/* v3.6: the person's month bar. */}
-                <Skeleton className="h-1.5 w-full max-w-48 rounded-full" />
               </span>
               {/* v1.9 W4: the four month counts, two rows of two on a phone, four labelled
                   columns on a laptop (`MonthHoursFigures`). */}
@@ -76,9 +78,15 @@ export default function Loading() {
                 <Skeleton className="h-3.5 w-32" />
                 <Skeleton className="size-4" />
               </span>
+              {/* v3.6 (locked design): the person's day strip across the row. */}
+              <span className="basis-full pt-1">
+                <DayStripSkeleton />
+              </span>
             </li>
           ))}
         </ul>
+        {/* The strips' legend: words only, the same as the page's. */}
+        <DayStripLegend slot="loading-day-strip-key" />
         <span className="sr-only">Loading the team&apos;s month</span>
       </div>
     </>

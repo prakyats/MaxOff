@@ -1,12 +1,7 @@
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { PendingPeriodControls } from "@/modules/reports/components/pending-period-controls";
-import {
-  OWNER_CUSTOM_MAX_DAYS,
-  DelayReportSkeleton,
-  PeopleStripsSkeleton,
-  ReportHeading,
-} from "@/modules/reports";
+import { OWNER_CUSTOM_MAX_DAYS, DelayReportSkeleton, ReportHeading } from "@/modules/reports";
 
 import { PEOPLE_DESCRIPTION } from "../copy";
 import { PeopleSkeleton } from "./people-skeleton";
@@ -35,13 +30,7 @@ export default function Loading() {
       <div className="flex min-w-0 flex-col gap-6" data-slot="loading-people-route-sections">
         <div className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="loading-people-title">Tasks by person</ReportHeading>
-          <PeopleSkeleton period={{ kind: "month" }} slot="loading-people-route" />
-        </div>
-        {/* v3.6: the day strips (the usual Month view), under the tasks: their
-            height depends on how many people there are, so they never come first (advisor, 3 Dec). */}
-        <div className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="loading-days-title">Days</ReportHeading>
-          <PeopleStripsSkeleton />
+          <PeopleSkeleton slot="loading-people-route" />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="loading-delays-title">Late and overdue tasks</ReportHeading>

@@ -13,9 +13,9 @@ export const ADMIN_REPORT_DESCRIPTION = "How the work you run is going.";
  */
 /** The Month report's header line (3b.4), shared with its loading screen (v3.6 trace). */
 export const MONTH_DESCRIPTION =
-  "Each person's IST month, live: days worked, additional leave (leave + ½ × half days + absent), comp leave, overtime and approved expenses not yet paid. MaxOff holds no salary; pay is worked out from these.";
+  "Each person's IST month, live: days worked, leave, late starts, overtime, comp leave and approved expenses not yet paid.";
 export const PEOPLE_DESCRIPTION =
-  "Each person's tasks for the period: completed, on time, revision loops and how quickly work is noted and handed in, then the tasks that ran late. Facts only, listed by name.";
+  "Each person's tasks for the period. Days and leave are on Month.";
 /** v3.3: Stage durations became "Where work is stuck" (owner 1–2 Dec 2026). */
 export const STAGES_TITLE = "Where work is stuck";
 export const STAGES_DESCRIPTION =

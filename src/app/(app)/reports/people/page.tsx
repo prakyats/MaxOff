@@ -6,15 +6,8 @@ import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
-  getMonthSummary,
-  monthHoursCounts,
-  type MonthSummary,
-  monthOf,
-} from "@/modules/attendance";
-import {
   PeriodControls,
   clippedWords,
-  AttendanceFacts,
   CARD_GRID_CLASS,
   type DelayFact,
   delayPatterns,
@@ -23,13 +16,7 @@ import {
   ENGAGEMENT_LABELS,
   ENGAGEMENTS,
   listDelays,
-  listPeopleDays,
   listPeopleFacts,
-  PeopleStrips,
-  PeopleStripsSkeleton,
-  showsStrip,
-  STRIP_MAX_DAYS,
-  stripsOf,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   PersonCard,
@@ -42,7 +29,6 @@ import type { TeamMember } from "@/modules/team";
 import { readDirectory } from "../../tasks/reads";
 import { PEOPLE_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
-import { attendanceLines } from "./attendance-lines";
 import { PeopleSkeleton } from "./people-skeleton";
 
 export const metadata: Metadata = { title: "People" };
@@ -69,13 +55,7 @@ export default async function PeopleReportPage({
   const facts = listPeopleFacts(period.from, period.to);
   const delays = listDelays(period.from, period.to);
   const directory = readDirectory();
-  const month =
-    period.kind === "month"
-      ? getMonthSummary(monthOf(period.from), undefined, { hours: true })
-      : Promise.resolve(null);
-  // v3.6: the day strips, their own read (Week, Month, and Custom up to 31 days).
-  const strips = showsStrip(period) ? listPeopleDays(period.from, period.to) : null;
-  startEarly(facts, delays, directory, month, ...(strips ? [strips] : []));
+  startEarly(facts, delays, directory);
   return (
     <>
       <PageHeader
@@ -99,30 +79,9 @@ export default async function PeopleReportPage({
       <div className="flex min-w-0 flex-col gap-6" data-slot="people-report">
         <section aria-labelledby="people-title" className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="people-title">Tasks by person</ReportHeading>
-          <Suspense fallback={<PeopleSkeleton period={period} />}>
-            <PeopleSection facts={facts} directory={directory} month={month} />
+          <Suspense fallback={<PeopleSkeleton />}>
+            <PeopleSection facts={facts} directory={directory} />
           </Suspense>
-        </section>
-        {/* v3.6: the day strips under the tasks: their height depends on how many people there
-            are, so a section above would move when they arrive (advisor, 3 Dec). */}
-        <section aria-labelledby="days-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="days-title">Days</ReportHeading>
-          {strips ? (
-            <Suspense
-              fallback={
-                // Its own marker: the route's loading screen draws the same skeleton (v3.6 trace).
-                <div data-slot="people-strips-pending">
-                  <PeopleStripsSkeleton />
-                </div>
-              }
-            >
-              <StripsSection strips={strips} directory={directory} facts={facts} />
-            </Suspense>
-          ) : (
-            <p className="text-muted-foreground text-sm" data-slot="people-strips-note">
-              The days show for a period of up to {STRIP_MAX_DAYS} days.
-            </p>
-          )}
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="delays-title">Late and overdue tasks</ReportHeading>
@@ -135,33 +94,6 @@ export default async function PeopleReportPage({
   );
 }
 
-/** The day strips (v3.6): the person's name from the directory, their tasks from the facts read. */
-async function StripsSection({
-  strips,
-  directory,
-  facts,
-}: {
-  strips: Promise<{ memberId: string; date: string; status: string }[]>;
-  directory: Promise<TeamMember[]>;
-  facts: Promise<PersonFacts[]>;
-}) {
-  const [rows, members, taskFacts] = await Promise.all([strips, directory, facts]);
-  if (rows.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm" data-slot="people-strips-empty">
-        Nobody marked attendance in this period.
-      </p>
-    );
-  }
-  return (
-    <PeopleStrips
-      strips={stripsOf(rows)}
-      names={new Map(members.map((member) => [member.id, member.fullName]))}
-      tasks={new Map(taskFacts.map((row) => [row.memberId, row]))}
-    />
-  );
-}
-
 function names(rows: readonly { fullName: string }[]): string {
   const all = rows.map((row) => row.fullName);
   if (all.length <= 1) return all[0] ?? "";
@@ -171,13 +103,11 @@ function names(rows: readonly { fullName: string }[]): string {
 async function PeopleSection({
   facts,
   directory,
-  month,
 }: {
   facts: Promise<PersonFacts[]>;
   directory: Promise<TeamMember[]>;
-  month: Promise<MonthSummary[] | null>;
 }) {
-  const [rows, members, summaries] = await Promise.all([facts, directory, month]);
+  const [rows, members] = await Promise.all([facts, directory]);
   const { rows: active, quiet } = peopleRows(
     rows,
     members.map((member) => ({
@@ -186,7 +116,6 @@ async function PeopleSection({
       engagement: member.engagement,
     })),
   );
-  const summaryOf = new Map((summaries ?? []).map((summary) => [summary.memberId, summary]));
   // Nobody at all (no active member, no facts): the quiet line alone. Otherwise every block shows,
   // its cards and its quiet line, so the employees' label is always where the skeleton drew it.
   const nobody = ENGAGEMENTS.every(
@@ -214,20 +143,9 @@ async function PeopleSection({
             </h3>
             {active[engagement].length > 0 ? (
               <div className={CARD_GRID_CLASS}>
-                {active[engagement].map((row) => {
-                  const summary = summaryOf.get(row.memberId);
-                  return (
-                    <PersonCard
-                      key={row.memberId}
-                      row={row}
-                      attendance={
-                        summary ? (
-                          <AttendanceFacts lines={attendanceLines(summary, monthHoursCounts)} />
-                        ) : undefined
-                      }
-                    />
-                  );
-                })}
+                {active[engagement].map((row) => (
+                  <PersonCard key={row.memberId} row={row} />
+                ))}
               </div>
             ) : null}
             {quiet[engagement].length > 0 ? (

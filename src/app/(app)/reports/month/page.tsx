@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
-import { todayIST } from "@/core/time";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
+import { DayStrip, DayStripLegend } from "@/core/ui/composites/day-strip";
+import { listPeopleDays, stripLabel, stripTally, stripsOf } from "@/modules/reports";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   addMonths,
@@ -46,10 +48,32 @@ export default async function TeamMonthPage({
     current,
   });
   const seesExpenses = can(viewer.role, "expenses.decide");
-  const [summaries, approved] = await Promise.all([
+  const range = monthRange(month);
+  // v3.6 (locked design): each person's day strip, moved here from People; one more read.
+  const [summaries, approved, days] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
-    seesExpenses ? listApprovedInMonth(monthRange(month)) : Promise.resolve([]),
+    seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
+    listPeopleDays(range.first, range.last),
   ]);
+  const today = todayIST();
+  const personStrips = stripsOf(days);
+  const tally = stripTally(personStrips);
+  const strips = Object.fromEntries(
+    personStrips.map((strip) => {
+      const name = summaries.find((summary) => summary.memberId === strip.memberId)?.fullName;
+      return [
+        strip.memberId,
+        <DayStrip
+          key={strip.memberId}
+          days={strip.days}
+          today={today}
+          label={stripLabel(name ?? "Someone", strip.days)}
+        />,
+      ];
+    }),
+  );
+  const monthName = formatIST(istDayStart(range.first), "MMMM");
+  const title = month === current ? `${monthName} so far` : monthName;
 
   // Paise as integers, so a column of amounts adds up exactly; the count beside the total
   // (kickoff 3b decision 18: approved-and-unpaid, total and count).
@@ -87,8 +111,11 @@ export default async function TeamMonthPage({
         nextLabel="Next month"
       />
       <div className="flex flex-col gap-4">
-        {summaries.length > 0 ? <TeamMonthGlance summaries={summaries} /> : null}
-        <TeamMonthList summaries={summaries} month={month} extra={extra} />
+        {summaries.length > 0 ? (
+          <TeamMonthGlance summaries={summaries} title={title} days={tally} />
+        ) : null}
+        <TeamMonthList summaries={summaries} month={month} extra={extra} strips={strips} />
+        {summaries.length > 0 ? <DayStripLegend /> : null}
       </div>
     </>
   );
