@@ -44,5 +44,21 @@ Implementation:
 ## Carried in
 - 841167a0: docs, v3.6.0 live (CHANGE-LOG, PROGRESS), cherry-picked from c9fe5fd1 (advisor: rides in this PR).
 
+## Built (local commits, `pnpm check` green at each)
+- ADR-0007 amendment 2026-12-03 (the Owner-only export).
+- Migration `20261203160000_export_record`: `export_record(kind, mode, bytes, sections)` (activity_log, meta only: no content, no amounts), `export_state(kind)` (last export + `suggest_full`: Mondays and the month's first and last working day; the page's one read), index `activity_log (org_id, at desc)`. pgTAP 172 (18): definer, each role, bad input, the row's facts, is_working_day revoked.
+- `modules/exports`: the pure builder `buildEverything` (9 sections; caps 200 tasks / 150 changes, urgency first, "+n more"; deterministic; 11 unit tests), `defaultMode`, `exportFileName`, `sizeWords`; data `getExportState`, `recordExport`; the client card `EverythingCard` (Build → Ready with its size → Copy for AI / Share to… (where the device shares) / Download .md; the Full / Since toggle is a view control).
+- `POST /api/exports/everything` (`app/api/exports/everything/read.ts`): `reports.all`; three waves of at most six reads, each the screens' own (EOD preview, Approvals' readers, open tasks, the client board, work stuck, landing work, month summary with hours, expenses unpaid, `readTodayRevenue` with `finance.view`), plus `core/activity` `listActivitySince` (actor/entity/action/at only, never diff or meta). Records the export, returns the text; never stored.
+- `listApprovedUnpaid` also returns `memberId` (same path on /reports).
+- `/reports/exports` page + traced `loading.tsx`; More reports row "Everything, for your AI assistant" (`reports.all`).
+- e2e `exports.spec.ts` (3 projects): More reports → Build → Download; the file's stuck / nothing-planned figures equal the landing's Work card; nine sections; ₹ on revenue; the last export shown after; the toggle adds no history; installed back at 375/430; Admin and Crew 403.
+- Guide: Owner topic "Export everything for your AI assistant" (text; no picture yet).
+- Speed probe: `/reports/exports` (Owner) added to `perf-gate.mjs`.
+- PERMISSIONS and DATA-MODEL rows.
+
+## Next
+1. Advisor review of the card (sample), then guide picture and a loading-screens hold for `/reports/exports`.
+2. Merge main; A/B (Owner: /reports gains no read; /reports/exports new); ONE push after fix-bar-prefetch-first; PR.
+
 ## Status
-- Branch created from main 51caed43. Nothing built, nothing pushed.
+- Built locally on main 51caed43; nothing pushed (push order: fix-bar-prefetch-first, then this).

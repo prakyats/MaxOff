@@ -930,6 +930,37 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["end of day", "daily report", "overdue", "waiting"],
         },
         {
+          id: "owner-export-ai",
+          title: "Export everything for your AI assistant",
+          summary: "One text with the whole business, to copy, share or download.",
+          blocks: [
+            text(
+              "Export for AI puts what MaxOff knows today into one text your AI assistant can read: today so far, what waits for you and for how long, open tasks (most urgent first), client work by client and what is stuck, the team's month, expenses to pay, this month's revenue, tomorrow's events and what changed. The numbers are the same as on the screens.",
+            ),
+            steps(
+              "Open Reports.",
+              'Under More reports, tap "Everything, for your AI assistant".',
+              'Choose Full or Since my last export. Full is chosen for you on Mondays and on the first and last working day of the month; otherwise Since my last export. "What changed" then starts at your last export instead of 7 days back.',
+              "Tap Build the export. When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
+            ),
+            note(
+              "It is built only when you tap, and never stored in MaxOff: only the fact that you exported (when, Full or Since, its size) is kept in the history. It holds amounts, so share it only with an assistant you trust. Only you can export: no one else on the team sees it.",
+            ),
+          ],
+          link: { href: "/reports/exports", label: "Open Export for AI" },
+          keywords: [
+            "export",
+            "ai",
+            "assistant",
+            "chatgpt",
+            "claude",
+            "copy",
+            "share",
+            "download",
+            "markdown",
+          ],
+        },
+        {
           id: "owner-morning-message",
           title: "Your 08:00 morning message",
           summary: "One message a morning: what waits, who is behind, yesterday.",
