@@ -126,3 +126,18 @@ All of it is Owner only. Every copy, share or download is recorded like an expor
 Never use:
 - a URL that pre-fills a chat (size limits, and the data ends up in URLs and logs);
 - any public link an AI fetches by itself (that is "connecting", which is out of scope).
+
+## Exports: final set (owner, 3 Dec)
+
+Rule (Owner): **never export what the app already shows.** Every Reports page shows **any past month with exactly the same visuals** as the current month, through the month arrows (Month, Tasks by person, Client work, Revenue, Where work is stuck; the person's month too). Looking back never needs a download.
+
+The exports kept are only the three that do something the app can't:
+1. **Everything for AI (.md):** Copy for AI, Share to…, "since my last export", with the .md download as a fallback. Owner only.
+2. **Client review, to share (PDF, 1 page):** for the client, who can't log in. No money, no team names, no internal waits; late work reads "Running late". Owner only to generate.
+3. **Books for the accountant (CSV zip):** revenue lines, advances, expense claims. No attendance. Owner only.
+
+Dropped as repeats of the app: the Month report PDF, the Pay day sheet, the Person review and the Archive.
+
+PDF generation: a server-rendered print route, turned into a file by Cloudflare Browser Rendering. The Owner approved adding one production secret for it (the Browser Rendering token); it is set up through the normal secrets process, never in chat. Browser Print is the fallback. The ADR amends ARCHITECTURE §2 (@react-pdf/renderer).
+
+The design reference is `docs/design/exports-sample.html`, superseded where this section differs: only the three exports above are built.

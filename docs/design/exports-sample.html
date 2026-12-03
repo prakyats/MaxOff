@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaxOff Exports: the set, the page, the PDFs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied from the locked Reports spec (src/app/globals.css: :root light, .dark dark). */
+:root,.a4{
+  --background:#f6f5f2;--foreground:#18181b;--card:#fff;--muted:#eeede8;--muted-foreground:#62626a;
+  --border:#e3e2dd;--faint:#8b8b93;--control-border:#85858c;--sidebar:#efeee9;--sidebar-accent:#fff;
+  --sidebar-border:#e3e2dd;--success:#157e3c;--info:#2952cc;--attention:#8f5400;--danger:#b42318;
+  --neutral:#62626a;--neutral-soft:#efefef;--logo:#c42126;--destructive-solid:#c42126;
+  --elevation-1:0 1px 2px 0 rgb(20 20 20 / .06),0 4px 14px 0 rgb(20 20 20 / .06);
+  --radius:.625rem;--radius-control:.375rem;--radius-sheet:.875rem;
+}
+.dark{
+  --background:#0b0b0c;--foreground:#ededee;--card:#131315;--muted:#1f1f23;--muted-foreground:#9d9da5;
+  --border:#25252a;--faint:#6b6b73;--control-border:#6b6b73;--sidebar:#0f0f11;--sidebar-accent:#222226;
+  --sidebar-border:#25252a;--success:#5fd497;--info:#8fb0ff;--attention:#f5b55a;--danger:#ff8a8f;
+  --neutral:#9d9da5;--neutral-soft:#232327;
+  --elevation-1:0 1px 0 0 rgb(255 255 255 / .03),0 6px 18px 0 rgb(0 0 0 / .35);
+}
+*{box-sizing:border-box;margin:0}
+html{font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;scroll-behavior:smooth;scroll-padding-top:64px}
+body{background:var(--background);color:var(--foreground);font-size:14px;line-height:1.43;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- the document ---------- */
+.doc{max-width:1400px;margin:0 auto;padding:24px 16px 80px}
+.doc h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em}
+.doc h2.v{font-size:20px;line-height:28px;font-weight:600;margin:56px 0 6px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;scroll-margin-top:64px}
+.doc h3.d{font-size:15px;font-weight:600;margin:28px 0 8px}
+.doc p,.doc li{color:var(--muted-foreground);max-width:82ch}
+.doc p+p{margin-top:8px}
+.doc ul,.doc ol{padding-left:20px;margin-top:6px}
+.doc li{margin:4px 0}
+.doc b,.doc strong{color:var(--foreground);font-weight:600}
+.doc code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--foreground);overflow-wrap:anywhere}
+.bar-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.ctl button{height:32px;padding:0 12px;border-radius:var(--radius-control);border:1px solid var(--control-border);background:transparent;font-size:14px;font-weight:500}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--control-border);color:var(--muted-foreground);white-space:nowrap}
+.tag.rec{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.toc{position:sticky;top:0;z-index:20;background:var(--background);border-bottom:1px solid var(--border);margin:0 -16px 20px;padding:8px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.toc a{flex:none;font-size:12px;font-weight:500;padding:6px 10px;border-radius:999px;border:1px solid var(--border);color:var(--muted-foreground);white-space:nowrap}
+.tw{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table.t{border-collapse:collapse;width:100%;min-width:660px;font-size:13px;background:var(--card)}
+table.t th,table.t td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--border)}
+table.t th{font-weight:600;color:var(--muted-foreground);font-size:12px;white-space:nowrap}
+table.t tr:last-child td{border-bottom:0}
+table.t td:first-child{min-width:130px;color:var(--foreground);font-weight:600}
+.xcards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));margin-top:12px}
+.xcard{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.xcard h4{font-size:15px;font-weight:600;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.xcard dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;margin-top:10px;font-size:13px}
+.xcard dt{color:var(--muted-foreground);font-size:12px;padding-top:1px}
+.xcard dd{color:var(--foreground);min-width:0}
+.xcard dd span{color:var(--muted-foreground)}
+.frames{display:flex;gap:28px;align-items:flex-start;margin-top:16px;flex-wrap:wrap}
+.frames figure{min-width:0;max-width:100%}
+.frames figcaption,.cap{font-size:12px;color:var(--muted-foreground);margin-bottom:8px}
+.lapfig{flex:1 1 600px}
+@media (max-width:420px){.doc{padding:16px 10px 60px}.toc{margin:0 -10px 16px;padding:8px 10px}}
+
+/* ---------- the app (same classes as the locked spec) ---------- */
+.app{background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:14px;overflow:hidden;position:relative}
+.phone{width:375px;max-width:100%}
+.laptop{width:1280px;zoom:var(--lz,.74);display:grid;grid-template-columns:240px 1fr}
+.muted{color:var(--muted-foreground)}
+.xs{font-size:12px;line-height:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--elevation-1)}
+.ph-head{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border)}
+.logo{width:28px;height:28px;border-radius:var(--radius-control);background:var(--logo);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.ph-head b{font-size:16px;font-weight:600}
+.ph-head .i{color:var(--muted-foreground)}
+.ph-head .bk{display:grid;place-items:center;width:44px;height:44px;margin-left:-12px;color:var(--muted-foreground)}
+.ph-head .bk .i{width:20px;height:20px}
+.bell{margin-left:auto;position:relative;color:var(--muted-foreground);display:grid;place-items:center;width:44px;height:44px}
+.bell .i{width:20px;height:20px}
+.cnt{position:absolute;top:4px;right:0;background:var(--destructive-solid);color:#fff;font-size:11px;line-height:1;font-weight:600;padding:3px 5px;border-radius:999px;font-style:normal}
+.ph-main{padding:16px 16px 24px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--border);background:var(--background);height:64px}
+.tabs span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--muted-foreground);position:relative}
+.tabs .i{width:22px;height:22px}
+.tabs .on{color:var(--foreground);font-weight:600}
+.tabs em{display:grid;font-style:normal;padding:3px 14px}
+.tabs .on em{background:var(--muted);border-radius:999px}
+.tabs .cnt{top:6px;right:22px}
+.side{background:var(--sidebar);border-right:1px solid var(--sidebar-border);display:flex;flex-direction:column;min-height:860px}
+.side .brand{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;font-weight:600;font-size:14px}
+.side nav{padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.side nav span{height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:var(--radius-control);font-size:14px;position:relative}
+.side nav .i{width:18px;height:18px;color:var(--muted-foreground)}
+.side nav .on{background:var(--sidebar-accent);font-weight:500}
+.side nav .on:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--foreground)}
+.side nav .on .i{color:var(--foreground)}
+.side nav .b{margin-left:auto;background:var(--destructive-solid);color:#fff;font-size:11px;font-weight:600;min-width:20px;height:20px;border-radius:999px;display:grid;place-items:center;font-style:normal}
+.side .help{margin-top:auto;border-top:1px solid var(--sidebar-border);padding:8px 12px}
+.side .help span{height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;font-size:14px}
+.side .help .i{width:18px;height:18px;color:var(--muted-foreground)}
+.lp-top{height:56px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:18px;padding:0 24px;color:var(--muted-foreground)}
+.lp-top .bell{margin:0;width:32px;height:32px}.lp-top .cnt{top:-2px;right:-8px}
+.lp-top .i{width:18px;height:18px}
+.av{width:24px;height:24px;border-radius:999px;background:#2f6b5f;color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center}
+.lp-main{padding:32px}
+.lp-main h1{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.015em}
+.lp-main .desc{color:var(--muted-foreground);font-size:14px;margin-top:4px;margin-bottom:24px}
+.lp-back{display:inline-flex;align-items:center;gap:4px;color:var(--muted-foreground);font-size:14px;margin-bottom:8px}
+.brief{border-radius:var(--radius-sheet);padding:16px;display:grid;gap:12px;position:relative}
+.laptop .brief{padding:16px 20px}
+.brief h2{font-size:16px;line-height:1.25;font-weight:600}
+.brief .sub{font-size:14px;color:var(--muted-foreground);margin-top:2px}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 16px;position:relative}
+.row+.row,.xr+.xr{border-top:1px solid var(--border)}
+.row .l,.xr .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.row .l b,.xr .l b{font-size:14px;font-weight:500}
+.row .l span{color:var(--muted-foreground)}
+.row>.i{color:var(--muted-foreground)}
+.h3{font-size:14px;font-weight:600;margin:20px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.h3 small{font-weight:400;color:var(--muted-foreground);font-size:12px}
+.note{font-size:12px;color:var(--muted-foreground)}
+.chip{font-size:12px;font-weight:500;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.chip.bad{background:color-mix(in oklab,var(--danger) 12%,transparent);color:var(--danger)}
+.chip.warn{background:color-mix(in oklab,var(--attention) 14%,transparent);color:var(--attention)}
+.chip.good{background:color-mix(in oklab,var(--success) 14%,transparent);color:var(--success)}
+.chip.plain{background:var(--muted);color:var(--muted-foreground)}
+.btn{height:44px;padding:0 14px;border-radius:var(--radius-control);border:1px solid var(--control-border);background:transparent;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn.solid{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.laptop .btn{height:36px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--muted);border-radius:var(--radius);padding:4px}
+.seg span{height:44px;display:grid;place-items:center;border-radius:var(--radius-control);font-size:14px;font-weight:500;color:var(--muted-foreground)}
+.seg .on{background:var(--card);color:var(--foreground);box-shadow:var(--elevation-1)}
+/* new on this page: an export row = what it is, its own period, Export */
+.xr{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px 16px}
+.xr .xc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.xr .xc .btn{margin-left:auto}
+.pick{height:44px;padding:0 12px;border-radius:var(--radius-control);border:1px solid var(--border);background:var(--card);font-size:14px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.pick .i{color:var(--muted-foreground);width:14px;height:14px}
+.laptop .pick{height:36px}
+.laptop .xr{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:12px 20px}
+.laptop .xr .xc{flex-wrap:nowrap}
+.laptop .lcols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+.fmt{font-size:11px;font-weight:600;letter-spacing:.02em;border:1px solid var(--border);border-radius:4px;padding:0 5px;color:var(--muted-foreground);margin-left:6px;vertical-align:1px}
+.dim{position:absolute;inset:0;background:rgb(0 0 0 / .5);z-index:4}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;border-top:1px solid var(--border);padding:8px 16px 20px;display:grid;gap:12px}
+.sheet .grab{width:36px;height:4px;border-radius:999px;background:var(--border);margin:0 auto 4px}
+.sheet h2{font-size:16px;font-weight:600}
+.sheet label{font-size:12px;color:var(--muted-foreground);display:block;margin-bottom:4px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:var(--radius-control);min-height:44px}
+.opt.on{border-color:var(--foreground)}
+.opt i{width:18px;height:18px;border-radius:999px;border:2px solid var(--control-border);flex:none;margin-top:1px}
+.opt.on i{border:5px solid var(--foreground)}
+.opt b{font-weight:500;display:block}
+
+/* ---------- shared visual grammar (spec) ---------- */
+.ring{position:relative;width:88px;height:88px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .lab{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}
+.ring .lab b{font-size:20px;font-weight:600;display:block}
+.ring .lab small{font-size:12px;color:var(--muted-foreground);display:block;margin-top:2px}
+.bg-success{background:var(--success)}.bg-danger{background:var(--danger)}.bg-attention{background:var(--attention)}
+.bg-ontrack{background:color-mix(in oklab,var(--neutral) 40%,transparent)}
+.held{background-color:var(--card);background-image:repeating-linear-gradient(45deg,color-mix(in oklab,var(--neutral) 40%,transparent) 0 3px,transparent 3px 6px)}
+.t-danger{color:var(--danger)}.t-attention{color:var(--attention)}.t-success{color:var(--success)}
+.parts{display:flex;gap:1px;height:12px;border-radius:999px;overflow:hidden;background:var(--neutral-soft);width:100%}
+.parts span{height:100%}
+.parts.h8{height:8px}
+.thin{height:6px;border-radius:999px;background:var(--neutral-soft);overflow:hidden}
+.thin span{display:block;height:100%;background:var(--neutral);border-radius:999px}
+.hist{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;align-items:end;height:104px;padding:0 4px}
+.hist div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%;font-size:12px;color:var(--muted-foreground);white-space:nowrap}
+.hist i{width:100%;max-width:52px;border-radius:4px 4px 0 0;background:color-mix(in oklab,var(--neutral) 45%,transparent);min-height:2px}
+.hist i.bad{background:var(--danger)}.hist i.warn{background:var(--attention)}.hist i.good{background:var(--success)}
+.hist b{color:var(--foreground);font-weight:600;font-size:13px}
+.hist.s{height:56px;gap:3px}.hist.s i{border-radius:2px 2px 0 0}
+.ds{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
+.ds i{height:13px;border-radius:2px;background:var(--neutral-soft)}
+.ds .w{background:color-mix(in oklab,var(--success) 60%,transparent)}
+.ds .l{background:var(--attention)}
+.ds .a{background:var(--danger)}
+.ds .v{background:color-mix(in oklab,var(--neutral) 55%,transparent)}
+.ds .hf{background:linear-gradient(180deg,color-mix(in oklab,var(--success) 60%,transparent) 50%,color-mix(in oklab,var(--neutral) 55%,transparent) 50%)}
+.ds .q{background:transparent;box-shadow:inset 0 0 0 2px var(--attention)}
+.ds .qh{background:linear-gradient(180deg,color-mix(in oklab,var(--success) 60%,transparent) 50%,transparent 50%);box-shadow:inset 0 0 0 2px var(--attention)}
+.ds .o{background:transparent;box-shadow:inset 0 0 0 1px var(--border)}
+.ds .f{opacity:.4}
+.ds .t{outline:1.5px solid var(--foreground);outline-offset:1px}
+.lg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.lg>i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.dots{display:inline-flex;gap:3px;vertical-align:middle}
+.dots i{width:8px;height:8px;border-radius:999px;background:color-mix(in oklab,var(--neutral) 55%,transparent)}
+.dots i.bad{background:var(--danger)}
+
+/* ---------- A4 pages: 210 x 297 mm, light, print-first. 1 px = 0.75 pt, so 12 px = 9 pt is the floor ---------- */
+.sheets{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;margin-top:12px}
+.a4{width:210mm;height:297mm;zoom:var(--z,1);background:#fff;color:var(--foreground);padding:10mm 13mm 8mm;display:flex;flex-direction:column;
+  font-size:13.34px;line-height:1.36;border-radius:2px;box-shadow:0 2px 24px rgb(0 0 0 / .28);overflow:hidden;flex:none;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+.a4 .muted{color:var(--muted-foreground)}
+.ph{display:flex;align-items:center;gap:10px;padding-bottom:9px;border-bottom:1.5px solid var(--foreground)}
+.plogo{width:26px;height:26px;border-radius:6px;background:var(--logo);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.pbrand{display:flex;flex-direction:column;line-height:1.2}
+.pbrand b{font-size:13.34px;font-weight:600}.pbrand span{font-size:12px;color:var(--muted-foreground)}
+.ptitle{margin-left:14px;padding-left:14px;border-left:1px solid var(--border);display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.ptitle b{font-size:13.34px;font-weight:600}.ptitle span{font-size:12px;color:var(--muted-foreground)}
+.pgen{margin-left:auto;text-align:right;display:flex;flex-direction:column;line-height:1.3;font-size:12px;color:var(--muted-foreground)}
+.pgen b{color:var(--foreground);font-weight:600}
+.pb{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding-top:11px;overflow:hidden}
+.pb>*{flex:none}
+.ph,.pf{flex:none}
+.pf{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding-top:6px;font-size:12px;color:var(--muted-foreground)}
+.pt{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.pt h2{font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+.pt p{font-size:13.34px;color:var(--muted-foreground);margin-top:3px}
+.pc2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pc2>*,.pc4>*{min-width:0}
+.pc3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.pc4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.box{border:1px solid var(--border);border-radius:8px;padding:9px 13px 10px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.box.flush{padding:0;gap:0}
+.box.flush>.bt{padding:8px 13px 5px}
+.bt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13.34px;font-weight:600}
+.bt small{font-weight:400;font-size:12px;color:var(--muted-foreground);text-align:right}
+.hero{font-size:13.34px;color:var(--muted-foreground)}
+.hero b{font-size:22px;line-height:1.15;font-weight:600;color:var(--foreground);letter-spacing:-.01em}
+.sm{font-size:12px;line-height:1.35;color:var(--muted-foreground)}
+.sm b,.fact b{color:var(--foreground);font-weight:600}
+.rb{display:flex;align-items:center;gap:12px}
+.cnts{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;flex:1}
+.cnts.one{grid-template-columns:1fr}
+.pcn{display:flex;align-items:baseline;gap:5px;font-size:12px;white-space:nowrap;color:var(--muted-foreground)}
+.pcn i{width:9px;height:9px;border-radius:3px;align-self:center;flex:none}
+.pcn strong{font-size:15px;font-weight:600;color:var(--foreground)}
+.pcn strong.t-danger{color:var(--danger)}.pcn strong.t-attention{color:var(--attention)}
+.fact{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fact.three{grid-template-columns:repeat(3,1fr)}
+.fact div{background:#f6f5f2;border-radius:6px;padding:6px 8px;font-size:12px;line-height:1.3;color:var(--muted-foreground)}
+.fact b{display:block;font-size:15px}
+.kpi{border:1px solid var(--border);border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi span{font-size:12px;color:var(--muted-foreground);line-height:1.3}
+.kpi b{font-size:21px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.clock .track{position:relative;height:6px;border-radius:999px;background:var(--neutral-soft);margin:4px 0}
+.clock .gone{position:absolute;inset:0 auto 0 0;border-radius:999px;background:color-mix(in oklab,var(--neutral) 40%,transparent)}
+.clock .mark{position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;background:var(--foreground)}
+.look{display:grid;gap:0}
+.look div{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:4px 13px;border-top:1px solid var(--border);font-size:12.6px}
+.look i{width:8px;height:8px;border-radius:999px;align-self:center}
+.look b{font-weight:600}
+.look span:last-child{color:var(--muted-foreground);font-size:12px;text-align:right}
+table.pt2{border-collapse:collapse;width:100%;font-size:12.4px}
+.pt2 th{font-size:12px;font-weight:500;color:var(--muted-foreground);text-align:right;padding:5px 6px;border-bottom:1px solid var(--foreground);white-space:nowrap;vertical-align:bottom}
+.pt2 td{padding:3.5px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;vertical-align:middle}
+.pt2 th:first-child,.pt2 td:first-child,.pt2 .l{text-align:left}
+.pt2 td:first-child{font-weight:500;padding-left:0}.pt2 th:first-child{padding-left:0}
+.pt2 td.w{white-space:normal}
+.pt2 tr.sum td{border-bottom:0;border-top:1px solid var(--foreground);font-weight:600}
+.pt2 tr.grp td{font-size:12px;color:var(--muted-foreground);font-weight:500;padding-top:8px}
+.pt2 .z{color:var(--faint)}
+.pbar{display:grid;grid-template-columns:var(--c,118px) minmax(0,1fr) var(--v,108px);gap:10px;align-items:center;padding:4px 13px;font-size:12.4px;border-top:1px solid var(--border)}
+.pbar small{display:block;font-size:12px;color:var(--muted-foreground);line-height:1.25}
+.pbar .tr{height:8px;border-radius:999px;background:var(--neutral-soft);position:relative}
+.pbar .tr i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:color-mix(in oklab,var(--neutral) 55%,transparent)}
+.pbar .tr i.bad{background:var(--danger)}.pbar .tr i.warn{background:var(--attention)}.pbar .tr i.good{background:var(--success)}
+.pbar .tr u{position:absolute;top:-3px;width:2px;height:14px;background:var(--foreground);border-radius:2px}
+.pbar .v{text-align:right;font-weight:500;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted-foreground);align-items:center}
+.key b{color:var(--foreground);font-weight:600}
+.how{margin-top:auto;border-top:1px dashed var(--border);padding-top:7px}
+.cal7{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:12px}
+.cal7>span{color:var(--muted-foreground);text-align:center;font-size:12px}
+.cal7 a{border-radius:4px;padding:3px 5px;min-height:35px;display:flex;flex-direction:column;line-height:1.25}
+.cal7 a b{font-weight:500}.cal7 a small{font-size:12px;color:var(--muted-foreground)}
+.cal7 a.f{opacity:.45}.cal7 a.t{outline:1.5px solid var(--foreground)}
+.lines{display:grid;gap:17px;padding:14px 13px 12px}
+.lines i{border-bottom:1px solid var(--border);display:block}
+.wm{font-size:12px;font-weight:600;border:1px solid var(--foreground);border-radius:4px;padding:1px 6px;color:var(--foreground);white-space:nowrap}
+.pchip{font-size:12px;font-weight:500;border-radius:999px;padding:1px 8px;white-space:nowrap;background:#eeede8;color:var(--muted-foreground)}
+.pchip.warn{background:color-mix(in oklab,var(--attention) 14%,transparent);color:var(--attention)}
+.pchip.bad{background:color-mix(in oklab,var(--danger) 12%,transparent);color:var(--danger)}
+.pchip.good{background:color-mix(in oklab,var(--success) 14%,transparent);color:var(--success)}
+
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important}
+  .noprint{display:none!important}
+  .doc{max-width:none;padding:0;margin:0}
+  .sheets{display:block;margin:0}
+  .a4{zoom:1!important;margin:0;border-radius:0;box-shadow:none;break-after:page;break-inside:avoid}
+  .a4.last{break-after:auto}
+}
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="noprint">
+    <div class="bar-top">
+      <h1>MaxOff Exports: the set, the page and the PDFs</h1>
+      <div class="ctl"><button id="theme">Light theme</button></div>
+    </div>
+    <p><b>The Owner's ask (3 Dec):</b> apart from the master <code>.md</code>, every export must be meaningful. A click opens a PDF with visuals and graphs that holds everything the Owner needs to look at for that month or period, to the point, on as many pages as it takes. This file replaces page 14 of the locked Reports spec.</p>
+    <p>Sample data is the spec's: one studio on <b>Friday 18 December 2026, 4:00 pm IST</b>, the Owner, 2 Admins, 7 Crew, 2 freelancers and 8 clients. Every figure below is the spec's figure (31 of 64 deliverables, 56 of 86 tasks, 131½ of 144 days, ₹4,10,000 of ₹7,60,000). <b>Ctrl+P prints only the A4 pages</b>, one sheet each.</p>
+    <nav class="toc" id="toc"></nav>
+    <div id="a"></div>
+    <div id="b"></div>
+    <h2 class="v" id="pdfs">C. The PDFs, as A4 pages</h2>
+    <p>Each page is 210 × 297 mm, light, and drawn with the app's tokens, Geist and the spec's grammar: a <b>ring</b> is done of planned, a <b>five-part bar</b> is Done · Overdue · No date · On track · On hold, a <b>thin bar</b> is one amount against its whole, a <b>day strip</b> is a month with one cell a day. Red is only for what is wrong now (overdue, absent). Amber is for what needs attention (no date, late, not decided). Nothing on a page is smaller than 9 pt. Pages are scaled to fit this screen.</p>
+  </div>
+  <div id="c"></div>
+  <div class="noprint">
+    <div id="d"></div>
+    <div id="e"></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const I={chev:'m9 18 6-6-6-6',down:'m6 9 6 6 6-6',back:'m15 18-6-6 6-6',arrow:'M5 12h14M12 5l7 7-7 7',bell:'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+today:'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',appr:'M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 12h6M9 16h6',
+clients:'M3 7h18v13H3zM8 7V4h8v3M8 7v13M16 7v13',tasks:'m9 11 3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+cal:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+people:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+rep:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v5h6M8 18v-2M12 18v-4M16 18v-6',
+set:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.5 1.5M16.2 16.2l1.5 1.5M6.3 17.7l1.5-1.5M16.2 7.8l1.5-1.5',
+help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+more:'M5 12h.01M12 12h.01M19 12h.01',sun:'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+dl:'M12 3v12M7 10l5 5 5-5M5 21h14'};
+const ic=(n,x='')=>`<svg class="i" viewBox="0 0 24 24" ${x}><path d="${I[n]}"/></svg>`;
+const rs=n=>'₹'+n.toLocaleString('en-IN');
+const half=n=>Number.isInteger(n)?n:(Math.floor(n)||'')+'½';
+
+/* ================= A. THE EXPORT SET ================= */
+const X=[
+{n:'Everything',f:'MD',tag:'Master · as locked',job:'Hand the whole app to an AI agent and ask what to do tomorrow.',per:'As of the click. No period.',aud:'Owner only. Never shared with people; it goes to the Owner\'s own AI agent.',
+ con:'Unchanged from the locked spec, in its order: how to read this · today so far · waiting for the Owner with ages · tasks open, overdue and due tomorrow · client work by client · the team\'s month · expenses to pay · revenue this month · tomorrow\'s events · what changed in 7 days.',
+ src:'One export function over the report reads below; built on the click only.',priv:'Money needs <code>finance.view</code>. This is the only Markdown export: "For an AI assistant (MD)" is dropped as a duplicate.'},
+{n:'Month report',f:'PDF',tag:'4 pages',job:'The month review: how did the month go, and what needs me?',per:'One month. The current month is "so far, as of now"; a closed month is read from its saved close and prints "Closed 4 Nov · v2".',aud:'Owner only. Not for sharing: it holds attendance and money.',
+ con:'<b>1</b> The month in one glance: the four landing cards, the pace chart, and "Needs you". <b>2</b> Client work: by client, by Admin, stuck now, waiting by age, slowest steps. <b>3</b> People: tasks by person, late and overdue tasks, the team\'s days as strips. <b>4</b> Money: achieved of potential, by category, by client, six months.',
+ src:'<code>report_landing_work</code>, <code>report_client_board_v2</code>, <code>report_work_stuck</code>, <code>report_stage_durations</code>, <code>report_tasks_month</code>, <code>report_people</code>, <code>report_task_delays</code>, <code>month_summary</code> + <code>month_summary_hours</code>, <code>listApprovedInMonth</code>, <code>modules/revenue</code> (<code>RevenueMonth</code>, month-totals), <code>month_close_read</code>.',
+ priv:'Page 4 is rendered only with <code>finance.view</code>. Client work and staff tasks are on separate pages and never summed (ADR-0005). Replaces "Month summary (PDF)".'},
+{n:'Pay day sheet',f:'PDF',tag:'1 page',job:'Pay day: how many days does each person get paid for, and what do I reimburse?',per:'One month. Meant for a finished month; an unfinished month says so in amber.',aud:'Owner only. May be handed to whoever runs payroll: it holds days and expense claims, no revenue and no task figures.',
+ con:'Days worked of working days · leave · absent · half days · not decided · late starts · overtime notes · comp leave, person by person with the day strip. Then every approved, unpaid expense claim with its month. Freelancers listed apart with tasks completed.',
+ src:'<code>month_summary</code> + <code>month_summary_hours</code> (<code>{hours:true}</code>), <code>listApprovedInMonth</code>, <code>report_people</code> (freelancer rows).',
+ priv:'MaxOff holds no salaries, so the sheet prints days and claims, never a pay amount (invariant 10: no invented rule). Attendance is the Owner\'s decision (invariant 7); undecided days stay amber, never guessed.'},
+{n:'Client review',f:'PDF',tag:'2 pages · or 1 to share',job:'A client review: what did we deliver for this client, what is late, where does it wait?',per:'One client. Month, quarter or a custom range.',aud:'<b>Mine:</b> Owner only, with money. <b>To share:</b> one page that can go to the client.',
+ con:'<b>Mine:</b> ring and bar, by project, on time, sent back, stuck here, the client\'s money, every deliverable as a row, where time went by stage, three months side by side. <b>To share:</b> delivered, in progress, waiting for the client\'s feedback, coming next.',
+ src:'<code>readClientProgress</code> / <code>getClientBoard</code>, <code>listItemRows</code>, <code>listItemStages</code>, <code>report_work_stuck</code>, <code>report_stage_durations</code> (one client), <code>modules/revenue</code> (the client\'s lines).',
+ priv:'The copy to share leaves out: all money, every team member\'s name except the Admin as contact, internal waits and ages, sent-back counts, and anything about other clients. It is built by a separate template, so a money field cannot leak by a missed flag.'},
+{n:'Person review',f:'PDF',tag:'2 pages',job:'An appraisal talk: how has this person worked, and is it getting better or worse?',per:'One person. Month, last 3 months, last 6 months or a custom range.',aud:'<b>Mine:</b> Owner only. <b>To share:</b> the same two pages for the person themselves.',
+ con:'Tasks as primary owner: done, on time, open, overdue, revision loops, first hand-in, noted in, each beside the team\'s typical figure. The late and overdue tasks as rows. The days: ring, calendar with late-start times, six months of strips. Own expense claims. A ruled box for what was agreed.',
+ src:'<code>report_people</code> (one person), <code>report_task_delays</code>, <code>readOpenTasks</code>, <code>getMonthSummary(month, personId, {hours:true})</code>, <code>listMemberMonthClaims</code>.',
+ priv:'No revenue on either copy (staff tasks carry none). The copy to share compares with the team\'s typical figure only, never with a named colleague. A freelancer\'s review has tasks only: no days, no claims (ADR-0013). Admins cannot export it: attendance is not theirs to see.'},
+{n:'Books',f:'CSV',tag:'zip · 3 files',job:'The accountant: give me the rows.',per:'Month, quarter or financial year (April to March).',aud:'Owner only. Fit to forward to the accountant: money and claims, no attendance, no tasks.',
+ con:'<code>revenue-lines.csv</code> (client, project, category, period, potential, achieved, state, billed) · <code>advances.csv</code> · <code>expense-claims.csv</code> (person, date, kind, amount, approved, paid) · <code>README.txt</code> with the totals as on the Revenue screen.',
+ src:'<code>modules/revenue</code> only (<code>RevenueMonth</code>, <code>AdvanceEvent</code>); <code>modules/expenses</code> for claims.',
+ priv:'Needs <code>finance.view</code>. Replaces "Revenue (CSV)". No PDF here: the readable money page is page 4 of the Month report, so each fact has one home.'},
+{n:'Archive',f:'ZIP',tag:'PDFs + CSV',job:'Keep a finished month outside MaxOff.',per:'A closed month, or a financial year of closed months.',aud:'Owner only. For the Owner\'s own drive.',
+ con:'The Month report and Pay day sheet of the period as PDFs, the Books files unchanged, and one CSV per dataset: attendance days, leave, tasks, deliverables, stage times.',
+ src:'The saved month close (<code>month_close_read</code>: every figure plus the raw rows) and the same generators as above.',
+ priv:'Closed months only, so an archive never changes after it is made, except by a correction, which makes a new version. Replaces "Datasets (CSV zip)". The nightly database backup stays the real backup; this is a readable second copy.'}];
+$('a').innerHTML=`<h2 class="v" id="set">A. The export set <span class="tag rec">7 exports · 4 are PDFs</span></h2>
+<p>Each export starts from a job the Owner really has. <b>PDF</b> is for reading. <b>CSV</b> is only where an accountant or a machine needs rows. <b>Markdown</b> is the master only. One fact has one home: nothing is exported twice in two formats.</p>
+<div class="tw" style="margin-top:12px"><table class="t"><tr><th>Export</th><th>The Owner's job</th><th>Format</th><th>Period</th><th>Who may hold it</th></tr>
+${X.map(x=>`<tr><td>${x.n}</td><td>${x.job}</td><td>${x.f} · ${x.tag}</td><td>${x.per}</td><td>${x.aud}</td></tr>`).join('')}</table></div>
+<h3 class="d">Each export in full</h3>
+<div class="xcards">${X.map((x,i)=>`<div class="xcard"><h4>${i+1}. ${x.n} <span class="tag">${x.f}</span><span class="tag">${x.tag}</span></h4><dl>
+<dt>Job</dt><dd>${x.job}</dd><dt>Period</dt><dd>${x.per}</dd><dt>Audience</dt><dd>${x.aud}</dd><dt>Contents</dt><dd>${x.con}</dd><dt>Reads</dt><dd>${x.src}</dd><dt>Privacy</dt><dd>${x.priv}</dd></dl></div>`).join('')}</div>
+<h3 class="d">What happened to the four placeholders</h3>
+<div class="tw"><table class="t"><tr><th>Was</th><th>Now</th><th>Why</th></tr>
+<tr><td>Month summary (PDF)</td><td>Month report (PDF), 4 pages</td><td>Same job, now designed: one glance first, then work, people, money.</td></tr>
+<tr><td>Datasets (CSV zip)</td><td>Archive (ZIP)</td><td>Rows nobody reads are an archive. It now also carries the PDFs, and only for closed months.</td></tr>
+<tr><td>For an AI assistant (MD)</td><td>Dropped</td><td>It is the master export. Two AI files would disagree by a few minutes and confuse.</td></tr>
+<tr><td>Revenue (CSV)</td><td>Books (CSV zip)</td><td>The accountant needs claims beside revenue, and nothing else.</td></tr>
+<tr><td>—</td><td>Pay day sheet, Client review, Person review (PDF)</td><td>New: three jobs the Owner does every month or quarter that had no export.</td></tr></table></div>
+<h3 class="d">Rules that hold for every export</h3>
+<ul><li><b>Same numbers as the screens.</b> Every export calls the report's own read and domain function. A test per export proves its totals equal the screen's.</li>
+<li><b>Owner only</b> (<code>reports.all</code>); money needs <code>finance.view</code> and is read only through <code>modules/revenue</code>. An Admin has no Exports page.</li>
+<li><b>Working days, IST.</b> Stuck = waited more than 3 days. Tasks count once, for the primary owner; employees in totals, freelancers apart.</li>
+<li><b>Built on the click, never at page load.</b> Each export and each later download is written to <code>activity_log</code>.</li>
+<li><b>Every page says what it is:</b> MaxOff, the studio, the period, "Generated 18 Dec 2026, 4:00 pm IST", who may hold it, and page n of m.</li></ul>`;
+
+/* ================= B. THE EXPORTS PAGE ================= */
+const pick=t=>`<span class="pick">${t}${ic('down')}</span>`;
+const xr=(n,f,line,picks)=>`<div class="xr"><span class="l"><b>${n}<span class="fmt">${f}</span></b><span class="xs muted">${line}</span></span><span class="xc">${picks.map(pick).join('')}<button class="btn">${ic('dl')}Export</button></span></div>`;
+const h3=(t,s)=>`<div class="h3"><span>${t}</span>${s?`<small>${s}</small>`:''}</div>`;
+const row=(b,s,end)=>`<a class="row"><span class="l"><b>${b}</b><span class="xs">${s}</span></span>${end?ic(end):''}</a>`;
+const master=`<section class="card brief"><div><h2>Everything, for your AI assistant</h2><div class="sub">One file with all of MaxOff as it stands right now. Give it to an AI to plan tomorrow.</div></div>
+ <div class="xs muted">Includes: today so far · what waits for you · open, overdue and tomorrow's tasks · client work, stuck and undated · the team's month · expenses to pay · revenue · tomorrow's events · what changed in the last 7 days</div>
+ <button class="btn solid" style="width:100%">${ic('dl')}Export everything (.md) · as of now</button>
+ <p class="note">Last: today, 4:00 pm · maxoff-2026-12-18-1600-IST.md · 86 KB</p></section>`;
+const pdfs=`${h3('Reports to read','PDF · opens ready to save or share')}<div class="card">
+ ${xr('Month report','PDF','The whole month on four pages: client work, tasks, the team\'s days and money.',['December 2026 · so far'])}
+ ${xr('Pay day sheet','PDF','Days to pay and expenses to give back, person by person. One page.',['November 2026'])}
+ ${xr('Client review','PDF','One client\'s deliverables for a period. A copy without money can go to the client.',['Bluepeak Fitness','December 2026'])}
+ ${xr('Person review','PDF','One person\'s tasks and days, for an appraisal talk. Two pages.',['Arjun','Last 6 months'])}</div>`;
+const data=`${h3('Data','rows, for an accountant or your own drive')}<div class="card">
+ ${xr('Books','CSV','Revenue lines and expense claims as rows, for the accountant.',['November 2026'])}
+ ${xr('Archive','ZIP','A closed month to keep: its PDFs and every dataset.',['October 2026 · closed'])}</div>`;
+const recent=`${h3('Recent exports','files kept 30 days')}<div class="card">
+ ${row('Everything · as of today, 4:00 pm','You · Markdown · 86 KB','dl')}
+ ${row('Month report · November 2026','You · 3 Dec, 10:12 am · PDF, 4 pages','dl')}
+ ${row('Client review · Bluepeak Fitness · November 2026','You · 3 Dec, 10:20 am · PDF, copy to share','dl')}
+ ${row('Pay day sheet · November 2026','You · 1 Dec, 6:05 pm · PDF, 1 page','dl')}
+ <div class="row"><span class="l"><b>Books · October 2026</b><span class="xs">You · 4 Nov, 11:22 am · file removed after 30 days</span></span><button class="btn" style="height:36px">Export again</button></div></div>`;
+const tabs=`<div class="tabs"><span><em>${ic('today')}</em>Today</span><span><em>${ic('appr')}</em>Approvals<i class="cnt">6</i></span><span><em>${ic('tasks')}</em>Tasks</span><span><em>${ic('cal')}</em>Calendar</span><span class="on"><em>${ic('more','stroke-width="3"')}</em>More</span></div>`;
+const phead=`<div class="ph-head"><span class="bk">${ic('back')}</span><b>Exports</b>${ic('info')}<span class="bell">${ic('bell')}<span class="cnt">3</span></span></div>`;
+const phone=`<div class="app phone">${phead}<div class="ph-main">${master}${pdfs}${data}${recent}</div>${tabs}</div>`;
+const sheetPhone=`<div class="app phone" style="height:812px;display:flex;flex-direction:column">${phead}<div class="ph-main" style="flex:1;overflow:hidden">${master}${pdfs}</div>${tabs}
+ <div class="dim"></div><div class="sheet"><div class="grab"></div><h2>Client review</h2>
+ <div><label>Client</label>${pick('Bluepeak Fitness').replace('class="pick"','class="pick" style="width:100%;justify-content:space-between"')}</div>
+ <div><label>Period</label><div class="seg" style="margin-bottom:8px"><span class="on">Month</span><span>Quarter</span><span>Custom</span></div>${pick('December 2026 · so far').replace('class="pick"','class="pick" style="width:100%;justify-content:space-between"')}</div>
+ <div><label>Copy</label><div style="display:grid;gap:8px"><div class="opt on"><i></i><span><b>For me</b><span class="xs muted">With money, names and where work waited. 2 pages.</span></span></div>
+ <div class="opt"><i></i><span><b>To share with the client</b><span class="xs muted">No money, no team names, no internal waits. 1 page.</span></span></div></div></div>
+ <button class="btn solid" style="width:100%">${ic('dl')}Export PDF</button></div></div>`;
+const NAV=[['today','Today'],['appr','Approvals',6],['clients','Clients'],['tasks','Tasks'],['cal','Calendar'],['people','People'],['rep','Reports'],['set','Settings']];
+const laptop=`<div class="app laptop"><aside class="side"><div class="brand"><span class="logo">M</span>MaxOff</div>
+ <nav>${NAV.map(([i,t,b])=>`<span class="${t==='Reports'?'on':''}">${ic(i)}${t}${b?`<i class="b">${b}</i>`:''}</span>`).join('')}</nav><div class="help"><span>${ic('help')}Help</span></div></aside>
+ <div><div class="lp-top"><span class="bell">${ic('bell')}<span class="cnt">3</span></span>${ic('sun')}<span class="av">SO</span></div>
+ <div class="lp-main"><a class="lp-back">${ic('back')}Reports</a><h1>Exports</h1><p class="desc">Take MaxOff out as a file: everything for your AI assistant, a report to read, or rows for the accountant.</p>
+ <div class="lcols"><div>${master.replace('style="width:100%"','style="justify-self:start"')}${pdfs}${data}</div><div>${recent.replace('class="h3"','class="h3" style="margin-top:0"')}</div></div></div></div></div>`;
+$('b').innerHTML=`<h2 class="v" id="page">B. The Exports page in the app <small style="font-size:13px;font-weight:400;color:var(--muted-foreground);font-family:ui-monospace,Menlo,monospace">/reports/exports</small> <span class="tag">Owner only · replaces page 14</span></h2>
+<p>Top to bottom: the master button, the four reports to read, the two data exports, then recent exports. Each row carries <b>its own period</b>, because a pay day sheet is for last month while a person review is for six. The master is the page's one solid button; every other Export is outlined (ADR-0015). Export opens a bottom sheet only when there is a choice to make (which client, which copy); otherwise the file is built at once and opens.</p>
+<div class="frames"><figure><figcaption>Phone · 375</figcaption>${phone}</figure><figure><figcaption>Phone · the sheet behind "Client review › Export". Back closes it; nothing is added to history.</figcaption>${sheetPhone}</figure>
+<figure class="lapfig"><figcaption>Laptop · 1280</figcaption><div class="lapwrap">${laptop}</div></figure></div>
+<div class="tw" style="margin-top:16px"><table class="t"><tr><th>Element</th><th>Source</th><th>Tap</th></tr>
+<tr><td>Export everything (.md) · as of now</td><td>The master export function, as locked</td><td>Builds, then downloads <code>maxoff-2026-12-18-1600-IST.md</code></td></tr>
+<tr><td>A report row: name, one line, period, Export</td><td>Nothing is read until Export. The period options come from the URL and a list of months (no report read at page load)</td><td>Period chip → a picker sheet. Export → the PDF opens; on a phone the share sheet is offered</td></tr>
+<tr><td>Client and person chips</td><td><code>readDirectory</code> and the clients list, loaded when the sheet opens</td><td>A picker sheet</td></tr>
+<tr><td>Recent exports</td><td>The <code>exports</code> rows (kind, period, copy, pages, size, by, when); the file through <code>core/storage</code></td><td>Download again (also logged). After 30 days: "Export again"</td></tr>
+<tr><td>While it builds</td><td>—</td><td>The row's button shows "Building…" for about 3 to 6 seconds; the rest of the page stays usable</td></tr></table></div>
+<p style="margin-top:8px">States: <b>empty</b> "Nothing exported yet." · <b>error</b> "Couldn't build the PDF. Nothing was saved. Try again." · <b>no closed month</b> on Archive: "Close a month first" with a link to Month close · <b>without <code>finance.view</code></b>: Books is absent and the Month report has three pages.</p>`;
+
+/* ================= C. PDF HELPERS ================= */
+const ring=(done,total,o={})=>{const d=total?(done/total*100).toFixed(1):0;const s=o.size||84;return `<div class="ring" style="width:${s}px;height:${s}px" role="img" aria-label="${o.aria||((o.top??done)+' of '+total)}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke-width="8" stroke="var(--neutral-soft)"/>${total&&done?`<circle cx="50" cy="50" r="44" fill="none" stroke-width="8" pathLength="100" stroke-dasharray="${d} ${100-d}" stroke-linecap="round" stroke="var(--${o.c||'success'})"/>`:''}</svg><span class="lab"><b>${o.top??done}</b><small>${o.sub??('of '+total)}</small></span></div>`};
+const CL=['bg-success','bg-danger','bg-attention','bg-ontrack','held'];
+const parts=(a,cls='')=>{const t=a.reduce((x,y)=>x+y,0);return `<div class="parts ${cls}" role="img" aria-label="${['Done','Overdue','No date','On track','On hold'].map((n,i)=>n+' '+a[i]).join(', ')}">${t?a.map((v,i)=>v?`<span class="${CL[i]}" style="width:${v/t*100}%"></span>`:'').join(''):''}</div>`};
+const pcn=(c,v,t,tone)=>`<div class="pcn"><i class="${c}"></i><strong class="${tone&&v?tone:''}">${v}</strong><span>${t}</span></div>`;
+const cnts=(o,n,t,h)=>`<div class="cnts">${pcn('bg-danger',o,'Overdue','t-danger')}${pcn('bg-attention',n,'No date','t-attention')}${pcn('bg-ontrack',t,'On track')}${pcn('held',h,'On hold')}</div>`;
+const hist=(a,cls='',h)=>{const m=Math.max(...a.map(x=>x[1]),1);return `<div class="hist ${cls}" ${h?`style="height:${h}px"`:''}>${a.map(([l,v,t])=>`<div>${cls?'':`<b>${v}</b>`}<i class="${t||''}" style="flex:none;height:calc((100% - ${cls?0:40}px)*${(v/m).toFixed(3)})"></i>${l!=null?`<span>${l}</span>`:''}</div>`).join('')}</div>`};
+const pbar=(nm,small,share,v,tone,mark)=>`<div class="pbar"><span>${nm}${small?`<small>${small}</small>`:''}</span><span class="tr"><i class="${tone||''}" style="width:${share}%"></i>${mark!=null?`<u style="left:calc(${mark}% - 1px)"></u>`:''}</span><span class="v">${v}</span></div>`;
+const dots=(n,bad=0)=>n?`<span class="dots" role="img" aria-label="${n} open${bad?', '+bad+' overdue':''}">${Array.from({length:n},(_,i)=>`<i class="${i<bad?'bad':''}"></i>`).join('')}</span>`:'';
+const lg=(c,t)=>c.startsWith('ds-')?`<span class="lg"><span class="ds" style="grid-template-columns:10px"><i class="${c.slice(3)}" style="height:10px"></i></span>${t}</span>`:`<span class="lg"><i class="${c}"></i>${t}</span>`;
+const z=v=>v?v:'<span class="z">—</span>';
+const GEN='18 Dec 2026, 4:00 pm IST';
+const page=(d,n,body)=>`<section class="a4" aria-label="${d.name}, page ${n} of ${d.of}">
+ <header class="ph"><span class="plogo">M</span><div class="pbrand"><b>MaxOff</b><span>Pixora Clips</span></div>
+ <div class="ptitle"><b>${d.name}</b><span>${d.period}</span></div>
+ <div class="pgen"><span>Generated <b>${GEN}</b></span><span>${d.aud}</span></div></header>
+ <div class="pb">${body}</div>
+ <footer class="pf"><span>${d.name} · ${d.short} · ${d.aud}</span><span>Page ${n} of ${d.of}</span></footer></section>`;
+const group=(id,t,cap,pages)=>`<div class="noprint"><h3 class="d" id="${id}" style="scroll-margin-top:64px">${t}</h3><p>${cap}</p></div><div class="sheets">${pages.join('')}</div>`;
+const how=t=>`<div class="how key"><b>How to read</b>${t}</div>`;
+const barKey=`${lg('bg-success','Done')}${lg('bg-danger','Overdue')}${lg('bg-attention','No date')}${lg('bg-ontrack','On track')}${lg('held','On hold')}`;
+
+/* sample data: the spec's, 18 Dec 2026 */
+const CLIENTS=[['Bluepeak Fitness','Lata',4,3,1,2,0,75,2,3],['Delta Motors','Lata',3,2,3,2,0,67,1,4],['Fable Books','Owner',4,0,2,2,0,100,1,1],['Kestrel Foods','Lata',0,0,0,0,0,null,0,0],['Aurora Dental','Kiran',8,0,0,4,0,88,0,1],['Cedar Cafe','Kiran',5,0,0,3,0,100,0,0],['Evergreen Realty','Kiran',4,0,0,2,3,100,0,0],['Granite Tools','Owner',3,0,0,4,0,100,0,0]];
+const PEOPLE=[['Arjun','Crew',14,1,1,0,4,0,0,0,0,3200,2,9,6,8,4,2.6,9,9,3],['Dev','Crew',13,2,0,1,2,0,0,0,0,1850,2,7,6,7,2,1.4,3,5,1],['Isha','Crew',16,0,0,0,0,0,0,2,1,2400,2,9,9,9,0,0.8,1,3,0],['Kiran','Admin',16,0,0,0,0,0,0,2,1,0,0,3,3,3,0,0.6,1,2,0],['Lata','Admin',15,1,0,0,0,0,0,0,0,1000,1,2,1,2,1,1.8,5,2,1],
+['Meera','Crew',15.5,0.5,0,0,0,0,1,1,1,0,0,10,9,10,2,1.1,2,7,1],['Neel','Crew',14.5,1.5,0,0,1,0,1,0,0,0,0,5,5,5,1,1.2,2,2,0],['Rohan','Crew',13.5,0,1,1.5,2,1,0,0,0,0,0,6,4,5,3,2.2,6,4,2],['Tara','Crew',14,2,0,0,0,0,0,1,0,0,0,7,7,7,1,0.9,2,3,0]];
+const FREE=[['Farah',4,4,4,0,1.0,3,3,0],['Jay',2,1,2,0,2.4,8,1,1]];
+const DAYS={Arjun:{v:[9],a:[15],l:[2,7,11,17]},Meera:{hf:[10]},Dev:{v:[3,4],q:[18],l:[8,16]},Rohan:{a:[12],q:[17],qh:[18],l:[5,14]},Tara:{v:[14,15]},Neel:{v:[8],hf:[16],l:[3]},Lata:{v:[11]}};
+const strip=(n,d=DAYS[n]||{},o={})=>{const sun=o.sun||[6,13,20,27],len=o.len||31,upto=o.upto??18;return `<div class="ds" style="grid-template-columns:repeat(31,minmax(0,1fr))" role="img" aria-label="${n}, one cell a day">${Array.from({length:31},(_,i)=>{const day=i+1;if(day>len)return '<i style="visibility:hidden"></i>';let c=sun.includes(day)?'o':day>upto?'f':'w';for(const k of ['v','a','l','hf','q','qh'])if((d[k]||[]).includes(day))c=k;return `<i class="${c}${o.today&&day===18?' t':''}"></i>`}).join('')}</div>`};
+const stripKey=`${lg('ds-w','Worked')}${lg('ds-l','Late start')}${lg('ds-hf','Half day')}${lg('ds-v','Leave')}${lg('ds-a','Absent')}${lg('ds-q','Not decided')}${lg('ds-o','Day off')}`;
+
+/* ---------- 1. MONTH REPORT ---------- */
+const M={name:'Month report',period:'December 2026 · so far, 1 to 18 Dec',short:'December 2026',aud:'Owner only',of:4};
+const look=(c,b,t)=>`<div><i class="${c}"></i><span><b>${b}</b></span><span>${t}</span></div>`;
+const m1=page(M,1,`<div class="pt"><div><h2>December 2026, so far</h2><p>Working day 16 of 27 · 12 left including today · 9 employees, 8 clients</p></div><span class="pchip">Not closed · figures still move</span></div>
+<div class="pc2">
+ <div class="box"><div class="bt">Client work<small>deliverables planned this month</small></div><div class="rb">${ring(31,64)}${cnts(5,6,19,3)}</div>${parts([31,5,6,19,3])}<div class="sm"><b>30 not done</b> · 2 more overdue from earlier months</div></div>
+ <div class="box"><div class="bt">Tasks<small>employees · due this month</small></div><div class="hero"><b>56</b> of 86 done</div><div class="thin"><span style="width:65%"></span></div>
+  <div class="fact"><div><b>89%</b>on time · 50 of 56 · Nov, same point: 84%</div><div><b>14</b>revision loops · 6 completed late</div></div><div class="sm"><b>37 open now</b> · <b class="t-danger">8 overdue</b></div></div>
+ <div class="box"><div class="bt">Team<small>days worked of working days</small></div><div class="hero"><b>131½</b> of 144 days</div>
+  <div class="parts h8" role="img" aria-label="Worked 131½, leave 8, absent 2, not decided 2½"><span class="bg-success" style="width:91.3%"></span><span class="bg-ontrack" style="width:5.6%"></span><span class="bg-danger" style="width:1.4%"></span><span class="bg-attention" style="width:1.7%"></span></div>
+  <div class="fact"><div><b>9</b>late starts · most: Arjun 4</div><div><b>6</b>overtime notes · 3 earned comp leave</div></div><div class="sm">8 leave · <b class="t-danger">2 absent</b> · <b class="t-attention">2½ not decided</b></div></div>
+ <div class="box"><div class="bt">Money<small>revenue achieved of potential</small></div><div class="hero"><b>₹4,10,000</b> of ₹7,60,000</div><div class="thin"><span style="width:54%;background:var(--success)"></span></div>
+  <div class="fact"><div><b>₹45,000</b>on hold</div><div><b>2</b>lines not priced yet</div></div><div class="sm"><b>54% achieved</b> · ₹2,90,000 remaining · detail on page 4</div></div>
+</div>
+<div class="box"><div class="bt">Pace of client work<small>deliverables done a day · last 14 closed working days, 2 to 17 Dec</small></div>
+ <div style="display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:end">
+  <div><div class="hero"><b>2.0</b> a day done</div><div class="hero" style="margin-top:2px"><b>2.7</b> a day needed</div><div class="sm" style="margin-top:6px">Needed = 30 not done ÷ 11 working days left after today.</div>
+   <div class="clock" style="margin-top:8px"><div class="track" role="img" aria-label="56% of working days gone, 48% done"><span class="gone" style="width:56%"></span><span class="mark" style="left:calc(48.4% - 1px)"></span></div><div class="sm">56% of working days gone · mark: 48% done</div></div></div>
+  <div role="img" aria-label="28 done in 14 days">${hist([['2 Dec',2],[null,1],[null,3],[null,2],[null,2],[null,3],['9 Dec',1],[null,1],[null,2],[null,0],[null,3],[null,1],[null,2],['17 Dec',5]].map(([l,v])=>[l??'&nbsp;',v,'good']),'',84)}</div></div></div>
+<div class="box flush"><div class="bt">Needs you<small>what is wrong now, then what needs attention</small></div><div class="look">
+ ${look('bg-danger','5 deliverables overdue','Bluepeak Fitness 3 · Delta Motors 2 · page 2')}
+ ${look('bg-danger','8 tasks overdue','Arjun 3 · Rohan 2 · Lata 1 · Dev 1 · Meera 1 · page 3')}
+ ${look('bg-danger','2 days absent','Arjun 15 Dec · Rohan 12 Dec')}
+ ${look('bg-attention','4 deliverables stuck over 3 days','oldest: Delta Motors · Reel 4, 7 days at Edit')}
+ ${look('bg-attention','6 deliverables with no date','Delta Motors 3 · Fable Books 2 · Bluepeak Fitness 1')}
+ ${look('bg-attention','1 client with nothing planned','Kestrel Foods')}
+ ${look('bg-attention','2½ days not decided','Dev 1 · Rohan 1½')}
+ ${look('bg-attention','November is not closed','7 things still waiting')}
+ ${look('bg-ontrack','₹8,450 expenses to pay','7 claims · 2 from earlier months · Pay day sheet')}</div></div>
+${how(`${barKey}<span>· Red = wrong now · Amber = needs attention</span>`)}`);
+
+const need=[...CLIENTS];
+const m2=page(M,2,`<div class="pt"><div><h2>Client work</h2><p>31 of 64 deliverables done · clients in order of need: overdue, then no date, then stuck</p></div></div>
+<table class="pt2"><tr><th>Client</th><th class="l">Admin</th><th class="l" style="width:170px">Planned this month</th><th>Done</th><th>Overdue</th><th>No date</th><th>Stuck</th><th>On time</th><th>Sent back</th></tr>
+${need.map(c=>{const p=c[2]+c[3]+c[4]+c[5]+c[6];return `<tr><td>${c[0]}</td><td class="l muted">${c[1]}</td><td class="l">${p?parts(c.slice(2,7),'h8'):'<span class="t-attention">Nothing planned</span>'}</td><td>${p?`<b>${c[2]}</b> <span class="muted">of ${p}</span>`:z(0)}</td><td class="${c[3]?'t-danger':''}">${z(c[3])}</td><td class="${c[4]?'t-attention':''}">${z(c[4])}</td><td class="${c[8]?'t-attention':''}">${z(c[8])}</td><td>${c[7]==null?z(0):c[7]+'%'}</td><td>${z(c[9])}</td></tr>`}).join('')}
+<tr class="sum"><td>All clients</td><td></td><td class="l">${parts([31,5,6,19,3],'h8')}</td><td>31 <span class="muted">of 64</span></td><td class="t-danger">5</td><td class="t-attention">6</td><td class="t-attention">4</td><td></td><td>9</td></tr></table>
+<div class="pc2">
+ <div class="box flush"><div class="bt">By Admin<small>done of planned</small></div>
+  ${pbar('Lata','3 clients · 5 overdue',35,'7 <span class="muted">of 20</span>','good')}${pbar('Owner','2 clients · 2 no date',46.7,'7 <span class="muted">of 15</span>','good')}${pbar('Kiran','3 clients · none overdue',58.6,'17 <span class="muted">of 29</span>','good')}</div>
+ <div class="box"><div class="bt">Waiting by age<small>30 open deliverables</small></div>${hist([['&lt;1 d',12],['1–&lt;2 d',8],['2–3 d',6],['over 3–&lt;5 d',3,'warn'],['≥5 d',1,'bad']],'',88)}<div class="sm">6 reach 3 days tomorrow if nothing moves.</div></div>
+</div>
+<div class="box flush"><div class="bt">Stuck now · 4<small>next stage has waited more than 3 working days · amber over 3, red from 5</small></div>
+ ${[['Delta Motors · Reel 4','At Edit · Admin Lata',7,'bad'],['Bluepeak Fitness · Final cut','At Client review · Admin Lata',4,'warn'],['Bluepeak Fitness · Carousel 2','At Design · Admin Lata',4,'warn'],['Fable Books · Author teaser','At Script · the Owner\'s client',4,'warn']].map(([a,b,d,t])=>`<div class="pbar" style="--c:370px;--v:100px"><span>${a} <span class="muted">· ${b}</span></span><span class="tr"><i class="${t}" style="width:${d/7*100}%"></i></span><span class="v ${t==='bad'?'t-danger':'t-attention'}">waiting ${d} days</span></div>`).join('')}</div>
+<div class="pc2">
+ <div class="box flush"><div class="bt">Open work by stage<small>now</small></div>${[['Script',5,1],['Shoot',6,0],['Edit',9,1],['Design',4,1],['Client review',4,1],['Posting',2,0]].map(([s,n,k])=>`<div class="pbar" style="--c:92px;--v:74px"><span>${s}</span><span class="tr"><i style="width:${n/9*100}%"></i></span><span class="v">${n}${k?` <span class="t-attention" style="font-weight:400">· ${k} stuck</span>`:''}</span></div>`).join('')}</div>
+ <div class="box flush"><div class="bt">Slowest steps<small>bar = typical · mark = longest</small></div>
+  ${[['Edit','done 14 times',36,'2.5 d',100,7],['Client review','done 11 times',29,'2 d',86,6],['Script','done 12 times',21,'1.5 d',57,4],['Design','done 9 times',14,'1 d',57,4],['Shoot','done 10 times',14,'1 d',29,2],['Posting','done 12 times',7,'0.5 d',14,1]].map(([s,n,w,v,m,l])=>`<div class="pbar" style="--c:92px;--v:104px"><span>${s}</span><span class="tr"><i style="width:${w}%"></i><u style="left:calc(${m}% - 2px)"></u></span><span class="v">${v} <span class="muted" style="font-weight:400">· max ${l} d</span></span></div>`).join('')}</div>
+</div>
+${how(`${barKey}<span>· "Sent back" counts each time a deliverable returned to an earlier stage. "On time" is of the deliverables done. Days are working days, IST.</span>`)}`);
+
+const trow=(n,role,done,ot,own,loops,hand,ack,open,over)=>`<tr><td>${n}${role?` <span class="muted" style="font-weight:400">${role}</span>`:''}</td><td class="l"><span class="parts h8" style="background:transparent;width:84px" role="img" aria-label="${ot} on time, ${own-ot} late"><span class="bg-success" style="width:${ot*10}%"></span><span class="bg-attention" style="width:${(own-ot)*10}%"></span></span></td><td><b>${own}</b>${done-own?` <span class="muted">+${done-own}</span>`:''}</td><td>${ot} <span class="muted">of ${own}</span></td><td class="l">${dots(open,over)||'<span class="muted">none</span>'}</td><td>${open}</td><td class="${over?'t-danger':''}">${z(over)}</td><td>${z(loops)}</td><td>${hand} d</td><td>${ack} h</td></tr>`;
+const m3=page(M,3,`<div class="pt"><div><h2>People</h2><p>Tasks counted once, for the primary owner · days from the Owner's attendance decisions</p></div></div>
+<div class="box flush" style="padding:0 13px 2px"><div class="bt" style="padding:8px 0 3px">Tasks by person<small>56 of 86 due this month done · 89% on time</small></div>
+<table class="pt2"><tr><th>Person</th><th class="l">Done: on time · late</th><th>Done</th><th>On time</th><th class="l">Open now</th><th>Open</th><th>Overdue</th><th>Loops</th><th>Hand-in</th><th>Noted</th></tr>
+${PEOPLE.map(p=>trow(p[0],p[1],p[13],p[14],p[15],p[16],p[17],p[18],p[19],p[20])).join('')}
+<tr class="sum"><td>Employees</td><td></td><td>56</td><td>50 <span class="muted">of 56</span></td><td></td><td>37</td><td class="t-danger">8</td><td>14</td><td></td><td></td></tr>
+<tr class="grp"><td colspan="10">Freelancers, apart and not in the totals</td></tr>
+${FREE.map(p=>trow(p[0],'',p[1],p[2],p[3],p[4],p[5],p[6],p[7],p[8])).join('')}</table></div>
+<div class="key">${lg('bg-success','Done on time')}${lg('bg-attention','Done late')}<span class="lg"><span class="dots"><i></i></span>Open task</span><span class="lg"><span class="dots"><i class="bad"></i></span>Overdue task</span><span>· "+1" = helped on a task someone else owns · Hand-in = working days to the first hand-in · Noted = working hours to "Task Noted"</span></div>
+<div class="pc2">
+ <div class="box"><div class="bt">Late and overdue, by type<small>14 tasks</small></div>${hist([['Edit',6],['Thumbnail',3],['Script',2],['Shoot',2],['Other',1]],'',56)}</div>
+ <div class="box"><div class="bt">By client label<small>the same 14</small></div>${hist([['Delta Motors',5],['Bluepeak',4],['No label',5]],'',56)}</div>
+</div>
+<div class="box flush" style="padding:0 13px 8px"><div class="bt" style="padding:8px 0 3px">The team's days<small>1 to 18 Dec · 16 working days so far · 131½ of 144 worked</small></div>
+<table class="pt2"><tr><th>Person</th><th class="l" style="width:330px">One cell a day, 1 to 31 Dec</th><th>Worked</th><th class="l">Also</th></tr>
+${PEOPLE.map(p=>{const f=[];if(p[7])f.push(`<span class="t-attention">${p[7]} left early, not answered</span>`);if(p[9])f.push(`${p[9]} overtime${p[10]?' · '+p[10]+' comp leave':''}`);return `<tr><td>${p[0]}</td><td class="l">${strip(p[0])}</td><td><b>${half(p[2])}</b> <span class="muted">of 16</span></td><td class="l">${f.join(' · ')}</td></tr>`}).join('')}</table>
+<div class="key" style="margin-top:7px">${stripKey}</div></div>`);
+
+const CR=[['Aurora Dental',150000,100000],['Bluepeak Fitness',110000,50000],['Cedar Cafe',90000,70000],['Delta Motors',160000,50000],['Evergreen Realty',100000,45000,'₹45,000 on hold'],['Fable Books',80000,50000,'1 line not priced'],['Granite Tools',70000,45000,'1 line not priced']];
+const M6=[['Jul',580000,545000,'Closed 4 Aug'],['Aug',610000,560000,'Closed 2 Sep'],['Sep',640000,610000,'Closed 3 Oct'],['Oct',690000,640000,'Closed 4 Nov · v2'],['Nov',720000,655000,'Not closed','warn'],['Dec',760000,410000,'So far']];
+const L=n=>'₹'+(n/100000).toFixed(2).replace(/0$/,'')+' L';
+const m4=page({...M,aud:'Owner only · money'},4,`<div class="pt"><div><h2>Money</h2><p>Revenue counts for approved deliverables only · December so far</p></div><span class="wm">Owner only</span></div>
+<div class="pc2">
+ <div class="box"><div class="bt">Achieved of potential<small>potential ₹7,60,000</small></div><div class="rb">${ring(410,760,{top:'54%',sub:'achieved'})}<div class="cnts one">${pcn('bg-success','₹4,10,000','Achieved')}${pcn('bg-ontrack','₹2,90,000','Remaining')}${pcn('held','₹45,000','On hold')}<div class="pcn"><i style="background:var(--neutral-soft)"></i><strong>₹15,000</strong><span>Closed, not achieved</span></div></div></div>
+  <div class="parts" role="img" aria-label="Achieved 410000, remaining 290000, on hold 45000, closed not achieved 15000"><span class="bg-success" style="width:53.9%"></span><span class="bg-ontrack" style="width:38.2%"></span><span class="held" style="width:5.9%"></span><span style="width:2%;background:var(--neutral-soft)"></span></div></div>
+ <div class="box flush"><div class="bt">By category<small>achieved of potential</small></div>${[['Retainer',510000,320000],['Project',180000,60000],['Additional Work',70000,30000]].map(([n,p,a])=>`<div class="pbar" style="--c:104px;--v:138px"><span>${n}</span><span class="tr"><i class="good" style="width:${a/p*100}%"></i></span><span class="v">${rs(a)} <span class="muted" style="font-weight:400">of ${rs(p)}</span></span></div>`).join('')}
+  <div class="sm" style="padding:8px 13px;border-top:1px solid var(--border)">Each bar is that category's own achieved share.</div></div>
+</div>
+<div class="box flush"><div class="bt">By client<small>bar = achieved · mark = potential · one scale, ₹1,60,000 wide</small></div>
+ ${CR.map(([n,p,a,x])=>`<div class="pbar" style="--c:170px;--v:150px"><span>${n}${x?`<small>${x}</small>`:''}</span><span class="tr"><i class="good" style="width:${a/1600}%"></i><u style="left:calc(${p/1600}% - 2px)"></u></span><span class="v">${rs(a)} <span class="muted" style="font-weight:400">of ${rs(p)}</span></span></div>`).join('')}
+ <div class="pbar" style="--c:170px;--v:150px"><span>Kestrel Foods<small class="t-attention">nothing planned this month</small></span><span class="tr"></span><span class="v muted">—</span></div></div>
+<div class="pc2">
+ <div class="box"><div class="bt">Last 6 months<small>achieved · mark = potential</small></div>
+  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end;height:128px">${M6.map(([m,p,a])=>`<div style="display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:3px;font-size:12px"><b style="font-weight:600">${L(a).replace('₹','').replace(' L','')}</b><div style="width:100%;max-width:38px;height:${p/760000*84}px;position:relative;border-top:2px solid var(--foreground)"><i style="position:absolute;left:0;right:0;bottom:0;height:${a/p*100}%;background:var(--success);border-radius:3px 3px 0 0;${m==='Dec'?'opacity:.55':''}"></i></div><span class="muted">${m}</span></div>`).join('')}</div>
+  <div class="sm">₹ lakh. December is paler: the month is not over. <b class="t-attention">November is not closed.</b></div></div>
+ <div class="box flush"><div class="bt">Needs a look<small>3</small></div><div class="look">
+  ${look('bg-attention','No amount set','Fable Books · Author teaser series')}${look('bg-attention','No amount set','Granite Tools · Catalogue shoot')}${look('bg-ontrack','Ready to complete','Cedar Cafe · Menu shoot')}${look('bg-attention','November not closed','7 things still waiting')}</div>
+  <div class="sm" style="padding:8px 13px;border-top:1px solid var(--border)">Rows for the accountant are in the Books export. Expenses to pay are on the Pay day sheet.</div></div>
+</div>
+${how(`<span>Achieved = approved deliverables. Remaining = planned, not yet approved. On hold and "closed, not achieved" are parts of potential, so the bar adds up to ₹7,60,000.</span>`)}`);
+
+/* ---------- 2. PAY DAY SHEET ---------- */
+const PD={name:'Pay day sheet',period:'December 2026 · so far, 1 to 18 Dec',short:'December 2026',aud:'Owner only · payroll',of:1};
+const CLAIMS=[['Arjun','Cab to the Delta shoot','9 Dec','Travel',1800],['Arjun','Props','14 Dec','Shoot',1400],['Dev','Parking, Aurora shoot','27 Nov','Travel',350,1],['Dev','Train to the client','10 Dec','Travel',1500],['Isha','Hard drive courier','3 Dec','Courier',900],['Isha','Lens rental','12 Dec','Shoot',1500],['Lata','Client lunch','25 Nov','Food',1000,1]];
+const pd=page(PD,1,`<div class="pt"><div><h2>Pay day · December 2026</h2><p>Days to pay and expenses to give back · 9 employees · working day 16 of 27</p></div><span class="pchip warn">Not ready: month not over · 2½ days not decided</span></div>
+<div class="pc4"><div class="kpi"><span>Days worked</span><b>131½ <span class="muted" style="font-size:13.34px;font-weight:400">of 144</span></b><span>8 leave · 2 half days</span></div>
+ <div class="kpi"><span>Absent</span><b class="t-danger">2</b><span>Arjun 1 · Rohan 1</span></div>
+ <div class="kpi"><span>Not decided</span><b class="t-attention">2½</b><span>Dev 1 · Rohan 1½ · decide first</span></div>
+ <div class="kpi"><span>Expenses to give back</span><b>₹8,450</b><span>7 claims · 4 people</span></div></div>
+<table class="pt2"><tr><th>Person</th><th class="l" style="width:236px">1 to 31 Dec</th><th>Worked</th><th>Leave</th><th>Absent</th><th>Not<br>decided</th><th>Half<br>days</th><th>Late<br>starts</th><th>Over-<br>time</th><th>Comp<br>leave</th><th>To give<br>back</th></tr>
+${PEOPLE.map(p=>`<tr><td>${p[0]} <span class="muted" style="font-weight:400">${p[1]}</span></td><td class="l">${strip(p[0])}</td><td><b>${half(p[2])}</b></td><td>${z(half(p[3]))}</td><td class="${p[4]?'t-danger':''}">${z(p[4])}</td><td class="${p[5]?'t-attention':''}">${z(half(p[5]))}</td><td>${z(p[8])}</td><td class="${p[6]?'t-attention':''}">${z(p[6])}</td><td>${z(p[9])}</td><td>${z(p[10])}</td><td>${p[11]?rs(p[11]):z(0)}</td></tr>`).join('')}
+<tr class="sum"><td>9 employees</td><td></td><td>131½</td><td>8</td><td class="t-danger">2</td><td class="t-attention">2½</td><td>2</td><td class="t-attention">9</td><td>6</td><td>3</td><td>₹8,450</td></tr></table>
+<div class="key">${stripKey}<span>· Worked + leave + absent + not decided = 16 for each person · Overtime = notes, Comp leave = days earned · Rohan also left early once, not answered</span></div>
+<div class="pc2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+ <div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">Expenses to give back<small>approved, not paid · all months</small></div>
+ <table class="pt2"><tr><th>Person</th><th class="l">Claim</th><th class="l">Date</th><th>Amount</th></tr>
+ ${CLAIMS.map(([n,c,d,k,a,old],i)=>`<tr><td>${i&&CLAIMS[i-1][0]===n?'':n}</td><td class="l">${c} <span class="muted">· ${k}</span></td><td class="l ${old?'':'muted'}">${d}${old?' · earlier month':''}</td><td>${rs(a)}</td></tr>`).join('')}
+ <tr class="sum"><td>7 claims</td><td colspan="2"></td><td>₹8,450</td></tr></table></div>
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <div class="box flush"><div class="bt">Before you pay<small>2</small></div><div class="look">${look('bg-attention','Decide 2½ days','Dev 1 · Rohan 1½')}${look('bg-attention','1 claim to decide','Arjun · ₹450')}</div></div>
+  <div class="box flush"><div class="bt">Freelancers<small>apart · tasks, not days</small></div><div class="look">${look('bg-ontrack','Farah','4 tasks completed')}${look('bg-ontrack','Jay','2 tasks completed')}</div><div class="sm" style="padding:7px 13px;border-top:1px solid var(--border)">MaxOff holds no pay rates. This sheet gives days and claims; the amounts to pay are worked out outside.</div></div>
+ </div></div>
+${how(`<span>A day counts as worked only after the Owner's decision. An amber outline is a day still waiting; it is in no total until decided. Mark claims paid in MaxOff on the Month page, per person.</span>`)}`);
+
+/* ---------- 3. CLIENT REVIEW ---------- */
+const CM={name:'Client review',period:'Bluepeak Fitness · December 2026, to 18 Dec',short:'Bluepeak Fitness · December 2026',aud:'Owner only · money',of:2};
+const st=(t,c)=>`<span class="pchip ${c||''}">${t}</span>`;
+const ITEMS=[['Reel 3','Monthly retainer','Edit','14 Dec',st('Overdue','bad'),'4 days late'],['Carousel 2','Monthly retainer','Design','15 Dec',st('Overdue','bad'),'waiting 4 d · stuck'],['Story set','Monthly retainer','Script','16 Dec',st('Overdue','bad'),'2 days late'],['Final cut','Launch film','Client review','—',st('No date','warn'),'waiting 4 d · stuck'],['Reel 4','Monthly retainer','Shoot','22 Dec',st('On track'),''],['Reel 5','Monthly retainer','Script','28 Dec',st('On track'),''],['Reel 1','Monthly retainer','Done','4 Dec',st('Done','good'),'4 Dec · on time'],['Reel 2','Monthly retainer','Done','8 Dec',st('Done','good'),'9 Dec · 1 day late'],['Carousel 1','Monthly retainer','Done','11 Dec',st('Done','good'),'11 Dec · on time'],['Teaser','Launch film','Done','10 Dec',st('Done','good'),'10 Dec · on time']];
+const c1=page(CM,1,`<div class="pt"><div><h2>Bluepeak Fitness</h2><p>Admin Lata · 2 active projects · December 2026, to 18 Dec</p></div><span class="wm">Owner's copy</span></div>
+<div class="pc2">
+ <div class="box"><div class="bt">Deliverables<small>planned this month</small></div><div class="rb">${ring(4,10)}${cnts(3,1,2,0)}</div>${parts([4,3,1,2,0])}<div class="sm"><b class="t-danger">+1 overdue from outside this period</b> · November's Reel 6</div></div>
+ <div class="box"><div class="bt">How it went<small>this period</small></div><div class="fact"><div><b>75%</b>on time · 3 of 4 done</div><div><b>3</b>times sent back</div><div><b class="t-attention">2</b>stuck over 3 days · oldest 4 d at Client review</div><div><b>₹50,000</b>achieved of ₹1,10,000</div></div></div>
+</div>
+<div class="box flush"><div class="bt">By project<small>done of planned</small></div>
+ ${[['Monthly retainer','Monthly · December 2026',[3,3,0,2,0],'3 of 8 · <span class="t-danger">3 overdue</span>'],['Launch film','One-time · delivery 22 Dec',[1,0,1,0,0],'1 of 2 · <span class="t-attention">1 no date</span>']].map(([n,s,a,v])=>`<div class="pbar" style="--c:210px;--v:140px"><span>${n}<small>${s}</small></span>${parts(a,'h8')}<span class="v">${v}</span></div>`).join('')}</div>
+<div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">Every deliverable<small>what needs you first</small></div>
+<table class="pt2"><tr><th>Deliverable</th><th class="l">Project</th><th class="l">Stage now</th><th class="l">Due</th><th class="l">State</th><th>Note</th></tr>
+${ITEMS.map(r=>`<tr><td>${r[0]}</td><td class="l muted">${r[1]}</td><td class="l">${r[2]==='Done'?'<span class="muted">—</span>':r[2]}</td><td class="l">${r[3]}</td><td class="l">${r[4]}</td><td class="muted">${r[5]}</td></tr>`).join('')}
+<tr class="grp"><td colspan="6">From outside this period</td></tr>
+<tr><td>Reel 6 · November</td><td class="l muted">Monthly retainer</td><td class="l">Client review</td><td class="l">28 Nov</td><td class="l">${st('Overdue','bad')}</td><td class="muted">14 days late</td></tr></table></div>
+${how(`${barKey}<span>· Stuck = the next stage has waited more than 3 working days</span>`)}`);
+const c2=page(CM,2,`<div class="pt"><div><h2>Where the time went</h2><p>Bluepeak Fitness · stages finished in December, and the three months side by side</p></div><span class="wm">Owner's copy</span></div>
+<div class="pc2">
+ <div class="box flush"><div class="bt">Time in each stage<small>bar = typical · mark = longest</small></div>
+ ${[['Client review','done 5 times',71,'2.5 d',100,'4'],['Edit','done 6 times',57,'2 d',100,'4'],['Design','done 3 times',43,'1.5 d',100,'4'],['Script','done 7 times',29,'1 d',50,'2'],['Shoot','done 5 times',29,'1 d',29,'1']].map(([s,n,w,v,m,l])=>`<div class="pbar" style="--c:104px;--v:100px"><span>${s}<small>${n}</small></span><span class="tr"><i style="width:${w*.875}%"></i><u style="left:calc(${m*.875}% - 2px)"></u></span><span class="v">${v} <span class="muted" style="font-weight:400">· max ${l} d</span></span></div>`).join('')}</div>
+ <div class="box flush"><div class="bt">Sent back · 3<small>returned to an earlier stage</small></div><div class="look">
+ ${look('bg-ontrack','Reel 2 · twice','from Client review to Edit')}${look('bg-ontrack','Carousel 1 · once','from Internal review to Design')}</div>
+ <div class="sm" style="padding:8px 13px;border-top:1px solid var(--border)">Reel 2 is the one deliverable done late: both returns came from the client's review.</div></div>
+</div>
+<div class="box flush"><div class="bt">Three months side by side<small>done of planned, as each month stands today</small></div>
+ ${[['October 2026','Closed 4 Nov',[10,0,0,0,0],'10 of 10 · 90% on time'],['November 2026','Not closed',[9,1,0,0,0],'9 of 10 · <span class="t-danger">1 overdue</span> · 78% on time'],['December 2026','So far, to 18 Dec',[4,3,1,2,0],'4 of 10 · <span class="t-danger">3 overdue</span> · 75% on time']].map(([n,s,a,v])=>`<div class="pbar" style="--c:150px;--v:230px"><span>${n}<small>${s}</small></span>${parts(a,'h8')}<span class="v">${v}</span></div>`).join('')}</div>
+<div class="pc2">
+ <div class="box flush"><div class="bt">Money · December<small>Owner only</small></div>
+ ${[['Monthly retainer','Retainer',80000,40000],['Launch film','Project',30000,10000]].map(([n,c,p,a])=>`<div class="pbar" style="--c:118px;--v:132px"><span>${n}<small>${c}</small></span><span class="tr"><i class="good" style="width:${a/p*100}%"></i></span><span class="v">${rs(a)} <span class="muted" style="font-weight:400">of ${rs(p)}</span></span></div>`).join('')}
+ <div class="pbar" style="--c:118px;--v:132px;border-top:1px solid var(--foreground)"><span><b style="font-weight:600">Bluepeak Fitness</b></span><span class="tr"><i class="good" style="width:45.5%"></i></span><span class="v">₹50,000 <span class="muted" style="font-weight:400">of ₹1,10,000</span></span></div></div>
+ <div class="box flush"><div class="bt">For the review<small>write here</small></div><div class="lines"><i></i><i></i><i></i><i></i><i></i></div></div>
+</div>
+${how(`<span>This is the Owner's copy. The copy to share is one page with no money, no team names and no internal waits.</span>`)}`);
+const CS={name:'Work report',period:'Bluepeak Fitness · December 2026, to 18 Dec',short:'Bluepeak Fitness · December 2026',aud:'Prepared for Bluepeak Fitness',of:1};
+const cs=page(CS,1,`<div class="pt"><div><h2>Bluepeak Fitness · December 2026</h2><p>Your work with Pixora Clips, to 18 December · your contact: Lata</p></div></div>
+<div class="pc2" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+ <div class="box"><div class="bt">This month<small>10 deliverables planned</small></div><div class="rb">${ring(4,10)}<div class="cnts one">${pcn('bg-success',4,'Delivered')}${pcn('bg-ontrack',5,'In progress')}${pcn('bg-attention',1,'With you for feedback')}</div></div>
+  <div class="parts" role="img" aria-label="Delivered 4, in progress 5, with you 1"><span class="bg-success" style="width:40%"></span><span class="bg-ontrack" style="width:50%"></span><span class="bg-attention" style="width:10%"></span></div></div>
+ <div class="box flush"><div class="bt">With you for feedback · 2<small>we continue once you reply</small></div><div class="look">${look('bg-attention','Launch film · Final cut','sent 14 Dec')}${look('bg-attention','November · Reel 6','sent 26 Nov')}</div></div>
+</div>
+<div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">Delivered · 4</div>
+<table class="pt2"><tr><th>Deliverable</th><th class="l">Project</th><th>Planned</th><th>Delivered</th></tr>
+${[['Reel 1','Monthly retainer','4 Dec','4 Dec'],['Reel 2','Monthly retainer','8 Dec','9 Dec'],['Teaser','Launch film','10 Dec','10 Dec'],['Carousel 1','Monthly retainer','11 Dec','11 Dec']].map(r=>`<tr><td>${r[0]}</td><td class="l muted">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table></div>
+<div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">In progress · 5</div>
+<table class="pt2"><tr><th>Deliverable</th><th class="l">Project</th><th class="l">Step now</th><th>Planned</th><th class="l" style="width:110px"></th></tr>
+${[['Reel 3','Monthly retainer','Edit','14 Dec',1],['Carousel 2','Monthly retainer','Design','15 Dec',1],['Story set','Monthly retainer','Script','16 Dec',1],['Reel 4','Monthly retainer','Shoot','22 Dec'],['Reel 5','Monthly retainer','Script','28 Dec']].map(r=>`<tr><td>${r[0]}</td><td class="l muted">${r[1]}</td><td class="l">${r[2]}</td><td>${r[3]}</td><td class="l">${r[4]?st('Running late','bad'):st('On schedule')}</td></tr>`).join('')}</table></div>
+${how(`<span>Planned = the date agreed for the deliverable. Dates are in India time.</span>`)}`);
+
+/* ---------- 4. PERSON REVIEW ---------- */
+const PR={name:'Person review',period:'Arjun · December 2026, with the last 6 months',short:'Arjun · December 2026',aud:'Owner only',of:2};
+const vs=(n,small,w,v,mark,tone)=>`<div class="pbar" style="--c:232px;--v:150px"><span>${n}<small>${small}</small></span><span class="tr"><i class="${tone||''}" style="width:${w}%"></i><u style="left:calc(${mark}% - 1px)"></u></span><span class="v">${v}</span></div>`;
+const cell=d=>{const sun=[6,13,20,27].includes(d),x={2:'l',7:'l',11:'l',17:'l',9:'v',15:'a'}[d],bg=sun||d>18?'transparent':x==='a'?'color-mix(in oklab,var(--danger) 26%,transparent)':x==='l'?'color-mix(in oklab,var(--attention) 24%,transparent)':x==='v'?'var(--neutral-soft)':'color-mix(in oklab,var(--success) 18%,transparent)';
+ return `<a class="${d>18?'f':''}${d===18?' t':''}" style="background:${bg}"><b>${d}</b><small>${sun?'Off':d>18?'':x==='a'?'Absent':x==='v'?'Leave':x==='l'?['10:42','10:35','11:05','10:38'][[2,7,11,17].indexOf(d)]:'In'}</small></a>`};
+const p1=page(PR,1,`<div class="pt"><div><h2>Arjun</h2><p>Crew · Editor · joined March 2025 · December 2026, to 18 Dec</p></div><span class="wm">Owner's copy</span></div>
+<div class="pc4"><div class="kpi"><span>Done as primary owner</span><b>8</b><span>+1 helped</span></div>
+ <div class="kpi"><span>On time</span><b>6 <span class="muted" style="font-size:13.34px;font-weight:400">of 8</span></b><span>75% · team 89%</span></div>
+ <div class="kpi"><span>Open now</span><b>9</b><span><b class="t-danger" style="font-size:12px">3 overdue</b> · most open in the team</span></div>
+ <div class="kpi"><span>Days worked</span><b>14 <span class="muted" style="font-size:13.34px;font-weight:400">of 16</span></b><span>1 leave · <b class="t-danger" style="font-size:12px">1 absent</b> · <b class="t-attention" style="font-size:12px">4 late starts</b></span></div></div>
+<div class="box flush"><div class="bt">Beside the team<small>bar = Arjun · mark = the team's typical figure, 9 employees</small></div>
+ ${vs('On time','of tasks done',75,'75% <span class="muted" style="font-weight:400">· team 89%</span>',89)}
+ ${vs('First hand-in','working days after the task was given',2.6/3*100,'2.6 d <span class="muted" style="font-weight:400">· team 1.2 d</span>',1.2/3*100)}
+ ${vs('Noted in','working hours to "Task Noted"',90,'9 h <span class="muted" style="font-weight:400">· team 2 h</span>',20)}
+ ${vs('Revision loops','for each task done',50,'4 on 8 <span class="muted" style="font-weight:400">· team 14 on 56</span>',25)}</div>
+<div class="pc2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)">
+ <div class="box"><div class="bt">December, day by day<small>late starts show the time in</small></div>
+  <div class="cal7">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<span>${d}</span>`).join('')}<i></i>${Array.from({length:31},(_,i)=>cell(i+1)).join('')}</div>
+  <div class="key">${lg('ds-w','In')}${lg('ds-l','Late start')}${lg('ds-v','Leave')}${lg('ds-a','Absent')}</div></div>
+ <div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">Late and overdue tasks<small>5 of 17</small></div>
+ <table class="pt2"><tr><th>Task</th><th class="l">Due</th><th>State</th></tr>
+ ${[['Edit · Reel 4','Delta Motors','11 Dec','<span class="t-danger">overdue 5 d</span>'],['Thumbnail set','Bluepeak Fitness','15 Dec','<span class="t-danger">overdue 3 d</span>'],['Edit · Showroom walk','Delta Motors','16 Dec','<span class="t-danger">overdue 2 d</span>'],['Edit · Reel 2','Bluepeak Fitness','8 Dec','<span class="t-attention">done 1 d late</span> · 2 loops'],['Thumbnail · Menu shoot','Cedar Cafe','3 Dec','<span class="t-attention">done 2 d late</span> · 1 loop']].map(r=>`<tr><td class="w">${r[0]}<br><span class="muted" style="font-weight:400;font-size:12px">${r[1]}</span></td><td class="l">${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</table>
+ <div class="sm" style="padding:6px 0 4px">The other 6 open tasks are within their dates. The 4th loop was on a task done on time.</div></div>
+</div>
+${how(`<span>Tasks count once, for the primary owner. "Team" is the typical (middle) figure of the 9 employees; no colleague is named. Client names here are task labels only.</span>`)}`);
+const A6=[['July',9,8,0,{v:[14]},[5,12,19,26],31],['August',10,9,1,{l:[11]},[2,9,16,23,30],31],['September',8,7,1,{l:[9],v:[21,22]},[6,13,20,27],30],['October',9,7,2,{l:[6,20]},[4,11,18,25],31],['November',10,8,3,{l:[4,12,25],v:[17]},[1,8,15,22,29],30],['December',8,6,4,DAYS.Arjun,[6,13,20,27],31]];
+const p2=page(PR,2,`<div class="pt"><div><h2>The six months behind it</h2><p>Arjun · July to December 2026 · is it getting better or worse?</p></div><span class="wm">Owner's copy</span></div>
+<div class="pc2">
+ <div class="box"><div class="bt">On time, month by month<small>% of own tasks done</small></div>${hist(A6.map(a=>[a[0].slice(0,3),Math.round(a[2]/a[1]*100)]),'',104).replace(/<b>(\d+)<\/b>/g,'<b>$1%</b>')}<div class="sm">From about 9 in 10 in the summer to <b>3 in 4</b> now. Bars start at 0.</div></div>
+ <div class="box"><div class="bt">Late starts, month by month<small>days</small></div>${hist(A6.map(a=>[a[0].slice(0,3),a[3],'warn']),'',104)}<div class="sm"><b class="t-attention">One more each month since October.</b> December is not over.</div></div>
+</div>
+<div class="box flush" style="padding:0 13px 8px"><div class="bt" style="padding:8px 0 3px">Month by month<small>one cell a day</small></div>
+<table class="pt2"><tr><th>Month</th><th class="l" style="width:330px">Days</th><th>Tasks done</th><th>On time</th><th>Late starts</th><th>Leave</th><th>Absent</th></tr>
+${A6.map(a=>`<tr><td>${a[0]}</td><td class="l">${strip('Arjun, '+a[0],a[4],{sun:a[5],len:a[6],upto:a[0]==='December'?18:31})}</td><td>${a[1]}</td><td>${a[2]} <span class="muted">of ${a[1]}</span></td><td class="${a[3]?'t-attention':''}">${z(a[3])}</td><td>${z((a[4].v||[]).length)}</td><td class="${(a[4].a||[]).length?'t-danger':''}">${z((a[4].a||[]).length)}</td></tr>`).join('')}
+<tr class="sum"><td>6 months</td><td></td><td>54</td><td>45 <span class="muted">of 54</span></td><td class="t-attention">11</td><td>5</td><td class="t-danger">1</td></tr></table>
+<div class="key" style="margin-top:7px">${stripKey}</div></div>
+<div class="pc2">
+ <div class="box flush" style="padding:0 13px 4px"><div class="bt" style="padding:8px 0 3px">Arjun's expense claims · December<small>his own</small></div>
+ <table class="pt2"><tr><th>Claim</th><th class="l">Date</th><th class="l">State</th><th>Amount</th></tr>
+ <tr><td>Cab to the Delta shoot</td><td class="l muted">9 Dec</td><td class="l">Approved</td><td>₹1,800</td></tr><tr><td>Props</td><td class="l muted">14 Dec</td><td class="l">Approved</td><td>₹1,400</td></tr><tr><td>Team lunch</td><td class="l muted">16 Dec</td><td class="l t-attention">Not decided</td><td>₹450</td></tr>
+ <tr class="sum"><td>To give back</td><td></td><td></td><td>₹3,200</td></tr></table></div>
+ <div class="box flush"><div class="bt">Agreed in the talk<small>write here</small></div><div class="lines"><i></i><i></i><i></i><i></i><i></i></div></div>
+</div>
+${how(`<span>A month's tasks are those due in that IST month. The earlier months are final; December is to 18 Dec. The copy for Arjun is these same two pages without "Owner's copy".</span>`)}`);
+
+$('c').innerHTML=
+ group('pdf-month','1. Month report · 4 pages','Page 1 answers "how is the month going and what needs me" without turning over: the four landing cards, the pace chart, then a list in the colour rule\'s own order. Pages 2 to 4 are the split of each card: clients, people, money. Page 4 is left out without <code>finance.view</code>.',[m1,m2,m3,m4])+
+ group('pdf-pay','2. Pay day sheet · 1 page','One row a person, the month as a strip, and every claim to give back. Drawn here on an unfinished month on purpose: the amber chip and "Before you pay" show what a not-ready sheet looks like. On a decided month both are quiet.',[pd])+
+ group('pdf-client','3. Client review · 2 pages, and the 1 page to share','Pages 1 and 2 are the Owner\'s copy. The third sheet is the copy that can go to the client: a different template with no money, no names and no internal waits. Left out by design: every amount, every team member\'s name except the Admin as contact, how long work waited inside, how often it was sent back, and anything about another client.',[c1,c2,cs])+
+ group('pdf-person','4. Person review · 2 pages','Page 1 is the period in one glance beside the team\'s typical figure. Page 2 is the trend, which is what an appraisal talk is about. The six-month rows before December are sample figures; December is the spec\'s.',[p1,p2]);
+
+
+/* ================= D, E ================= */
+$('d').innerHTML=`<h2 class="v" id="eng">D. Engineering notes</h2>
+<h3 class="d">How a PDF is made on Cloudflare Workers</h3>
+<p><b>Recommended: one server-rendered print page per PDF, turned into a real file by Cloudflare Browser Rendering, with the browser's own Print as the fallback.</b></p>
+<ol><li><b>The print page.</b> <code>/reports/exports/print/[kind]</code> is an ordinary server-rendered page: HTML and CSS only, charts as inline SVG and CSS bars exactly as drawn here, no client components. It carries <code>@page{size:A4;margin:0}</code> and <code>print-color-adjust:exact</code>. It checks <code>reports.all</code> (and <code>finance.view</code> for money) like any report.</li>
+<li><b>The file.</b> On Export, the server action fetches that page with the Owner's own session, inlines the stylesheet and the Geist font, and posts the HTML to Browser Rendering's PDF endpoint. The headless browser never signs in to MaxOff and makes no request of its own: it receives finished HTML, with scripts off.</li>
+<li><b>The fallback.</b> If Browser Rendering is over its allowance or down, the action answers "Couldn't build the PDF" with <b>Open to print</b>, which opens the same print page so the Owner can save it as a PDF from the browser. Same pages, same numbers.</li></ol>
+<div class="tw" style="margin-top:12px"><table class="t"><tr><th>Option</th><th>For</th><th>Against</th><th>Verdict</th></tr>
+<tr><td>Print page + Browser Rendering</td><td>One layout engine: the PDF is drawn by the same tokens, font and chart code as the screens. Nothing added to the Worker bundle (a REST call). A real file to keep, share and download again.</td><td>A new Cloudflare product with a daily allowance on the free plan; one more secret (an API token). About 3 to 6 seconds a PDF.</td><td><b>Recommended</b></td></tr>
+<tr><td>Browser Print only</td><td>Nothing to run, nothing to pay.</td><td>No file: nothing to list under Recent, nothing to share from a phone. Margins and headers depend on the browser. Poor in an installed iPhone app.</td><td>Fallback only</td></tr>
+<tr><td><code>@react-pdf/renderer</code> on the Worker (named in ARCHITECTURE §2)</td><td>No outside service.</td><td>A second layout engine, so every ring, bar and strip is written twice and drifts from the screens. A large dependency with a WASM layout core in the Worker script, against the lighter-start work of ARCHITECTURE §19. No CSS grid; fonts registered by hand.</td><td>Not recommended; the ADR amends the stack table</td></tr></table></div>
+<h3 class="d">Limits to check at the unit's kickoff</h3>
+<ul><li><b>Browser Rendering's allowance.</b> The free plan gives a small number of browser minutes a day. The Owner makes a handful of PDFs a day at most, each a few seconds. Read the current limits and the PDF endpoint's options with Context7 before building; they change.</li>
+<li><b>Fonts.</b> Geist is already self-hosted by <code>next/font</code>. The print HTML embeds the weights it uses (400, 500, 600). Check that the subset holds <b>₹</b> (U+20B9) and <b>½</b>; if not, add them, or the money figures fall back to another font.</li>
+<li><b>Charts.</b> Inline SVG rings; bars, strips and histograms are CSS boxes. No chart library, no client JS. The "on hold" hatch is a CSS gradient: confirmed to print from Chromium in this mock.</li>
+<li><b>Long reports.</b> The pages drawn here are fixed A4 sheets. A table that outgrows its page (a client with 40 deliverables, a team of 25) flows to a continuation page: the header row repeats, a row never splits, and "Page n of m" comes from the PDF footer.</li>
+<li><b>Bundle budget.</b> Print pages ship no client code. <code>/reports/exports</code> is a list; its sheets load after the page. It gets its own line in <code>bundle-budget.json</code> at measured + 5 %. No budget is raised, and no read is added to a shared layout.</li>
+<li><b>Speed gate.</b> Nothing is read at page load. The only touched routes are <code>/reports/exports</code> and the landing's "More reports" row.</li></ul>
+<h3 class="d">One model per export, the screens' own reads</h3>
+<ul><li>Each export has one function in its module (<code>buildMonthReport(month)</code>, <code>buildPayDay(month)</code>, <code>buildClientReview(client, period, copy)</code>, <code>buildPersonReview(person, period, copy)</code>) that composes the existing reads into a typed model. The template reads only the model. No SQL of its own, no second definition.</li>
+<li><b>Open month</b> = live reads, stamped "as of". <b>Closed month</b> = the saved close (<code>month_close_read</code>), stamped with its version, so a closed month's PDF never moves.</li>
+<li><b>Money</b> enters a model only through <code>modules/revenue</code>. The models of the two copies to share have no money field at all, so leaving it out is a matter of types, not of a flag.</li>
+<li><b>Tests.</b> A unit test per export: model totals equal the screen read's totals (56 of 86, 31 of 64, 131½ of 144, ₹8,450). A Playwright spec opens each print page and compares its figures with the screen. A privacy test scans the two shared copies for "₹" and for every team member's name. A visual snapshot per A4 page.</li></ul>
+<h3 class="d">Record, storage, how long</h3>
+<ul><li><b>New table <code>exports</code></b> (expand-only; DATA-MODEL first): <code>id, org_id, kind, subject_id, period, copy, as_of, pages, size_bytes, file_id, created_by, created_at, expires_at</code>. RLS: Owner only, with pgTAP for each role. The insert is audited by <code>audit_row_change()</code>, so every export is in <code>activity_log</code>; a download again is logged by a small <code>export_downloaded(id)</code> function.</li>
+<li><b>The file</b> goes through <code>core/storage</code> to R2 (<code>exports/‹org›/‹id›.pdf</code>) with a <code>files</code> row. It is never public: downloads use the existing presigned GET (5 minutes) behind the permission check.</li>
+<li><b>Kept 30 days.</b> The docs have no rule for export files today: <code>storage_cleanup</code> removes archived files after 30 days, and ADR-0010's 90 and 30 days are for submissions only. Proposed, in the same spirit: the daily <code>storage_cleanup</code> removes an export's object once <code>expires_at</code> (created + 30 days) has passed and sets <code>files.status = 'deleted'</code>. The <code>exports</code> row and its audit stay for good (invariant 9); the page then offers "Export again". Nothing is lost, because every export can be rebuilt from the data.</li>
+<li><b>Money at rest.</b> An Owner's copy holds money and sits in R2 for 30 days. The ADR that comes with the unit says so: Owner only, private bucket, permission-checked route, never in Realtime, search or an Admin payload.</li>
+<li><b>Data exports.</b> CSV is UTF-8 with a BOM (so Excel shows ₹ and names right), ISO dates, amounts as plain rupee numbers. The zip is written in the action on the server.</li>
+<li><b>Phone.</b> When the file is ready the app offers the system share sheet (so a client copy goes straight to WhatsApp or mail) and falls back to opening the PDF. The options sheet is a top layer: back closes it, nothing enters history (ARCHITECTURE §14.2), with its installed-mode back-gesture spec at 375 and 430.</li></ul>
+<h3 class="d">Build order</h3>
+<ol><li><b>Master .md</b>, as scheduled, right after v3.7. No browser involved.</li><li><b>The PDF pipeline</b> with the Month report and the Pay day sheet. Brings the ADR (money in exports, Browser Rendering instead of <code>@react-pdf/renderer</code>), the <code>exports</code> table and the 30-day rule.</li><li><b>Client review and Person review</b>, with their copies to share.</li><li><b>Books and Archive.</b></li></ol>
+<p>Each is one unit with its own walk, and the in-app guide gains an "Exports" topic in the same unit.</p>`;
+$('e').innerHTML=`<h2 class="v" id="questions">E. Owner questions <span class="tag rec">4 · each with a recommendation</span></h2>
+<div class="tw"><table class="t"><tr><th>#</th><th>Question</th><th>Recommendation</th></tr>
+<tr><td style="min-width:0">1</td><td><b>May a Client review have a copy to share with the client?</b> It leaves out all money, team names (except the Admin as contact), internal waits and send-backs. It does show late work as "Running late".</td><td><b>Yes.</b> One honest page the client can read. Without it the Owner would crop the PDF by hand.</td></tr>
+<tr><td style="min-width:0">2</td><td><b>May a Person review be given to the person?</b> Their own tasks, days and claims, beside the team's typical figure; no colleague is named.</td><td><b>Yes.</b> An appraisal talk goes better when both hold the same page.</td></tr>
+<tr><td style="min-width:0">3</td><td><b>May production get one new Cloudflare secret</b> (a Browser Rendering token) so a click gives a real PDF file? Production secrets are yours to add.</td><td><b>Yes.</b> Free at this volume. Without it, PDFs still work through the browser's Print, but there is no file to keep or share.</td></tr>
+<tr><td style="min-width:0">4</td><td><b>The Pay day sheet prints days and claims, never a pay amount</b>, because MaxOff holds no salaries. Is that right for now?</td><td><b>Yes.</b> Adding pay rates is its own decision with its own kickoff (Owner-only money).</td></tr></table></div>
+<p style="margin-top:8px">Everything else follows decisions already made on 3 Dec: the master export unchanged, money Owner only through <code>modules/revenue</code> with an ADR, stuck over 3 days, tasks once per primary owner, working days in IST, the colour rule, and every figure equal to the screens.</p>`;
+
+
+/* ---------- chrome ---------- */
+$('toc').innerHTML=[['set','A. The set'],['page','B. Exports page'],['pdfs','C. PDFs'],['pdf-month','Month report'],['pdf-pay','Pay day sheet'],['pdf-client','Client review'],['pdf-person','Person review'],['eng','D. Engineering'],['questions','E. Owner questions']].map(([i,t])=>`<a href="#${i}">${t}</a>`).join('');
+$('theme').onclick=e=>{const d=document.documentElement.classList.toggle('dark');e.target.textContent=d?'Light theme':'Dark theme'};
+const fit=()=>{document.querySelectorAll('.sheets').forEach(s=>{const w=s.clientWidth,cols=w>=1250?2:1;s.style.setProperty('--z',Math.min(1,(w-(cols-1)*24-2)/cols/794).toFixed(4))});
+ document.querySelectorAll('.lapwrap').forEach(s=>s.style.setProperty('--lz',Math.min(.8,s.clientWidth/1280).toFixed(4)))};
+fit();addEventListener('resize',fit);
+const all=document.querySelectorAll('.a4');if(all.length)all[all.length-1].classList.add('last');
+</script>
+</body>
+</html>
