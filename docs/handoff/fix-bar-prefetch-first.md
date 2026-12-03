@@ -48,3 +48,10 @@ Seen locally (with the tooling PR's diagnostics): task row `/_tree` at 187 ms, i
 
 ## Uncertain
 - `/tasks/requests` (Admin's Needs you) and `/tasks/all?person=…` (the Owner's "+n more · My tasks") are links under the `tasks` segment too and could hold it the same way; left unchanged (the design gates `/tasks/<id>` rows only).
+
+## Decisions (advisor, 3 Dec)
+- The opt-in scope is accepted: every Today row that links to `/tasks/<id>` (Owner: ThisWeek, ApprovalPersonRow, RiskRows; Admin: ThisWeek, TaskRow in Needs you and My tasks, RiskRows) and nothing else.
+- The first-load JS is accepted as is: /today and /my-day are smaller; other routes are +0.2–0.3 KB gzip; no budget raised. Don't lazy-load the gate, since that would delay it.
+- The A/B for /today is this PR's own `speed-ab` job (Owner, Admin, Crew; same machine; read-log diff).
+- Also in this PR: the main-push shard skip trusts only the CI workflow's own check runs (#201 review; `tests/ci-shards.test.ts`).
+- Push queue: after v3.6, v3.5 and v3.7, unless the advisor moves it up. Before the push: merge the latest main and run `pnpm check`. The PR run is then the only run.
