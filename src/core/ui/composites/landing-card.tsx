@@ -149,6 +149,15 @@ export function LandingRowSkeleton({ width = "w-44" }: { width?: string }) {
 }
 
 /**
+ * A footer row's place kept for a row that ships later (the locked design's reserved slot): the
+ * row's box exactly (divider, 48 px), empty, hidden from assistive tech, no link and no read. The
+ * card's height is final now, and the later row fills the same box without a move.
+ */
+export function LandingRowReserved({ slot }: { slot: string }) {
+  return <div aria-hidden className={ROW} data-slot={slot} />;
+}
+
+/**
  * A card's figure cell (Tasks, Team, Money; the locked design's pair): the figure on its own line,
  * then one muted line of words ("On time · 50 of 56 · Nov, same point: 84%"). Both lines are always
  * drawn and the words never wrap (they end with "…"), so every cell holds its height.

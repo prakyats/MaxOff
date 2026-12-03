@@ -233,6 +233,11 @@ test.describe("Reports at a glance", () => {
       const money = page.locator('[data-slot="landing-money"]');
       await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
       await expect(money).toContainText(/Revenue achieved · \w+/);
+      // v3.5's month-close row: its place kept (48 px under a divider), empty, no link.
+      const reserved = money.locator('[data-slot="money-close-reserved"]');
+      expect((await reserved.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+      await expect(reserved).toHaveText("");
+      await expect(reserved.locator("a")).toHaveCount(0);
       await expect(money).not.toContainText(/₹\s?\d/);
 
       // More reports: End of day alone.

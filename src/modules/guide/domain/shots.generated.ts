@@ -746,19 +746,19 @@ export const GUIDE_SHOTS: Readonly<
   "owner/reports-tasks": {
     src: "/guide/owner/reports-tasks.webp",
     width: 644,
-    height: 403,
+    height: 443,
     alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month at the same point and revision loops, with the most open tasks highlighted at the bottom.",
   },
   "owner/reports-team": {
     src: "/guide/owner/reports-team.webp",
     width: 644,
-    height: 301,
+    height: 314,
     alt: "The Team card: days worked of the working days so far, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
   },
   "owner/reports-money": {
     src: "/guide/owner/reports-money.webp",
     width: 608,
-    height: 296,
+    height: 309,
     alt: "The Money card with its amounts hidden and the Show button highlighted.",
   },
   "owner/report-month-counts": {
