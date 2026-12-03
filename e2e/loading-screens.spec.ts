@@ -92,6 +92,11 @@ type LoadingScreen = {
   fixture?: Fixture;
   /** What the settled page waits for before it is measured (a sheet that slides in). */
   settle?: (page: Page) => Promise<void>;
+  /**
+   * What must have arrived before the held skeleton is measured: a section above it that streams
+   * in on its own read (not this entry's), so only this entry's skeleton is judged.
+   */
+  beforeMeasure?: (page: Page) => Promise<void>;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -353,6 +358,14 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     name: "/reports (the month close line)",
     marker: 'data-slot="report-month-close-pending"',
     hold: "/rest/v1/rpc/month_close_reminder",
+    // The brief and the month strip above stream on their own reads (each traced by its own entry);
+    // the line is measured once they are in.
+    beforeMeasure: async (page) => {
+      await expect(page.locator('[data-slot="reports-brief"]')).toBeVisible();
+      await expect(
+        page.locator('[data-slot="report-strip"], [data-slot="report-strip-quiet"]').first(),
+      ).toBeVisible();
+    },
     trace: {
       "the month close line": {
         held: '[data-slot="report-month-close-pending"]',
@@ -1195,6 +1208,7 @@ for (const role of ["owner", "admin", "staff"] as const) {
           await expect
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
+          await screen.beforeMeasure?.(page);
           const skeleton = await topsOf(page, pick(screen.trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
