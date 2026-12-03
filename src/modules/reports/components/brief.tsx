@@ -73,7 +73,8 @@ export function ReportsBrief({
           a line in the counts' place, so nothing moves when the brief arrives (§14.1). */}
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <DoneRing done={totals.done} planned={totals.planned} />
-        {totals.planned === 0 ? (
+        {/* Nothing planned but some overdue from earlier months: the counts still show them. */}
+        {totals.planned === 0 && totals.overdueOutside === 0 ? (
           <p
             className={cn(COMPACT_COUNTS, "text-muted-foreground text-sm")}
             data-slot="brief-empty"
@@ -86,6 +87,9 @@ export function ReportsBrief({
             noDate={totals.noDate}
             onTrack={totals.onTrack}
             held={totals.held}
+            // Owner walk, 3 Dec 2026: the month's "0 Overdue" beside Client work's "Overdue now"
+            // read as a contradiction; the ones from earlier periods follow in red, as on By Admin.
+            overdueEarlier={totals.overdueOutside}
             compact
           />
         )}

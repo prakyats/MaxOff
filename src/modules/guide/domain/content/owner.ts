@@ -830,7 +830,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables, the pace and what is stuck, on one screen.",
           blocks: [
             text(
-              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month". In the corner, the days left in the month, today included.',
+              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month". In the corner, the days left in the month, today included.',
             ),
             steps(
               "Open More, then Reports.",
