@@ -64,3 +64,24 @@ One release at a time, each with its own walk:
 **v3.5 Month close** has its own walk. Exports, Activity history, App speed and the money extras come later, each with its own kickoff.
 
 Before each walk the advisor checks the built screens against the locked file.
+
+## Corrections after the measurement review (3 Dec, same day)
+
+A laptop review measured the sample and found wrong numbers and rule breaks. All were fixed in `reports-final-locked.html` with the design unchanged:
+- Tasks are counted once per task, for the primary owner, employees only: 56 of 86, not 58. Freelancers are listed apart with their own subtotal.
+- End of day pace = not done ÷ working days left (IST, today not counted, Sundays off): 2.7 a day. The average uses the last 14 closed working days.
+- Working days everywhere. Stuck = waiting 3 days or more (amber from 3, red from 5), with half-open age buckets.
+- Colour rule: red = wrong now (overdue, absent); amber = needs attention, not yet wrong (no date, late, not decided).
+- The Reports "People" page is renamed **Tasks by person**. Back goes to the real previous layer. Header links and calendar cells are 44 px or more, and text is 12 px or more.
+- The landing keeps names ("Most open", "most late") for accountability, which is the owner's principle.
+- **Rule for every card: landing total == Σ rows of the page it opens, proved by a pgTAP or unit test.**
+
+Owner answers (3 Dec):
+1. Money in exports and Activity search: Owner only, through modules/revenue, with an ADR alongside the Exports unit.
+2. Expenses stay visible on the landing; only revenue is masked.
+3. Mark paid on Month pays all of that person's approved, unpaid claims; the confirm sheet lists each one with its month.
+4. "Noted in" counts working hours (10:00–18:00 on working days, IST).
+5. Activity history is search only, with no per-person chart.
+6. Everything Admins see ships together (v3.13).
+
+Shipping order: v3.6 → v3.5 Month close → v3.7 landing → v3.8 → v3.13.
