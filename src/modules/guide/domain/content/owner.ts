@@ -1872,7 +1872,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "To see another month, tap the arrows beside the month's name.",
-              "To see one kind of work, tap All, Retainer, Project or Additional Work. The figures and the lists then count only that category.",
+              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work (Additional Work). The figures and the lists then count only that category.",
             ),
             note(
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',

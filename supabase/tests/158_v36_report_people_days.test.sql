@@ -1,12 +1,13 @@
 -- v3.6 (migration v36_report_people_days): the People report's day strips. Who may call it (the
--- Owner only: an Admin, Crew and a freelancer get FORBIDDEN; anon and service_role have no execute;
+-- Owner only: an Admin, Crew and a freelancer get FORBIDDEN; security definer since 20261203100200, so
+-- another org's people never appear and it answers with app.is_working_day revoked (v7.5); anon and service_role have no execute;
 -- stable), the people (month_summary's: a freelancer and someone who joined after the period are not
 -- in it), and each word on a person of this file's own, on days placed relative to app.today_ist():
 -- in, late, half, leave (and comp leave), absent, waiting, waiting_half, off (app.is_working_day false), none (a
 -- past working day with nothing) and ahead. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -34,10 +35,18 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end;
 $$;
--- The n-th working day before today (1 = the last one), so every fixture day is a working day.
+-- The working days before today, newest first (1 = the last one), and whether a date is off, worked
+-- out here as the system: the Owner's calls below run with app.is_working_day revoked (v7.5).
+create temporary table wd_fx as
+  select row_number() over (order by d desc)::integer as n, d::date as d
+  from generate_series(app.today_ist() - 60, app.today_ist() - 1, interval '1 day') d
+  where app.is_working_day(d::date) is not false;
+create temporary table off_fx as
+  select d::date as d from generate_series(app.today_ist() - 60, app.today_ist() + 3, interval '1 day') d
+  where app.is_working_day(d::date) is false;
+grant select on wd_fx, off_fx to authenticated;
 create function pg_temp.wd(n integer) returns date language sql stable as $$
-  select d::date from generate_series(app.today_ist() - 60, app.today_ist() - 1, interval '1 day') d
-  where app.is_working_day(d::date) is not false order by d desc offset n - 1 limit 1;
+  select w.d from wd_fx w where w.n = $1;
 $$;
 -- One person's word for one day, read as the Owner.
 create function pg_temp.word(k text, d date) returns text language sql stable as $$
@@ -61,6 +70,19 @@ insert into public.attendance_days (member_id, work_date, state, final_status, d
   (pg_temp.fx('p'), pg_temp.wd(7), 'pending_review', null, null, null, null, now()),
   (pg_temp.fx('p'), pg_temp.wd(9), 'pending_review', 'half_day', null, null, null, now());
 
+-- Another organization's person with a decided day: never in this Owner's strips (the function is a
+-- security definer since 20261203100200, so its own org filter is what keeps them out).
+insert into public.organizations (id, name) values ('00000000-0000-4000-8000-000000158900', 'Other org 158');
+insert into public.members (id, org_id, full_name, email, role, engagement, status, joined_at) values
+  ('00000000-0000-4000-8000-000000158901', '00000000-0000-4000-8000-000000158900', 'Other person 158',
+   'other-158@maxoff.local', 'staff', 'permanent', 'active', now() - interval '90 days');
+insert into public.attendance_days (member_id, work_date, state, final_status, decided_by, decided_at, submitted_at) values
+  ('00000000-0000-4000-8000-000000158901', pg_temp.wd(1), 'approved', 'present', null, now(), now());
+
+-- As on staging and, once v7.5 merges, production: authenticated may not execute app.is_working_day
+-- (v75_definer_grants). Red with the security-invoker version (permission denied), green as definer.
+revoke execute on function app.is_working_day(date) from public, anon, authenticated;
+
 select pg_temp.as_member('owner');
 select is(pg_temp.word('p', pg_temp.wd(1)), 'in', 'decided Present: in');
 select is(pg_temp.word('p', pg_temp.wd(2)), 'late', 'decided Present with a late start: late');
@@ -72,15 +94,21 @@ select is(pg_temp.word('p', pg_temp.wd(7)), 'waiting', 'waiting for the Owner: w
 select is(pg_temp.word('p', pg_temp.wd(8)), 'none', 'a past working day with nothing: none');
 select is(pg_temp.word('p', pg_temp.wd(9)), 'waiting_half', 'waiting, its choice a half day: waiting_half');
 select is(pg_temp.word('p', app.today_ist() + 1),
-  case when app.is_working_day(app.today_ist() + 1) is false then 'off' else 'ahead' end,
+  case when exists (select 1 from off_fx where d = app.today_ist() + 1) then 'off' else 'ahead' end,
   'tomorrow, nothing yet: ahead (or off when it is a day off)');
 select ok(not exists (
     select 1 from public.report_people_days(app.today_ist() - 60, app.today_ist() - 1) d
-    where d.member_id = pg_temp.fx('p') and app.is_working_day(d.work_date) is false and d.status <> 'off'),
+    where d.member_id = pg_temp.fx('p') and d.work_date in (select o.d from off_fx o) and d.status <> 'off'),
   'every day off with nothing on it reads off');
 select ok(not exists (select 1 from public.report_people_days(app.today_ist() - 60, app.today_ist())
                       where member_id in (pg_temp.fx('free'), pg_temp.fx('late'))),
   'a freelancer and someone who joins after the period are not in it');
+select ok(not exists (select 1 from public.report_people_days(app.today_ist() - 60, app.today_ist())
+                      where member_id = '00000000-0000-4000-8000-000000158901'),
+  'another organization''s people never appear (the definer''s own org filter)');
+select isnt_empty($$ select 1 from public.report_people_days(app.today_ist() - 7, app.today_ist())
+                    where member_id = pg_temp.fx('p') $$,
+  'the Owner reads the strips with app.is_working_day revoked from authenticated (v7.5)');
 
 select pg_temp.as_member('admin');
 select throws_ok($$ select * from public.report_people_days(app.today_ist() - 7, app.today_ist()) $$, 'P0001', null, 'Admin: refused');
@@ -94,8 +122,8 @@ select ok(not has_function_privilege('anon', 'public.report_people_days(date, da
   'anon and service_role may not call it');
 select is((select provolatile from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), 's',
   'read only (stable)');
-select is((select prosecdef from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), false,
-  'security invoker (rows as the caller may read them)');
+select is((select prosecdef from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), true,
+  'security definer (20261203100200), the guard first and its own org filter');
 
 select * from finish();
 rollback;

@@ -613,7 +613,7 @@ test.describe("Reports at a glance, part 2", () => {
     await page.goto(`/reports/people?period=month&at=${month}-01`);
     await hydrated(page);
     await expectSettled(page);
-    await expect(page.getByRole("heading", { name: "Tasks by person" }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Tasks by person" })).toBeVisible();
     await expect(
       page.locator('[data-slot="people-block"][data-engagement="permanent"]'),
     ).toBeVisible();
@@ -639,10 +639,13 @@ test.describe("Reports at a glance, part 2", () => {
   test("People: tasks only, no day strips (they are on Month)", async ({ page }) => {
     await page.goto("/reports/people?period=month");
     await hydrated(page);
-    // The page is "Tasks by person" (renamed 3 Dec); its section heading keeps the words until
-    // v3.10 redraws the rows as Employees and Freelancers.
+    // The page is "Tasks by person" (renamed 3 Dec); as drawn, its sections are headed by the
+    // blocks' own "Employees" (and "Freelancers"), never the page's words again.
     await expect(page.getByRole("heading", { level: 1, name: "Tasks by person" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Tasks by person" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Tasks by person" })).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Employees", exact: true }),
+    ).toBeVisible();
     await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Days", exact: true })).toHaveCount(0);
   });

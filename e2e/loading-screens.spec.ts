@@ -354,10 +354,11 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      // The employees' block label: every seeded employee has one (a card, or the quiet line).
-      "employees label": {
-        held: '[data-slot="loading-people-report"] h3',
-        settled: '[data-slot="people-block"] h3',
+      // The employees' block heading: every seeded employee has one (a card, or the quiet line).
+      // As drawn (advisor 3 Dec 2026): no wrapper heading, the blocks' own h2s head the section.
+      "employees heading": {
+        held: '[data-slot="loading-people-report"] h2',
+        settled: '[data-slot="people-block"] h2',
       },
     },
   },

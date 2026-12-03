@@ -29,7 +29,6 @@ export default function Loading() {
       />
       <div className="flex min-w-0 flex-col gap-6" data-slot="loading-people-route-sections">
         <div className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="loading-people-title">Tasks by person</ReportHeading>
           <PeopleSkeleton slot="loading-people-route" />
         </div>
         <div className="flex min-w-0 flex-col gap-2">

@@ -12,6 +12,7 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
+  CATEGORY_CHIP_LABELS,
   CATEGORY_FILTER_LABELS,
   CATEGORY_FILTERS,
   type CategoryFilter,
@@ -128,22 +129,35 @@ export async function RevenueReport({
         </PagerLink>
       </div>
 
-      <nav aria-label="Category" className={REVENUE_FILTER} data-slot="revenue-filter">
+      {/* One line of chips (corrected locked design, 3 Dec 2026): at large text the row scrolls
+          sideways inside itself, never the page (data-scroll-x, Kickoff 4 decision 32). */}
+      <nav
+        aria-label="Category"
+        className={REVENUE_FILTER}
+        data-slot="revenue-filter"
+        data-scroll-x=""
+      >
         {CATEGORY_FILTERS.map((option) => (
           <ViewLink
             key={option}
             href={href({ category: option })}
             scroll={false}
             aria-current={option === category ? "page" : undefined}
+            // "Extra work" on the chip; the full category name is what assistive tech reads.
+            aria-label={
+              CATEGORY_CHIP_LABELS[option] === CATEGORY_FILTER_LABELS[option]
+                ? undefined
+                : CATEGORY_FILTER_LABELS[option]
+            }
             className={cn(
               REVENUE_FILTER_CELL,
               "focus-visible:ring-ring outline-none select-none focus-visible:ring-2",
               option === category
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground active:bg-background/60",
+                ? "border-foreground bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground active:bg-muted/60",
             )}
           >
-            {CATEGORY_FILTER_LABELS[option]}
+            {CATEGORY_CHIP_LABELS[option]}
           </ViewLink>
         ))}
       </nav>

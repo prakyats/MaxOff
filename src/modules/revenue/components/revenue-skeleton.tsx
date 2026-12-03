@@ -16,6 +16,7 @@ import {
   REVENUE_PAGER,
   REVENUE_SECTION,
 } from "./revenue-layout";
+import { CATEGORY_CHIP_LABELS, CATEGORY_FILTERS } from "../domain/revenue";
 import { RevenueMonthsSkeleton } from "./revenue-months";
 
 /**
@@ -44,10 +45,18 @@ export function RevenueSkeleton() {
         <Skeleton className="h-4 w-28" />
         <Skeleton className="size-11 rounded-md md:size-8" />
       </div>
-      <div aria-hidden className={REVENUE_FILTER} data-slot="loading-revenue-filter">
-        {["w-8", "w-14", "w-12", "w-24"].map((width) => (
-          <span key={width} className={REVENUE_FILTER_CELL}>
-            <Skeleton className={`h-3.5 ${width}`} />
+      <div
+        aria-hidden
+        className={REVENUE_FILTER}
+        data-slot="loading-revenue-filter"
+        data-scroll-x=""
+      >
+        {/* The four chips, each its own word drawn unseen, so each is the page's width. */}
+        {CATEGORY_FILTERS.map((option) => (
+          <span key={option} className={REVENUE_FILTER_CELL}>
+            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+              {CATEGORY_CHIP_LABELS[option]}
+            </span>
           </span>
         ))}
       </div>

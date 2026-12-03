@@ -92,7 +92,8 @@ test.describe("the Owner's reports", () => {
   }) => {
     await page.goto("/reports/people?period=week");
     const report = page.locator('[data-slot="people-report"]');
-    await expect(report.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    // As drawn (3 Dec 2026): the employees' block heading opens the section.
+    await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
     await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);
