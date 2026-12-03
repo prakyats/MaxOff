@@ -34,7 +34,7 @@ export const STRIP_KEY: [DayStatus, string][] = [
 ];
 
 const ROW =
-  "grid min-h-11 grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm max-sm:grid-cols-[minmax(0,1fr)_auto]";
+  "grid min-h-11 grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_minmax(0,15rem)] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm max-sm:grid-cols-[minmax(0,1fr)_auto]";
 
 export function PeopleStrips({
   strips,
@@ -78,7 +78,7 @@ export function PeopleStrips({
                     />
                   ))}
                 </span>
-                <span className="text-muted-foreground flex items-center gap-2 text-right text-xs">
+                <span className="text-muted-foreground flex items-center justify-end gap-2 text-right text-xs">
                   <span data-slot="people-strip-words">{words}</span>
                   <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
                 </span>
