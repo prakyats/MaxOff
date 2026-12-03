@@ -858,8 +858,13 @@ export const OWNER_GUIDE: Guide = {
             text(
               'Under the brief (Read Reports at a glance), Reports shows this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Revenue, Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live; its row says how many days the team has worked of its working days so far.',
             ),
-            steps("Open Reports.", 'Tap "Month".', {
-              text: 'Read each person\'s four counts (highlighted): Late, Left early (not answered), Early approved and Half days; a zero shows as "—" and Late is amber.',
+            steps(
+              "Open Reports.",
+              'Tap "Month".',
+              "Read the team's month at the top: the ring shows the days the team worked out of the month's working days (\"41 of 88\"), with Leave, Absent (red) and Waiting for you (amber) beside it. The bar splits the working days into worked, leave, absent, waiting and still ahead, and they add up.",
+            ),
+            steps({
+              text: 'Under it, each person has a row: their days worked, a small bar of their own month split the same way, and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
               shot: "owner/report-month-counts",
             }),
             text(
@@ -868,7 +873,7 @@ export const OWNER_GUIDE: Guide = {
             note("The Month report does not show salary."),
           ],
           link: { href: "/reports/month", label: "Open Month" },
-          keywords: ["month report", "attendance month"],
+          keywords: ["month report", "attendance month", "ring", "days worked"],
         },
         {
           id: "owner-report-eod",
@@ -922,6 +927,10 @@ export const OWNER_GUIDE: Guide = {
               "Tap People.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               {
+                text: 'Read "Days" at the top (highlighted): one row per person, with one small square per day. Green is in, amber a late start, pale green a half day, grey leave, red absent, an amber outline a day waiting for you; faint squares are days off and dashed ones days still ahead. At the row\'s end, what needs a word and their tasks ("2 late · 1 waiting · 7 tasks · 6 on time"). Tap a row to open the person.',
+                shot: "owner/report-people-days",
+              },
+              {
                 text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. In the Month view the card also shows Days worked, Additional leave, Comp leave, Late days, Left early (not answered), Early leaves approved and Half days.",
                 shot: "owner/report-people",
               },
@@ -931,11 +940,23 @@ export const OWNER_GUIDE: Guide = {
               "Completed counts tasks you approved, for every person on them. People with no tasks in the period are named in one line under the cards.",
             ),
             note(
+              "Days shows for a Week, a Month, or a Custom range of up to 31 days; a longer range says so in one line.",
+            ),
+            note(
               "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",
             ),
           ],
           link: { href: "/reports/people", label: "Open People" },
-          keywords: ["people report", "completed", "on time", "revision", "late tasks", "delays"],
+          keywords: [
+            "people report",
+            "days",
+            "strip",
+            "completed",
+            "on time",
+            "revision",
+            "late tasks",
+            "delays",
+          ],
         },
         {
           id: "owner-report-stages",
@@ -1806,9 +1827,12 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month, with three figures for the whole month at the top (highlighted).',
+              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), a ring shows Achieved out of Potential ("₹42k of ₹1.2 L"), with the three exact figures beside it. The bar under them splits Potential into Achieved, Remaining, On hold and Not achieved (red: work with a value that was closed), and they add up.',
               shot: "owner/revenue",
             }),
+            text(
+              'Just under it, "Last six months" has one row per month, ending with the month on screen: a small bar split the same way, and "₹42k of ₹1.2 L" achieved of potential. Tap a month to open it.',
+            ),
             text(
               "Potential is what the month can bring in: every monthly or weekly project's amount for the month, plus the priced extras, plus every one-time project due this month.",
             ),

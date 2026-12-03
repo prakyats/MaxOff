@@ -62,6 +62,69 @@ function lastDayOfMonth(date: string): string {
   return `${date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
 }
 
+/** The first day of last month (IST). */
+function lastMonth(): string {
+  const today = todayIST();
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  const year = m === 1 ? y - 1 : y;
+  const month = m === 1 ? 12 : m - 1;
+  return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+/**
+ * v3.6: Sample Member's last month, decided by the Owner, for the People day strip and the Month
+ * row's bar: mostly in, two late starts, a leave day, a half day and one absence, on the working
+ * days only (the org's weekly days off and holidays skipped). Days already there are kept, so a
+ * second run adds nothing.
+ */
+async function decidedLastMonth(): Promise<void> {
+  const memberId = await memberIdOf(USERS.staff.email);
+  const ownerId = await memberIdOf(USERS.owner.email);
+  const from = lastMonth();
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const off = new Set(settings?.weekly_off_days ?? [0]);
+  const holidays = new Set(
+    (await serviceSelect<{ date: string }>(`holidays?date=gte.${from}&select=date`)).map(
+      (row) => row.date,
+    ),
+  );
+  const kept = new Set(
+    (
+      await serviceSelect<{ work_date: string }>(
+        `attendance_days?member_id=eq.${memberId}&work_date=gte.${from}&work_date=lt.${todayIST().slice(0, 7)}-01&select=work_date`,
+      )
+    ).map((row) => row.work_date),
+  );
+  const days: string[] = [];
+  for (let date = from; date.slice(0, 7) === from.slice(0, 7); date = addISTDays(date, 1)) {
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (!off.has(dow) && !holidays.has(date)) days.push(date);
+  }
+  const SHAPE: Record<number, { final_status: string; late_minutes?: number }> = {
+    3: { final_status: "present", late_minutes: 18 },
+    6: { final_status: "leave" },
+    9: { final_status: "present", late_minutes: 25 },
+    12: { final_status: "half_day" },
+    15: { final_status: "absent" },
+  };
+  for (const [index, date] of days.entries()) {
+    if (kept.has(date)) continue;
+    const shape = SHAPE[index] ?? { final_status: "present" };
+    await serviceInsert("attendance_days", {
+      member_id: memberId,
+      work_date: date,
+      state: "approved",
+      final_status: shape.final_status,
+      late_minutes: shape.late_minutes ?? null,
+      decided_by: ownerId,
+      decided_at: systemClock().toISOString(),
+      submitted_at: systemClock().toISOString(),
+    });
+  }
+}
+
 export type GuideShot = {
   /** "<role>/<name>": the picture is `public/guide/<role>/<name>.webp`. */
   readonly id: `${GuideRole}/${string}`;
@@ -1235,7 +1298,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/reports/revenue",
     highlight: (page) => slot(page, "revenue-summary"),
     crop: main,
-    alt: "The Revenue page for this month: Potential, Achieved and Remaining highlighted at the top, then Needs a look and each client's projects.",
+    alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
   },
   {
     id: "owner/send-back",
@@ -1307,7 +1370,13 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "owner/report-month-counts",
-    path: "/reports/month",
+    // v3.6: last month, with Sample Member's month decided, so the row's small bar has days in it.
+    path: () => `/reports/month?month=${lastMonth().slice(0, 7)}`,
+    // The days are written after the page opened: read it again so the row shows them.
+    prepare: async (page) => {
+      await decidedLastMonth();
+      await page.reload();
+    },
     highlight: (page) =>
       page
         .locator('[data-slot="team-month-row"]', { hasText: "Sample Member" })
@@ -1315,7 +1384,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     // The person's row alone: the month also lists people who have left (the flow tests' fixtures).
     crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
     badge: 3,
-    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
+    alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
   },
   {
     id: "owner/report-eod",
@@ -1326,6 +1395,19 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
   },
   // v3.0: the Owner's reports.
+  // v3.6: People's day strips, one row per person.
+  {
+    id: "owner/report-people-days",
+    path: () => `/reports/people?period=month&at=${lastMonth()}`,
+    prepare: async (page) => {
+      await decidedLastMonth();
+      await page.reload();
+    },
+    highlight: (page) =>
+      page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
+    crop: (page) => page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
+    alt: "A person's row in the People report's Days, last month: a small square per day coloured by how the day went (in, late, half day, leave, absent), then the days that need a word and their tasks.",
+  },
   {
     id: "owner/report-people",
     path: "/reports/people?period=month",

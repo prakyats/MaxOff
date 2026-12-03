@@ -680,7 +680,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/revenue-mark-all": {
     src: "/guide/owner/revenue-mark-all.webp",
     width: 1184,
-    height: 221,
+    height: 355,
     alt: "The Revenue page's figures for this month with the Mark all billed button highlighted under them.",
   },
   "owner/today-revenue": {
@@ -693,7 +693,7 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/revenue.webp",
     width: 1222,
     height: 800,
-    alt: "The Revenue page for this month: Potential, Achieved and Remaining highlighted at the top, then Needs a look and each client's projects.",
+    alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
   },
   "owner/send-back": {
     src: "/guide/owner/send-back.webp",
@@ -746,14 +746,20 @@ export const GUIDE_SHOTS: Readonly<
   "owner/report-month-counts": {
     src: "/guide/owner/report-month-counts.webp",
     width: 1182,
-    height: 139,
-    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
+    height: 133,
+    alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
   },
   "owner/report-eod": {
     src: "/guide/owner/report-eod.webp",
     width: 1222,
     height: 800,
     alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
+  },
+  "owner/report-people-days": {
+    src: "/guide/owner/report-people-days.webp",
+    width: 1220,
+    height: 117,
+    alt: "A person's row in the People report's Days, last month: a small square per day coloured by how the day went (in, late, half day, leave, absent), then the days that need a word and their tasks.",
   },
   "owner/report-people": {
     src: "/guide/owner/report-people.webp",
