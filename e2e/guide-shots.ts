@@ -123,6 +123,28 @@ async function decidedLastMonth(): Promise<void> {
       submitted_at: systemClock().toISOString(),
     });
   }
+  // One early leave not answered, so the row's "Also" has its word (the owner's declutter, 3 Dec).
+  const early = days[18];
+  if (!early) return;
+  const [day] = await serviceSelect<{ id: string; org_id: string }>(
+    `attendance_days?member_id=eq.${memberId}&work_date=eq.${early}&select=id,org_id`,
+  );
+  if (!day) return;
+  const asked = await serviceSelect<{ id: string }>(
+    `early_leave_requests?day_id=eq.${day.id}&select=id`,
+  );
+  if (asked.length > 0) return;
+  const at = (time: string) => new Date(`${early}T${time}+05:30`).toISOString();
+  await serviceInsert("early_leave_requests", {
+    org_id: day.org_id,
+    member_id: memberId,
+    day_id: day.id,
+    requested_at: at("16:00:00"),
+    reason: "Doctor's appointment",
+    end_at: at("18:00:00"),
+    state: "left_unanswered",
+    left_at: at("16:30:00"),
+  });
 }
 
 export type GuideShot = {
@@ -1377,14 +1399,15 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
       await decidedLastMonth();
       await page.reload();
     },
+    // The owner's declutter (3 Dec): "Also" on a laptop, the line under the strip on a phone.
     highlight: (page) =>
       page
         .locator('[data-slot="team-month-row"]', { hasText: "Sample Member" })
-        .locator('[data-slot="team-month-counts"]'),
+        .locator('[data-slot="team-month-also"]:visible, [data-slot="team-month-meta"]:visible'),
     // The person's row alone: the month also lists people who have left (the flow tests' fixtures).
     crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
     badge: 4,
-    alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
+    alt: 'The Month report, last month: a person\'s row with their days worked, their day strip, and "Also" highlighted (left early not answered, overtime, comp leave earned), then what is to pay.',
   },
   {
     id: "owner/report-eod",

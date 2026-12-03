@@ -39,8 +39,8 @@ Branched from `phase-v34-reports-glance` (part 1, #199) after `main` merged into
   - `revenue.spec.ts`.
 - New reads for the PR's speed-ab-reads block:
   - `/reports/revenue`: + `revenue_months_summary`.
-  - `/reports/people`: + `report_people_days`, one call for a team under ~33 people, one more call per 1000 rows above that.
-  - `/reports/month`: no new read.
+  - `/reports/people`: no new read; the locked design (3 Dec) moved the strips to Month and dropped People's `month_summary` read (one read fewer).
+  - `/reports/month`: + `report_people_days` (the strips, moved here from People), one call for a team under ~33 people, one more per 1000 rows above that (advisor 3 Dec: it goes into the A/B).
 
 ## Loading trace for People's strips (advisor 3 Dec, option 2)
 - Since Days sits under "Tasks by person" (option a), the strips' skeleton is measured only after that section has settled: `loading-screens.spec.ts` gained a `beforeMeasure` hook (beside `settle`), and the strips entry waits for "Tasks by person" (no `loading-people-report`, a `people-block` or `people-empty` shown). No assertion was weakened; "Tasks by person" keeps its own entry. Green on desktop, mobile and mobile-lg, twice each.
@@ -59,3 +59,18 @@ Branched from `phase-v34-reports-glance` (part 1, #199) after `main` merged into
 2. Merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run).
 3. Speed gate: same-machine A/B for Owner, Admin and Crew on the touched routes (`/reports/revenue`, `/reports/month`, `/reports/people`, `/today` through the shared `CompactLine`). Reads must match apart from the two declared additions. Then the CI cap probe against `main-maxoff-staging`.
 4. READY post: the probe table, and the design passes done by hand against DESIGN.md (no plugins in this session).
+
+## Corrected locked spec and owner decisions (3 Dec 2026, afternoon): v3.6 changes
+- Design commits cherry-picked from `design/reports-locked`: the declutter, the review doc (`docs/handoff/reports-redesign-review-2026-12-03.md`, the checklist for v3.6–v3.13), the corrected sample, and stuck "over 3 days".
+- **Month, decluttered (owner):** a row is avatar · name (role on a laptop) · strip · Worked "x of so far" · Also · To pay. "Also" lists only what the strip can't show: "n left early, not answered" (amber), "n overtime", "n comp leave"; it is blank when none. The per-kind columns, "additional leave" and the per-row pending dot are gone (advisor OK; the team "waiting" row is v3.11). The laptop header reads "1–18 Dec · 16 working days" (a past month "1–30 Nov · 21 working days"). The legend sits inside the card. Phone: name + worked, the strip, then a meta line (Also + "₹x to pay").
+- **Team card subtitle:** "Working day 16 of 27 · 15 gone, 12 left including today · 9 people"; on a day off "15 gone, 12 left"; a past month "27 working days". `stripTally(strips, today)` is calendar-only now (a date is off when any strip says so); each person's so-far = `workingSoFar(month_summary.working_days, calendar)`. Half days: a plain figure with no swatch. Ring and bar aria labels are in days.
+- **½ waiting days:** `month_summary_v2` (numeric pending_days; pgTAP 170) is read by `getMonthSummary`. `report_people_days` gains `waiting_half` (pgTAP 158 +1); the strip draws a half-green cell in the amber outline, legend "Half not decided".
+- **Avatars:** Month reads `listDirectory()` in parallel (advisor Q4 (b)) **if the A/B passes the last-byte rule on /reports/month**; otherwise drop it and use initials. It's declared below.
+- **Remaining = only what is still open** (owner): one split, `app.revenue_parts` / `app.revenue_open` (migration `20261203085900_v36_revenue_parts`, pgTAP 171), mirrored by `revenueParts` / `remainingOpen` on the same rows. On hold for a held line = greatest(p − a − c, 0). It applies to the Revenue ring, the client cards ("Remaining ₹X · On hold ₹Y"), and the project page's Billing (Remaining = open, plus the "On hold · Closed, not achieved" line when held or a cycle item was cancelled; the page decides, so the skeleton reserves it). `revenue_months_summary` uses revenue_parts. v3.5's snapshot calls the same SQL (its owner, the v3.0 Reports builder, applies it).
+- **Advances** sit in the summary card's footer row (placement only). "Mark all N billed" is unchanged.
+- **People → "Tasks by person"** (page title, Reports row, guide). The inner "Tasks by person" section heading stays until v3.10 redraws the rows as Employees / Freelancers.
+- Reads for speed-ab-reads: `/reports/month` + `report_people_days` + `listDirectory` (member_directory); `month_summary` → `month_summary_v2` (same cost). Project page: no new read.
+
+## Planned later (advisor 3 Dec)
+- v3.10 (Tasks by person): "Noted in" ack lag in WORKING hours (10:00–18:00 IST, working days). report_people uses clock hours today; it needs a new function version + DATA-MODEL. Also counts per task for the primary owner, employees only, and subtotals.
+- v3.11 (Month & Revenue): By category, By client bars, Not billed / Advances (received · returned · kept) / trends / freelancer slots; Month's expenses card with Mark paid (all of a person's unpaid claims), the team waiting row, last month beside; the person's month calendar; back label "Month".

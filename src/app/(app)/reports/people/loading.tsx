@@ -17,7 +17,7 @@ export default function Loading() {
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="People"
+        title="Tasks by person"
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />

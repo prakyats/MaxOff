@@ -12,12 +12,15 @@ import {
   historyMonth,
   monthLabel,
   monthOf,
+  monthDaysWords,
   monthRange,
   TeamMonthGlance,
   TeamMonthList,
+  workingSoFar,
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
+import { listDirectory } from "@/modules/team";
 
 import { LeavePager } from "../../leave/leave-nav";
 import { MONTH_DESCRIPTION } from "../copy";
@@ -50,14 +53,26 @@ export default async function TeamMonthPage({
   const seesExpenses = can(viewer.role, "expenses.decide");
   const range = monthRange(month);
   // v3.6 (locked design): each person's day strip, moved here from People; one more read.
-  const [summaries, approved, days] = await Promise.all([
+  // The decluttered rows (owner, 3 Dec 2026) draw each person's photo: the directory, in parallel
+  // (advisor 3 Dec, Q4 (b), declared in the A/B).
+  const [summaries, approved, days, directory] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
     seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
     listPeopleDays(range.first, range.last),
+    listDirectory(),
   ]);
+  const avatars = Object.fromEntries(directory.map((member) => [member.id, member.avatarFileId]));
   const today = todayIST();
   const personStrips = stripsOf(days);
-  const tally = stripTally(personStrips);
+  const calendar = {
+    ...stripTally(personStrips, today),
+    current: month === current,
+  };
+  // Each person's working days so far (the row's "of 16"; the ring's total).
+  const soFar = new Map(
+    summaries.map((summary) => [summary.memberId, workingSoFar(summary.workingDays, calendar)]),
+  );
+  const soFarTotal = [...soFar.values()].reduce((total, n) => total + n, 0);
   const strips = Object.fromEntries(
     personStrips.map((strip) => {
       const name = summaries.find((summary) => summary.memberId === strip.memberId)?.fullName;
@@ -73,25 +88,20 @@ export default async function TeamMonthPage({
     }),
   );
   const monthName = formatIST(istDayStart(range.first), "MMMM");
-  const title = month === current ? `${monthName} so far` : monthName;
+  const title = calendar.current ? `${monthName} so far` : monthName;
+  const daysWords = monthDaysWords(
+    range.first,
+    calendar.current ? today : range.last,
+    calendar.current ? calendar.soFarDays : calendar.working,
+  );
 
-  // Paise as integers, so a column of amounts adds up exactly; the count beside the total
-  // (kickoff 3b decision 18: approved-and-unpaid, total and count).
-  const unpaid = new Map<string, { paise: number; count: number }>();
+  // Paise as integers, so a person's claims add up exactly (kickoff 3b decision 18).
+  const unpaid = new Map<string, number>();
   for (const claim of approved) {
-    const sum = unpaid.get(claim.memberId) ?? { paise: 0, count: 0 };
-    unpaid.set(claim.memberId, {
-      paise: sum.paise + Math.round(claim.amount * 100),
-      count: sum.count + 1,
-    });
+    unpaid.set(claim.memberId, (unpaid.get(claim.memberId) ?? 0) + Math.round(claim.amount * 100));
   }
-  const extra = Object.fromEntries(
-    [...unpaid].map(([memberId, { paise, count }]) => [
-      memberId,
-      <span key={memberId} data-slot="team-month-unpaid" className="tabular-nums">
-        {formatRupees(paise / 100)} to pay · {count} {count === 1 ? "claim" : "claims"}
-      </span>,
-    ]),
+  const toPay = Object.fromEntries(
+    [...unpaid].map(([memberId, paise]) => [memberId, formatRupees(paise / 100)]),
   );
   const href = (m: string) => `/reports/month?month=${m}`;
 
@@ -112,10 +122,18 @@ export default async function TeamMonthPage({
       />
       <div className="flex flex-col gap-4">
         {summaries.length > 0 ? (
-          <TeamMonthGlance summaries={summaries} title={title} days={tally} />
+          <TeamMonthGlance summaries={summaries} title={title} days={{ ...calendar, soFarTotal }} />
         ) : null}
-        <TeamMonthList summaries={summaries} month={month} extra={extra} strips={strips} />
-        {summaries.length > 0 ? <DayStripLegend /> : null}
+        <TeamMonthList
+          summaries={summaries}
+          month={month}
+          days={daysWords}
+          soFar={soFar}
+          toPay={toPay}
+          strips={strips}
+          avatars={avatars}
+          legend={<DayStripLegend />}
+        />
       </div>
     </>
   );

@@ -8,6 +8,10 @@ import {
   workedHalfDays,
   teamSoFar,
   sumMonth,
+  monthAlso,
+  monthDaysWords,
+  teamMonthWords,
+  workingSoFar,
 } from "../domain/summary";
 
 const SUMMARY: MonthSummary = {
@@ -177,5 +181,50 @@ describe("the team's month so far (v3.6, locked design)", () => {
       pendingDays: 2,
       halfDays: 1,
     });
+  });
+});
+
+describe("the Month report's declutter (owner, 3 Dec 2026)", () => {
+  it("says only what the strip cannot: left early not answered, overtime, comp leave", () => {
+    const hours = {
+      lateDays: 4,
+      lateMinutes: 90,
+      leftUnanswered: 1,
+      earlyLeavesApproved: 0,
+      halfDaysMorning: 1,
+      halfDaysAfternoon: 0,
+    };
+    expect(monthAlso({ hours, overtimeNotes: 2, creditsGranted: 1 })).toEqual([
+      { key: "unanswered", words: "1 left early, not answered", tone: "attention" },
+      { key: "overtime", words: "2 overtime" },
+      { key: "comp", words: "1 comp leave" },
+    ]);
+    expect(
+      monthAlso({ hours: { ...hours, leftUnanswered: 0 }, overtimeNotes: 0, creditsGranted: 0 }),
+    ).toEqual([]);
+    expect(monthAlso({ hours: null, overtimeNotes: 0, creditsGranted: 0.5 })).toEqual([
+      { key: "comp", words: "½ comp leave" },
+    ]);
+  });
+
+  it("counts a person's working days so far from the whole month's", () => {
+    const calendar = { working: 27, soFarDays: 16 };
+    expect(workingSoFar(27, calendar)).toBe(16);
+    // Joined on working day 6: 22 working days in the month, 11 so far.
+    expect(workingSoFar(22, calendar)).toBe(11);
+    expect(workingSoFar(5, calendar)).toBe(0);
+  });
+
+  it("writes the team card's line and the By person header's days", () => {
+    const calendar = { working: 27, gone: 15, soFarDays: 16, todayWorking: true, current: true };
+    expect(teamMonthWords(calendar, 9)).toBe(
+      "Working day 16 of 27 · 15 gone, 12 left including today · 9 people",
+    );
+    expect(teamMonthWords({ ...calendar, todayWorking: false, soFarDays: 15 }, 1)).toBe(
+      "15 gone, 12 left · 1 person",
+    );
+    expect(teamMonthWords({ ...calendar, current: false }, 9)).toBe("27 working days · 9 people");
+    expect(monthDaysWords("2026-12-01", "2026-12-18", 16)).toBe("1–18 Dec · 16 working days");
+    expect(monthDaysWords("2026-11-01", "2026-11-30", 1)).toBe("1–30 Nov · 1 working day");
   });
 });

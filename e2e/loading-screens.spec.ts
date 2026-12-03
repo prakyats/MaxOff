@@ -541,23 +541,24 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/month",
     marker: 'data-slot="team-month-glance-loading"',
-    hold: "/rest/v1/rpc/month_summary",
+    hold: "/rest/v1/rpc/month_summary_v2",
     trace: {
       "the team's month": {
         held: '[data-slot="team-month-glance-loading"]',
         settled: '[data-slot="team-month-glance"]',
       },
       "the first person": {
-        held: '[data-slot="loading-team-month"] > :first-child',
+        held: '[data-slot="loading-team-month-rows"] > :first-child',
         settled: '[data-slot="team-month-row"]:first-child',
       },
-      // The locked design (3 Dec): each row's day strip, moved here from People, under its row.
+      // The locked design (3 Dec, decluttered): each row's day strip, moved here from People
+      // (under the name on a phone, its own column on a laptop).
       "the first person's strip": {
-        held: '[data-slot="loading-team-month"] > :first-child > :last-child',
+        held: '[data-slot="loading-team-month-rows"] > :first-child [data-slot="loading-team-month-strip"]',
         settled: '[data-slot="team-month-row"]:first-child [data-slot="team-month-strip"]',
       },
       "the second person": {
-        held: '[data-slot="loading-team-month"] > :nth-child(2)',
+        held: '[data-slot="loading-team-month-rows"] > :nth-child(2)',
         settled: '[data-slot="team-month-row"]:nth-child(2)',
       },
     },

@@ -31,7 +31,7 @@ import { PEOPLE_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
 import { PeopleSkeleton } from "./people-skeleton";
 
-export const metadata: Metadata = { title: "People" };
+export const metadata: Metadata = { title: "Tasks by person" };
 
 const BASE = "/reports/people";
 
@@ -60,7 +60,7 @@ export default async function PeopleReportPage({
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="People"
+        title="Tasks by person"
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />

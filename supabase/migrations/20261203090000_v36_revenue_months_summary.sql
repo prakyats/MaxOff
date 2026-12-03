@@ -3,7 +3,8 @@
 -- totals exactly as the Revenue page adds up one month's lines (`totalsOf` in modules/revenue):
 -- the month's retainer cycles (app.revenue_cycles) and its one-time project lines
 -- (revenue_project_lines_v); Remaining of a project line is its Potential less its Achieved, never
--- below zero; On hold is a held cycle's Remaining and a held project line's Remaining. One read, in
+-- below zero; On hold is app.revenue_parts' (a held line's Potential − Achieved − Closed, never
+-- below zero). One read, in
 -- one statement. Owner only (finance.view, as revenue_month_read); security invoker; a month with
 -- nothing is a row of zeros so the six rows always come back.
 
@@ -38,12 +39,15 @@ begin
     select generate_series(v_first, v_last, interval '1 month')::date as month
   ),
   lines as (
+    -- On hold through the one definition (app.revenue_parts, migration v36_revenue_parts).
     select c.month, c.potential, c.achieved, c.remaining,
-      case when c.held then c.remaining else 0 end as on_hold, c.closed_not_achieved
+      (app.revenue_parts(c.potential, c.achieved, c.held, c.closed_not_achieved)).on_hold as on_hold,
+      c.closed_not_achieved
     from app.revenue_cycles(v_cycles) c
     union all
     select l.month, l.potential, l.achieved, greatest(l.potential - l.achieved, 0),
-      case when l.held then greatest(l.potential - l.achieved, 0) else 0 end, l.closed_not_achieved
+      (app.revenue_parts(l.potential, l.achieved, l.held, l.closed_not_achieved)).on_hold,
+      l.closed_not_achieved
     from public.revenue_project_lines_v l
     where l.month between v_first and v_last
   )

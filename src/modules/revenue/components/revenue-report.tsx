@@ -27,6 +27,7 @@ import {
   moneyParts,
   monthSwitcher,
   onHoldText,
+  remainingOpen,
   type RevenueException,
   revenueHref,
   type RevenueLine,
@@ -173,16 +174,19 @@ export async function RevenueReport({
           </div>
         ) : null}
         {view.advances.received > 0 || view.advances.returned > 0 ? (
-          <p className="px-4 py-3 break-words tabular-nums" data-slot="revenue-advances">
-            Advances received{" "}
-            <span className="font-medium">{formatRupees(view.advances.received)}</span>
-            {view.advances.returned > 0 ? (
-              <span className="text-muted-foreground">
-                {" "}
-                · {formatRupees(view.advances.returned)} returned
-              </span>
-            ) : null}
-          </p>
+          // The summary card's footer, the locked design's Advances place (owner, 3 Dec 2026).
+          <div className="flex min-h-12 items-center px-4 py-2">
+            <p className="min-w-0 break-words tabular-nums" data-slot="revenue-advances">
+              Advances received{" "}
+              <span className="font-medium">{formatRupees(view.advances.received)}</span>
+              {view.advances.returned > 0 ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {formatRupees(view.advances.returned)} returned
+                </span>
+              ) : null}
+            </p>
+          </div>
         ) : null}
       </div>
 
@@ -354,10 +358,11 @@ function ClientCard({ client }: { client: ClientGroup }) {
       <div className={REVENUE_CLIENT_HEAD}>
         <h3 className="font-medium break-words">{client.clientName}</h3>
         <p className="text-muted-foreground text-xs break-words tabular-nums">
+          {/* Remaining is only the work still open (owner, 3 Dec 2026); On hold is its own figure. */}
           Potential {formatRupees(totals.potential)} · Achieved {formatRupees(totals.achieved)} ·
-          Remaining {formatRupees(totals.remaining)}
+          Remaining {formatRupees(remainingOpen(totals))}
           {totals.onHold > 0 ? (
-            <span data-slot="revenue-client-on-hold"> ({onHoldText(totals.onHold)})</span>
+            <span data-slot="revenue-client-on-hold"> · {onHoldText(totals.onHold)}</span>
           ) : null}
         </p>
       </div>

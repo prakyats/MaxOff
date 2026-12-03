@@ -30,7 +30,7 @@ test.describe("the Owner's reports", () => {
     await page.goto("/reports");
     const list = page.locator('[data-slot="reports-list"]');
     for (const [name, path] of [
-      ["People", "/reports/people"],
+      ["Tasks by person", "/reports/people"],
       ["Where work is stuck", "/reports/stages"],
       ["Client work", "/reports/client-work"],
     ] as const) {
@@ -40,9 +40,9 @@ test.describe("the Owner's reports", () => {
       );
     }
     await hydrated(page);
-    await list.getByRole("link", { name: /^People/ }).click();
+    await list.getByRole("link", { name: /^Tasks by person/ }).click();
     await expect(page).toHaveURL(/\/reports\/people$/);
-    await expect(pageHeader(page).getByRole("heading", { name: "People" })).toBeVisible();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks by person" })).toBeVisible();
   });
 
   test("a client's name opens the client at its top, from anywhere down the report (owner walk, step 8)", async ({

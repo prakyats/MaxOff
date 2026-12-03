@@ -5,7 +5,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  * A month as a day strip (v3.6 "Reports at a glance" part 2; the locked Reports design, 3 Dec 2026):
  * one cell a day, coloured by how the day went. The locked file's colours: worked green, a late
  * start amber, a half day half green and half grey, leave grey, absent red, not decided an amber
- * outline, a day off a thin outline, days still ahead faded, today outlined. A past working day
+ * outline (a waiting half day the same with its top half green), a day off a thin outline, days still ahead faded, today outlined. A past working day
  * with nothing recorded keeps the plain track. Server-safe; the words are the caller's.
  */
 
@@ -16,6 +16,7 @@ export const DAY_STRIP_STATUSES = [
   "leave",
   "absent",
   "waiting",
+  "waiting_half",
   "off",
   "none",
   "ahead",
@@ -30,6 +31,9 @@ const CELL: Record<DayStripStatus, string> = {
   leave: "bg-neutral/55",
   absent: "bg-danger",
   waiting: "border-attention border-2 bg-transparent",
+  // Half not decided (corrected 3 Dec): the top half worked green inside the amber outline.
+  waiting_half:
+    "border-attention border-2 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,transparent_50%)]",
   off: "border-border border bg-transparent",
   none: "bg-neutral-soft",
   ahead: "bg-neutral-soft opacity-45",
@@ -43,6 +47,7 @@ export const DAY_STRIP_KEY: readonly [DayStripStatus, string][] = [
   ["leave", "Leave"],
   ["absent", "Absent"],
   ["waiting", "Not decided"],
+  ["waiting_half", "Half not decided"],
   ["off", "Day off"],
 ];
 

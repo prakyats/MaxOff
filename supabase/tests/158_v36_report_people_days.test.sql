@@ -2,11 +2,11 @@
 -- Owner only: an Admin, Crew and a freelancer get FORBIDDEN; anon and service_role have no execute;
 -- stable), the people (month_summary's: a freelancer and someone who joined after the period are not
 -- in it), and each word on a person of this file's own, on days placed relative to app.today_ist():
--- in, late, half, leave (and comp leave), absent, waiting, off (app.is_working_day false), none (a
+-- in, late, half, leave (and comp leave), absent, waiting, waiting_half, off (app.is_working_day false), none (a
 -- past working day with nothing) and ahead. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -58,7 +58,8 @@ insert into public.attendance_days (member_id, work_date, state, final_status, d
   (pg_temp.fx('p'), pg_temp.wd(4), 'approved', 'leave', pg_temp.fx('owner'), now(), null, now()),
   (pg_temp.fx('p'), pg_temp.wd(5), 'corrected', 'comp_leave', pg_temp.fx('owner'), now(), null, now()),
   (pg_temp.fx('p'), pg_temp.wd(6), 'approved', 'absent', pg_temp.fx('owner'), now(), null, now()),
-  (pg_temp.fx('p'), pg_temp.wd(7), 'pending_review', null, null, null, null, now());
+  (pg_temp.fx('p'), pg_temp.wd(7), 'pending_review', null, null, null, null, now()),
+  (pg_temp.fx('p'), pg_temp.wd(9), 'pending_review', 'half_day', null, null, null, now());
 
 select pg_temp.as_member('owner');
 select is(pg_temp.word('p', pg_temp.wd(1)), 'in', 'decided Present: in');
@@ -69,6 +70,7 @@ select is(pg_temp.word('p', pg_temp.wd(5)), 'leave', 'Comp leave (corrected) rea
 select is(pg_temp.word('p', pg_temp.wd(6)), 'absent', 'decided Absent: absent');
 select is(pg_temp.word('p', pg_temp.wd(7)), 'waiting', 'waiting for the Owner: waiting');
 select is(pg_temp.word('p', pg_temp.wd(8)), 'none', 'a past working day with nothing: none');
+select is(pg_temp.word('p', pg_temp.wd(9)), 'waiting_half', 'waiting, its choice a half day: waiting_half');
 select is(pg_temp.word('p', app.today_ist() + 1),
   case when app.is_working_day(app.today_ist() + 1) is false then 'off' else 'ahead' end,
   'tomorrow, nothing yet: ahead (or off when it is a day off)');
