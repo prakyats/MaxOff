@@ -105,3 +105,27 @@ describe("the CI Playwright shards", () => {
     expect(CI).toMatch(/\$suites"' as \$suites \| \[\.check_runs\[\] \| select/);
   });
 });
+
+describe("the speed A/B's declared reads", () => {
+  it("come from the PR description read at run time, as data, so a re-run sees a later edit", () => {
+    // #204, run 47125905871 attempt 2: a block added after the push was never seen, because the
+    // body came from the event payload of the push.
+    const job = CI.slice(CI.indexOf("  speed-ab:\n"));
+    expect(job).toContain(
+      'gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq \'.body // ""\'',
+    );
+    expect(job).toContain("pull-requests: read");
+    expect(job).toContain('--declared "$RUNNER_TEMP/ab/pr-body.md"');
+    // The payload's body is only the fallback, through the environment, never in the script.
+    const mentions = job
+      .split("\n")
+      .filter((line) => line.includes("github.event.pull_request.body"));
+    expect(mentions.length).toBeGreaterThan(0);
+    for (const line of mentions) {
+      expect(line.trim()).toMatch(
+        /^PR_BODY_AT_PUSH: \$\{\{ github\.event\.pull_request\.body \}\}$/,
+      );
+    }
+    expect(job).not.toContain("eval ");
+  });
+});

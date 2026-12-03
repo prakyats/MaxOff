@@ -424,6 +424,10 @@ jobs:
     name: speed A/B (${{ matrix.role }})
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    # Its own description, read at run time (the Judge step); the workflow grants contents only.
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -570,11 +574,19 @@ jobs:
       - name: Judge (the last byte, two runs, and the reads)
         env:
           ROLE: ${{ matrix.role }}
-          # The PR description, for its `speed-ab-reads` block (the read changes it declares);
-          # through the environment, never interpolated into the script.
-          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # The description as it was at the push: used only if the current one cannot be read.
+          # Through the environment, never interpolated into the script.
+          PR_BODY_AT_PUSH: ${{ github.event.pull_request.body }}
         run: |
-          printf '%s' "${PR_BODY:-}" > "$RUNNER_TEMP/ab/pr-body.md"
+          # The PR description, for its `speed-ab-reads` block (the read changes it declares), read
+          # NOW: a re-run sees a block added after the push (#204, run 47125905871 attempt 2, read
+          # the push-time body). Written as data, never evaluated.
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/ab/pr-body.md"; then
+            echo "::warning title=Speed A/B ($ROLE)::The PR description could not be read now; judging with the one at the push."
+            printf '%s' "${PR_BODY_AT_PUSH:-}" > "$RUNNER_TEMP/ab/pr-body.md"
+          fi
           node scripts/speed-ab.mjs report --role "$ROLE" --samples 5 \
             --head1 "$RUNNER_TEMP/ab/head-1.json" --base1 "$RUNNER_TEMP/ab/base-1.json" \
             --head2 "$RUNNER_TEMP/ab/head-2.json" --base2 "$RUNNER_TEMP/ab/base-2.json" \
