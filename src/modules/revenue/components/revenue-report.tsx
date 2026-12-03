@@ -1,10 +1,11 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
-import { formatRupees } from "@/core/lib/rupees";
+import { formatRupees, formatRupeesShort } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { GlanceBar, GlanceRing } from "@/core/ui/composites/glance";
 import { OnHoldBadge } from "@/core/ui/composites/status-badge";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
@@ -21,6 +22,7 @@ import {
   lineNotes,
   lineStatus,
   markAllLabel,
+  moneyGlance,
   monthSwitcher,
   onHoldText,
   type RevenueException,
@@ -37,8 +39,10 @@ import {
   REVENUE_CARD,
   REVENUE_CLIENT_HEAD,
   REVENUE_FIGURE,
-  REVENUE_FIGURES,
   REVENUE_FILTER,
+  REVENUE_GLANCE,
+  REVENUE_GLANCE_BAND,
+  REVENUE_GLANCE_FIGURES,
   REVENUE_FILTER_CELL,
   REVENUE_LINE,
   REVENUE_LINE_FIGURE,
@@ -140,7 +144,7 @@ export async function RevenueReport({
       </nav>
 
       <div className={REVENUE_CARD} data-slot="revenue-summary">
-        <Figures totals={view.totals} />
+        <MoneyGlanceBand totals={view.totals} />
         {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
         {view.unbilled.length > 0 ? (
           <div className={REVENUE_LINE} data-slot="revenue-mark-all">
@@ -234,7 +238,72 @@ function PagerLink({
   );
 }
 
-function Figures({ totals }: { totals: Totals }) {
+const MONEY_FILLS = {
+  achieved: "bg-success",
+  remaining: "bg-neutral/40",
+  onHold: "held-stripes",
+  notAchieved: "bg-danger",
+} as const;
+const MONEY_NAMES = {
+  achieved: "Achieved",
+  remaining: "Remaining",
+  onHold: "On hold",
+  notAchieved: "Not achieved",
+} as const;
+
+/**
+ * v3.4 part 2 (the owner-approved sample): the month's money at a glance. The ring is Achieved of
+ * Potential, the three exact figures sit beside it, and the bar splits Potential into Achieved,
+ * what is still open, what waits on held projects and what was closed, not achieved (red: lost
+ * money, as the sample), with its key. Owner only, like the page.
+ */
+function MoneyGlanceBand({ totals }: { totals: Totals }) {
+  const glance = moneyGlance(totals);
+  return (
+    <div className={REVENUE_GLANCE} data-slot="revenue-glance">
+      <div className={REVENUE_GLANCE_BAND}>
+        <GlanceRing
+          value={glance.percent}
+          slot="revenue-ring"
+          label={`${formatRupees(totals.achieved)} achieved of ${formatRupees(totals.potential)} (${glance.percent}%)`}
+        >
+          <span className="text-sm leading-none font-semibold tabular-nums sm:text-lg">
+            {formatRupeesShort(totals.achieved)}
+          </span>
+          <span className="text-muted-foreground text-xs leading-none tabular-nums">
+            of {formatRupeesShort(totals.potential)}
+          </span>
+        </GlanceRing>
+        <Figures totals={totals} className={REVENUE_GLANCE_FIGURES} />
+      </div>
+      {glance.parts.length > 0 ? (
+        <>
+          <GlanceBar
+            slot="revenue-bar"
+            className="h-3"
+            label={glance.parts
+              .map((part) => `${MONEY_NAMES[part.part]} ${Math.round(part.share)}%`)
+              .join(", ")}
+            parts={glance.parts.map((part) => ({ ...part, fill: MONEY_FILLS[part.part] }))}
+          />
+          <ul
+            className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
+            data-slot="revenue-key"
+          >
+            {glance.parts.map((part) => (
+              <li key={part.part} className="flex items-center gap-1.5" data-part={part.part}>
+                <span aria-hidden className={cn("size-2.5 rounded-sm", MONEY_FILLS[part.part])} />
+                {MONEY_NAMES[part.part]}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Figures({ totals, className }: { totals: Totals; className: string }) {
   const figures = [
     ["Potential", totals.potential, "revenue-potential"],
     ["Achieved", totals.achieved, "revenue-achieved"],
@@ -243,7 +312,7 @@ function Figures({ totals }: { totals: Totals }) {
   // v2.5 (R3): what of Remaining waits on held projects, inside Remaining: neither earned nor lost.
   const onHold = onHoldText(totals.onHold);
   return (
-    <dl className={REVENUE_FIGURES} data-slot="revenue-figures">
+    <dl className={className} data-slot="revenue-figures">
       {figures.map(([label, value, slot]) => (
         <div key={slot} className={REVENUE_FIGURE} data-slot={slot}>
           <dt className="text-muted-foreground text-xs">{label}</dt>

@@ -548,3 +548,37 @@ export function revenueView(read: RevenueMonth, filter: CategoryFilter): Revenue
     unbilled: unbilledCycleIds(lines),
   };
 }
+
+// --- At a glance (v3.4 part 2, owner-approved sample 1–2 Dec 2026) ------------------------------
+
+/** The month's money as the ring and the bar draw it: shares of the whole, in the sample's order. */
+export type MoneyGlance = {
+  /** Achieved as a share of Potential (0–100), the ring's fill. */
+  percent: number;
+  /** Achieved, what is still open, what waits on held projects, and what was closed unachieved. */
+  parts: { part: "achieved" | "remaining" | "onHold" | "notAchieved"; share: number }[];
+};
+
+/**
+ * Splits Potential into the four parts that add up to it: Achieved, Remaining still open (Remaining
+ * less what waits on held projects and what was closed, not achieved), On hold and Not achieved.
+ * An override that lifts Achieved above Potential fills the whole bar with Achieved.
+ */
+export function moneyGlance(totals: Totals): MoneyGlance {
+  const whole = Math.max(totals.potential, totals.achieved);
+  if (whole <= 0) return { percent: 0, parts: [] };
+  const share = (amount: number) => (Math.max(0, amount) / whole) * 100;
+  const open = totals.remaining - totals.onHold - totals.closedNotAchieved;
+  return {
+    percent:
+      totals.potential > 0
+        ? Math.min(100, Math.round((totals.achieved / totals.potential) * 100))
+        : 100,
+    parts: [
+      { part: "achieved" as const, share: share(totals.achieved) },
+      { part: "remaining" as const, share: share(open) },
+      { part: "onHold" as const, share: share(totals.onHold) },
+      { part: "notAchieved" as const, share: share(totals.closedNotAchieved) },
+    ].filter((part) => part.share > 0),
+  };
+}

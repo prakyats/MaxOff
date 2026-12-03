@@ -21,3 +21,18 @@ const RUPEES_PAISE = new Intl.NumberFormat("en-IN", {
 export function formatRupees(amount: number): string {
   return Number.isInteger(amount) ? RUPEES.format(amount) : RUPEES_PAISE.format(amount);
 }
+
+/**
+ * A short amount for a tight space, such as inside a ring (v3.4 part 2): "₹850", "₹42k",
+ * "₹3.1 L", "₹1.2 Cr", one decimal at most and never a trailing ".0". Lakh and crore, as the team
+ * counts.
+ */
+export function formatRupeesShort(amount: number): string {
+  const sign = amount < 0 ? "−" : "";
+  const value = Math.abs(amount);
+  const one = (n: number) => (Math.round(n * 10) / 10).toString();
+  if (value < 1_000) return `${sign}₹${Math.round(value)}`;
+  if (value < 1_00_000) return `${sign}₹${one(value / 1_000)}k`;
+  if (value < 1_00_00_000) return `${sign}₹${one(value / 1_00_000)} L`;
+  return `${sign}₹${one(value / 1_00_00_000)} Cr`;
+}

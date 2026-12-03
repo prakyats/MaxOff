@@ -24,6 +24,7 @@ import {
   toRevenueMonth,
   totalsOf,
   unbilledCycleIds,
+  moneyGlance,
 } from "../domain/revenue";
 import { setCycleAmountSchema } from "../domain/schemas";
 
@@ -597,5 +598,44 @@ describe("v2.5: Billed on every line, and Mark all billed", () => {
     expect(unbilledCycleIds([line!])).toEqual([Y1]);
     const [zero] = read({ cycles: [cycle({ amount: 0, potential: 500 })], projects: [] }).lines;
     expect(unbilledCycleIds([zero!])).toEqual([Y1]);
+  });
+});
+
+describe("the month at a glance (v3.4 part 2)", () => {
+  const totals = (over: Partial<Parameters<typeof moneyGlance>[0]>) => ({
+    potential: 0,
+    achieved: 0,
+    remaining: 0,
+    onHold: 0,
+    closedNotAchieved: 0,
+    ...over,
+  });
+
+  it("splits Potential into achieved, still open, on hold and not achieved, adding up", () => {
+    const glance = moneyGlance(
+      totals({
+        potential: 460_000,
+        achieved: 310_000,
+        remaining: 150_000,
+        onHold: 40_000,
+        closedNotAchieved: 20_000,
+      }),
+    );
+    expect(glance.percent).toBe(67);
+    expect(glance.parts.map((part) => part.part)).toEqual([
+      "achieved",
+      "remaining",
+      "onHold",
+      "notAchieved",
+    ]);
+    expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
+  });
+
+  it("an override above Potential fills the bar with Achieved; nothing, nothing drawn", () => {
+    expect(moneyGlance(totals({ potential: 100, achieved: 120 }))).toEqual({
+      percent: 100,
+      parts: [{ part: "achieved", share: 100 }],
+    });
+    expect(moneyGlance(totals({}))).toEqual({ percent: 0, parts: [] });
   });
 });

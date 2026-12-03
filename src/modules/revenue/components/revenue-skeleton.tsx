@@ -1,11 +1,14 @@
+import { RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
   REVENUE_CARD,
   REVENUE_CLIENT_HEAD,
   REVENUE_FIGURE,
-  REVENUE_FIGURES,
   REVENUE_FILTER,
+  REVENUE_GLANCE,
+  REVENUE_GLANCE_BAND,
+  REVENUE_GLANCE_FIGURES,
   REVENUE_FILTER_CELL,
   REVENUE_LINE,
   REVENUE_LINE_FIGURE,
@@ -17,7 +20,8 @@ import {
 
 /**
  * The Revenue page traced (ARCHITECTURE §14.1), in the page's own boxes: the month row with its
- * two arrows, the category filter's four cells, the month's three figures and, under them, the
+ * two arrows, the category filter's four cells, the ring beside the month's three figures with the bar and its
+ * key (v3.4 part 2) and, under them, the
  * "Mark all N billed" row (v2.5 review M1: the usual state, a line not billed yet; the page has
  * no such row only once every line is billed), then the first section's heading and one card with
  * two lines ("By client", or "Needs a look", which sits in the same boxes). The "On hold ₹X" line
@@ -48,17 +52,28 @@ export function RevenueSkeleton() {
         ))}
       </div>
       <div aria-hidden className={REVENUE_CARD} data-slot="loading-revenue-summary">
-        <div className={REVENUE_FIGURES}>
-          {[0, 1, 2].map((cell) => (
-            <span key={cell} className={REVENUE_FIGURE}>
-              <span className="flex h-4 items-center">
-                <Skeleton className="h-3 w-14" />
-              </span>
-              <span className="flex h-5 items-center">
-                <Skeleton className="h-3.5 w-16" />
-              </span>
-            </span>
-          ))}
+        {/* v3.4 part 2: the ring beside the three figures, then the bar and its key. */}
+        <div className={REVENUE_GLANCE}>
+          <div className={REVENUE_GLANCE_BAND}>
+            <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
+            <div className={REVENUE_GLANCE_FIGURES}>
+              {[0, 1, 2].map((cell) => (
+                <span key={cell} className={REVENUE_FIGURE}>
+                  <span className="flex h-4 items-center">
+                    <Skeleton className="h-3 w-14" />
+                  </span>
+                  <span className="flex h-5 items-center">
+                    <Skeleton className="h-3.5 w-16" />
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <Skeleton className="h-3 w-full rounded-full" />
+          <div className="flex h-4 items-center gap-4">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-16" />
+          </div>
         </div>
         {/* v2.5: "Billing · N lines not billed yet" beside "Mark all N billed". */}
         <div className={REVENUE_LINE} data-slot="loading-revenue-mark-all">
