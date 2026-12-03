@@ -105,6 +105,8 @@ export function EverythingCard({
     URL.revokeObjectURL(url);
   }
 
+  const last = built?.asOf ?? lastAt;
+
   return (
     <section
       aria-labelledby="everything-title"
@@ -117,7 +119,7 @@ export function EverythingCard({
         </h2>
         <p className="text-muted-foreground text-sm">{EVERYTHING_COPY.body}</p>
         <p className="text-muted-foreground text-sm" data-slot="everything-last">
-          {lastAt ? `Last export ${formatDateTime(lastAt, "EEE d MMM")}` : "No export yet"}
+          {last ? `Last export ${formatDateTime(last, "EEE d MMM")}` : "No export yet"}
         </p>
       </div>
       <div
