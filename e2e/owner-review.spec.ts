@@ -558,7 +558,7 @@ test("installed: Today → the board → person → tabs and months → back to 
   await page.goto("/today");
   await hydrated(page);
   // The full board is one tap under Today since 6.2 ("See all N people").
-  await page.locator('[data-slot="today-see-all-people"] a').click();
+  await page.locator('[data-slot="today-see-all-people"]').click();
   await expect(page).toHaveURL(/\/today\/people$/);
   await page
     .locator('[data-slot="board-row"]')

@@ -398,20 +398,20 @@ export const GUIDE_SHOTS: Readonly<
   "owner/today": {
     src: "/guide/owner/today.webp",
     width: 1216,
-    height: 654,
-    alt: "Today with Needs you highlighted: one line per decision, the routine days folded into Approve all.",
+    height: 800,
+    alt: "Today with Needs you highlighted: two lines per decision, the name over what it is, the routine days folded into Approve all.",
   },
   "owner/attendance-board": {
     src: "/guide/owner/attendance-board.webp",
-    width: 1216,
-    height: 654,
-    alt: "Today with the attendance counts highlighted.",
+    width: 1215,
+    height: 800,
+    alt: "Today with the Attendance card's three counts highlighted.",
   },
   "owner/today-late-line": {
     src: "/guide/owner/today-late-line.webp",
-    width: 850,
-    height: 192,
-    alt: "Today's Attendance card with the amber 1 started late today line highlighted.",
+    width: 848,
+    height: 249,
+    alt: "Today's Attendance card with its amber 1 started late row highlighted.",
   },
   "owner/everyone-today": {
     src: "/guide/owner/everyone-today.webp",
@@ -685,9 +685,9 @@ export const GUIDE_SHOTS: Readonly<
   },
   "owner/today-revenue": {
     src: "/guide/owner/today-revenue.webp",
-    width: 827,
-    height: 94,
-    alt: "The last line of Today's main list: this month's achieved and potential amounts hidden as dots with Show, highlighted, and Open Revenue beside it.",
+    width: 812,
+    height: 105,
+    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
   },
   "owner/revenue": {
     src: "/guide/owner/revenue.webp",
@@ -739,9 +739,9 @@ export const GUIDE_SHOTS: Readonly<
   },
   "owner/reports": {
     src: "/guide/owner/reports.webp",
-    width: 1220,
-    height: 783,
-    alt: "Reports with the Month report highlighted.",
+    width: 1222,
+    height: 800,
+    alt: "Reports with the brief highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, the pace and days left, and how many are stuck over 3 days.",
   },
   "owner/report-month-counts": {
     src: "/guide/owner/report-month-counts.webp",
@@ -777,12 +777,12 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/report-client-work-admin.webp",
     width: 1216,
     height: 800,
-    alt: "Client work By Admin with an Admin's card highlighted: the % done ring and status, not done large with overdue in red, the four-part bar, the pace line, the four parts as tiles, and each client on one line with its own bar.",
+    alt: "Client work By Admin with an Admin's card highlighted: the done ring and status, Overdue with the ones from earlier, No date, On track and On hold, the bar that adds up, the month line with the next thing to do, the facts row, and each client on one line with its own bar.",
   },
   "owner/client-summary": {
     src: "/guide/owner/client-summary.webp",
     width: 1222,
-    height: 292,
-    alt: "A client's Deliverables summary: Week, Month or Custom, the headline, the four-part bar and its key.",
+    height: 410,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
   },
 };

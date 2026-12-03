@@ -530,8 +530,10 @@ test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.
     .locator('[data-slot="today-attention"]:visible [data-slot="today-behind-row"]')
     .filter({ hasText: `${named?.full_name ?? "admin"}'s clients` });
   await expect(line).toHaveCount(1);
-  await expect(line).toContainText(/· [1-9]\d* overdue$/);
-  await expect(line.locator('[data-tone="danger"]')).toHaveCount(1);
+  // v3.2.1: the risk rows' two-line shape, the count as the row's one red chip.
+  await expect(line.locator('[data-slot="badge"][data-tone="danger"]')).toHaveText(
+    /^[1-9]\d* overdue$/,
+  );
   await expect(line.getByRole("link")).toHaveAttribute("href", "/reports/client-work?view=admin");
   await line.getByRole("link").click();
   await expect(page).toHaveURL(/\/reports\/client-work\?view=admin$/);

@@ -2,10 +2,17 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
-import { todayIST } from "@/core/time";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { KpiCardSkeleton } from "@/modules/reports";
+import {
+  KpiCardSkeleton,
+  daysLeftIn,
+  monthOf,
+  ReportRowKeySkeleton,
+  ReportsBriefSkeleton,
+} from "@/modules/reports";
+import { TodayRevenueLineSkeleton, todayRevenueHeadline } from "@/modules/revenue";
 
 import { ADMIN_REPORT_DESCRIPTION, REPORTS_DESCRIPTION } from "./copy";
 import {
@@ -19,7 +26,7 @@ import { MonthStripSkeleton } from "./month-strip-view";
 import { PendingPeriodControls } from "@/modules/reports/components/pending-period-controls";
 
 /**
- * Reports: the Owner's month strip (major change 7) and list of reports (3b.4: Month first, rows like Settings), traced in the
+ * Reports: the Owner's brief (v3.4, `ReportsBriefSkeleton`), month strip (major change 7) and list of reports (3b.4: Month first, rows like Settings), traced in the
  * page's own list and row geometry (`list-row.ts`): each a line for the label over the
  * description's lines (its own words, unseen, so it wraps as the page does), and the arrow;
  * an Admin's work report (6.3), traced: the period control (the period the address asks for) and its pager row,
@@ -30,30 +37,49 @@ export default async function Loading() {
   const member = await getCurrentMember();
   const owner = member !== null && can(member.role, "attendance.view_all");
   if (owner) {
+    const today = todayIST();
     return (
       <>
         <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
         <div role="status" aria-busy="true" aria-label="Loading reports">
+          {/* The brief (v3.4): its header, ring and counts, bar, clock and stuck row. */}
+          <div className="mb-4">
+            <ReportsBriefSkeleton
+              month={formatIST(istDayStart(monthOf(today).from), "MMMM")}
+              daysLeft={daysLeftIn(monthOf(today), today)}
+            />
+          </div>
           {/* "‹Month› so far" (major change 7): the heading and its four tiles. */}
           <MonthStripSkeleton />
           <ul aria-hidden data-slot="loading-reports-list" className={REPORTS_LIST_CLASS}>
-            {OWNER_REPORTS.filter((report) => showsReport(member.role, report)).map((report) => (
-              <li key={report.key} className={REPORT_ROW_CLASS}>
-                <span className={REPORT_LINES_CLASS}>
-                  <span className="flex h-5 items-center">
-                    <Skeleton className="h-3.5 w-24" />
-                  </span>
-                  {/* The description's own words, unseen, each line a bar: it wraps to exactly the
-                      page's lines at every width and text size. */}
-                  <span className="text-sm">
-                    <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                      {report.description}
+            {OWNER_REPORTS.filter((report) => showsReport(member.role, report)).map((report) =>
+              report.glance === "revenue" ? (
+                // The masked Revenue line (v3.4): its own words hold no figure.
+                <li key={report.key}>
+                  <TodayRevenueLineSkeleton
+                    words={todayRevenueHeadline(today, null)}
+                    variant="row"
+                  />
+                </li>
+              ) : (
+                <li key={report.key} className={REPORT_ROW_CLASS}>
+                  <span className={REPORT_LINES_CLASS}>
+                    <span className="flex h-5 items-center">
+                      <Skeleton className="h-3.5 w-24" />
+                    </span>
+                    {report.glance ? <ReportRowKeySkeleton /> : null}
+                    {/* The description's own words, unseen, each line a bar: it wraps to exactly the
+                        page's lines at every width and text size. */}
+                    <span className="text-sm">
+                      <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                        {report.description}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              </li>
-            ))}
+                  <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                </li>
+              ),
+            )}
           </ul>
           <span className="sr-only">Loading reports</span>
         </div>

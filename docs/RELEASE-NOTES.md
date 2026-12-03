@@ -4,6 +4,21 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.2.1: Today, readable on a phone
+
+**Not released yet.** Release candidate: `fix-v321-today-readable` (the head named in #89's READY FOR OWNER post). A same-day fix for the live app, from the owner's phone (412 px) and his approved sample (2 Dec).
+
+### What the Owner will notice (Today)
+- **Needs you on two lines:** the name in full on the first line (cut with "…" only when it truly can't fit), and under it what it is and when ("Leave · Sat 6 Dec", "Task · due Wed 2 Dec, 6:00 pm"), then "1 day" in amber from a day of waiting, red from three. "Approvals ›" on the heading. The routine days: "3 days, all on time" over "Started on time · ready to approve".
+- **Attention** rows in the same two-line shape: "Ravi's clients" over "Deliverables overdue · By Admin", with the red "3 overdue" chip.
+- **Attendance is one card:** In · Not started · On leave in big numbers, then rows inside the card, each only above zero: "2 await your OK" (opens Approvals), "1 started late", "3 stayed past end time", and in red anyone absent or who didn't end yesterday. "Everyone ›" on the heading; nothing floats under the card.
+- **This month's revenue on one row:** "December · ₹ ••• of ₹ •••" over "Revenue achieved", the words open Revenue, and a real **Show** button reveals the figures in place (Hide hides them). Still the Owner's alone, read only on the tap.
+- **This week, one row per item:** the time ("Due 6 pm" for a deadline), the name or title, one chip: "On leave", "Half day", "Overdue", "Holiday". No more "Ravi on leave" beside an "On leave" chip.
+- At the largest text size the rows wrap instead of cutting a name to a letter.
+
+### What Admins and the Crew will notice
+- Nothing.
+
 ## v3.2: Today
 
 **Not released yet.** Release candidate: `phase-v32-today` (the head named in #89's READY FOR OWNER post).

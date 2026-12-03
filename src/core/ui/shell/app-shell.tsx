@@ -36,9 +36,10 @@ const NO_UNREAD: Promise<ServerUnread | null> = Promise.resolve(null);
  *
  * **Tablet and desktop** (`md` up): the sidebar, unchanged.
  *
- * `logoutItem` / `logoutSheetItem` are an optional sign-out action in the account menu and the More
- * sheet. `core/auth` owns them and the app layout passes them in, so `core/ui` never imports
- * auth. Since 3b.1 the layout passes neither: "Sign out of this device" lives under Me only
+ * `logoutSheetItem` is an optional sign-out action in the More sheet (the laptop's account menu,
+ * which took `logoutItem`, went in v3.4: the avatar links to Me). `core/auth` owns it and the app
+ * layout would pass it in, so `core/ui` never imports auth. Since 3b.1 the layout passes none:
+ * "Sign out of this device" lives under Me only
  * (kickoff 3b decision 1), because signing out is no longer attendance.
  *
  * `badges` are the viewer's counts per nav key (Approvals since 2.4, Tasks since 4.5, Alerts and
@@ -51,14 +52,12 @@ const NO_UNREAD: Promise<ServerUnread | null> = Promise.resolve(null);
  */
 export function AppShell({
   viewer,
-  logoutItem,
   logoutSheetItem,
   badges = NO_BADGES,
   unread = NO_UNREAD,
   children,
 }: {
   viewer: ShellViewer;
-  logoutItem?: ReactNode;
   logoutSheetItem?: ReactNode;
   badges?: Promise<NavBadges>;
   /** The bell's count with the server's clock (`readUnread()`); null when it could not be read. */
@@ -118,7 +117,6 @@ export function AppShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
             viewer={viewer}
-            logoutItem={logoutItem}
             bellCount={
               <>
                 {count(["alerts"], "topbar")}

@@ -210,6 +210,7 @@ async function ByAdminSection({
                   periodWords={periodPhrase(period, today)}
                   versus={versus}
                   toldDays={facts?.toldAt ? daysAgo(facts.toldAt) : null}
+                  today={today}
                 />
               );
             })}

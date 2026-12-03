@@ -1,4 +1,3 @@
-import { FolderClockIcon } from "lucide-react";
 import { Suspense } from "react";
 
 import { approvalsWaiting } from "@/core/auth/approvals-count";
@@ -23,6 +22,7 @@ import { buildCalendar, parseCalendarQuery } from "@/modules/calendar";
 import { TodayRevenueLine } from "@/modules/revenue";
 import {
   ApprovalPersonRow,
+  BehindRows,
   DashSection,
   dateLine,
   DayColumns,
@@ -40,6 +40,7 @@ import {
   reachedAt,
   RiskRows,
   RowList,
+  SectionHeaderLink,
   sortRisks,
   STRIP_DAYS,
   waitingFor,
@@ -301,7 +302,18 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
             {total === 0 && mine.total === 0 ? (
               <EmptyRow slot="today-approvals-empty">{OWNER_NEEDS_YOU_EMPTY}</EmptyRow>
             ) : (
-              <DashSection title="Needs you" slot="today-approvals" count={count}>
+              <DashSection
+                title="Needs you"
+                slot="today-approvals"
+                count={count}
+                action={
+                  <SectionHeaderLink
+                    href="/approvals"
+                    slot="today-open-approvals"
+                    label="Approvals"
+                  />
+                }
+              >
                 <div className="flex min-w-0 flex-col gap-2" data-slot="today-approvals-preview">
                   <ul
                     aria-label="Waiting for you"
@@ -327,7 +339,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       <ApprovalPersonRow
                         key={person.memberId}
                         href="/approvals"
-                        kind="Attendance"
+                        kind=""
                         name={person.memberName}
                         person={{
                           id: person.memberId,
@@ -432,23 +444,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                 count={risks.length + behind.length + (heldLine ? 1 : 0)}
               >
                 <div className="flex min-w-0 flex-col gap-2">
-                  {behind.length > 0 ? (
-                    <RowList label="Behind on deliverables" slot="today-behind">
-                      {behind.map((row) => (
-                        <LinkRow
-                          key={row.adminId ?? "yours"}
-                          href="/reports/client-work?view=admin"
-                          slot="today-behind-row"
-                          icon={<FolderClockIcon className="text-danger size-4" aria-hidden />}
-                          title={
-                            <span data-tone="danger" className="text-danger">
-                              {behindWords(row)}
-                            </span>
-                          }
-                        />
-                      ))}
-                    </RowList>
-                  ) : null}
+                  {behind.length > 0 ? <BehindRows rows={behind} /> : null}
                   {risks.length > 0 || heldLine ? (
                     <RiskRows
                       risks={risks}
@@ -477,16 +473,6 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
       />
     </>
   );
-}
-
-/** "Ravi's clients · 2 overdue", or "Your clients · 1 overdue" for the Owner's own ("Yours"). */
-function behindWords(row: {
-  adminId: string | null;
-  name: string | null;
-  overdue: number;
-}): string {
-  const who = row.adminId === null ? "Your clients" : `${row.name ?? "An Admin"}'s clients`;
-  return `${who} · ${row.overdue} overdue`;
 }
 
 /** Each shown item's waiting words, by its id (the rows read them on the client). */

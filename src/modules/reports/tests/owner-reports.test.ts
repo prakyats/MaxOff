@@ -10,6 +10,7 @@ import {
   clientTotals,
   daysWords,
   delayPatterns,
+  nextActionWords,
   delayWords,
   type DelayFact,
   EMPTY_BOARD,
@@ -20,7 +21,6 @@ import {
   outsideWords,
   overdueAll,
   paceStatus,
-  paceWords,
   peopleRows,
   percentOf,
   type PersonFacts,
@@ -491,23 +491,7 @@ describe("the By Admin card's words (owner 1 Dec 2026)", () => {
     expect(paceStatus(facts({ planned: 4, onTrack: 4 }))).toBe("on-track");
   });
 
-  it("the month clock: on pace, or how many a day finish what is open", () => {
-    // 14 of 28 done with 71% of the month gone and 9 days left: 14 open, 2 a day.
-    expect(paceWords(facts({ planned: 28, done: 14, noDate: 9, onTrack: 5 }), 71, 9)).toEqual({
-      text: "2 a day to finish",
-      tone: "warn",
-    });
-    expect(
-      paceWords(facts({ planned: 36, done: 18, overdue: 8, noDate: 4, onTrack: 6 }), 71, 9),
-    ).toEqual({
-      text: "2 a day to finish",
-      tone: "bad",
-    });
-    expect(paceWords(facts({ planned: 24, done: 17, onTrack: 3, held: 4 }), 70, 9)).toEqual({
-      text: "On pace",
-      tone: "good",
-    });
-    expect(paceWords(facts({ planned: 4, done: 1, onTrack: 3 }), 50, null)).toBeNull();
+  it("the month clock's days left and words", () => {
     expect(daysLeftIn(monthOf(TODAY), TODAY)).toBe(6);
     expect(daysLeftIn(monthOf("2026-10-05"), TODAY)).toBeNull();
     expect(clockWords(monthOf(TODAY), TODAY)).toBe("this month");
@@ -539,5 +523,64 @@ describe("the By Admin card's words (owner 1 Dec 2026)", () => {
     expect(approveWords(null)).toBe("—");
     expect(approveWords(3.4)).toBe("3 h");
     expect(approveWords(33.6)).toBe("1.4 d");
+  });
+});
+
+describe("the By Admin card's next action (v3.4, owner 2 Dec 2026)", () => {
+  const item = {
+    itemId: "i1",
+    projectId: "p1",
+    cycleId: "c1",
+    clientId: "k1",
+    title: "Reel 3",
+    clientName: "North Studio",
+  };
+  const none = { oldestOverdue: null, nextDue: null, dueThisWeek: 0 };
+
+  it("names the oldest overdue deliverable first, in red, opening it", () => {
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, days: 16 }, nextDue: { ...item, date: "2026-12-04" } },
+        { noDate: 2 },
+        "2026-12-02",
+      ),
+    ).toEqual({
+      text: "Oldest overdue: Reel 3 (North Studio), 16 days",
+      tone: "bad",
+      href: "/clients/k1/projects/p1?cycle=c1&item=i1",
+    });
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, cycleId: null, days: 1 } },
+        { noDate: 0 },
+        "2026-12-02",
+      ),
+    ).toMatchObject({
+      text: "Oldest overdue: Reel 3 (North Studio), 1 day",
+      href: "/clients/k1/projects/p1?item=i1",
+    });
+  });
+
+  it("else what is due this week and the next one, with its IST day", () => {
+    const at = (date: string, week = 2) =>
+      nextActionWords(
+        { ...none, dueThisWeek: week, nextDue: { ...item, date } },
+        { noDate: 0 },
+        "2026-12-02",
+      )?.text;
+    expect(at("2026-12-02")).toBe("Due this week: 2 · next Reel 3 (North Studio), today");
+    expect(at("2026-12-03")).toBe("Due this week: 2 · next Reel 3 (North Studio), tomorrow");
+    expect(at("2026-12-04")).toBe("Due this week: 2 · next Reel 3 (North Studio), Friday");
+    // Nothing due this week (advisor review, #199): the next one alone, never "Due this week: 0".
+    expect(at("2026-12-12", 0)).toBe("Next: Reel 3 (North Studio), 12 Dec");
+  });
+
+  it("asks for dates when every open deliverable is undated; nothing when nothing is open", () => {
+    expect(nextActionWords(none, { noDate: 3 }, "2026-12-02")).toEqual({
+      text: "Add dates to track deadlines",
+      tone: "warn",
+      href: null,
+    });
+    expect(nextActionWords(none, { noDate: 0 }, "2026-12-02")).toBeNull();
   });
 });

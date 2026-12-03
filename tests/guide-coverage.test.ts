@@ -68,7 +68,6 @@ const KNOWN_GAPS: Record<MemberRole, readonly string[]> = {
     "/people/[id]/attendance",
     "/people/[id]/leave",
     "/people/[id]/month",
-    "/reports",
     "/reports/end-of-day/[date]",
     "/settings/company",
   ],

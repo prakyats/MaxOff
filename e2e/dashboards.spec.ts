@@ -498,7 +498,8 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
     } else {
       await expect(due).toHaveCount(1);
-      await expect(due.locator('[data-slot="week-row-when"]')).toHaveText("11:00 pm");
+      // v3.2.1: a deadline's time column says so: "Due 11 pm".
+      await expect(due.locator('[data-slot="week-row-when"]')).toHaveText("Due 11 pm");
       await expect(due.locator('[data-slot="week-row-title"]')).toHaveText(`${prefix}due today`);
       // v3.2: a plain deadline shows only its time; a chip only for an exception: once 11 pm IST
       // has passed (a late run), it is overdue and says so.
@@ -511,7 +512,7 @@ test.describe("the Owner's Today (6.2)", () => {
     for (let index = 0; index < (await rows.count()); index++) {
       const row = rows.nth(index);
       await expect(row.locator('[data-slot="week-row-when"]')).toHaveText(
-        /^(All day|\d{1,2}:\d{2} (am|pm))$/,
+        /^(All day|\d{1,2}:\d{2} (am|pm)|Due \d{1,2}(:\d{2})? (am|pm))$/,
       );
       await expect(row.locator('[data-slot="week-row-title"]')).toHaveText(/\S/);
       const kind = await row.getAttribute("data-kind");
@@ -532,9 +533,12 @@ test.describe("the Owner's Today (6.2)", () => {
     await expect(leaveRows).toHaveCount(leaveShown ? 1 : 0);
     if (leaveShown) {
       await expect(leaveRows.locator('[data-slot="week-row-when"]')).toHaveText("All day");
-      await expect(leaveRows.locator('[data-slot="week-row-title"]')).toHaveText(
-        new RegExp(`^${crewName(info).replace(/[()]/g, "\\$&")} on leave( · until \\S.*)?$`),
-      );
+      // v3.2.1: one row per item: the person, the span's end under the name, one chip; never
+      // "X on leave" beside an "On leave" chip.
+      await expect(leaveRows.locator('[data-slot="week-row-title"]')).toHaveText(crewName(info));
+      await expect(leaveRows.locator('[data-slot="week-row-detail"]')).toHaveText(/^until \S/);
+      await expect(leaveRows.locator('[data-slot="week-row-chip"]')).toHaveText("On leave");
+      await expect(leaveRows).not.toContainText(" on leave");
     }
     await expect(week).not.toContainText(/\d+ on leave/);
     await expect(week.locator('[data-slot="open-calendar"]')).toHaveCount(1);
@@ -545,7 +549,7 @@ test.describe("the Owner's Today (6.2)", () => {
     await resetAttendanceAndLeave(crewId);
   });
 
-  test("Needs you: one line per row, one button each, how long it waited only from a day; +n more only when cut (v3.2)", async ({
+  test("Needs you: two lines per row, one button each, how long it waited only from a day; +n more only when cut (v3.2.1)", async ({
     page,
   }, info) => {
     const crewId = await memberIdOf(crew(info));
@@ -612,10 +616,11 @@ test.describe("the Owner's Today (6.2)", () => {
       for (const row of measured) {
         // The kind's words: shown from `sm`, still the row's first words for a screen reader.
         // v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"), first.
+        // v3.4 (owner): an attendance row has no kind; its line 2 starts with the state and day.
         expect([
           "Leaving early",
           "Left early",
-          "Attendance",
+          "",
           "Leave",
           "Extra work",
           "Expense",
@@ -635,24 +640,25 @@ test.describe("the Owner's Today (6.2)", () => {
             44,
           );
         }
-        // v3.2 (one truth spec §A): one line per row: the name, what and when, and the button
-        // share one line (what and when is cut to fit; the row opens the whole of it).
-        // A task's row has none under a day (spec §A.1: its when is the waiting time's).
+        // v3.2.1 (owner-approved sample): two lines per row: the name, then the kind with what and
+        // when under it; the button beside both lines.
         expect(row.title, "the name is on screen").not.toBeNull();
-        if (row.kind !== "Task") expect(row.detail?.text ?? "").toMatch(/\S/);
+        expect(row.detail?.text ?? "").toMatch(/\S/);
+        // A task's line 2 says more than "Task": its deadline (advisor, v3.2.1).
+        if (row.kind === "Task") expect(row.detail?.text ?? "").toMatch(/due \S/);
         if (row.detail) {
           expect(
-            Math.abs((row.detail.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
-            "what and when on the name's line",
-          ).toBeLessThanOrEqual(4);
+            (row.detail.middle ?? Number.NaN) - (row.title ?? Number.NaN),
+            "what and when on the line under the name",
+          ).toBeGreaterThanOrEqual(12);
         }
         expect(
           Math.abs((button?.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
-          "the button on the name's line",
-        ).toBeLessThanOrEqual(4);
+          "the button beside the two lines",
+        ).toBeLessThanOrEqual(24);
         // How long it has waited: only from a day, amber from one, red from three.
         if (row.waited) {
-          const match = row.waited.words.match(/^Waiting (\d+) days?$/);
+          const match = row.waited.words.match(/^(\d+) days?$/);
           expect(match, row.waited.words).not.toBeNull();
           expect(row.waited.tone).toBe(Number(match?.[1]) >= 3 ? "danger" : "attention");
         }
@@ -730,7 +736,7 @@ test.describe("the Owner's Today (6.2)", () => {
       if (request.isNavigationRequest() && request.resourceType() === "document") documents += 1;
     });
     await expect(page.locator("html")).toHaveAttribute("data-chrome", /.*/);
-    await page.locator('[data-slot="today-see-all-people"] a').click();
+    await page.locator('[data-slot="today-see-all-people"]').click();
     await expect(page).toHaveURL(/\/today\/people/);
     await expectSettled(page);
     expect(late, "the preview's chunk was held").toBeGreaterThan(0);
@@ -1165,7 +1171,7 @@ test.describe("the Owner's Today (6.2)", () => {
     await runInstalled(page);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="today-see-all-people"] a').click();
+    await page.locator('[data-slot="today-see-all-people"]').click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await hydrated(page);
     await page.locator('[data-slot="page-back"]:visible').click();
