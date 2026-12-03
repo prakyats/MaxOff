@@ -20,3 +20,6 @@ Branch `v35-month-close`, made on 3 Dec 2026 from `origin/phase-v35` @ 61f7807 (
 
 ## Local stack
 Docker dies on container restarts: `rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid; setsid nohup dockerd &`, then `pnpm db:start` and `pnpm storage:start`.
+
+## v7.5 grants hazard (checked 3 Dec, advisor's ask)
+`phase-v75`'s `20261125202358_v75_definer_grants` revokes EXECUTE from authenticated on 13 app helpers (is_working_day, project_visible, admin_client_ids, …). v3.5 is clear: no v3.5 function calls one directly, and a call graph from the local DB (function bodies and view definitions, walked through invoker-only nodes) finds no invoker-only path from any v3.5 function to them. The only reach is `public.month_summary → app.is_working_day`, and `month_summary` is SECURITY DEFINER. Re-check after merging main with v3.6 and v7.5 if either changes these callees.
