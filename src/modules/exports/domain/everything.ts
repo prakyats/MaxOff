@@ -1,5 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { formatDateTime, formatIST, formatTime, istDayStart, toISTDate } from "@/core/time";
+import { formatDateTime, formatFileStamp, formatIST, formatTime, istDayStart } from "@/core/time";
 
 /**
  * "Everything, for your AI assistant" (master export, advisor-approved plan 3 Dec 2026): the
@@ -11,6 +11,9 @@ import { formatDateTime, formatIST, formatTime, istDayStart, toISTDate } from "@
  */
 
 export type ExportMode = "full" | "since_last";
+
+/** What the Owner did with the text: each is recorded (a build alone is not). */
+export type ExportAction = "copy" | "share" | "download";
 
 /** The section names, in order: also what `export_record` keeps (names only, never content). */
 export const SECTIONS = [
@@ -147,13 +150,13 @@ export type EverythingInput = {
   revenue: RevenueFacts | null;
   tomorrow: { date: string; events: EventLine[] };
   changes: ChangeLine[];
+  /** The changes read stopped at its limit: older ones exist and are not counted. */
+  changesCapped: boolean;
 };
 
-const PROMPT =
-  "You are helping the Owner of Pixora Clips run the business. This is a snapshot of MaxOff, the " +
-  "team's internal system, as of the time above. Use it to answer the Owner's questions: who to " +
-  "talk to, what is pending or stuck, what to decide first. Quote numbers exactly as given, and " +
-  "say when something is not in this snapshot rather than guessing.";
+/** The Owner's standing prompt, verbatim (the locked spec). */
+export const STANDING_PROMPT =
+  "You are my operations assistant. From this, tell me what to do tomorrow, what is pending and what is slipping.";
 
 const GLOSSARY = [
   "Times and dates are IST (India). A working day is one the calendar does not call off.",
@@ -384,7 +387,14 @@ function changesSection(input: EverythingInput): string[] {
     input.mode === "since_last" && input.since
       ? `since ${when(input.since)}`
       : `in the last ${CHANGES_DAYS} days`;
-  const lines = [`## 9. What changed ${from} (${input.changes.length})`, ""];
+  const total = `${input.changes.length}${input.changesCapped ? "+" : ""}`;
+  const lines = [`## 9. What changed ${from} (${total})`, ""];
+  if (input.changesCapped) {
+    lines.push(
+      `Only the newest ${input.changes.length} changes were read; older ones in this window are not counted below.`,
+      "",
+    );
+  }
   if (input.changes.length === 0) return [...lines, "Nothing recorded."];
   const counts = new Map<string, number>();
   for (const change of input.changes) {
@@ -418,12 +428,12 @@ function changesSection(input: EverythingInput): string[] {
 /** The whole text. */
 export function buildEverything(input: EverythingInput): string {
   const header = [
-    `# MaxOff · everything as of ${when(input.asOf)} IST`,
+    `# MaxOff · everything as of ${formatDateTime(input.asOf, "EEE d MMM yyyy")} IST`,
     "",
     `Mode: ${input.mode === "full" ? "Full" : "Since my last export"}` +
       (input.since ? ` · last export ${when(input.since)}` : " · first export"),
     "",
-    ...PROMPT.match(/.{1,100}(\s|$)/g)!.map((line) => `> ${line.trim()}`),
+    `> ${STANDING_PROMPT}`,
     "",
     "## How to read this",
     "",
@@ -443,9 +453,9 @@ export function buildEverything(input: EverythingInput): string {
   return [header, ...sections].map((lines) => lines.join("\n")).join("\n\n") + "\n";
 }
 
-/** The file's name: "maxoff-everything-2026-12-03.md". */
+/** The file's name, the header's moment in IST: "maxoff-2026-12-18-1600-IST.md" (the locked spec). */
 export function exportFileName(asOf: string): string {
-  return `maxoff-everything-${toISTDate(asOf)}.md`;
+  return `maxoff-${formatFileStamp(asOf)}-IST.md`;
 }
 
 /**

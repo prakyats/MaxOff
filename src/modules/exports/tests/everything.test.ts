@@ -48,6 +48,7 @@ function input(overrides: Partial<EverythingInput> = {}): EverythingInput {
     revenue: null,
     tomorrow: { date: "2026-12-04", events: [] },
     changes: [],
+    changesCapped: false,
     ...overrides,
   };
 }
@@ -79,8 +80,9 @@ describe("the master export's words", () => {
     expect(defaultMode({ lastAt: AS_OF, suggestFull: false })).toBe("since_last");
   });
 
-  it("names the file by the IST date and sizes the text", () => {
-    expect(exportFileName("2026-12-03T19:00:00.000Z")).toBe("maxoff-everything-2026-12-04.md");
+  it("names the file by the IST moment and sizes the text", () => {
+    expect(exportFileName("2026-12-18T10:30:00.000Z")).toBe("maxoff-2026-12-18-1600-IST.md");
+    expect(exportFileName("2026-12-03T19:00:00.000Z")).toBe("maxoff-2026-12-04-0030-IST.md");
     expect(sizeWords("abc")).toBe("3 bytes");
     expect(sizeWords("x".repeat(51_200))).toBe("50 KB");
   });
@@ -89,9 +91,11 @@ describe("the master export's words", () => {
 describe("buildEverything", () => {
   it("opens with the time, the mode, the prompt and the glossary, then the nine sections in order", () => {
     const text = buildEverything(input());
-    expect(text.startsWith("# MaxOff · everything as of Thu 3 Dec, 8:30 pm IST")).toBe(true);
+    expect(text.startsWith("# MaxOff · everything as of Thu 3 Dec 2026, 8:30 pm IST")).toBe(true);
     expect(text).toContain("Mode: Full · first export");
-    expect(text).toContain("> You are helping the Owner");
+    expect(text).toContain(
+      "> You are my operations assistant. From this, tell me what to do tomorrow, what is pending and what is slipping.",
+    );
     expect(text).toContain("## How to read this");
     const order = [
       "## 1. Today so far",
@@ -144,6 +148,16 @@ describe("buildEverything", () => {
     expect(text).toContain("- leave_requests · update: 80");
     expect(text).toContain("- tasks · update: 80");
     expect(text).toContain("- +10 more changes not listed");
+    expect(text).not.toContain("Only the newest");
+  });
+
+  it("never prints a short count when the changes read was capped", () => {
+    const changes = [{ at: AS_OF, actor: null, entity: "tasks", action: "update" }];
+    const text = buildEverything(input({ changes, changesCapped: true }));
+    expect(text).toContain("## 9. What changed in the last 7 days (1+)");
+    expect(text).toContain(
+      "Only the newest 1 changes were read; older ones in this window are not counted below.",
+    );
   });
 
   it("lists what waits for the Owner, oldest first, with its age", () => {

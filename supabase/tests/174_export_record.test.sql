@@ -1,11 +1,13 @@
--- Master export (migration export_record): who may record and read an export (the Owner only: an
--- Admin and Crew get FORBIDDEN; anon and service_role have no execute; both security definer); the
--- row holds the kind, mode, size and section names and nothing else (no content, no amounts);
+-- Master export (migrations export_record, export_record_action): who may record and read an export
+-- (the Owner only: an Admin and Crew get FORBIDDEN; anon and service_role have no execute; all
+-- security definer); one row per Copy, Share or Download (advisor review 3 Dec: a build records
+-- nothing), holding kind, mode, action, size and section names and nothing else (no content, no
+-- amounts);
 -- export_state returns the caller's latest of that kind and nothing of another kind; bad input is
 -- refused. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(24);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -45,31 +47,39 @@ select extract(isodow from app.today_ist()) = 1
 grant select on expected to authenticated;
 grant all on got to authenticated;
 
--- Definer, both.
+-- Definer, all three.
+select ok((select prosecdef from pg_proc where oid = 'public.export_record(text, text, text, integer, text[])'::regprocedure),
+  'export_record (with its action) is security definer');
 select ok((select prosecdef from pg_proc where oid = 'public.export_record(text, text, integer, text[])'::regprocedure),
-  'export_record is security definer');
+  'the first export_record is security definer');
 select ok((select prosecdef from pg_proc where oid = 'public.export_state(text)'::regprocedure),
   'export_state is security definer');
 
--- The Owner: none yet, then one recorded and read back.
+-- The Owner: none yet, then a Copy for AI recorded and read back.
 delete from public.activity_log where entity = 'export';
 select pg_temp.as_member('owner');
 select is((select last_at from public.export_state('everything')), null::timestamptz, 'Owner: no export yet');
-insert into got select public.export_record('everything', 'full', 51234, array['today', 'waiting', 'revenue']);
-select is((select last_at from public.export_state('everything')), (select max(at) from got), 'Owner: the last export is the one just recorded');
+insert into got select public.export_record('everything', 'full', 'copy', 51234, array['today', 'waiting', 'revenue']);
+select is((select last_at from public.export_state('everything')), (select max(at) from got),
+  'Owner: the last export is the Copy just recorded');
 select is((select last_at from public.export_state('other')), null::timestamptz, 'Owner: another kind has none');
 select is((select suggest_full from public.export_state('everything')), (select full_today from expected),
   'Owner: Full is suggested on a Monday and the month''s first and last working day');
-select lives_ok($$ select public.export_record('everything', 'since_last', 900, array['today']) $$,
-  'Owner: Since my last export is recorded');
+select lives_ok($$ select public.export_record('everything', 'since_last', 'download', 900, array['today']) $$,
+  'Owner: a Download of Since my last export is recorded');
+select lives_ok($$ select public.export_record('everything', 'full', 'share', 900, array['today']) $$,
+  'Owner: a Share is recorded');
 select pg_temp.as_system();
 
--- The row: the caller, entity export, the four facts only.
-select is((select count(*)::integer from public.activity_log where entity = 'export'), 2, 'two rows');
+-- The rows: the caller, entity export, the five facts only.
+select is((select count(*)::integer from public.activity_log where entity = 'export'), 3, 'three rows, one per action');
 select is(
-  (select meta from public.activity_log where entity = 'export' and meta ->> 'mode' = 'full'),
-  '{"kind": "everything", "mode": "full", "bytes": 51234, "sections": ["today", "waiting", "revenue"]}'::jsonb,
-  'the row holds kind, mode, size and section names, nothing else');
+  (select meta from public.activity_log where entity = 'export' and meta ->> 'action' = 'copy'),
+  '{"kind": "everything", "mode": "full", "action": "copy", "bytes": 51234, "sections": ["today", "waiting", "revenue"]}'::jsonb,
+  'the row holds kind, mode, action, size and section names, nothing else');
+select is(
+  (select array_agg(distinct meta ->> 'action' order by meta ->> 'action') from public.activity_log where entity = 'export'),
+  array['copy', 'download', 'share'], 'copy, share and download each leave their own row');
 select is(
   (select array_agg(distinct actor_id) from public.activity_log where entity = 'export'),
   array[pg_temp.fx('owner')], 'the actor is the Owner');
@@ -77,15 +87,18 @@ select is((select diff from public.activity_log where entity = 'export' limit 1)
 
 -- Bad input.
 select pg_temp.as_member('owner');
-select throws_ok($$ select public.export_record('everything', 'weekly', 1, array['x']) $$, 'P0001', 'INVALID_INPUT', 'a bad mode is refused');
-select throws_ok($$ select public.export_record('books', 'full', 1, array['x']) $$, 'P0001', 'INVALID_INPUT', 'an unknown kind is refused');
+select throws_ok($$ select public.export_record('everything', 'weekly', 'copy', 1, array['x']) $$, 'P0001', 'INVALID_INPUT', 'a bad mode is refused');
+select throws_ok($$ select public.export_record('books', 'full', 'copy', 1, array['x']) $$, 'P0001', 'INVALID_INPUT', 'an unknown kind is refused');
+select throws_ok($$ select public.export_record('everything', 'full', 'build', 1, array['x']) $$, 'P0001', 'INVALID_INPUT', 'a build is not an action: refused');
 
 -- Everyone else.
 select pg_temp.as_member('admin');
-select throws_ok($$ select public.export_record('everything', 'full', 1, array['x']) $$, 'P0001', 'FORBIDDEN', 'Admin: record refused');
+select throws_ok($$ select public.export_record('everything', 'full', 'copy', 1, array['x']) $$, 'P0001', 'FORBIDDEN', 'Admin: record refused');
 select throws_ok($$ select * from public.export_state('everything') $$, 'P0001', 'FORBIDDEN', 'Admin: read refused');
 select pg_temp.as_member('staff');
-select throws_ok($$ select public.export_record('everything', 'full', 1, array['x']) $$, 'P0001', 'FORBIDDEN', 'Crew: record refused');
+select throws_ok($$ select public.export_record('everything', 'full', 'copy', 1, array['x']) $$, 'P0001', 'FORBIDDEN', 'Crew: record refused');
+select throws_ok($$ select * from public.export_state('everything') $$, 'P0001', 'FORBIDDEN', 'Crew: read refused');
+select throws_ok($$ select public.export_record('everything', 'full', 1, array['x']) $$, 'P0001', 'FORBIDDEN', 'Crew: the first export_record refused too');
 select pg_temp.as_system();
 -- v7.5 revokes app.is_working_day from members: export_state still answers (definer).
 revoke execute on function app.is_working_day(date) from public, anon, authenticated;
@@ -93,7 +106,9 @@ select pg_temp.as_member('owner');
 select is((select suggest_full from public.export_state('everything')), (select full_today from expected),
   'with app.is_working_day revoked from authenticated, the suggestion is unchanged');
 select pg_temp.as_system();
-select ok(not has_function_privilege('anon', 'public.export_record(text, text, integer, text[])', 'execute')
+select ok(not has_function_privilege('anon', 'public.export_record(text, text, text, integer, text[])', 'execute')
+  and not has_function_privilege('service_role', 'public.export_record(text, text, text, integer, text[])', 'execute')
+  and not has_function_privilege('anon', 'public.export_record(text, text, integer, text[])', 'execute')
   and not has_function_privilege('service_role', 'public.export_record(text, text, integer, text[])', 'execute')
   and not has_function_privilege('anon', 'public.export_state(text)', 'execute')
   and not has_function_privilege('service_role', 'public.export_state(text)', 'execute'),

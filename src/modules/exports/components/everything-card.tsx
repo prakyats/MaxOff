@@ -10,7 +10,7 @@ import { formatDateTime } from "@/core/time";
 import { Button } from "@/core/ui/primitives/button";
 
 import { EVERYTHING_COPY, EVERYTHING_MODES } from "../domain/copy";
-import { type ExportMode, sizeWords } from "../domain/everything";
+import { type ExportAction, type ExportMode, sizeWords } from "../domain/everything";
 
 /** The device's share support never changes while the page is open. */
 function noChange(): () => void {
@@ -38,6 +38,8 @@ export function EverythingCard({
   const [mode, setMode] = useState<ExportMode>(defaultMode);
   const [built, setBuilt] = useState<Built | null>(null);
   const [busy, setBusy] = useState(false);
+  // The last export recorded in this visit (a copy, share or download), over the page's own read.
+  const [recordedAt, setRecordedAt] = useState<string | null>(null);
   // Share to… only where the device can share (a phone); false on the server and before hydration.
   const canShare = useSyncExternalStore(
     noChange,
@@ -56,11 +58,26 @@ export function EverythingCard({
     setBuilt(result.data);
   }
 
+  /**
+   * The audit (advisor review 3 Dec): what the Owner did with the text, once it left MaxOff. A
+   * failed record never undoes the copy; the next one is recorded as usual.
+   */
+  async function record(action: ExportAction) {
+    if (!built) return;
+    const result = await postInBackground<{ at: string }>("/api/exports/everything/record", {
+      mode,
+      action,
+      bytes: built.bytes,
+    });
+    if (result.ok) setRecordedAt(result.data.at);
+  }
+
   async function copy() {
     if (!built) return;
     try {
       await navigator.clipboard.writeText(built.text);
       toast.success("Copied. Paste it into your AI assistant.");
+      await record("copy");
     } catch {
       toast.error("Could not copy", { description: "Use Download .md instead." });
     }
@@ -70,6 +87,7 @@ export function EverythingCard({
     if (!built) return;
     try {
       await navigator.share({ title: built.fileName, text: built.text });
+      await record("share");
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       toast.error("Could not share", { description: "Use Copy for AI instead." });
@@ -84,9 +102,10 @@ export function EverythingCard({
     link.download = built.fileName;
     link.click();
     URL.revokeObjectURL(url);
+    void record("download");
   }
 
-  const last = built?.asOf ?? lastAt;
+  const last = recordedAt ?? lastAt;
 
   return (
     <section
@@ -119,7 +138,7 @@ export function EverythingCard({
               role="radio"
               aria-checked={on}
               data-choice={choice.value}
-              disabled={choice.value === "since_last" && lastAt === null}
+              disabled={choice.value === "since_last" && last === null}
               onClick={() => {
                 setMode(choice.value);
                 setBuilt(null);

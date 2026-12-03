@@ -78,7 +78,9 @@ export type ActivityFact = { actorId: string | null; entity: string; action: str
  * diff or meta** (the master export's "What changed"; ADR-0007 amendment 2026-12-03: no money from
  * activity_log). The export's own rows are left out.
  */
-export async function listActivitySince(since: string): Promise<ActivityFact[]> {
+export async function listActivitySince(
+  since: string,
+): Promise<{ facts: ActivityFact[]; capped: boolean }> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("activity_log")
@@ -89,10 +91,14 @@ export async function listActivitySince(since: string): Promise<ActivityFact[]> 
     .order("id", { ascending: false })
     .limit(ACTIVITY_SINCE_LIMIT);
   if (error) throw error;
-  return data.map((row) => ({
-    actorId: row.actor_id,
-    entity: row.entity,
-    action: row.action,
-    at: row.at,
-  }));
+  return {
+    facts: data.map((row) => ({
+      actorId: row.actor_id,
+      entity: row.entity,
+      action: row.action,
+      at: row.at,
+    })),
+    // At the limit, older rows may exist: the caller says so rather than print a short count.
+    capped: data.length >= ACTIVITY_SINCE_LIMIT,
+  };
 }

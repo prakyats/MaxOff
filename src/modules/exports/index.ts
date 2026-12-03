@@ -22,6 +22,7 @@ export type {
   ClientLine,
   EventLine,
   EverythingInput,
+  ExportAction,
   ExpenseLine,
   ExportMode,
   RevenueFacts,

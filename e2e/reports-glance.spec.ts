@@ -240,10 +240,11 @@ test.describe("Reports at a glance", () => {
       await expect(reserved.locator("a")).toHaveCount(0);
       await expect(money).not.toContainText(/₹\s?\d/);
 
-      // More reports: End of day alone.
+      // More reports: End of day, then Exports (the master export).
       const list = page.locator('[data-slot="reports-list"]');
-      await expect(list.locator('[data-slot="report-link"]')).toHaveCount(1);
-      await expect(list.locator('[data-slot="report-link"]')).toContainText("End of day");
+      await expect(list.locator('[data-slot="report-link"]')).toHaveCount(2);
+      await expect(list.locator('[data-slot="report-link"]').nth(0)).toContainText("End of day");
+      await expect(list.locator('[data-slot="report-link"]').nth(1)).toContainText("Exports");
 
       for (const row of await page
         .locator(

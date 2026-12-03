@@ -63,5 +63,11 @@ Implementation:
 - pgTAP renumbered 174 (v3.5 holds 172/173). Index lock: 5.7 ms on the measure seed (4,411 rows); 467 ms on a 1,001,297-row copy.
 - Merged main 6f83858c; `pnpm check` green; loading-screens + exports e2e green on 3 projects.
 
+## Advisor review of #207 (3 Dec), fixed in the second push
+- MUST 1: the audit records Copy / Share / Download (`export_record` with `p_action`, migration `20261203170000_export_record_action`; `POST /api/exports/everything/record`); a build records nothing; "Last: …" and Since follow those rows. pgTAP 174 (24) and e2e cover it.
+- MUST 2: e2e compares the file with the screens: stuck and nothing planned (Work card), Waiting for you (the Approvals badge, phones), each person's days worked (Month), Potential and Achieved (Revenue). "Waiting for you" now includes the tasks at both of the Owner's steps, as the badge does.
+- MUST 3: the standing prompt verbatim. MUST 4: `maxoff-YYYY-MM-DD-HHMM-IST.md` (`formatFileStamp` in core/time), the header the same moment.
+- SHOULD: a capped changes read says "(1000+)" and that older ones are not counted; Admin and Crew land on /forbidden; Crew refused on `export_state`; "as of" and "Last:" carry the time.
+
 ## Next
 1. CI full run + speed A/B on the PR; then the owner's walk.

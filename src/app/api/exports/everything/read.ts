@@ -58,8 +58,8 @@ const TASK_STATE_WORDS: Record<string, string> = {
  * **on the tap**, never with the page. `reports.all` (the Owner); revenue only with `finance.view`.
  * Every section is read by the SAME function its screen uses, so the numbers match; the reads run
  * in three waves of at most six. The text is built in memory and returned to the Owner's browser
- * only; `export_record` keeps the fact of it (mode, size, section names), never the content
- * (ADR-0007 amendment 2026-12-03).
+ * only, and **nothing is recorded for a build**: what the Owner then does with it is recorded by
+ * `recordEverything` (ADR-0007 amendment 2026-12-03; advisor review 3 Dec).
  */
 export async function readEverything(input: unknown): Promise<EverythingExport> {
   const parsed = inputSchema.safeParse(input);
@@ -138,7 +138,8 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
       what: `${claim.categoryName} · ${formatRupees(claim.amount)}`,
       since: claim.createdAt,
     })),
-    ...toDecide.final.map((task) => ({
+    // Every task the Owner decides (the Approvals page's two lists, the badge's count).
+    ...[...toDecide.final, ...toDecide.check].map((task) => ({
       kind: "task" as const,
       who: nameOf(task.row.primaryOwnerId),
       what: task.row.title,
@@ -235,7 +236,8 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
         people: event.people,
       })),
     },
-    changes: changes.map((change) => ({
+    changesCapped: changes.capped,
+    changes: changes.facts.map((change) => ({
       at: change.at,
       actor: change.actorId ? nameOf(change.actorId) : null,
       entity: change.entity,
@@ -244,11 +246,34 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
   };
 
   const text = buildEverything(everything);
-  const bytes = new TextEncoder().encode(text).length;
-  await recordExport({
-    mode,
-    bytes,
-    sections: everything.revenue ? SECTIONS : SECTIONS.filter((name) => name !== "revenue"),
+  return {
+    text,
+    fileName: exportFileName(asOf),
+    bytes: new TextEncoder().encode(text).length,
+    asOf,
+  };
+}
+
+const recordSchema = z.object({
+  mode: z.enum(["full", "since_last"]),
+  action: z.enum(["copy", "share", "download"]),
+  bytes: z.number().int().min(0).max(50_000_000),
+});
+
+/**
+ * What the Owner did with the built text (advisor review 3 Dec): one audit row per Copy for AI,
+ * Share to… or Download .md, never for the build. Its time is "Last: …" and the start of the next
+ * "Since my last export". `reports.all`; the section names say whether revenue was in it.
+ */
+export async function recordEverything(input: unknown): Promise<{ at: string }> {
+  const parsed = recordSchema.safeParse(input);
+  if (!parsed.success) throw new AppError("VALIDATION");
+  const owner = await assertPermission("reports.all");
+  const at = await recordExport({
+    ...parsed.data,
+    sections: can(owner.role, "finance.view")
+      ? SECTIONS
+      : SECTIONS.filter((name) => name !== "revenue"),
   });
-  return { text, fileName: exportFileName(asOf), bytes, asOf };
+  return { at };
 }
