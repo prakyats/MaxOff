@@ -33,7 +33,7 @@
 | v3.0 side: phone INP | `fix-phone-inp` @ 713d6189 | (a)+(b) done; full CI 45838102759 unread | read CI → PR | branch PROGRESS |
 | v3.2 Today | merged (#190) | **live** as `v3.2.0` (2 Dec, tag on 029ce7ca; with #191 held tap on layer openers, #193/#194 spec fixes) | — | `docs/handoff/phase-v32-today.md` |
 | v3.2.1 Today readable | merged (#197) | **live** as `v3.2.1` (3 Dec 2026: owner checked staging, tagged c7584e6f, approved the deploy) | — | `docs/handoff/fix-v321-today-readable.md` |
-| v3.5 Month close | `v35-month-close` (from `phase-v35` @ 61f7807c) | merging `main` 8de71a2e (3 Dec); Remaining = open work (owner 3 Dec) and the 20261125… migration dates to settle with the advisor | merge → db:reset → check → locked page 12 → HOLD (push order #200 → tooling → v3.6 → v3.5 → v3.7) | `docs/handoff/v35-month-close.md` |
+| v3.5 Month close | `v35-month-close` (from `phase-v35` @ 61f7807c) | merge + page 12 + Remaining (needs v3.6) committed locally (ed3f634, 46eb1fd, caaf804); check + touched e2e green | HOLD; at the v3.6 merge: stub out, final migration timestamp, stored on_hold for closed months (push order #200 → tooling → v3.6 → v3.5 → v3.7) | `docs/handoff/v35-month-close.md` |
 | v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
 | v6.0 Admin calendar | `phase-v60` @ bd8b8ed5 (#154) | conflicts with `main` | merge `main`, full CI | branch PROGRESS |
