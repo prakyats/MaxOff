@@ -36,6 +36,16 @@ describe("appliesStagingMigrations", () => {
   });
 });
 
+describe("main's own preview (owner 3 Dec 2026: rebuilt on every push to main)", () => {
+  it("builds without applying anything, whatever main merged", () => {
+    // On main the branch diff against origin/main is empty; even a count that is not stays false.
+    for (const added of [0, 1]) {
+      expect(appliesStagingMigrations({ event: "push", ref: "main", added })).toBe(false);
+    }
+    expect(previewMayBuild({ added: 0, migrations: "skipped" })).toBe(true);
+  });
+});
+
 describe("previewMayBuild", () => {
   it("needs this run's apply to have succeeded when the branch adds migrations", () => {
     expect(previewMayBuild({ added: 1, migrations: "success" })).toBe(true);

@@ -1,10 +1,17 @@
 # Branch previews (task 2.0, ADR-0003, ARCHITECTURE §18).
 #
-# Every push to a branch other than `main` uploads the build as a new **version** of the staging
-# Worker and hands it back as three URLs: one that pins this commit, one alias named after the
-# branch, and a rolling `latest` alias that always points at the newest preview from any branch
-# (the permanent phone bookmark). An alias can only be written when a version is uploaded, and a
-# version carries exactly one, so the same bundle is uploaded twice — see the upload step.
+# Every push to a branch uploads the build as a new **version** of the staging Worker and hands it
+# back as three URLs: one that pins this commit, one alias named after the branch, and a rolling
+# `latest` alias that always points at the newest preview from any branch but `main` (the permanent
+# phone bookmark). An alias can only be written when a version is uploaded, and a version carries
+# exactly one, so the same bundle is uploaded twice — see the upload step.
+#
+# `main` too (owner 3 Dec 2026): every code push to `main` rebuilds `main-maxoff-staging`, the
+# speed gate's paired baseline (CLAUDE.md), so it is never stale and nobody has to dispatch it. On
+# `main` the `latest` bookmark is left alone (it stays the newest branch preview), and the staging
+# migrations never run from here (`appliesStagingMigrations`: `main`'s migrations go out with the
+# staging deploy, deploy.yml, after CI). Until that deploy has run, a `main` preview that needs a
+# just-merged migration reads a staging without it, as staging itself does.
 #
 # A version is not a deployment. `wrangler versions upload` uploads code and configuration and
 # nothing else: `https://maxoff-staging.<subdomain>.workers.dev` keeps serving whatever `main`
@@ -34,7 +41,8 @@ name: Preview
 
 on:
   push:
-    branches-ignore: [main]
+    # Every branch, `main` included; `**` (not an empty filter) so a tag push never starts it.
+    branches: ["**"]
     # A docs-only push cannot change the UI, and the alias keeps serving the last real build,
     # so there is nothing to look at for the seven minutes it would cost.
     paths-ignore:
@@ -303,15 +311,20 @@ jobs:
           }
           upload "$ALIAS" "$GITHUB_REF_NAME @ ${GITHUB_SHA:0:8}"
           # A branch actually named `latest` already owns the alias, and its output file is
-          # already the one the parser reads below, so one upload is the whole job.
-          if [ "$ALIAS" != "latest" ]; then
+          # already the one the parser reads below, so one upload is the whole job. `main` never
+          # moves the `latest` bookmark (it stays the newest branch preview): its own output file
+          # stands in for it, so the summary's "Latest" row then names main's alias.
+          latest_output="$RUNNER_TEMP/wrangler-latest.json"
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            latest_output="$RUNNER_TEMP/wrangler-$ALIAS.json"
+          elif [ "$ALIAS" != "latest" ]; then
             upload latest "$GITHUB_REF_NAME @ ${GITHUB_SHA:0:8} (rolling latest)"
           fi
           # wrangler's machine-readable log is the authority on every URL, rather than the
           # shape this workflow guessed earlier. WRANGLER_OUTPUT_FILE_PATH makes it write one
           # JSON object per line; the last `version-upload` entry is that upload.
           BRANCH_OUTPUT="$RUNNER_TEMP/wrangler-$ALIAS.json" \
-          LATEST_OUTPUT="$RUNNER_TEMP/wrangler-latest.json" \
+          LATEST_OUTPUT="$latest_output" \
           node -e '
             const fs = require("node:fs");
             const read = (file) => {
