@@ -22,6 +22,7 @@ import {
   REPORTS_LIST_CLASS,
   showsReport,
 } from "./list-row";
+import { MonthCloseLineSkeleton } from "./month-close-line";
 import { MonthStripSkeleton } from "./month-strip-view";
 import { PendingPeriodControls } from "@/modules/reports/components/pending-period-controls";
 
@@ -60,6 +61,8 @@ export default async function Loading() {
                     words={todayRevenueHeadline(today, null)}
                     variant="row"
                   />
+                  {/* The month close line (v3.5): its fixed box, under the Revenue line. */}
+                  <MonthCloseLineSkeleton slot="loading-report-month-close" />
                 </li>
               ) : (
                 <li key={report.key} className={REPORT_ROW_CLASS}>

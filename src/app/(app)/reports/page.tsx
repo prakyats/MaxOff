@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
+import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -32,11 +33,13 @@ import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/atte
 import { TodayRevenueLine } from "@/modules/revenue";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
+import { type MonthReminder, readMonthReminder } from "@/modules/revenue";
 import type { MonthSummary } from "@/modules/attendance";
 
 import { AdminReport } from "./admin-report";
 import { REPORTS_DESCRIPTION } from "./copy";
 import { monthStrip } from "./month-strip";
+import { MonthCloseLine, MonthCloseLineSkeleton } from "./month-close-line";
 import { MonthStripSkeleton, MonthStripView } from "./month-strip-view";
 import {
   OWNER_REPORTS,
@@ -86,7 +89,11 @@ export default async function ReportsPage({
   const before = previousPeriod(period);
   const board = listClientBoard(period.from, period.to, before.from, before.to);
   const stuck = getWorkStuckCount();
-  startEarly(summaries, approved, board, stuck);
+  // v3.5 U6: "September isn't closed yet" (WORKFLOWS §7.3), only with `finance.view` (the Owner):
+  // one light read of months (never money), started here beside the others and streamed into the
+  // Revenue row's footer, so the page waits for nothing; an Admin's branch above never sends it.
+  const reminder = can(viewer.role, "finance.view") ? readMonthReminder() : Promise.resolve(null);
+  startEarly(summaries, approved, board, stuck, reminder);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
     <>
@@ -116,8 +123,13 @@ export default async function ReportsPage({
         {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) =>
           report.glance === "revenue" ? (
             // v3.4: the masked Today line (v2.5), its own Show and Open Revenue; no money read.
-            <li key={report.key}>
+            // v3.5: the month close reminder is this item's footer, where the locked landing
+            // (v3.7) puts it in the Money card that replaces this row.
+            <li key={report.key} data-slot="reports-money">
               <TodayRevenueLine today={today} variant="row" />
+              <Suspense fallback={<MonthCloseLineSkeleton />}>
+                <MonthCloseSection reminder={reminder} />
+              </Suspense>
             </li>
           ) : (
             <li key={report.key}>
@@ -225,4 +237,17 @@ async function RowKeySection({
         ? stuckKey(await stuck)
         : monthKey(await summaries);
   return <ReportRowKey rowKey={rowKey} />;
+}
+
+/**
+ * The month close line (v3.5 U6), streamed into its fixed box: due, the oldest month not closed;
+ * otherwise, or when its read fails, the quiet line (a reminder never takes the page down; the
+ * Revenue page's month header still links to the close screen).
+ */
+async function MonthCloseSection({ reminder }: { reminder: Promise<MonthReminder | null> }) {
+  const due = await reminder.catch((error: unknown) => {
+    captureException(error);
+    return null;
+  });
+  return <MonthCloseLine reminder={due} today={todayIST()} />;
 }

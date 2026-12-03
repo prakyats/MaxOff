@@ -8,6 +8,8 @@ import { Suspense } from "react";
 import {
   parseCategory,
   parseMonth,
+  readMonthCloseStates,
+  readMonthSnapshots,
   readRevenueMonth,
   readRevenueMonths,
   RevenueMonths,
@@ -29,6 +31,12 @@ export const metadata: Metadata = { title: "Revenue" };
  * role is not in the JWT, so the read is started only once `finance.view` is known, never beside
  * the session read. An Admin who types the address is sent to the not-allowed page and no money
  * read is ever sent for them (the function would refuse it as well).
+ *
+ * **An ended month's header links to its close screen** (v3.5 U4, Q11): "Close month", or "Closed
+ * 3 Oct · v1". **A closed month shows its latest version's figures** (v3.5 U5, Q12). Both come from
+ * one light read beside the month's (the versions' numbers and dates and the latest version's
+ * revenue section, never `month_close_read`'s live rebuild), started only for a month before this
+ * IST month, so a closed month costs the same reads as an open ended one.
  */
 export default async function RevenuePage({
   searchParams,
@@ -40,8 +48,11 @@ export default async function RevenuePage({
   const read = readRevenueMonth(month);
   // v3.6: the six month rows, their own read beside the month's (both after the check).
   const months = readRevenueMonths(month);
+  // v3.5: the six rows' close states, one light read beside theirs (the locked design, page 11).
+  const closeStates = readMonthCloseStates(month);
   const today = todayIST();
   const thisMonth = `${today.slice(0, 7)}-01`;
+  const snapshots = month && month < thisMonth ? readMonthSnapshots(month) : null;
   return (
     <>
       <PageHeader
@@ -53,6 +64,7 @@ export default async function RevenuePage({
       <RevenueReport
         read={read}
         category={parseCategory(params.category)}
+        snapshots={snapshots}
         today={today}
         months={
           <Suspense
@@ -63,7 +75,12 @@ export default async function RevenuePage({
               </div>
             }
           >
-            <RevenueMonths read={months} shown={month ?? thisMonth} thisMonth={thisMonth} />
+            <RevenueMonths
+              read={months}
+              states={closeStates}
+              shown={month ?? thisMonth}
+              thisMonth={thisMonth}
+            />
           </Suspense>
         }
       />

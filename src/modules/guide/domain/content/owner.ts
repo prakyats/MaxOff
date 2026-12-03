@@ -1834,7 +1834,7 @@ export const OWNER_GUIDE: Guide = {
               shot: "owner/revenue",
             }),
             text(
-              'At the end of the page, "Last 6 months" has one row per month, newest first ("So far" on this one): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six, achieved filled and potential marked. Tap a month to open it.',
+              'At the end of the page, "Last 6 months" has one row per month, newest first ("So far" on this one; an ended month says "Closed 4 Nov · v2", or "Not closed" in amber until you close it): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six, achieved filled and potential marked. Tap a month to open it.',
             ),
             text(
               "Potential is what the month can bring in: every monthly or weekly project's amount for the month, plus the priced extras, plus every one-time project due this month.",
@@ -1878,6 +1878,9 @@ export const OWNER_GUIDE: Guide = {
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',
             ),
             note(
+              'A month you have closed shows its saved figures, with "Closed 3 Oct · v1" beside its name. See "Close a month".',
+            ),
+            note(
               `Only the Owner sees the Revenue page. Admins and ${CREW} have no Revenue line in Reports and cannot open it.`,
             ),
           ],
@@ -1900,6 +1903,104 @@ export const OWNER_GUIDE: Guide = {
             "not billed",
             "mark all billed",
             "adjusted",
+          ],
+        },
+        {
+          id: "owner-month-close",
+          title: "Close a month",
+          summary: "Save an ended month's revenue report as it is. Only you see it.",
+          blocks: [
+            steps(
+              "Open More, then Reports, then Revenue.",
+              'Go to an ended month with the arrows, then tap "Close month" beside its name.',
+              {
+                text: 'The close screen lists what is still waiting for that month, each with a count: attendance, leave, early leaving never answered, extra work, expense claims, open work, carry decisions, no amount set and ready to complete. The total is beside "Still waiting", and a bar for each kind above the rows shows where most is waiting. Tap a row to go where it is settled.',
+                shot: "owner/month-close",
+              },
+            ),
+            text(
+              'Nothing on the list stops the close. The button says how many things are still waiting, for example "Close September with 4 things still waiting" (highlighted).',
+            ),
+            steps('Tap the button, read the sheet, and tap "Close September".'),
+            next(
+              "The month's revenue report is saved as version 1 and the screen says \"Closed 3 Oct · v1\". On the Revenue page the month's name says the same.",
+            ),
+            note(
+              'Until the 5th of the next month the screen also says "Expense claims for September can still be added until 5 Oct."',
+            ),
+            note(
+              "Work goes on after a close: amounts, advances and deliverables stay editable, and an Admin can still reopen a deliverable. The saved report does not move; what moved shows under Changed since close.",
+            ),
+            text(
+              "A closed month's Revenue page shows the saved figures, not today's. When today's figures differ, a line under the month's name says \"Changed since close · See Month close\"; tap it to see what moved.",
+            ),
+            text(
+              'Each line of a closed month says "Billed 3 Dec" or "Not billed" as it is today, as on any month. If that changed since the close, the line also says how it was then, for example "Billed 3 Dec · Not billed at close".',
+            ),
+            text(
+              'When you change something that belongs to a closed month, the sheet says "September is closed. Its report changes only when you correct it." That is a cycle\'s own amount, a one-time project\'s amount, a price, the value of a planned deliverable, Achieved (Adjust) or an advance dated in that month. Saving still works; the saved report changes only when you correct the month. A retainer\'s "Change the amount" never shows it: the new amount applies from the current cycle on, and the current month cannot be closed.',
+            ),
+            note(
+              "A month can be closed once it has ended, from the first month that has an amount. The current month says it hasn't ended yet. A closed month is never reopened: a mistake is fixed with a correction.",
+            ),
+            text(
+              'Under the Revenue line in Reports, a line shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it says "No month waiting to close" and opens Revenue.',
+            ),
+            note(
+              "Your weekly summary email says the same line under Now, when the week has anything else to tell you. Neither ever shows an amount.",
+            ),
+            note(
+              `Only you see month close. Admins and ${CREW} are never told that a month is closed, and closing notifies nobody.`,
+            ),
+          ],
+          keywords: [
+            "close",
+            "close month",
+            "month close",
+            "snapshot",
+            "waiting",
+            "closed",
+            "version",
+            "report",
+            "revenue",
+            "billed",
+            "changed since close",
+            "reminder",
+            "isn't closed yet",
+          ],
+        },
+        {
+          id: "owner-month-correct",
+          title: "Correct a closed month",
+          summary:
+            "Save a closed month again from today's data, with a note. Earlier versions stay.",
+          blocks: [
+            text(
+              'A closed month\'s screen lists "Changed since close": each revenue line that moved since it was saved, before → after, and who changed a deliverable when MaxOff knows, for example "Reopened by Ravi". A line whose amount, price or advance changed says "Amount changed"; a line where only its figures moved, such as Achieved after a reopened deliverable, says "Figures changed". Last, one "Month total" row lists each of the month\'s totals that moved. On a computer it sits beside the versions, with how many lines moved beside its name.',
+            ),
+            steps(
+              "Open the month's close screen: on the Revenue page, tap \"Closed 3 Oct · v1\" beside the month's name.",
+              'Tap "Correct September". The sheet shows what moved.',
+              'Write why you are correcting it, 10 to 500 characters, and tap "Save version 2".',
+            ),
+            next(
+              'Today\'s data is saved as version 2 with your note, shown as "Corrected: …". Version 1 stays exactly as it was.',
+            ),
+            note(
+              'If nothing differs at all, the sheet says "Nothing changed." and nothing is saved. Expense totals and the month summary are compared too, not only revenue.',
+            ),
+            note(
+              "A saved figure is never edited by hand: a correction always rebuilds the whole month.",
+            ),
+          ],
+          keywords: [
+            "correct",
+            "correction",
+            "changed since close",
+            "version",
+            "note",
+            "closed month",
+            "nothing changed",
           ],
         },
         {

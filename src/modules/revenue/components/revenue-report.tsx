@@ -34,8 +34,16 @@ import {
   type RevenueLine,
   type RevenueMonth,
   revenueView,
+  type RevenueView,
   type Totals,
 } from "../domain/revenue";
+import {
+  type ClosedRevenueView,
+  closedRevenueMonth,
+  closedRevenueView,
+  type SnapshotRevenue,
+} from "../domain/closed-month";
+import { type CloseLink, closeHref, closeLink } from "../domain/month-close-view";
 
 import { BillingRetry } from "./billing-retry";
 import { BillingSheetButton } from "./billing-sheet-button";
@@ -55,6 +63,16 @@ import {
   REVENUE_SECTION,
 } from "./revenue-layout";
 
+/**
+ * An ended month's snapshot versions, the latest one's revenue section and the organization's
+ * first priced month (`readMonthSnapshots`).
+ */
+type MonthSnapshots = {
+  versions: readonly { version: number; closedAt: string }[];
+  latest: SnapshotRevenue | null;
+  firstPricedMonth: string | null;
+};
+
 const ROW_FOCUS =
   "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
@@ -68,10 +86,17 @@ const ROW_FOCUS =
  * **Owner only**: the route checks `finance.view` before it starts the read, and the read
  * refuses anyone else. A read that fails is this page's own error state with a "Try again"
  * (reported once through the scrubber; no amount is in a message). A server component.
+ *
+ * **A closed month** (v3.5 U5) shows its latest version's figures in the same layout, each line's
+ * billing status now (v2.5's) with the status at close beside it where it differs, and "Changed since close" under
+ * the month when the live figures moved; that line opens the close screen, which says what moved.
+ * When the snapshot read fails the page shows its error state rather than live figures that could
+ * be taken for the saved report.
  */
 export async function RevenueReport({
   read,
   category,
+  snapshots = null,
   today,
   months,
 }: {
@@ -79,12 +104,27 @@ export async function RevenueReport({
   /** v3.6: the six month rows, streamed in their own boundary at the page's end. */
   months?: ReactNode;
   category: CategoryFilter;
+  /**
+   * An ended month's snapshot versions and the latest one's revenue section (v3.5 U4, U5): the
+   * month header's "Close month" or "Closed 3 Oct · v1", and a closed month's figures. Null for
+   * this month (it cannot be closed yet).
+   */
+  snapshots?: Promise<MonthSnapshots> | null;
   /** Today in IST (`todayIST()`): "Mark all N billed" marks them on this day by default. */
   today: string;
 }) {
   let month: RevenueMonth;
+  let ended: MonthSnapshots | null;
+  let view: RevenueView;
+  let closed: ClosedRevenueView | null = null;
   try {
-    month = await read;
+    [month, ended] = await Promise.all([read, snapshots]);
+    // v3.5 U5 (Q12): a closed month draws its latest version's figures; the live read still gives
+    // the switcher, today's names, what needs a look, the billing status now and the change check.
+    closed = ended?.latest
+      ? closedRevenueView(closedRevenueMonth(ended.latest, month), month, category)
+      : null;
+    view = closed ?? revenueView(month, category);
   } catch (error) {
     captureException(error);
     return (
@@ -101,7 +141,7 @@ export async function RevenueReport({
       </div>
     );
   }
-  const view = revenueView(month, category);
+  const close = ended ? closeLink(month.month, ended.versions, ended.firstPricedMonth) : null;
   const switcher = monthSwitcher(month);
   const href = (next: { month?: string; category?: CategoryFilter }) =>
     revenueHref(
@@ -109,7 +149,7 @@ export async function RevenueReport({
       month.thisMonth,
     );
   return (
-    <div className={REVENUE_PAGE} data-slot="revenue">
+    <div className={REVENUE_PAGE} data-slot="revenue" data-closed={closed ? "" : undefined}>
       <div className={REVENUE_PAGER} role="group" aria-label="Month" data-slot="revenue-month">
         <PagerLink
           href={switcher.previous ? href({ month: switcher.previous }) : null}
@@ -117,17 +157,33 @@ export async function RevenueReport({
         >
           <ChevronLeftIcon aria-hidden />
         </PagerLink>
-        <p
-          className="min-w-0 text-center text-sm font-medium tabular-nums"
-          aria-live="polite"
-          data-slot="revenue-month-label"
-        >
-          {switcher.label}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-2">
+          <p
+            className="min-w-0 text-center text-sm font-medium tabular-nums"
+            aria-live="polite"
+            data-slot="revenue-month-label"
+          >
+            {switcher.label}
+          </p>
+          {close ? <CloseMonthLink link={close} /> : null}
+        </div>
         <PagerLink href={switcher.next ? href({ month: switcher.next }) : null} label="Next month">
           <ChevronRightIcon aria-hidden />
         </PagerLink>
       </div>
+      {closed?.changed ? (
+        <DrillLink
+          href={closeHref(month.month)}
+          data-slot="revenue-changed"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mt-2 inline-flex min-h-11 items-center justify-center self-center rounded-md px-2 text-center text-xs font-medium outline-none focus-visible:ring-2 md:min-h-8"
+        >
+          <span>
+            <span className="text-foreground">Changed since close</span>
+            <span aria-hidden> · </span>
+            <span className="underline underline-offset-4">See Month close</span>
+          </span>
+        </DrillLink>
+      ) : null}
 
       {/* One line of chips (corrected locked design, 3 Dec 2026): at large text the row scrolls
           sideways inside itself, never the page (data-scroll-x, Kickoff 4 decision 32). */}
@@ -216,7 +272,11 @@ export async function RevenueReport({
               </h2>
               <div className="flex flex-col gap-3">
                 {view.clients.map((client) => (
-                  <ClientCard key={client.clientId} client={client} />
+                  <ClientCard
+                    key={client.clientId}
+                    client={client}
+                    atClose={closed?.atClose ?? null}
+                  />
                 ))}
               </div>
             </section>
@@ -227,6 +287,23 @@ export async function RevenueReport({
       {/* v3.6 (locked design): the last six months, under By client. */}
       {months}
     </div>
+  );
+}
+
+/**
+ * The month header's way to the close screen (v3.5 Q11; WORKFLOWS §7.1): "Close month" for an
+ * ended month not closed yet, "Closed 3 Oct · v1" for a closed one.
+ */
+function CloseMonthLink({ link }: { link: CloseLink }) {
+  return (
+    <DrillLink
+      href={link.href}
+      data-slot="revenue-close-link"
+      data-closed={link.closed ? "" : undefined}
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md px-1 text-xs font-medium underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+    >
+      {link.label}
+    </DrillLink>
   );
 }
 
@@ -365,7 +442,14 @@ function NeedsALook({ exceptions }: { exceptions: RevenueException[] }) {
   );
 }
 
-function ClientCard({ client }: { client: ClientGroup }) {
+function ClientCard({
+  client,
+  atClose,
+}: {
+  client: ClientGroup;
+  /** A closed month's billing status at close, per line, where it differs from now (v3.5 Q13). */
+  atClose: ReadonlyMap<string, string> | null;
+}) {
   const { totals } = client;
   return (
     <div className={REVENUE_CARD} data-slot="revenue-client">
@@ -383,7 +467,7 @@ function ClientCard({ client }: { client: ClientGroup }) {
       <ul className="divide-border divide-y">
         {client.lines.map((line) => (
           <li key={lineKey(line)}>
-            <Line line={line} />
+            <Line line={line} atClose={atClose?.get(lineKey(line)) ?? null} />
           </li>
         ))}
       </ul>
@@ -392,7 +476,7 @@ function ClientCard({ client }: { client: ClientGroup }) {
 }
 
 /** A retainer's cycle or a one-time project: it opens the project at its Billing section. */
-function Line({ line }: { line: RevenueLine }) {
+function Line({ line, atClose }: { line: RevenueLine; atClose: string | null }) {
   const notes = lineNotes(line);
   return (
     <DrillLink
@@ -409,11 +493,18 @@ function Line({ line }: { line: RevenueLine }) {
         <span className="text-muted-foreground text-xs break-words" data-slot="revenue-line-status">
           {lineStatus(line)}
         </span>
-        {/* v2.5: Billed / Not billed, and the Owner's adjustment, on every line. */}
+        {/* v2.5: Billed / Not billed (now), and the Owner's adjustment, on every line; a closed
+            month adds the status at close only where it differs (v3.5 Q13). */}
         <span className="text-xs break-words" data-slot="revenue-line-billing">
           <span className={line.billed ? "text-muted-foreground" : undefined}>
             {lineBilling(line)}
           </span>
+          {atClose ? (
+            <span className="text-muted-foreground" data-slot="revenue-line-billing-at-close">
+              {" "}
+              · {atClose}
+            </span>
+          ) : null}
           {line.adjusted ? (
             <span className="text-muted-foreground" data-slot="revenue-line-adjusted">
               {" "}

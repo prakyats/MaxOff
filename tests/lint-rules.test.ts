@@ -57,6 +57,12 @@ const EXPECTED: Record<string, readonly string[]> = {
   "modules/tasks/components/denied-money-function-path.ts": [SYNTAX],
   "modules/tasks/components/denied-money-functions.ts": [SYNTAX],
   "modules/tasks/components/denied-money-app-functions.ts": [SYNTAX],
+  // ...and the month close's snapshot (v3.5; ADR-0007 amendment 2026-11-25)
+  "modules/tasks/components/denied-money-month-snapshots.ts": [SYNTAX],
+  "modules/reports/data/denied-money-month-snapshots.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-close.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-correct.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-reminder.ts": [SYNTAX],
   "modules/tasks/components/denied-money-v25-functions.ts": [SYNTAX],
   // expense claims are named only inside modules/expenses (ADR-0007 amendment)
   "modules/tasks/components/denied-expense.ts": [SYNTAX],
@@ -104,6 +110,9 @@ function walk(dir: string): string[] {
 const EXPECTED_COUNTS: Record<string, number> = {
   "modules/tasks/components/denied-money-functions.ts": 8,
   "modules/tasks/components/denied-money-app-functions.ts": 3,
+  "modules/tasks/components/denied-money-month-close.ts": 3,
+  "modules/tasks/components/denied-money-month-correct.ts": 5,
+  "modules/tasks/components/denied-money-month-reminder.ts": 2,
   "modules/tasks/components/denied-money-v25-functions.ts": 3,
 };
 

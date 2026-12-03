@@ -6,6 +6,8 @@ import { Badge } from "@/core/ui/primitives/badge";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import type { MonthCloseStates } from "../domain/month-close";
+import { monthRowState } from "../domain/month-close-view";
 import { type MonthTotalsRow, revenueHref } from "../domain/revenue";
 
 import { REVENUE_CARD, REVENUE_SECTION } from "./revenue-layout";
@@ -21,22 +23,31 @@ function monthWords(month: string): string {
 
 /**
  * The last six months (v3.6; the locked Reports design, 3 Dec 2026), newest first, under By client:
- * the month with its state ("So far" for this one; the close state joins with v3.5), "₹4.1 L of
+ * the month with its state ("So far" for this one; v3.5: "Closed 4 Nov · v2", or "Not closed" in
+ * amber for an ended month from the first priced month on, `month_close_states`), "₹4.1 L of
  * ₹7.6 L", and a bar on one scale for all six (the largest Potential): Achieved filled, Potential
  * marked. A row opens that month on this page: a view control (`ViewLink`, it replaces the entry,
  * §14.2 d). All categories, whatever the filter. Owner only, from `revenue_months_summary`,
- * streamed in its own boundary; a failed read hides the rows.
+ * streamed in its own boundary; a failed read hides the rows, a failed close-state read only the
+ * close words.
  */
 export async function RevenueMonths({
   read,
+  states,
   shown,
   thisMonth,
 }: {
   read: Promise<MonthTotalsRow[]>;
+  /** The six months' close states (v3.5), read beside the rows. */
+  states: Promise<MonthCloseStates>;
   /** The month the page shows: its first day. */
   shown: string;
   thisMonth: string;
 }) {
+  const closeStates = states.catch((error: unknown) => {
+    captureException(error);
+    return null;
+  });
   let rows: MonthTotalsRow[];
   try {
     rows = await read;
@@ -44,6 +55,7 @@ export async function RevenueMonths({
     captureException(error);
     return null;
   }
+  const close = await closeStates;
   const newest = [...rows].reverse();
   const scale = Math.max(
     1,
@@ -64,21 +76,32 @@ export async function RevenueMonths({
         {newest.map((row) => {
           const current = row.month.slice(0, 7) === shown.slice(0, 7);
           const name = monthWords(row.month);
+          const state = monthRowState(row.month, thisMonth, close);
           return (
             <li key={row.month} data-slot="revenue-month-row">
               <ViewLink
                 href={revenueHref({ month: row.month, category: "all" }, thisMonth)}
                 scroll={false}
                 aria-current={current ? "page" : undefined}
-                aria-label={`${name}: ${formatRupees(row.totals.achieved)} achieved of ${formatRupees(row.totals.potential)}`}
+                aria-label={`${name}${state ? `, ${state.text}` : ""}: ${formatRupees(row.totals.achieved)} achieved of ${formatRupees(row.totals.potential)}`}
                 className="active:bg-muted/60 focus-visible:ring-ring grid outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 {/* ViewLink wraps its words in one span: the row's grid is this inner one. */}
                 <span className={cn(ROW, current && "bg-muted/40")}>
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className={cn("truncate", current && "font-medium")}>{name}</span>
-                    {row.month.slice(0, 7) === thisMonth.slice(0, 7) ? (
-                      <Badge data-slot="revenue-month-state">So far</Badge>
+                    {state ? (
+                      <Badge
+                        data-slot="revenue-month-state"
+                        data-state={state.key}
+                        className={
+                          state.tone === "attention"
+                            ? "bg-attention-soft text-attention"
+                            : undefined
+                        }
+                      >
+                        {state.text}
+                      </Badge>
                     ) : null}
                   </span>
                   <span className="text-right whitespace-nowrap tabular-nums">

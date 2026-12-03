@@ -45,6 +45,13 @@ export type CycleLine = {
   planCount: number;
   doneCount: number;
   held: boolean;
+  /**
+   * A closed month's line only: the On hold saved at close (snapshot `on_hold`, v3.5
+   * remaining_open), which `onHoldOf` reads instead of working it out again. Absent on a live line.
+   */
+  storedOnHold?: number;
+  /** Not billed / Billed (decision 7); null when the read does not say (an older answer). */
+  billingStatus: BillingStatus | null;
   /** v2.5: Billed (with its day) or Not billed. */
   billed: boolean;
   billedOn: string | null;
@@ -72,8 +79,15 @@ export type ProjectLine = {
   wasDue: boolean;
   readyToComplete: boolean;
   held: boolean;
+  /**
+   * A closed month's line only: the On hold saved at close (snapshot `on_hold`, v3.5
+   * remaining_open), which `onHoldOf` reads instead of working it out again. Absent on a live line.
+   */
+  storedOnHold?: number;
   /** Advances received and not returned, over the project's life. */
   advancesKept: number;
+  /** Not billed / Billed (decision 7); null when the read does not say (an older answer). */
+  billingStatus: BillingStatus | null;
   /** v2.5: the project's one cycle, through which it is marked Billed; null if it has none. */
   cycleId: string | null;
   billed: boolean;
@@ -82,6 +96,12 @@ export type ProjectLine = {
 };
 
 export type RevenueLine = CycleLine | ProjectLine;
+
+/** A cycle's or one-time project's billing status (DATA-MODEL §7 `billing_status`). */
+export type BillingStatus = "not_billed" | "billed";
+
+const billingStatus = (value: unknown): BillingStatus | null =>
+  value === "billed" || value === "not_billed" ? value : null;
 
 /** An advance received, or returned, in the month. Never Achieved. */
 export type AdvanceEvent = {
@@ -164,7 +184,10 @@ function billingOf(row: Json): { billed: boolean; billedOn: string | null; adjus
   return {
     billed,
     billedOn: billed ? textOrNull(row.billed_on) : null,
-    adjusted: row.adjusted === true,
+    // The live read says `adjusted`; a month snapshot (v3.5, schema 1) stores the override itself.
+    adjusted:
+      row.adjusted === true ||
+      (row.adjusted === undefined && typeof row.override === "object" && row.override !== null),
   };
 }
 
@@ -194,6 +217,7 @@ export function toRevenueMonth(value: unknown): RevenueMonth {
     planCount: count(row.plan_count),
     doneCount: count(row.done_count),
     held: row.held === true,
+    billingStatus: billingStatus(row.billing_status),
     ...billingOf(row),
   }));
   const projects = rows(read.projects).map((row): ProjectLine => {
@@ -217,6 +241,7 @@ export function toRevenueMonth(value: unknown): RevenueMonth {
       readyToComplete: row.ready_to_complete === true,
       held: row.held === true,
       advancesKept: amount(row.advances_kept),
+      billingStatus: billingStatus(row.billing_status),
       cycleId: textOrNull(row.cycle_id),
       ...billingOf(row),
     };
@@ -349,9 +374,12 @@ export function revenueParts(line: {
   };
 }
 
-/** What a line keeps waiting while its project is on hold (`revenueParts`); 0 when not held. */
+/**
+ * What a line keeps waiting while its project is on hold (`revenueParts`); 0 when not held. A
+ * closed month's line answers what was saved at close (`storedOnHold`).
+ */
 export function onHoldOf(line: RevenueLine): number {
-  return revenueParts(line).onHold;
+  return line.storedOnHold ?? revenueParts(line).onHold;
 }
 
 /** "On hold ₹12,000", or null when nothing is held. */

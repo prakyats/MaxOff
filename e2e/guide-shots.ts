@@ -1322,6 +1322,17 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     crop: main,
     alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
   },
+  // v3.5 U4: Revenue → an ended month's close screen (the demo prices last month's cycle).
+  {
+    id: "owner/month-close",
+    path: () => {
+      const lastMonthEnd = addISTDays(`${todayIST().slice(0, 8)}01`, -1);
+      return `/reports/close/${lastMonthEnd.slice(0, 7)}`;
+    },
+    highlight: (page) => slot(page, "month-close-button"),
+    crop: main,
+    alt: "Last month's close screen: what is still waiting, each with a count, and the Close button highlighted with how many things are still waiting.",
+  },
   {
     id: "owner/send-back",
     path: project,

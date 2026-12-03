@@ -14,6 +14,7 @@ import {
   amountSheetNote,
   amountText,
   BILLING_CATEGORY_LABELS,
+  billingLineClosed,
   type BillingMark,
   billedText,
   billingRevision,
@@ -71,12 +72,18 @@ import { BillingSheetButton } from "./billing-sheet-button";
 export async function BillingSection({
   read,
   today,
+  closedMonths = null,
   held = false,
   parts = false,
 }: {
   read: Promise<ProjectBilling>;
   /** Today in IST (`todayIST()`), for the sheets' dates and the first amount's month. */
   today: string;
+  /**
+   * The closed months' first days (`readClosedMonths`, v3.5 U5), for the sheets' "September is
+   * closed. Its report changes only when you correct it." line. Null: no line.
+   */
+  closedMonths?: Promise<readonly string[]> | null;
   /** The project is on hold (`held_at` set): its cycle's open work waits (`revenueParts`). */
   held?: boolean;
   /**
@@ -93,10 +100,13 @@ export async function BillingSection({
     captureException(error);
     return <BillingError />;
   }
+  const closed = await closedMonthsOf(closedMonths);
   const { category, pricedFrom } = billing.billing;
   const current =
     billing.kind === "one_time" ? billing.billing.fixedAmount : billing.billing.cycleAmount;
   const label = amountLabel(billing.recurrence);
+  // The month the project's own line counts in: its amount (one-time), Adjust and planned values.
+  const lineClosed = billingLineClosed(billing, closed);
   return (
     <section
       aria-labelledby="project-billing"
@@ -140,17 +150,40 @@ export async function BillingSection({
               label,
               current,
               note: amountSheetNote(billing.recurrence, pricedFrom, today),
+              // A retainer's amount applies from this cycle on (never a closed month); a one-time
+              // project's lands in its own month.
+              closed: billing.kind === "one_time" ? lineClosed : null,
             }}
           />
         </div>
         {billing.kind === "retainer" ? (
-          <RetainerRows billing={billing} today={today} held={held} parts={parts} />
+          <RetainerRows
+            billing={billing}
+            today={today}
+            closedLine={lineClosed}
+            held={held}
+            parts={parts}
+          />
         ) : (
-          <OneTimeRows billing={billing} today={today} />
+          <OneTimeRows billing={billing} today={today} closed={closed} closedLine={lineClosed} />
         )}
       </div>
     </section>
   );
+}
+
+/**
+ * The closed months, or none when the read failed (the line is a reminder, never a gate: the
+ * section and its sheets work without it). Reported once through the scrubber.
+ */
+async function closedMonthsOf(read: Promise<readonly string[]> | null): Promise<readonly string[]> {
+  if (!read) return [];
+  try {
+    return await read;
+  } catch (error) {
+    captureException(error);
+    return [];
+  }
 }
 
 /**
@@ -204,10 +237,13 @@ function AdjustRow({
   scope,
   refId,
   figures,
+  closed,
 }: {
   scope: "cycle" | "project";
   refId: string;
   figures: { achieved: number; achievedCalculated: number; adjustment: Adjustment | null };
+  /** "September is closed. …" when the line's month is closed (decision 10), else null. */
+  closed: string | null;
 }) {
   const lines = adjustmentLines(figures);
   const calculated = formatRupees(figures.achievedCalculated);
@@ -248,7 +284,7 @@ function AdjustRow({
           label="Adjust"
           name="Adjust achieved"
           slot="billing-adjust-set"
-          sheet={{ kind: "adjust", scope, refId, calculated }}
+          sheet={{ kind: "adjust", scope, refId, calculated, closed }}
         />
       )}
     </div>
@@ -265,10 +301,13 @@ function PlannedList({
   planned,
   amount,
   recurrence,
+  closed,
 }: {
   planned: PlannedDeliverable[];
   amount: number | null;
   recurrence: "weekly" | "monthly";
+  /** "September is closed. …" when the cycle's month is closed (decision 10), else null. */
+  closed: string | null;
 }) {
   return (
     <details className={BILLING_DISCLOSURE} data-slot="billing-planned">
@@ -328,6 +367,7 @@ function PlannedList({
                       title: item.title,
                       current: item.method === "explicit" ? item.value : null,
                       note: plannedValueNote(item.title, amount, recurrence),
+                      closed,
                     }}
                   />
                 </div>
@@ -386,11 +426,14 @@ function Figure({ label, value, slot }: { label: string; value: number; slot: st
 function RetainerRows({
   billing,
   today,
+  closedLine,
   held,
   parts,
 }: {
   billing: RetainerBilling;
   today: string;
+  /** "September is closed. …" when the cycle's month is closed (v3.5 U5), else null. */
+  closedLine: string | null;
   held: boolean;
   parts: boolean;
 }) {
@@ -437,9 +480,14 @@ function RetainerRows({
         today={today}
       />
       {canAdjust(billing) ? (
-        <AdjustRow scope="cycle" refId={cycle.cycleId} figures={cycle} />
+        <AdjustRow scope="cycle" refId={cycle.cycleId} figures={cycle} closed={closedLine} />
       ) : null}
-      <PlannedList planned={billing.planned} amount={cycle.amount} recurrence={recurrence} />
+      <PlannedList
+        planned={billing.planned}
+        amount={cycle.amount}
+        recurrence={recurrence}
+        closed={closedLine}
+      />
       {history}
       {/* Q1: a cycle from before the first amount is priced alone, here; the project's amount
           never reaches it. Its own row under the figures, so nothing above moves. Only once the
@@ -458,6 +506,7 @@ function RetainerRows({
               cycleId: cycle.cycleId,
               title: cycleAmountLabel(recurrence),
               note: cycleAmountNote(cycle.label, recurrence),
+              closed: closedLine,
             }}
           />
         </div>
@@ -491,6 +540,7 @@ function RetainerRows({
                     title: item.title,
                     current: item.price,
                     period,
+                    closed: closedLine,
                   }}
                 />
               </li>
@@ -503,7 +553,19 @@ function RetainerRows({
 }
 
 /** "Was due" / "Ready to complete" when true, then the advances. */
-function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: string }) {
+function OneTimeRows({
+  billing,
+  today,
+  closed,
+  closedLine,
+}: {
+  billing: OneTimeBilling;
+  today: string;
+  /** The closed months' first days, for the advances' sheets (the date picked decides). */
+  closed: readonly string[];
+  /** "September is closed. …" when the project's month is closed (v3.5 U5), else null. */
+  closedLine: string | null;
+}) {
   const { fixedAmount } = billing.billing;
   const status = [
     billing.wasDue ? `Was due ${shortDay(billing.wasDue)}` : null,
@@ -524,7 +586,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
         <BilledRow cycleId={line.cycleId} mark={line.mark} what="this project" today={today} />
       ) : null}
       {line && canAdjust(billing) ? (
-        <AdjustRow scope="project" refId={billing.projectId} figures={line} />
+        <AdjustRow scope="project" refId={billing.projectId} figures={line} closed={closedLine} />
       ) : null}
       <BillingHistory projectId={billing.projectId} oneTime revision={billingRevision(billing)} />
       <div data-slot="billing-advances">
@@ -541,7 +603,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
             <BillingSheetButton
               label="Record advance"
               slot="billing-advance-record"
-              sheet={{ kind: "advance", projectId: billing.projectId, today }}
+              sheet={{ kind: "advance", projectId: billing.projectId, today, closedMonths: closed }}
             />
           ) : null}
         </div>
@@ -553,7 +615,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
         {billing.advances.length > 0 ? (
           <ul className="divide-border border-border divide-y border-t">
             {billing.advances.map((advance) => (
-              <AdvanceRow key={advance.id} advance={advance} today={today} />
+              <AdvanceRow key={advance.id} advance={advance} today={today} closed={closed} />
             ))}
           </ul>
         ) : null}
@@ -562,7 +624,15 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
   );
 }
 
-function AdvanceRow({ advance, today }: { advance: Advance; today: string }) {
+function AdvanceRow({
+  advance,
+  today,
+  closed,
+}: {
+  advance: Advance;
+  today: string;
+  closed: readonly string[];
+}) {
   const received = `${formatRupees(advance.amount)} received on ${longDay(advance.receivedOn)}`;
   return (
     <li className={BILLING_ROW} data-slot="billing-advance-row">
@@ -592,6 +662,7 @@ function AdvanceRow({ advance, today }: { advance: Advance; today: string }) {
             summary: received,
             receivedOn: advance.receivedOn,
             today,
+            closedMonths: closed,
           }}
         />
       )}

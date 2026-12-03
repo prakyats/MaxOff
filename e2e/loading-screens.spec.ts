@@ -81,6 +81,8 @@ type LoadingScreen = {
    * the client-work fixture's client and its first project (X5+ M7).
    */
   path: string;
+  /** The test's name when one path has two entries (its own skeleton held by its own read). */
+  name?: string;
   /** An attribute of the route's loading screen, which marks it on screen. */
   marker: string;
   /** The PostgREST path of a read only the page makes, held until the checks are done. */
@@ -90,6 +92,11 @@ type LoadingScreen = {
   fixture?: Fixture;
   /** What the settled page waits for before it is measured (a sheet that slides in). */
   settle?: (page: Page) => Promise<void>;
+  /**
+   * What must have arrived before the held skeleton is measured: a section above it that streams
+   * in on its own read (not this entry's), so only this entry's skeleton is judged.
+   */
+  beforeMeasure?: (page: Page) => Promise<void>;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -342,6 +349,34 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v3.5: the month close line, the footer of the Revenue row, is always drawn in one box (advisor
+  // 3 Dec 2026), streamed behind its own skeleton (held by its one read): the line and the row
+  // under it stay where they are, due or quiet.
+  {
+    role: "owner",
+    path: "/reports",
+    name: "/reports (the month close line)",
+    marker: 'data-slot="report-month-close-pending"',
+    hold: "/rest/v1/rpc/month_close_reminder",
+    // The brief and the month strip above stream on their own reads (each traced by its own entry);
+    // the line is measured once they are in.
+    beforeMeasure: async (page) => {
+      await expect(page.locator('[data-slot="reports-brief"]')).toBeVisible();
+      await expect(
+        page.locator('[data-slot="report-strip"], [data-slot="report-strip-quiet"]').first(),
+      ).toBeVisible();
+    },
+    trace: {
+      "the month close line": {
+        held: '[data-slot="report-month-close-pending"]',
+        settled: '[data-slot="report-month-close"]',
+      },
+      "the row under it": {
+        held: '[data-slot="reports-money"] + li',
+        settled: '[data-slot="reports-money"] + li',
+      },
+    },
+  },
   // v3.0: the Owner's reports. Each traces its period control and its first card, held by the
   // report function only that page calls.
   {
@@ -511,6 +546,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "first section's first card": {
         held: '[data-slot="loading-revenue-summary"] + * > :nth-child(2)',
         settled: '[data-slot="revenue-summary"] + section > :nth-child(2)',
+      },
+    },
+  },
+  // Revenue → a month's close screen (v3.5 U4): the month's line and its first section, held by
+  // the page's one read (started only after its permission check). Last month, whatever its state:
+  // every state starts with the same two boxes.
+  {
+    role: "owner",
+    path: `/reports/close/${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
+    marker: 'data-slot="loading-month-close"',
+    hold: "/rest/v1/rpc/month_close_read",
+    trace: {
+      "month line": {
+        held: '[data-slot="loading-month-close-month"]',
+        settled: '[data-slot="month-close-month"]',
+      },
+      "first section": {
+        held: '[data-slot="loading-month-close-section"]',
+        settled: '[data-slot="month-close-section"]',
       },
     },
   },
@@ -1121,7 +1175,9 @@ for (const role of ["owner", "admin", "staff"] as const) {
     test.use({ storageState: storageStateFor(role) });
 
     for (const screen of LOADING_SCREENS.filter((entry) => entry.role === role)) {
-      test(`${screen.path}: fits at large text and traces its screen`, async ({ page }, info) => {
+      test(`${screen.name ?? screen.path}: fits at large text and traces its screen`, async ({
+        page,
+      }, info) => {
         const user = USERS[role];
         const phone = (page.viewportSize()?.width ?? 1280) < 768;
         const prefix = prefixOf(info, screen);
@@ -1152,6 +1208,7 @@ for (const role of ["owner", "admin", "staff"] as const) {
           await expect
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
+          await screen.beforeMeasure?.(page);
           const skeleton = await topsOf(page, pick(screen.trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
