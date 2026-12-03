@@ -45,6 +45,11 @@ export type CycleLine = {
   planCount: number;
   doneCount: number;
   held: boolean;
+  /**
+   * A closed month's line only: the On hold saved at close (snapshot `on_hold`, v3.5
+   * remaining_open), which `onHoldOf` reads instead of working it out again. Absent on a live line.
+   */
+  storedOnHold?: number;
   /** Not billed / Billed (decision 7); null when the read does not say (an older answer). */
   billingStatus: BillingStatus | null;
   /** v2.5: Billed (with its day) or Not billed. */
@@ -74,6 +79,11 @@ export type ProjectLine = {
   wasDue: boolean;
   readyToComplete: boolean;
   held: boolean;
+  /**
+   * A closed month's line only: the On hold saved at close (snapshot `on_hold`, v3.5
+   * remaining_open), which `onHoldOf` reads instead of working it out again. Absent on a live line.
+   */
+  storedOnHold?: number;
   /** Advances received and not returned, over the project's life. */
   advancesKept: number;
   /** Not billed / Billed (decision 7); null when the read does not say (an older answer). */
@@ -264,6 +274,15 @@ export const CATEGORY_FILTER_LABELS: Record<CategoryFilter, string> = {
   ...BILLING_CATEGORY_LABELS,
 };
 
+/**
+ * The filter's chips (corrected locked design, 3 Dec 2026): "Extra work" is the short label of
+ * Additional Work, so the four fit one line; the full name stays the chip's accessible name.
+ */
+export const CATEGORY_CHIP_LABELS: Record<CategoryFilter, string> = {
+  ...CATEGORY_FILTER_LABELS,
+  additional_work: "Extra work",
+};
+
 /** `?category=`: anything that is not a category is "all". */
 export function parseCategory(value: unknown): CategoryFilter {
   return isBillingCategory(value) ? value : "all";
@@ -333,13 +352,34 @@ export function totalsOf(lines: readonly RevenueLine[]): Totals {
 }
 
 /**
- * v2.5 (R3): what a line keeps waiting while its project is on hold: a cycle's Remaining, a
- * one-time project's Potential less its Achieved (never below zero); 0 when not held.
+ * **The one split of a line** (owner decision 3 Dec 2026; the app's mirror of SQL's
+ * `app.revenue_parts`, migration v36_revenue_parts, tested on the same rows): what a held line
+ * keeps waiting (Potential − Achieved − Closed, not achieved, never below zero; 0 when not held),
+ * its Closed, not achieved, and what is still open (`remainingOpen`). In paise.
+ */
+export function revenueParts(line: {
+  potential: number;
+  achieved: number;
+  held: boolean;
+  closedNotAchieved: number;
+}): { onHold: number; closedNotAchieved: number; open: number } {
+  const onHold = line.held
+    ? Math.max(paise(line.potential) - paise(line.achieved) - paise(line.closedNotAchieved), 0) /
+      100
+    : 0;
+  return {
+    onHold,
+    closedNotAchieved: line.closedNotAchieved,
+    open: remainingOpen({ ...line, onHold }),
+  };
+}
+
+/**
+ * What a line keeps waiting while its project is on hold (`revenueParts`); 0 when not held. A
+ * closed month's line answers what was saved at close (`storedOnHold`).
  */
 export function onHoldOf(line: RevenueLine): number {
-  if (!line.held) return 0;
-  if (line.kind === "cycle") return line.remaining;
-  return Math.max(paise(line.potential) - paise(line.achieved), 0) / 100;
+  return line.storedOnHold ?? revenueParts(line).onHold;
 }
 
 /** "On hold ₹12,000", or null when nothing is held. */
@@ -548,6 +588,8 @@ export type RevenueView = {
   empty: boolean;
   /** v2.5: the lines shown that are not billed yet, by cycle, for "Mark all N billed". */
   unbilled: string[];
+  /** v3.6 (locked design): the lines with a deliverable not priced yet ("2 lines not priced yet"). */
+  notPricedLines: number;
 };
 
 export function revenueView(read: RevenueMonth, filter: CategoryFilter): RevenueView {
@@ -561,5 +603,114 @@ export function revenueView(read: RevenueMonth, filter: CategoryFilter): Revenue
     clients: groupByClient(lines),
     empty: lines.length === 0 && advances.received === 0 && advances.returned === 0,
     unbilled: unbilledCycleIds(lines),
+    notPricedLines: lines.filter((line) => line.kind === "cycle" && line.notPricedCount > 0).length,
   };
+}
+
+// --- At a glance (v3.4 part 2, owner-approved sample 1–2 Dec 2026) ------------------------------
+
+/** The month's money as the ring and the bar draw it: shares of the whole, in the sample's order. */
+export type MoneyGlance = {
+  /** Achieved as a share of Potential (0–100), the ring's fill. */
+  percent: number;
+  /** Achieved, what is still open, what waits on held projects, and what was closed unachieved. */
+  parts: { part: "achieved" | "remaining" | "onHold" | "notAchieved"; share: number }[];
+};
+
+/**
+ * **Remaining, as every Revenue view shows it** (owner decision, 3 Dec 2026): only the work still
+ * open, Potential − Achieved − On hold − Closed, not achieved, never below zero (SQL's
+ * `app.revenue_open`; a set of lines passes its summed parts, never a sum of per-line opens). With those three
+ * it adds up to Potential. (The read's own `remaining` is Potential − Achieved, with On hold and
+ * Closed, not achieved still inside; it stays as it is for what already reads it.) In paise, so
+ * the four add up exactly.
+ */
+export function remainingOpen(
+  totals: Pick<Totals, "potential" | "achieved" | "onHold" | "closedNotAchieved">,
+): number {
+  const open =
+    paise(totals.potential) -
+    paise(totals.achieved) -
+    paise(totals.onHold) -
+    paise(totals.closedNotAchieved);
+  return Math.max(0, open) / 100;
+}
+
+/**
+ * The money ring's four figures (v3.6; the locked Reports design, 3 Dec 2026): Achieved, Remaining
+ * (`remainingOpen`), On hold and Closed, not achieved. They add up to Potential, as the bar's
+ * parts do.
+ */
+export function moneyParts(totals: Totals): {
+  achieved: number;
+  open: number;
+  onHold: number;
+  closedNotAchieved: number;
+} {
+  return {
+    achieved: totals.achieved,
+    open: remainingOpen(totals),
+    onHold: totals.onHold,
+    closedNotAchieved: totals.closedNotAchieved,
+  };
+}
+
+/**
+ * Splits Potential into the four parts that add up to it: Achieved, Remaining (`remainingOpen`),
+ * On hold and Not achieved. An override that lifts Achieved above Potential fills the whole bar
+ * with Achieved.
+ */
+export function moneyGlance(totals: Totals): MoneyGlance {
+  const whole = Math.max(totals.potential, totals.achieved);
+  if (whole <= 0) return { percent: 0, parts: [] };
+  const share = (amount: number) => (Math.max(0, amount) / whole) * 100;
+  const open = remainingOpen(totals);
+  return {
+    percent:
+      totals.potential > 0
+        ? Math.min(100, Math.round((totals.achieved / totals.potential) * 100))
+        : 100,
+    parts: [
+      { part: "achieved" as const, share: share(totals.achieved) },
+      { part: "remaining" as const, share: share(open) },
+      { part: "onHold" as const, share: share(totals.onHold) },
+      { part: "notAchieved" as const, share: share(totals.closedNotAchieved) },
+    ].filter((part) => part.share > 0),
+  };
+}
+
+/** One of the six month rows (v3.6): the month's first day and its totals as the page adds them. */
+export type MonthTotalsRow = { month: string; totals: Totals };
+
+/** `revenue_months_summary`'s rows, oldest first; amounts in rupees. */
+export function toMonthTotalsRows(
+  rows: readonly {
+    month: string;
+    potential: number | string | null;
+    achieved: number | string | null;
+    remaining: number | string | null;
+    on_hold: number | string | null;
+    closed_not_achieved: number | string | null;
+  }[],
+): MonthTotalsRow[] {
+  return [...rows]
+    .map((row) => ({
+      month: row.month,
+      totals: {
+        potential: amount(row.potential),
+        achieved: amount(row.achieved),
+        remaining: amount(row.remaining),
+        onHold: amount(row.on_hold),
+        closedNotAchieved: amount(row.closed_not_achieved),
+      },
+    }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** "Jul", or "Jul 2025" when the year is not the shown month's (the month rows' labels). */
+export function shortMonth(month: string, shown: string): string {
+  const name = monthName(month).split(" ")[0] ?? month;
+  return month.slice(0, 4) === shown.slice(0, 4)
+    ? name.slice(0, 3)
+    : `${name.slice(0, 3)} ${month.slice(0, 4)}`;
 }

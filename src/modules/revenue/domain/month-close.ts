@@ -174,6 +174,42 @@ const snapshotTotals = z.object({
  * `closedRevenueMonth`, which refuses a schema it does not know), and the organization's first
  * priced month (its 1st), null when nothing is priced yet. Never a value in a message.
  */
+/**
+ * `month_close_states`' answer (v3.5; the locked Reports design, page 11): for Revenue's six
+ * month rows, the organization's first priced month and, for each closed month of the six, its
+ * latest version and the time of its first close. Months only, never an amount.
+ */
+const monthCloseStatesSchema = z.object({
+  first_priced_month: z.iso.date().nullable(),
+  months: z.array(
+    z.object({
+      month: z.iso.date(),
+      version: z.number().int().positive(),
+      first_closed_at: z.string(),
+    }),
+  ),
+});
+
+/** The six rows' close states: a closed month by its `YYYY-MM`. */
+export type MonthCloseStates = {
+  firstPricedMonth: string | null;
+  closed: ReadonlyMap<string, { version: number; firstClosedAt: string }>;
+};
+
+export function toMonthCloseStates(data: unknown): MonthCloseStates {
+  const parsed = monthCloseStatesSchema.safeParse(data);
+  if (!parsed.success) throw new Error("The months' close states couldn't be read.");
+  return {
+    firstPricedMonth: parsed.data.first_priced_month,
+    closed: new Map(
+      parsed.data.months.map((row) => [
+        row.month.slice(0, 7),
+        { version: row.version, firstClosedAt: row.first_closed_at },
+      ]),
+    ),
+  };
+}
+
 export const monthSnapshotsSchema = z.object({
   versions: z.array(z.object({ version: z.number().int().positive(), closed_at: z.string() })),
   latest: z.object({ schema: z.unknown(), revenue: z.unknown() }).nullable(),

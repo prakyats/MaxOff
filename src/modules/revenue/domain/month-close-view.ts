@@ -7,6 +7,7 @@ import type {
   ChangeCause,
   LineChange,
   MonthCloseRead,
+  MonthCloseStates,
   SnapshotVersion,
   TotalChange,
   TotalKey,
@@ -435,4 +436,31 @@ export function closeLink(
   if (closed) return { href: closeHref(month), label: closed, closed: true };
   if (firstPricedMonth === null || month.slice(0, 7) < firstPricedMonth.slice(0, 7)) return null;
   return { href: closeHref(month), label: "Close month", closed: false };
+}
+
+/**
+ * A Revenue month row's state (the locked Reports design, page 11; v3.5): "So far" for this month;
+ * for an ended month "Closed 4 Nov · v2" when it is closed, else "Not closed" (amber: it needs
+ * the Owner, it is not wrong yet) from the first priced month on; nothing before it (that month
+ * has "Nothing to close."), for a later month, or when the states could not be read.
+ */
+export function monthRowState(
+  month: string,
+  thisMonth: string,
+  states: MonthCloseStates | null,
+): { text: string; tone: "neutral" | "attention"; key: "so-far" | "closed" | "not-closed" } | null {
+  const key = month.slice(0, 7);
+  const now = thisMonth.slice(0, 7);
+  if (key === now) return { text: "So far", tone: "neutral", key: "so-far" };
+  if (key > now || states === null) return null;
+  const closed = states.closed.get(key);
+  if (closed) {
+    const text = closedLine([
+      { version: 1, closedAt: closed.firstClosedAt },
+      { version: closed.version, closedAt: closed.firstClosedAt },
+    ]);
+    return text ? { text, tone: "neutral", key: "closed" } : null;
+  }
+  if (states.firstPricedMonth === null || key < states.firstPricedMonth.slice(0, 7)) return null;
+  return { text: "Not closed", tone: "attention", key: "not-closed" };
 }

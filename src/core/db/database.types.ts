@@ -5961,6 +5961,7 @@ export type Database = {
       month_close: { Args: { month: string }; Returns: number };
       month_close_read: { Args: { month: string }; Returns: Json };
       month_close_reminder: { Args: never; Returns: Json };
+      month_close_states: { Args: { last_month?: string }; Returns: Json };
       month_correct: { Args: { month: string; note: string }; Returns: number };
       month_snapshots_read: { Args: { month: string }; Returns: Json };
       month_summary: {
@@ -5998,6 +5999,30 @@ export type Database = {
           late_days: number;
           late_minutes: number;
           left_unanswered: number;
+        }[];
+      };
+      month_summary_v2: {
+        Args: { member_id?: string; month: string };
+        Returns: {
+          absent_days: number;
+          additional_leave: number;
+          comp_leave_days: number;
+          credits_expired: number;
+          credits_granted: number;
+          credits_used: number;
+          days_off_worked: number;
+          days_worked: number;
+          full_name: string;
+          half_days: number;
+          id: string;
+          leave_days: number;
+          overtime_granted: number;
+          overtime_notes: number;
+          pending_days: number;
+          present_days: number;
+          role: Database["public"]["Enums"]["member_role"];
+          status: Database["public"]["Enums"]["member_status"];
+          working_days: number;
         }[];
       };
       morning_message_preview: { Args: never; Returns: Json };
@@ -6474,6 +6499,21 @@ export type Database = {
           revision_loops: number;
         }[];
       };
+      report_people_days: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          status: string;
+          work_date: string;
+        }[];
+      };
+      report_people_days_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          statuses: string[];
+        }[];
+      };
       report_stage_durations: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -6531,6 +6571,17 @@ export type Database = {
       };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
+      revenue_months_summary: {
+        Args: { last_month?: string };
+        Returns: {
+          achieved: number;
+          closed_not_achieved: number;
+          month: string;
+          on_hold: number;
+          potential: number;
+          remaining: number;
+        }[];
+      };
       revenue_override_clear: {
         Args: { note: string; ref_id: string; scope: string };
         Returns: boolean;

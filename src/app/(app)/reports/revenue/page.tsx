@@ -3,11 +3,17 @@ import type { Metadata } from "next";
 import { requirePermission } from "@/core/permissions/server";
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { Suspense } from "react";
+
 import {
   parseCategory,
   parseMonth,
+  readMonthCloseStates,
   readMonthSnapshots,
   readRevenueMonth,
+  readRevenueMonths,
+  RevenueMonths,
+  RevenueMonthsSkeleton,
   RevenueReport,
 } from "@/modules/revenue";
 
@@ -40,6 +46,10 @@ export default async function RevenuePage({
   const [, params] = await Promise.all([requirePermission("finance.view"), searchParams]);
   const month = parseMonth(params.month);
   const read = readRevenueMonth(month);
+  // v3.6: the six month rows, their own read beside the month's (both after the check).
+  const months = readRevenueMonths(month);
+  // v3.5: the six rows' close states, one light read beside theirs (the locked design, page 11).
+  const closeStates = readMonthCloseStates(month);
   const today = todayIST();
   const thisMonth = `${today.slice(0, 7)}-01`;
   const snapshots = month && month < thisMonth ? readMonthSnapshots(month) : null;
@@ -56,6 +66,23 @@ export default async function RevenuePage({
         category={parseCategory(params.category)}
         snapshots={snapshots}
         today={today}
+        months={
+          <Suspense
+            fallback={
+              // Its own marker: the route's loading screen draws the same skeleton (v3.6 trace).
+              <div data-slot="revenue-months-pending">
+                <RevenueMonthsSkeleton />
+              </div>
+            }
+          >
+            <RevenueMonths
+              read={months}
+              states={closeStates}
+              shown={month ?? thisMonth}
+              thisMonth={thisMonth}
+            />
+          </Suspense>
+        }
       />
     </>
   );

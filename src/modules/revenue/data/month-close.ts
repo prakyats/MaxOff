@@ -5,7 +5,13 @@ import { cache } from "react";
 import { createServerSupabase } from "@/core/db/server";
 
 import type { SnapshotRevenue } from "../domain/closed-month";
-import { type MonthCloseRead, monthSnapshotsSchema, toMonthCloseRead } from "../domain/month-close";
+import {
+  type MonthCloseRead,
+  type MonthCloseStates,
+  monthSnapshotsSchema,
+  toMonthCloseRead,
+  toMonthCloseStates,
+} from "../domain/month-close";
 import { type MonthReminder, monthReminderSchema } from "../domain/month-reminder";
 
 /**
@@ -65,6 +71,24 @@ export const readMonthSnapshots = cache(
  * version number beyond that, no date, never `data`. Owner only (the table's `finance.view`
  * policy); the project page starts it beside its Billing read, after its own check. `cache()`d.
  */
+/**
+ * The close state of Revenue's six month rows (v3.5; the locked Reports design, page 11): the six
+ * IST months ending at `month` (null: this month), as `readRevenueMonths` reads them, from
+ * `month_close_states` (Owner only, refused in the database for everyone else). Started by the
+ * Revenue page after its own `finance.view` check, beside the rows' read. `cache()`d.
+ */
+export const readMonthCloseStates = cache(
+  async (month: string | null): Promise<MonthCloseStates> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc(
+      "month_close_states",
+      month ? { last_month: month } : {},
+    );
+    if (error) throw error;
+    return toMonthCloseStates(data);
+  },
+);
+
 export const readClosedMonths = cache(async (): Promise<string[]> => {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase

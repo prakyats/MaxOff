@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { MonthCloseRead, WaitingList } from "../domain/month-close";
+import { type MonthCloseRead, toMonthCloseStates, type WaitingList } from "../domain/month-close";
 import {
   changeRows,
   claimsLine,
   closeButtonLabel,
   closedLine,
   closeLink,
+  monthRowState,
   monthCloseView,
   noteProblem,
   parseCloseMonth,
@@ -329,5 +330,47 @@ describe("the correction note", () => {
     expect(noteProblem("1234567890")).toBeNull();
     expect(noteProblem(`  ${"x".repeat(500)}  `)).toBeNull();
     expect(noteProblem("x".repeat(501))).toBe("Write a note of 10 to 500 characters.");
+  });
+});
+
+describe("a Revenue month row's close state (locked page 11)", () => {
+  const states = toMonthCloseStates({
+    first_priced_month: "2026-08-01",
+    months: [{ month: "2026-10-01", version: 2, first_closed_at: "2026-11-04T05:00:00Z" }],
+  });
+  const NOW = "2026-12-01";
+
+  it("says So far for this month, and the close state of an ended one", () => {
+    expect(monthRowState("2026-12-01", NOW, states)).toEqual({
+      text: "So far",
+      tone: "neutral",
+      key: "so-far",
+    });
+    expect(monthRowState("2026-10-01", NOW, states)).toEqual({
+      text: "Closed 4 Nov · v2",
+      tone: "neutral",
+      key: "closed",
+    });
+    expect(monthRowState("2026-11-01", NOW, states)).toEqual({
+      text: "Not closed",
+      tone: "attention",
+      key: "not-closed",
+    });
+    expect(monthRowState("2026-08-01", NOW, states)?.key).toBe("not-closed");
+  });
+
+  it("says nothing before the first priced month, for a later month, or without the states", () => {
+    expect(monthRowState("2026-07-01", NOW, states)).toBeNull();
+    expect(monthRowState("2027-01-01", NOW, states)).toBeNull();
+    expect(monthRowState("2026-11-01", NOW, null)).toBeNull();
+    expect(monthRowState("2026-12-01", NOW, null)?.text).toBe("So far");
+    const nothingPriced = toMonthCloseStates({ first_priced_month: null, months: [] });
+    expect(monthRowState("2026-11-01", NOW, nothingPriced)).toBeNull();
+  });
+
+  it("refuses an answer it does not read, without repeating it", () => {
+    expect(() => toMonthCloseStates({ months: "x" })).toThrow(
+      "The months' close states couldn't be read.",
+    );
   });
 });

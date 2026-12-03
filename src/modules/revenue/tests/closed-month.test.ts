@@ -7,7 +7,7 @@ import {
   closedRevenueMonth,
   closedRevenueView,
 } from "../domain/closed-month";
-import { toRevenueMonth } from "../domain/revenue";
+import { onHoldOf, toRevenueMonth, totalsOf } from "../domain/revenue";
 
 const C1 = "11111111-1111-4111-8111-111111111111";
 const C2 = "22222222-2222-4222-8222-222222222222";
@@ -118,6 +118,46 @@ describe("closedRevenueMonth: the latest version's lines in the page's shape", (
     expect(() => closedRevenueMonth({ schema: 2, revenue: {} }, live())).toThrow(
       "This snapshot is in a shape MaxOff does not read yet.",
     );
+  });
+});
+
+describe("a closed month whose Remaining is open work (remaining_basis open, v3.5)", () => {
+  // A held retainer at close: Potential 40,000, Achieved 10,000, Closed, not achieved 5,000. The
+  // live read says Remaining 30,000 (Potential − Achieved); the snapshot saved On hold 25,000 and
+  // Remaining (open work) 0.
+  const held = { held: true, closed_not_achieved: 5000 };
+  const savedCycle = cycle({ ...held, on_hold: 25000, remaining: 0 });
+  const savedProject = project({ on_hold: 0, remaining: 60000 });
+  const stored = closedRevenueMonth(
+    snapshot({ remaining_basis: "open", cycles: [savedCycle], projects: [savedProject] }),
+    live({ cycles: [cycle(held)] }),
+  );
+
+  it("shows the same On hold ₹ as the live month at close, read from what was saved", () => {
+    const now = live({ cycles: [cycle(held)] });
+    expect(totalsOf(stored.lines).onHold).toBe(25000);
+    expect(totalsOf(stored.lines).onHold).toBe(totalsOf(now.lines).onHold);
+    expect(totalsOf(stored.lines)).toEqual(totalsOf(now.lines));
+    expect(changedSinceCloseQuick(stored, now)).toBe(false);
+  });
+
+  it("keeps the saved On hold even where working it out again would differ", () => {
+    const month = closedRevenueMonth(
+      snapshot({ remaining_basis: "open", cycles: [cycle({ ...held, on_hold: 12000 })] }),
+      live({ cycles: [cycle(held)] }),
+    );
+    const line = month.lines.find((each) => each.kind === "cycle");
+    expect(line && onHoldOf(line)).toBe(12000);
+  });
+
+  it("gives each line the live read's Remaining (Potential − Achieved) again", () => {
+    expect(stored.lines.map((line) => line.remaining)).toEqual([30000, 60000]);
+  });
+
+  it("leaves an earlier document (no remaining_basis) as it was read", () => {
+    const month = closedRevenueMonth(snapshot(), live());
+    expect(month.lines.every((line) => line.storedOnHold === undefined)).toBe(true);
+    expect(month.lines.map((line) => line.remaining)).toEqual([30000, 60000]);
   });
 });
 

@@ -412,6 +412,15 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       // v2.5's Billed mark is on every line; an open month has nothing "at close".
       await expect(line.locator('[data-slot="revenue-line-billing"]')).toHaveText("Not billed");
       await expect(line.locator('[data-slot="revenue-line-billing-at-close"]')).toHaveCount(0);
+      // Its row in "Last 6 months" says it is not closed yet, in amber (the locked design, page 11).
+      const monthRow = page
+        .locator('[data-slot="revenue-month-row"]')
+        .filter({ hasText: longMonth(month) });
+      await expect(monthRow.locator('[data-slot="revenue-month-state"]')).toHaveText("Not closed");
+      await expect(monthRow.locator('[data-slot="revenue-month-state"]')).toHaveAttribute(
+        "data-state",
+        "not-closed",
+      );
 
       // Closed: the saved figures, one billing status, nothing moved.
       expect(await rpcAs<number>(owner.email, owner.password, "month_close", { month })).toBe(1);
@@ -420,6 +429,9 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await expectSettled(page);
       await expect(page.locator('[data-slot="revenue"]')).toHaveAttribute("data-closed", "");
       await expect(page.locator('[data-slot="revenue-close-link"]')).toHaveText(
+        `Closed ${closedToday} · v1`,
+      );
+      await expect(monthRow.locator('[data-slot="revenue-month-state"]')).toHaveText(
         `Closed ${closedToday} · v1`,
       );
       await expect(line.locator('[data-slot="revenue-line-figure"]')).toHaveText("₹20,000");

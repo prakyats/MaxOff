@@ -680,7 +680,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/revenue-mark-all": {
     src: "/guide/owner/revenue-mark-all.webp",
     width: 1184,
-    height: 221,
+    height: 359,
     alt: "The Revenue page's figures for this month with the Mark all billed button highlighted under them.",
   },
   "owner/today-revenue": {
@@ -693,7 +693,7 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/revenue.webp",
     width: 1222,
     height: 800,
-    alt: "The Revenue page for this month: Potential, Achieved and Remaining highlighted at the top, then Needs a look and each client's projects.",
+    alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
   },
   "owner/month-close": {
     src: "/guide/owner/month-close.webp",
@@ -752,8 +752,8 @@ export const GUIDE_SHOTS: Readonly<
   "owner/report-month-counts": {
     src: "/guide/owner/report-month-counts.webp",
     width: 1182,
-    height: 139,
-    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
+    height: 151,
+    alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
   },
   "owner/report-eod": {
     src: "/guide/owner/report-eod.webp",
@@ -761,10 +761,16 @@ export const GUIDE_SHOTS: Readonly<
     height: 800,
     alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
   },
+  "owner/report-people-days": {
+    src: "/guide/owner/report-people-days.webp",
+    width: 1198,
+    height: 145,
+    alt: "A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).",
+  },
   "owner/report-people": {
     src: "/guide/owner/report-people.webp",
     width: 1216,
-    height: 800,
+    height: 674,
     alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
   },
   "owner/report-stages": {

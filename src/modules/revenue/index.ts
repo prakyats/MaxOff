@@ -21,7 +21,8 @@ export { oneTimeStatusExpected } from "./domain/billing";
 export type { BillingRecurrence, ProjectBilling } from "./domain/billing";
 export { RevenueReport } from "./components/revenue-report";
 export { RevenueSkeleton } from "./components/revenue-skeleton";
-export { readRevenueMonth } from "./data/revenue";
+export { readRevenueMonth, readRevenueMonths } from "./data/revenue";
+export { RevenueMonths, RevenueMonthsSkeleton } from "./components/revenue-months";
 export { parseCategory, parseMonth } from "./domain/revenue";
 // The month close (v3.5 U3): the one read and its shape, for the close screen (U4) and a closed month
 // on the Revenue page (U5). The close and the correction are this module's actions, reached only
@@ -34,6 +35,7 @@ export { MonthCloseSkeleton } from "./components/month-close-skeleton";
 export {
   readClosedMonths,
   readMonthClose,
+  readMonthCloseStates,
   readMonthReminder,
   readMonthSnapshots,
 } from "./data/month-close";

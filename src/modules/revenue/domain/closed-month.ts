@@ -41,6 +41,24 @@ export function closedRevenueMonth(snapshot: SnapshotRevenue, live: RevenueMonth
     this_month: live.thisMonth,
     months: live.months,
   });
+  // A document whose Remaining is open work (`remaining_basis: "open"`, v3.5 remaining_open) keeps
+  // each line's saved On hold: the page reads it (`storedOnHold`), and the line's Remaining is the
+  // live read's own meaning again (Potential − Achieved, never below 0), so the page's totals and
+  // the cheap "Changed since close" compare like with like.
+  const open = (revenue as { remaining_basis?: unknown }).remaining_basis === "open";
+  const savedOnHold = new Map<string, number>();
+  if (open) {
+    for (const key of ["cycles", "projects"] as const) {
+      const rows = (revenue as Record<string, unknown>)[key];
+      for (const row of Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []) {
+        const id = key === "cycles" ? row.cycle_id : row.project_id;
+        const value = Number(row.on_hold);
+        if (typeof id === "string" && Number.isFinite(value)) {
+          savedOnHold.set(`${key}:${id}`, value);
+        }
+      }
+    }
+  }
   const clients = new Map(live.lines.map((line) => [line.clientId, line.clientName]));
   const projects = new Map(live.lines.map((line) => [line.projectId, line.projectName]));
   const labels = new Map(
@@ -49,9 +67,22 @@ export function closedRevenueMonth(snapshot: SnapshotRevenue, live: RevenueMonth
   return {
     ...stored,
     lines: stored.lines.map((line): RevenueLine => {
+      const saved = open
+        ? savedOnHold.get(
+            line.kind === "cycle" ? `cycles:${line.cycleId}` : `projects:${line.projectId}`,
+          )
+        : undefined;
       const named = {
         clientName: clients.get(line.clientId) ?? line.clientName,
         projectName: projects.get(line.projectId) ?? line.projectName,
+        ...(open
+          ? {
+              remaining:
+                Math.max(Math.round(line.potential * 100) - Math.round(line.achieved * 100), 0) /
+                100,
+              ...(saved === undefined ? {} : { storedOnHold: saved }),
+            }
+          : {}),
       };
       return line.kind === "cycle"
         ? {
