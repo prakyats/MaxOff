@@ -17,6 +17,7 @@ import {
   REVENUE_PAGER,
   REVENUE_SECTION,
 } from "./revenue-layout";
+import { RevenueMonthsSkeleton } from "./revenue-months";
 
 /**
  * The Revenue page traced (ARCHITECTURE §14.1), in the page's own boxes: the month row with its
@@ -88,6 +89,8 @@ export function RevenueSkeleton() {
           <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-8" />
         </div>
       </div>
+      {/* v3.6: the six month rows. */}
+      <RevenueMonthsSkeleton />
       <div aria-hidden className={REVENUE_SECTION}>
         <span className="flex h-5 items-center">
           <Skeleton className="h-3.5 w-16" />

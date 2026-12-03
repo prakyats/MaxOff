@@ -582,3 +582,39 @@ export function moneyGlance(totals: Totals): MoneyGlance {
     ].filter((part) => part.share > 0),
   };
 }
+
+/** One of the six month rows (v3.6): the month's first day and its totals as the page adds them. */
+export type MonthTotalsRow = { month: string; totals: Totals };
+
+/** `revenue_months_summary`'s rows, oldest first; amounts in rupees. */
+export function toMonthTotalsRows(
+  rows: readonly {
+    month: string;
+    potential: number | string | null;
+    achieved: number | string | null;
+    remaining: number | string | null;
+    on_hold: number | string | null;
+    closed_not_achieved: number | string | null;
+  }[],
+): MonthTotalsRow[] {
+  return [...rows]
+    .map((row) => ({
+      month: row.month,
+      totals: {
+        potential: amount(row.potential),
+        achieved: amount(row.achieved),
+        remaining: amount(row.remaining),
+        onHold: amount(row.on_hold),
+        closedNotAchieved: amount(row.closed_not_achieved),
+      },
+    }))
+    .sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** "Jul", or "Jul 2025" when the year is not the shown month's (the month rows' labels). */
+export function shortMonth(month: string, shown: string): string {
+  const name = monthName(month).split(" ")[0] ?? month;
+  return month.slice(0, 4) === shown.slice(0, 4)
+    ? name.slice(0, 3)
+    : `${name.slice(0, 3)} ${month.slice(0, 4)}`;
+}

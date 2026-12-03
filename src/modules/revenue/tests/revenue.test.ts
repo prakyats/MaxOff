@@ -25,6 +25,8 @@ import {
   totalsOf,
   unbilledCycleIds,
   moneyGlance,
+  shortMonth,
+  toMonthTotalsRows,
 } from "../domain/revenue";
 import { setCycleAmountSchema } from "../domain/schemas";
 
@@ -637,5 +639,41 @@ describe("the month at a glance (v3.4 part 2)", () => {
       parts: [{ part: "achieved", share: 100 }],
     });
     expect(moneyGlance(totals({}))).toEqual({ percent: 0, parts: [] });
+  });
+});
+
+describe("the six month rows (v3.6)", () => {
+  it("reads the rows oldest first, amounts in rupees", () => {
+    const rows = toMonthTotalsRows([
+      {
+        month: "2026-12-01",
+        potential: "450000.00",
+        achieved: "103000",
+        remaining: "347000",
+        on_hold: "80000",
+        closed_not_achieved: null,
+      },
+      {
+        month: "2026-11-01",
+        potential: 0,
+        achieved: 0,
+        remaining: 0,
+        on_hold: 0,
+        closed_not_achieved: 0,
+      },
+    ]);
+    expect(rows.map((row) => row.month)).toEqual(["2026-11-01", "2026-12-01"]);
+    expect(rows[1]?.totals).toEqual({
+      potential: 450000,
+      achieved: 103000,
+      remaining: 347000,
+      onHold: 80000,
+      closedNotAchieved: 0,
+    });
+  });
+
+  it("labels a month short, with its year when it is not the shown month's", () => {
+    expect(shortMonth("2026-07-01", "2026-12-01")).toBe("Jul");
+    expect(shortMonth("2025-12-01", "2026-03-01")).toBe("Dec 2025");
   });
 });

@@ -6454,6 +6454,17 @@ export type Database = {
       };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
+      revenue_months_summary: {
+        Args: { last_month?: string };
+        Returns: {
+          achieved: number;
+          closed_not_achieved: number;
+          month: string;
+          on_hold: number;
+          potential: number;
+          remaining: number;
+        }[];
+      };
       revenue_override_clear: {
         Args: { note: string; ref_id: string; scope: string };
         Returns: boolean;

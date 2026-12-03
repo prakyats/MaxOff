@@ -19,7 +19,7 @@ export const REVENUE_FIGURES = "grid grid-cols-3 gap-3 px-4 py-3";
 export const REVENUE_GLANCE = "flex flex-col gap-3 px-4 py-4";
 export const REVENUE_GLANCE_BAND = "flex flex-wrap items-center gap-3 sm:gap-4";
 export const REVENUE_GLANCE_FIGURES =
-  "grid min-w-0 flex-1 basis-40 grid-cols-1 gap-x-3 gap-y-2 min-[420px]:grid-cols-3";
+  "grid min-w-0 max-w-xl flex-1 basis-40 grid-cols-1 gap-x-3 gap-y-2 min-[420px]:grid-cols-3";
 export const REVENUE_FIGURE = "flex min-w-0 flex-col gap-0.5";
 export const REVENUE_SECTION = "flex min-w-0 flex-col gap-2";
 /** A client's own line: its name over Potential · Achieved · Remaining. */

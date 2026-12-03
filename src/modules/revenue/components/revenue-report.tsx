@@ -1,4 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { formatRupees, formatRupeesShort } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
@@ -70,8 +71,11 @@ export async function RevenueReport({
   read,
   category,
   today,
+  months,
 }: {
   read: Promise<RevenueMonth>;
+  /** v3.6: the six month rows, streamed in their own boundary under the summary card. */
+  months?: ReactNode;
   category: CategoryFilter;
   /** Today in IST (`todayIST()`): "Mark all N billed" marks them on this day by default. */
   today: string;
@@ -189,6 +193,8 @@ export async function RevenueReport({
           </p>
         ) : null}
       </div>
+
+      {months}
 
       {view.empty ? (
         <EmptyState title="No revenue this month." />

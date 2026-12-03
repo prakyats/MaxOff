@@ -58,6 +58,8 @@ const MONEY_NAMES = [
   "project_billing_history",
   "revenue_month_totals",
   "billing_mark_unbilled",
+  // v3.6: the Revenue page's six month rows
+  "revenue_months_summary",
   // the views' own functions and the over-amount check (schema app; migration money_reads_scoped)
   "item_values",
   "revenue_cycles",
