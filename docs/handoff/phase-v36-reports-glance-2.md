@@ -1,0 +1,49 @@
+# v3.6 "Reports at a glance", part 2 (`phase-v36-reports-glance-2`)
+
+Branched from `phase-v34-reports-glance` (part 1, #199) after `main` merged into it. Advisor answers, 3 Dec 2026:
+- **Q1 (a):** Revenue gets ONE new Owner-only read, `revenue_months_summary`, for the last six months, through `modules/revenue`, with pgTAP per role, streamed below the card behind its own traced skeleton.
+- **Q2:** People gets ONE new read, `report_people_days(from, to)`, Owner-only via `app.report_window`, using IST working days and holidays, with pgTAP per role. The strip shows for Week and Month, and for Custom only up to 31 days; a longer range shows one line instead.
+- **Q3:** Month uses the ring and a small bar per person from `month_summary`, with no new read. The day strip is for People only.
+- **Layout (advisor, 3 Dec, option a):** People's "Days" sits **below** "Tasks by person". The strips' height depends on how many people there are, so a section above them would move when they arrive.
+
+## Built (local, not pushed: no push until v3.4 is live and the advisor says go)
+- **Revenue** (`modules/revenue`):
+  - The money ring (Achieved of Potential) with the three figures and an adding-up bar (Achieved, Remaining, On hold, Not achieved in red) and its key.
+  - "Last six months" (`RevenueMonths`, ending with the month on screen): a small bar and "₹42k of ₹1.2 L" per month. Each row is a ViewLink, so a view with no history.
+  - Migration `20261203090000_v36_revenue_months_summary` (finance.view, invoker), pgTAP 157.
+  - The category filter now fits at 200 % text on a laptop (it was a fixed 32 rem width).
+- **Month** (`modules/attendance`):
+  - `TeamMonthGlance`: the ring of days worked of working days, Leave / Absent / Waiting for you, and a bar that adds up, with its key.
+  - `MonthBar` on each person's row.
+  - The loading screen now carries the page's description line.
+- **People** (`modules/reports`):
+  - `PeopleStrips`: one row per person, one cell per day (in, late, half, leave, absent, waiting, off, none, ahead), ending with what needs a word plus the person's tasks. A row is a DrillLink to the person.
+  - Migration `20261203100000_v36_report_people_days`, pgTAP 158.
+  - **Speed fix (3 Dec):** the days CTE is `materialized`, which takes the function from 650 ms to 5 ms for 132 people. I edited the file in place because it had never left this machine; I told the advisor.
+  - `listPeopleDays` pages past PostgREST's 1000 rows.
+- **3 Dec review nits on part 1:**
+  - `kind` is optional on `CompactLine` and `ApprovalPersonRow`.
+  - pgTAP 156, 157 and 158 check `prosecdef = false`.
+  - DATA-MODEL notes why `report_work_stuck_count` keeps `v_window`.
+  - IDEAS "Flaky on main": the runner port clash, `client-work:220`, and two-line Needs you rows against their skeleton.
+- **Guide** (Owner): the Revenue, Month and People topics are rewritten.
+  - Pictures retaken 3 Dec, 13:28–13:40 IST: `owner/revenue`, `owner/revenue-mark-all`, `owner/report-month-counts` (last month, with the row's bar), `owner/report-people`, and the new `owner/report-people-days`.
+  - The guide demo gives Sample Member a decided last month (`decidedLastMonth` in `e2e/guide-shots.ts`).
+  - The team ring and the six months are described in words only: with the seed's ~130 fixture members, local pictures would read "0 of 3564" and "₹0".
+
+## Checks
+- `pnpm check` green at 6fe0da7 (after a fresh `pnpm db:reset`).
+- e2e green locally:
+  - `reports-glance.spec.ts`: part 1, plus part 2 (Revenue, Month, People, and installed back at 375 and 430), on desktop, mobile and mobile-lg, twice over.
+  - `loading-screens.spec.ts`: every `/reports*` entry, including the new Revenue months, Month and People strips entries.
+  - `revenue.spec.ts`.
+- New reads for the PR's speed-ab-reads block:
+  - `/reports/revenue`: + `revenue_months_summary`.
+  - `/reports/people`: + `report_people_days`, one call for a team under ~33 people, one more call per 1000 rows above that.
+  - `/reports/month`: no new read.
+
+## Next
+1. Wait for the advisor: v3.4 live, then "your turn".
+2. Merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run).
+3. Speed gate: same-machine A/B for Owner, Admin and Crew on the touched routes (`/reports/revenue`, `/reports/month`, `/reports/people`, `/today` through the shared `CompactLine`). Reads must match apart from the two declared additions. Then the CI cap probe against `main-maxoff-staging`.
+4. READY post: the probe table, and the design passes done by hand against DESIGN.md (no plugins in this session).

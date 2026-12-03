@@ -48,6 +48,7 @@
 | fix: live refresh after a move (dashboards:261) | `fix-live-refresh-move-race` (#193) | spec only (advisor): 261 drains the late notice first; the app is unchanged | PR run → merge | `docs/handoff/fix-live-refresh-move-race.md` |
 | fix: specs wait for hydration / layout | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | ONE push → PR (its run is the only run) | `docs/handoff/fix-tasks-spec-hydrated.md` |
 | v3.4 Reports at a glance (part 1) | `phase-v34-reports-glance` (#199) | pushed 16204dd; A/B Admin + Crew PASS; Owner /reports fixed by `report_work_stuck_count`; review fixes + Needs you line 2 batched | Owner A/B re-run → ONE push → PR run → READY | `docs/handoff/phase-v34-reports-glance.md` |
+| v3.6 Reports at a glance (part 2) | `phase-v36-reports-glance-2` @ 6fe0da7 (local) | built: Revenue ring + six months, Month ring + row bars, People day strips (below the tasks); guide + pictures; e2e + `pnpm check` green | v3.4 live → merge `main` → ONE push → PR run → A/B (all roles for the touched routes) → READY | `docs/handoff/phase-v36-reports-glance-2.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
