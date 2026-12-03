@@ -349,7 +349,7 @@ function keptKeys(page: Page): Promise<string[]> {
       try {
         decoded = decodeURIComponent(tree);
       } catch {
-        // kept as stored
+        // Kept as stored.
       }
       return `${url.pathname} segment=${url.searchParams.get("segment") ?? ""} tree=${decoded}`;
     });
@@ -391,6 +391,42 @@ function keepsColdOpen(page: Page, path: string): Promise<boolean> {
     },
     { name: SHELL_CACHE, path },
   );
+}
+
+/**
+ * Records every RSC request a page sends (elapsed ms since `mark()`, kind, address, whether the worker
+ * answered it), for a red's report only: it changes nothing the test does.
+ */
+function recordRsc(page: Page): { lines: string[]; mark: (what: string) => void } {
+  const lines: string[] = [];
+  let t0 = performance.now();
+  page.on("request", (request) => {
+    const headers = request.headers();
+    if (headers["rsc"] !== "1") return;
+    const kind =
+      headers["next-router-prefetch"] !== "1"
+        ? "navigation"
+        : headers["next-router-segment-prefetch"]
+          ? `prefetch ${headers["next-router-segment-prefetch"]}`
+          : "prefetch loading";
+    const path = new URL(request.url()).pathname;
+    lines.push(`${Math.round(performance.now() - t0)} sent ${kind} ${path}`);
+    request
+      .response()
+      .then((response) =>
+        lines.push(
+          `${Math.round(performance.now() - t0)} done ${kind} ${path} ${response?.status() ?? "-"}${response?.fromServiceWorker() ? " (worker)" : ""}`,
+        ),
+      )
+      .catch(() => lines.push(`${Math.round(performance.now() - t0)} failed ${kind} ${path}`));
+  });
+  return {
+    lines,
+    mark: (what) => {
+      t0 = performance.now();
+      lines.push(`0 ${what}`);
+    },
+  };
 }
 
 /**
@@ -557,6 +593,21 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
       const { viewer, fixture, second } = COLD_TAPS[role];
 
       let taskId = "";
+      // A red's evidence (instant-skeleton:529, 3 Dec 2026: the cause of a rare Owner red is not
+      // known): the RSC requests from home on and every key the worker keeps. Nothing the test
+      // does depends on it.
+      let evidence: { page: Page; lines: string[] } | null = null;
+      test.afterEach(async ({}, info) => {
+        const kept = evidence;
+        evidence = null;
+        if (!kept || info.status === info.expectedStatus) return;
+        await info.attach("RSC requests", {
+          body: kept.lines.join("\n"),
+          contentType: "text/plain",
+        });
+        const keys = await keptKeys(kept.page).catch((error: unknown) => [String(error)]);
+        await info.attach("kept shell keys", { body: keys.join("\n"), contentType: "text/plain" });
+      });
       test.beforeAll(async ({}, info) => {
         // The phone projects only, as the test (their people are seeded for those alone).
         if (!info.project.use.isMobile) return;
@@ -605,24 +656,19 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         // A warm visit: home, then Tasks, where the task's row is seen. Tasks' own row: home links
         // the task too, and stays on screen until Tasks commits (a row found there is gone a moment
         // later), so the row is found once Tasks is the page.
+        const rsc = recordRsc(page);
+        evidence = { page, lines: rsc.lines };
         await page.goto(home);
         await hydrated(page);
+        rsc.mark("home hydrated");
         // The day's first open: the bar's Tasks link is prefetched from home before anyone taps it,
         // and the worker keeps it in the form a cold reopen asks for (`keepsColdOpen`). Keys, not
         // addresses: a Today task row's prefetch sent before the bar's held the `tasks` segment, so
         // the bar's went as `(list)` "refetch" under another key, which a reopen in the other order
         // missed (1 run in 10). Today's task rows now wait for the bar's to leave
         // (`tab-prefetch-gate.ts`), so the order, and the key, is always the same.
-        try {
-          await expect.poll(() => keepsColdOpen(page, "/tasks")).toBe(true);
-        } catch (error) {
-          // The evidence for a red: every key the worker keeps, with its segment and tree.
-          await test.info().attach("kept shell keys", {
-            body: (await keptKeys(page)).join("\n"),
-            contentType: "text/plain",
-          });
-          throw error;
-        }
+        // A red attaches every kept key and the RSC timeline (the afterEach above).
+        await expect.poll(() => keepsColdOpen(page, "/tasks")).toBe(true);
         await page.locator('[data-slot="bottom-nav"] a[href="/tasks"]').click();
         await expect(page).toHaveURL(/\/tasks$/);
         const row = page
@@ -652,6 +698,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         await coldWorker(context, baseURL!);
         await page.reload();
         await hydrated(page);
+        rsc.mark("reopened home hydrated");
         const historyAtHome = await page.evaluate(() => history.length);
 
         // A bottom-bar tab.
