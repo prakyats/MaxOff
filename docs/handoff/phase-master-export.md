@@ -56,9 +56,12 @@ Implementation:
 - Speed probe: `/reports/exports` (Owner) added to `perf-gate.mjs`.
 - PERMISSIONS and DATA-MODEL rows.
 
-## Next
-1. Advisor review of the card (sample), then guide picture and a loading-screens hold for `/reports/exports`.
-2. Merge main; A/B (Owner: /reports gains no read; /reports/exports new); ONE push after fix-bar-prefetch-first; PR.
+## Design pass and DoD (advisor 3 Dec)
+- Matched `docs/design/exports-sample.html` (branch design/reports-locked): page title "Exports"; the master card first with the design's words (title, "One file with all of MaxOff…", the Includes line); a full-width solid action "Export everything (.md) · as of now", then Copy for AI as the only solid once Ready; "Last: …" under it. Nothing drawn yet for the later exports (Client review, Books).
+- The More reports row is "Exports · Everything, for your AI assistant".
+- Guide picture `owner/exports` (3 Dec, 9:31 pm IST) and a loading-screens hold (`export_state` held; the action and the last line traced). The card's words live in `domain/copy.ts` (a server loading file can't read values from a client file).
+- pgTAP renumbered 174 (v3.5 holds 172/173). Index lock: 5.7 ms on the measure seed (4,411 rows); 467 ms on a 1,001,297-row copy.
+- Merged main 6f83858c; `pnpm check` green; loading-screens + exports e2e green on 3 projects.
 
-## Status
-- Built locally on main 51caed43; nothing pushed (push order: fix-bar-prefetch-first, then this).
+## Next
+1. CI full run + speed A/B on the PR; then the owner's walk.

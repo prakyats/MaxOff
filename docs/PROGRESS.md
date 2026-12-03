@@ -51,7 +51,7 @@
 | v3.4 Reports at a glance (part 1) | merged (#199) | **live** as `v3.4.0` (3 Dec 2026: tagged 8de71a2e, production deploy 47080104716 success, health 200) | — | `docs/handoff/phase-v34-reports-glance.md` |
 | v3.6 Reports at a glance (part 2) | merged (#202) | **live** as `v3.6.0` (3 Dec, tag on 667ea463, deploy 47127067291, health 200) | — | `docs/handoff/phase-v36-reports-glance-2.md` |
 | v3.7 Reports landing, final | merged (#205) | **live** as `v3.7.0` (3 Dec, tag on 51caed43, deploy 47138160429, health 200) | — | `docs/handoff/phase-v37-reports-landing.md` |
-| Master export (Export for AI) | `phase-master-export` (local) | built: export_record/export_state + pgTAP 174, builder, POST route, /reports/exports, e2e, guide text | advisor review of the card; push after fix-bar-prefetch-first → PR | `docs/handoff/phase-master-export.md` |
+| Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
