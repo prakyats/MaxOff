@@ -7,6 +7,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   KpiCardSkeleton,
+  daysLeftIn,
   monthOf,
   ReportRowKeySkeleton,
   ReportsBriefSkeleton,
@@ -43,7 +44,10 @@ export default async function Loading() {
         <div role="status" aria-busy="true" aria-label="Loading reports">
           {/* The brief (v3.4): its header, ring and counts, bar, clock and stuck row. */}
           <div className="mb-4">
-            <ReportsBriefSkeleton month={formatIST(istDayStart(monthOf(today).from), "MMMM")} />
+            <ReportsBriefSkeleton
+              month={formatIST(istDayStart(monthOf(today).from), "MMMM")}
+              daysLeft={daysLeftIn(monthOf(today), today)}
+            />
           </div>
           {/* "‹Month› so far" (major change 7): the heading and its four tiles. */}
           <MonthStripSkeleton />

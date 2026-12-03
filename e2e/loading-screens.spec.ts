@@ -333,11 +333,11 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   {
     role: "owner",
     path: "/reports",
-    marker: 'data-slot="reports-brief-loading"',
+    marker: 'data-slot="reports-brief-pending"',
     hold: "/rest/v1/rpc/report_client_board_v2",
     trace: {
       "the brief's stuck row": {
-        held: '[data-slot="reports-brief-loading"] > :last-child',
+        held: '[data-slot="reports-brief-pending"] [data-slot="reports-brief-loading"] > :last-child',
         settled: '[data-slot="brief-stuck"]',
       },
     },

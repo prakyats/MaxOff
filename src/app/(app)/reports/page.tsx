@@ -92,7 +92,14 @@ export default async function ReportsPage({
     <>
       <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
       <div className="mb-4">
-        <Suspense fallback={<ReportsBriefSkeleton month={monthName} />}>
+        <Suspense
+          fallback={
+            // The page's own wait for the brief (loading-screens holds its board read here).
+            <div data-slot="reports-brief-pending">
+              <ReportsBriefSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
+            </div>
+          }
+        >
           <BriefSection
             board={board}
             stuck={stuck}

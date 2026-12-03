@@ -114,7 +114,14 @@ export function ReportsBrief({
 }
 
 /** The brief while it reads: the header, the ring beside its counts, the bar, the clock, the stuck row. */
-export function ReportsBriefSkeleton({ month }: { month: string }) {
+export function ReportsBriefSkeleton({
+  month,
+  daysLeft,
+}: {
+  month: string;
+  /** The header's days left, drawn as its own words unseen so they wrap as the brief's do. */
+  daysLeft: number | null;
+}) {
   return (
     <section
       aria-labelledby="reports-brief-title"
@@ -123,9 +130,13 @@ export function ReportsBriefSkeleton({ month }: { month: string }) {
       className={FRAME}
     >
       <BriefHeader month={month}>
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-3.5 w-36" />
-        </span>
+        {daysLeft !== null ? (
+          <span className="text-sm">
+            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+              {daysLeftWords(daysLeft)}
+            </span>
+          </span>
+        ) : null}
       </BriefHeader>
       <div aria-hidden className="flex flex-wrap items-center gap-3 sm:gap-4">
         <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />

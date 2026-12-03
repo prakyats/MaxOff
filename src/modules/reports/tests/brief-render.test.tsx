@@ -14,7 +14,7 @@ describe("the Reports brief's empty state (advisor review, #199)", () => {
     const empty = renderToStaticMarkup(
       <ReportsBrief totals={EMPTY_BOARD} stuck={0} month="December" share={10} daysLeft={28} />,
     );
-    const skeleton = renderToStaticMarkup(<ReportsBriefSkeleton month="December" />);
+    const skeleton = renderToStaticMarkup(<ReportsBriefSkeleton month="December" daysLeft={28} />);
     // The skeleton's boxes, in its order: the ring band, the bar, the clock, the stuck row.
     expect(skeleton).toContain("rounded-full size-[5.5rem]");
     for (const slot of ["done-ring", "parts-bar", "month-clock", "brief-stuck"]) {
