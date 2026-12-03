@@ -698,7 +698,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/month-close": {
     src: "/guide/owner/month-close.webp",
     width: 1190,
-    height: 400,
+    height: 572,
     alt: "Last month's close screen: what is still waiting, each with a count, and the Close button highlighted with how many things are still waiting.",
   },
   "owner/send-back": {
