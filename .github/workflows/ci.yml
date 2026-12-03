@@ -166,6 +166,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
+      # ports (supabase/config.toml, the hold proxy's 54331) sit inside Linux's ephemeral range
+      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
+      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
+      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
+      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
+      - name: Reserve the local stack's ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -173,11 +181,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Supabase's local ports (supabase/config.toml, and the hold proxy's 54331) sit inside Linux's
-      # ephemeral range (32768-60999), so an outgoing connection made while the images pull can take
-      # one first: "failed to bind host port 0.0.0.0:54322/tcp: address already in use" (pgTAP, CI run
-      # 42077454642). Reserved, the kernel never hands them out as a source port; a bind still works.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
+      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
+      # owner, so an "address already in use" says who held the port.
+      - name: Nothing holds the local stack's ports
+        run: |
+          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54331 )' || true)"
+          if [ -n "$held" ]; then
+            echo "$held"
+            echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
+          else
+            echo "No socket on 54320-54331."
+          fi
       # Only Postgres is needed for pgTAP; skipping the other services keeps the job short.
       - run: pnpm supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: pnpm db:test
@@ -220,6 +234,14 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
+      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
+      # ports (supabase/config.toml, the hold proxy's 54331) sit inside Linux's ephemeral range
+      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
+      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
+      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
+      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
+      - name: Reserve the local stack's ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -253,11 +275,17 @@ jobs:
       # waits until 00:01 IST first, before the database exists, so the server, Postgres and the
       # attendance jobs all agree on "today" from the first spec to the last.
       - run: node scripts/wait-for-ist-day.mjs
-      # Supabase's local ports (supabase/config.toml, and the hold proxy's 54331) sit inside Linux's
-      # ephemeral range (32768-60999), so an outgoing connection made while the images pull can take
-      # one first: "failed to bind host port 0.0.0.0:54322/tcp: address already in use" (pgTAP, CI run
-      # 42077454642). Reserved, the kernel never hands them out as a source port; a bind still works.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
+      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
+      # owner, so an "address already in use" says who held the port.
+      - name: Nothing holds the local stack's ports
+        run: |
+          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54331 )' || true)"
+          if [ -n "$held" ]; then
+            echo "$held"
+            echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
+          else
+            echo "No socket on 54320-54331."
+          fi
       # Realtime runs too (5A build decision 23): the live bell, proved through the hold proxy by
       # e2e/notifications.spec.ts; global setup waits for a channel to join.
       - run: pnpm supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
@@ -397,6 +425,14 @@ jobs:
       matrix:
         role: [owner, admin, staff]
     steps:
+      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
+      # ports (supabase/config.toml, the hold proxy's 54331) sit inside Linux's ephemeral range
+      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
+      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
+      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
+      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
+      - name: Reserve the local stack's ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -423,9 +459,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm install --frozen-lockfile
         working-directory: ${{ runner.temp }}/ab-base
-      # Supabase's local ports sit inside Linux's ephemeral range: reserved before the stack starts,
-      # as in the e2e job (tests/ci-ports.test.ts).
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
+      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
+      # owner, so an "address already in use" says who held the port.
+      - name: Nothing holds the local stack's ports
+        run: |
+          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54331 )' || true)"
+          if [ -n "$held" ]; then
+            echo "$held"
+            echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
+          else
+            echo "No socket on 54320-54331."
+          fi
       # The head's schema (migrations are expand-only, so the base runs on it as main runs on a
       # database a release ahead) and seed.sql, as the e2e job starts it.
       - run: pnpm supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
