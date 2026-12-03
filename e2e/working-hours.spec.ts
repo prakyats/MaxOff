@@ -496,9 +496,10 @@ test("the Owner's Today: the Late line (amber), and the month counts", async ({
   )[0]!.full_name;
   await owner.goto("/reports/month");
   const row = owner.locator('[data-slot="team-month-row"]', { hasText: name });
-  await expect(row.locator('[data-count="late"]')).toContainText(/Late\s*[1-9]/);
-  await expect(row.locator('[data-count="unanswered"]')).toContainText("Left early, not answered");
-  await expect(row.locator('[data-count="half"]')).toContainText("Half days");
+  // The owner's declutter (3 Dec 2026): the row's strip shows the days, today among them; the
+  // counts per kind are one tap deeper, on the person's month (below).
+  await expect(row.locator('[data-slot="day-strip"] [data-today]')).toHaveCount(1);
+  await expect(row.locator("[data-count]")).toHaveCount(0);
   await expectNoHorizontalScroll(owner);
   await owner.goto(`/people/${await memberIdOf(email)}/month`);
   const line = owner.locator('[data-slot="month-line"][data-line="hours-late"]');

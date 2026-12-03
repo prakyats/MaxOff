@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 
 import { type BoardBar, type BoardFacts, percentOf, type Tone } from "../domain/owner-reports";
 
@@ -20,20 +21,9 @@ export const TONE_TEXT: Record<Tone, string> = {
   quiet: "text-muted-foreground",
 };
 
-/**
- * The ring's size (owner 2 Dec 2026): 88 px on a phone so it shares one band with its four counts,
- * 112 px from `sm` up. Shared with the skeletons that trace it.
- */
-export const RING_SIZE = "size-[5.5rem] sm:size-28";
+export { RING_SIZE };
 
-/** The ring's circle: radius and stroke in its 100-unit box (the label keeps clear of the stroke). */
-const RING_R = 44;
-const RING_STROKE = 8;
-
-/**
- * The ring: the share done, the done count big inside it and "of 16" small under it (owner 2 Dec
- * 2026: the label never touches the stroke, at any width or text size; "done" is in the name).
- */
+/** The deliverables' ring: the done count big inside it and "of 16" small under it. */
 export function DoneRing({
   done,
   planned,
@@ -45,49 +35,15 @@ export function DoneRing({
 }) {
   const value = percentOf(done, planned) ?? 0;
   return (
-    <div
-      role="img"
-      aria-label={planned === 0 ? "Nothing planned" : `${done} of ${planned} done (${value}%)`}
-      data-slot="done-ring"
-      className={cn("relative shrink-0", RING_SIZE, className)}
+    <GlanceRing
+      value={value}
+      slot="done-ring"
+      label={planned === 0 ? "Nothing planned" : `${done} of ${planned} done (${value}%)`}
+      className={className}
     >
-      <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
-        <circle
-          cx="50"
-          cy="50"
-          r={RING_R}
-          fill="none"
-          strokeWidth={RING_STROKE}
-          className="stroke-neutral-soft"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r={RING_R}
-          fill="none"
-          strokeWidth={RING_STROKE}
-          pathLength={100}
-          strokeDasharray={`${value} ${100 - value}`}
-          strokeLinecap={value > 0 && value < 100 ? "round" : "butt"}
-          className="stroke-success"
-          data-slot="done-ring-stroke"
-        />
-      </svg>
-      <span className="absolute inset-0 grid place-content-center text-center">
-        <span
-          aria-hidden
-          data-slot="done-ring-label"
-          className="flex flex-col items-center gap-0.5 leading-none"
-        >
-          <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">
-            {done}
-          </span>
-          <span className="text-muted-foreground text-xs leading-none tabular-nums">
-            of {planned}
-          </span>
-        </span>
-      </span>
-    </div>
+      <span className="text-xl leading-none font-semibold tabular-nums sm:text-2xl">{done}</span>
+      <span className="text-muted-foreground text-xs leading-none tabular-nums">of {planned}</span>
+    </GlanceRing>
   );
 }
 
@@ -101,7 +57,7 @@ const PARTS: readonly [keyof BoardBar, string][] = [
 
 /**
  * The five parts in the owner's order, done (green), overdue (red), no date (amber), on track
- * (grey) and on hold (hatched), with a hair of space between them; they add up to the planned.
+ * (grey) and on hold (hatched); they add up to the planned.
  */
 export function PartsBar({
   bar,
@@ -115,24 +71,12 @@ export function PartsBar({
   slot?: string;
 }) {
   return (
-    <div
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      data-slot={slot}
-      className={cn("bg-neutral-soft flex w-full gap-px overflow-hidden rounded-full", className)}
-    >
-      {PARTS.map(([part, tone]) =>
-        bar[part] > 0 ? (
-          <span
-            key={part}
-            data-part={part}
-            className={cn("h-full", tone)}
-            style={{ width: `${bar[part]}%` }}
-          />
-        ) : null,
-      )}
-    </div>
+    <GlanceBar
+      slot={slot}
+      label={label}
+      className={className}
+      parts={PARTS.map(([part, fill]) => ({ part, share: bar[part], fill }))}
+    />
   );
 }
 

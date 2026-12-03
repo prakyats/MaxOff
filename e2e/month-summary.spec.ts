@@ -108,12 +108,15 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await page.getByRole("link", { name: "Previous month" }).click();
   await expect(page).toHaveURL(new RegExp(`/reports/month\\?month=${month}$`));
   const row = page.locator('[data-slot="team-month-row"]').filter({ hasText: personName(info) });
-  await expect(row).toContainText("Worked 1 of");
-  await expect(row).toContainText("additional leave 2");
-  await expect(row).toContainText("1 day waiting for your review");
-  await expect(row.locator('[data-slot="team-month-unpaid"]')).toHaveText(
-    "₹420.50 to pay · 2 claims",
-  );
+  // The owner's declutter (3 Dec 2026): worked of the working days, the strip, and what is to pay;
+  // leave, absence and the waiting day are on the strip, their counts on the person's month.
+  await expect(row.locator('[data-slot="team-month-worked"]:visible')).toHaveText(/^1 of \d+$/);
+  await expect(row.locator('[data-slot="day-strip"] [data-status="waiting"]')).toHaveCount(1);
+  if (info.project.name === "desktop") {
+    await expect(row.locator('[data-slot="team-month-unpaid"]')).toHaveText("₹420.50");
+  } else {
+    await expect(row.locator('[data-slot="team-month-meta"]')).toContainText("₹420.50 to pay");
+  }
 
   // Their month: the lines, and the claims.
   await row.getByRole("link").click();

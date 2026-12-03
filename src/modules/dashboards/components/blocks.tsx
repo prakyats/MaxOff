@@ -167,7 +167,8 @@ export function ApprovalPersonRow({
   slot = "approval-person-row",
 }: {
   href: string;
-  kind: string;
+  /** Left out, the row starts with its detail (an attendance row's state and day, v3.4). */
+  kind?: string;
   name: string;
   /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
   action?: string;

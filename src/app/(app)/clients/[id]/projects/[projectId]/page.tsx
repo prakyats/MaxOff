@@ -172,7 +172,14 @@ export default async function ProjectPage({
     ...asking.map((cycle) =>
       cycle.id === chosen?.id ? Promise.resolve(null) : listItems(cycle.id),
     ),
-  ]);
+  ]); // v3.6 (owner, 3 Dec 2026): a retainer's cycle says its On hold and Closed, not achieved apart from
+  // Remaining when the project is held or the cycle has a cancelled deliverable; known here without
+  // the money read, so the Billing skeleton draws the same line.
+  const billingParts =
+    project.recurrence !== "one_time" &&
+    chosen !== null &&
+    (project.heldAt !== null || items.some((item) => item.state === "cancelled"));
+
   const listTitles = blueprints.filter((line) => !line.archived).map((line) => line.title);
   const extrasOf = asking
     .map((cycle, index) => ({
@@ -572,6 +579,7 @@ export default async function ProjectPage({
                 // Billed, Adjust and planned list need a cycle in view.
                 cycle={project.recurrence === "one_time" ? ordered.length > 0 : chosen !== null}
                 completed={project.recurrence === "one_time" && project.state === "completed"}
+                parts={billingParts}
                 status={
                   project.recurrence === "one_time" &&
                   oneTimeStatusExpected({
@@ -584,7 +592,12 @@ export default async function ProjectPage({
               />
             }
           >
-            <BillingSection read={billing} today={today} />
+            <BillingSection
+              read={billing}
+              today={today}
+              held={project.heldAt !== null}
+              parts={billingParts}
+            />
           </Suspense>
         ) : null}
       </div>

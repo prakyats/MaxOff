@@ -110,6 +110,14 @@ export const MEMBER_ROUTES = [
     roles: ["owner"],
     landmark: ["revenue-summary", "revenue-error"],
   },
+  // v3.6 (advisor 3 Dec 2026): the Owner's Month report, so a release that changes its reads (v3.6:
+  // the day strips, the directory's photos) is measured head against base like every route.
+  {
+    name: "/reports/month",
+    path: "/reports/month",
+    roles: ["owner"],
+    landmark: ["team-month", "empty-state"],
+  },
   { name: "/leave", path: "/leave", roles: ["admin", "staff"], landmark: ["leave-balance"] },
   {
     name: "/leave/attendance",
