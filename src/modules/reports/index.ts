@@ -68,6 +68,7 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
 export {
   getClientBoard,
   getWorkStuckCount,
+  listPeopleDays,
   listAdminFacts,
   listClientWork,
   listClientBoard,
@@ -184,3 +185,6 @@ export {
   type RowKey,
   stuckKey,
 } from "./domain/brief";
+/** The People report's day strips (v3.6, `report_people_days`). */
+export { PeopleStrips, PeopleStripsSkeleton } from "./components/people-strips";
+export { showsStrip, STRIP_MAX_DAYS, stripsOf } from "./domain/people-days";

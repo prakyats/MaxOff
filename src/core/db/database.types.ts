@@ -6397,6 +6397,14 @@ export type Database = {
           revision_loops: number;
         }[];
       };
+      report_people_days: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          status: string;
+          work_date: string;
+        }[];
+      };
       report_stage_durations: {
         Args: { p_from: string; p_to: string };
         Returns: {

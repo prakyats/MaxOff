@@ -23,7 +23,13 @@ import {
   ENGAGEMENT_LABELS,
   ENGAGEMENTS,
   listDelays,
+  listPeopleDays,
   listPeopleFacts,
+  PeopleStrips,
+  PeopleStripsSkeleton,
+  showsStrip,
+  STRIP_MAX_DAYS,
+  stripsOf,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   PersonCard,
@@ -67,7 +73,9 @@ export default async function PeopleReportPage({
     period.kind === "month"
       ? getMonthSummary(monthOf(period.from), undefined, { hours: true })
       : Promise.resolve(null);
-  startEarly(facts, delays, directory, month);
+  // v3.6: the day strips, their own read (Week, Month, and Custom up to 31 days).
+  const strips = showsStrip(period) ? listPeopleDays(period.from, period.to) : null;
+  startEarly(facts, delays, directory, month, ...(strips ? [strips] : []));
   return (
     <>
       <PageHeader
@@ -89,6 +97,18 @@ export default async function PeopleReportPage({
         </div>
       ) : null}
       <div className="flex min-w-0 flex-col gap-6" data-slot="people-report">
+        <section aria-labelledby="days-title" className="flex min-w-0 flex-col gap-2">
+          <ReportHeading id="days-title">Days</ReportHeading>
+          {strips ? (
+            <Suspense fallback={<PeopleStripsSkeleton />}>
+              <StripsSection strips={strips} directory={directory} facts={facts} />
+            </Suspense>
+          ) : (
+            <p className="text-muted-foreground text-sm" data-slot="people-strips-note">
+              The days show for a period of up to {STRIP_MAX_DAYS} days.
+            </p>
+          )}
+        </section>
         <section aria-labelledby="people-title" className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="people-title">Tasks by person</ReportHeading>
           <Suspense fallback={<PeopleSkeleton period={period} />}>
@@ -103,6 +123,33 @@ export default async function PeopleReportPage({
         </section>
       </div>
     </>
+  );
+}
+
+/** The day strips (v3.6): the person's name from the directory, their tasks from the facts read. */
+async function StripsSection({
+  strips,
+  directory,
+  facts,
+}: {
+  strips: Promise<{ memberId: string; date: string; status: string }[]>;
+  directory: Promise<TeamMember[]>;
+  facts: Promise<PersonFacts[]>;
+}) {
+  const [rows, members, taskFacts] = await Promise.all([strips, directory, facts]);
+  if (rows.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm" data-slot="people-strips-empty">
+        Nobody marked attendance in this period.
+      </p>
+    );
+  }
+  return (
+    <PeopleStrips
+      strips={stripsOf(rows)}
+      names={new Map(members.map((member) => [member.id, member.fullName]))}
+      tasks={new Map(taskFacts.map((row) => [row.memberId, row]))}
+    />
   );
 }
 

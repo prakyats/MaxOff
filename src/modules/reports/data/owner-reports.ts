@@ -135,6 +135,23 @@ export const listWorkStuck = cache(
   },
 );
 
+/** The People report's day strips (v3.6, `report_people_days`): one word per person and IST day. */
+export const listPeopleDays = cache(
+  async (
+    from: ISODate,
+    to: ISODate,
+  ): Promise<{ memberId: string; date: string; status: string }[]> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_people_days", { p_from: from, p_to: to });
+    if (error) throw error;
+    return data.map((row) => ({
+      memberId: row.member_id,
+      date: row.work_date,
+      status: row.status,
+    }));
+  },
+);
+
 /**
  * How many deliverables are stuck now, and how many of them red (v3.4, the Reports brief:
  * `report_work_stuck_count`, the stuck half of `report_work_stuck` without its stage durations).
