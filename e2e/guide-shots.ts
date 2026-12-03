@@ -1369,6 +1369,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/client-summary",
     path: (demo) => `/clients/${demo.clientId}`,
+    // v3.4: the ring makes the section taller; it is centred so it is whole in the picture.
+    prepare: (page) =>
+      page
+        .locator('[data-slot="client-deliverables"]')
+        .evaluate((section) => section.scrollIntoView({ block: "center" })),
     highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
     // The section alone: the Overview above it is taller than the picture.
     crop: (page) => page.locator('[data-slot="client-deliverables"]'),

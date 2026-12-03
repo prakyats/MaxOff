@@ -5,7 +5,7 @@ Owner-approved 1–2 Dec 2026 (sample on PR #181: `docs/design/reports-at-a-glan
 ## RESUME HERE (owner pause 2 Dec 2026, 23:45 IST)
 Everything the advisor asked for on 2 Dec is built and committed (`pnpm check` green at e185c42): the brief, row keys, masked Revenue, client ring; the By Admin next action (`report_admin_facts_v2`); the ring fix (88 px phone ring, label clear, 2×2 counts); the brief's pace words dropped; the avatar → /me. Backup: `wip/phase-v34-reports-glance` (its tip carries `[skip ci]` so no preview applied the migration to staging). Next, in order:
 1. Wait for the advisor's resume message. Start nothing else.
-2. In the IST daytime window (no GUIDE_ANYTIME): fresh `pnpm db:reset`, then `pnpm guide:screenshots` for `owner/reports`, `owner/client-summary`, `owner/report-client-work-admin`, plus any shot that shows the laptop header avatar; commit `public/guide/**` + `shots.generated.ts`.
+2. DONE 3 Dec (11:20 IST): in the IST daytime window (no GUIDE_ANYTIME): fresh `pnpm db:reset`, then `pnpm guide:screenshots` for `owner/reports`, `owner/client-summary`, `owner/report-client-work-admin`, plus any shot that shows the laptop header avatar; commit `public/guide/**` + `shots.generated.ts`.
 3. Wait for "your turn": merge `main`, `pnpm check`, ONE push of `phase-v34-reports-glance`, open the PR (its run is the only run). The migration reaches staging with that push.
 4. Speed gate: every route for every role (shared header changed), one probe set against `main-maxoff-staging` when the advisor says the baseline is fresh; same-machine A/B for `/reports/client-work?view=admin`.
 5. READY post: probe table, design passes done by hand (no plugins), the 12 px label deviation.
@@ -14,7 +14,7 @@ Everything the advisor asked for on 2 Dec is built and committed (`pnpm check` g
 - Local commits only (lane held by v3.2.1 + a tests-only PR). **Do not push until the advisor says "your turn".** Then: merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run), then the speed gate (Owner probe of `/reports` and `/clients/:client` against `main-maxoff-staging`, when the advisor says the baseline is fresh).
 - `pnpm check` green locally (pgTAP needs a fresh `pnpm db:reset` after any e2e run).
 - e2e green locally: `reports-glance.spec.ts` (desktop, mobile, mobile-lg: 18/18), `client-deliverables`, `revenue`, `owner-reports`, `month-summary`, `loading-screens`, `mobile`, `where-work-is-stuck`, `on-hold`, `first-wave` (/reports ≤ 6 reads with the brief's two).
-- Guide text updated (owner: new topic "Read Reports at a glance"; Month, client summary, On hold and Revenue topics). **Pictures not retaken yet (advisor: before the push, tomorrow's daytime window, no GUIDE_ANYTIME):** `pnpm guide:screenshots` for `owner/reports`, `owner/client-summary` and `owner/report-client-work-admin` in one run inside its IST daytime window, then commit `public/guide/owner/*.webp` + `shots.generated.ts`.
+- Guide text updated (owner: new topic "Read Reports at a glance"; Month, client summary, On hold and Revenue topics). **Pictures retaken 3 Dec 2026 (11:20 IST run):** `pnpm guide:screenshots` for `owner/reports`, `owner/client-summary` and `owner/report-client-work-admin` in one run inside its IST daytime window, then commit `public/guide/owner/*.webp` + `shots.generated.ts`.
 - Sample shots: `docs/handoff/samples/v34-{reports,client}-{375,1280}.png` (local data, made-up names).
 
 ## Addition (owner 2 Dec 2026, via the advisor): the By Admin card's next action
