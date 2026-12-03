@@ -14,9 +14,11 @@ export {
   getClaimSetup,
   getReceiptAbove,
   listApprovedInMonth,
+  listApprovedUnpaid,
   listMemberMonthClaims,
   listOwnClaims,
   listPendingClaims,
 } from "./data/claims";
 export type { ClaimSetup, ExpenseClaim } from "./domain/claims";
-export { claimsLabel, formatRupees, unpaidTotal } from "./domain/claims";
+export { claimsLabel, formatRupees, unpaidTotal, unpaidSoFar } from "./domain/claims";
+export { ExpensesToPayRow } from "./components/expenses-to-pay-row";

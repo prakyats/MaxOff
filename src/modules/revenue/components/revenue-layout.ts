@@ -29,3 +29,18 @@ export const REVENUE_CLIENT_HEAD = "flex min-h-16 flex-col justify-center gap-0.
 export const REVENUE_LINE = "flex min-h-16 items-center gap-3 px-4 py-2";
 export const REVENUE_LINE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
 export const REVENUE_LINE_FIGURE = "flex shrink-0 flex-col items-end gap-0.5 text-right";
+
+/** The money bar's parts (v3.6 Revenue, v3.7 the Money card), in the locked design's colours. */
+export const MONEY_FILLS = {
+  achieved: "bg-success",
+  remaining: "bg-neutral/40",
+  onHold: "held-stripes",
+  // The locked Reports design (3 Dec 2026): closed, not achieved is neutral, never red.
+  notAchieved: "bg-neutral-soft",
+} as const;
+export const MONEY_NAMES = {
+  achieved: "Achieved",
+  remaining: "Remaining",
+  onHold: "On hold",
+  notAchieved: "Closed, not achieved",
+} as const;

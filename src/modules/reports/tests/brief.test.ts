@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { briefStuckWords, clientWorkKey, daysLeftWords, monthKey, stuckKey } from "../domain/brief";
-import { EMPTY_BOARD } from "../domain/owner-reports";
+import {
+  briefStuckWords,
+  clockCaption,
+  daysLeftWords,
+  unplannedWords,
+  workingDaysLeftWords,
+} from "../domain/brief";
 
 describe("the Reports brief's words", () => {
   it("counts the days left with today in, as the pace does", () => {
@@ -17,43 +22,19 @@ describe("the Reports brief's words", () => {
   });
 });
 
-describe("the report rows' key numbers", () => {
-  it("Client work: done of planned, the five parts adding up to the bar", () => {
-    const key = clientWorkKey({
-      ...EMPTY_BOARD,
-      planned: 10,
-      done: 4,
-      overdue: 1,
-      noDate: 2,
-      onTrack: 3,
-    });
-    expect(key.text).toBe("4 of 10 done");
-    expect(key.parts.map((part) => part.part)).toEqual(["done", "overdue", "noDate", "onTrack"]);
-    expect(key.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
-    expect(clientWorkKey(EMPTY_BOARD)).toEqual({
-      text: "Nothing planned",
-      tone: "quiet",
-      parts: [],
-    });
+describe("the Work card's unplanned row (v3.7)", () => {
+  it("counts the Active clients with nothing planned, or keeps its place with a quiet line", () => {
+    expect(unplannedWords(0)).toBe("Every active client has work planned");
+    expect(unplannedWords(1)).toBe("1 client with nothing planned");
+    expect(unplannedWords(3)).toBe("3 clients with nothing planned");
   });
+});
 
-  it("Where work is stuck: how many wait, red from 5 days, amber below", () => {
-    const key = stuckKey({ total: 4, red: 2 });
-    expect(key.text).toBe("4 waiting");
-    expect(key.parts).toEqual([
-      { part: "red", share: 50 },
-      { part: "amber", share: 50 },
-    ]);
-    expect(stuckKey({ total: 0, red: 0 }).text).toBe("Nothing stuck");
-  });
-
-  it("Month: the team's days worked of working days, halves kept", () => {
-    const key = monthKey([
-      { workingDays: 2, daysWorked: 1.5 },
-      { workingDays: 2, daysWorked: 2 },
-    ]);
-    expect(key.text).toBe("3½ of 4 days worked");
-    expect(key.parts).toEqual([{ part: "worked", share: 88 }]);
-    expect(monthKey([]).tone).toBe("quiet");
+describe("the Work card's working days (corrected locked design, 3 Dec 2026)", () => {
+  it("says the working days left including today, then the last, then none", () => {
+    expect(workingDaysLeftWords(12)).toBe("12 working days left, including today");
+    expect(workingDaysLeftWords(1)).toBe("Last working day of the month");
+    expect(workingDaysLeftWords(0)).toBe("No working days left this month");
+    expect(clockCaption(56, 48)).toBe("56% of working days gone · 48% done");
   });
 });

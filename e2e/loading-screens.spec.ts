@@ -327,18 +327,54 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // v3.4: the Owner's Reports opens on the brief, streamed behind its own skeleton (held by the
-  // board read only the brief makes): the stuck row ends both at the same place, so nothing under
-  // the brief moves when it arrives, planned or not (advisor review, #199).
+  // v3.7: the Owner's Reports landing. Each card streams behind its own skeleton, held by the read
+  // only that card makes: its footer's last row ends where the skeleton's does, and the cards and
+  // "More reports" under it never move (every card has a fixed height).
   {
     role: "owner",
     path: "/reports",
     marker: 'data-slot="reports-brief-pending"',
     hold: "/rest/v1/rpc/report_client_board_v2",
     trace: {
-      "the brief's stuck row": {
-        held: '[data-slot="reports-brief-pending"] [data-slot="reports-brief-loading"] > :last-child',
-        settled: '[data-slot="brief-stuck"]',
+      "the Work card's last row": {
+        held: '[data-slot="reports-brief-pending"] [data-slot="landing-work-loading"] > :last-child > :last-child',
+        settled: '[data-slot="work-unplanned"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports?tasks",
+    marker: 'data-slot="landing-tasks-pending"',
+    hold: "/rest/v1/rpc/report_tasks_month",
+    trace: {
+      "the Tasks card's row": {
+        held: '[data-slot="landing-tasks-pending"] [data-slot="landing-tasks-loading"] > :last-child > :last-child',
+        settled: '[data-slot="tasks-most-open"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports?team",
+    marker: 'data-slot="landing-team-pending"',
+    hold: "/rest/v1/rpc/month_summary_hours",
+    trace: {
+      "the Team card's row": {
+        held: '[data-slot="landing-team-pending"] [data-slot="landing-team-loading"] > :last-child > :last-child',
+        settled: '[data-slot="team-expenses"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
       },
     },
   },
