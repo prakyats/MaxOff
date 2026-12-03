@@ -1415,6 +1415,13 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     alt: "The Money card with its amounts hidden and the Show button highlighted.",
   },
   {
+    id: "owner/exports",
+    path: "/reports/exports",
+    highlight: (page) => slot(page, "everything-build"),
+    crop: (page) => slot(page, "everything-card"),
+    alt: "Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.",
+  },
+  {
     id: "owner/report-month-counts",
     // v3.6: last month, with Sample Member's month decided, so the row's small bar has days in it.
     path: () => `/reports/month?month=${lastMonth().slice(0, 7)}`,
