@@ -62,7 +62,7 @@ export default async function Loading() {
                     variant="row"
                   />
                   {/* The month close line (v3.5): its fixed box, under the Revenue line. */}
-                  <MonthCloseLineSkeleton />
+                  <MonthCloseLineSkeleton slot="loading-report-month-close" />
                 </li>
               ) : (
                 <li key={report.key} className={REPORT_ROW_CLASS}>

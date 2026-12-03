@@ -82,10 +82,13 @@ export function MonthCloseLine({
   );
 }
 
-/** The line's box while it loads: the same height, icon, two lines and chevron. */
-export function MonthCloseLineSkeleton() {
+/**
+ * The line's box while it loads: the same height, icon, two lines and chevron. `slot` tells the
+ * page's own wait for the line (the default) from the route's loading screen's copy.
+ */
+export function MonthCloseLineSkeleton({ slot = "report-month-close-pending" }: { slot?: string }) {
   return (
-    <div aria-hidden data-slot="report-month-close-pending" className={LINE_BOX}>
+    <div aria-hidden data-slot={slot} className={LINE_BOX}>
       <Skeleton className="size-4 shrink-0 rounded-sm" />
       <span className={LINE_TEXT}>
         <span className="flex h-5 items-center">

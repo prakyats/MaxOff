@@ -1885,7 +1885,7 @@ export const OWNER_GUIDE: Guide = {
               "Open More, then Reports, then Revenue.",
               'Go to an ended month with the arrows, then tap "Close month" beside its name.',
               {
-                text: "The close screen lists what is still waiting for that month, each with a count: attendance, leave, early leaving never answered, extra work, expense claims, open work, carry decisions, no amount set and ready to complete. Tap a row to go where it is settled.",
+                text: 'The close screen lists what is still waiting for that month, each with a count: attendance, leave, early leaving never answered, extra work, expense claims, open work, carry decisions, no amount set and ready to complete. The total is beside "Still waiting", and a bar for each kind above the rows shows where most is waiting. Tap a row to go where it is settled.',
                 shot: "owner/month-close",
               },
             ),
@@ -1947,7 +1947,7 @@ export const OWNER_GUIDE: Guide = {
             "Save a closed month again from today's data, with a note. Earlier versions stay.",
           blocks: [
             text(
-              'A closed month\'s screen lists "Changed since close": each revenue line that moved since it was saved, before → after, and who changed a deliverable when MaxOff knows, for example "Reopened by Ravi". A line whose amount, price or advance changed says "Amount changed"; a line where only its figures moved, such as Achieved after a reopened deliverable, says "Figures changed". Last, one "Month total" row lists each of the month\'s totals that moved.',
+              'A closed month\'s screen lists "Changed since close": each revenue line that moved since it was saved, before → after, and who changed a deliverable when MaxOff knows, for example "Reopened by Ravi". A line whose amount, price or advance changed says "Amount changed"; a line where only its figures moved, such as Achieved after a reopened deliverable, says "Figures changed". Last, one "Month total" row lists each of the month\'s totals that moved. On a computer it sits beside the versions, with how many lines moved beside its name.',
             ),
             steps(
               "Open the month's close screen: on the Revenue page, tap \"Closed 3 Oct · v1\" beside the month's name.",

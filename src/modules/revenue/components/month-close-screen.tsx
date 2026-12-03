@@ -7,11 +7,20 @@ import { StickyActions } from "@/core/ui/composites/sticky-actions";
 
 import { monthName } from "../domain/billing";
 import type { MonthCloseRead } from "../domain/month-close";
-import { closeButtonLabel, monthCloseView, shortMonthName } from "../domain/month-close-view";
+import {
+  closeButtonLabel,
+  monthCloseView,
+  shortMonthName,
+  waitingBars,
+  type WaitingRow,
+} from "../domain/month-close-view";
 
 import { BillingRetry } from "./billing-retry";
 import {
+  CLOSE_BARS,
   CLOSE_CARD,
+  CLOSE_COLUMNS,
+  CLOSE_COUNT,
   CLOSE_HEADING,
   CLOSE_MONTH,
   CLOSE_NOTE,
@@ -110,39 +119,47 @@ export async function MonthCloseScreen({
         >
           <h3 id="month-close-waiting" className={CLOSE_HEADING}>
             Still waiting
+            {view.waiting.length > 0 ? (
+              <span className={CLOSE_COUNT} data-slot="month-close-waiting-total">
+                {view.total}
+              </span>
+            ) : null}
           </h3>
           {view.waiting.length > 0 ? (
-            <ul className={CLOSE_CARD} data-slot="month-close-waiting">
-              {view.waiting.map((row) => (
-                <li key={row.key}>
-                  <DrillLink
-                    href={row.href}
-                    data-slot="month-close-waiting-row"
-                    data-kind={row.key}
-                    className={cn(CLOSE_ROW, ROW_FOCUS)}
-                  >
-                    <span className={CLOSE_ROW_TEXT}>
-                      <span className="font-medium break-words">{row.label}</span>
-                      <span className="text-muted-foreground text-xs break-words">
-                        {row.meaning}
+            <div className={CLOSE_CARD} data-slot="month-close-waiting">
+              <WaitingBars rows={view.waiting} />
+              <ul className="divide-border divide-y">
+                {view.waiting.map((row) => (
+                  <li key={row.key}>
+                    <DrillLink
+                      href={row.href}
+                      data-slot="month-close-waiting-row"
+                      data-kind={row.key}
+                      className={cn(CLOSE_ROW, ROW_FOCUS)}
+                    >
+                      <span className={CLOSE_ROW_TEXT}>
+                        <span className="font-medium break-words">{row.label}</span>
+                        <span className="text-muted-foreground text-xs break-words">
+                          {row.meaning}
+                        </span>
                       </span>
-                    </span>
-                    <span className={CLOSE_ROW_END}>
-                      <span
-                        className="font-medium tabular-nums"
-                        data-slot="month-close-waiting-count"
-                      >
-                        {row.count}
+                      <span className={CLOSE_ROW_END}>
+                        <span
+                          className="font-medium tabular-nums"
+                          data-slot="month-close-waiting-count"
+                        >
+                          {row.count}
+                        </span>
                       </span>
-                    </span>
-                    <ChevronRightIcon
-                      className="text-muted-foreground size-4 shrink-0"
-                      aria-hidden
-                    />
-                  </DrillLink>
-                </li>
-              ))}
-            </ul>
+                      <ChevronRightIcon
+                        className="text-muted-foreground size-4 shrink-0"
+                        aria-hidden
+                      />
+                    </DrillLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : (
             <div className={CLOSE_CARD} data-slot="month-close-waiting">
               <div className={CLOSE_ROW} data-slot="month-close-nothing-waiting">
@@ -182,47 +199,55 @@ export async function MonthCloseScreen({
   return (
     <div className={CLOSE_PAGE} data-slot="month-close" data-state="closed">
       <MonthLine name={data.monthName} />
-      <section
-        aria-labelledby="month-close-closed"
-        className={CLOSE_SECTION}
-        data-slot="month-close-section"
-      >
-        <h3 id="month-close-closed" className={CLOSE_HEADING} data-slot="month-close-closed">
-          {view.closed}
-        </h3>
-        <ul className={CLOSE_CARD} data-slot="month-close-versions">
-          {view.versions.map((version) => (
-            <li key={version.id} className={CLOSE_ROW} data-slot="month-close-version">
-              <span className={CLOSE_ROW_TEXT}>
-                <span className="font-medium break-words">{version.title}</span>
-                {version.note ? (
-                  <span className="text-xs break-words" data-slot="month-close-version-note">
-                    {version.note}
-                  </span>
-                ) : null}
-                {version.by ? (
-                  <span className="text-muted-foreground text-xs break-words">{version.by}</span>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className={CLOSE_NOTE}>
-          The saved report doesn&apos;t move. Correct rebuilds it from today&apos;s data as a new
-          version and keeps the earlier ones.
-        </p>
-      </section>
+      {/* Locked page 12: the versions beside "Changed since close" at desktop width. */}
+      <div className={CLOSE_COLUMNS}>
+        <section
+          aria-labelledby="month-close-closed"
+          className={CLOSE_SECTION}
+          data-slot="month-close-section"
+        >
+          <h3 id="month-close-closed" className={CLOSE_HEADING} data-slot="month-close-closed">
+            {view.closed}
+          </h3>
+          <ul className={CLOSE_CARD} data-slot="month-close-versions">
+            {view.versions.map((version) => (
+              <li key={version.id} className={CLOSE_ROW} data-slot="month-close-version">
+                <span className={CLOSE_ROW_TEXT}>
+                  <span className="font-medium break-words">{version.title}</span>
+                  {version.note ? (
+                    <span className="text-xs break-words" data-slot="month-close-version-note">
+                      {version.note}
+                    </span>
+                  ) : null}
+                  {version.by ? (
+                    <span className="text-muted-foreground text-xs break-words">{version.by}</span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className={CLOSE_NOTE}>
+            The saved report doesn&apos;t move. Correct rebuilds it from today&apos;s data as a new
+            version and keeps the earlier ones.
+          </p>
+        </section>
 
-      <section
-        aria-labelledby="month-close-changed"
-        className={CLOSE_SECTION}
-        data-slot="month-close-changed"
-      >
-        <h3 id="month-close-changed" className={CLOSE_HEADING}>
-          Changed since close
-        </h3>
-        <ChangeList changes={view.changes} totals={view.totals} />
-      </section>
+        <section
+          aria-labelledby="month-close-changed"
+          className={CLOSE_SECTION}
+          data-slot="month-close-changed"
+        >
+          <h3 id="month-close-changed" className={CLOSE_HEADING}>
+            Changed since close
+            {view.changes.length > 0 ? (
+              <span className={CLOSE_COUNT} data-slot="month-close-changed-count">
+                {view.changes.length}
+              </span>
+            ) : null}
+          </h3>
+          <ChangeList changes={view.changes} totals={view.totals} />
+        </section>
+      </div>
 
       <StickyActions>
         <CorrectMonthButton
@@ -241,6 +266,35 @@ function MonthLine({ name }: { name: string }) {
   return (
     <div className={CLOSE_MONTH} data-slot="month-close-month">
       <h2 className="text-base font-medium break-words">{name}</h2>
+    </div>
+  );
+}
+
+/**
+ * A bar per waiting kind above the rows (locked page 12, 3 Dec 2026): its count over it, its short
+ * name under it, amber (needs attention, not yet wrong: the colour rule). The rows' own counts, no
+ * read; one picture for a screen reader, whose words name every kind and count.
+ */
+function WaitingBars({ rows }: { rows: readonly WaitingRow[] }) {
+  const { bars, label } = waitingBars(rows);
+  return (
+    <div role="img" aria-label={label} data-slot="month-close-waiting-bars" className={CLOSE_BARS}>
+      {bars.map((bar) => (
+        <div key={bar.key} className="flex h-full min-w-0 flex-col items-center gap-1">
+          <span className="flex h-4 items-center text-xs font-medium tabular-nums">
+            {bar.count}
+          </span>
+          <span className="flex min-h-0 w-full flex-1 items-end justify-center">
+            <span
+              className="bg-attention w-full max-w-14 rounded-t-sm"
+              style={{ height: `${bar.height}%` }}
+            />
+          </span>
+          <span className="text-muted-foreground line-clamp-2 h-8 text-center text-xs leading-4 break-words">
+            {bar.short}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -8,8 +8,14 @@ export const CLOSE_PAGE = "flex min-w-0 flex-col gap-4";
 /** The month's own line: "September 2026". */
 export const CLOSE_MONTH = "flex min-h-11 items-center";
 export const CLOSE_SECTION = "flex min-w-0 flex-col gap-2";
-/** A section's heading line (`text-sm`, one line box). */
-export const CLOSE_HEADING = "flex min-h-5 items-center text-sm font-medium";
+/** A section's heading line (`text-sm`, one line box), with a count at its end when it has one. */
+export const CLOSE_HEADING = "flex min-h-5 items-center gap-2 text-sm font-medium";
+/** The heading's count ("Still waiting · 7"), at the line's end (locked page 12). */
+export const CLOSE_COUNT = "text-muted-foreground ml-auto text-xs font-normal tabular-nums";
+/** The bars above the waiting rows: one column per kind, a fixed height (locked page 12). */
+export const CLOSE_BARS = "grid h-36 auto-cols-fr grid-flow-col gap-2 px-3 pt-3 pb-2";
+/** A closed month's two sections, side by side from desktop width (locked page 12). */
+export const CLOSE_COLUMNS = "grid min-w-0 gap-4 lg:grid-cols-2 lg:items-start";
 export const CLOSE_CARD =
   "border-border bg-card shadow-raised divide-border divide-y overflow-hidden rounded-lg border text-sm";
 /** One row: two lines of text beside a count or a figure. */

@@ -12,6 +12,7 @@ import {
   parseCloseMonth,
   totalRows,
   versionRows,
+  waitingBars,
   waitingRows,
 } from "../domain/month-close-view";
 
@@ -87,6 +88,22 @@ describe("the waiting list", () => {
       ["Ready to complete", 1, "/reports/revenue?month=2026-09"],
     ]);
     expect(rows.every((row) => row.meaning.endsWith("."))).toBe(true);
+  });
+
+  it("draws a bar per kind with a count, its height its share of the largest (locked page 12)", () => {
+    const rows = waitingRows(
+      waiting({ attendance: 1, expenseClaims: 2, openWork: 3, noAmount: 1, total: 7 }),
+      SEPT,
+    );
+    const { bars, label } = waitingBars(rows);
+    expect(bars.map((bar) => [bar.short, bar.count, bar.height])).toEqual([
+      ["Attendance", 1, 33],
+      ["Claims", 2, 67],
+      ["Open work", 3, 100],
+      ["No amount", 1, 33],
+    ]);
+    expect(label).toBe("Attendance 1, Claims 2, Open work 3, No amount 1");
+    expect(waitingBars([])).toEqual({ bars: [], label: "" });
   });
 
   it("words the button by the total (decision 16)", () => {

@@ -57,60 +57,71 @@ type WaitingKey = Exclude<keyof WaitingList, "total" | "claimsUntil" | "claimsOp
  */
 const WAITING_KINDS: readonly {
   key: WaitingKey;
+  /** The bar's label under its bar (locked page 12, 3 Dec 2026): one or two short words. */
+  short: string;
   label: string;
   meaning: string;
   href: (month: string) => string;
 }[] = [
   {
     key: "attendance",
+    short: "Attendance",
     label: "Attendance",
     meaning: "Days still waiting for your decision.",
     href: () => "/approvals",
   },
   {
     key: "leave",
+    short: "Leave",
     label: "Leave",
     meaning: "Leave requests not decided yet.",
     href: () => "/approvals",
   },
   {
     key: "leavingEarly",
+    short: "Leaving early",
     label: "Leaving early",
     meaning: "Requests to leave early that were never answered.",
     href: () => "/approvals",
   },
   {
     key: "extraWork",
+    short: "Extra work",
     label: "Extra work",
     meaning: "Extra work notes not decided yet.",
     href: () => "/approvals",
   },
   {
     key: "expenseClaims",
+    short: "Claims",
     label: "Expense claims",
     meaning: "Claims not approved or rejected yet.",
     href: () => "/approvals",
   },
   {
     key: "openWork",
+    short: "Open work",
     label: "Open work",
     meaning: "Deliverables neither done nor closed.",
     href: () => "/clients/items",
   },
   {
     key: "carryDecisions",
+    short: "Carry",
     label: "Carry decisions",
     meaning: "Ended cycles with deliverables not carried, closed or left pending yet.",
     href: () => "/clients/items/decide",
   },
   {
     key: "noAmount",
+    short: "No amount",
     label: "No amount set",
     meaning: "Cycles and projects of the month without an amount.",
     href: revenueMonthHref,
   },
   {
     key: "readyToComplete",
+    short: "Ready",
     label: "Ready to complete",
     meaning: "One-time projects with every deliverable done, not completed yet.",
     href: revenueMonthHref,
@@ -119,6 +130,7 @@ const WAITING_KINDS: readonly {
 
 export type WaitingRow = {
   key: WaitingKey;
+  short: string;
   label: string;
   meaning: string;
   count: number;
@@ -129,11 +141,33 @@ export type WaitingRow = {
 export function waitingRows(waiting: WaitingList, month: string): WaitingRow[] {
   return WAITING_KINDS.filter((kind) => waiting[kind.key] > 0).map((kind) => ({
     key: kind.key,
+    short: kind.short,
     label: kind.label,
     meaning: kind.meaning,
     count: waiting[kind.key],
     href: kind.href(month),
   }));
+}
+
+/**
+ * The bars above the waiting rows (locked page 12, 3 Dec 2026): one per kind with a count, in the
+ * rows' order, each bar's height its share of the largest count; and the picture's words for a
+ * screen reader ("Attendance 1, Claims 2, Open work 3"). The same counts as the rows: no read.
+ */
+export function waitingBars(rows: readonly WaitingRow[]): {
+  bars: { key: WaitingKey; short: string; count: number; height: number }[];
+  label: string;
+} {
+  const top = Math.max(1, ...rows.map((row) => row.count));
+  return {
+    bars: rows.map((row) => ({
+      key: row.key,
+      short: row.short,
+      count: row.count,
+      height: Math.max(2, Math.round((row.count / top) * 100)),
+    })),
+    label: rows.map((row) => `${row.short} ${row.count}`).join(", "),
+  };
 }
 
 /** "Close September", or "Close September with 4 things still waiting" (decision 16). */

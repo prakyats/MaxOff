@@ -81,6 +81,8 @@ type LoadingScreen = {
    * the client-work fixture's client and its first project (X5+ M7).
    */
   path: string;
+  /** The test's name when one path has two entries (its own skeleton held by its own read). */
+  name?: string;
   /** An attribute of the route's loading screen, which marks it on screen. */
   marker: string;
   /** The PostgREST path of a read only the page makes, held until the checks are done. */
@@ -339,6 +341,26 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "the brief's stuck row": {
         held: '[data-slot="reports-brief-pending"] [data-slot="reports-brief-loading"] > :last-child',
         settled: '[data-slot="brief-stuck"]',
+      },
+    },
+  },
+  // v3.5: the month close line, the footer of the Revenue row, is always drawn in one box (advisor
+  // 3 Dec 2026), streamed behind its own skeleton (held by its one read): the line and the row
+  // under it stay where they are, due or quiet.
+  {
+    role: "owner",
+    path: "/reports",
+    name: "/reports (the month close line)",
+    marker: 'data-slot="report-month-close-pending"',
+    hold: "/rest/v1/rpc/month_close_reminder",
+    trace: {
+      "the month close line": {
+        held: '[data-slot="report-month-close-pending"]',
+        settled: '[data-slot="report-month-close"]',
+      },
+      "the row under it": {
+        held: '[data-slot="reports-money"] + li',
+        settled: '[data-slot="reports-money"] + li',
       },
     },
   },
@@ -1089,7 +1111,9 @@ for (const role of ["owner", "admin", "staff"] as const) {
     test.use({ storageState: storageStateFor(role) });
 
     for (const screen of LOADING_SCREENS.filter((entry) => entry.role === role)) {
-      test(`${screen.path}: fits at large text and traces its screen`, async ({ page }, info) => {
+      test(`${screen.name ?? screen.path}: fits at large text and traces its screen`, async ({
+        page,
+      }, info) => {
         const user = USERS[role];
         const phone = (page.viewportSize()?.width ?? 1280) < 768;
         const prefix = prefixOf(info, screen);
