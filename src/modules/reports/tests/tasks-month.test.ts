@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   EMPTY_TASKS_MONTH,
-  lastMonthOnTime,
+  onTimeWords,
   lateWords,
   mostOpenWords,
   percent,
@@ -54,12 +54,21 @@ describe("the Tasks card's month (v3.7)", () => {
   });
 
   it("says the card's words", () => {
-    expect(lateWords(0)).toBe("None completed late this month");
-    expect(lateWords(2)).toBe("2 completed late this month");
+    expect(lateWords(0)).toBe("None completed late this month · employees, by primary owner");
+    expect(lateWords(2)).toBe("2 completed late this month · employees, by primary owner");
     expect(
-      lastMonthOnTime({ ...EMPTY_TASKS_MONTH, prevOnTime: 3, prevOwnedCompleted: 4 }, "November"),
-    ).toBe("November 75%");
-    expect(lastMonthOnTime(EMPTY_TASKS_MONTH, "November")).toBe("None in November");
+      onTimeWords(
+        {
+          ...EMPTY_TASKS_MONTH,
+          onTime: 50,
+          ownedCompleted: 56,
+          prevOnTime: 21,
+          prevOwnedCompleted: 25,
+        },
+        "Nov",
+      ),
+    ).toBe("50 of 56 · Nov, same point: 84%");
+    expect(onTimeWords(EMPTY_TASKS_MONTH, "Nov")).toBe("Nov, same point: none");
     expect(mostOpenWords([])).toBe("No open tasks");
     expect(
       mostOpenWords([

@@ -6,13 +6,7 @@ import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamCardSkeleton } from "@/modules/attendance";
-import {
-  KpiCardSkeleton,
-  daysLeftIn,
-  monthOf,
-  TasksCardSkeleton,
-  WorkCardSkeleton,
-} from "@/modules/reports";
+import { KpiCardSkeleton, monthOf, TasksCardSkeleton, WorkCardSkeleton } from "@/modules/reports";
 import { MoneyCardSkeleton } from "@/modules/revenue";
 
 import { ADMIN_REPORT_DESCRIPTION, REPORTS_DESCRIPTION } from "./copy";
@@ -46,7 +40,7 @@ export default async function Loading() {
         <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
         <div role="status" aria-busy="true" aria-label="Loading reports">
           <div data-slot="loading-reports-landing" className={LANDING_GRID_CLASS}>
-            <WorkCardSkeleton month={month} daysLeft={daysLeftIn(monthOf(today), today)} />
+            <WorkCardSkeleton month={month} />
             <TasksCardSkeleton />
             <TeamCardSkeleton />
             {can(member.role, "finance.view") ? <MoneyCardSkeleton month={month} /> : null}

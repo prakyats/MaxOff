@@ -14,6 +14,22 @@ export function daysLeftWords(days: number): string {
   return `${days} days left, including today`;
 }
 
+/**
+ * v3.7 (corrected locked design, 3 Dec 2026: working days everywhere): the Work card's line under
+ * its title, "12 working days left, including today"; the last one "Last working day of the month";
+ * after the month's last working day "No working days left this month".
+ */
+export function workingDaysLeftWords(left: number): string {
+  if (left <= 0) return "No working days left this month";
+  if (left === 1) return "Last working day of the month";
+  return `${left} working days left, including today`;
+}
+
+/** The Work card's clock caption: "56% of working days gone · 48% done". */
+export function clockCaption(gonePercent: number, donePercent: number): string {
+  return `${gonePercent}% of working days gone · ${donePercent}% done`;
+}
+
 /** "3 stuck over 3 days" ("200+" past the read's limit), or that nothing is. */
 export function briefStuckWords(count: number): string {
   if (count <= 0) return "Nothing stuck over 3 days";

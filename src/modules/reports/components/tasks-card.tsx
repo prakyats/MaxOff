@@ -10,12 +10,11 @@ import {
   LandingRow,
   LandingRowSkeleton,
 } from "@/core/ui/composites/landing-card";
-import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
-  lastMonthOnTime,
   lateWords,
   mostOpenWords,
+  onTimeWords,
   percent,
   type TasksMonth,
 } from "../domain/tasks-month";
@@ -24,14 +23,22 @@ import {
  * The Tasks card (v3.7 "Reports landing, final", owner-approved 3 Dec 2026): staff tasks only,
  * never summed with client work, and only employees' (freelancers stay on People). How many of the
  * tasks due this month are done, how many were completed late, the share on time against last
- * month and the revision loops (People's own definitions), then the two people with the most open
- * tasks, one tap to People. No "overdue now": Today holds it. A server component;
+ * month at the same working day and the revision loops, every task counted once for its primary
+ * owner (the measurement review, 3 Dec), then the two people with the most open tasks, one tap to
+ * Tasks by person. No "overdue now": Today holds it. A server component;
  * `TasksCardSkeleton` traces it.
  */
 
-const PEOPLE_LINK = { href: "/reports/people", label: "People" } as const;
+const PEOPLE_LINK = { href: "/reports/people", label: "Tasks by person" } as const;
 
-export function TasksCard({ month, lastMonthName }: { month: TasksMonth; lastMonthName: string }) {
+export function TasksCard({
+  month,
+  lastMonthShort,
+}: {
+  month: TasksMonth;
+  /** "Nov": the On time cell compares with last month at the same working day. */
+  lastMonthShort: string;
+}) {
   const onTime = percent(month.onTime, month.ownedCompleted);
   return (
     <LandingCard
@@ -43,7 +50,7 @@ export function TasksCard({ month, lastMonthName }: { month: TasksMonth; lastMon
           href="/reports/people"
           slot="tasks-most-open"
           quiet={month.openTop.length === 0}
-          page="People"
+          page="Tasks by person"
         >
           {mostOpenWords(month.openTop)}
         </LandingRow>
@@ -58,7 +65,7 @@ export function TasksCard({ month, lastMonthName }: { month: TasksMonth; lastMon
           share={percent(month.dueDone, month.due) ?? 0}
           label={`${month.dueDone} of ${month.due} due this month done`}
         />
-        <p className="text-muted-foreground text-sm" data-slot="tasks-late">
+        <p className="text-muted-foreground text-xs" data-slot="tasks-late">
           {lateWords(month.completedLate)}
         </p>
       </div>
@@ -67,13 +74,12 @@ export function TasksCard({ month, lastMonthName }: { month: TasksMonth; lastMon
           slot="tasks-on-time"
           figure={onTime === null ? "—" : `${onTime}%`}
           label="On time"
-          second={lastMonthOnTime(month, lastMonthName)}
+          second={onTimeWords(month, lastMonthShort)}
         />
         <LandingCell
           slot="tasks-loops"
           figure={month.revisionLoops}
           label={month.revisionLoops === 1 ? "Revision loop" : "Revision loops"}
-          second="on tasks done this month"
         />
       </div>
     </LandingCard>
@@ -93,9 +99,12 @@ export function TasksCardSkeleton() {
       <div aria-hidden className="flex flex-col gap-1.5">
         <LandingHeroSkeleton />
         <LandingBarSkeleton />
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-3.5 w-48 max-w-full" />
-        </span>
+        {/* The line's words unseen, so it wraps where the card's does. */}
+        <p className="text-xs">
+          <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+            {lateWords(0)}
+          </span>
+        </p>
       </div>
       <div className={LANDING_CELLS}>
         <LandingCellSkeleton />

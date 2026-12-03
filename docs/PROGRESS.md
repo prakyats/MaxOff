@@ -50,7 +50,7 @@
 | fix: specs wait for hydration / layout | `fix-tasks-spec-hydrated` | 12 goto-then-act places wait for `hydrated()`; 55 pass locally | ONE push → PR (its run is the only run) | `docs/handoff/fix-tasks-spec-hydrated.md` |
 | v3.4 Reports at a glance (part 1) | merged (#199) | **live** as `v3.4.0` (3 Dec 2026: tagged 8de71a2e, production deploy 47080104716 success, health 200) | — | `docs/handoff/phase-v34-reports-glance.md` |
 | v3.6 Reports at a glance (part 2) | merged (#202, main 667ea463, 3 Dec 2026) | owner walk passed; CI green (speed A/B incl. /reports/month) | Owner tags | `docs/handoff/phase-v36-reports-glance-2.md` |
-| v3.7 Reports landing, final | `phase-v37-reports-landing` (local, main 667ea463 merged) | four cards (Work, Tasks, Team, Money) + More reports; built before the corrected spec | after v3.5: definer report_tasks_month, measurement fixes, corrected page 1, A/B → ONE push → PR | `docs/handoff/phase-v37-reports-landing.md` |
+| v3.7 Reports landing, final | `phase-v37-reports-landing` (local, main 667ea463 merged) | corrections a–q, s built locally (definer reads, working days, same-point on time); check green | (r) after v3.5 merges, then merge main, A/B → ONE push → PR | `docs/handoff/phase-v37-reports-landing.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).

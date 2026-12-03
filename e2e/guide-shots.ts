@@ -1388,7 +1388,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "landing-work"),
     crop: main,
     badge: 2,
-    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, what is not done and the days left, then how many are stuck over 3 days and how many clients have nothing planned.",
+    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the working days left, the bar that adds up, the share of working days gone against done and what is not done, then how many are stuck over 3 days and how many clients have nothing planned.",
   },
   {
     id: "owner/reports-tasks",
@@ -1396,7 +1396,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "tasks-most-open"),
     crop: (page) => slot(page, "landing-tasks"),
     badge: 3,
-    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month and revision loops, with the most open tasks highlighted at the bottom.",
+    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month at the same point and revision loops, with the most open tasks highlighted at the bottom.",
   },
   {
     id: "owner/reports-team",
@@ -1404,7 +1404,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "team-expenses"),
     crop: (page) => slot(page, "landing-team"),
     badge: 4,
-    alt: "The Team card: days worked of the working days, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
+    alt: "The Team card: days worked of the working days so far, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
   },
   {
     id: "owner/reports-money",

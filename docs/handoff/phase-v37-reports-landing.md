@@ -45,12 +45,18 @@ The owner's principle (also in PRODUCT §4.13): *"make the best use of all the d
 - Pictures retaken 3 Dec, 14:50 IST: `owner/reports` (Work), plus new `owner/reports-tasks`, `owner/reports-team` and `owner/reports-money`.
 - The local seed's ~130 fixture members make the Team picture read "0 of 3564"; logged in IDEAS.
 
+## Corrections a–q, s (advisor approved 3 Dec; built locally, uncommitted → this commit)
+- Both v3.7 reads are now **security definer** with explicit org filters (`report_landing_work` also returns `working_days`, `working_days_gone`, `working_days_so_far`; v7.5 revokes `app.is_working_day`). pgTAP 159 (14) and 160 (27): definer, cross-org, revoked helper, Σ `report_people` (owned_completed, on_time), late = owned − on time, same-point cut.
+- Work: subtitle "N working days left, including today"; clock caption "x% of working days gone · y% done"; "N not done this month".
+- Tasks: link "Tasks by person"; late line "n completed late this month · employees, by primary owner"; On time "50 of 56 · Nov, same point: 84%" (previous month at the same working day).
+- Team: worked of the working days **so far** (Σ `workingSoFar`); away line coloured (absent red, waiting amber); "most: Name n"; "N earned comp leave".
+- Money: "₹ ••• of ₹ •••" over "Revenue achieved · Month", success bar; On hold / Not priced cells.
+- More reports: End of day "Today live, every day before saved".
+- e2e `reports-glance` updated; guide text and shot alts updated (pictures retaken once per release, before READY). `pnpm check` green; reports-glance, owner-reports, loading-screens, month-summary, revenue, guide specs green locally.
+- Known: `report_people` credits a revision loop to every assignee, so loops are not Σ-checked (aligned in v3.10).
+
 ## Next
-1. The advisor's answer on the strips trace.
-2. `pnpm check`.
-3. The A/B: Owner and Admin on `/reports`, against the v3.6 head. Declare the reads:
-   - + `report_landing_work`, − `report_work_stuck_count`;
-   - + `report_tasks_month`, + `month_summary_hours`;
-   - `expense_claims` without the date bound.
-4. Samples at 375 and 1280.
-5. Wait for the queue: v3.4 live → v3.6 → v3.7.
+1. (r) Money close row against v3.5's `readMonthReminder`, after v3.5 merges.
+2. Merge `main`, A/B Owner/Admin/Crew on `/reports` (declare the reads), retake guide pictures.
+3. ONE push on the advisor's GO → PR.
+4. Then the master export unit (plan approved: caps 200/150, toggle defaults, ADR with the unit).

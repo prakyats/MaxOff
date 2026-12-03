@@ -1,9 +1,16 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/core/lib/utils";
 import { LandingCard, LandingRow, LandingRowSkeleton } from "@/core/ui/composites/landing-card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { type BoardFacts, boardBar } from "../domain/owner-reports";
-import { briefStuckWords, daysLeftWords, unplannedWords } from "../domain/brief";
+import { type BoardFacts, boardBar, percentOf } from "../domain/owner-reports";
+import {
+  briefStuckWords,
+  clockCaption,
+  unplannedWords,
+  workingDaysLeftWords,
+} from "../domain/brief";
 import {
   COMPACT_COUNTS,
   DoneRing,
@@ -24,20 +31,25 @@ import {
  * component; `WorkCardSkeleton` traces it.
  */
 
-/** The clock line's words: "this month · 28 days left, including today". */
-function clockWords(daysLeft: number | null): string {
-  return daysLeft === null ? "this month" : `this month · ${daysLeftWords(daysLeft)}`;
-}
-
 const WORK_LINK = { href: "/reports/client-work", label: "Client work" } as const;
+
+/** The card's working days, from `report_landing_work`. */
+type WorkDays = { workingDays: number; workingDaysGone: number };
+
+/** Working days left counting today, and the share of the month's working days gone (0–100). */
+function workingMonth({ workingDays, workingDaysGone }: WorkDays): { left: number; gone: number } {
+  return {
+    left: Math.max(0, workingDays - workingDaysGone),
+    gone: workingDays > 0 ? Math.round((workingDaysGone / workingDays) * 100) : 100,
+  };
+}
 
 export function WorkCard({
   totals,
   stuck,
   unplanned,
   month,
-  share,
-  daysLeft,
+  days,
 }: {
   /** Every client's figures this month, summed (`sumBoard`). */
   totals: BoardFacts;
@@ -47,15 +59,15 @@ export function WorkCard({
   unplanned: number;
   /** "December". */
   month: string;
-  /** The share of the month gone (0–100). */
-  share: number;
-  /** Days left in the month counting today. */
-  daysLeft: number | null;
+  /** The month's working days and those before today (corrected locked design: working days). */
+  days: WorkDays;
 }) {
+  const { left, gone } = workingMonth(days);
   return (
     <LandingCard
       slot="landing-work"
       title={`${month} so far`}
+      sub={workingDaysLeftWords(left)}
       link={WORK_LINK}
       footer={
         <>
@@ -111,27 +123,23 @@ export function WorkCard({
       {/* The not-done line's end (slot C1) is kept free for a later glance. */}
       <MonthClock
         facts={totals}
-        share={share}
-        daysLeft={daysLeft}
-        clockWords={clockWords(daysLeft)}
+        share={gone}
+        daysLeft={left}
+        clockWords="this month"
+        caption={clockCaption(gone, percentOf(totals.done, totals.planned) ?? 0)}
       />
     </LandingCard>
   );
 }
 
 /** The Work card while it reads: the header, the ring beside its counts, the bar, the clock, two rows. */
-export function WorkCardSkeleton({
-  month,
-  daysLeft,
-}: {
-  month: string;
-  /** The clock line's words are drawn unseen, so they wrap as the card's do. */
-  daysLeft: number | null;
-}) {
+export function WorkCardSkeleton({ month }: { month: string }) {
   return (
     <LandingCard
       slot="landing-work"
       title={`${month} so far`}
+      // The line's words unseen, so it wraps where the card's does.
+      sub={<Unseen>12 working days left, including today</Unseen>}
       link={WORK_LINK}
       busy
       footer={
@@ -153,13 +161,25 @@ export function WorkCardSkeleton({
       </div>
       <Skeleton aria-hidden className="h-3 w-full rounded-full" />
       <div aria-hidden>
-        {daysLeft !== null ? <Skeleton className="mb-1.5 h-1.5 w-full rounded-full" /> : null}
+        <p className="mb-1 text-xs">
+          <Unseen>56% of working days gone · 48% done</Unseen>
+        </p>
+        <Skeleton className="mb-1.5 h-1.5 w-full rounded-full" />
         <p className="text-sm">
-          <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            <b className="font-semibold">00 not done</b> {clockWords(daysLeft)}
-          </span>
+          <Unseen>
+            <b className="font-semibold">00 not done</b> this month
+          </Unseen>
         </p>
       </div>
     </LandingCard>
+  );
+}
+
+/** Words drawn unseen in a skeleton, so a line wraps where the card's will. */
+function Unseen({ children }: { children: ReactNode }) {
+  return (
+    <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+      {children}
+    </span>
   );
 }

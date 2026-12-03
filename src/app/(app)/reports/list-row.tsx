@@ -19,7 +19,7 @@ type OwnerReport = {
 
 /**
  * "More reports" under the landing's cards (v3.7, owner-approved 3 Dec 2026): only what no card
- * opens. Revenue, Month, People, Where work is stuck and Client work are each a card's own link now;
+ * opens. Revenue, Month, Tasks by person, Where work is stuck and Client work are each a card's own link now;
  * later reports are appended here.
  */
 export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
@@ -27,8 +27,8 @@ export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
     key: "end-of-day",
     label: "End of day",
     href: "/reports/end-of-day",
-    description:
-      "Each day's attendance, decisions, tasks, approvals and tomorrow's events: today live, every day before saved.",
+    // The locked design's words (3 Dec 2026).
+    description: "Today live, every day before saved",
   },
 ]);
 

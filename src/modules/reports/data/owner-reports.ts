@@ -165,21 +165,37 @@ export const listPeopleDays = cache(
 
 /**
  * v3.7 the Work card's two rows in one read (`report_landing_work`): deliverables stuck over 3 days
- * (total, and red at 5 days or more) and the Active clients with nothing planned this month.
+ * (total, and red at 5 days or more), the Active clients with nothing planned this month, and the
+ * month's working days.
  */
-export const getLandingWork = cache(
-  async (): Promise<{ total: number; red: number; unplanned: number }> => {
-    const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_landing_work");
-    if (error) throw error;
-    const row = data[0];
-    return {
-      total: num(row?.total) ?? 0,
-      red: num(row?.red) ?? 0,
-      unplanned: num(row?.unplanned_clients) ?? 0,
-    };
-  },
-);
+export const getLandingWork = cache(async (): Promise<LandingWork> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_landing_work");
+  if (error) throw error;
+  const row = data[0];
+  return {
+    total: num(row?.total) ?? 0,
+    red: num(row?.red) ?? 0,
+    unplanned: num(row?.unplanned_clients) ?? 0,
+    workingDays: num(row?.working_days) ?? 0,
+    workingDaysGone: num(row?.working_days_gone) ?? 0,
+    workingDaysSoFar: num(row?.working_days_so_far) ?? 0,
+  };
+});
+
+/**
+ * The Work card's read (`report_landing_work`): stuck over 3 days (and red), the Active clients with
+ * nothing planned, and this IST month's working days (all, before today, up to and including
+ * today: the Work card's "left, including today" and clock, the Team card's "of 144 days").
+ */
+export type LandingWork = {
+  total: number;
+  red: number;
+  unplanned: number;
+  workingDays: number;
+  workingDaysGone: number;
+  workingDaysSoFar: number;
+};
 
 /** v3.7 the Tasks card's month (`report_tasks_month`): employee tasks only, counts and two names. */
 export const getTasksMonth = cache(async (month: ISODate): Promise<TasksMonth> => {

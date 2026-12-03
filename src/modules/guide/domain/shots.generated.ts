@@ -741,19 +741,19 @@ export const GUIDE_SHOTS: Readonly<
     src: "/guide/owner/reports.webp",
     width: 1216,
     height: 800,
-    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, what is not done and the days left, then how many are stuck over 3 days and how many clients have nothing planned.",
+    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the working days left, the bar that adds up, the share of working days gone against done and what is not done, then how many are stuck over 3 days and how many clients have nothing planned.",
   },
   "owner/reports-tasks": {
     src: "/guide/owner/reports-tasks.webp",
     width: 644,
     height: 403,
-    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month and revision loops, with the most open tasks highlighted at the bottom.",
+    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month at the same point and revision loops, with the most open tasks highlighted at the bottom.",
   },
   "owner/reports-team": {
     src: "/guide/owner/reports-team.webp",
     width: 644,
     height: 301,
-    alt: "The Team card: days worked of the working days, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
+    alt: "The Team card: days worked of the working days so far, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
   },
   "owner/reports-money": {
     src: "/guide/owner/reports-money.webp",

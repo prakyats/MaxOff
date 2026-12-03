@@ -196,8 +196,11 @@ export function MonthClock({
   daysLeft,
   clockWords,
   action,
+  caption,
 }: {
   facts: BoardFacts;
+  /** v3.7 the landing's Work card: the line over the track ("56% of working days gone · 48% done"). */
+  caption?: string;
   /**
    * v3.4 (owner 2 Dec 2026): the By Admin card's next action at the line's end. The pace words
    * ("On pace", "2 a day to finish") are gone everywhere: the owner found them unhelpful.
@@ -213,6 +216,11 @@ export function MonthClock({
   const open = facts.planned - facts.done - facts.held;
   return (
     <div data-slot="month-clock">
+      {caption ? (
+        <p className="text-muted-foreground mb-1 text-xs" data-slot="month-clock-caption">
+          {caption}
+        </p>
+      ) : null}
       {daysLeft !== null ? (
         <div aria-hidden className="bg-neutral-soft relative mb-1.5 h-1.5 rounded-full">
           <span

@@ -155,7 +155,7 @@ test.describe("Reports at a glance", () => {
       // Each card names the page its glance opens (v3.7: nothing repeats).
       for (const [slot, href, label] of [
         ["landing-work", "/reports/client-work", "Client work"],
-        ["landing-tasks", "/reports/people", "People"],
+        ["landing-tasks", "/reports/people", "Tasks by person"],
         ["landing-team", "/reports/month", "Month"],
         ["landing-money", "/reports/revenue", "Revenue"],
       ] as const) {
@@ -180,8 +180,15 @@ test.describe("Reports at a glance", () => {
       expect(
         await widthsAddUp(page, '[data-slot="landing-work"] [data-slot="parts-bar"]'),
       ).toBeCloseTo(100);
+      // The working days left under the header; the clock's caption and its not-done line.
+      await expect(page.locator('[data-slot="landing-work-sub"]')).toHaveText(
+        /^(\d+ working days left, including today|Last working day of the month|No working days left this month)$/,
+      );
+      await expect(work.locator('[data-slot="month-clock-caption"]')).toHaveText(
+        /^\d+% of working days gone · \d+% done$/,
+      );
       await expect(work.locator('[data-slot="month-clock"]')).toContainText(
-        /\d+ not done this month · (\d+ days left, including today|Last day of the month)/,
+        /\d+ not done this month/,
       );
       // At least this spec's own deliverable waits over 3 days.
       await expect(work.locator('[data-slot="work-stuck"]')).toContainText(
@@ -199,7 +206,7 @@ test.describe("Reports at a glance", () => {
         /^\d+ of \d+ due this month done$/,
       );
       await expect(tasks.locator('[data-slot="tasks-late"]')).toHaveText(
-        /completed late this month$/,
+        /^(\d+|None) completed late this month · employees, by primary owner$/,
       );
       await expect(tasks.locator('[data-slot="tasks-on-time"]')).toContainText(/(\d+%|—)On time/);
       await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(/\d+Revision loops?/);
@@ -225,6 +232,7 @@ test.describe("Reports at a glance", () => {
       // Money: masked, nothing of the money until Show.
       const money = page.locator('[data-slot="landing-money"]');
       await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
+      await expect(money).toContainText(/Revenue achieved · \w+/);
       await expect(money).not.toContainText(/₹\s?\d/);
 
       // More reports: End of day alone.

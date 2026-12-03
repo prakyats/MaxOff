@@ -830,24 +830,24 @@ export const OWNER_GUIDE: Guide = {
           summary: "Four cards: client work, tasks, the team and money. Each opens its report.",
           blocks: [
             text(
-              "Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, People, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day.",
+              "Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, Tasks by person, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day.",
             ),
             steps(
               "Open More, then Reports.",
               {
-                text: '"‹Month› so far" is your client work this month (highlighted). The ring shows how many deliverables are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them adds up to the month. Then "9 not done this month" and the days left. At the bottom, "‹n› stuck over 3 days" opens Where work is stuck, and "‹n› clients with nothing planned" (Active clients with no deliverable this month) opens Client work.',
+                text: '"‹Month› so far" is your client work this month (highlighted). Under the title, the working days left ("12 working days left, including today"). The ring shows how many deliverables are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them adds up to the month. Then how much of the month\'s working days has gone against how much is done ("56% of working days gone · 48% done"), and "9 not done this month". At the bottom, "‹n› stuck over 3 days" opens Where work is stuck, and "‹n› clients with nothing planned" (Active clients with no deliverable this month) opens Client work.',
                 shot: "owner/reports",
               },
               {
-                text: "Tasks is your team's own tasks, never client work, and only employees' (freelancers are on People). \"7 of 12 due this month done\" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many were completed late, the share handed in on time against last month, and the revision loops. At the bottom, the two people with the most open tasks; tap to open People (highlighted).",
+                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on People). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("Nov, same point: 84%"); then the revision loops. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
                 shot: "owner/reports-tasks",
               },
               {
-                text: 'Team is the month\'s attendance: days worked of the working days, then leave, absences and days you have not decided yet (amber). Late starts names the person with the most; Overtime notes says how much comp leave they earned. At the bottom, the expenses to pay: every approved claim not paid yet, with "· 2 from earlier" for claims from earlier months; tap to open Month and mark them paid (highlighted).',
+                text: 'Team is the month\'s attendance: days worked of the working days so far, then leave, absences (red) and days you have not decided yet (amber). Late starts names the person with the most; Overtime notes says how many earned comp leave. At the bottom, the expenses to pay: every approved claim not paid yet, with "· 2 from earlier" for claims from earlier months; tap to open Month and mark them paid (highlighted).',
                 shot: "owner/reports-team",
               },
               {
-                text: "Money is this month's revenue, hidden until you tap Show (highlighted). Then it shows Achieved of Potential, the bar, what is on hold and how many deliverables still need a price. Hide masks it again. Tap Revenue at the top to open the page.",
+                text: "Money is this month's revenue, hidden until you tap Show (highlighted). Then it shows the revenue achieved of the potential, the bar, what is on hold and how many deliverables still need a price. Hide masks it again. Tap Revenue at the top to open the page.",
                 shot: "owner/reports-money",
               },
             ),

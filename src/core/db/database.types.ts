@@ -6413,6 +6413,9 @@ export type Database = {
           red: number;
           total: number;
           unplanned_clients: number;
+          working_days: number;
+          working_days_gone: number;
+          working_days_so_far: number;
         }[];
       };
       report_people: {

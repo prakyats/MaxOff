@@ -1,13 +1,16 @@
 -- v3.7 (migration v37_report_landing_work): the Reports landing's Work card footer. Who may call it
 -- (the Owner only: an Admin, Crew and a freelancer get FORBIDDEN; anon and service_role have no
--- execute; security invoker, stable); total and red equal report_work_stuck_count's; and
+-- execute; security DEFINER since the advisor's approval of 3 Dec: the guard first, its own org
+-- filters, another org's clients never counted, and it answers with app.is_working_day revoked from
+-- authenticated as v75_definer_grants leaves it; stable); the month's working days (all, before
+-- today, up to today) equal the calendar's; total and red equal report_work_stuck_count's; and
 -- unplanned_clients counted against a baseline taken first, beside whatever else the database holds:
 -- an Active client with nothing planned this month counts, one with a deliverable this month does
 -- not, a paused one does not, and one whose only deliverable this month is cancelled counts.
 -- Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(14);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -92,6 +95,34 @@ select pg_temp.as_member('owner');
 select is((select unplanned_clients from public.report_landing_work()) - (select unplanned from baseline), 1,
   'once its deliverable is live again, that client has work planned');
 
+-- Another organization's Active client with nothing planned: never counted here. And the working
+-- days, with app.is_working_day revoked from authenticated (v75_definer_grants).
+select pg_temp.as_member('owner');
+create temporary table base2 as select unplanned_clients as unplanned from public.report_landing_work();
+select pg_temp.as_system();
+create temporary table wd as
+  select count(*) filter (where true)::integer as working,
+         count(*) filter (where g.d::date < app.today_ist())::integer as gone,
+         count(*) filter (where g.d::date <= app.today_ist())::integer as so_far
+  from generate_series(date_trunc('month', app.today_ist())::date,
+                       (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date, interval '1 day') g(d)
+  where app.is_working_day(g.d::date) is not false;
+grant select on base2, wd to authenticated;
+insert into public.organizations (id, name) values ('00000000-0000-4000-8000-000000159900', 'Other org 159');
+alter table public.clients disable trigger user;
+insert into public.clients (id, org_id, name, state, activated_at)
+  values ('00000000-0000-4000-8000-000000159901', '00000000-0000-4000-8000-000000159900', 'Other org client 159', 'active', now());
+revoke execute on function app.is_working_day(date) from public, anon, authenticated;
+select pg_temp.as_member('owner');
+select is((select unplanned_clients from public.report_landing_work()), (select unplanned from base2),
+  'another organization''s client is never counted');
+select is((select working_days from public.report_landing_work()), (select working from wd),
+  'the month''s working days, with app.is_working_day revoked from authenticated');
+select is((select working_days_gone from public.report_landing_work()), (select gone from wd),
+  'working days before today');
+select is((select working_days_so_far from public.report_landing_work()), (select so_far from wd),
+  'working days up to and including today');
+
 select pg_temp.as_member('admin');
 select throws_ok($$ select * from public.report_landing_work() $$, 'P0001', null, 'Admin: refused');
 select pg_temp.as_member('staff');
@@ -104,8 +135,8 @@ select ok(not has_function_privilege('anon', 'public.report_landing_work()', 'ex
   'anon and service_role may not call it');
 select is((select provolatile from pg_proc where oid = 'public.report_landing_work()'::regprocedure), 's',
   'read only (stable)');
-select is((select prosecdef from pg_proc where oid = 'public.report_landing_work()'::regprocedure), false,
-  'security invoker (rows as the caller may read them)');
+select is((select prosecdef from pg_proc where oid = 'public.report_landing_work()'::regprocedure), true,
+  'security definer, the guard first and its own org filters (advisor, 3 Dec 2026)');
 
 select * from finish();
 rollback;

@@ -67,16 +67,27 @@ export function percent(part: number, whole: number): number | null {
   return whole > 0 ? Math.round((part / whole) * 100) : null;
 }
 
-/** "3 completed late this month", "1 …", or that none were. */
+/**
+ * "6 completed late this month · employees, by primary owner" (the corrected locked design: one
+ * population, a task counted once), or that none were.
+ */
 export function lateWords(late: number): string {
-  if (late <= 0) return "None completed late this month";
-  return `${late} completed late this month`;
+  const who = "employees, by primary owner";
+  if (late <= 0) return `None completed late this month · ${who}`;
+  return `${late} completed late this month · ${who}`;
 }
 
-/** The On time cell's second line: last month's share ("November 80%"), or that it had none. */
-export function lastMonthOnTime(month: TasksMonth, lastMonthName: string): string {
-  const share = percent(month.prevOnTime, month.prevOwnedCompleted);
-  return share === null ? `None in ${lastMonthName}` : `${lastMonthName} ${share}%`;
+/**
+ * The On time cell's words after "On time": "50 of 56 · Nov, same point: 84%" (this month's on time
+ * of completed, then last month's share at the same working day), "Nov, same point: none" when it
+ * had none; nothing completed this month says so.
+ */
+export function onTimeWords(month: TasksMonth, lastMonthShort: string): string {
+  const last = percent(month.prevOnTime, month.prevOwnedCompleted);
+  const before = `${lastMonthShort}, same point: ${last === null ? "none" : `${last}%`}`;
+  return month.ownedCompleted > 0
+    ? `${month.onTime} of ${month.ownedCompleted} · ${before}`
+    : before;
 }
 
 /**

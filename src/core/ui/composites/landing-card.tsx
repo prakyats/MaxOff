@@ -24,6 +24,7 @@ const ROW =
 export function LandingCard({
   slot,
   title,
+  sub,
   link,
   busy = false,
   footer,
@@ -32,6 +33,8 @@ export function LandingCard({
   /** The card's `data-slot` ("landing-work"); its title's id is `${slot}-title`. */
   slot: string;
   title: string;
+  /** A muted line under the header, across the card ("12 working days left, including today"). */
+  sub?: ReactNode;
   /** The page the card's glance opens, named in the header ("Client work"). */
   link?: { href: string; label: string } | undefined;
   /** The skeleton: the same frame and header, `aria-busy`. */
@@ -69,6 +72,11 @@ export function LandingCard({
           </DrillLink>
         ) : null}
       </header>
+      {sub ? (
+        <div className="text-muted-foreground -mt-3 text-sm" data-slot={`${slot}-sub`}>
+          {sub}
+        </div>
+      ) : null}
       {children}
       {footer ? <div className="mt-auto flex flex-col">{footer}</div> : null}
     </section>
@@ -141,9 +149,9 @@ export function LandingRowSkeleton({ width = "w-44" }: { width?: string }) {
 }
 
 /**
- * A card's figure cell (Tasks, Team, Money): the figure and its label on line 1, a muted second
- * line under it. Both lines are always drawn (an empty second line keeps its 16 px), so every cell
- * holds its height whatever the data.
+ * A card's figure cell (Tasks, Team, Money; the locked design's pair): the figure on its own line,
+ * then one muted line of words ("On time · 50 of 56 · Nov, same point: 84%"). Both lines are always
+ * drawn and the words never wrap (they end with "…"), so every cell holds its height.
  */
 export function LandingCell({
   slot,
@@ -154,46 +162,54 @@ export function LandingCell({
 }: {
   slot: string;
   figure: ReactNode;
+  /** The cell's words ("On time", "Revision loops"). */
   label: string;
+  /** More words on the same line, after " · " ("50 of 56 · Nov, same point: 84%"). */
   second?: ReactNode;
   /** "warn": the figure in amber (something to look at). */
   tone?: "warn" | undefined;
 }) {
   return (
-    <div className="flex min-w-0 flex-col" data-slot={slot}>
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm">
-        <strong
-          className={cn(
-            "text-lg leading-7 font-semibold tabular-nums",
-            tone === "warn" ? "text-attention" : undefined,
-          )}
-        >
-          {figure}
-        </strong>
-        <span className="text-muted-foreground">{label}</span>
+    <div className={CELL} data-slot={slot}>
+      <strong
+        className={cn(
+          "block text-lg leading-7 font-semibold tabular-nums",
+          tone === "warn" ? "text-attention" : undefined,
+        )}
+      >
+        {figure}
+      </strong>
+      <p className="text-muted-foreground min-h-4 truncate text-xs leading-4">
+        {label}
+        {second ? <> · {second}</> : null}
       </p>
-      {/* One line always (it ends with "…" when it can't fit), so the cell's height is fixed. */}
-      <p className="text-muted-foreground min-h-4 truncate text-xs leading-4">{second}</p>
     </div>
   );
 }
+
+/** A cell's box: 10 px above and below, the card's side padding; the second has its divider. */
+const CELL = "flex min-w-0 flex-col px-4 py-2.5 sm:px-5 [&+&]:border-border [&+&]:border-l";
 
 /** A cell while it reads: line 1's 28 px and line 2's 16 px. */
 export function LandingCellSkeleton() {
   return (
-    <div aria-hidden className="flex min-w-0 flex-col">
+    <div aria-hidden className={CELL}>
       <span className="flex h-7 items-center">
-        <Skeleton className="h-4 w-28 max-w-full" />
+        <Skeleton className="h-4 w-16 max-w-full" />
       </span>
       <span className="flex h-4 items-center">
-        <Skeleton className="h-3 w-20 max-w-full" />
+        <Skeleton className="h-3 w-28 max-w-full" />
       </span>
     </div>
   );
 }
 
-/** Two cells side by side at every width (they hold short words). */
-export const LANDING_CELLS = "grid min-w-0 grid-cols-2 gap-x-3 gap-y-2";
+/**
+ * The pair of cells (the locked design): full width under a divider, two halves with a divider
+ * between them, at every width.
+ */
+export const LANDING_CELLS =
+  "border-border -mx-4 grid min-w-0 grid-cols-2 border-t last:-mb-4 sm:-mx-5";
 
 /** The hero line: a big figure, then its words ("12 of 30 due this month done"). */
 export function LandingHero({
@@ -207,16 +223,16 @@ export function LandingHero({
 }) {
   return (
     <p className="text-sm" data-slot={slot}>
-      <strong className="text-2xl leading-8 font-semibold tabular-nums">{figure}</strong>{" "}
-      <span>{children}</span>
+      <strong className="text-xl leading-7 font-semibold tabular-nums">{figure}</strong>{" "}
+      <span className="text-muted-foreground">{children}</span>
     </p>
   );
 }
 
-/** The hero while it reads: its 32 px line. */
+/** The hero while it reads: its 28 px line. */
 export function LandingHeroSkeleton({ width = "w-52" }: { width?: string }) {
   return (
-    <span aria-hidden className="flex h-8 items-center">
+    <span aria-hidden className="flex h-7 items-center">
       <Skeleton className={cn("h-5 max-w-full", width)} />
     </span>
   );

@@ -11,13 +11,12 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { formatIST, istDayStart, todayIST } from "@/core/time";
 import {
   type BoardClient,
-  daysLeftIn,
   getLandingWork,
+  type LandingWork,
   getTasksMonth,
   listClientBoard,
   monthOf as periodMonthOf,
   parsePeriod,
-  periodShare,
   previousPeriod,
   sumBoard,
   TasksCard,
@@ -85,7 +84,7 @@ export default async function ReportsPage({
   const claims = can(viewer.role, "expenses.decide") ? listApprovedUnpaid() : Promise.resolve(null);
   startEarly(board, work, tasks, summaries, claims);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
-  const lastMonthName = formatIST(istDayStart(before.from), "MMMM");
+  const lastMonthShort = formatIST(istDayStart(before.from), "MMM");
   return (
     <>
       <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
@@ -94,17 +93,11 @@ export default async function ReportsPage({
           fallback={
             // The page's own wait for the Work card (loading-screens holds its board read here).
             <div data-slot="reports-brief-pending" className="grid min-w-0">
-              <WorkCardSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
+              <WorkCardSkeleton month={monthName} />
             </div>
           }
         >
-          <WorkSection
-            board={board}
-            work={work}
-            month={monthName}
-            share={periodShare(period, today)}
-            daysLeft={daysLeftIn(period, today)}
-          />
+          <WorkSection board={board} work={work} month={monthName} />
         </Suspense>
         <Suspense
           fallback={
@@ -113,7 +106,7 @@ export default async function ReportsPage({
             </div>
           }
         >
-          <TasksSection tasks={tasks} lastMonthName={lastMonthName} />
+          <TasksSection tasks={tasks} lastMonthShort={lastMonthShort} />
         </Suspense>
         <Suspense
           fallback={
@@ -122,7 +115,7 @@ export default async function ReportsPage({
             </div>
           }
         >
-          <TeamSection summaries={summaries} claims={claims} monthFirst={period.from} />
+          <TeamSection summaries={summaries} work={work} claims={claims} monthFirst={period.from} />
         </Suspense>
         {can(viewer.role, "finance.view") ? <MoneyCard month={monthName} /> : null}
       </div>
@@ -158,14 +151,10 @@ async function WorkSection({
   board,
   work,
   month,
-  share,
-  daysLeft,
 }: {
   board: Promise<BoardClient[]>;
-  work: Promise<{ total: number; red: number; unplanned: number }>;
+  work: Promise<LandingWork>;
   month: string;
-  share: number;
-  daysLeft: number | null;
 }) {
   const [clients, counts] = await Promise.all([board, work]);
   return (
@@ -174,8 +163,7 @@ async function WorkSection({
       stuck={counts.total}
       unplanned={counts.unplanned}
       month={month}
-      share={share}
-      daysLeft={daysLeft}
+      days={counts}
     />
   );
 }
@@ -183,12 +171,12 @@ async function WorkSection({
 /** The Tasks card, streamed from its one read. */
 async function TasksSection({
   tasks,
-  lastMonthName,
+  lastMonthShort,
 }: {
   tasks: ReturnType<typeof getTasksMonth>;
-  lastMonthName: string;
+  lastMonthShort: string;
 }) {
-  return <TasksCard month={await tasks} lastMonthName={lastMonthName} />;
+  return <TasksCard month={await tasks} lastMonthShort={lastMonthShort} />;
 }
 
 /**
@@ -197,17 +185,21 @@ async function TasksSection({
  */
 async function TeamSection({
   summaries,
+  work,
   claims,
   monthFirst,
 }: {
   summaries: Promise<MonthSummary[]>;
+  /** The month's working days (the Work card's read, the same promise: no second read). */
+  work: Promise<LandingWork>;
   claims: Promise<{ amount: number; expenseDate: string }[] | null>;
   monthFirst: string;
 }) {
-  const [people, unpaid] = await Promise.all([summaries, claims]);
+  const [people, days, unpaid] = await Promise.all([summaries, work, claims]);
   return (
     <TeamCard
       summaries={people}
+      calendar={{ working: days.workingDays, soFarDays: days.workingDaysSoFar }}
       footer={unpaid === null ? null : <ExpensesToPayRow claims={unpaid} monthFirst={monthFirst} />}
     />
   );

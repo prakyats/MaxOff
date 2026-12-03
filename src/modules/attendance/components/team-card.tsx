@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/core/lib/utils";
 import {
   LANDING_CELLS,
   LandingBar,
@@ -28,16 +27,27 @@ import { teamMonth } from "../domain/team-card";
 
 const MONTH_LINK = { href: "/reports/month", label: "Month" } as const;
 
+/** The colour of each part of the away line (the locked design's colour rule). */
+const AWAY_TONE = {
+  leave: "text-muted-foreground",
+  absent: "text-danger",
+  waiting: "text-attention",
+  none: "text-muted-foreground",
+} as const;
+
 export function TeamCard({
   summaries,
+  calendar,
   footer,
 }: {
   /** The month's people, with their counts (`getMonthSummary(month, undefined, { hours: true })`). */
   summaries: readonly MonthSummary[];
+  /** This IST month's working days, all and up to today (`report_landing_work`). */
+  calendar: { working: number; soFarDays: number };
   /** The expenses row (the Owner's, from `modules/expenses`). */
   footer: ReactNode;
 }) {
-  const team = teamMonth(summaries);
+  const team = teamMonth(summaries, calendar);
   return (
     <LandingCard slot="landing-team" title="Team" link={MONTH_LINK} footer={footer}>
       <div className="flex flex-col gap-1.5">
@@ -49,14 +59,15 @@ export function TeamCard({
           share={team.workedShare}
           label={`${team.worked} of ${team.working} days worked`}
         />
-        <p
-          className={cn(
-            "text-sm",
-            team.away.attention ? "text-attention" : "text-muted-foreground",
-          )}
-          data-slot="team-away"
-        >
-          {team.away.words}
+        <p className="text-xs" data-slot="team-away">
+          {team.away.map((part, index) => (
+            <span key={part.key}>
+              {index > 0 ? <span className="text-muted-foreground"> · </span> : null}
+              <span className={AWAY_TONE[part.key]} data-part={part.key}>
+                {part.words}
+              </span>
+            </span>
+          ))}
         </p>
       </div>
       <div className={LANDING_CELLS}>
@@ -65,7 +76,6 @@ export function TeamCard({
           figure={team.late.days}
           label={team.late.days === 1 ? "Late start" : "Late starts"}
           second={team.late.second}
-          tone={team.late.days > 0 ? "warn" : undefined}
         />
         <LandingCell
           slot="team-overtime"
@@ -91,8 +101,8 @@ export function TeamCardSkeleton() {
       <div aria-hidden className="flex flex-col gap-1.5">
         <LandingHeroSkeleton />
         <LandingBarSkeleton />
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-3.5 w-52 max-w-full" />
+        <span className="flex h-4 items-center">
+          <Skeleton className="h-3 w-52 max-w-full" />
         </span>
       </div>
       <div className={LANDING_CELLS}>
