@@ -5,7 +5,7 @@
 -- refused; service_role has no execute; security invoker, stable. Seed members, neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -116,6 +116,8 @@ select ok(not has_function_privilege('service_role', 'public.revenue_months_summ
   'service_role may not call it');
 select is((select provolatile from pg_proc where oid = 'public.revenue_months_summary(date)'::regprocedure), 's',
   'read only (stable)');
+select is((select prosecdef from pg_proc where oid = 'public.revenue_months_summary(date)'::regprocedure), false,
+  'security invoker (rows as the caller may read them)');
 
 select * from finish();
 rollback;

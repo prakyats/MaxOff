@@ -6,7 +6,7 @@
 -- past working day with nothing) and ahead. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -92,6 +92,8 @@ select ok(not has_function_privilege('anon', 'public.report_people_days(date, da
   'anon and service_role may not call it');
 select is((select provolatile from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), 's',
   'read only (stable)');
+select is((select prosecdef from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), false,
+  'security invoker (rows as the caller may read them)');
 
 select * from finish();
 rollback;
