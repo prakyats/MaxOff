@@ -53,7 +53,8 @@ The owner's principle (also in PRODUCT §4.13): *"make the best use of all the d
 - Money: "₹ ••• of ₹ •••" over "Revenue achieved · Month", success bar; On hold / Not priced cells.
 - More reports: End of day "Today live, every day before saved".
 - e2e `reports-glance` updated; guide text and shot alts updated (pictures retaken once per release, before READY). `pnpm check` green; reports-glance, owner-reports, loading-screens, month-summary, revenue, guide specs green locally.
-- Known: `report_people` credits a revision loop to every assignee, so loops are not Σ-checked (aligned in v3.10).
+- Known (advisor accepted 3 Dec): `report_people` credits a revision loop to every assignee, so loops are not Σ-checked. People shows no subtotal until v3.10, so nobody sees the two disagree.
+- **v3.10 plan (advisor 3 Dec):** People's subtotal counts revision loops once per task, the same as the Tasks card, and the Σ test (pgTAP 160) adds loops.
 
 ## Next
 1. (r) Money close row against v3.5's `readMonthReminder`, after v3.5 merges.
