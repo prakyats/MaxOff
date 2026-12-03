@@ -1,3 +1,3 @@
-/** The export page's description (the header and its help). */
+/** The Exports page's description (the header and its help). */
 export const EXPORTS_DESCRIPTION =
-  "Everything in MaxOff as one text for your AI assistant: copy it, share it or download it.";
+  "Files that do what the app can't: everything in MaxOff as one text for your AI assistant.";

@@ -9,6 +9,7 @@ import { cn } from "@/core/lib/utils";
 import { formatDateTime } from "@/core/time";
 import { Button } from "@/core/ui/primitives/button";
 
+import { EVERYTHING_COPY, EVERYTHING_MODES } from "../domain/copy";
 import { type ExportMode, sizeWords } from "../domain/everything";
 
 /** The device's share support never changes while the page is open. */
@@ -18,26 +19,6 @@ function noChange(): () => void {
 
 /** What the route returns (`/api/exports/everything`). */
 type Built = { text: string; fileName: string; bytes: number; asOf: string };
-
-const MODES: readonly { value: ExportMode; label: string }[] = [
-  { value: "full", label: "Full" },
-  { value: "since_last", label: "Since my last export" },
-];
-
-/** The card's words, once (ux-copy: each says what happens). */
-export const EVERYTHING_COPY = {
-  title: "Everything, for your AI assistant",
-  body:
-    "Today, what waits for you, open tasks, client work, the team's month, expenses, revenue, " +
-    "tomorrow and what changed, as one text your AI assistant can read. Built when you tap, " +
-    "never stored.",
-  build: "Build the export",
-  building: "Building…",
-  copy: "Copy for AI",
-  share: "Share to…",
-  download: "Download .md",
-  again: "Build again",
-} as const;
 
 /**
  * "Everything, for your AI assistant" (master export, advisor-approved plan 3 Dec 2026). Two steps,
@@ -111,24 +92,25 @@ export function EverythingCard({
     <section
       aria-labelledby="everything-title"
       data-slot="everything-card"
-      className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-4 rounded-xl border p-4 sm:p-5"
+      className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-3 rounded-xl border p-4 sm:px-5"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id="everything-title" className="text-base font-semibold">
+      <div className="flex flex-col gap-0.5">
+        <h2 id="everything-title" className="text-base leading-tight font-semibold">
           {EVERYTHING_COPY.title}
         </h2>
         <p className="text-muted-foreground text-sm">{EVERYTHING_COPY.body}</p>
-        <p className="text-muted-foreground text-sm" data-slot="everything-last">
-          {last ? `Last export ${formatDateTime(last, "EEE d MMM")}` : "No export yet"}
-        </p>
       </div>
+      <p className="text-muted-foreground text-xs" data-slot="everything-includes">
+        {EVERYTHING_COPY.includes} · what changed{" "}
+        {mode === "full" ? "in the last 7 days" : "since your last export"}
+      </p>
       <div
         role="radiogroup"
         aria-label="What to include"
         className="bg-muted flex min-w-0 gap-1 rounded-lg p-1"
         data-slot="everything-mode"
       >
-        {MODES.map((choice) => {
+        {EVERYTHING_MODES.map((choice) => {
           const on = mode === choice.value;
           return (
             <button
@@ -152,11 +134,6 @@ export function EverythingCard({
           );
         })}
       </div>
-      <p className="text-muted-foreground -mt-2 text-xs" data-slot="everything-mode-words">
-        {mode === "full"
-          ? "Everything open now, and what changed in the last 7 days."
-          : "Everything open now, and what changed since your last export."}
-      </p>
       {built ? (
         <div className="flex flex-col gap-3" data-slot="everything-built">
           <p className="text-sm" data-slot="everything-size">
@@ -196,10 +173,15 @@ export function EverythingCard({
           pending={busy}
           pendingLabel={EVERYTHING_COPY.building}
           data-slot="everything-build"
+          className="w-full"
         >
+          <DownloadIcon aria-hidden />
           {EVERYTHING_COPY.build}
         </Button>
       )}
+      <p className="text-muted-foreground text-xs" data-slot="everything-last">
+        {last ? `Last: ${formatDateTime(last, "EEE d MMM")}` : "No export yet"}
+      </p>
     </section>
   );
 }

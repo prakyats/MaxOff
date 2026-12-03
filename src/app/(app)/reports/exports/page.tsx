@@ -8,10 +8,11 @@ import { EverythingCard } from "@/modules/exports/components/everything-card";
 
 import { EXPORTS_DESCRIPTION } from "./copy";
 
-export const metadata: Metadata = { title: "Export for AI" };
+export const metadata: Metadata = { title: "Exports" };
 
 /**
- * Reports → Everything, for your AI assistant (master export, advisor-approved plan 3 Dec 2026).
+ * Reports → Exports (the design: docs/design/exports-sample.html; master export, advisor-approved plan
+ * 3 Dec 2026): the master card first; the later exports (Client review, Books) come below it.
  * `reports.all` (the Owner). The page reads **one row**: the last export's time and whether Full is
  * suggested today (`export_state`); the text itself is built only on the card's tap.
  */
@@ -21,7 +22,7 @@ export default async function ExportsPage() {
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="Export for AI"
+        title="Exports"
         description={EXPORTS_DESCRIPTION}
         help={EXPORTS_DESCRIPTION}
       />

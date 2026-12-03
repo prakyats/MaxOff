@@ -492,6 +492,24 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   // rows' read;
   // a day's report: the date line, then the first section's heading (Attendance, or the quiet
   // line on a day with nothing), held by the live builder's call.
+  // Reports → Exports (master export): the master card, its one read (export_state) held: the
+  // action and the last export's line land where the trace drew them.
+  {
+    role: "owner",
+    path: "/reports/exports",
+    marker: 'data-slot="loading-everything-card"',
+    hold: "/rest/v1/rpc/export_state",
+    trace: {
+      "the action": {
+        held: '[data-slot="loading-everything-card"] > :nth-child(4)',
+        settled: '[data-slot="everything-build"]',
+      },
+      "the last export's line": {
+        held: '[data-slot="loading-everything-card"] > :nth-child(5)',
+        settled: '[data-slot="everything-last"]',
+      },
+    },
+  },
   {
     role: "owner",
     path: "/reports/end-of-day",

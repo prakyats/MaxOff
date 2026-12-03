@@ -935,19 +935,22 @@ export const OWNER_GUIDE: Guide = {
           summary: "One text with the whole business, to copy, share or download.",
           blocks: [
             text(
-              "Export for AI puts what MaxOff knows today into one text your AI assistant can read: today so far, what waits for you and for how long, open tasks (most urgent first), client work by client and what is stuck, the team's month, expenses to pay, this month's revenue, tomorrow's events and what changed. The numbers are the same as on the screens.",
+              "Exports opens on \"Everything, for your AI assistant\": one file with all of MaxOff as it stands right now, for an AI to read and help you plan tomorrow. It holds today so far, what waits for you and for how long, open tasks (most urgent first), client work by client and what is stuck, the team's month, expenses to pay, this month's revenue, tomorrow's events and what changed. The numbers are the same as on the screens.",
             ),
             steps(
               "Open Reports.",
-              'Under More reports, tap "Everything, for your AI assistant".',
+              "Under More reports, tap Exports.",
               'Choose Full or Since my last export. Full is chosen for you on Mondays and on the first and last working day of the month; otherwise Since my last export. "What changed" then starts at your last export instead of 7 days back.',
-              "Tap Build the export. When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
+              {
+                text: "Tap Export everything (.md) · as of now (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
+                shot: "owner/exports",
+              },
             ),
             note(
               "It is built only when you tap, and never stored in MaxOff: only the fact that you exported (when, Full or Since, its size) is kept in the history. It holds amounts, so share it only with an assistant you trust. Only you can export: no one else on the team sees it.",
             ),
           ],
-          link: { href: "/reports/exports", label: "Open Export for AI" },
+          link: { href: "/reports/exports", label: "Open Exports" },
           keywords: [
             "export",
             "ai",

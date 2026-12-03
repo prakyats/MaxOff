@@ -17,7 +17,7 @@ import {
  * Crew are refused.
  */
 
-test.describe("Export for AI (Owner)", () => {
+test.describe("Exports (Owner)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
   test("More reports opens it; Build, then Download gives the nine sections, matching the landing", async ({
@@ -93,7 +93,7 @@ test.describe("Export for AI (Owner)", () => {
     // The page now knows the last export, and Since my last export is offered.
     await page.reload();
     await hydrated(page);
-    await expect(page.locator('[data-slot="everything-last"]')).toHaveText(/^Last export /);
+    await expect(page.locator('[data-slot="everything-last"]')).toHaveText(/^Last: /);
     await expect(page.locator('[data-choice="since_last"]')).toBeEnabled();
     await expectNoHorizontalScroll(page);
   });
@@ -103,20 +103,20 @@ test.describe("Export for AI (Owner)", () => {
     await hydrated(page);
     const entries = await page.evaluate(() => history.length);
     await page.locator('[data-choice="full"]').click();
-    await expect(page.locator('[data-slot="everything-mode-words"]')).toHaveText(/last 7 days/);
+    await expect(page.locator('[data-slot="everything-includes"]')).toHaveText(
+      /what changed in the last 7 days$/,
+    );
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
-  test("installed: Reports → Export for AI, a toggle tap, one back returns to Reports", async ({
+  test("installed: Reports → Exports, a toggle tap, one back returns to Reports", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "desktop", "the installed app is a phone");
     await runInstalled(page);
     await page.goto("/reports");
     await hydrated(page);
-    await page
-      .locator('[data-slot="report-link"]', { hasText: "Everything, for your AI assistant" })
-      .click();
+    await page.locator('[data-slot="report-link"]', { hasText: "Exports" }).click();
     await expect(page).toHaveURL(/\/reports\/exports$/);
     await hydrated(page);
     await page.locator('[data-choice="full"]').click();
@@ -125,7 +125,7 @@ test.describe("Export for AI (Owner)", () => {
 });
 
 for (const role of ["admin", "staff"] as const) {
-  test.describe(`Export for AI refuses the ${role === "admin" ? "Admin" : "Crew"}`, () => {
+  test.describe(`Exports refuse the ${role === "admin" ? "Admin" : "Crew"}`, () => {
     test.use({ storageState: storageStateFor(role) });
 
     test("the build is refused (403)", async ({ page }, info) => {

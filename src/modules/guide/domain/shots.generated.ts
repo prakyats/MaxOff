@@ -761,6 +761,12 @@ export const GUIDE_SHOTS: Readonly<
     height: 309,
     alt: "The Money card with its amounts hidden and the Show button highlighted.",
   },
+  "owner/exports": {
+    src: "/guide/owner/exports.webp",
+    width: 1195,
+    height: 304,
+    alt: "Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.",
+  },
   "owner/report-month-counts": {
     src: "/guide/owner/report-month-counts.webp",
     width: 1182,

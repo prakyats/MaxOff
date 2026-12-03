@@ -32,10 +32,10 @@ export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
   },
   {
     key: "exports",
-    label: "Everything, for your AI assistant",
+    label: "Exports",
     href: "/reports/exports",
-    // The master export (advisor-approved plan, 3 Dec 2026): Owner only.
-    description: "One text to copy, share or download",
+    // The master export (advisor-approved plan, 3 Dec 2026; the locked design's appended row): Owner only.
+    description: "Everything, for your AI assistant",
     permission: "reports.all",
   },
 ]);
