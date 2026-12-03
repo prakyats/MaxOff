@@ -29,3 +29,39 @@ describe("the Reports brief's empty state (advisor review, #199)", () => {
     expect(empty).toContain('data-slot="brief-stuck"');
   });
 });
+
+describe("the Reports brief's overdue from earlier (owner walk, 3 Dec 2026)", () => {
+  const month = { ...EMPTY_BOARD, planned: 4, done: 1, onTrack: 3 };
+  it("adds the ones from earlier periods after Overdue, in red", () => {
+    const html = renderToStaticMarkup(
+      <ReportsBrief
+        totals={{ ...month, overdueOutside: 20 }}
+        stuck={0}
+        month="December"
+        share={10}
+        daysLeft={28}
+      />,
+    );
+    expect(html).toContain('data-slot="overdue-earlier">· 20 from earlier</span>');
+    expect(html).toMatch(/class="text-danger[^"]*"[^>]*data-slot="overdue-earlier"/);
+  });
+  it("shows them even when nothing is planned this month", () => {
+    const html = renderToStaticMarkup(
+      <ReportsBrief
+        totals={{ ...EMPTY_BOARD, overdueOutside: 2 }}
+        stuck={0}
+        month="December"
+        share={10}
+        daysLeft={28}
+      />,
+    );
+    expect(html).toContain('data-slot="overdue-earlier">· 2 from earlier</span>');
+    expect(html).not.toContain("Nothing planned yet this month");
+  });
+  it("says nothing more when none are from earlier", () => {
+    const html = renderToStaticMarkup(
+      <ReportsBrief totals={month} stuck={0} month="December" share={10} daysLeft={28} />,
+    );
+    expect(html).not.toContain("overdue-earlier");
+  });
+});

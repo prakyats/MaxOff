@@ -2,6 +2,13 @@
 
 Owner-approved 1–2 Dec 2026 (sample on PR #181: `docs/design/reports-at-a-glance-sample.html`). Advisor answers 2 Dec: Revenue row masked (v2.5's Today line); People and End of day no number; the brief replaces the On hold line, the month strip stays unchanged (part 2 redesigns Month); "Needs a look" and the KPI tiles are out; the client page gets ring + counts + bar + key only (per-project rows are part 2); "30 days left, including today"; compact two-column counts at 1280.
 
+## Owner walk, 3 Dec 2026 (change 1, via the advisor)
+- The brief's Overdue now ends with "· ‹n› from earlier" in red, as on the By Admin card, when deliverables from earlier periods are still overdue (it read "0 Overdue" while Client work said "Overdue now 20"). n is the board's `overdue_outside`, summed: no new read.
+- With nothing planned this month but something overdue from earlier, the brief shows its counts (not "Nothing planned yet this month"), so the earlier ones are never hidden.
+- The counts wrap inside the ring's height, so the band and the skeleton under it never move (e2e checks it at 1280, 375 and 430). Unit tests in `brief-render.test.tsx`; guide line in "Read Reports at a glance" (the demo has nothing overdue from earlier, so `owner/reports` is unchanged).
+- Spec races fixed by waiting, not loosening: `ringLabelsClear` waits for a visible ring; By Admin's 44 px check polls the height.
+- Change 2 (the "‹Month› so far" heading) is on hold: the owner is deciding the whole /reports landing. **No push until the advisor says.**
+
 ## Speed gate (3 Dec 2026)
 - **Same-machine A/B (the pass/fail):** `main` c7584e6 (A) vs this branch (B), production builds (`next start`), each behind its own +150 ms logging proxy to local Supabase, `measure-seed.sql` + `measure-seed-work.sql`, `perf-probe --pair`, 10 samples.
   - Owner on 16204dd: 24/25 PASS; `/reports` last byte +73 ms (+22 %). Cause: `report_work_stuck`'s stage half (22–35 ms, ~110 rows) read only for a count. Fixed with `report_work_stuck_count()` (migration `20261203070000`, pgTAP 156).

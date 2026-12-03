@@ -89,6 +89,8 @@ async function noScrollAtLargeText(page: Page): Promise<void> {
  * 8 px inside it along both axes.
  */
 async function ringLabelsClear(page: Page): Promise<void> {
+  // The rings stream in with their section: measure once one is on screen.
+  await expect(page.locator('[data-slot="done-ring"]:visible').first()).toBeVisible();
   for (const scale of [100, 130, 200]) {
     await page.evaluate((percent) => {
       document.documentElement.style.fontSize = `${percent}%`;
@@ -374,13 +376,42 @@ test.describe("By Admin: the card's next action", () => {
       await expect(action).toHaveClass(/text-danger/);
       // 40 days ago is always before this month: the Behind chip is explained on the card.
       await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveText("· 1 from earlier");
-      expect((await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // Measured once laid out (a live refresh can replace the card's nodes as it settles).
+      await expect
+        .poll(async () => (await action.boundingBox())?.height ?? 0, { message: "44 px to tap" })
+        .toBeGreaterThanOrEqual(44);
       await action.click();
       await expect(page).toHaveURL(
         /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\?(cycle=[0-9a-f-]{36}&)?item=[0-9a-f-]{36}$/,
       );
       await page.goBack();
       await expect(page).toHaveURL(/view=admin$/);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  test("the Reports brief: the overdue from earlier months follow Overdue, in red", async ({
+    page,
+  }, info) => {
+    const today = todayIST();
+    // 40 days ago is always before this month: one deliverable overdue from earlier.
+    const fixture = await caseAdmin(info, "earlier", [addISTDays(today, -40)]);
+    try {
+      await page.goto("/reports");
+      await hydrated(page);
+      const earlier = brief(page).locator('[data-slot="overdue-earlier"]');
+      await expect(earlier).toHaveText(/^· \d+ from earlier$/);
+      await expect(earlier).toHaveClass(/text-danger/);
+      // The same count as Client work's "from earlier": every client's, this one's included.
+      expect(Number((await earlier.textContent())?.match(/\d+/)?.[0] ?? 0)).toBeGreaterThanOrEqual(
+        1,
+      );
+      // The words wrap inside the counts, never past the ring: the band (and so the skeleton's
+      // boxes under it) keeps its height.
+      const ring = await brief(page).locator('[data-slot="done-ring"]').boundingBox();
+      const counts = await brief(page).locator('[data-slot="admin-card-counts"]').boundingBox();
+      expect(counts?.height ?? 999).toBeLessThanOrEqual((ring?.height ?? 0) + 1);
     } finally {
       await fixture.cleanup();
     }
