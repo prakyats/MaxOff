@@ -9,6 +9,8 @@ import {
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamMonthGlanceSkeleton } from "@/modules/attendance";
 
+import { MONTH_DESCRIPTION } from "../copy";
+
 /**
  * The team's month (3b.4): the header with its back, the month switcher row, the team's month at a
  * glance (v3.6), then one row per
@@ -19,7 +21,12 @@ import { TeamMonthGlanceSkeleton } from "@/modules/attendance";
 export default function Loading() {
   return (
     <>
-      <PageHeader back={{ href: "/reports", label: "Reports" }} title="Month" />
+      <PageHeader
+        back={{ href: "/reports", label: "Reports" }}
+        title="Month"
+        description={MONTH_DESCRIPTION}
+        help={MONTH_DESCRIPTION}
+      />
       <div
         data-slot="loading-leave-pager"
         aria-hidden

@@ -88,34 +88,38 @@ async function noScrollAtLargeText(page: Page): Promise<void> {
  * stroke, at 100, 130 and 200 % text: its box's corners within the inner radius, and each edge
  * 8 px inside it along both axes.
  */
-async function ringLabelsClear(page: Page): Promise<void> {
+async function ringLabelsClear(page: Page, ring = "done-ring"): Promise<void> {
+  // The rings stream in with their section: measure once one is on screen.
+  await expect(page.locator(`[data-slot="${ring}"]:visible`).first()).toBeVisible();
   for (const scale of [100, 130, 200]) {
     await page.evaluate((percent) => {
       document.documentElement.style.fontSize = `${percent}%`;
     }, scale);
-    const rings = await page.locator('[data-slot="done-ring"]:visible').evaluateAll((all) =>
-      all.map((ring) => {
-        const box = ring.getBoundingClientRect();
-        const circle = ring.querySelector("circle");
-        const r = Number(circle?.getAttribute("r") ?? 0);
-        const stroke = Number(circle?.getAttribute("stroke-width") ?? 0);
-        const inner = ((r - stroke / 2) / 100) * box.width;
-        const label = ring.querySelector('[data-slot="done-ring-label"]')!.getBoundingClientRect();
-        const cx = box.left + box.width / 2;
-        const cy = box.top + box.height / 2;
-        const corners = [
-          [label.left, label.top],
-          [label.right, label.top],
-          [label.left, label.bottom],
-          [label.right, label.bottom],
-        ].map(([x, y]) => Math.hypot(x! - cx, y! - cy));
-        return {
-          inner,
-          corner: Math.max(...corners),
-          halfWidth: label.width / 2,
-          halfHeight: label.height / 2,
-        };
-      }),
+    const rings = await page.locator(`[data-slot="${ring}"]:visible`).evaluateAll(
+      (all, slot) =>
+        all.map((el) => {
+          const box = el.getBoundingClientRect();
+          const circle = el.querySelector("circle");
+          const r = Number(circle?.getAttribute("r") ?? 0);
+          const stroke = Number(circle?.getAttribute("stroke-width") ?? 0);
+          const inner = ((r - stroke / 2) / 100) * box.width;
+          const label = el.querySelector(`[data-slot="${slot}-label"]`)!.getBoundingClientRect();
+          const cx = box.left + box.width / 2;
+          const cy = box.top + box.height / 2;
+          const corners = [
+            [label.left, label.top],
+            [label.right, label.top],
+            [label.left, label.bottom],
+            [label.right, label.bottom],
+          ].map(([x, y]) => Math.hypot(x! - cx, y! - cy));
+          return {
+            inner,
+            corner: Math.max(...corners),
+            halfWidth: label.width / 2,
+            halfHeight: label.height / 2,
+          };
+        }),
+      ring,
     );
     expect(rings.length, "a ring on screen").toBeGreaterThan(0);
     for (const ring of rings) {
@@ -374,7 +378,10 @@ test.describe("By Admin: the card's next action", () => {
       await expect(action).toHaveClass(/text-danger/);
       // 40 days ago is always before this month: the Behind chip is explained on the card.
       await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveText("· 1 from earlier");
-      expect((await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      // Measured once laid out (a live refresh can replace the card's nodes as it settles).
+      await expect
+        .poll(async () => (await action.boundingBox())?.height ?? 0, { message: "44 px to tap" })
+        .toBeGreaterThanOrEqual(44);
       await action.click();
       await expect(page).toHaveURL(
         /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\?(cycle=[0-9a-f-]{36}&)?item=[0-9a-f-]{36}$/,
@@ -427,5 +434,132 @@ test.describe("By Admin: the card's next action", () => {
     } finally {
       await fixture.cleanup();
     }
+  });
+});
+
+/**
+ * v3.6 "Reports at a glance", part 2 (advisor answers 3 Dec 2026): Revenue opens on its ring and
+ * the bar of the month's money, then the last six months (one read, `revenue_months_summary`),
+ * each a view of that month (no history); Month opens on the team's ring and bar, each person's
+ * row with its own small bar (from `month_summary`, no new read); People opens on the day strips
+ * (`report_people_days`): Week and Month, Custom only up to 31 days. Nothing is wider than the
+ * screen at 130 % and 200 % text.
+ */
+test.describe("Reports at a glance, part 2", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("Revenue: the ring and the bar add up; six months, each a view with no history", async ({
+    page,
+  }) => {
+    await page.goto("/reports/revenue");
+    await hydrated(page);
+    await expect(page.locator('[data-slot="revenue-ring"]')).toHaveAttribute(
+      "aria-label",
+      /achieved of .*\(\d+%\)$/,
+    );
+    if ((await page.locator('[data-slot="revenue-bar"] [data-part]').count()) > 0) {
+      expect(await widthsAddUp(page, '[data-slot="revenue-bar"]')).toBeCloseTo(100, 0);
+    }
+    const rows = page.locator('[data-slot="revenue-month-row"]');
+    await expect(rows).toHaveCount(6);
+    await expect(rows.last().locator("a")).toHaveAttribute("aria-current", "page");
+    // A month opens in place, and the list then ends with it (the six months up to the one shown).
+    const tapped = (await rows.nth(4).locator("a").getAttribute("aria-label"))?.split(":")[0] ?? "";
+    const before = await page.evaluate(() => history.length);
+    await rows.nth(4).locator("a").click();
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    await expect(rows.last().locator("a")).toHaveAttribute("aria-current", "page");
+    await expect(rows.last().locator("a")).toHaveAttribute("aria-label", new RegExp(`^${tapped}:`));
+    expect(await page.evaluate(() => history.length), "a month is a view: no history").toBe(before);
+    await ringLabelsClear(page, "revenue-ring");
+    await noScrollAtLargeText(page);
+  });
+
+  test("Month: the team's ring, three counts and the bar that adds up; a bar per person", async ({
+    page,
+  }) => {
+    await page.goto("/reports/month");
+    await hydrated(page);
+    const glance = page.locator('[data-slot="team-month-glance"]');
+    await expect(glance.locator('[data-slot="month-ring"]')).toHaveAttribute(
+      "aria-label",
+      /of \d+ working days worked \(\d+%\)$/,
+    );
+    await expect(glance.locator('[data-slot="team-month-counts"] > div')).toHaveCount(3);
+    expect(
+      await widthsAddUp(page, '[data-slot="team-month-glance"] [data-slot="month-bar"]'),
+    ).toBeCloseTo(100, 0);
+    const rows = page.locator('[data-slot="team-month-row"]');
+    expect(await rows.count()).toBeGreaterThan(0);
+    await expect(rows.first().locator('[data-slot="month-bar"]')).toHaveCount(1);
+    await ringLabelsClear(page, "month-ring");
+    await noScrollAtLargeText(page);
+  });
+
+  test("People: a strip per person, one cell a day; Week and Month, Custom up to 31 days", async ({
+    page,
+  }) => {
+    await page.goto("/reports/people?period=week");
+    await hydrated(page);
+    const strip = page.locator('[data-slot="people-strip"]').first();
+    await expect(strip.locator("[data-status]")).toHaveCount(7);
+    await expect(strip).toHaveAttribute("aria-label", /: .*(tasks?|No tasks)/);
+
+    // Every person of the month, however many (the read pages past PostgREST's 1000 rows): the
+    // same people as the Month report's rows (both month_summary's people).
+    await page.goto("/reports/month");
+    await hydrated(page);
+    const people = await page.locator('[data-slot="team-month-row"]').count();
+    await page.goto("/reports/people?period=month");
+    await hydrated(page);
+    await expect(page.locator('[data-slot="people-strip-row"]')).toHaveCount(people);
+    const today = todayIST();
+    const [y, m] = today.split("-").map(Number) as [number, number];
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    await expect(
+      page.locator('[data-slot="people-strip"]').first().locator("[data-status]"),
+    ).toHaveCount(days);
+    await noScrollAtLargeText(page);
+
+    // A row opens the person; one back returns to the report.
+    const row = page.locator('[data-slot="people-strip-row"]').first();
+    await row.locator("a").click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}/);
+    await expectBackStack(page, [{ url: /\/reports\/people\?period=month$/ }]);
+
+    // Custom over 31 days: one line instead of the strips.
+    await page.goto(`/reports/people?from=${addISTDays(today, -40)}&to=${today}`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="people-strips-note"]')).toBeVisible();
+    await expect(page.locator('[data-slot="people-strips"]')).toHaveCount(0);
+    // Up to 31 days: the strips, a cell a day.
+    await page.goto(`/reports/people?from=${addISTDays(today, -30)}&to=${today}`);
+    await hydrated(page);
+    await expect(
+      page.locator('[data-slot="people-strip"]').first().locator("[data-status]"),
+    ).toHaveCount(31);
+  });
+
+  test("installed: a month row leaves Revenue in one back; a strip row opens the person, one back returns", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "desktop", "the installed app is a phone");
+    await runInstalled(page);
+    await page.goto("/reports");
+    await page.goto("/reports/revenue");
+    await hydrated(page);
+    // Two months looked at: views, never history (§14.2).
+    const rows = page.locator('[data-slot="revenue-month-row"] a');
+    await rows.nth(3).click();
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    await rows.nth(2).click();
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}/);
+    await expectBackStack(page, [{ url: /\/reports$/ }]);
+
+    await page.goto("/reports/people?period=month");
+    await hydrated(page);
+    await page.locator('[data-slot="people-strip-row"] a').first().click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
+    await expectBackStack(page, [{ url: /\/reports\/people\?period=month$/ }]);
   });
 });

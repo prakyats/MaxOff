@@ -135,6 +135,9 @@ export const listWorkStuck = cache(
   },
 );
 
+/** PostgREST's row cap (`supabase/config.toml` `max_rows`, the same on hosted). */
+const PEOPLE_DAYS_PAGE = 1000;
+
 /** The People report's day strips (v3.6, `report_people_days`): one word per person and IST day. */
 export const listPeopleDays = cache(
   async (
@@ -142,9 +145,20 @@ export const listPeopleDays = cache(
     to: ISODate,
   ): Promise<{ memberId: string; date: string; status: string }[]> => {
     const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_people_days", { p_from: from, p_to: to });
-    if (error) throw error;
-    return data.map((row) => ({
+    // One row per person and day: a team of 33 already passes PostgREST's 1000 rows in a month
+    // (must-know), so the read pages, in the function's own order.
+    const rows: { member_id: string; work_date: string; status: string }[] = [];
+    for (let first = 0; ; first += PEOPLE_DAYS_PAGE) {
+      const { data, error } = await supabase
+        .rpc("report_people_days", { p_from: from, p_to: to })
+        .order("member_id")
+        .order("work_date")
+        .range(first, first + PEOPLE_DAYS_PAGE - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < PEOPLE_DAYS_PAGE) break;
+    }
+    return rows.map((row) => ({
       memberId: row.member_id,
       date: row.work_date,
       status: row.status,

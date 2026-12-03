@@ -55,7 +55,14 @@ export default async function RevenuePage({
         category={parseCategory(params.category)}
         today={today}
         months={
-          <Suspense fallback={<RevenueMonthsSkeleton />}>
+          <Suspense
+            fallback={
+              // Its own marker: the route's loading screen draws the same skeleton (v3.6 trace).
+              <div data-slot="revenue-months-pending">
+                <RevenueMonthsSkeleton />
+              </div>
+            }
+          >
             <RevenueMonths read={months} shown={month ?? thisMonth} thisMonth={thisMonth} />
           </Suspense>
         }

@@ -1383,7 +1383,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
         .locator('[data-slot="team-month-counts"]'),
     // The person's row alone: the month also lists people who have left (the flow tests' fixtures).
     crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
-    badge: 3,
+    badge: 4,
     alt: "The Month report, last month, with a person's four counts highlighted: Late, Left early, Early approved and Half days, beside their days worked and the small bar of their month.",
   },
   {
@@ -1406,6 +1406,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) =>
       page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
     crop: (page) => page.locator('[data-slot="people-strip-row"]', { hasText: "Sample Member" }),
+    badge: 5,
     alt: "A person's row in the People report's Days, last month: a small square per day coloured by how the day went (in, late, half day, leave, absent), then the days that need a word and their tasks.",
   },
   {
@@ -1413,7 +1414,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/reports/people?period=month",
     highlight: (page) => page.locator('[data-slot="person-card"]').first(),
     crop: main,
-    badge: 3,
+    badge: 4,
     alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
   },
   {

@@ -65,7 +65,7 @@ export async function RevenueMonths({
                 scroll={false}
                 aria-current={current ? "page" : undefined}
                 aria-label={`${shortMonth(row.month, shown)}: ${formatRupees(row.totals.achieved)} achieved of ${formatRupees(row.totals.potential)}`}
-                className="active:bg-muted/60 focus-visible:ring-ring block outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                className="active:bg-muted/60 focus-visible:ring-ring grid outline-none focus-visible:ring-2 focus-visible:ring-inset"
               >
                 {/* ViewLink wraps its words in one span: the row's grid is this inner one. */}
                 <span className={cn(ROW, current && "bg-muted/40 font-medium")}>
@@ -98,16 +98,19 @@ export function RevenueMonthsSkeleton() {
         <Skeleton className="h-3.5 w-28" />
       </span>
       <div className={REVENUE_CARD}>
+        {/* Each row in its own box, as the list item's: the divider sits outside the row's 44 px. */}
         {[0, 1, 2, 3, 4, 5].map((row) => (
-          <div key={row} className={ROW}>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-8" />
-            </span>
-            <Skeleton className="h-1.5 w-full rounded-full" />
-            <span className="flex h-5 items-center justify-end">
-              <Skeleton className="h-3.5 w-20" />
-            </span>
-            <Skeleton className="size-4 rounded-sm" />
+          <div key={row}>
+            <div className={ROW}>
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-8" />
+              </span>
+              <Skeleton className="h-1.5 w-full rounded-full" />
+              <span className="flex h-5 items-center justify-end">
+                <Skeleton className="h-3.5 w-20" />
+              </span>
+              <Skeleton className="size-4 rounded-sm" />
+            </div>
           </div>
         ))}
       </div>

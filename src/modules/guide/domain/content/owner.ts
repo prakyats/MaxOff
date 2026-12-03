@@ -862,11 +862,11 @@ export const OWNER_GUIDE: Guide = {
               "Open Reports.",
               'Tap "Month".',
               "Read the team's month at the top: the ring shows the days the team worked out of the month's working days (\"41 of 88\"), with Leave, Absent (red) and Waiting for you (amber) beside it. The bar splits the working days into worked, leave, absent, waiting and still ahead, and they add up.",
+              {
+                text: 'Under it, each person has a row: their days worked, a small bar of their own month split the same way, and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
+                shot: "owner/report-month-counts",
+              },
             ),
-            steps({
-              text: 'Under it, each person has a row: their days worked, a small bar of their own month split the same way, and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
-              shot: "owner/report-month-counts",
-            }),
             text(
               'A person\'s Month tab lists them as rows: "Late days" (with the minutes in all), "Left early, not answered", "Early leaves approved" and "Half days" (morning and afternoon).',
             ),
@@ -927,12 +927,12 @@ export const OWNER_GUIDE: Guide = {
               "Tap People.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               {
-                text: 'Read "Days" at the top (highlighted): one row per person, with one small square per day. Green is in, amber a late start, pale green a half day, grey leave, red absent, an amber outline a day waiting for you; faint squares are days off and dashed ones days still ahead. At the row\'s end, what needs a word and their tasks ("2 late · 1 waiting · 7 tasks · 6 on time"). Tap a row to open the person.',
-                shot: "owner/report-people-days",
-              },
-              {
                 text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. In the Month view the card also shows Days worked, Additional leave, Comp leave, Late days, Left early (not answered), Early leaves approved and Half days.",
                 shot: "owner/report-people",
+              },
+              {
+                text: 'Under the cards, read "Days" (highlighted): one row per person, with one small square per day. Green is in, amber a late start, pale green a half day, grey leave, red absent, an amber outline a day waiting for you; faint squares are days off and dashed ones days still ahead. At the row\'s end, what needs a word and their tasks ("2 late · 1 waiting · 7 tasks · 6 on time"). Tap a row to open the person.',
+                shot: "owner/report-people-days",
               },
               'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
             ),

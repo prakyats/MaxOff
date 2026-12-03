@@ -33,14 +33,15 @@ export default function Loading() {
         fallback="month"
       />
       <div className="flex min-w-0 flex-col gap-6" data-slot="loading-people-route-sections">
-        {/* v3.6: the day strips (the usual Month view). */}
-        <div className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="loading-days-title">Days</ReportHeading>
-          <PeopleStripsSkeleton />
-        </div>
         <div className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="loading-people-title">Tasks by person</ReportHeading>
           <PeopleSkeleton period={{ kind: "month" }} slot="loading-people-route" />
+        </div>
+        {/* v3.6: the day strips (the usual Month view), under the tasks: their
+            height depends on how many people there are, so they never come first (advisor, 3 Dec). */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <ReportHeading id="loading-days-title">Days</ReportHeading>
+          <PeopleStripsSkeleton />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="loading-delays-title">Late and overdue tasks</ReportHeading>

@@ -513,6 +513,69 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v3.6: Revenue's last six months stream in below the month's figures, behind six rows of their
+  // own, held by their one read: the heading, the first and last rows, and the box after them.
+  {
+    role: "owner",
+    path: "/reports/revenue",
+    marker: 'data-slot="revenue-months-pending"',
+    hold: "/rest/v1/rpc/revenue_months_summary",
+    trace: {
+      "the months' heading": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :first-child',
+        settled: '[data-slot="revenue-months"] > h2',
+      },
+      "the first month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :first-child',
+        settled: '[data-slot="revenue-month-row"]:first-child',
+      },
+      "the last month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :last-child',
+        settled: '[data-slot="revenue-month-row"]:last-child',
+      },
+      "below the months": {
+        held: '[data-slot="revenue-months-pending"] + *',
+        settled: '[data-slot="revenue-months"] + *',
+      },
+    },
+  },
+  // v3.6: the Month report opens on the team's month at a glance, then the rows; held by the
+  // month's summary read (the whole page waits on it).
+  {
+    role: "owner",
+    path: "/reports/month",
+    marker: 'data-slot="team-month-glance-loading"',
+    hold: "/rest/v1/rpc/month_summary",
+    trace: {
+      "the team's month": {
+        held: '[data-slot="team-month-glance-loading"]',
+        settled: '[data-slot="team-month-glance"]',
+      },
+      "the first person": {
+        held: '[data-slot="loading-team-month"] > :first-child',
+        settled: '[data-slot="team-month-row"]:first-child',
+      },
+    },
+  },
+  // v3.6: People's day strips stream in under Days, held by their own read: the first row starts
+  // where the skeleton's does (how many rows depends on the team).
+  {
+    role: "owner",
+    path: "/reports/people?period=month",
+    marker: 'data-slot="people-strips-pending"',
+    hold: "/rest/v1/rpc/report_people_days",
+    trace: {
+      "the first person's strip": {
+        held: '[data-slot="people-strips-pending"] [data-slot="people-strips-loading"] > :first-child > :first-child',
+        settled: '[data-slot="people-strip-row"]:first-child',
+      },
+      // The second row: each row's height, its divider outside the 44 px as on the page.
+      "the second person's strip": {
+        held: '[data-slot="people-strips-pending"] [data-slot="people-strips-loading"] > :first-child > :nth-child(2)',
+        settled: '[data-slot="people-strip-row"]:nth-child(2)',
+      },
+    },
+  },
   {
     role: "owner",
     path: `/reports/end-of-day/${todayIST()}`,

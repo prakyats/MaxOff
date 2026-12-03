@@ -6,7 +6,7 @@
 export const REVENUE_PAGE = "flex min-w-0 flex-col gap-4";
 export const REVENUE_PAGER = "flex min-h-11 items-center justify-between gap-2";
 export const REVENUE_FILTER =
-  "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 md:inline-grid md:w-[32rem] md:grid-cols-4";
+  "bg-muted grid grid-cols-2 gap-1 rounded-lg p-1 md:w-full md:max-w-[32rem] md:grid-cols-4";
 export const REVENUE_FILTER_CELL =
   "flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium";
 export const REVENUE_CARD =

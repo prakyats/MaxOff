@@ -39,7 +39,9 @@ begin
       and exists (select 1 from public.role_permissions rp
                   where rp.role = m.role and rp.permission = 'attendance.self')
   ),
-  dates as (
+  -- Materialized: app.is_working_day runs once per day, not once per person and day (inlined,
+  -- it ran 4,092 times for 132 people in a month, ~600 ms).
+  dates as materialized (
     select g.d::date as d, app.is_working_day(g.d::date) is false as is_off
     from generate_series(p_from, p_to, interval '1 day') g(d)
   )

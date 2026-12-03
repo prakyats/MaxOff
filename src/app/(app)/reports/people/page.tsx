@@ -97,10 +97,25 @@ export default async function PeopleReportPage({
         </div>
       ) : null}
       <div className="flex min-w-0 flex-col gap-6" data-slot="people-report">
+        <section aria-labelledby="people-title" className="flex min-w-0 flex-col gap-2">
+          <ReportHeading id="people-title">Tasks by person</ReportHeading>
+          <Suspense fallback={<PeopleSkeleton period={period} />}>
+            <PeopleSection facts={facts} directory={directory} month={month} />
+          </Suspense>
+        </section>
+        {/* v3.6: the day strips under the tasks: their height depends on how many people there
+            are, so a section above would move when they arrive (advisor, 3 Dec). */}
         <section aria-labelledby="days-title" className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="days-title">Days</ReportHeading>
           {strips ? (
-            <Suspense fallback={<PeopleStripsSkeleton />}>
+            <Suspense
+              fallback={
+                // Its own marker: the route's loading screen draws the same skeleton (v3.6 trace).
+                <div data-slot="people-strips-pending">
+                  <PeopleStripsSkeleton />
+                </div>
+              }
+            >
               <StripsSection strips={strips} directory={directory} facts={facts} />
             </Suspense>
           ) : (
@@ -108,12 +123,6 @@ export default async function PeopleReportPage({
               The days show for a period of up to {STRIP_MAX_DAYS} days.
             </p>
           )}
-        </section>
-        <section aria-labelledby="people-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="people-title">Tasks by person</ReportHeading>
-          <Suspense fallback={<PeopleSkeleton period={period} />}>
-            <PeopleSection facts={facts} directory={directory} month={month} />
-          </Suspense>
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
           <ReportHeading id="delays-title">Late and overdue tasks</ReportHeading>

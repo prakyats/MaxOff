@@ -18,11 +18,9 @@ import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
 
 import { LeavePager } from "../../leave/leave-nav";
+import { MONTH_DESCRIPTION } from "../copy";
 
 export const metadata: Metadata = { title: "Month" };
-
-const DESCRIPTION =
-  "Each person's IST month, live: days worked, additional leave (leave + ½ × half days + absent), comp leave, overtime and approved expenses not yet paid. MaxOff holds no salary; pay is worked out from these.";
 
 /** How far back the pager goes: two years of months. */
 const MONTHS_BACK = 23;
@@ -78,8 +76,8 @@ export default async function TeamMonthPage({
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
         title="Month"
-        description={DESCRIPTION}
-        help={DESCRIPTION}
+        description={MONTH_DESCRIPTION}
+        help={MONTH_DESCRIPTION}
       />
       <LeavePager
         label={monthLabel(month)}

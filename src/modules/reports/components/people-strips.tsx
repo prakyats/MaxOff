@@ -107,16 +107,19 @@ export function PeopleStripsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-2" data-slot="people-strips-loading">
       <div className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
+        {/* Each row in its own box, as the list item's: the divider sits outside the row's 44 px. */}
         {Array.from({ length: rows }, (_, row) => (
-          <div key={row} className={ROW}>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-20" />
-            </span>
-            <Skeleton className="h-4 w-full rounded-sm max-sm:order-last max-sm:col-span-2" />
-            <span className="flex h-4 items-center justify-end gap-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="size-4 rounded-sm" />
-            </span>
+          <div key={row}>
+            <div className={ROW}>
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-20" />
+              </span>
+              <Skeleton className="h-4 w-full rounded-sm max-sm:order-last max-sm:col-span-2" />
+              <span className="flex h-4 items-center justify-end gap-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="size-4 rounded-sm" />
+              </span>
+            </div>
           </div>
         ))}
       </div>
