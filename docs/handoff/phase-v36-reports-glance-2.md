@@ -42,6 +42,9 @@ Branched from `phase-v34-reports-glance` (part 1, #199) after `main` merged into
   - `/reports/people`: + `report_people_days`, one call for a team under ~33 people, one more call per 1000 rows above that.
   - `/reports/month`: no new read.
 
+## Loading trace for People's strips (advisor 3 Dec, option 2)
+- Since Days sits under "Tasks by person" (option a), the strips' skeleton is measured only after that section has settled: `loading-screens.spec.ts` gained a `beforeMeasure` hook (beside `settle`), and the strips entry waits for "Tasks by person" (no `loading-people-report`, a `people-block` or `people-empty` shown). No assertion was weakened; "Tasks by person" keeps its own entry. Green on desktop, mobile and mobile-lg, twice each.
+
 ## Next
 1. Wait for the advisor: v3.4 live, then "your turn".
 2. Merge `main`, `pnpm check`, ONE push, open the PR (its run is the only run).

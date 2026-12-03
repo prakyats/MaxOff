@@ -90,6 +90,12 @@ type LoadingScreen = {
   fixture?: Fixture;
   /** What the settled page waits for before it is measured (a sheet that slides in). */
   settle?: (page: Page) => Promise<void>;
+  /**
+   * What the held page waits for before its skeleton is measured: a section above the held one
+   * that streams on its own read (People's Days under "Tasks by person", v3.6 option a), so the
+   * skeleton's place is measured with the page above it settled, as the settled page is.
+   */
+  beforeMeasure?: (page: Page) => Promise<void>;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -600,6 +606,14 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     path: "/reports/people?period=month",
     marker: 'data-slot="people-strips-pending"',
     hold: "/rest/v1/rpc/report_people_days",
+    // Days sits under "Tasks by person" (advisor 3 Dec, option a), which streams on its own read
+    // (its own entry traces it): measure the strips' skeleton once that section has settled.
+    beforeMeasure: async (page) => {
+      await expect(page.locator('[data-slot="loading-people-report"]')).toHaveCount(0);
+      await expect(
+        page.locator('[data-slot="people-block"], [data-slot="people-empty"]').first(),
+      ).toBeVisible();
+    },
     trace: {
       "the first person's strip": {
         held: '[data-slot="people-strips-pending"] [data-slot="people-strips-loading"] > :first-child > :first-child',
@@ -1200,6 +1214,7 @@ for (const role of ["owner", "admin", "staff"] as const) {
           await expect
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
+          await screen.beforeMeasure?.(page);
           const skeleton = await topsOf(page, pick(screen.trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
