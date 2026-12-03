@@ -92,4 +92,16 @@ describe("the CI Playwright shards", () => {
     expect(CI).toContain('name="playwright (shard $n/$SHARDS)"');
     expect(CI).toContain("needs.changes.outputs.e2e == 'true'");
   });
+
+  it("are skipped on main only by this workflow's own shard check runs (#201 review)", () => {
+    // A same-named check from another workflow or app must never count: the lookup reads the CI
+    // workflow's runs on the pull request's head and keeps only their check suites' runs from the
+    // github-actions app.
+    expect(CI).toContain('"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"');
+    expect(CI).toContain('-f head_sha="$pr_head"');
+    expect(CI).toContain(
+      'select(.app.slug == "github-actions" and (.check_suite.id as $id | $suites | index($id) != null))',
+    );
+    expect(CI).toMatch(/\$suites"' as \$suites \| \[\.check_runs\[\] \| select/);
+  });
 });

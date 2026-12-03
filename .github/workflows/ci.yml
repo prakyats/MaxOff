@@ -116,14 +116,20 @@ jobs:
           if [ "$tree" != "$pr_tree" ]; then
             run_them "the merge's tree ($tree) is not its pull request head's ($pr_tree)."
           fi
+          # Only this workflow's own check runs count (#201 review): the check suites of the CI
+          # workflow's runs on the head, from the github-actions app. A same-named check from
+          # another workflow or app can never stand in for a shard.
+          suites="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$pr_head" -f per_page=100 --jq '[.workflow_runs[].check_suite_id]')" \
+            || run_them "the CI workflow's runs on $pr_head could not be read."
           all=1
           for n in $(seq 1 "$SHARDS"); do
             name="playwright (shard $n/$SHARDS)"
-            # Every check run of that name on the head (a pull_request run and a dispatched one
-            # are separate suites): all must have succeeded, and there must be one.
+            # Every check run of that name on the head from those suites (a pull_request run and a
+            # dispatched one are separate suites): all must have succeeded, and there must be one.
             conclusion="$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$pr_head/check-runs" \
-              -f check_name="$name" -f filter=latest \
-              --jq '[.check_runs[].conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else (map(select(. != "success")) | .[0] // "in_progress") end')" \
+              -f check_name="$name" -f filter=latest -f per_page=100 \
+              --jq "$suites"' as $suites | [.check_runs[] | select(.app.slug == "github-actions" and (.check_suite.id as $id | $suites | index($id) != null)) | .conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else (map(select(. != "success")) | .[0] // "in_progress") end')" \
               || conclusion="unreadable"
             echo "$name on $pr_head: $conclusion"
             [ "$conclusion" = "success" ] || all=0
