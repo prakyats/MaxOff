@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LeaveDay } from "../domain/today";
 import {
   dayHref,
+  dueWhen,
   daySpan,
   leaveSpans,
   ownLeaveDays,
@@ -321,5 +322,31 @@ describe("weekBlocks v3.2: the exceptions, the only rows with a chip on the Owne
       ["holiday", "holiday"],
       ["leave", "leave"],
     ]);
+  });
+});
+
+describe("weekBlocks v3.2.1: one row per item on the Owner's Today", () => {
+  it("gives a leave row its parts: the name alone, the span's end, the kind (half day kept)", () => {
+    const { blocks } = weekBlocks({
+      days: week({}),
+      leave: [
+        off("prakyat", "2026-10-14"),
+        off("prakyat", "2026-10-15"),
+        off("ravi", "2026-10-12", "half_day"),
+      ],
+      nameOf,
+      today: TODAY,
+    });
+    const leave = blocks.flatMap((block) => block.rows.filter((row) => row.kind === "leave"));
+    expect(leave.map((row) => row.leave)).toEqual([
+      { who: nameOf("ravi"), until: null, kind: "half_day" },
+      { who: nameOf("prakyat"), until: "until Thu 15", kind: "leave" },
+    ]);
+  });
+
+  it('says a deadline\'s time as "Due 6 pm", keeping the minutes when they are not :00', () => {
+    expect(dueWhen("6:00 pm")).toBe("Due 6 pm");
+    expect(dueWhen("6:30 pm")).toBe("Due 6:30 pm");
+    expect(dueWhen("11:00 am")).toBe("Due 11 am");
   });
 });

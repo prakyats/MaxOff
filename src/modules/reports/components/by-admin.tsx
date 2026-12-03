@@ -7,22 +7,21 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import {
   type AdminFacts,
   approveWords,
-  type BoardBar,
   type BoardClient,
   type BoardFacts,
   type BoardGroup,
   boardBar,
   clientKeyNumber,
   EMPTY_ADMIN_FACTS,
+  nextActionWords,
   openCount,
   PACE_STATUS_LABELS,
   paceStatus,
   type PaceStatus,
-  paceWords,
   percentOf,
-  type Tone,
   trendArrow,
 } from "../domain/owner-reports";
+import { DoneRing, MonthClock, PartCounts, PartsBar, partsLabel, TONE_TEXT } from "./glance";
 
 /**
  * Client work By Admin, the card the owner approved on 1 Dec 2026
@@ -53,45 +52,6 @@ function StatusChip({ status }: { status: PaceStatus }) {
     >
       {PACE_STATUS_LABELS[status]}
     </span>
-  );
-}
-
-/** The ring: the share done, "17 / of 24 done" in it (the approved card). */
-function DoneRing({ done, planned }: { done: number; planned: number }) {
-  const value = percentOf(done, planned) ?? 0;
-  return (
-    <div
-      role="img"
-      aria-label={planned === 0 ? "Nothing planned" : `${done} of ${planned} done (${value}%)`}
-      data-slot="done-ring"
-      className="relative size-24 shrink-0 sm:size-28"
-    >
-      <svg viewBox="0 0 100 100" aria-hidden className="size-full -rotate-90">
-        <circle
-          cx="50"
-          cy="50"
-          r="42"
-          fill="none"
-          strokeWidth="10"
-          className="stroke-neutral-soft"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="42"
-          fill="none"
-          strokeWidth="10"
-          pathLength={100}
-          strokeDasharray={`${value} ${100 - value}`}
-          strokeLinecap={value > 0 && value < 100 ? "round" : "butt"}
-          className="stroke-success"
-        />
-      </svg>
-      <span className="absolute inset-0 grid place-content-center text-center leading-none">
-        <span className="text-2xl font-semibold tabular-nums">{done}</span>
-        <span className="text-muted-foreground mt-1 text-xs">of {planned} done</span>
-      </span>
-    </div>
   );
 }
 
@@ -184,85 +144,6 @@ export function adminCardId(group: Pick<BoardGroup, "adminId">): string {
   return `admin-${group.adminId ?? "unassigned"}`;
 }
 
-const TONE_TEXT: Record<Tone, string> = {
-  good: "text-success",
-  warn: "text-attention",
-  bad: "text-danger",
-  quiet: "text-muted-foreground",
-};
-
-/**
- * The five parts in the owner's order, done (green), overdue (red), no date (amber), on track
- * (grey) and on hold (hatched), with a hair of space between them; they add up to the planned.
- */
-function PartsBar({
-  bar,
-  label,
-  className,
-}: {
-  bar: BoardBar;
-  label?: string;
-  className?: string;
-}) {
-  const parts: [keyof BoardBar, string][] = [
-    ["done", "bg-success"],
-    ["overdue", "bg-danger"],
-    ["noDate", "bg-attention"],
-    ["onTrack", "bg-neutral/40"],
-    ["held", "held-stripes"],
-  ];
-  return (
-    <div
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      data-slot="parts-bar"
-      className={cn("bg-neutral-soft flex w-full gap-px overflow-hidden rounded-full", className)}
-    >
-      {parts.map(([part, tone]) =>
-        bar[part] > 0 ? (
-          <span
-            key={part}
-            data-part={part}
-            className={cn("h-full", tone)}
-            style={{ width: `${bar[part]}%` }}
-          />
-        ) : null,
-      )}
-    </div>
-  );
-}
-
-function PartCount({
-  label,
-  value,
-  swatch,
-  tone,
-}: {
-  label: string;
-  value: number;
-  swatch: string;
-  tone?: Tone;
-}) {
-  return (
-    <div
-      className="flex min-w-0 items-baseline gap-1.5 text-sm whitespace-nowrap sm:gap-2"
-      data-slot="admin-card-count"
-    >
-      <span aria-hidden className={cn("size-2.5 shrink-0 self-center rounded-sm", swatch)} />
-      <strong
-        className={cn(
-          "text-right text-lg font-semibold tabular-nums sm:min-w-[1.4em] sm:text-xl",
-          value > 0 && tone ? TONE_TEXT[tone] : undefined,
-        )}
-      >
-        {value}
-      </strong>
-      <span className="text-muted-foreground">{label}</span>
-    </div>
-  );
-}
-
 function FactBox({ value, label }: { value: ReactNode; label: ReactNode }) {
   return (
     <div className="bg-muted/60 text-muted-foreground min-w-0 rounded-lg px-2.5 py-2 text-xs">
@@ -291,6 +172,7 @@ export function AdminCard({
   periodWords,
   versus,
   toldDays,
+  today,
 }: {
   group: BoardGroup;
   /** The Admin (or, for Yours, the Owner): the avatar. */
@@ -307,12 +189,12 @@ export function AdminCard({
   versus: string;
   /** Days since the oldest escalation was told (IST), when there is one. */
   toldDays: number | null;
+  /** Today's IST date (the next action's day words). */
+  today: string;
 }) {
   const totals = group.totals;
   const yours = group.adminId === null;
   const card = facts ?? { adminId: group.adminId, ...EMPTY_ADMIN_FACTS };
-  const open = totals.planned - totals.done - totals.held;
-  const pace = paceWords(totals, share, daysLeft);
   const onTime = percentOf(totals.doneOnTime, totals.done);
   const prevOnTime = percentOf(totals.prevDoneOnTime, totals.prevDone);
   const clients = group.clients.length;
@@ -349,49 +231,24 @@ export function AdminCard({
 
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <DoneRing done={totals.done} planned={totals.planned} />
-        <div
-          className="grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-x-2 gap-y-1.5 sm:gap-x-3.5"
-          data-slot="admin-card-counts"
-        >
-          <PartCount label="Overdue" value={totals.overdue} swatch="bg-danger" tone="bad" />
-          <PartCount label="No date" value={totals.noDate} swatch="bg-attention" tone="warn" />
-          <PartCount label="On track" value={totals.onTrack} swatch="bg-neutral/40" />
-          <PartCount label="On hold" value={totals.held} swatch="held-stripes" />
-        </div>
+        <PartCounts
+          overdue={totals.overdue}
+          noDate={totals.noDate}
+          onTrack={totals.onTrack}
+          held={totals.held}
+          overdueEarlier={card.overdueEarlier}
+        />
       </div>
 
-      <PartsBar
-        bar={boardBar(totals)}
-        label={`${totals.done} done, ${totals.overdue} overdue, ${totals.noDate} no date, ${totals.onTrack} on track, ${totals.held} on hold`}
-        className="h-3"
+      <PartsBar bar={boardBar(totals)} label={partsLabel(totals)} className="h-3" />
+
+      <MonthClock
+        facts={totals}
+        share={share}
+        daysLeft={daysLeft}
+        clockWords={clockWords}
+        action={<NextAction action={nextActionWords(card, totals, today)} />}
       />
-
-      <div data-slot="month-clock">
-        {daysLeft !== null ? (
-          <div aria-hidden className="bg-neutral-soft relative mb-1.5 h-1.5 rounded-full">
-            <span
-              className="bg-neutral/40 absolute inset-y-0 left-0 rounded-full"
-              style={{ width: `${share}%` }}
-            />
-            <span
-              className="bg-foreground absolute -top-1 h-3.5 w-[3px] rounded-sm"
-              style={{
-                left: `calc(${percentOf(totals.done, totals.planned) ?? 0}% - 1px)`,
-              }}
-            />
-          </div>
-        ) : null}
-        <p className="flex flex-wrap justify-between gap-2 text-sm">
-          <span>
-            <b className="font-semibold">{open} not done</b> {clockWords}
-          </span>
-          {pace ? (
-            <span className={cn("font-medium", TONE_TEXT[pace.tone])} data-slot="pace">
-              {pace.text}
-            </span>
-          ) : null}
-        </p>
-      </div>
 
       <div className="grid grid-cols-3 gap-2" data-slot="admin-card-facts">
         <FactBox
@@ -426,6 +283,34 @@ export function AdminCard({
         ))}
       </ul>
     </article>
+  );
+}
+
+/**
+ * The card's next action (owner 2 Dec 2026): one tap opens the named deliverable (a drill-down,
+ * §14.2); "Add dates to track deadlines" names none, so it is words only.
+ */
+function NextAction({ action }: { action: ReturnType<typeof nextActionWords> }) {
+  if (!action) return null;
+  const words = cn("text-sm font-medium", TONE_TEXT[action.tone]);
+  if (!action.href) {
+    return (
+      <span className={words} data-slot="next-action">
+        {action.text}
+      </span>
+    );
+  }
+  return (
+    <DrillLink
+      href={action.href}
+      data-slot="next-action"
+      className={cn(
+        words,
+        "focus-visible:ring-ring -my-2.5 inline-flex min-h-11 min-w-0 items-center rounded-sm break-words outline-none hover:underline focus-visible:ring-2",
+      )}
+    >
+      {action.text}
+    </DrillLink>
   );
 }
 

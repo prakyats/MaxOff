@@ -116,20 +116,31 @@ test.describe("the Owner's client deliverable summary", () => {
         "true",
       );
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
-      // One done, one due today (on track) and, past the 1st, one overdue: the headline, and the
-      // bar's four parts adding up to the planned.
-      const headline = section.locator('[data-slot="summary-headline"]');
-      await expect(headline).toHaveText(client.overdue ? "1 overdue· 1 of 3 done" : "1 of 3 done");
+      // One done, one due today (on track) and, past the 1st, one overdue (v3.4 at a glance): the
+      // ring, its counts, and the bar's parts adding up to the planned.
+      await expect(section.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        "1 of 3 done (33%)",
+      );
+      const count = (part: string) =>
+        section.locator(`[data-slot="admin-card-count"][data-part="${part}"] strong`);
+      await expect(count("overdue")).toHaveText(client.overdue ? "1" : "0");
+      await expect(count("onTrack")).toHaveText(client.overdue ? "1" : "2");
       const parts = await section
         .locator('[data-slot="summary-bar"] [data-part]')
         .evaluateAll((spans) =>
           spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
         );
       expect(parts.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100);
-      await expect(section.locator('[data-slot="summary-key"]')).toContainText("1 done");
-      await expect(
-        section.locator('[data-slot="summary-bar"] [data-part="overdue"]'),
-      ).toHaveAttribute("style", client.overdue ? /width: ?33\./ : /width: ?0%/);
+      if (client.overdue) {
+        await expect(
+          section.locator('[data-slot="summary-bar"] [data-part="overdue"]'),
+        ).toHaveAttribute("style", /width: ?33\./);
+      } else {
+        await expect(
+          section.locator('[data-slot="summary-bar"] [data-part="overdue"]'),
+        ).toHaveCount(0);
+      }
       // Counts only (invariant 2).
       await expect(section).not.toContainText("₹");
 
@@ -143,7 +154,7 @@ test.describe("the Owner's client deliverable summary", () => {
       );
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This week");
       await expect(
-        section.locator('[data-slot="summary-headline"], [data-slot="summary-empty"]'),
+        section.locator('[data-slot="summary-glance"], [data-slot="summary-empty"]'),
       ).toBeVisible();
       await section.getByRole("button", { name: "Custom", exact: true }).click();
       const range = section.locator('[data-slot="summary-custom-range"]');
@@ -151,7 +162,7 @@ test.describe("the Owner's client deliverable summary", () => {
       await range.getByRole("button", { name: "Show", exact: true }).click();
       await expect(range).toContainText("(up to a year)");
       await expect(
-        section.locator('[data-slot="summary-headline"], [data-slot="summary-empty"]'),
+        section.locator('[data-slot="summary-glance"], [data-slot="summary-empty"]'),
       ).toBeVisible();
       expect(page.url()).toBe(url);
       expect(await page.evaluate(() => history.length)).toBe(entries);
@@ -169,10 +180,15 @@ test.describe("the Owner's client deliverable summary", () => {
       await hydrated(page);
       const section = summary(page);
       await expect(section.locator('[data-slot="summary-empty"]')).toHaveCount(0);
-      await expect(section.locator('[data-slot="summary-headline"]')).toContainText("1 of 3 done");
-      await expect(section.locator('[data-slot="summary-no-date"]')).toHaveText("· 2 have no date");
+      await expect(section.locator('[data-slot="done-ring"]')).toHaveAttribute(
+        "aria-label",
+        "1 of 3 done (33%)",
+      );
+      const noDate = section.locator('[data-slot="admin-card-count"][data-part="noDate"]');
+      await expect(noDate.locator("strong")).toHaveText("2");
+      await expect(noDate.locator("strong")).toHaveClass(/text-attention/);
       await expect(
-        section.locator('[data-slot="summary-bar"] [data-part="no-date"]'),
+        section.locator('[data-slot="summary-bar"] [data-part="noDate"]'),
       ).toHaveAttribute("style", /width: ?66\./);
       const parts = await section
         .locator('[data-slot="summary-bar"] [data-part]')
@@ -180,9 +196,6 @@ test.describe("the Owner's client deliverable summary", () => {
           spans.map((span) => Number.parseFloat((span as HTMLElement).style.width)),
         );
       expect(parts.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100);
-      await expect(section.locator('[data-slot="summary-key"] [data-part="no-date"]')).toHaveText(
-        "2 no date",
-      );
       // Nothing wider than the screen at 375 and 430.
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

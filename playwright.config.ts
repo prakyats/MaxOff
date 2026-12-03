@@ -100,6 +100,8 @@ const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
 // v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
 const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
+/** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
+const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -302,6 +304,7 @@ export default defineConfig({
         BILLING_SPECS,
         REVENUE_SPECS,
         WORK_STUCK_SPECS,
+        REPORTS_GLANCE_SPECS,
         COMPLETE_PROMPT_SPECS,
         REVENUE_DAILY_SPECS,
       ],

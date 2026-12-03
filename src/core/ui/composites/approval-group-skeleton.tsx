@@ -48,13 +48,14 @@ export function ApprovalRowSkeletons({
       data-slot="loading-approval-row"
       className={cn("flex min-w-0 items-center gap-3 pr-4", APPROVAL_ROW_MIN_H)}
     >
-      {/* v3.2: the one line of a Needs you row (`CompactLine`): the kind from `sm`, the photo, the
-          name and the detail. */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 py-2 pl-4">
-        <Skeleton className="hidden h-3 w-12 shrink-0 sm:block" />
-        {avatars ? <Skeleton className="size-5 shrink-0 rounded-full" /> : null}
-        <Skeleton className="h-3.5 w-24 max-w-[45%] shrink-0" />
-        <Skeleton className="h-3 w-24 min-w-0 shrink" />
+      {/* v3.2.1: a Needs you row's two lines (`CompactLine`): the 28 px photo, the name over the
+          kind and detail. */}
+      <div className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-4">
+        {avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
+          <Skeleton className="h-3.5 w-32 max-w-full" />
+          <Skeleton className="h-3.5 w-40 max-w-full" />
+        </div>
       </div>
       <Skeleton className="h-11 w-20 shrink-0 rounded-lg" />
     </li>

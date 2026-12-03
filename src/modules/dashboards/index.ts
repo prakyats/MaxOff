@@ -92,7 +92,9 @@ export {
   RowList,
 } from "./components/blocks";
 export {
+  BehindRows,
   CalendarHeaderLink,
+  SectionHeaderLink,
   DayColumns,
   EventRows,
   RiskRows,

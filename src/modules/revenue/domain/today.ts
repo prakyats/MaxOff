@@ -59,23 +59,24 @@ function monthWord(date: string): string {
 }
 
 /**
- * The line before the tap: "November · ₹ ••• achieved of ₹ •••", from today's IST date alone. No
- * figure and no count: nothing of the money is read until the Owner asks for it.
+ * v3.2.1 (owner-approved sample, 2 Dec): the Today row's first line, one line on a phone:
+ * "December · ₹ ••• of ₹ •••" before the tap (from today's IST date alone, no figure read), and
+ * "December · ₹45,000 of ₹1,20,000" once shown.
  */
-export function maskedTodayLine(today: string): string {
-  return `${monthWord(today)} · ${MASKED_AMOUNT} achieved of ${MASKED_AMOUNT}`;
+export function todayRevenueHeadline(today: string, totals: MonthTotals | null): string {
+  if (!totals) return `${monthWord(today)} · ${MASKED_AMOUNT} of ${MASKED_AMOUNT}`;
+  return `${monthWord(totals.month)} · ${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)}`;
 }
 
 /**
- * "November · ₹45,000 achieved of ₹1,20,000 · On hold ₹12,000 · 2 not priced · 1 with no amount"
- * once tapped (or the same masked). On hold and the counts are left out at zero.
+ * The row's second line: "Revenue achieved", then, once shown, what needs a look, each only above
+ * zero ("On hold ₹12,000 · 2 not priced · 1 with no amount").
  */
-export function todayRevenueLine(totals: MonthTotals, { masked }: { masked: boolean }): string {
-  const money = (value: number) => (masked ? MASKED_AMOUNT : formatRupees(value));
-  const month = monthWord(totals.month);
+export function todayRevenueSub(totals: MonthTotals | null): string {
+  if (!totals) return "Revenue achieved";
   return [
-    `${month} · ${money(totals.achieved)} achieved of ${money(totals.potential)}`,
-    totals.onHold > 0 ? `On hold ${money(totals.onHold)}` : null,
+    "Revenue achieved",
+    totals.onHold > 0 ? `On hold ${formatRupees(totals.onHold)}` : null,
     totals.notPriced > 0 ? `${totals.notPriced} not priced` : null,
     totals.noAmount > 0 ? `${totals.noAmount} with no amount` : null,
   ]

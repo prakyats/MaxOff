@@ -136,6 +136,18 @@ export const listWorkStuck = cache(
 );
 
 /**
+ * How many deliverables are stuck now, and how many of them red (v3.4, the Reports brief:
+ * `report_work_stuck_count`, the stuck half of `report_work_stuck` without its stage durations).
+ */
+export const getWorkStuckCount = cache(async (): Promise<{ total: number; red: number }> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_work_stuck_count");
+  if (error) throw error;
+  const row = data[0];
+  return { total: num(row?.total) ?? 0, red: num(row?.red) ?? 0 };
+});
+
+/**
  * Each client's deliverables for the period (`report_client_work_v2`: every deliverable by its
  * period date, undated ones included; owner 1 Dec 2026): counts, never money.
  */
@@ -210,13 +222,14 @@ export const listClientBoard = cache(
 );
 
 /**
- * The By Admin cards' facts row for the period (`report_admin_facts`; owner 1 Dec 2026): sent back,
+ * The By Admin cards' facts row for the period (`report_admin_facts_v2`, v3.4; owner 1 Dec 2026): sent back,
  * approves in, escalations open. One row per card (null admin: Yours); a card with nothing to say
  * has no row. Never money.
  */
 export const listAdminFacts = cache(async (from: ISODate, to: ISODate): Promise<AdminFacts[]> => {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("report_admin_facts", { p_from: from, p_to: to });
+  // v3.4: the same facts plus the card's next action, one read (`report_admin_facts_v2`).
+  const { data, error } = await supabase.rpc("report_admin_facts_v2", { p_from: from, p_to: to });
   if (error) throw error;
   return data.map((row) => ({
     adminId: row.admin_id ?? null,
@@ -224,6 +237,32 @@ export const listAdminFacts = cache(async (from: ISODate, to: ISODate): Promise<
     approveMedianHours: num(row.approve_median_hours),
     escalated: num(row.escalated) ?? 0,
     toldAt: row.told_at ?? null,
+    overdueEarlier: num(row.overdue_earlier) ?? 0,
+    dueThisWeek: num(row.due_this_week) ?? 0,
+    oldestOverdue:
+      row.oldest_overdue_item_id && row.oldest_overdue_project_id && row.oldest_overdue_client_id
+        ? {
+            itemId: row.oldest_overdue_item_id,
+            projectId: row.oldest_overdue_project_id,
+            cycleId: row.oldest_overdue_cycle_id ?? null,
+            clientId: row.oldest_overdue_client_id,
+            title: row.oldest_overdue_title ?? "A deliverable",
+            clientName: row.oldest_overdue_client_name ?? "",
+            days: num(row.oldest_overdue_days) ?? 0,
+          }
+        : null,
+    nextDue:
+      row.next_due_item_id && row.next_due_project_id && row.next_due_client_id && row.next_due_date
+        ? {
+            itemId: row.next_due_item_id,
+            projectId: row.next_due_project_id,
+            cycleId: row.next_due_cycle_id ?? null,
+            clientId: row.next_due_client_id,
+            title: row.next_due_title ?? "A deliverable",
+            clientName: row.next_due_client_name ?? "",
+            date: row.next_due_date,
+          }
+        : null,
   }));
 });
 
