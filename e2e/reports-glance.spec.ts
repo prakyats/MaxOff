@@ -394,7 +394,10 @@ test.describe("By Admin: the card's next action", () => {
       await hydrated(page);
       const card = cardOf(page, fixture.name);
       await expect(card.locator('[data-slot="next-action"]')).toHaveText(
-        new RegExp(`^Due this week: [01] · next Glance item 1 \\(${fixture.client}\\), tomorrow$`),
+        // Tomorrow is this week, unless today is Sunday: then nothing is due this week (advisor).
+        new RegExp(
+          `^(Due this week: 1 · next|Next:) Glance item 1 \\(${fixture.client}\\), tomorrow$`,
+        ),
       );
       await expect(card.locator('[data-slot="next-action"]')).toHaveAttribute("href", /item=/);
       await expect(card.locator('[data-slot="overdue-earlier"]')).toHaveCount(0);

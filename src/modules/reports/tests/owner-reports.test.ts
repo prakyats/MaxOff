@@ -571,7 +571,8 @@ describe("the By Admin card's next action (v3.4, owner 2 Dec 2026)", () => {
     expect(at("2026-12-02")).toBe("Due this week: 2 · next Reel 3 (North Studio), today");
     expect(at("2026-12-03")).toBe("Due this week: 2 · next Reel 3 (North Studio), tomorrow");
     expect(at("2026-12-04")).toBe("Due this week: 2 · next Reel 3 (North Studio), Friday");
-    expect(at("2026-12-12", 0)).toBe("Due this week: 0 · next Reel 3 (North Studio), 12 Dec");
+    // Nothing due this week (advisor review, #199): the next one alone, never "Due this week: 0".
+    expect(at("2026-12-12", 0)).toBe("Next: Reel 3 (North Studio), 12 Dec");
   });
 
   it("asks for dates when every open deliverable is undated; nothing when nothing is open", () => {

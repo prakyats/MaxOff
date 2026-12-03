@@ -67,6 +67,7 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  */
 export {
   getClientBoard,
+  getWorkStuckCount,
   listAdminFacts,
   listClientWork,
   listClientBoard,

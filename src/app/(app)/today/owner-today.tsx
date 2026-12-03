@@ -339,7 +339,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       <ApprovalPersonRow
                         key={person.memberId}
                         href="/approvals"
-                        kind="Attendance"
+                        kind=""
                         name={person.memberName}
                         person={{
                           id: person.memberId,

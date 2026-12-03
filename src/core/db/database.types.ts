@@ -6445,6 +6445,13 @@ export type Database = {
           waiting_days: number;
         }[];
       };
+      report_work_stuck_count: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+        }[];
+      };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
       revenue_override_clear: {

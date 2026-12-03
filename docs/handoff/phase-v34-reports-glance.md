@@ -2,6 +2,14 @@
 
 Owner-approved 1–2 Dec 2026 (sample on PR #181: `docs/design/reports-at-a-glance-sample.html`). Advisor answers 2 Dec: Revenue row masked (v2.5's Today line); People and End of day no number; the brief replaces the On hold line, the month strip stays unchanged (part 2 redesigns Month); "Needs a look" and the KPI tiles are out; the client page gets ring + counts + bar + key only (per-project rows are part 2); "30 days left, including today"; compact two-column counts at 1280.
 
+## Speed gate (3 Dec 2026)
+- **Same-machine A/B (the pass/fail):** `main` c7584e6 (A) vs this branch (B), production builds (`next start`), each behind its own +150 ms logging proxy to local Supabase, `measure-seed.sql` + `measure-seed-work.sql`, `perf-probe --pair`, 10 samples.
+  - Owner on 16204dd: 24/25 PASS; `/reports` last byte +73 ms (+22 %). Cause: `report_work_stuck`'s stage half (22–35 ms, ~110 rows) read only for a count. Fixed with `report_work_stuck_count()` (migration `20261203070000`, pgTAP 156).
+  - Owner on 9f8a39a: **PASS 25/25**; `/reports` +25 ms, `/today` −16, `/reports/client-work` −4.
+  - Admin (16204dd): **PASS 25/25**. Crew (16204dd): **PASS 16/16** (14 skipped).
+  - Reads identical by method and path except the intended `/reports` swap: + `report_client_board_v2`, + `report_work_stuck_count`, − `client_work_on_hold` (By Admin: + `report_admin_facts_v2`, − `report_admin_facts`). Owner 3,143 → 3,163; Admin 3,413 = 3,413; Crew 1,550 = 1,550.
+- **CI cap probes (600 ms TTFB only) against `main-maxoff-staging`:** Owner 47051077793 and Admin 47054066497: every route under the cap. Crew skipped (advisor: the A/B covered it).
+
 ## RESUME HERE (owner pause 2 Dec 2026, 23:45 IST)
 Everything the advisor asked for on 2 Dec is built and committed (`pnpm check` green at e185c42): the brief, row keys, masked Revenue, client ring; the By Admin next action (`report_admin_facts_v2`); the ring fix (88 px phone ring, label clear, 2×2 counts); the brief's pace words dropped; the avatar → /me. Backup: `wip/phase-v34-reports-glance` (its tip carries `[skip ci]` so no preview applied the migration to staging). Next, in order:
 1. Wait for the advisor's resume message. Start nothing else.

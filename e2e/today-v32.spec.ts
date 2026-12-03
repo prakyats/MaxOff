@@ -142,6 +142,25 @@ test.describe("v3.2 the Owner's Today", () => {
           );
         expect(squeezed, `${width} px at ${scale} %: nothing cut below 64 px`).toEqual([]);
         if (scale === 100) {
+          // v3.4 (owner, from staging v3.2.1): line 2 wraps to two lines before an ellipsis, so at
+          // the default text size no row's line 2 is cut; an attendance row has no kind before it.
+          const lines = await list.locator(":scope > li").evaluateAll((rows) =>
+            rows.map((row) => {
+              const detail = row.querySelector<HTMLElement>('[data-slot="approval-detail"]');
+              return {
+                kind: row.querySelector('[data-slot="approval-kind"]')?.textContent?.trim() ?? "",
+                text: detail?.textContent?.trim() ?? "",
+                cut: detail ? detail.scrollHeight > detail.clientHeight + 1 : false,
+              };
+            }),
+          );
+          expect(
+            lines.filter((line) => line.cut).map((line) => line.text),
+            `${width} px: no line 2 cut`,
+          ).toEqual([]);
+          for (const line of lines.filter((row) => /^(Present|Absent)\b/.test(row.text))) {
+            expect(line.kind, `"${line.text}" has no kind before it`).toBe("");
+          }
           // At the default text size the name is whole (ellipsis only when it truly cannot fit).
           for (const n of [1, 2] as const) {
             const title = list

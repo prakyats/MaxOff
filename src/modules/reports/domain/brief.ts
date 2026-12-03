@@ -1,5 +1,5 @@
 import { type BoardFacts, percentOf } from "./owner-reports";
-import { STUCK_RED_DAYS, stuckCount } from "./stuck";
+import { stuckCount } from "./stuck";
 
 /**
  * The Reports brief's words and the report rows' key numbers (v3.4 "Reports at a glance", owner
@@ -47,18 +47,17 @@ export function clientWorkKey(totals: BoardFacts): RowKey {
 
 /**
  * Where work is stuck: "4 waiting", the bar split by how long (red from 5 days, amber below: the
- * report's own tones).
+ * report's own tones), from `report_work_stuck_count`.
  */
-export function stuckKey(waiting: readonly { waitingDays: number }[]): RowKey {
-  if (waiting.length === 0) return { text: "Nothing stuck", tone: "quiet", parts: [] };
-  const red = waiting.filter((item) => item.waitingDays >= STUCK_RED_DAYS).length;
-  const share = (count: number) => (count / waiting.length) * 100;
+export function stuckKey(count: { total: number; red: number }): RowKey {
+  if (count.total <= 0) return { text: "Nothing stuck", tone: "quiet", parts: [] };
+  const share = (n: number) => (n / count.total) * 100;
   return {
-    text: `${stuckCount(waiting.length)} waiting`,
+    text: `${stuckCount(count.total)} waiting`,
     tone: "plain",
     parts: [
-      { part: "red", share: share(red) },
-      { part: "amber", share: share(waiting.length - red) },
+      { part: "red", share: share(count.red) },
+      { part: "amber", share: share(count.total - count.red) },
     ].filter((part) => part.share > 0),
   };
 }
