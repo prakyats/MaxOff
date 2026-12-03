@@ -5,8 +5,10 @@
 --   2. a cancelled line sits in its cancellation month; a completed one in its completion month; ₹0 counts;
 --   3. each time: the first priced month equals the earliest priced month of revenue_project_lines_v;
 --   4. the closed months' revenue.projects lines equal the view's (amount, potential, achieved, closed not
---      achieved, state) and remaining = greatest(potential - achieved, 0): an adjustment above the amount
---      leaves 0, a cancelled line leaves its whole potential.
+--      achieved, state) and, since Remaining means open work only (owner 3 Dec 2026, migration
+--      v35_remaining_open), on_hold and remaining are app.revenue_parts of the view's figures: an adjustment above
+--      the amount leaves 0, and a cancelled line is closed, not achieved, so it leaves 0 open (it used to leave
+--      its whole potential).
 -- Every name here is neutral.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -196,10 +198,11 @@ create function pg_temp.line_matches(k text, m text) returns boolean language sq
   select (e ->> 'amount')::numeric is not distinct from l.amount and (e ->> 'potential')::numeric = l.potential
      and (e ->> 'achieved')::numeric = l.achieved and (e ->> 'closed_not_achieved')::numeric = l.closed_not_achieved
      and e ->> 'state' = l.state::text
-     and (e ->> 'remaining')::numeric = greatest(l.potential - l.achieved, 0)
+     and (e ->> 'on_hold')::numeric = r.on_hold and (e ->> 'remaining')::numeric = r.open
   from public.month_snapshots s
   cross join jsonb_array_elements(s.data #> '{revenue,projects}') e
   join public.revenue_project_lines_v l on l.project_id = pg_temp.fx(k)
+  cross join lateral app.revenue_parts(l.potential, l.achieved, l.held, l.closed_not_achieved) r
   where s.org_id = pg_temp.fx('org') and s.month = pg_temp.mo(m) and e ->> 'project_id' = pg_temp.fx(k)::text
   order by s.version desc limit 1;
 $$;
@@ -278,7 +281,7 @@ select ok(pg_temp.line_matches('cancel', 'm3'), 'the cancelled line: as the view
 select is((select (e ->> 'remaining')::numeric from public.month_snapshots s
            cross join jsonb_array_elements(s.data #> '{revenue,projects}') e
            where s.org_id = pg_temp.fx('org') and s.month = pg_temp.mo('m3') and e ->> 'project_id' = pg_temp.fx('cancel')::text),
-  8000::numeric, 'a cancelled line''s remaining is its whole potential (8,000 − 0)');
+  0::numeric, 'a cancelled line is closed, not achieved: nothing of it is open (remaining 0)');
 select ok(pg_temp.line_matches('over', 'm2'), 'the adjusted line: as the view');
 select ok((select (e ->> 'achieved')::numeric = 12000 and (e ->> 'potential')::numeric = 10000 and (e ->> 'remaining')::numeric = 0
            from public.month_snapshots s cross join jsonb_array_elements(s.data #> '{revenue,projects}') e

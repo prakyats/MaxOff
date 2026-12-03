@@ -11,7 +11,7 @@
 -- Every name here is neutral.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(68);
+select plan(73);
 
 delete from public.month_snapshots;
 
@@ -334,13 +334,34 @@ select is(pg_temp.keys((pg_temp.snap(pg_temp.fx('org'), 'm1')).data),
   array['expenses', 'month', 'month_summary', 'revenue', 'schema'], 'the document''s keys (no people or client work yet)');
 select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data ->> 'month', pg_temp.mo('m1')::text, 'data.month is the 1st');
 select is(pg_temp.keys((pg_temp.snap(pg_temp.fx('org'), 'm1')).data -> 'revenue'),
-  array['advances', 'cycles', 'projects', 'totals'], 'revenue: cycles, projects, advances, totals');
+  array['advances', 'cycles', 'projects', 'remaining_basis', 'totals'], 'revenue: cycles, projects, advances, totals, remaining_basis');
+select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,remaining_basis}', 'open',
+  'Remaining means open work only (owner 3 Dec 2026)');
 select is(pg_temp.keys((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #> '{revenue,totals}'),
-  array['achieved', 'advances_received', 'advances_returned', 'by_category', 'by_client', 'closed_not_achieved', 'potential', 'remaining'],
+  array['achieved', 'advances_received', 'advances_returned', 'by_category', 'by_client', 'closed_not_achieved', 'on_hold', 'potential', 'remaining'],
   'the totals'' keys');
 select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,potential}')::numeric, 6000::numeric, 'Potential 6,000');
 select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,achieved}')::numeric, 3500::numeric, 'Achieved 3,500 (the adjustment)');
 select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,remaining}')::numeric, 2500::numeric, 'Remaining 2,500');
+select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,on_hold}')::numeric, 0::numeric, 'On hold 0 (nothing held)');
+-- Remaining = open work at EVERY level, from that level's own parts (never a sum of the lines' Remaining), and
+-- the four parts add up to Potential wherever achieved + on hold + closed not achieved stays within it.
+create temporary table snapshot_levels as
+select x.level, (x.e ->> 'potential')::numeric as p, (x.e ->> 'achieved')::numeric as a,
+  (x.e ->> 'on_hold')::numeric as h, (x.e ->> 'closed_not_achieved')::numeric as c, (x.e ->> 'remaining')::numeric as r
+from (
+  select 'totals' as level, d #> '{revenue,totals}' as e from (select (pg_temp.snap(pg_temp.fx('org'), 'm1')).data as d) s
+  union all select 'by_client', e from jsonb_array_elements((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #> '{revenue,totals,by_client}') e
+  union all select 'by_category', e from jsonb_array_elements((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #> '{revenue,totals,by_category}') e
+  union all select 'cycle', e from jsonb_array_elements((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #> '{revenue,cycles}') e
+  union all select 'project', e from jsonb_array_elements((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #> '{revenue,projects}') e
+) x;
+select is((select count(*)::integer from snapshot_levels where p is null or a is null or h is null or c is null or r is null), 0,
+  'every level and line stores potential, achieved, on_hold, closed_not_achieved and remaining');
+select is((select count(*)::integer from snapshot_levels where r <> greatest(p - a - h - c, 0)), 0,
+  'remaining = greatest(potential − achieved − on hold − closed not achieved, 0) at every level');
+select is((select count(*)::integer from snapshot_levels where a + h + c <= p and a + h + c + r <> p), 0,
+  'the parts add up to potential at every level where achieved + on hold + closed not achieved ≤ potential');
 select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,advances_received}')::numeric, 5000::numeric,
   'Advances received 5,000 (never Achieved)');
 select is(((pg_temp.snap(pg_temp.fx('org'), 'm1')).data #>> '{revenue,totals,by_client,0,achieved}')::numeric, 3500::numeric,

@@ -2319,21 +2319,22 @@ data = {
     cycles: [{ cycle_id, label, period_start, period_end, client_id, client_name, project_id, project_name,
                category, amount, potential, achieved_calculated, achieved,
                override: { id, calculated_value, adjusted_value, note, by_id, at } | null,
-               closed_not_achieved, remaining, added_value, added_count, not_priced_count, plan_count,
+               on_hold, closed_not_achieved, remaining, added_value, added_count, not_priced_count, plan_count,
                done_count, held, billing_status, billed_on, billing_note,
                items: [{ item_id, title, position, kind (plan | added),
                          method (explicit | split | added | not_priced | no_amount | excluded), value,
                          in_potential, achieved, closed_not_achieved, leaf_item_id, leaf_state,
                          approved_at, approved_by }] }],              -- app.revenue_cycles + app.item_values
     projects: [{ project_id, cycle_id, client_id, client_name, project_name, category, state, delivery_date,
-                 amount, potential, achieved_calculated, achieved, override | null, closed_not_achieved,
+                 amount, potential, achieved_calculated, achieved, override | null, on_hold, closed_not_achieved,
                  remaining, was_due, ready_to_complete, held, advances_kept, advances_returned,
                  billing_status, billed_on, billing_note }],          -- revenue_project_lines_v, month = M
     advances: [{ advance_id, event (received | returned), on_date, amount, note, returned, client_id,
                  client_name, project_id, project_name }],            -- revenue_advances_v, month = M
-    totals:   { potential, achieved, remaining, closed_not_achieved, advances_received, advances_returned,
-                by_client: [{ client_id, client_name, potential, achieved, remaining, closed_not_achieved }],
-                by_category: [{ category, potential, achieved, remaining, closed_not_achieved }] }
+    totals:   { potential, achieved, on_hold, closed_not_achieved, remaining, advances_received, advances_returned,
+                by_client: [{ client_id, client_name, potential, achieved, on_hold, closed_not_achieved, remaining }],
+                by_category: [{ category, potential, achieved, on_hold, closed_not_achieved, remaining }] },
+    remaining_basis: 'open'                                             -- since v35_remaining_open (below)
   },
   expenses: [{ member_id, full_name, approved, approved_count, paid, paid_count }],
   month_summary: [ month_summary(M)'s own columns, one object per row (id = the member) ]
@@ -2341,6 +2342,7 @@ data = {
 ```
 - **Which lines:** the org's retainer cycles whose `period_start` is in M (as `revenue_month_read`), each valued through `app.revenue_cycles` / `app.item_values` for just those cycles (a carried deliverable stays in its origin cycle); the one-time lines and advance events whose `month` is M. A one-time project's `remaining` is `greatest(potential − achieved, 0)`, as the page's `totalsOf` and `revenue_by_client_month_v`.
 - **Totals** are the stored lines summed (cycles and projects together), exactly as the page sums them; the advances apart (`advances_received`, `advances_returned`), never in Achieved.
+- **Remaining = open work only (owner decision 3 Dec 2026; migration `v35_remaining_open`).** `remaining` = potential − achieved − on hold − closed not achieved, floored at 0, through v3.6's one definition: each cycle and one-time line is split by `app.revenue_parts(potential, achieved, held, closed_not_achieved)` → `on_hold` (held ? greatest(p − a − c, 0) : 0), `closed_not_achieved` and `remaining` (its open work); the totals, each `by_client` and each `by_category` store the four parts **summed** and `remaining = app.revenue_open(` those summed parts `)`, never a sum of the lines' `remaining` (a line above its potential floors at 0 and would break "the four add up to Potential"). Achieved is not capped (an Adjust can exceed potential; then `remaining` is 0). `app.revenue_cycles`' own `remaining` (potential − achieved) is not copied into the snapshot. `revenue.remaining_basis = 'open'` marks such a document; one without it holds the earlier potential − achieved (built before this migration; none in production, and saved documents are never rewritten). Keys only were added, so `schema` stays 1. pgTAP 161 checks, at every level and line, `remaining = greatest(p − a − h − c, 0)` and `a + h + c + remaining = p` whenever `a + h + c ≤ p`; 164 the one-time lines against the view through `app.revenue_parts`. Intended change: a cancelled one-time line used to keep remaining = its whole potential; it is now closed not achieved, 0 open (say so in the PR body).
 - **Expenses:** claims of the org's members with an `expense_date` in M; `approved` = state `approved` (approved, not paid yet: the month summary's expense line, `unpaidTotal`), `paid` = state `paid`; a person with neither is left out. Totals and counts only, never a claim.
 - **Deterministic:** every array is ordered by ids and dates only, never by a name (cycles by `period_start, cycle_id`; items, projects, expenses and `month_summary` by their ids; advances by `on_date, event, advance_id`; `by_client` by `client_id`, `by_category` by category), and **`built_at` is not stored** (the row's `closed_at` is the time): the same data always builds the same document (pgTAP 161 compares a stored snapshot with a fresh build). Readers sort for display.
 - **Live inputs that read today** stay as the live reads have them: a one-time project still open past its delivery month sits in the current month (`revenue_project_lines_v`), and `month_summary`'s `credits_expired` counts credits expired by today.

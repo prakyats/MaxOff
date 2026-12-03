@@ -87,6 +87,8 @@ const snapshotCycle = z.object({
   achieved: amount,
   override,
   closed_not_achieved: amount,
+  /** Since `remaining_basis: "open"` (owner 3 Dec 2026): the held part; absent in an earlier document. */
+  on_hold: amount.optional(),
   remaining: amount,
   added_value: amount,
   added_count: z.number(),
@@ -115,6 +117,7 @@ const snapshotProject = z.object({
   achieved: amount,
   override,
   closed_not_achieved: amount,
+  on_hold: amount.optional(),
   remaining: amount,
   was_due: z.boolean(),
   ready_to_complete: z.boolean(),
@@ -144,6 +147,7 @@ const figures = {
   achieved: amount,
   remaining: amount,
   closed_not_achieved: amount,
+  on_hold: amount.optional(),
 };
 
 export const TOTAL_KEYS = [
@@ -181,6 +185,12 @@ export const snapshotDataSchema = z.object({
   schema: z.literal(1, { error: "This snapshot is in a shape MaxOff does not read yet." }),
   month: day,
   revenue: z.object({
+    /**
+     * Which Remaining the document holds: "open" = potential − achieved − on hold − closed not
+     * achieved, floored at 0, each level from its own summed parts (migration v35_remaining_open,
+     * owner 3 Dec 2026). Absent: an earlier build's potential − achieved (none in production).
+     */
+    remaining_basis: z.literal("open").optional(),
     cycles: z.array(snapshotCycle),
     projects: z.array(snapshotProject),
     advances: z.array(snapshotAdvance),

@@ -244,6 +244,21 @@ describe("changedSinceClose", () => {
     );
     expect(changedSinceClose(closed, asText)).toEqual({ lines: [], totals: [] });
   });
+
+  it("reads a document whose Remaining is open work (remaining_basis, on_hold) and one before it", () => {
+    const open = JSON.parse(JSON.stringify(closed)) as {
+      revenue: { remaining_basis?: string; totals: Record<string, unknown> };
+    };
+    open.revenue.remaining_basis = "open";
+    open.revenue.totals.on_hold = "1500.00";
+    const parsed = snapshotDataSchema.parse(open);
+    expect(parsed.revenue.remaining_basis).toBe("open");
+    expect(parsed.revenue.totals.on_hold).toBe(1500);
+    expect(snapshotDataSchema.parse(closed).revenue.remaining_basis).toBeUndefined();
+    expect(() =>
+      snapshotDataSchema.parse({ ...open, revenue: { ...open.revenue, remaining_basis: "other" } }),
+    ).toThrow();
+  });
 });
 
 describe("toMonthCloseRead", () => {
