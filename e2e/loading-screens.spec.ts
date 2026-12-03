@@ -357,7 +357,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     path: "/reports",
     name: "/reports (the month close line)",
     marker: 'data-slot="report-month-close-pending"',
-    hold: "/rest/v1/rpc/month_close_reminder",
+    hold: "/rest/v1/rpc/month_close_line",
     // The brief and the month strip above stream on their own reads (each traced by its own entry);
     // the line is measured once they are in.
     beforeMeasure: async (page) => {

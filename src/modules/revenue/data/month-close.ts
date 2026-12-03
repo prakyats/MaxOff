@@ -12,7 +12,7 @@ import {
   toMonthCloseRead,
   toMonthCloseStates,
 } from "../domain/month-close";
-import { type MonthReminder, monthReminderSchema } from "../domain/month-reminder";
+import { type MonthCloseLine, toMonthCloseLine } from "../domain/month-reminder";
 
 /**
  * The month close (v3.5; WORKFLOWS §7.4, DATA-MODEL §9): the Owner's close, correction and the
@@ -101,16 +101,17 @@ export const readClosedMonths = cache(async (): Promise<string[]> => {
 });
 
 /**
- * The Reports line's read (v3.5 U6, WORKFLOWS §7.3): the oldest month from the first priced month
- * on that is still not closed, from the 6th of the month after it (IST), and how many more; null
- * when none is due. Months only, never `data` or an amount. Owner only (`finance.view`, refused in
- * the database for everyone else); the Reports page starts it after its own check. `cache()`d.
+ * The Reports month close line's read (v3.5; WORKFLOWS §7.3; the locked Reports design, page 1):
+ * `month_close_line()`, the reminder's `{month, more}` when a month is due (from the 6th of the
+ * month after it, IST) and the latest closed month for the quiet line. Months only, never `data`
+ * or an amount. Owner only (`finance.view`, refused in the database for everyone else); the
+ * Reports page starts it after its own check. `cache()`d.
  */
-export const readMonthReminder = cache(async (): Promise<MonthReminder | null> => {
+export const readMonthCloseLine = cache(async (): Promise<MonthCloseLine> => {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("month_close_reminder");
+  const { data, error } = await supabase.rpc("month_close_line");
   if (error) throw error;
-  return monthReminderSchema.parse(data);
+  return toMonthCloseLine(data);
 });
 
 /** Closes an ended month: its snapshot's version 1. Returns the version (1). */

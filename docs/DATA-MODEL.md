@@ -2362,6 +2362,10 @@ month_snapshots_read(month date) returns jsonb    finance.view (security definer
                                                   v2.5 merge): the Revenue page's light read of an ended month:
                                                   the versions (number, closed_at), the latest version's schema
                                                   and revenue section, and the first priced month
+month_close_line() returns jsonb                  finance.view (security definer, its own check; migration
+                                                  v35_month_close_line, pgTAP 173): the Reports close line's one
+                                                  read: { due: month_close_reminder()'s {month, more} | null,
+                                                  last_closed: { month, version, first_closed_at } | null }
 month_close_states(last_month date default null) returns jsonb
                                                   finance.view (security definer, its own check; migration
                                                   v35_month_close_states, pgTAP 172): Revenue's six month rows,

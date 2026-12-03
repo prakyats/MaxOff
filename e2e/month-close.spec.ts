@@ -669,8 +669,9 @@ test.describe("the month close reminder on Reports (U6)", () => {
       const after = reminderLine(page);
       await expect(after).toHaveCount(1);
       if ((await after.getAttribute("data-state")) === "quiet") {
+        // The latest closed month (month_close_line), or nothing closed at all.
         await expect(after.locator('[data-slot="report-month-close-text"]')).toHaveText(
-          "No month waiting to close",
+          /^(No month waiting to close|.+ closed \d{1,2} [A-Z][a-z]{2} · v\d+)$/,
         );
         await expect(after).toHaveAttribute("href", "/reports/revenue");
       } else {
@@ -745,6 +746,8 @@ for (const role of ["admin", "staff"] as const) {
         const refused = await rpcRefusedAs(user.email, user.password, "month_close_reminder", {});
         expect(refused.message).toBe("FORBIDDEN");
         expect(refused.details).toBe("Only the Owner sees which months are closed.");
+        const line = await rpcRefusedAs(user.email, user.password, "month_close_line", {});
+        expect(line.message).toBe("FORBIDDEN");
         await page.goto("/reports");
         if (role === "staff") {
           await expect(page).toHaveURL(/\/forbidden/);

@@ -5959,6 +5959,7 @@ export type Database = {
         Returns: string;
       };
       month_close: { Args: { month: string }; Returns: number };
+      month_close_line: { Args: never; Returns: Json };
       month_close_read: { Args: { month: string }; Returns: Json };
       month_close_reminder: { Args: never; Returns: Json };
       month_close_states: { Args: { last_month?: string }; Returns: Json };

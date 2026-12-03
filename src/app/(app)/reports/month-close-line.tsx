@@ -5,7 +5,8 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   closeHref,
-  type MonthReminder,
+  type MonthCloseLine as CloseLineRead,
+  monthClosedLine,
   monthReminderAction,
   monthReminderLine,
 } from "@/modules/revenue";
@@ -29,17 +30,19 @@ const REVENUE_HREF = "/reports/revenue";
  * (v3.7) gives it in the Money card, and it is **always drawn** (advisor 3 Dec 2026):
  * - **due:** "September isn't closed yet" or "September and 1 more month aren't closed yet", with
  *   "Close September" under it, opening the close screen of the oldest month;
- * - **quiet:** "No month waiting to close", opening Revenue (v3.7 may enrich these words in the
- *   same box).
+ * - **quiet:** "November closed 3 Dec · v1" (the latest closed month), or "No month waiting to
+ *   close" before any close, opening Revenue (`month_close_line()`, one read).
  * The month only, never an amount.
  */
 export function MonthCloseLine({
-  reminder,
+  line,
   today,
 }: {
-  reminder: MonthReminder | null;
+  /** `month_close_line()`'s answer; null when it could not be read (the quiet line, no month). */
+  line: CloseLineRead | null;
   today: string;
 }) {
+  const reminder = line?.due ?? null;
   if (!reminder) {
     return (
       <DrillLink
@@ -51,7 +54,7 @@ export function MonthCloseLine({
         <CalendarClockIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
         <span className={LINE_TEXT}>
           <span className="truncate" data-slot="report-month-close-text">
-            No month waiting to close
+            {line ? monthClosedLine(line, today) : "No month waiting to close"}
           </span>
           <span className="text-muted-foreground truncate text-xs font-normal">Open Revenue</span>
         </span>
@@ -59,7 +62,7 @@ export function MonthCloseLine({
       </DrillLink>
     );
   }
-  const line = monthReminderLine(reminder, today);
+  const words = monthReminderLine(reminder, today);
   const action = monthReminderAction(reminder, today);
   return (
     <DrillLink
@@ -67,13 +70,13 @@ export function MonthCloseLine({
       data-slot="report-month-close"
       data-state="due"
       data-month={reminder.month.slice(0, 7)}
-      aria-label={`${line}. ${action}`}
+      aria-label={`${words}. ${action}`}
       className={cn(LINE_BOX, LINE_LINK)}
     >
       <CalendarClockIcon aria-hidden className="text-attention size-4 shrink-0" />
       <span className={LINE_TEXT}>
-        <span className="truncate" data-slot="report-month-close-text" title={line}>
-          {line}
+        <span className="truncate" data-slot="report-month-close-text" title={words}>
+          {words}
         </span>
         <span className="text-muted-foreground truncate text-xs font-normal">{action}</span>
       </span>

@@ -36,13 +36,13 @@ export {
   readClosedMonths,
   readMonthClose,
   readMonthCloseStates,
-  readMonthReminder,
+  readMonthCloseLine,
   readMonthSnapshots,
 } from "./data/month-close";
 export { closeHref, parseCloseMonth, revenueMonthHref } from "./domain/month-close-view";
-// The reminder (v3.5 U6): the Reports line's words; `readMonthReminder` above is its read.
-export { monthReminderAction, monthReminderLine } from "./domain/month-reminder";
-export type { MonthReminder } from "./domain/month-reminder";
+// The reminder (v3.5 U6): the Reports line's words; `readMonthCloseLine` above is its read.
+export { monthClosedLine, monthReminderAction, monthReminderLine } from "./domain/month-reminder";
+export type { MonthCloseLine, MonthReminder } from "./domain/month-reminder";
 export { CORRECTION_NOTE_MAX_LENGTH, CORRECTION_NOTE_MIN_LENGTH } from "./domain/month-close";
 export type {
   ChangedSinceClose,

@@ -1944,7 +1944,7 @@ export const OWNER_GUIDE: Guide = {
               "A month can be closed once it has ended, from the first month that has an amount. The current month says it hasn't ended yet. A closed month is never reopened: a mistake is fixed with a correction.",
             ),
             text(
-              'Under the Revenue line in Reports, a line shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it says "No month waiting to close" and opens Revenue.',
+              'Under the Revenue line in Reports, a line shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it names the last month you closed, for example "November closed 3 Dec · v1" ("No month waiting to close" before your first close), and opens Revenue.',
             ),
             note(
               "Your weekly summary email says the same line under Now, when the week has anything else to tell you. Neither ever shows an amount.",

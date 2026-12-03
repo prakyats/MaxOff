@@ -49,3 +49,5 @@ v3.7 (the landing) ships FIRST; v3.5 is walked on or after 6 Dec using November 
 4. retake the guide pictures against the landing;
 5. ONE push (that + the pictures). The advisor re-runs the owner speed A/B for the declared reads.
 The walk script now uses November, on or after 6 Dec, with Test1 (Yamuna) as the setup project.
+- **month_close_line (advisor approved 3 Dec):** migration `20261203142000_v35_month_close_line`, pgTAP 173, 168's family 14; Reports calls `readMonthCloseLine()` instead of `readMonthReminder()` (removed from TS; `month_close_reminder` stays for the digest). Quiet line: "November closed 3 Dec · v1", else "No month waiting to close".
+- **Before the next push:** PATCH the PR body first (scratchpad `pr-body.md` → GitHub): the speed A/B reads the body from the push event, so the declared block must be in place before the push (`month_close_line` replaces `month_close_reminder` in it).

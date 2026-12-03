@@ -33,7 +33,7 @@ import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/atte
 import { TodayRevenueLine } from "@/modules/revenue";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
-import { type MonthReminder, readMonthReminder } from "@/modules/revenue";
+import { type MonthCloseLine as CloseLineRead, readMonthCloseLine } from "@/modules/revenue";
 import type { MonthSummary } from "@/modules/attendance";
 
 import { AdminReport } from "./admin-report";
@@ -92,7 +92,7 @@ export default async function ReportsPage({
   // v3.5 U6: "September isn't closed yet" (WORKFLOWS §7.3), only with `finance.view` (the Owner):
   // one light read of months (never money), started here beside the others and streamed into the
   // Revenue row's footer, so the page waits for nothing; an Admin's branch above never sends it.
-  const reminder = can(viewer.role, "finance.view") ? readMonthReminder() : Promise.resolve(null);
+  const reminder = can(viewer.role, "finance.view") ? readMonthCloseLine() : Promise.resolve(null);
   startEarly(summaries, approved, board, stuck, reminder);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
@@ -244,10 +244,10 @@ async function RowKeySection({
  * otherwise, or when its read fails, the quiet line (a reminder never takes the page down; the
  * Revenue page's month header still links to the close screen).
  */
-async function MonthCloseSection({ reminder }: { reminder: Promise<MonthReminder | null> }) {
+async function MonthCloseSection({ reminder }: { reminder: Promise<CloseLineRead | null> }) {
   const due = await reminder.catch((error: unknown) => {
     captureException(error);
     return null;
   });
-  return <MonthCloseLine reminder={due} today={todayIST()} />;
+  return <MonthCloseLine line={due} today={todayIST()} />;
 }

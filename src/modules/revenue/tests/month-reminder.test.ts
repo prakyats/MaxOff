@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   monthReminderAction,
   monthReminderLine,
+  monthClosedLine,
   monthReminderSchema,
+  toMonthCloseLine,
 } from "../domain/month-reminder";
 
 describe("the month close reminder's words (v3.5 U6, WORKFLOWS §7.3)", () => {
@@ -58,5 +60,39 @@ describe("the month close reminder's words (v3.5 U6, WORKFLOWS §7.3)", () => {
     expect(monthReminderSchema.parse(null)).toBeNull();
     expect(monthReminderSchema.safeParse({ month: "2026-09-15", more: 0 }).success).toBe(false);
     expect(monthReminderSchema.safeParse({ month: "2026-09-01", more: -1 }).success).toBe(false);
+  });
+});
+
+describe("the month close line's read and its quiet words (month_close_line)", () => {
+  it("reads due and the latest closed month", () => {
+    expect(
+      toMonthCloseLine({
+        due: { month: "2026-10-01", more: 1 },
+        last_closed: { month: "2026-09-01", version: 2, first_closed_at: "2026-10-03T05:00:00Z" },
+      }),
+    ).toEqual({
+      due: { month: "2026-10-01", more: 1 },
+      lastClosed: { month: "2026-09-01", version: 2, firstClosedAt: "2026-10-03T05:00:00Z" },
+    });
+    expect(toMonthCloseLine({ due: null, last_closed: null })).toEqual({
+      due: null,
+      lastClosed: null,
+    });
+    expect(() => toMonthCloseLine({ due: { month: "2026-10-15", more: 0 } })).toThrow(
+      "The month close line couldn't be read.",
+    );
+  });
+
+  it("says the latest closed month with its first close's day and latest version", () => {
+    const line = toMonthCloseLine({
+      due: null,
+      last_closed: { month: "2026-11-01", version: 1, first_closed_at: "2026-12-03T05:00:00Z" },
+    });
+    expect(monthClosedLine(line, "2026-12-03")).toBe("November closed 3 Dec · v1");
+    // Another year is named.
+    expect(monthClosedLine(line, "2027-01-08")).toBe("November 2026 closed 3 Dec · v1");
+    expect(monthClosedLine({ due: null, lastClosed: null }, "2026-12-03")).toBe(
+      "No month waiting to close",
+    );
   });
 });
