@@ -1129,3 +1129,45 @@ html:has([data-slot="bulk-bar"]) {
 #main[data-tap-skeleton] > [data-slot="route"] {
   display: none;
 }
+
+/*
+ * The day strip's cells (v3.6, `core/ui/composites/day-strip.tsx`): one bare `<i data-status>` a
+ * day, styled here once instead of a class list on every cell. A month of a large team is
+ * thousands of cells, and their class lists doubled the Month report's HTML (the speed A/B on #202,
+ * 3 Dec 2026). The colours are the locked design's, the same tokens as the legend's swatches.
+ */
+@layer components {
+  [data-day-strip] > i {
+    @apply bg-neutral-soft h-3.5 rounded-sm;
+  }
+  [data-day-strip] > i[data-status="in"] {
+    @apply bg-success/60;
+  }
+  [data-day-strip] > i[data-status="late"] {
+    @apply bg-attention;
+  }
+  [data-day-strip] > i[data-status="half"] {
+    @apply bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,color-mix(in_oklab,var(--neutral)_55%,transparent)_50%)];
+  }
+  [data-day-strip] > i[data-status="leave"] {
+    @apply bg-neutral/55;
+  }
+  [data-day-strip] > i[data-status="absent"] {
+    @apply bg-danger;
+  }
+  [data-day-strip] > i[data-status="waiting"] {
+    @apply border-attention border-2 bg-transparent;
+  }
+  [data-day-strip] > i[data-status="waiting_half"] {
+    @apply border-attention border-2 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,transparent_50%)];
+  }
+  [data-day-strip] > i[data-status="off"] {
+    @apply border-border border bg-transparent;
+  }
+  [data-day-strip] > i[data-status="ahead"] {
+    @apply opacity-45;
+  }
+  [data-day-strip] > i[data-today] {
+    @apply outline-foreground outline-2 outline-offset-1;
+  }
+}

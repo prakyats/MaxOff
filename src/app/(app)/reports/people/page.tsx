@@ -31,7 +31,7 @@ import { PEOPLE_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
 import { PeopleSkeleton } from "./people-skeleton";
 
-export const metadata: Metadata = { title: "People" };
+export const metadata: Metadata = { title: "Tasks by person" };
 
 const BASE = "/reports/people";
 
@@ -60,7 +60,7 @@ export default async function PeopleReportPage({
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="People"
+        title="Tasks by person"
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />
@@ -77,8 +77,9 @@ export default async function PeopleReportPage({
         </div>
       ) : null}
       <div className="flex min-w-0 flex-col gap-6" data-slot="people-report">
-        <section aria-labelledby="people-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="people-title">Tasks by person</ReportHeading>
+        {/* As drawn (advisor 3 Dec 2026): no wrapper heading; the page is "Tasks by person" and the
+            blocks' own "Employees" and "Freelancers" are the section's headings. */}
+        <section aria-label="Tasks by person" className="flex min-w-0 flex-col gap-2">
           <Suspense fallback={<PeopleSkeleton />}>
             <PeopleSection facts={facts} directory={directory} />
           </Suspense>
@@ -138,9 +139,9 @@ async function PeopleSection({
             data-slot="people-block"
             data-engagement={engagement}
           >
-            <h3 className="text-muted-foreground text-xs font-medium">
+            <ReportHeading id={`people-${engagement}`}>
               {ENGAGEMENT_LABELS[engagement]}
-            </h3>
+            </ReportHeading>
             {active[engagement].length > 0 ? (
               <div className={CARD_GRID_CLASS}>
                 {active[engagement].map((row) => (

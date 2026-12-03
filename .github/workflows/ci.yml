@@ -7,7 +7,12 @@
 #   * Playwright only where a full run is the gate: pull requests (to main), pushes to main (so
 #     Deploy, which waits for this workflow on main, always follows a full e2e run), and a manual
 #     dispatch with "full tests" on (`/run-phase` dispatches it on the phase branch after each
-#     unit's last push and waits for it, so CI stays the authority per unit);
+#     unit's last push and waits for it, so CI stays the authority per unit). A push to main that
+#     is a merge commit whose tree is exactly its pull request head's, where every shard already
+#     passed, does not run them again (owner 3 Dec 2026: the same code, already tested in full;
+#     the `changes` job decides, per shard, below);
+#   * on a pull request, the speed A/B (`speed-ab`, owner 3 Dec 2026): the head against its merge
+#     base with main, each a production build on this runner, as each role, beside the shards;
 #   * a docs-only push runs nothing (`paths-ignore`). A pull request has no path filter at the
 #     trigger, because the three checks are required on `main` and a workflow that never starts
 #     leaves them pending forever; its jobs skip instead (the `changes` job), and a skipped
@@ -49,13 +54,19 @@ env:
 
 jobs:
   # Pull requests only: does the change touch anything but docs? (A push is filtered at the
-  # trigger instead.) Plain git, no third-party action.
+  # trigger instead.) Plain git, no third-party action. And whether the Playwright shards run
+  # (`e2e`, below).
   changes:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # The `e2e` step reads the shards' check runs on a merged pull request's head.
+      checks: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      e2e: ${{ steps.e2e.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +87,52 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Docs-only pull request: the checks skip (a skipped required check passes)."
           fi
+      # Whether the Playwright shards run (owner 3 Dec 2026: faster CI). Always, except on a push to
+      # main that is a merge commit whose tree is exactly its second parent's (the pull request's
+      # head: nothing on main was missing from it, so the merge is the code the pull request's run
+      # tested) AND whose every shard check run on that head, `playwright (shard N/12)` for each N,
+      # concluded `success`. Each shard is read by its own name, never the aggregate `playwright`
+      # (which passes when the shards were skipped). Anything else (a squash, a tree that differs,
+      # a shard missing, red, still running or unreadable) runs them in full. `check` and `pgTAP`
+      # always run; Deploy follows this run's conclusion as before, and the `playwright` job passes
+      # on skipped shards. SHARDS is the matrix's size (tests/ci-shards.test.ts keeps them equal).
+      - id: e2e
+        if: steps.diff.outputs.code == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARDS: "12"
+        run: |
+          set -euo pipefail
+          run_them() { echo "e2e=true" >> "$GITHUB_OUTPUT"; echo "The Playwright shards run: $1"; exit 0; }
+          if [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            run_them "not a push to main."
+          fi
+          if ! git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+            run_them "HEAD is not a merge commit."
+          fi
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          pr_tree="$(git rev-parse 'HEAD^2^{tree}')"
+          pr_head="$(git rev-parse 'HEAD^2')"
+          if [ "$tree" != "$pr_tree" ]; then
+            run_them "the merge's tree ($tree) is not its pull request head's ($pr_tree)."
+          fi
+          all=1
+          for n in $(seq 1 "$SHARDS"); do
+            name="playwright (shard $n/$SHARDS)"
+            # Every check run of that name on the head (a pull_request run and a dispatched one
+            # are separate suites): all must have succeeded, and there must be one.
+            conclusion="$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$pr_head/check-runs" \
+              -f check_name="$name" -f filter=latest \
+              --jq '[.check_runs[].conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else (map(select(. != "success")) | .[0] // "in_progress") end')" \
+              || conclusion="unreadable"
+            echo "$name on $pr_head: $conclusion"
+            [ "$conclusion" = "success" ] || all=0
+          done
+          if [ "$all" != 1 ]; then
+            run_them "not every shard succeeded on the pull request's head $pr_head."
+          fi
+          echo "e2e=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::The Playwright shards skip: this merge's tree is its pull request head's ($pr_head), where all $SHARDS shards passed."
 
   check:
     name: typecheck · lint · format · unit · build
@@ -129,24 +186,26 @@ jobs:
       - if: always()
         run: pnpm storage:stop
 
-  # Playwright in eight shards on eight runners (owner 2026-11-30: faster CI; the repo is public, so
-  # runner minutes are free; four shards took 20-26 min of tests each). Before: four (owner decisions 2026-09-28, after phase 3b: one
+  # Playwright in twelve shards on twelve runners (owner 3 Dec 2026: faster CI; eight before, from
+  # 2026-11-30; the repo is public, so runner minutes are free; four shards took 20-26 min of tests each). Before: four (owner decisions 2026-09-28, after phase 3b: one
   # runner took 18 of its 20 minutes; and 2026-10-09, 6b.0: two shards took ~27 minutes). Each
   # shard builds and starts its own stack, so the shards share nothing, and each runs 1 worker
   # (never more per runner: shared-database and CPU flakes). `owner-bulk` depends on desktop,
   # mobile and mobile-lg (its "Approve all" must run alone, after every project that creates
   # rows), and a dependency chain is never split, so sharding it with the rest put ~98% of the
-  # suite in shard 1. The shards therefore run every project but it, and the last shard (8) runs
+  # suite in shard 1. The shards therefore run every project but it, and the last shard (12) runs
   # it afterwards with `--no-deps`, alone, on its own database, then push-cron after it.
   # The required check is the `playwright` job below, not these.
   e2e:
-    name: playwright (shard ${{ matrix.shard }}/8)
+    name: playwright (shard ${{ matrix.shard }}/12)
     needs: changes
     # The full run: pull requests, pushes to main (before Deploy), and a dispatch with "full
     # tests" on. A push to a phase branch skips it; /run-phase dispatches it once per unit. A
     # dispatch on main always runs it: Deploy follows any green CI run on main, so none may skip it.
+    # A push to main skips it only when the `changes` job found every shard already green on the
+    # same tree (its `e2e` output; always 'true' otherwise).
     if: >-
-      needs.changes.outputs.code == 'true' && (
+      needs.changes.outputs.code == 'true' && needs.changes.outputs.e2e == 'true' && (
         github.event_name == 'pull_request' ||
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
         (github.event_name == 'workflow_dispatch' && (inputs.full || github.ref == 'refs/heads/main'))
@@ -159,7 +218,7 @@ jobs:
       # Every shard always finishes, so one red run shows every failure.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -228,10 +287,10 @@ jobs:
       # A blob report per shard (the `playwright` job merges them into one HTML report); the
       # github reporter keeps failures annotated on the run. One worker per shard, never more.
       - run: >-
-          pnpm test:e2e --shard=${{ matrix.shard }}/8 --workers=1 --reporter=github,blob
+          pnpm test:e2e --shard=${{ matrix.shard }}/12 --workers=1 --reporter=github,blob
           --project=setup --project=desktop --project=mobile --project=mobile-lg --project=production
-      - name: Approve all (owner-bulk), alone, after the rest of shard 8
-        if: matrix.shard == 8
+      - name: Approve all (owner-bulk), alone, after the rest of shard 12
+        if: matrix.shard == 12
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-bulk
         run: |
@@ -239,7 +298,7 @@ jobs:
           mv blob-report-bulk/*.zip blob-report/report-owner-bulk.zip
       # The cron dispatch (owner decision 29): serial, owning the queue, after owner-bulk.
       - name: Push and email dispatch (push-cron), alone, after owner-bulk
-        if: matrix.shard == 8
+        if: matrix.shard == 12
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-push-cron
         run: |
@@ -248,7 +307,7 @@ jobs:
       # v1.9 W4: the working hours switch the whole organisation's rules on, so alone, at the end,
       # one test at a time at each width (playwright.config.ts WORKING_HOURS_SPECS).
       - name: Working hours (working-hours at 1280, 375 and 430), alone, after push-cron
-        if: matrix.shard == 8
+        if: matrix.shard == 12
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-working-hours
         run: |
@@ -265,10 +324,11 @@ jobs:
           path: blob-report
           retention-days: 7
 
-  # The required check keeps its name: green only when all eight shards passed (or the e2e run was
+  # The required check keeps its name: green only when all twelve shards passed (or the e2e run was
   # skipped by the rules above, which a required check counts as passed anyway). A matrix job's
-  # result is `success` only when every one of its eight shards succeeded. It also merges the
-  # eight shards' blob reports into the one HTML report, `playwright-report`.
+  # result is `success` only when every one of its twelve shards succeeded; a matrix job skipped
+  # by its `if` is one skipped job (`skipped`), which passes here. It also merges the twelve
+  # shards' blob reports into the one HTML report, `playwright-report`.
   playwright:
     name: playwright
     needs: [changes, e2e]
@@ -301,7 +361,7 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-      - name: All eight shards passed
+      - name: All twelve shards passed
         if: always()
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -312,5 +372,179 @@ jobs:
             echo "::error::The changes job did not succeed, so nothing was tested."; exit 1
           fi
           if [ "$SHARDS" != "success" ] && [ "$SHARDS" != "skipped" ]; then
-            echo "::error::One of the eight Playwright shards did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
+            echo "::error::One of the twelve Playwright shards did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
           fi
+
+  # The speed A/B (owner 3 Dec 2026: the same-machine A/B the speed gate has used since v2.5, run
+  # by CI on every pull request; scripts/lib/speed-ab.mjs holds the rules). Beside the shards, one
+  # runner per role: the pull request's head and its merge base with main, each a production build
+  # (`next build` + `next start`) talking to the same local Supabase, loaded with the measure seeds,
+  # through its own proxy that adds 150 ms to every database call and logs it
+  # (scripts/ab-proxy.mjs). `perf-probe --pair` probes both side by side as that role; a route the
+  # first run finds slower is probed once more (the two-run rule), and the job fails when a route's
+  # finished page (last byte p50, fresh or kept-alive) is slower than the base's by > 100 ms, or by
+  # > 10 % and ≥ 50 ms, in both runs, when the head breaks a page the base serves, or when the two
+  # builds' reads (by method and path) differ. The tables are the job summary. Not a required
+  # check: the advisor reads it; a read difference a release meant is theirs to accept.
+  speed-ab:
+    name: speed A/B (${{ matrix.role }})
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [owner, admin, staff]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      # The base: where the head left main. The head's own scripts run both sides.
+      - name: Check out the merge base beside the head
+        id: sides
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF"
+          base="$(git merge-base "origin/$BASE_REF" HEAD)"
+          git worktree add --detach "$RUNNER_TEMP/ab-base" "$base"
+          mkdir -p "$RUNNER_TEMP/ab"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "head $(git rev-parse --short HEAD) vs merge base $(git rev-parse --short "$base")"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: ${{ runner.temp }}/ab-base
+      # Supabase's local ports sit inside Linux's ephemeral range: reserved before the stack starts,
+      # as in the e2e job (tests/ci-ports.test.ts).
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54331
+      # The head's schema (migrations are expand-only, so the base runs on it as main runs on a
+      # database a release ahead) and seed.sql, as the e2e job starts it.
+      - run: pnpm supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Point the probe at the local stack
+        run: |
+          pnpm exec supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=' > supabase-status.env
+          echo "SUPABASE_URL=$(grep '^API_URL=' supabase-status.env | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          echo "SUPABASE_PUBLISHABLE_KEY=$(grep '^PUBLISHABLE_KEY=' supabase-status.env | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+          # The local stack's throwaway secret key (`supabase status`): the probe mints its session
+          # with it, and `next start` needs it at runtime. Never a real project's key.
+          echo "SUPABASE_SECRET_KEY=$(grep '^SECRET_KEY=' supabase-status.env | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
+      # A year of volume (scripts/measure-seed.sql, then its tasks and client work), the data the
+      # same-machine A/B has measured on.
+      - name: Load the measure seeds
+        run: |
+          set -euo pipefail
+          docker exec -i supabase_db_maxoff psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/measure-seed.sql
+          docker exec -i supabase_db_maxoff psql -U postgres -d postgres -v ON_ERROR_STOP=1 < scripts/measure-seed-work.sql
+      # Two production builds at once, each inlining its own proxy (base 8101 → :3001, head 8102 →
+      # :3002); ports outside the ephemeral range, so nothing outgoing can take them first.
+      - name: Build the merge base and the head
+        run: |
+          set -euo pipefail
+          build() {
+            (cd "$1" && NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:$2" \
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              NEXT_PUBLIC_APP_URL="http://127.0.0.1:$3" pnpm build) >"$RUNNER_TEMP/ab/build-$4.log" 2>&1
+          }
+          build "$RUNNER_TEMP/ab-base" 8101 3001 base & base_pid=$!
+          build "$GITHUB_WORKSPACE" 8102 3002 head & head_pid=$!
+          failed=0
+          wait "$base_pid" || { echo "::error::The merge base did not build."; tail -60 "$RUNNER_TEMP/ab/build-base.log"; failed=1; }
+          wait "$head_pid" || { echo "::error::The head did not build."; tail -60 "$RUNNER_TEMP/ab/build-head.log"; failed=1; }
+          exit "$failed"
+      - name: Start both behind their proxies (+150 ms per database call)
+        run: |
+          set -euo pipefail
+          start() {
+            nohup node scripts/ab-proxy.mjs --port "$2" --upstream "$SUPABASE_URL" \
+              --log "$RUNNER_TEMP/ab/reads-$4.log" >"$RUNNER_TEMP/ab/proxy-$4.log" 2>&1 &
+            (cd "$1" && NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:$2" \
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              NEXT_PUBLIC_APP_URL="http://127.0.0.1:$3" \
+              nohup pnpm start --port "$3" >"$RUNNER_TEMP/ab/server-$4.log" 2>&1 &)
+          }
+          start "$RUNNER_TEMP/ab-base" 8101 3001 base
+          start "$GITHUB_WORKSPACE" 8102 3002 head
+          for port in 8101 8102 3001 3002; do
+            path=/api/health; [ "$port" -lt 4000 ] || path=/__ab-proxy/health
+            ok=0
+            for _ in $(seq 1 60); do
+              if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")" = 200 ]; then ok=1; break; fi
+              sleep 2
+            done
+            [ "$ok" = 1 ] || { echo "::error::127.0.0.1:$port did not answer $path."; tail -40 "$RUNNER_TEMP"/ab/server-*.log; exit 1; }
+          done
+          # Only the probe's reads are compared: the readiness checks above are forgotten.
+          : > "$RUNNER_TEMP/ab/reads-base.log"
+          : > "$RUNNER_TEMP/ab/reads-head.log"
+      # As this role: the Owner, a measure Admin (with clients) and a measure Crew member, signed in
+      # through a magic link the local secret key mints. The probe's own 600 ms cap is not this
+      # job's rule (with 150 ms per call it measures the distance), so its exit code is not used:
+      # its tables go to the log, and scripts/speed-ab.mjs judges its --out files.
+      - name: Probe the head beside the merge base (and re-probe the slower routes once)
+        env:
+          ROLE: ${{ matrix.role }}
+          HEAD_SHA: ${{ steps.sides.outputs.head }}
+          BASE_SHA: ${{ steps.sides.outputs.base }}
+          SAMPLES: "5"
+        run: |
+          set -euo pipefail
+          case "$ROLE" in
+            owner) export PROBE_EMAIL=owner@maxoff.local ;;
+            admin) export PROBE_EMAIL=measure-01@maxoff.local ;;
+            staff) export PROBE_EMAIL=measure-04@maxoff.local ;;
+          esac
+          probe() {
+            GITHUB_STEP_SUMMARY="" node scripts/perf-probe.mjs \
+              --base http://127.0.0.1:3002 --label "head ${HEAD_SHA:0:8}" \
+              --pair http://127.0.0.1:3001 --pair-label "merge base ${BASE_SHA:0:8}" \
+              --role "$ROLE" --samples "$SAMPLES" \
+              --out "$RUNNER_TEMP/ab/head-$1.json" --pair-out "$RUNNER_TEMP/ab/base-$1.json" "${@:2}" || true
+            [ -s "$RUNNER_TEMP/ab/head-$1.json" ] && [ -s "$RUNNER_TEMP/ab/base-$1.json" ] \
+              || { echo "::error::The probe's run $1 wrote no tables (sign-in or a crash: its log is above)."; exit 1; }
+          }
+          probe 1
+          slow="$(node scripts/speed-ab.mjs reprobe "$RUNNER_TEMP/ab/head-1.json" "$RUNNER_TEMP/ab/base-1.json")"
+          if [ -n "$slow" ]; then
+            echo "Slower in the first run, probed once more: $slow"
+            probe 2 --only "$slow"
+          fi
+      - name: Judge (the last byte, two runs, and the reads)
+        env:
+          ROLE: ${{ matrix.role }}
+          # The PR description, for its `speed-ab-reads` block (the read changes it declares);
+          # through the environment, never interpolated into the script.
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "${PR_BODY:-}" > "$RUNNER_TEMP/ab/pr-body.md"
+          node scripts/speed-ab.mjs report --role "$ROLE" --samples 5 \
+            --head1 "$RUNNER_TEMP/ab/head-1.json" --base1 "$RUNNER_TEMP/ab/base-1.json" \
+            --head2 "$RUNNER_TEMP/ab/head-2.json" --base2 "$RUNNER_TEMP/ab/base-2.json" \
+            --reads-head "$RUNNER_TEMP/ab/reads-head.log" --reads-base "$RUNNER_TEMP/ab/reads-base.log" \
+            --declared "$RUNNER_TEMP/ab/pr-body.md"
+      - if: failure()
+        name: The servers' errors
+        run: |
+          for side in base head; do
+            echo "--- $side"
+            grep -n -A12 -E '⨯|Error:|digest' "$RUNNER_TEMP/ab/server-$side.log" | cut -c1-300 | head -80 || true
+          done
+      - if: always()
+        run: pnpm supabase stop --no-backup
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: speed-ab-${{ matrix.role }}
+          path: |
+            ${{ runner.temp }}/ab/*.json
+            ${{ runner.temp }}/ab/*.log
+          if-no-files-found: ignore
+          retention-days: 7

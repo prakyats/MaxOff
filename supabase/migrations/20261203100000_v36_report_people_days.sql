@@ -9,6 +9,7 @@
 --   'leave'    decided Leave or Comp leave
 --   'absent'   decided Absent
 --   'waiting'  started or chosen, waiting for the Owner (pending_review / awaiting_choice)
+--   'waiting_half'  the same, its choice a half day (advisor 3 Dec: "Half not decided")
 --   'off'      a day off or holiday with no worked day on it
 --   'none'     a past working day with nothing recorded
 --   'ahead'    today or later with nothing recorded yet
@@ -55,6 +56,9 @@ begin
           when 'comp_leave' then 'leave'
           when 'absent' then 'absent'
           else 'none' end
+      -- A waiting day whose choice is a half day (corrected locked design, 3 Dec 2026): half a cell.
+      when a.id is not null and a.state in ('pending_review', 'awaiting_choice') and x.d <= v_today
+           and a.final_status = 'half_day' then 'waiting_half'
       when a.id is not null and a.state in ('pending_review', 'awaiting_choice') and x.d <= v_today then 'waiting'
       when x.is_off then 'off'
       when x.d >= v_today then 'ahead'
@@ -69,7 +73,7 @@ $$;
 
 comment on function public.report_people_days(date, date) is
   'v3.6 the People report''s day strips: per person (month_summary''s people) and IST day of the '
-  'period, one word: in, late, half, leave, absent, waiting, off, none or ahead. reports.all only '
+  'period, one word: in, late, half, leave, absent, waiting, waiting_half, off, none or ahead. reports.all only '
   '(app.report_window, first); security invoker.';
 
 revoke all on function public.report_people_days(date, date) from public, anon, service_role;

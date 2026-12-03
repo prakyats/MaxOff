@@ -258,6 +258,16 @@ test.describe("the Owner's Revenue page", () => {
       await expectSettled(page);
       const entries = await page.evaluate(() => history.length);
       const filter = page.locator('[data-slot="revenue-filter"]');
+      // Corrected locked design (3 Dec 2026, page 11): one line of chips, never wrapping; "Extra
+      // work" on the chip, "Additional Work" its accessible name.
+      const chips = filter.getByRole("link");
+      await expect(chips).toHaveCount(4);
+      await expect(chips.nth(3)).toHaveText("Extra work");
+      await expect(chips.nth(3)).toHaveAccessibleName("Additional Work");
+      const tops = await chips.evaluateAll((links) =>
+        links.map((link) => Math.round(link.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size, "the four chips on one line").toBe(1);
       const mine = card(page, client);
       await expect(filter.getByRole("link", { name: "All", exact: true })).toHaveAttribute(
         "aria-current",

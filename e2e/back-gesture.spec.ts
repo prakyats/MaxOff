@@ -319,7 +319,7 @@ test.describe("installed: overlays and view controls", () => {
     // custom range are view controls (§14.2 d): they replace the entry, so one back returns to
     // Reports and the next leaves it.
     for (const report of [
-      { name: "People", path: "/reports/people" },
+      { name: "Tasks by person", path: "/reports/people" },
       { name: "Where work is stuck", path: "/reports/stages" },
       { name: "Client work", path: "/reports/client-work" },
     ]) {

@@ -30,13 +30,21 @@ describe("the day strips (v3.6, on Month since the locked design)", () => {
       { status: "in" as const },
     ];
     expect(dayWords(days)).toEqual(["2 late", "1 absent"]);
+    expect(
+      dayWords([
+        { status: "waiting" as const },
+        { status: "waiting_half" as const },
+        { status: "half" as const },
+      ]),
+    ).toEqual(["1½ waiting"]);
+    expect(dayWords([{ status: "waiting_half" as const }])).toEqual(["½ waiting"]);
     expect(stripLabel("Asha Rao", days)).toBe("Asha Rao: 2 late · 1 absent");
     expect(stripLabel("Ravi", [{ status: "in" as const }])).toBe(
       "Ravi: no late, absent, leave or waiting days",
     );
   });
 
-  it("tallies the month's working days, those gone, and each person's so far", () => {
+  it("reads the month's calendar from the strips, today counted as so far", () => {
     const strip = (memberId: string, statuses: string[]) => ({
       memberId,
       days: statuses.map((status, index) => ({
@@ -44,14 +52,20 @@ describe("the day strips (v3.6, on Month since the locked design)", () => {
         status: status as "in",
       })),
     });
-    const tally = stripTally([
-      strip("a", ["in", "off", "late", "ahead", "ahead"]),
-      strip("b", ["none", "off", "absent", "ahead", "ahead"]),
-    ]);
-    expect(tally.working).toBe(4);
-    expect(tally.gone).toBe(2);
-    expect(tally.soFar.get("a")).toBe(2);
-    expect(tally.soFarTotal).toBe(4);
-    expect(stripTally([])).toEqual({ working: 0, gone: 0, soFar: new Map(), soFarTotal: 0 });
+    // The 2nd is a day off (b's strip says so, though a came in); today is the 4th.
+    const tally = stripTally(
+      [
+        strip("a", ["in", "in", "late", "ahead", "ahead"]),
+        strip("b", ["none", "off", "absent", "ahead", "ahead"]),
+      ],
+      "2026-12-04",
+    );
+    expect(tally).toEqual({ working: 4, gone: 2, soFarDays: 3, todayWorking: true });
+    expect(stripTally([], "2026-12-04")).toEqual({
+      working: 0,
+      gone: 0,
+      soFarDays: 0,
+      todayWorking: false,
+    });
   });
 });

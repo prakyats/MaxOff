@@ -10,6 +10,8 @@ export const DAY_STATUSES = [
   "leave",
   "absent",
   "waiting",
+  // A waiting day whose choice is a half day (advisor 3 Dec 2026: "Half not decided").
+  "waiting_half",
   "off",
   "none",
   "ahead",
@@ -38,14 +40,22 @@ export function stripsOf(
   }));
 }
 
-/** The days that need a word ("3 late · 1 absent · 1 waiting"), each only above zero. */
+/** "1", "1½", "½": a waiting half day is half a day. */
+function halves(count: number): string {
+  const whole = Math.floor(count);
+  if (count === whole) return String(whole);
+  return whole === 0 ? "½" : `${whole}½`;
+}
+
+/** The days that need a word ("3 late · 1 absent · 1½ waiting"), each only above zero. */
 export function dayWords(days: readonly { status: DayStatus }[]): string[] {
   const count = (status: DayStatus) => days.filter((day) => day.status === status).length;
+  const waiting = count("waiting") + count("waiting_half") / 2;
   return [
     count("late") > 0 ? `${count("late")} late` : null,
     count("absent") > 0 ? `${count("absent")} absent` : null,
     count("leave") > 0 ? `${count("leave")} on leave` : null,
-    count("waiting") > 0 ? `${count("waiting")} waiting` : null,
+    waiting > 0 ? `${halves(waiting)} waiting` : null,
   ].filter((part): part is string => part !== null);
 }
 
@@ -56,28 +66,24 @@ export function stripLabel(name: string, days: readonly { status: DayStatus }[])
 }
 
 /**
- * The month's working days from the strips (locked Reports design, 3 Dec 2026: "16 of 27 working
- * days gone"): `working` the month's working days (every day but a day off), `gone` those up to
- * today, from the calendar (the first strip: days off and holidays are the same for everyone), and
- * each person's working days so far, the ring's and the row's "of 16".
+ * The month's calendar from the strips (locked Reports design, corrected 3 Dec 2026: "Working day
+ * 16 of 27 · 15 gone, 12 left including today", "1–18 Dec · 16 working days"): a date is a day
+ * off when any strip says so (days off and holidays are the same for everyone; a person who came
+ * in on one still shows it worked), `working` the month's other days, `gone` those before today,
+ * `soFarDays` those up to and including today.
  */
-export function stripTally(strips: readonly PersonDays[]): {
-  working: number;
-  gone: number;
-  soFar: ReadonlyMap<string, number>;
-  soFarTotal: number;
-} {
-  const first = strips[0]?.days ?? [];
-  const soFar = new Map(
-    strips.map((strip) => [
-      strip.memberId,
-      strip.days.filter((day) => day.status !== "off" && day.status !== "ahead").length,
-    ]),
+export function stripTally(
+  strips: readonly PersonDays[],
+  today: string,
+): { working: number; gone: number; soFarDays: number; todayWorking: boolean } {
+  const off = new Set(
+    strips.flatMap((strip) => strip.days.filter((day) => day.status === "off").map((d) => d.date)),
   );
+  const dates = (strips[0]?.days ?? []).map((day) => day.date).filter((date) => !off.has(date));
   return {
-    working: first.filter((day) => day.status !== "off").length,
-    gone: first.filter((day) => day.status !== "off" && day.status !== "ahead").length,
-    soFar,
-    soFarTotal: [...soFar.values()].reduce((total, days) => total + days, 0),
+    working: dates.length,
+    gone: dates.filter((date) => date < today).length,
+    soFarDays: dates.filter((date) => date <= today).length,
+    todayWorking: dates.includes(today),
   };
 }

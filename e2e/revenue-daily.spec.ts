@@ -27,7 +27,7 @@ import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
  * v2.5 "Revenue every day" (kickoff 9 R3, R5, Q3, Q7, decisions 6 and 7; WORKFLOWS §6, §9): the
  * Owner's Billing section gains Billed / Not billed, Adjust with "System calculated" beside the
  * Owner's figure, the planned deliverables' own values and Billing history; the Revenue page
- * gains "On hold ₹X" inside Remaining, Billed on every line and "Mark all N billed"; Today ends
+ * gains "On hold ₹X" (beside Remaining since v3.6, owner 3 Dec 2026), Billed on every line and "Mark all N billed"; Today ends
  * with the month's line, its amounts masked until tapped; and the Owner's notification about an
  * unpriced deliverable opens the right cycle's Billing. **An Admin sees none of it: no amount, no
  * ₹, and no billing or revenue read on any of their requests** (invariant 2).
@@ -501,7 +501,7 @@ test.describe("the Owner's Billing section, v2.5", () => {
 test.describe("the Revenue page, v2.5", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("On hold inside Remaining, Billed on every line, and Mark all N billed", async ({
+  test("On hold beside Remaining, Billed on every line, and Mark all N billed", async ({
     page,
   }, info) => {
     const name = nameOf(info, "month");
@@ -536,7 +536,8 @@ test.describe("the Revenue page, v2.5", () => {
       await expect(page.locator('[data-slot="revenue-remaining"] dd')).toHaveText("₹60,000");
       await expect(page.locator('[data-slot="revenue-on-hold"] dd')).toHaveText("₹30,000");
       const card = page.locator('[data-slot="revenue-client"]', { hasText: name });
-      await expect(card).toContainText("Remaining ₹90,000 (On hold ₹30,000)");
+      // Remaining means the same on the client's card (owner, 3 Dec 2026): On hold apart.
+      await expect(card).toContainText("Remaining ₹60,000 · On hold ₹30,000");
       const line = (project: string) =>
         card.locator('[data-slot="revenue-line"]', { hasText: project });
       await expect(
@@ -585,6 +586,15 @@ test.describe("the Revenue page, v2.5", () => {
       await expect(
         line("Daily far film").locator('[data-slot="revenue-line-adjusted"]'),
       ).toHaveCount(0);
+
+      // The project's own Billing says Remaining the same way (owner, 3 Dec 2026): the held cycle
+      // has nothing open; what waits is On hold (₹30,000 less the adjusted ₹5,000), said apart.
+      await openProject(page, `/clients/${clientId}/projects/${reels}?cycle=${reelCycle?.id}`);
+      await expect(row(page, "billing-potential").locator("dd")).toHaveText("₹30,000");
+      await expect(row(page, "billing-remaining").locator("dd")).toHaveText("₹0");
+      await expect(row(page, "billing-parts")).toHaveText(
+        "On hold ₹25,000 · Closed, not achieved ₹0",
+      );
     } finally {
       await removeClientFixture(name);
     }

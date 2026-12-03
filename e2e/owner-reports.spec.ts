@@ -39,7 +39,7 @@ test.describe("the Owner's reports", () => {
     await hydrated(page);
     await page.locator('[data-slot="landing-tasks-open"]').click();
     await expect(page).toHaveURL(/\/reports\/people$/);
-    await expect(pageHeader(page).getByRole("heading", { name: "People" })).toBeVisible();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks by person" })).toBeVisible();
   });
 
   test("a client's name opens the client at its top, from anywhere down the report (owner walk, step 8)", async ({
@@ -89,7 +89,8 @@ test.describe("the Owner's reports", () => {
   }) => {
     await page.goto("/reports/people?period=week");
     const report = page.locator('[data-slot="people-report"]');
-    await expect(report.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    // As drawn (3 Dec 2026): the employees' block heading opens the section.
+    await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
     await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);

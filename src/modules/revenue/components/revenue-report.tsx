@@ -12,6 +12,7 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
+  CATEGORY_CHIP_LABELS,
   CATEGORY_FILTER_LABELS,
   CATEGORY_FILTERS,
   type CategoryFilter,
@@ -27,6 +28,7 @@ import {
   moneyParts,
   monthSwitcher,
   onHoldText,
+  remainingOpen,
   type RevenueException,
   revenueHref,
   type RevenueLine,
@@ -129,22 +131,35 @@ export async function RevenueReport({
         </PagerLink>
       </div>
 
-      <nav aria-label="Category" className={REVENUE_FILTER} data-slot="revenue-filter">
+      {/* One line of chips (corrected locked design, 3 Dec 2026): at large text the row scrolls
+          sideways inside itself, never the page (data-scroll-x, Kickoff 4 decision 32). */}
+      <nav
+        aria-label="Category"
+        className={REVENUE_FILTER}
+        data-slot="revenue-filter"
+        data-scroll-x=""
+      >
         {CATEGORY_FILTERS.map((option) => (
           <ViewLink
             key={option}
             href={href({ category: option })}
             scroll={false}
             aria-current={option === category ? "page" : undefined}
+            // "Extra work" on the chip; the full category name is what assistive tech reads.
+            aria-label={
+              CATEGORY_CHIP_LABELS[option] === CATEGORY_FILTER_LABELS[option]
+                ? undefined
+                : CATEGORY_FILTER_LABELS[option]
+            }
             className={cn(
               REVENUE_FILTER_CELL,
               "focus-visible:ring-ring outline-none select-none focus-visible:ring-2",
               option === category
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground active:bg-background/60",
+                ? "border-foreground bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground active:bg-muted/60",
             )}
           >
-            {CATEGORY_FILTER_LABELS[option]}
+            {CATEGORY_CHIP_LABELS[option]}
           </ViewLink>
         ))}
       </nav>
@@ -175,16 +190,19 @@ export async function RevenueReport({
           </div>
         ) : null}
         {view.advances.received > 0 || view.advances.returned > 0 ? (
-          <p className="px-4 py-3 break-words tabular-nums" data-slot="revenue-advances">
-            Advances received{" "}
-            <span className="font-medium">{formatRupees(view.advances.received)}</span>
-            {view.advances.returned > 0 ? (
-              <span className="text-muted-foreground">
-                {" "}
-                · {formatRupees(view.advances.returned)} returned
-              </span>
-            ) : null}
-          </p>
+          // The summary card's footer, the locked design's Advances place (owner, 3 Dec 2026).
+          <div className="flex min-h-12 items-center px-4 py-2">
+            <p className="min-w-0 break-words tabular-nums" data-slot="revenue-advances">
+              Advances received{" "}
+              <span className="font-medium">{formatRupees(view.advances.received)}</span>
+              {view.advances.returned > 0 ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {formatRupees(view.advances.returned)} returned
+                </span>
+              ) : null}
+            </p>
+          </div>
         ) : null}
       </div>
 
@@ -342,10 +360,11 @@ function ClientCard({ client }: { client: ClientGroup }) {
       <div className={REVENUE_CLIENT_HEAD}>
         <h3 className="font-medium break-words">{client.clientName}</h3>
         <p className="text-muted-foreground text-xs break-words tabular-nums">
+          {/* Remaining is only the work still open (owner, 3 Dec 2026); On hold is its own figure. */}
           Potential {formatRupees(totals.potential)} · Achieved {formatRupees(totals.achieved)} ·
-          Remaining {formatRupees(totals.remaining)}
+          Remaining {formatRupees(remainingOpen(totals))}
           {totals.onHold > 0 ? (
-            <span data-slot="revenue-client-on-hold"> ({onHoldText(totals.onHold)})</span>
+            <span data-slot="revenue-client-on-hold"> · {onHoldText(totals.onHold)}</span>
           ) : null}
         </p>
       </div>

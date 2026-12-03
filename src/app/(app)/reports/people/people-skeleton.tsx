@@ -1,7 +1,7 @@
-import { CARD_GRID_CLASS, PersonCardSkeleton } from "@/modules/reports";
+import { CARD_GRID_CLASS, PersonCardSkeleton, ReportHeading } from "@/modules/reports";
 
 /**
- * The people's cards while they load: the employees' block (its label, as the page's) over four
+ * The people's cards while they load: the employees' block (its heading, as the page's) over four
  * cards of the card's own shape (tasks only, every view).
  */
 export function PeopleSkeleton({
@@ -15,7 +15,7 @@ export function PeopleSkeleton({
       <span className="sr-only">Loading the people report</span>
       <div className="flex min-w-0 flex-col gap-2">
         {/* The employees' block label, as the page draws it. */}
-        <h3 className="text-muted-foreground text-xs font-medium">Employees</h3>
+        <ReportHeading id={`${slot}-employees`}>Employees</ReportHeading>
         <div className={CARD_GRID_CLASS}>
           {[0, 1, 2, 3].map((card) => (
             <PersonCardSkeleton key={card} />

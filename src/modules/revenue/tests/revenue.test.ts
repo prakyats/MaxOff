@@ -25,6 +25,9 @@ import {
   totalsOf,
   unbilledCycleIds,
   moneyGlance,
+  moneyParts,
+  remainingOpen,
+  revenueParts,
   shortMonth,
   toMonthTotalsRows,
 } from "../domain/revenue";
@@ -633,12 +636,68 @@ describe("the month at a glance (v3.4 part 2)", () => {
     expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
   });
 
+  it("Remaining is only what is still open: the four add up to Potential (owner, 3 Dec 2026)", () => {
+    const month = totals({
+      potential: 7_60_000.5,
+      achieved: 4_10_000.25,
+      remaining: 3_50_000.25,
+      onHold: 45_000,
+      closedNotAchieved: 15_000,
+    });
+    expect(remainingOpen(month)).toBe(2_90_000.25);
+    const parts = moneyParts(month);
+    expect(parts.open).toBe(2_90_000.25);
+    const paise = (rupees: number) => Math.round(rupees * 100);
+    expect(
+      paise(parts.achieved) +
+        paise(parts.open) +
+        paise(parts.onHold) +
+        paise(parts.closedNotAchieved),
+    ).toBe(paise(month.potential));
+    // Never below zero: an override above Potential leaves nothing open.
+    expect(remainingOpen(totals({ potential: 100, achieved: 120, onHold: 10 }))).toBe(0);
+  });
+
   it("an override above Potential fills the bar with Achieved; nothing, nothing drawn", () => {
     expect(moneyGlance(totals({ potential: 100, achieved: 120 }))).toEqual({
       percent: 100,
       parts: [{ part: "achieved", share: 100 }],
     });
     expect(moneyGlance(totals({}))).toEqual({ percent: 0, parts: [] });
+  });
+});
+
+// The SAME rows as supabase/tests/171_v36_revenue_parts.test.sql: the SQL and this mirror agree.
+describe("the one split (app.revenue_parts / app.revenue_open, owner 3 Dec 2026)", () => {
+  const PARTS: [number, number, boolean, number, number, number][] = [
+    [1000, 400, false, 100, 0, 500],
+    [1000, 400, true, 100, 500, 0],
+    [1000, 1200, false, 0, 0, 0],
+    [1000, 1200, true, 0, 0, 0],
+    [0, 0, false, 0, 0, 0],
+    [1000.5, 0.25, true, 0, 1000.25, 0],
+    [500, 100, false, 500, 0, 0],
+    [500, 100, true, 450, 0, 0],
+  ];
+  const OPEN: [number, number, number, number, number][] = [
+    [760000.5, 410000.25, 45000, 15000, 290000.25],
+    [100, 120, 10, 0, 0],
+    [0, 0, 0, 0, 0],
+  ];
+
+  it.each(PARTS)(
+    "a line %d, %d, held %s, closed %d: on hold %d, open %d",
+    (p, a, held, c, h, o) => {
+      expect(revenueParts({ potential: p, achieved: a, held, closedNotAchieved: c })).toEqual({
+        onHold: h,
+        closedNotAchieved: c,
+        open: o,
+      });
+    },
+  );
+
+  it.each(OPEN)("a set of lines %d, %d, %d, %d: open %d", (p, a, h, c, o) => {
+    expect(remainingOpen({ potential: p, achieved: a, onHold: h, closedNotAchieved: c })).toBe(o);
   });
 });
 

@@ -249,6 +249,15 @@ export const CATEGORY_FILTER_LABELS: Record<CategoryFilter, string> = {
   ...BILLING_CATEGORY_LABELS,
 };
 
+/**
+ * The filter's chips (corrected locked design, 3 Dec 2026): "Extra work" is the short label of
+ * Additional Work, so the four fit one line; the full name stays the chip's accessible name.
+ */
+export const CATEGORY_CHIP_LABELS: Record<CategoryFilter, string> = {
+  ...CATEGORY_FILTER_LABELS,
+  additional_work: "Extra work",
+};
+
 /** `?category=`: anything that is not a category is "all". */
 export function parseCategory(value: unknown): CategoryFilter {
   return isBillingCategory(value) ? value : "all";
@@ -318,13 +327,31 @@ export function totalsOf(lines: readonly RevenueLine[]): Totals {
 }
 
 /**
- * v2.5 (R3): what a line keeps waiting while its project is on hold: a cycle's Remaining, a
- * one-time project's Potential less its Achieved (never below zero); 0 when not held.
+ * **The one split of a line** (owner decision 3 Dec 2026; the app's mirror of SQL's
+ * `app.revenue_parts`, migration v36_revenue_parts, tested on the same rows): what a held line
+ * keeps waiting (Potential − Achieved − Closed, not achieved, never below zero; 0 when not held),
+ * its Closed, not achieved, and what is still open (`remainingOpen`). In paise.
  */
+export function revenueParts(line: {
+  potential: number;
+  achieved: number;
+  held: boolean;
+  closedNotAchieved: number;
+}): { onHold: number; closedNotAchieved: number; open: number } {
+  const onHold = line.held
+    ? Math.max(paise(line.potential) - paise(line.achieved) - paise(line.closedNotAchieved), 0) /
+      100
+    : 0;
+  return {
+    onHold,
+    closedNotAchieved: line.closedNotAchieved,
+    open: remainingOpen({ ...line, onHold }),
+  };
+}
+
+/** What a line keeps waiting while its project is on hold (`revenueParts`); 0 when not held. */
 export function onHoldOf(line: RevenueLine): number {
-  if (!line.held) return 0;
-  if (line.kind === "cycle") return line.remaining;
-  return Math.max(paise(line.potential) - paise(line.achieved), 0) / 100;
+  return revenueParts(line).onHold;
 }
 
 /** "On hold ₹12,000", or null when nothing is held. */
@@ -563,14 +590,28 @@ export type MoneyGlance = {
 };
 
 /**
- * Splits Potential into the four parts that add up to it: Achieved, Remaining still open (Remaining
- * less what waits on held projects and what was closed, not achieved), On hold and Not achieved.
- * An override that lifts Achieved above Potential fills the whole bar with Achieved.
+ * **Remaining, as every Revenue view shows it** (owner decision, 3 Dec 2026): only the work still
+ * open, Potential − Achieved − On hold − Closed, not achieved, never below zero (SQL's
+ * `app.revenue_open`; a set of lines passes its summed parts, never a sum of per-line opens). With those three
+ * it adds up to Potential. (The read's own `remaining` is Potential − Achieved, with On hold and
+ * Closed, not achieved still inside; it stays as it is for what already reads it.) In paise, so
+ * the four add up exactly.
  */
+export function remainingOpen(
+  totals: Pick<Totals, "potential" | "achieved" | "onHold" | "closedNotAchieved">,
+): number {
+  const open =
+    paise(totals.potential) -
+    paise(totals.achieved) -
+    paise(totals.onHold) -
+    paise(totals.closedNotAchieved);
+  return Math.max(0, open) / 100;
+}
+
 /**
- * The money ring's four figures (v3.6; the locked Reports design, 3 Dec 2026): Achieved, what is
- * still open (Remaining less what waits on held projects and what was closed), On hold and Closed,
- * not achieved. They add up to Potential, as the bar's parts do.
+ * The money ring's four figures (v3.6; the locked Reports design, 3 Dec 2026): Achieved, Remaining
+ * (`remainingOpen`), On hold and Closed, not achieved. They add up to Potential, as the bar's
+ * parts do.
  */
 export function moneyParts(totals: Totals): {
   achieved: number;
@@ -580,17 +621,22 @@ export function moneyParts(totals: Totals): {
 } {
   return {
     achieved: totals.achieved,
-    open: Math.max(0, totals.remaining - totals.onHold - totals.closedNotAchieved),
+    open: remainingOpen(totals),
     onHold: totals.onHold,
     closedNotAchieved: totals.closedNotAchieved,
   };
 }
 
+/**
+ * Splits Potential into the four parts that add up to it: Achieved, Remaining (`remainingOpen`),
+ * On hold and Not achieved. An override that lifts Achieved above Potential fills the whole bar
+ * with Achieved.
+ */
 export function moneyGlance(totals: Totals): MoneyGlance {
   const whole = Math.max(totals.potential, totals.achieved);
   if (whole <= 0) return { percent: 0, parts: [] };
   const share = (amount: number) => (Math.max(0, amount) / whole) * 100;
-  const open = totals.remaining - totals.onHold - totals.closedNotAchieved;
+  const open = remainingOpen(totals);
   return {
     percent:
       totals.potential > 0

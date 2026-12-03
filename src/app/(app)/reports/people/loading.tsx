@@ -17,7 +17,7 @@ export default function Loading() {
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
-        title="People"
+        title="Tasks by person"
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />
@@ -29,7 +29,6 @@ export default function Loading() {
       />
       <div className="flex min-w-0 flex-col gap-6" data-slot="loading-people-route-sections">
         <div className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="loading-people-title">Tasks by person</ReportHeading>
           <PeopleSkeleton slot="loading-people-route" />
         </div>
         <div className="flex min-w-0 flex-col gap-2">

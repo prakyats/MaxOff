@@ -881,13 +881,13 @@ export const OWNER_GUIDE: Guide = {
             steps(
               "Open Reports.",
               'Tap "Month" at the top right of the Team card.',
-              'Read "Team · ‹Month› so far" at the top: how many of the month\'s working days are gone and how many people, then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
+              'Read "Team · ‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
               {
-                text: 'Under it, each person has a row: their days worked and their four counts: Late, Left early (not answered), Early approved and Half days (highlighted); a zero shows as "—" and Late is amber.',
+                text: 'Under it, By person has a row for each person: their days worked out of the working days so far ("14 of 16"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none. The approved expenses still to pay come last.',
                 shot: "owner/report-month-counts",
               },
               {
-                text: "Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided; an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the list. Tap a row to open that person's month.",
+                text: "Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided (half green inside it when the choice is a half day); an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the rows. Leave, absences, late starts and half days have no column of their own: the squares show them, and the counts are on the person's month. Tap a row to open it.",
                 shot: "owner/report-people-days",
               },
             ),
@@ -897,7 +897,14 @@ export const OWNER_GUIDE: Guide = {
             note("The Month report does not show salary."),
           ],
           link: { href: "/reports/month", label: "Open Month" },
-          keywords: ["month report", "attendance month", "ring", "days worked"],
+          keywords: [
+            "month report",
+            "attendance month",
+            "ring",
+            "days worked",
+            "day strip",
+            "also",
+          ],
         },
         {
           id: "owner-report-eod",
@@ -940,18 +947,18 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-report-people",
-          title: "Read the People report",
+          title: "Read the Tasks by person report",
           summary: "Each person's tasks for a week, a month or a range of dates.",
           blocks: [
             text(
-              "People shows each person's tasks for the period you choose. The list is in name order, with freelancers in their own block. Nothing is ranked or scored.",
+              "Tasks by person shows each person's tasks for the period you choose (it was called People; renamed so it is not mistaken for the People section). The list is in name order, with freelancers in their own block. Nothing is ranked or scored.",
             ),
             steps(
               "Open Reports.",
-              "Tap People at the top right of the Tasks card.",
+              "Tap Tasks by person at the top right of the Tasks card.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               {
-                text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. People is tasks only: days, leave and lateness are on Month.",
+                text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. This report is tasks only: days, leave and lateness are on Month.",
                 shot: "owner/report-people",
               },
               'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
@@ -963,11 +970,10 @@ export const OWNER_GUIDE: Guide = {
               "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",
             ),
           ],
-          link: { href: "/reports/people", label: "Open People" },
+          link: { href: "/reports/people", label: "Open Tasks by person" },
           keywords: [
             "people report",
-            "days",
-            "strip",
+            "tasks by person",
             "completed",
             "on time",
             "revision",
@@ -1775,7 +1781,7 @@ export const OWNER_GUIDE: Guide = {
               'Type the amount in whole rupees and tap "Save amount". Only that month changes: the project\'s amount and the other months stay as they are.',
             ),
             next(
-              "On a monthly or weekly project, under the amount, the month or week you are looking at shows Potential (what it can bring in), Achieved (the part whose deliverables are done) and Remaining. Switch the month tabs at the top of the page to see another one.",
+              "On a monthly or weekly project, under the amount, the month or week you are looking at shows Potential (what it can bring in), Achieved (the part whose deliverables are done) and Remaining (only what is still open). When the project is on hold, or the month has a cancelled deliverable, a line under them says On hold and Closed, not achieved. Switch the month tabs at the top of the page to see another one.",
             ),
             example(
               "You set ₹40,000 a month in November. November and later months read ₹40,000; October stays “No amount set”. If you change it to ₹45,000 in January, January and later months read ₹45,000 and the earlier ones keep ₹40,000.",
@@ -1870,7 +1876,7 @@ export const OWNER_GUIDE: Guide = {
               "Remaining is what is still open: Potential less Achieved, less what waits on held projects and what was closed.",
             ),
             text(
-              '"Advances received" is on its own line, with what was returned. An advance is never part of Achieved. "Closed, not achieved" appears when work with a value was cancelled.',
+              '"Advances received" is the last line of that card, with what was returned. An advance is never part of Achieved. "Closed, not achieved" is work with a value that was cancelled.',
             ),
             text(
               '"Needs a look" lists what to check first. Each row names the client and the project; tap it to open that project at its Billing section.',
@@ -1879,7 +1885,7 @@ export const OWNER_GUIDE: Guide = {
               '"No amount set" is a month, week or one-time project without an amount. "2 not priced" means deliverables added during the month still need a price. "Ready to complete" is a one-time project whose deliverables are all done: completing it moves its amount to Achieved. "Was due 15 Nov" is a one-time project past its delivery date and not completed.',
             ),
             text(
-              '"By client" has one card per client with its own Potential, Achieved and Remaining, then one line per project. A monthly or weekly project shows the month and how many deliverables are done ("November 2026 · 4 of 12 done"). A one-time project shows "Due 15 Nov", "Completed" or "Cancelled". A line can also say "+₹2,718 added", "Advance ₹30,000" or "On hold". Tap a line to open the project.',
+              '"By client" has one card per client with its own Potential, Achieved and Remaining (still open, as above), and On hold when some of it waits on a held project, then one line per project. A monthly or weekly project shows the month and how many deliverables are done ("November 2026 · 4 of 12 done"). A one-time project shows "Due 15 Nov", "Completed" or "Cancelled". A line can also say "+₹2,718 added", "Advance ₹30,000" or "On hold". Tap a line to open the project.',
             ),
             text(
               '"On hold ₹12,000" under Remaining is the part of Remaining whose project is on hold: it is neither earned nor lost, it waits until the project is resumed. Each client\'s card says it too, after its Remaining.',
@@ -1896,7 +1902,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "To see another month, tap the arrows beside the month's name.",
-              "To see one kind of work, tap All, Retainer, Project or Additional Work. The figures and the lists then count only that category.",
+              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work (Additional Work). The figures and the lists then count only that category.",
             ),
             note(
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',

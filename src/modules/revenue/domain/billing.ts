@@ -68,7 +68,10 @@ export type CycleFigures = {
   achieved: number;
   /** What approved work adds up to, whatever the Owner adjusted ("System calculated"). */
   achievedCalculated: number;
+  /** Potential − Achieved (on hold and closed inside): never shown as "Remaining" (owner, 3 Dec). */
   remaining: number;
+  /** v3.6: the cycle's planned work cancelled with a value (`revenueParts`). */
+  closedNotAchieved: number;
   mark: BillingMark;
   adjustment: Adjustment | null;
 };
@@ -285,6 +288,7 @@ export function toProjectBilling(value: unknown): ProjectBilling {
           achieved: amount(cycle.achieved),
           achievedCalculated: amount(cycle.achieved_calculated ?? cycle.achieved),
           remaining: amount(cycle.remaining),
+          closedNotAchieved: amount(cycle.closed_not_achieved ?? 0),
           mark: toMark(cycle),
           adjustment: toAdjustment(cycle.override),
         }

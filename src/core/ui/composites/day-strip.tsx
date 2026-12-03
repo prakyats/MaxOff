@@ -5,7 +5,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  * A month as a day strip (v3.6 "Reports at a glance" part 2; the locked Reports design, 3 Dec 2026):
  * one cell a day, coloured by how the day went. The locked file's colours: worked green, a late
  * start amber, a half day half green and half grey, leave grey, absent red, not decided an amber
- * outline, a day off a thin outline, days still ahead faded, today outlined. A past working day
+ * outline (a waiting half day the same with its top half green), a day off a thin outline, days still ahead faded, today outlined. A past working day
  * with nothing recorded keeps the plain track. Server-safe; the words are the caller's.
  */
 
@@ -16,6 +16,7 @@ export const DAY_STRIP_STATUSES = [
   "leave",
   "absent",
   "waiting",
+  "waiting_half",
   "off",
   "none",
   "ahead",
@@ -30,11 +31,18 @@ const CELL: Record<DayStripStatus, string> = {
   leave: "bg-neutral/55",
   absent: "bg-danger",
   waiting: "border-attention border-2 bg-transparent",
+  // Half not decided (corrected 3 Dec): the top half worked green inside the amber outline.
+  waiting_half:
+    "border-attention border-2 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,transparent_50%)]",
   off: "border-border border bg-transparent",
   none: "bg-neutral-soft",
   ahead: "bg-neutral-soft opacity-45",
 };
 
+/**
+ * The legend's swatches (seven, so a class each is fine). The strip's own cells are styled in
+ * globals.css (`[data-day-strip] > i[data-status]`) with exactly these colours; keep them together.
+ */
 /** The legend's words, in the locked file's order (no "nothing recorded" or "ahead": plain track). */
 export const DAY_STRIP_KEY: readonly [DayStripStatus, string][] = [
   ["in", "Worked"],
@@ -43,6 +51,7 @@ export const DAY_STRIP_KEY: readonly [DayStripStatus, string][] = [
   ["leave", "Leave"],
   ["absent", "Absent"],
   ["waiting", "Not decided"],
+  ["waiting_half", "Half not decided"],
   ["off", "Day off"],
 ];
 
@@ -67,20 +76,14 @@ export function DayStrip({
       role="img"
       aria-label={label}
       data-slot={slot}
+      data-day-strip=""
       className={GRID}
       style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
     >
+      {/* Bare cells, styled once in globals.css by `data-status` (a large team's month is
+          thousands of cells: a class list on each doubled the Month report's HTML). */}
       {days.map((day) => (
-        <span
-          key={day.date}
-          data-status={day.status}
-          data-today={day.date === today || undefined}
-          className={cn(
-            "h-3.5 rounded-sm",
-            CELL[day.status],
-            day.date === today && "outline-foreground outline-2 outline-offset-1",
-          )}
-        />
+        <i key={day.date} data-status={day.status} data-today={day.date === today || undefined} />
       ))}
     </span>
   );

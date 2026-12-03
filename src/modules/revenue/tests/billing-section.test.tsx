@@ -138,6 +138,15 @@ describe("BillingSection: v2.5's rows", () => {
 
 /** The skeleton's rows match the section's for each variant the page can tell apart. */
 describe("BillingSkeleton: its variants", () => {
+  it("a retainer's cycle reserves its On hold / Closed line only when the page says so (v3.6)", () => {
+    expect(renderToStaticMarkup(<BillingSkeleton retainer />)).not.toContain(
+      "billing-skeleton-parts",
+    );
+    expect(renderToStaticMarkup(<BillingSkeleton retainer parts />)).toContain(
+      "billing-skeleton-parts",
+    );
+  });
+
   const rows = (out: string) => out.split('data-row=""').length - 1;
 
   const order = (out: string, slots: string[]) =>
