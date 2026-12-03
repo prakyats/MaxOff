@@ -3,7 +3,17 @@ import type { Metadata } from "next";
 import { requirePermission } from "@/core/permissions/server";
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { parseCategory, parseMonth, readRevenueMonth, RevenueReport } from "@/modules/revenue";
+import { Suspense } from "react";
+
+import {
+  parseCategory,
+  parseMonth,
+  readRevenueMonth,
+  readRevenueMonths,
+  RevenueMonths,
+  RevenueMonthsSkeleton,
+  RevenueReport,
+} from "@/modules/revenue";
 
 import { REVENUE_DESCRIPTION } from "./copy";
 
@@ -26,7 +36,12 @@ export default async function RevenuePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [, params] = await Promise.all([requirePermission("finance.view"), searchParams]);
-  const read = readRevenueMonth(parseMonth(params.month));
+  const month = parseMonth(params.month);
+  const read = readRevenueMonth(month);
+  // v3.6: the six month rows, their own read beside the month's (both after the check).
+  const months = readRevenueMonths(month);
+  const today = todayIST();
+  const thisMonth = `${today.slice(0, 7)}-01`;
   return (
     <>
       <PageHeader
@@ -35,7 +50,23 @@ export default async function RevenuePage({
         description={REVENUE_DESCRIPTION}
         help={REVENUE_DESCRIPTION}
       />
-      <RevenueReport read={read} category={parseCategory(params.category)} today={todayIST()} />
+      <RevenueReport
+        read={read}
+        category={parseCategory(params.category)}
+        today={today}
+        months={
+          <Suspense
+            fallback={
+              // Its own marker: the route's loading screen draws the same skeleton (v3.6 trace).
+              <div data-slot="revenue-months-pending">
+                <RevenueMonthsSkeleton />
+              </div>
+            }
+          >
+            <RevenueMonths read={months} shown={month ?? thisMonth} thisMonth={thisMonth} />
+          </Suspense>
+        }
+      />
     </>
   );
 }

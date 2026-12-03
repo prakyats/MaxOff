@@ -171,7 +171,8 @@ export function ApprovalPersonRow({
   href: string;
   /** Its prefetch waits for this tab's (`TabGatedLink`; Today's own task rows). */
   waitForTab?: string;
-  kind: string;
+  /** Left out, the row starts with its detail (an attendance row's state and day, v3.4). */
+  kind?: string;
   name: string;
   /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
   action?: string;

@@ -52,8 +52,8 @@ function shortWaiting(label: string): string {
 }
 
 /** The detail without the kind it starts with ("Leave · Sat 6 Dec" under the kind "Leave"). */
-function withoutKind(kind: string, detail: ReactNode): ReactNode {
-  if (typeof detail !== "string") return detail;
+function withoutKind(kind: string | undefined, detail: ReactNode): ReactNode {
+  if (!kind || typeof detail !== "string") return detail;
   const prefix = `${kind} · `;
   return detail.startsWith(prefix) ? detail.slice(prefix.length) : detail;
 }
@@ -74,7 +74,8 @@ export function CompactLine({
   detailError = false,
   waiting,
 }: {
-  kind: string;
+  /** The row's kind first ("Leave"); left out, the row starts with its detail (v3.4). */
+  kind?: string | undefined;
   avatar?: AvatarPerson | undefined;
   title: ReactNode;
   marker?: ReactNode;
@@ -100,7 +101,7 @@ export function CompactLine({
           {/* Each part its own box, so a cut detail is clipped in its own place (never past the
               row's edge), and keeps 4 rem: narrower (large text), it wraps under the kind. */}
           {/* v3.4 (owner, from staging v3.2.1): an attendance row says its state and day first, with
-              no generic kind before them ("Absent (proposed) · Wed 2 Dec"); `kind` "" drops it. */}
+              no generic kind before them ("Absent (proposed) · Wed 2 Dec"): leave `kind` out (or ""). */}
           {kind ? (
             <span data-slot="approval-kind" className="shrink-0">
               {kind}

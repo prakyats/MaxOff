@@ -5,7 +5,7 @@
 -- them), on fixtures placed relative to now() beside whatever else the database holds. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -105,6 +105,8 @@ select ok(not has_function_privilege('service_role', 'public.report_work_stuck_c
   'service_role may not call it');
 select is((select provolatile from pg_proc where oid = 'public.report_work_stuck_count()'::regprocedure), 's',
   'read only (stable)');
+select is((select prosecdef from pg_proc where oid = 'public.report_work_stuck_count()'::regprocedure), false,
+  'security invoker (rows as the caller may read them)');
 
 select * from finish();
 rollback;

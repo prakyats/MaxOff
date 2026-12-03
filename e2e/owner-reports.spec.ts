@@ -30,7 +30,7 @@ test.describe("the Owner's reports", () => {
     await page.goto("/reports");
     const list = page.locator('[data-slot="reports-list"]');
     for (const [name, path] of [
-      ["People", "/reports/people"],
+      ["Tasks by person", "/reports/people"],
       ["Where work is stuck", "/reports/stages"],
       ["Client work", "/reports/client-work"],
     ] as const) {
@@ -40,9 +40,9 @@ test.describe("the Owner's reports", () => {
       );
     }
     await hydrated(page);
-    await list.getByRole("link", { name: /^People/ }).click();
+    await list.getByRole("link", { name: /^Tasks by person/ }).click();
     await expect(page).toHaveURL(/\/reports\/people$/);
-    await expect(pageHeader(page).getByRole("heading", { name: "People" })).toBeVisible();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks by person" })).toBeVisible();
   });
 
   test("a client's name opens the client at its top, from anywhere down the report (owner walk, step 8)", async ({
@@ -87,14 +87,16 @@ test.describe("the Owner's reports", () => {
     }
   });
 
-  test("People: opens on the month with each employee's attendance; the week has none; cards by name", async ({
+  test("People: tasks only in every view (days and leave are on Month); opens on the month; cards by name", async ({
     page,
   }) => {
     await page.goto("/reports/people?period=week");
     const report = page.locator('[data-slot="people-report"]');
-    await expect(report.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    // As drawn (3 Dec 2026): the employees' block heading opens the section.
+    await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
+    await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);
 
     await page.goto("/reports/people");
     // `:visible`: while the page streams, its loading screen's switch (which shows the period
@@ -106,9 +108,9 @@ test.describe("the Owner's reports", () => {
     await expect(employees).toBeVisible();
     const cards = employees.locator('[data-slot="person-card"]');
     if ((await cards.count()) > 0) {
-      await expect(cards.first().locator('[data-slot="person-attendance"]')).toContainText(
-        "Days worked",
-      );
+      // The locked design (3 Dec): no attendance on People, the Month view included.
+      await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
       const names = await cards.locator("h3").allInnerTexts();
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     }

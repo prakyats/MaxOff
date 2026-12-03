@@ -9,7 +9,7 @@ import type { MonthSummary } from "../domain/summary";
 import { getMonthHours } from "./hours";
 
 /**
- * The month summary (DATA-MODEL §7b, 3b.4): `month_summary()` decides who is in it and every
+ * The month summary (DATA-MODEL §7b, 3b.4): `month_summary_v2()` (v3.6: a waiting half day is ½) decides who is in it and every
  * figure, and answers FORBIDDEN to anyone but `attendance.view_all` (the Owner). `month` is
  * `yyyy-MM`; the function takes any date of it.
  */
@@ -23,7 +23,7 @@ export async function getMonthSummary(
   // v1.9 W4: the month counts (late days, early leaves, half days by half; owner 2026-10-22) come
   // from `month_summary_hours()`, read beside it; the same people, the Owner only.
   const [{ data, error }, hours] = await Promise.all([
-    supabase.rpc("month_summary", {
+    supabase.rpc("month_summary_v2", {
       month: `${month}-01`,
       ...(memberId ? { member_id: memberId } : {}),
     }),
