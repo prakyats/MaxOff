@@ -43,6 +43,7 @@ import {
   noteRouterFetchStarted,
   noteScreenFetchSettled,
 } from "./screen-fetches";
+import { openAllTabPrefetchGates, watchTabPrefetch } from "./tab-prefetch-gate";
 
 /** How long a tap may go without the router starting anything before the bar stands down. */
 const IDLE_CANCEL_MS = 600;
@@ -254,6 +255,8 @@ export function NavProgress() {
       settledAt = 0;
       if (to) destination.current = to;
       watch();
+      // Rows waiting for a tab's prefetch never wait past a navigation (`tab-prefetch-gate.ts`).
+      openAllTabPrefetchGates("navigation");
     };
 
     // A tap before hydration may already have started one: carry on from its start time.
@@ -292,6 +295,12 @@ export function NavProgress() {
       const request = input instanceof Request ? input : null;
       const method = init?.method ?? request?.method ?? "GET";
       const headers = new Headers(init?.headers ?? request?.headers);
+      // Today's task rows wait for the bar's loading prefetches to leave (`tab-prefetch-gate.ts`):
+      // seen here, even when the service worker answers them from its cache.
+      if (headers.get("next-router-prefetch") === "1") {
+        const prefetched = new URL(request?.url ?? String(input), location.href).pathname;
+        return watchTabPrefetch(prefetched, headers, () => realFetch(input, init));
+      }
       // Every router fetch, an action's answer too, holds a view's address until it completes
       // (`view-address.ts`).
       if (isRouterActionFetch(method, headers)) {
