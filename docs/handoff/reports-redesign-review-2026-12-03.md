@@ -70,7 +70,7 @@ Before each walk the advisor checks the built screens against the locked file.
 A laptop review measured the sample and found wrong numbers and rule breaks. All were fixed in `reports-final-locked.html` with the design unchanged:
 - Tasks are counted once per task, for the primary owner, employees only: 56 of 86, not 58. Freelancers are listed apart with their own subtotal.
 - End of day pace = not done ÷ working days left (IST, today not counted, Sundays off): 2.7 a day. The average uses the last 14 closed working days.
-- Working days everywhere. Stuck = waiting 3 days or more (amber from 3, red from 5), with half-open age buckets.
+- Working days everywhere. Stuck = waited MORE THAN 3 days, the live rule unchanged (owner, 3 Dec: "Keep more than 3"); amber over 3 days, red from 5; age buckets <1, 1–<2, 2–3, over 3–<5, ≥5 d; no new function or migration.
 - Colour rule: red = wrong now (overdue, absent); amber = needs attention, not yet wrong (no date, late, not decided).
 - The Reports "People" page is renamed **Tasks by person**. Back goes to the real previous layer. Header links and calendar cells are 44 px or more, and text is 12 px or more.
 - The landing keeps names ("Most open", "most late") for accountability, which is the owner's principle.
