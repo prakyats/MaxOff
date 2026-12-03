@@ -105,9 +105,12 @@ function riskRow(
     faceOf?: ((id: string) => AvatarPerson | undefined) | undefined;
     today: ISODate;
     now: Date;
+    waitForTab?: string | undefined;
   },
 ): ReactNode {
   const words = riskWords(risk, context);
+  // Only a task's row waits for the tab's prefetch (`tab-prefetch-gate.ts`).
+  const waitForTab = words.href.startsWith("/tasks/") ? context.waitForTab : undefined;
   const face = context.faceOf?.(riskPersonId(risk) ?? "");
   const key =
     "taskId" in risk
@@ -119,6 +122,7 @@ function riskRow(
       slot="risk-row"
       data={{ "data-kind": words.icon }}
       href={words.href}
+      {...(waitForTab ? { waitForTab } : {})}
       title={words.title}
       lead={face ? <PersonAvatar person={face} size={20} /> : undefined}
       meta={<span data-slot="risk-detail">{words.detail}</span>}
@@ -161,6 +165,7 @@ export function RiskRows({
   faceOf,
   today,
   now,
+  waitForTab,
 }: {
   risks: readonly Risk[];
   /** The Owner's held emails; null for an Admin. */
@@ -174,10 +179,12 @@ export function RiskRows({
   faceOf?: (id: string) => AvatarPerson | undefined;
   today: ISODate;
   now: Date;
+  /** A task row's prefetch waits for this tab's (Today: "/tasks", `tab-prefetch-gate.ts`). */
+  waitForTab?: string;
 }) {
   const line = held ? heldEmailsLine(held) : null;
   if (risks.length === 0 && !line) return <>{empty}</>;
-  const context = { nameOf, faceOf, today, now };
+  const context = { nameOf, faceOf, today, now, waitForTab };
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {risks.length > 0 ? (
@@ -217,10 +224,13 @@ export function WeekBlocks({
   blocks,
   hidden,
   chips = "every-deadline",
+  waitForTab,
 }: {
   blocks: readonly WeekBlock[];
   hidden: number;
   chips?: WeekChips;
+  /** A task row's prefetch waits for this tab's (Today: "/tasks", `tab-prefetch-gate.ts`). */
+  waitForTab?: string | undefined;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2" data-slot="week-blocks">
@@ -241,7 +251,7 @@ export function WeekBlocks({
             <ul className="flex flex-col pb-1">
               {block.rows.map((row) => (
                 <li key={row.key} data-slot="week-row" data-kind={row.kind}>
-                  <WeekRowLink row={row} chips={chips} />
+                  <WeekRowLink row={row} chips={chips} waitForTab={waitForTab} />
                 </li>
               ))}
             </ul>
@@ -271,7 +281,15 @@ const EXCEPTION_CHIP = {
  * deadline shows its time only). v3.2 fix: › never wraps onto a line of its own (a laptop's narrow
  * column); the chip wraps under the title instead when the line is short.
  */
-function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
+function WeekRowLink({
+  row,
+  chips,
+  waitForTab,
+}: {
+  row: WeekRow;
+  chips: WeekChips;
+  waitForTab: string | undefined;
+}) {
   const owner = chips === "exceptions";
   const chip = owner
     ? row.exception === "leave" && row.leave?.kind === "half_day"
@@ -333,7 +351,7 @@ function WeekRowLink({ row, chips }: { row: WeekRow; chips: WeekChips }) {
   const className =
     "focus-visible:ring-ring flex min-h-11 items-center gap-3 px-4 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
   return row.kind === "event" || row.kind === "due" ? (
-    <DrillLink href={row.href} className={className}>
+    <DrillLink href={row.href} className={className} {...(waitForTab ? { waitForTab } : {})}>
       {content}
     </DrillLink>
   ) : (
@@ -353,16 +371,24 @@ export function ThisWeek({
   hidden,
   slot = "today-events",
   chips,
+  waitForTab,
 }: {
   blocks: readonly WeekBlock[];
   hidden: number;
   slot?: string;
   chips?: WeekChips;
+  /** Its task rows' prefetch waits for this tab's (Today only, `tab-prefetch-gate.ts`). */
+  waitForTab?: string;
 }) {
   if (blocks.length === 0) return null;
   return (
     <DashSection title="This week" slot={slot} action={<CalendarHeaderLink />}>
-      <WeekBlocks blocks={blocks} hidden={hidden} {...(chips ? { chips } : {})} />
+      <WeekBlocks
+        blocks={blocks}
+        hidden={hidden}
+        {...(chips ? { chips } : {})}
+        waitForTab={waitForTab}
+      />
     </DashSection>
   );
 }
