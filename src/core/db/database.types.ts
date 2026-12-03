@@ -5539,6 +5539,15 @@ export type Database = {
           state: string;
         }[];
       };
+      deliverables_behind: {
+        Args: never;
+        Returns: {
+          admin_id: string;
+          name: string;
+          overdue: number;
+          status: string;
+        }[];
+      };
       digest_daily: { Args: { p_now?: string }; Returns: number };
       digest_weekly: { Args: { p_now?: string }; Returns: number };
       early_leave_decide: {
@@ -5991,6 +6000,7 @@ export type Database = {
           left_unanswered: number;
         }[];
       };
+      morning_message_preview: { Args: never; Returns: Json };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {
@@ -6277,6 +6287,246 @@ export type Database = {
           role: Database["public"]["Enums"]["member_role"];
           since: string;
           state: string;
+        }[];
+      };
+      report_admin_facts: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          escalated: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_admin_facts_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          due_this_week: number;
+          escalated: number;
+          next_due_client_id: string;
+          next_due_client_name: string;
+          next_due_cycle_id: string;
+          next_due_date: string;
+          next_due_item_id: string;
+          next_due_project_id: string;
+          next_due_title: string;
+          oldest_overdue_client_id: string;
+          oldest_overdue_client_name: string;
+          oldest_overdue_cycle_id: string;
+          oldest_overdue_days: number;
+          oldest_overdue_item_id: string;
+          oldest_overdue_project_id: string;
+          oldest_overdue_title: string;
+          overdue_earlier: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_board_v2: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_deliverables: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: {
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_pace: {
+        Args: {
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          client_id: string;
+          due_next_3_days: number;
+          due_so_far: number;
+          oldest_overdue_days: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_pending: number;
+          prev_planned: number;
+        }[];
+      };
+      report_client_work: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_by_admin: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          no_date: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_people: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          ack_lag_hours: number;
+          completed: number;
+          hand_in_hours: number;
+          member_id: string;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_stage_durations: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+        }[];
+      };
+      report_task_delays: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_work_stuck: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          cycle_id: string;
+          item_id: string;
+          item_title: string;
+          kind: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+          waiting_days: number;
+        }[];
+      };
+      report_work_stuck_count: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
         }[];
       };
       revenue_month_read: { Args: { month?: string }; Returns: Json };

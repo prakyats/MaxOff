@@ -615,7 +615,7 @@ test.describe("the Owner's Today line", () => {
         ["HTML", await html.text()],
         ["RSC payload", await rsc.text()],
       ] as const) {
-        expect(body, `Today's ${what} has the masked line`).toContain("achieved of ₹ •••");
+        expect(body, `Today's ${what} has the masked line`).toContain("₹ ••• of ₹ •••");
         expect(body, `Today's ${what} holds no amount`).not.toMatch(AMOUNT);
       }
 
@@ -626,12 +626,18 @@ test.describe("the Owner's Today line", () => {
       await expect(line).toBeVisible();
       const month = formatIST(istDayStart(today), "MMMM");
       const toggle = line.locator('[data-slot="today-revenue-toggle"]');
-      await expect(toggle).toHaveText(`${month} · ₹ ••• achieved of ₹ ••• · Show`);
+      // v3.2.1: one row, "December · ₹ ••• of ₹ •••" over "Revenue achieved", and a real Show.
+      await expect(line.locator('[data-slot="today-revenue-masked"]')).toHaveText(
+        `${month} · ₹ ••• of ₹ •••`,
+      );
+      await expect(line).toContainText("Revenue achieved");
+      await expect(toggle).toHaveText("Show");
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("main")).not.toContainText(AMOUNT);
-      expect(watch.server(), "Today's render reads no money").not.toContain(
-        "/rest/v1/rpc/revenue_month_totals",
-      );
+      // The tap reads the Revenue page's own month (one truth); neither read goes out with Today.
+      for (const read of ["/rest/v1/rpc/revenue_month_read", "/rest/v1/rpc/revenue_month_totals"]) {
+        expect(watch.server(), `Today's render reads no money (${read})`).not.toContain(read);
+      }
       expect(asked, "and the page asks for none").toEqual([]);
 
       // The main column's last line (Q12(a)); on a phone This week follows the main column.
@@ -654,17 +660,16 @@ test.describe("the Owner's Today line", () => {
       await toggle.click();
       const figures = line.locator('[data-slot="today-revenue-figures"]');
       await expect(figures).toBeVisible();
-      await expect(figures).toHaveText(
-        new RegExp(
-          `^${month} · ₹[\\d,.]+ achieved of ₹[\\d,.]+( · \\d+ not priced)?( · \\d+ with no amount)?$`,
-        ),
-      );
+      await expect(figures).toHaveText(new RegExp(`^${month} · ₹[\\d,.]+ of ₹[\\d,.]+$`));
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await expect(toggle).toContainText("· Hide");
+      await expect(toggle).toHaveText("Hide");
+      await expect(line).toContainText(
+        /Revenue achieved( · On hold ₹[\d,.]+)?( · \d+ not priced)?( · \d+ with no amount)?/,
+      );
       expect(await page.evaluate(() => history.length)).toBe(entries);
       expect(asked, "one request on the tap").toHaveLength(1);
       expect(
-        watch.server().filter((path) => path === "/rest/v1/rpc/revenue_month_totals"),
+        watch.server().filter((path) => path === "/rest/v1/rpc/revenue_month_read"),
       ).toHaveLength(1);
       // A second tap masks them again; a third shows them, without another request.
       await toggle.click();
@@ -679,7 +684,7 @@ test.describe("the Owner's Today line", () => {
       await expect(page.locator('[data-slot="today-revenue-masked"]')).toBeVisible();
       await expect(page.locator('[data-slot="today-revenue-figures"]')).toHaveCount(0);
 
-      // "Open Revenue" drills into the Revenue page; back returns to Today.
+      // The row's words drill into the Revenue page; back returns to Today.
       await page.locator('[data-slot="today-revenue-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await page.goBack();
@@ -689,13 +694,13 @@ test.describe("the Owner's Today line", () => {
     }
   });
 
-  test("while the figures load the line keeps its box; a read that fails says so, muted, beside Open Revenue", async ({
+  test("while the figures load the line keeps its box; a read that fails says so, muted, and the row still opens Revenue", async ({
     page,
   }) => {
     const session = await ownSession(page, owner.email, owner.password);
     const line = page.locator('[data-slot="today-revenue"]');
     const toggle = line.locator('[data-slot="today-revenue-toggle"]');
-    const held = await holdReads("/rest/v1/rpc/revenue_month_totals", session);
+    const held = await holdReads("/rest/v1/rpc/revenue_month_read", session);
     try {
       await page.goto("/today");
       await hydrated(page);
@@ -724,18 +729,18 @@ test.describe("the Owner's Today line", () => {
       held.release();
     }
 
-    const failing = await holdReads("/rest/v1/rpc/revenue_month_totals", session, "jwt-expired");
+    const failing = await holdReads("/rest/v1/rpc/revenue_month_read", session, "jwt-expired");
     try {
       await page.reload();
       await hydrated(page);
       await expectSettled(page);
       await toggle.click();
       const failed = line.locator('[data-slot="today-revenue-failed"]');
-      await expect(failed).toHaveText("Revenue couldn't load ·");
+      await expect(failed).toHaveText("Revenue couldn't load");
       await expect(failed).toHaveClass(/text-muted-foreground/);
       await expect(line.locator('[data-slot="today-revenue-open"]')).toBeVisible();
-      // The two boxes side by side (the gap between them is layout, not text).
-      await expect(line).toHaveText(/^Revenue couldn't load ·\s*Open Revenue$/);
+      // The words (the link to Revenue) and the button beside them (the gaps are layout).
+      await expect(line).toHaveText(/^Revenue couldn't load\s*Revenue achieved\s*Show$/);
       await expect(page.locator("main")).not.toContainText(AMOUNT);
     } finally {
       failing.release();

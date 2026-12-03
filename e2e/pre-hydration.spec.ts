@@ -442,3 +442,61 @@ test.describe("a tap on the calendar before its script is live is held, never lo
     );
   });
 });
+
+const OPENERS: { role: "staff" | "admin"; path: string; mark: string; dialog: string }[] = [
+  {
+    role: "staff",
+    path: "/leave/extra-work",
+    mark: "add-note:empty",
+    dialog: '[data-slot="extra-work-note-dialog"]',
+  },
+  {
+    role: "staff",
+    path: "/leave/expenses",
+    mark: "add-expense",
+    dialog: '[data-slot="expense-claim-dialog"]',
+  },
+  // In the page header's actions (the advisor's narrow exception to NEVER_HELD, 2 Dec 2026).
+  { role: "staff", path: "/leave", mark: "request-leave", dialog: '[role="dialog"]' },
+  { role: "admin", path: "/tasks", mark: "new-task", dialog: '[data-slot="task-form-dialog"]' },
+];
+
+for (const role of ["staff", "admin"] as const) {
+  test.describe(`a tap on a first screen's opener before its script is live is held, never lost (${role})`, () => {
+    // main CI 46811816327 (2 Dec 2026): "Add note" tapped in the gap before its chunk hydrated
+    // did nothing, so its dialog never came (extra-work.spec:62); likewise Request leave in the
+    // page header's actions (split-leave.spec:78). An opener that only shows a layer is marked
+    // `data-hold-tap` with `type="button"`: the tap is held and replayed once, at every width.
+    test.use({ storageState: storageStateFor(role), serviceWorkers: "block" });
+
+    async function beforeHydration(page: Page, path: string) {
+      const held: Route[] = [];
+      let flow = false;
+      await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+        if (flow) return route.fallback();
+        held.push(route);
+      });
+      await page.goto(path, { waitUntil: "commit" });
+      await expect(pageHeader(page)).toBeVisible();
+      return async () => {
+        flow = true;
+        for (const route of held.splice(0)) await route.fallback();
+      };
+    }
+
+    for (const { path, mark, dialog } of OPENERS.filter((opener) => opener.role === role)) {
+      test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }) => {
+        const release = await beforeHydration(page, path);
+        // By its mark, not its role: once the dialog is open the page behind it leaves the tree.
+        const opener = page.locator(`[data-hold-tap^="${mark.split(":")[0]}"]:visible`).first();
+        await expect(opener).toBeVisible();
+        await expect(opener, "the tap lands before hydration").not.toHaveAttribute("data-live");
+        const box = await opener.boundingBox();
+        if (!box) throw new Error("the opener is not on screen");
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await release();
+        await expect(page.locator(dialog), "the held tap opened it").toBeVisible();
+      });
+    }
+  });
+}

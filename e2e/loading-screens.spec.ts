@@ -22,6 +22,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   type SessionRole,
   storageStateFor,
   taskTypeId,
@@ -216,12 +217,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-today"] > section > :first-child',
         settled: '[data-slot="owner-today"] > :first-child > :first-child',
       },
-      // The first row, whichever kind leads: a person's folded attendance days (a member with
-      // several waiting) come before the single rows.
+      // The first row, whichever kind leads: v3.2's routine days folded into one row, a person's
+      // folded attendance days (a member with several waiting), the single rows, or the Owner's
+      // own task due today (owner amendment 1 Dec).
       "first approval row": {
         held: '[data-slot="loading-approval-rows"] li',
         settled:
-          '[data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approvals-empty"]',
+          '[data-slot="today-approval-rows"] [data-slot="routine-days-row"], [data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approval-rows"] [data-slot="today-my-task-row"], [data-slot="today-approvals-empty"]',
       },
     },
   },
@@ -322,6 +324,104 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "first card": {
         held: '[data-slot="loading-work-report"] > div > :first-child',
         settled: '[data-slot="kpi-rework"]',
+      },
+    },
+  },
+  // v3.4: the Owner's Reports opens on the brief, streamed behind its own skeleton (held by the
+  // board read only the brief makes): the stuck row ends both at the same place, so nothing under
+  // the brief moves when it arrives, planned or not (advisor review, #199).
+  {
+    role: "owner",
+    path: "/reports",
+    marker: 'data-slot="reports-brief-pending"',
+    hold: "/rest/v1/rpc/report_client_board_v2",
+    trace: {
+      "the brief's stuck row": {
+        held: '[data-slot="reports-brief-pending"] [data-slot="reports-brief-loading"] > :last-child',
+        settled: '[data-slot="brief-stuck"]',
+      },
+    },
+  },
+  // v3.0: the Owner's reports. Each traces its period control and its first card, held by the
+  // report function only that page calls.
+  {
+    role: "owner",
+    path: "/reports/people",
+    marker: 'data-slot="loading-people-report"',
+    hold: "/rest/v1/rpc/report_people",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      // The employees' block label: every seeded employee has one (a card, or the quiet line).
+      "employees label": {
+        held: '[data-slot="loading-people-report"] h3',
+        settled: '[data-slot="people-block"] h3',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports/stages",
+    marker: 'data-slot="loading-stages-report"',
+    // v3.3 Where work is stuck: one read; the first card (always Stuck now, with its rows or one
+    // quiet line) sits where the skeleton's first card does.
+    hold: "/rest/v1/rpc/report_work_stuck",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      "first card": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"]',
+        settled: '[data-slot="stages-report"] > :first-child',
+      },
+      // Stuck now's first line sits where the skeleton's one row does, both when nothing waits
+      // (the quiet line, the card then exactly the skeleton's) and when something does (the
+      // first row): the shared e2e database may hold either.
+      "Stuck now's first line": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"] [data-slot="stuck-skeleton-row"]',
+        settled:
+          '[data-slot="stuck-now"] [data-slot="stuck-none"], [data-slot="stuck-now"] [data-slot="stuck-row"]',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports/client-work",
+    marker: 'data-slot="loading-client-work-report"',
+    hold: "/rest/v1/rpc/report_client_work_v2",
+    trace: {
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
+      },
+      "totals card": {
+        held: '[data-slot="loading-client-work-report"] [data-slot="client-work-card-skeleton"]',
+        settled: '[data-slot="client-work-card"]',
+      },
+    },
+  },
+  // v3.0 (owner 29 Nov 2026): By Admin opens on its own skeleton, the switches as the address asks.
+  {
+    role: "owner",
+    path: "/reports/client-work?period=month&view=admin",
+    marker: 'data-slot="loading-by-admin"',
+    hold: "/rest/v1/rpc/report_client_board_v2",
+    fixture: "client work",
+    trace: {
+      "team strip": {
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        settled: '[data-slot="team-strip"]',
+      },
+      "view switch": {
+        held: '[data-slot="client-work-view"]',
+        settled: '[data-slot="client-work-view"]',
+      },
+      "period control": {
+        held: '[data-slot="report-period"]',
+        settled: '[data-slot="report-period"]',
       },
     },
   },
@@ -442,9 +542,10 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-eod"] [data-slot="eod-date"]',
         settled: '[data-slot="eod-date"]',
       },
-      "first section": {
-        held: '[data-slot="loading-eod-report"] > section:first-child > :first-child',
-        settled: '[data-slot="eod-attendance"] > :first-child, [data-slot="eod-quiet"]',
+      // v3.1: the strip comes first (a quiet day has none: its line takes the place).
+      "the strip": {
+        held: '[data-slot="loading-eod-strip"]',
+        settled: '[data-slot="eod-strip"], [data-slot="eod-quiet"]',
       },
     },
   },
@@ -714,7 +815,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): Key people under the two active projects, then the contacts under the tasks line.
+  // Owner): the deliverable summary and Key people under the two active projects, then the
+  // contacts under the tasks line.
   {
     role: "owner",
     path: "/clients/:client",
@@ -722,12 +824,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
+      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      "deliverables summary": {
+        held: '[data-slot="loading-client-deliverables"]',
+        settled: '[data-slot="client-deliverables"]',
+      },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(2)',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(4) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
         settled: '[data-slot="contact-list"]',
       },
     },
@@ -858,6 +965,10 @@ async function makeFixture(
           items: [`Reel ${label}1${tag}`, `Reel ${label}2${tag}`],
         }),
       );
+    }
+    // Planned for today, so the Owner's reports count them (v3.0 By Admin, the client summary).
+    for (const project of projects) {
+      await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: todayIST() });
     }
     return {
       remove: () => removeClientFixture(name),

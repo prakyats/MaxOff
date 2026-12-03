@@ -1,4 +1,4 @@
-import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
+import type { Browser, Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -238,6 +238,17 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   const owner = await ownerPage(browser, info);
   await owner.goto("/today");
   await hydrated(owner);
+  // The counts stream into the shell after hydration (4C): read the badge only once the visible
+  // Approvals cell's count has landed (a zero draws no badge, the settled marker says it arrived),
+  // or a read that wins the race sees 0 (Flaky on main, 30 Nov 2026).
+  const countsSettled = () =>
+    expect(
+      owner
+        .locator('[data-nav="approvals"]')
+        .filter({ visible: true })
+        .locator('[data-slot="nav-count-settled"]')
+        .first(),
+    ).toBeAttached();
   const badgeOf = async () =>
     Number(
       (
@@ -250,6 +261,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
           )
       )[0] ?? "0",
     );
+  await countsSettled();
   const before = await badgeOf();
   await strip(page).getByRole("button", { name: "Ask to leave early" }).click();
   const sheet = page.locator('[data-slot="ask-leave-early-sheet"]');
@@ -286,6 +298,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   )[0]!.full_name;
   await owner.reload();
   await hydrated(owner);
+  await countsSettled();
   await expect.poll(badgeOf).toBe(before + 1);
   const todayRow = owner
     .locator(
@@ -296,7 +309,8 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
     /^Leave at \d{1,2}:\d{2} [ap]m · “Doctor's appointment at 5”$/,
   );
-  await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveText(/^Waiting /);
+  // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
+  await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);
   await expect(todayRow.locator("[data-variant]")).toHaveAttribute("data-variant", "secondary");
   await expect(todayRow.locator("[data-variant]")).toHaveText("Approve");
@@ -458,7 +472,20 @@ test("the Owner's Today: the Late line (amber), and the month counts", async ({
   const owner = await ownerPage(browser, info);
   await owner.goto("/today");
   const late = owner.locator('[data-slot="today-hours-line"][data-line="late"]');
-  await expect(late).toHaveText(/^\d+ started late today$/);
+  // v3.2.1: a footer row inside the attendance card, 48 px.
+  await expect(late).toHaveText(/^\d+ started late$/);
+  expect(
+    await owner
+      .locator(
+        '[data-slot="today-attendance-card"] [data-slot="today-hours-line"][data-line="late"]',
+      )
+      .count(),
+    "inside the card",
+  ).toBe(1);
+  // The card can re-render as Today refreshes live; read the row's box once it is drawn.
+  await expect
+    .poll(async () => (await late.boundingBox())?.height ?? 0, { message: "the late row, 48 px" })
+    .toBeGreaterThanOrEqual(48);
   await expect(late).toHaveAttribute("data-tone", "attention");
 
   // The month counts (owner 2026-10-22): the Month report's row and the person's Month tab.
@@ -596,6 +623,42 @@ test("the switch off: Start day and End day are today's, no Late, no ask", async
   await expect(strip(page).getByRole("button", { name: "End day" })).toBeVisible();
   await expect(strip(page).locator('[data-slot="attendance-hours"]')).toHaveCount(0);
   expect((await dayOf(email))?.late_minutes ?? null).toBeNull();
+});
+
+test("Stay until: row 2's ⋯, tapped before hydration, opens row 2's sheet (#191 review)", async ({
+  browser,
+}, info) => {
+  // Every row's ⋯ held its tap under one name, so a row swapped before it went live could replay
+  // on the first visible row. Each row's name carries its person now.
+  await hoursAround(5, 120);
+  for (const kind of ["staff", "half"] as const) {
+    await resetAttendanceAndLeaveOf(person(kind, info));
+    await rpcAs(person(kind, info), PASSWORD, "attendance_start_day", {});
+  }
+  const owner = await ownerPage(browser, info);
+  const held: Route[] = [];
+  let flow = false;
+  await owner.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+    if (flow) return route.fallback();
+    held.push(route);
+  });
+  await owner.goto("/today/people", { waitUntil: "commit" });
+  const rows = owner.getByRole("button", { name: /^Stay until for / });
+  await expect(rows.nth(1)).toBeVisible();
+  const second = rows.nth(1);
+  const name = ((await second.getAttribute("aria-label")) ?? "").replace(/^Stay until for /, "");
+  expect(name, "the second row names its person").not.toBe("");
+  await expect(second, "the tap lands before hydration").not.toHaveAttribute("data-live");
+  // Playwright's click waits for the button to stand still (the page is still streaming); it
+  // does not wait for hydration.
+  await second.click();
+  flow = true;
+  for (const route of held.splice(0)) await route.fallback();
+  await expect(
+    owner.locator('[data-slot="stay-until-sheet"]'),
+    "the held tap opened the tapped row's sheet",
+  ).toContainText(`${name} · Stay until`);
+  await owner.context().close();
 });
 
 test.describe("installed (ARCHITECTURE §14.2): the new sheets close one per back", () => {

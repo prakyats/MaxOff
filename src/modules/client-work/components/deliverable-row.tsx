@@ -50,7 +50,7 @@ const loadRowMenu = () => import("./item-row-menu").then((module) => module.Item
  * The row's ⋯ menu (Open, Mark done), **loaded after the page** (ARCHITECTURE §19): the Radix
  * menu draws nothing until it is opened, so it stays out of the project page's first-load
  * JavaScript. Until it arrives the same button stands in; a tap on it opens the menu as soon as
- * the code is there (`menuStandInPress`, the pattern of `UserMenu` and `ThemeToggle`).
+ * the code is there (`menuStandInPress`, the pattern of `ThemeToggle`).
  */
 function RowMenu(props: Omit<ItemRowMenuProps, "defaultOpen">) {
   const [wanted, setWanted] = useState(false);

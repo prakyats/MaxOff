@@ -3,6 +3,7 @@
 import { MoreHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -26,6 +27,9 @@ export function StayUntilButton({ target }: { target: StayUntilTarget }) {
         data-slot="stay-until-open"
         className="size-11 shrink-0"
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap={`stay-until:${target.memberId}`}
       >
         <MoreHorizontalIcon aria-hidden />
       </Button>

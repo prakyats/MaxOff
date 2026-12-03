@@ -568,6 +568,16 @@
     transparent 2px 6px
   );
 }
+/* v3.0.2 (the approved By Admin card): "On hold" in a parts bar, hatched in the neutral tone so it
+ * reads as paused, never as a colour of its own. */
+@utility held-stripes {
+  background-color: var(--card);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklab, var(--neutral) 40%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+}
 @utility hairline-b {
   box-shadow: inset 0 -1px 0 var(--border);
 }

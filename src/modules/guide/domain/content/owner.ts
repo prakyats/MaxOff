@@ -57,7 +57,7 @@ export const OWNER_GUIDE: Guide = {
               "On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.",
             ),
             text(
-              "On a laptop, Help (this guide) is in the account menu under your name, beside Me, and at the foot of the sidebar.",
+              "On a laptop, your photo (or initials) at the top right opens Me in one click. Help (this guide) is at the foot of the sidebar.",
             ),
           ],
           keywords: ["more", "bottom bar", "menu", "phone", "navigation", "title bar", "sheet"],
@@ -83,7 +83,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Your own page: profile, notifications, appearance and help.",
           blocks: [
             text(
-              "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              "Me opens with who you are: your photo, name, role and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             ),
             text("You do not mark attendance or take leave, so Me has no My work rows for you."),
           ],
@@ -99,56 +99,54 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today",
           title: "Read your Today screen",
-          summary: "Needs you, attendance, your tasks, risks and the week ahead.",
+          summary: "Needs you, Attention, Attendance and This week.",
           blocks: [
             text(
-              "Today answers one question: who is in, and what needs you. Today's date is under the title. The sections come in this order; a section with nothing in it is not shown.",
+              "Today answers one question: what needs you now. Today's date is under the title. Four blocks, in this order, and nothing appears twice. On a laptop, This week is a column on the right.",
             ),
             steps(
               {
-                text: 'Open Today and read "Needs you" (highlighted): the oldest 5 waiting rows, in this order: requests to leave early ("Leaving early", then "Left early"), attendance days, leave requests, extra-work notes, expense claims, tasks. A person with several days waiting is one row, such as "Asha · 5 days proposed absent · Review", which opens Approvals. The count beside "Needs you" is the number of rows. "See all N" opens Approvals.',
+                text: 'Read "Needs you" (highlighted): two lines per thing waiting, the name on the first, what it is and when on the second (an attendance day reads its state and day, such as “Absent (proposed) · Wed 2 Dec”; a long second line wraps onto a third), its button beside them. The number beside "Needs you" is the same as the Approvals badge; "Approvals" on its right opens them all. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
                 shot: "owner/today",
               },
+              'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
               {
-                text: 'Read "Attendance" (highlighted): four counts, Not started, Waiting, Present and On leave. Red lines appear only when something is wrong, such as someone absent.',
+                text: 'Read "Attendance" (highlighted): one card, In, Not started and On leave in big numbers. Someone who started but is not approved yet counts as In, never as Present. "Everyone" on its right opens the whole list.',
                 shot: "owner/attendance-board",
               },
               {
-                text: 'An amber line, "1 started late today" (highlighted), and a quiet one, "2 ended after the end time", appear only above zero and open everyone today, whose rows say who and why.',
+                text: 'Inside the card, rows appear only above zero, each opening the list: "2 await your OK" (amber, opens Approvals), "1 started late" (amber, highlighted), "3 stayed past end time", and in red anyone absent or who didn\'t end their day yesterday.',
                 shot: "owner/today-late-line",
               },
-              'Read "My tasks": your own tasks, overdue or due today. Tap one to open it (each row ends in a ›). When there are more than it shows, "See all N of my tasks" opens them all in All tasks.',
-              'Read "Today\'s tasks": one line, "N due today · M handed in".',
-              'Read "Client work": one red line when client items are overdue.',
-              'Read "Overdue and risks": overdue tasks, tasks nobody has noted, people on leave, and people who cannot be reached. The reason is a chip on the right, such as "2 days late" in red or "Not noted · 18 h" in amber, with the plain words under the task. Tap a row, or its chip, to open the task.',
-              'Read "This week": up to seven days, each deadline by name and time with a "Due" chip, holidays, events and who is on leave, then "See the week". On a laptop it is a column on the right; in a narrow window or on a phone it sits below.',
+              'Read "This week": up to seven days, one row per item: the time, the name or title, and at most one chip. A deadline reads "Due 6 pm"; someone on leave shows their name with "On leave" (or "Half day"); an overdue task says "Overdue". "See the week" opens the rest.',
             ),
             note(
-              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." If everything below it is empty too, the screen says "Nothing else needs you today."',
+              'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
             ),
           ],
           link: { href: "/today", label: "Open Today" },
-          keywords: ["home", "dashboard", "needs you", "overdue", "risks"],
+          keywords: ["home", "dashboard", "needs you", "attention", "overdue", "in"],
         },
         {
           id: "owner-today-needs-you",
           title: "Decide from the Needs you list",
-          summary: "Approve in one tap, or tap the row to review first.",
+          summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              "Each row shows what it is (Attendance, Leave, Extra work, Expense or Task), who it is about, and how long it has waited.",
+              'Each row shows who it is about on the first line, and on the second what it is (Attendance, Leave, Extra work, Expense or Task) and when. How long it has waited shows only from a day: "1 day" in amber, red from three.',
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
-              "Tap Approve to decide at once.",
-              "Extra work shows Review instead, because you choose how much comp leave to grant.",
-              "Tap anywhere else on the row to open the full review.",
+              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant.",
+              'Routine days come together as one row, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
+              "Tap anywhere else on a row to open the full review; on the routine days row, the same sheet as Approve all… opens. A tap on a row never approves anything; only a button does.",
             ),
-            next("After Approve, a 6-second Undo appears."),
-            note("A row turns amber after a day of waiting and red after three."),
+            next(
+              "After Approve, a 6-second Undo appears, for one row or for the routine days together.",
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["approve", "undo", "waiting"],
+          keywords: ["approve", "approve all", "undo", "waiting", "on time"],
         },
         {
           id: "owner-everyone-today",
@@ -222,7 +220,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("They are told your answer at once."),
             note(
-              'A late start notifies nobody: Today shows "N started late today" in amber, and the end-of-day report names who and why.',
+              'A late start notifies nobody: Today\'s Attendance card shows "N started late" in amber, and the end-of-day report names who and why.',
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -827,24 +825,43 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["deactivate", "profile", "invite link", "coordinator"],
         },
         {
+          id: "owner-reports-brief",
+          title: "Read Reports at a glance",
+          summary: "This month's deliverables, the pace and what is stuck, on one screen.",
+          blocks: [
+            text(
+              'Reports opens with "‹Month› so far": every client\'s deliverables this month. The ring shows how many are done of all planned ("6 of 17 done"). Beside it are four numbers: Overdue (red, with "· 20 from earlier" when deliverables from earlier months are still overdue, so it matches Client work\'s "Overdue now"), No date (amber), On track and On hold. The bar under them splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Then "9 not done this month". In the corner, the days left in the month, today included.',
+            ),
+            steps(
+              "Open More, then Reports.",
+              {
+                text: "Read the brief at the top (highlighted).",
+                shot: "owner/reports",
+              },
+              'Tap "‹n› stuck over 3 days" to open Where work is stuck.',
+            ),
+            text(
+              "Under it are this month's team tiles (days worked, days waiting for you, overtime notes, expenses to pay), then the list of reports. Client work, Where work is stuck and Month each show their number with a small bar. Revenue is the same row as on Today: the amounts stay hidden until you tap Show, and tapping its words (“Revenue achieved”) opens the page.",
+            ),
+            note(
+              "The brief is counts only, never amounts. A deliverable with no date counts in its cycle's period. Admins never see it.",
+            ),
+          ],
+          link: { href: "/reports", label: "Open Reports" },
+          keywords: ["brief", "at a glance", "ring", "pace", "days left", "stuck", "this month"],
+        },
+        {
           id: "owner-report-month",
           title: "Read the Month report",
           summary: "Each person's month in IST, live.",
           blocks: [
             text(
-              'Reports opens with this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it are two rows. Month shows each person\'s IST month, live.',
+              'Under the brief (Read Reports at a glance), Reports shows this month so far: Days worked (team, with leave and absence), Days waiting for you, Overtime notes and Expenses to pay, each tappable. One with nothing in it folds into one quiet line ("So far: no overtime notes and no expenses to pay."). Under it is the list of reports: Revenue, Month, End of day, People, Where work is stuck and Client work. Month shows each person\'s IST month, live; its row says how many days the team has worked of its working days so far.',
             ),
-            steps(
-              "Open Reports.",
-              {
-                text: 'Tap "Month" (highlighted).',
-                shot: "owner/reports",
-              },
-              {
-                text: 'Read each person\'s four counts (highlighted): Late, Left early (not answered), Early approved and Half days; a zero shows as "—" and Late is amber.',
-                shot: "owner/report-month-counts",
-              },
-            ),
+            steps("Open Reports.", 'Tap "Month".', {
+              text: 'Read each person\'s four counts (highlighted): Late, Left early (not answered), Early approved and Half days; a zero shows as "—" and Late is amber.',
+              shot: "owner/report-month-counts",
+            }),
             text(
               'A person\'s Month tab lists them as rows: "Late days" (with the minutes in all), "Left early, not answered", "Early leaves approved" and "Half days" (morning and afternoon).',
             ),
@@ -856,19 +873,128 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-eod",
           title: "Read the End of day report",
-          summary: "Today and yesterday are live; older days are saved.",
+          summary: "The day in four numbers, then one row per Admin.",
           blocks: [
             text(
-              'End of day shows how each day closed. The attendance line counts who started late and who left early, and each person\'s row says it: "Late 22 min: “Traffic”", "Left early, approved" or "Left early, not answered".',
+              "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
             ),
             steps("Open Reports.", "Tap End of day, then the day you want.", {
-              text: 'Read "Attendance" (highlighted): the count line, then each person\'s day with Late and how they left.',
+              text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
               shot: "owner/report-eod",
             }),
+            text(
+              'Attendance is one row: "In 5" counts everyone who started, including days still waiting for your OK. A waiting day is never counted as present or absent until you decide it. Tap the row for each person\'s day, with Late and how they left.',
+            ),
+            text(
+              "Tasks are one row too. Each task sits in one list only. A task handed in waits for you; it is never counted as overdue.",
+            ),
             note("Today and yesterday are live. Earlier days are saved the morning after."),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
-          keywords: ["end of day", "daily report"],
+          keywords: ["end of day", "daily report", "overdue", "waiting"],
+        },
+        {
+          id: "owner-morning-message",
+          title: "Your 08:00 morning message",
+          summary: "One message a morning: what waits, who is behind, yesterday.",
+          blocks: [
+            text(
+              'Every morning at 08:00 MaxOff sends you one message, by notification and email: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done").',
+            ),
+            text("Tap it to open Today. Each line in the email opens its own screen."),
+            note(
+              "You are told once. An Admin's overdue deliverables reach you in this message, not as a separate alert. Urgent task escalations still come at once.",
+            ),
+          ],
+          link: { href: "/today", label: "Open Today" },
+          keywords: ["morning", "digest", "summary", "08:00", "behind"],
+        },
+        {
+          id: "owner-report-people",
+          title: "Read the People report",
+          summary: "Each person's tasks for a week, a month or a range of dates.",
+          blocks: [
+            text(
+              "People shows each person's tasks for the period you choose. The list is in name order, with freelancers in their own block. Nothing is ranked or scored.",
+            ),
+            steps(
+              "Open Reports.",
+              "Tap People.",
+              "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
+              {
+                text: "Read a person's card (highlighted): Completed, On time (of the tasks they own), Revision loops, To first hand-in, Acknowledgement lag, Open now and Overdue now. In the Month view the card also shows Days worked, Additional leave, Comp leave, Late days, Left early (not answered), Early leaves approved and Half days.",
+                shot: "owner/report-people",
+              },
+              'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
+            ),
+            note(
+              "Completed counts tasks you approved, for every person on them. People with no tasks in the period are named in one line under the cards.",
+            ),
+            note(
+              "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",
+            ),
+          ],
+          link: { href: "/reports/people", label: "Open People" },
+          keywords: ["people report", "completed", "on time", "revision", "late tasks", "delays"],
+        },
+        {
+          id: "owner-report-stages",
+          title: "See where work is stuck",
+          summary: "What waits too long now, the slowest steps, and each project's slowest stage.",
+          blocks: [
+            text(
+              'Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle\'s start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.',
+            ),
+            steps("Open Reports.", "Tap Where work is stuck.", "Choose Week, Month or Custom.", {
+              text: 'Read "Stuck now" (highlighted, shown only when something waits): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber from 3 days, red from 5. Tap one to open it.',
+              shot: "owner/report-stages",
+            }),
+            text(
+              '"Slowest steps" lists the steps done 3 or more times in the period that typically take a day or more, with how many were done and the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.',
+            ),
+            text(
+              '"Projects" shows one row per project with its slowest stage. Tap a project to see all its stages: the typical (median) and longest time and how many were done, slowest first.',
+            ),
+            note(
+              "Stuck now is always today's, whatever period you choose. On hold projects never count.",
+            ),
+          ],
+          link: { href: "/reports/stages", label: "Open Where work is stuck" },
+          keywords: [
+            "where work is stuck",
+            "stuck",
+            "waiting",
+            "stage durations",
+            "slowest stage",
+            "how long",
+          ],
+        },
+        {
+          id: "owner-report-client-work",
+          title: "Read the Client work report",
+          summary: "Each client's deliverables for the period.",
+          blocks: [
+            text(
+              "Client work shows each client's deliverables for the period, with the totals for all clients first. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
+            ),
+            steps("Open Reports.", "Tap Client work.", "Choose Week, Month or Custom.", {
+              text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, No date now, On hold now and Projects completed. Tap a client's name to open the client.",
+              shot: "owner/report-client-work",
+            }),
+            steps('Tap "By Admin" at the top.', {
+              text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before ("▲3 vs Oct"). Then one card per Admin, in name order, with "Your clients" last. Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red, with "· 16 from earlier" when deliverables from earlier periods are still overdue), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Under it, "14 not done this month" and the next thing to do: "Oldest overdue: ‹deliverable› (‹client›), 16 days" in red when anything is overdue; otherwise "Due this week: 3 · next ‹deliverable› (‹client›), Friday"; or, when every open deliverable has no date, "Add dates to track deadlines". Tap it to open that deliverable. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
+              shot: "owner/report-client-work-admin",
+            }),
+            note("This report counts deliverables only. It shows no amounts."),
+          ],
+          link: { href: "/reports/client-work", label: "Open Client work" },
+          keywords: [
+            "client work report",
+            "deliverables done",
+            "overdue deliverables",
+            "by admin",
+            "admin summary",
+          ],
         },
       ],
     },
@@ -882,14 +1008,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "Filter by state or Admin, or search by name.",
           blocks: [
             text(
-              'The list shows each client with its state, its Admin, what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
+              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
             ),
             steps(
               "Open Clients.",
-              'Tap "State" and "Admin" to filter, or type in "Search clients".',
+              'Tap "State" and "Admin" to filter ("Yours" shows the clients you run and those with no Admin yet), or type in "Search clients".',
               'Tap "Client deliverables" at the top to see every client\'s open deliverables in one list.',
               {
-                text: 'Tap a row\'s ⋯ menu (highlighted) for "Assign Admin" or "Change Admin".',
+                text: 'Tap a row\'s ⋯ menu (highlighted) for "Choose who runs it" or "Change who runs it".',
                 shot: "owner/clients",
               },
             ),
@@ -904,19 +1030,19 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-new-client",
           title: "Add a new client",
-          summary: "A new client starts as Draft until it has an Admin.",
+          summary: "A new client starts as Draft until someone runs it.",
           blocks: [
             steps(
               'Open Clients, tap "New client" and type the "Client name". Only the name is required.',
-              "Optionally pick an Admin and fill in the company's client fields.",
+              'Optionally choose who runs it under "Runs this client" (an Admin, or you: "‹your name› (Owner)"), and fill in the company\'s client fields.',
               "Save, then add contacts and details on the client's page.",
-              "Assign an Admin, then tap Activate.",
+              "Choose who runs it if you have not, then tap Activate.",
             ),
             next(
-              "The client starts as Draft. After you assign an Admin and activate it, it can start work.",
+              "The client starts as Draft. Once someone runs it (an Admin or you) and you activate it, it can start work.",
             ),
             note(
-              'A Draft client cannot start work. Assign an Admin first, then activate. A draft made by mistake can be deleted from its ⋯ ("Delete") while nothing else uses it (no contact, project, task, file or note); editing its details does not count.',
+              'A Draft client cannot start work. Choose who runs it first, then activate. A draft made by mistake can be deleted from its ⋯ ("Delete") while nothing else uses it (no contact, project, task, file or note); editing its details does not count.',
             ),
           ],
           link: { href: "/clients", label: "Open Clients" },
@@ -924,21 +1050,36 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-assign-admin",
-          title: "Assign an Admin to a client",
-          summary: "The Admin runs the client and sees only their own clients.",
+          title: "Choose who runs a client",
+          summary: "An Admin runs the client, or you run it yourself.",
           blocks: [
             steps(
               {
                 text: "Open the client's ⋯ menu (highlighted), on the list or on the client page.",
                 shot: "owner/clients",
               },
-              'Tap "Assign Admin", or "Change Admin" if one is set.',
-              "Choose the Admin and save.",
+              'Tap "Choose who runs it", or "Change who runs it" if someone does.',
+              {
+                text: 'Pick an Admin, or yourself ("‹your name› (Owner)", highlighted), and confirm.',
+                shot: "owner/client-runner",
+              },
             ),
-            next("That Admin sees the client and its work."),
-            note("Each client belongs to one Admin. Other Admins cannot open it."),
+            next(
+              "An Admin you choose sees the client and its work at once. If you choose yourself, it is your own client: no Admin sees it.",
+            ),
+            note(
+              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. Reports group it under "Yours", with the clients that have no Admin.',
+            ),
+            note("Only you choose who runs a client. An Admin's new client is always their own."),
           ],
-          keywords: ["admin", "assign", "change admin", "owner of client"],
+          keywords: [
+            "admin",
+            "assign",
+            "change admin",
+            "owner of client",
+            "run it yourself",
+            "who runs",
+          ],
         },
         {
           id: "owner-client-states",
@@ -948,7 +1089,7 @@ export const OWNER_GUIDE: Guide = {
             text("A client is Draft, Active, Paused or Inactive."),
             steps(
               { text: "Open the client's ⋯ menu (highlighted).", shot: "owner/client-states" },
-              'Draft to Active: tap "Activate". It is offered only once an Admin is assigned.',
+              'Draft to Active: tap "Activate". It is offered only once someone runs the client (an Admin or you).',
               'Active to Paused: tap "Pause". Active to Inactive: tap "Close".',
               'Paused to Active: tap "Activate". Paused to Inactive: tap "Close".',
               'Inactive to Active: tap "Reactivate".',
@@ -987,13 +1128,42 @@ export const OWNER_GUIDE: Guide = {
           summary: "Overview, Projects and Brand, with History in the header.",
           blocks: [
             text(
-              'A client page has the tabs Overview, Projects and Brand; the clock in its header opens its History. Overview opens with the client\'s active projects and their progress (each bar counts stages: "50% of stages", and a finished one-time project reads "Ready to complete" and a project on hold reads "On hold"), then "Key people": the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed "Archived (n)" at their foot, each with Restore and Delete), details, and "Requirements and notes". Details lists only what is filled in; the empty ones fold into "Add details", which opens Edit. Activity is the client\'s history, newest first; your own changes read "You".',
+              'A client page has the tabs Overview, Projects and Brand; the clock in its header opens its History. Overview opens with the client\'s active projects and their progress (each bar counts stages: "50% of stages", and a finished one-time project reads "Ready to complete" and a project on hold reads "On hold"), then your "Deliverables summary" (only you see it), then "Key people": the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed "Archived (n)" at their foot, each with Restore and Delete), details, and "Requirements and notes". Details lists only what is filled in; the empty ones fold into "Add details", which opens Edit. Activity is the client\'s history, newest first; your own changes read "You".',
             ),
             text(
               '"Owner\'s notes" is yours alone. It says "Only you see these", and Admins never see it. You are also the only one who sees the reason a client was closed.',
             ),
           ],
           keywords: ["notes", "owner notes", "private", "overview", "activity", "brand"],
+        },
+        {
+          id: "owner-client-summary",
+          title: "See a client's deliverables summary",
+          summary: "This month's deliverables for one client: done, pending and overdue.",
+          blocks: [
+            text(
+              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports brief. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
+            ),
+            steps(
+              "Open Clients and tap a client.",
+              {
+                text: 'Read "Deliverables summary" (highlighted). It opens on this month.',
+                shot: "owner/client-summary",
+              },
+              "Tap Week or Custom to change the period, or the arrows to step back a week or a month. The page stays where it is, and Back still leaves the client.",
+            ),
+            note(
+              "Only you see this summary. A client's Admin never does. A Custom range can be up to a year; a longer one shows its latest year.",
+            ),
+          ],
+          keywords: [
+            "client summary",
+            "deliverables summary",
+            "planned",
+            "pending",
+            "overdue",
+            "on time",
+          ],
         },
       ],
     },
@@ -1493,7 +1663,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             next(
-              'Reports show "On hold · n deliverables" for this month: tap it to see them. They are neither done nor closed, and never money.',
+              'Reports count them as "On hold" in the brief at the top of Reports, beside Overdue, No date and On track. They are neither done nor closed, and never money.',
             ),
             note(
               'While a project is on hold there is no carry-forward and no "decide these" reminder at the month\'s end; the resume asks instead. Edits and Close still work.',
@@ -1636,7 +1806,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap "Revenue". The page shows one month, with three figures for the whole month at the top (highlighted).',
+              text: 'Tap the Revenue row\'s words ("Revenue achieved"; the amounts stay hidden there until you tap Show). The page shows one month, with three figures for the whole month at the top (highlighted).',
               shot: "owner/revenue",
             }),
             text(
@@ -1682,7 +1852,7 @@ export const OWNER_GUIDE: Guide = {
               'A month you have closed shows its saved figures, with "Closed 3 Oct · v1" beside its name. See "Close a month".',
             ),
             note(
-              `Only the Owner sees the Revenue page. Admins and ${CREW} have no Revenue row in Reports and cannot open it.`,
+              `Only the Owner sees the Revenue page. Admins and ${CREW} have no Revenue line in Reports and cannot open it.`,
             ),
           ],
           link: { href: "/reports/revenue", label: "Open Revenue" },
@@ -1745,7 +1915,7 @@ export const OWNER_GUIDE: Guide = {
               "A month can be closed once it has ended, from the first month that has an amount. The current month says it hasn't ended yet. A closed month is never reopened: a mistake is fixed with a correction.",
             ),
             text(
-              'From the 6th of the next month, Reports reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows, and the line goes away when none is left.',
+              'Under the Revenue line in Reports, a line shows whether a month is waiting to be closed. From the 6th of the next month it reminds you of a month you have not closed: "September isn\'t closed yet", with "Close September" under it. With more than one, it names the oldest: "September and 1 more month aren\'t closed yet". Tap it to open that month\'s close screen; once it is closed, the next one shows. When none is left it says "No month waiting to close" and opens Revenue.',
             ),
             note(
               "Your weekly summary email says the same line under Now, when the week has anything else to tell you. Neither ever shows an amount.",
@@ -1951,20 +2121,21 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today-revenue",
           title: "This month's revenue on Today",
-          summary: "One line at the end of Today's main list, its amounts hidden until you tap it.",
+          summary:
+            "One row at the end of Today's main list, its amounts hidden until you tap Show.",
           blocks: [
             text(
-              'The last line of Today\'s main list (above "This week" on a phone) reads, for example, "November · ₹ ••• achieved of ₹ ••• · Show". The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
+              'The last row of Today\'s main list (above "This week" on a phone) reads, for example, "December · ₹ ••• of ₹ •••" over "Revenue achieved", with a Show button beside it. The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
             ),
             steps({
-              text: "Tap the line (highlighted): the figures are fetched at that moment (a short grey bar while they come) and shown; tap it again to hide them.",
+              text: "Tap Show (highlighted): the figures are fetched at that moment (a short grey bar while they come) and shown; tap Hide to hide them again. Tap the words to open Revenue.",
               shot: "owner/today-revenue",
             }),
             next(
-              'It then reads "November · ₹45,000 achieved of ₹1,20,000 · Hide". "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount. Tap "Open Revenue" for the whole month.',
+              'It then reads "December · ₹45,000 of ₹1,20,000", and under it "Revenue achieved" with what needs a look: "On hold ₹12,000" is the part still waiting on projects you put on hold, the same amount as the Revenue page\'s On hold; "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount.',
             ),
             note(
-              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the line says "Revenue couldn't load" beside "Open Revenue". Admins and ${CREW} never see this line.`,
+              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the row says "Revenue couldn't load"; Show tries again. Admins and ${CREW} never see this line.`,
             ),
           ],
           keywords: ["today", "revenue", "achieved", "hidden", "masked", "this month", "money"],
@@ -2321,7 +2492,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One list of open deliverables, grouped by Admin.",
           blocks: [
             text(
-              'Client deliverables shows every client\'s open deliverables, grouped by Admin, with "No Admin (yours)" for clients without one.',
+              'Client deliverables shows every client\'s open deliverables, grouped by Admin, with your own clients under "Yours".',
             ),
             steps(
               "Open Clients, then Client deliverables.",
@@ -2329,9 +2500,11 @@ export const OWNER_GUIDE: Guide = {
               "Tap a row to open the project on that deliverable's cycle.",
             ),
             next(
-              'Today shows "N client items overdue" in red when any are late. Tap it to open this list filtered to overdue.',
+              'Today shows "N deliverables overdue" in red when any are late. Tap it to open this list filtered to overdue.',
             ),
-            note('Clients without an Admin are listed under "No Admin (yours)".'),
+            note(
+              '"Yours" holds the clients you run and the clients without an Admin, in one group.',
+            ),
           ],
           link: { href: "/clients/items", label: "Open Client deliverables" },
           keywords: ["overdue", "across clients", "all deliverables"],
@@ -2390,7 +2563,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'In "Approvals": how often urgent tasks remind you (highlighted), the times for high priority and the daily time for medium and low.',
                 shot: "owner/thresholds-approvals",
               },
-              'In "Client work": the two escalations to you. In "Notifications": quiet hours, the email cap and the weekly summary\'s day.',
+              'In "Client work": when an Admin\'s overdue deliverables reach you (in your 08:00 morning message) and when undecided cycles escalate. In "Notifications": quiet hours, the email cap and the weekly summary\'s day.',
               'Tap "Save thresholds". It stays at the bottom of the screen and saves every group\'s changes at once.',
             ),
             next("A group with a value to fix opens by itself, with the message under the field."),

@@ -62,6 +62,10 @@ export function relativeDeadline(
   const label = `Due ${when}`;
   // A held task's clock is stopped (v1.9 W8): the date stays, never a distance or "overdue".
   if (isFinal(task.state) || task.heldAt) return { label, relative: null, overdue: false };
+  // v3.1 one truth: a task handed in waits for a decision; its deadline shows, never "overdue".
+  if (task.state === "submitted" || task.state === "admin_approved") {
+    return { label, relative: null, overdue: false };
+  }
   const left = Date.parse(task.dueAt) - now.getTime();
   if (left >= 0)
     return { label, relative: left < MINUTE ? "now" : `in ${spanWords(left)}`, overdue: false };

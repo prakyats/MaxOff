@@ -653,10 +653,18 @@ test.describe("the month close reminder on Reports (U6)", () => {
       await page.goto("/reports");
       await hydrated(page);
       await expectSettled(page);
+      // The line stays in its box (advisor 3 Dec): the next month due, or the quiet line to Revenue.
       const after = reminderLine(page);
-      if ((await after.count()) > 0) {
+      await expect(after).toHaveCount(1);
+      if ((await after.getAttribute("data-state")) === "quiet") {
+        await expect(after.locator('[data-slot="report-month-close-text"]')).toHaveText(
+          "No month waiting to close",
+        );
+        await expect(after).toHaveAttribute("href", "/reports/revenue");
+      } else {
         await expect(after).not.toHaveAttribute("data-month", slug(month));
       }
+      expect((await after.boundingBox())?.height ?? 0).toBe(box?.height ?? -1);
       const next = await rpcAs<{ month: string; more: number } | null>(
         owner.email,
         owner.password,

@@ -38,6 +38,22 @@ It answers these questions every day:
 11. **First glance, then depth** (owner decision 2026-09-24, CLAUDE.md engineering rule 12). Each screen's first view shows only what answers that role's question (§1 table) and what needs action now; details and occasional actions live one level deeper, on sub-pages or sheets. Guardrails: **daily actions stay on the first screen** (Approve, Log out, the gate); **nothing is more than two taps from its tab**; **every count or summary is tappable** and opens the filtered detail behind it; **exceptions get rows, the normal case collapses to a count.** Every plan that adds or changes UI says what the first screen shows, what moves one tap deeper, and that no daily action got deeper (`/start-task`).
 12. **Red means urgent or destructive** (owner decision 2026-10-09, ROADMAP 6b.8 option A, ADR-0015; it replaces the 2026-09-26 rule "red means commit"; spec in `docs/DESIGN.md` §4). Red is kept for what needs attention now (overdue, a limit passed, an escalation) and for destructive actions. The **one** action that commits a change on a screen, dialog, sheet or sticky bar (Save, Send, Create, Approve) is **neutral solid**. A destructive action is a red outline until it is confirmed, and its confirmation's one **solid red** button names what it does ("Deactivate Ravi", "Discard changes"), never "OK" or "Yes". Backing out (Cancel, Keep editing, Review) is a neutral outline anyone can see. A button that only opens a form or a confirmation is neutral solid too ("Request leave", "Approve all 3"). Red is never decoration: selected tabs and navigation stay neutral, focus is a neutral ring, and red otherwise appears only as error text with an icon, the count badge that asks for attention, and urgent states, always with a word.
 
+### 2.1 One truth: the glossary (owner-approved 30 Nov 2026, v3.1)
+**One number, one meaning, one place.** Each word below has one definition, computed in one place (one SQL function in `app.*` for the server side, one TS domain function for the screens) and reused by every screen, report, email and notification. A contract test (`supabase/tests/database/one_truth_contract.test.sql`) seeds one fixture and proves every surface reports the same counts. Spec: `docs/handoff/one-truth-spec.md`.
+
+| Word | Means | Computed in |
+|---|---|---|
+| **Overdue** | Not done, and its date or deadline has passed. A task handed in and waiting for the Owner is **"waiting for you"**, never overdue. Held work is never overdue. | `app.task_is_overdue()`, `app.deliverable_is_overdue()`; TS `isTaskOverdue`, `deliverableStatus` |
+| **Pending** (deliverables) | Planned, not done, not yet due, not on hold. Called **"On track"** on screen. | `app.deliverable_status()` |
+| **No date** (deliverables, v3.0.2) | Planned in a running cycle with no planned date, not done, period not yet ended. Shown in amber. Its period date is the cycle's end (or the project's delivery date); once that passes it is **Overdue**. | `app.deliverable_period_date()`, `app.deliverable_status()` |
+| **Done** | Finished. A deliverable is done when approved (since D3, the same step). Revenue still counts a one-time project when the project completes, and Revenue says so. | `app.deliverable_status()` |
+| **On time** | "x of y done (z%)": done on or before its date. The denominator is always "done". | `onTimeLabel` |
+| **Waiting** | Needs the Owner's decision. A waiting attendance day is never counted as present or absent anywhere. | `app.decisions_waiting()`, `app.attendance_bucket()` |
+| **Late** (attendance) | A cleared Late disappears everywhere: Today, the end-of-day report, the month counts. | (v7.0) |
+| **Free / Half day** | Someone on a half day is "Half day", never "Free". | (v6.0) |
+
+Rules that follow from it: numbers on a card add up (deliverables: Done + Overdue + No date + On track + On hold = Planned); one home per question (what needs me now → Today; what do I decide → Approvals; how did we do over a period → Reports; money → Revenue; who's where → Calendar; the others link to the home); the same words everywhere ("deliverables", never "client items"; one time format: "3 h late", "2 days late", "waiting 1 day"); told once (one fact reaches the Owner once a morning, in the 08:00 IST morning message, WORKFLOWS §9).
+
 ---
 
 ## 3. Roles

@@ -35,7 +35,7 @@ export type WeekDay = {
   date: ISODate;
   holiday: string | null;
   /** The open tasks due that day that are not events (the calendar's "3 due"), each by name. */
-  due: readonly { id: string; title: string; dueAt: string }[];
+  due: readonly { id: string; title: string; dueAt: string; overdue?: boolean }[];
   /** The day's event tasks, in the calendar's order (all-day first, then by time). */
   events: readonly { id: string; title: string; startAt: string | null; detail?: string | null }[];
 };
@@ -43,6 +43,12 @@ export type WeekDay = {
 /** A row: the time column, the words, where a tap goes, and what it is. */
 export type WeekRow = {
   kind: "holiday" | "leave" | "event" | "due";
+  /**
+   * v3.2 (one truth spec §A): what makes the row an exception, the only rows that carry a chip on the
+   * Owner's Today: a deadline overdue (by the one definition), someone on leave, a holiday. A plain
+   * deadline or an event is none.
+   */
+  exception?: "overdue" | "leave" | "holiday" | null;
   /** "All day", "11:49 am", "6:00 pm". */
   when: string;
   title: string;
@@ -50,6 +56,12 @@ export type WeekRow = {
   detail?: string | null;
   href: string;
   key: string;
+  /**
+   * v3.2.1 (owner-approved sample, the Owner's Today): a leave row's parts, for one row per item
+   * ("Prakyat" · "until Thu 15" · the chip "On leave" or "Half day"): the name alone, the span's
+   * end, and the kind of leave. Absent on any other row.
+   */
+  leave?: { who: string; until: string | null; kind: "leave" | "half_day" | "comp_leave" };
 };
 
 /** A day's block: its word and its rows. */
@@ -127,6 +139,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   if (day.holiday !== null) {
     rows.push({
       kind: "holiday",
+      exception: "holiday",
       when: "All day",
       title: `Holiday: ${day.holiday}`,
       href: dayHref(day.date, today),
@@ -150,6 +163,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   for (const task of due) {
     rows.push({
       kind: "due",
+      exception: task.overdue ? "overdue" : null,
       when: clockWord(task.dueAt),
       title: task.title,
       href: `/tasks/${task.id}`,
@@ -184,10 +198,16 @@ export function weekBlocks(input: {
     const rows = leaveByDay.get(span.from) ?? [];
     rows.push({
       kind: "leave",
+      exception: "leave",
       when: "All day",
       title: `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}${spanTail(span.from, span.to, input.today)}`,
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
+      leave: {
+        who: span.memberId === input.selfId ? "You" : span.name,
+        until: span.from === span.to ? null : `until ${shortDay(span.to, input.today)}`,
+        kind: span.kind,
+      },
     });
     leaveByDay.set(span.from, rows);
   }
@@ -271,4 +291,12 @@ export function ownLeaveDays(
     }
   }
   return days;
+}
+
+/**
+ * v3.2.1: a deadline's time column on the Owner's Today, "Due 6 pm" ("Due 6:30 pm"): the clock
+ * word without a ":00".
+ */
+export function dueWhen(when: string): string {
+  return `Due ${when.replace(/:00(?= [ap]m$)/, "")}`;
 }

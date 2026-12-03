@@ -219,6 +219,7 @@ const DESIGN_TOKEN_EXCEPTIONS = [
   "core/notifications/email-content.ts",
   "core/notifications/digest-content.ts",
   "core/notifications/weekly-digest-content.ts",
+  "core/notifications/morning-message-content.ts",
   "modules/team/domain/invite.ts",
   "core/ui/theme/theme-color.ts",
   "app/global-error.tsx",

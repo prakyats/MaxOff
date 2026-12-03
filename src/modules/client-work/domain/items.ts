@@ -284,20 +284,23 @@ export type AdminGroup<T> = { adminId: string | null; name: string; rows: T[] };
 
 /**
  * The Owner's view of the list, grouped by the client's Admin (amendment C E1): Admins by name,
- * the Owner's own clients (no Admin) last.
+ * the Owner's own clients last, as ONE group "Yours" (`adminId` null): no Admin, or run by him
+ * (`ownerId`, v3.0.1).
  */
 export function groupByAdmin<T extends Pick<ItemRow, "adminId">>(
   rows: readonly T[],
   names: Readonly<Record<string, string>>,
+  ownerId: string | null = null,
 ): AdminGroup<T>[] {
   const groups = new Map<string, AdminGroup<T>>();
   for (const row of rows) {
-    const key = row.adminId ?? "";
+    const adminId = row.adminId === ownerId ? null : row.adminId;
+    const key = adminId ?? "";
     let group = groups.get(key);
     if (!group) {
       group = {
-        adminId: row.adminId,
-        name: row.adminId ? (names[row.adminId] ?? "An Admin") : "No Admin (yours)",
+        adminId,
+        name: adminId ? (names[adminId] ?? "An Admin") : "Yours",
         rows: [],
       };
       groups.set(key, group);

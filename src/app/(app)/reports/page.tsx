@@ -4,15 +4,33 @@ import { Suspense } from "react";
 
 import { startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
+import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { PageHeader } from "@/core/ui/composites/page-header";
 
-import { parsePeriod } from "@/modules/reports";
-import { type ISODate, todayIST } from "@/core/time";
+import {
+  type BoardClient,
+  clientWorkKey,
+  daysLeftIn,
+  listClientBoard,
+  getWorkStuckCount,
+  monthKey,
+  monthOf as periodMonthOf,
+  parsePeriod,
+  periodShare,
+  previousPeriod,
+  ReportRowKey,
+  ReportRowKeySkeleton,
+  ReportsBrief,
+  ReportsBriefSkeleton,
+  stuckKey,
+  sumBoard,
+} from "@/modules/reports";
+import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/attendance";
-import { listOnHold } from "@/modules/client-work";
+import { TodayRevenueLine } from "@/modules/revenue";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
 import { type MonthReminder, readMonthReminder } from "@/modules/revenue";
@@ -21,9 +39,8 @@ import type { MonthSummary } from "@/modules/attendance";
 import { AdminReport } from "./admin-report";
 import { REPORTS_DESCRIPTION } from "./copy";
 import { monthStrip } from "./month-strip";
-import { MonthCloseLine } from "./month-close-line";
+import { MonthCloseLine, MonthCloseLineSkeleton } from "./month-close-line";
 import { MonthStripSkeleton, MonthStripView } from "./month-strip-view";
-import { type HeldProject, OnHoldLine } from "./on-hold-line";
 import {
   OWNER_REPORTS,
   REPORT_LINES_CLASS,
@@ -63,47 +80,114 @@ export default async function ReportsPage({
   const approved = can(viewer.role, "expenses.decide")
     ? listApprovedInMonth(monthRange(month))
     : Promise.resolve(null);
-  // v1.9 W8: "On hold · n deliverables" this month (every client's, a count: never money).
-  const range = monthRange(month);
-  const held = listOnHold(range.first as ISODate, range.last as ISODate);
+  // v3.4 the brief (Reports at a glance): this month's deliverables for every client (the By Admin
+  // board's own read, summed) and how many are stuck over 3 days (`report_work_stuck_count`, the
+  // stuck half of Where work is stuck's read without its stage durations: A/B 3 Dec). Both
+  // after the permission check, both counts only, streamed behind the brief's skeleton.
+  const today = todayIST();
+  const period = periodMonthOf(today);
+  const before = previousPeriod(period);
+  const board = listClientBoard(period.from, period.to, before.from, before.to);
+  const stuck = getWorkStuckCount();
   // v3.5 U6: "September isn't closed yet" (WORKFLOWS §7.3), only with `finance.view` (the Owner):
-  // one light read of months (never money), started here beside the others and streamed, so the
-  // page waits for nothing; an Admin's branch above never sends it.
+  // one light read of months (never money), started here beside the others and streamed into the
+  // Revenue row's footer, so the page waits for nothing; an Admin's branch above never sends it.
   const reminder = can(viewer.role, "finance.view") ? readMonthReminder() : Promise.resolve(null);
-  startEarly(summaries, approved, held, reminder);
+  startEarly(summaries, approved, board, stuck, reminder);
+  const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
     <>
       <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
+      <div className="mb-4">
+        <Suspense
+          fallback={
+            // The page's own wait for the brief (loading-screens holds its board read here).
+            <div data-slot="reports-brief-pending">
+              <ReportsBriefSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
+            </div>
+          }
+        >
+          <BriefSection
+            board={board}
+            stuck={stuck}
+            month={monthName}
+            share={periodShare(period, today)}
+            daysLeft={daysLeftIn(period, today)}
+          />
+        </Suspense>
+      </div>
       <Suspense fallback={<MonthStripSkeleton />}>
         <MonthStripSection summaries={summaries} approved={approved} month={monthLabel(month)} />
       </Suspense>
-      <Suspense fallback={null}>
-        <OnHoldSection held={held} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <MonthCloseSection reminder={reminder} />
-      </Suspense>
       <ul data-slot="reports-list" className={REPORTS_LIST_CLASS}>
-        {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) => (
-          <li key={report.key}>
-            <DrillLink
-              href={report.href}
-              data-slot="report-link"
-              className={cn(
-                REPORT_ROW_CLASS,
-                "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-              )}
-            >
-              <span className={REPORT_LINES_CLASS}>
-                <span className="text-sm font-medium">{report.label}</span>
-                <span className="text-muted-foreground text-sm">{report.description}</span>
-              </span>
-              <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            </DrillLink>
-          </li>
-        ))}
+        {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) =>
+          report.glance === "revenue" ? (
+            // v3.4: the masked Today line (v2.5), its own Show and Open Revenue; no money read.
+            // v3.5: the month close reminder is this item's footer, where the locked landing
+            // (v3.7) puts it in the Money card that replaces this row.
+            <li key={report.key} data-slot="reports-money">
+              <TodayRevenueLine today={today} variant="row" />
+              <Suspense fallback={<MonthCloseLineSkeleton />}>
+                <MonthCloseSection reminder={reminder} />
+              </Suspense>
+            </li>
+          ) : (
+            <li key={report.key}>
+              <DrillLink
+                href={report.href}
+                data-slot="report-link"
+                className={cn(
+                  REPORT_ROW_CLASS,
+                  "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                )}
+              >
+                <span className={REPORT_LINES_CLASS}>
+                  <span className="text-sm font-medium">{report.label}</span>
+                  {report.glance ? (
+                    <Suspense fallback={<ReportRowKeySkeleton />}>
+                      <RowKeySection
+                        glance={report.glance}
+                        board={board}
+                        stuck={stuck}
+                        summaries={summaries}
+                      />
+                    </Suspense>
+                  ) : null}
+                  <span className="text-muted-foreground text-sm">{report.description}</span>
+                </span>
+                <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              </DrillLink>
+            </li>
+          ),
+        )}
       </ul>
     </>
+  );
+}
+
+/** The brief (v3.4), streamed: its two reads together, then the ring, the bar and the stuck row. */
+async function BriefSection({
+  board,
+  stuck,
+  month,
+  share,
+  daysLeft,
+}: {
+  board: Promise<BoardClient[]>;
+  stuck: Promise<{ total: number; red: number }>;
+  month: string;
+  share: number;
+  daysLeft: number | null;
+}) {
+  const [clients, waiting] = await Promise.all([board, stuck]);
+  return (
+    <ReportsBrief
+      totals={sumBoard(clients)}
+      stuck={waiting.total}
+      month={month}
+      share={share}
+      daysLeft={daysLeft}
+    />
   );
 }
 
@@ -131,28 +215,39 @@ async function MonthStripSection({
   return <MonthStripView strip={strip} month={month} />;
 }
 
-/** "On hold · n deliverables" (v1.9 W8), streamed: nothing at all when no project is on hold. */
-async function OnHoldSection({ held }: { held: Promise<HeldProject[]> }) {
-  const projects = await held;
-  if (projects.every((project) => project.deliverables === 0)) return null;
-  return (
-    <div className="mb-4">
-      <OnHoldLine held={projects} />
-    </div>
-  );
+/**
+ * A report row's key number and mini bar (v3.4), streamed from the reads the page already makes:
+ * the board (Client work), the stuck list (Where work is stuck), the month summary (Month).
+ */
+async function RowKeySection({
+  glance,
+  board,
+  stuck,
+  summaries,
+}: {
+  glance: "month" | "stuck" | "client-work";
+  board: Promise<BoardClient[]>;
+  stuck: Promise<{ total: number; red: number }>;
+  summaries: Promise<MonthSummary[]>;
+}) {
+  const rowKey =
+    glance === "client-work"
+      ? clientWorkKey(sumBoard(await board))
+      : glance === "stuck"
+        ? stuckKey(await stuck)
+        : monthKey(await summaries);
+  return <ReportRowKey rowKey={rowKey} />;
 }
 
 /**
- * The month close reminder (v3.5 U6), streamed: nothing when no month is due, or when its read
- * fails (a reminder never takes the page down; the Revenue page's month header still links to the
- * close screen).
+ * The month close line (v3.5 U6), streamed into its fixed box: due, the oldest month not closed;
+ * otherwise, or when its read fails, the quiet line (a reminder never takes the page down; the
+ * Revenue page's month header still links to the close screen).
  */
 async function MonthCloseSection({ reminder }: { reminder: Promise<MonthReminder | null> }) {
-  const due = await reminder.catch(() => null);
-  if (!due) return null;
-  return (
-    <div className="mb-4">
-      <MonthCloseLine reminder={due} today={todayIST()} />
-    </div>
-  );
+  const due = await reminder.catch((error: unknown) => {
+    captureException(error);
+    return null;
+  });
+  return <MonthCloseLine reminder={due} today={todayIST()} />;
 }

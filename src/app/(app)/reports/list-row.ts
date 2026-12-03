@@ -14,9 +14,18 @@ type OwnerReport = {
   href: string;
   description: string;
   permission?: PermissionKey;
+  /**
+   * v3.4 at a glance: the row's key number and mini bar, from a read already on the page
+   * ("revenue" is the masked Today line instead: nothing of the money is read until a tap).
+   */
+  glance?: "revenue" | "month" | "stuck" | "client-work";
 };
 
-/** The reports the Owner can open today (kickoff 3b decision 30: Month is the first; 6.5: End of day). */
+/**
+ * The reports the Owner can open (kickoff 3b decision 30: Month is the first; 6.5: End of day;
+ * 9.2: Revenue; v3.0: People, Stage durations and Client work; v3.3: Stage durations became Where work
+ * is stuck).
+ */
 export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
   // 9.2 (v2.1): money, so only with `finance.view` (the Owner alone holds it). First: it is the
   // month's headline.
@@ -26,6 +35,7 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/revenue",
     description: "Client work in rupees: Potential, Achieved and Remaining, client by client.",
     permission: "finance.view",
+    glance: "revenue",
   },
   {
     key: "month",
@@ -33,6 +43,7 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/month",
     description:
       "Everyone's month: days worked, additional leave, comp leave, overtime and expenses to pay.",
+    glance: "month",
   },
   {
     key: "end-of-day",
@@ -40,6 +51,28 @@ export const OWNER_REPORTS: readonly OwnerReport[] = Object.freeze([
     href: "/reports/end-of-day",
     description:
       "Each day's attendance, decisions, tasks, approvals and tomorrow's events: today live, every day before saved.",
+  },
+  {
+    key: "people",
+    label: "People",
+    href: "/reports/people",
+    description:
+      "Each person's tasks for the period you choose: completed, on time, revision loops, and the tasks that ran late.",
+  },
+  {
+    key: "stages",
+    label: "Where work is stuck",
+    href: "/reports/stages",
+    description:
+      "Deliverables waiting more than 3 days at a stage, the slowest steps, and each project's slowest stage.",
+    glance: "stuck",
+  },
+  {
+    key: "client-work",
+    label: "Client work",
+    href: "/reports/client-work",
+    description: "Each client's deliverables: planned and done, on time, overdue and on hold.",
+    glance: "client-work",
   },
 ]);
 

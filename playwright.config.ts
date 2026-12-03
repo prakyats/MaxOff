@@ -34,7 +34,8 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * of the other specs would feel. So the suite runs with the switch off (`global-setup.ts`) and
  * these specs run alone, one file at a time, after every other project (like owner-bulk).
  */
-const WORKING_HOURS_SPECS = /working-hours\.spec\.ts$/;
+// v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts).
+const WORKING_HOURS_SPECS = /(working-hours|today-routine)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
@@ -42,11 +43,15 @@ const PUSH_CRON_SPECS = /push-(cron|quiet)\.spec\.ts$/;
 const LAUNCH_SPECS = /launch\.spec\.ts$/;
 const MOTION_SPECS = /motion\.spec\.ts$/;
 const REFRESH_SPECS = /refresh\.spec\.ts$/;
-const PRE_HYDRATION_SPECS = /pre-hydration\.spec\.ts$/;
+// The back control persisting across its header streaming in (fix-stable-back) is a pre-hydration
+// tap too: the same two phone widths.
+const PRE_HYDRATION_SPECS = /(pre-hydration|stable-back)\.spec\.ts$/;
 const EDIT_PATTERN_SPECS = /edit-pattern\.spec\.ts$/;
 const CUSTOM_FIELDS_SPECS = /custom-fields\.spec\.ts$/;
 const STORAGE_SPECS = /storage\.spec\.ts$/;
 const CLIENTS_SPECS = /clients\.spec\.ts$/;
+// v3.0.1: the Owner as a client's assignee (pickers, 44 px targets at 375 and 430 px).
+const OWNER_ASSIGNEE_SPECS = /owner-assignee\.spec\.ts$/;
 const SELECT_SPECS = /select\.spec\.ts$/;
 const EXTRA_WORK_SPECS = /extra-work\.spec\.ts$/;
 /** v2.0.1: flexible comp leave, the split day (one seeded Crew member per project). */
@@ -95,6 +100,10 @@ const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
 const MONTH_CLOSE_SPECS = /month-close\.spec\.ts$/;
 // Fresh data on back and reload (6b.17a): both phone widths, as every navigation spec.
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
+// v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
+const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
+/** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
+const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -259,6 +268,7 @@ export default defineConfig({
         CUSTOM_FIELDS_SPECS,
         STORAGE_SPECS,
         CLIENTS_SPECS,
+        OWNER_ASSIGNEE_SPECS,
         SELECT_SPECS,
         EXTRA_WORK_SPECS,
         SPLIT_LEAVE_SPECS,
@@ -296,6 +306,8 @@ export default defineConfig({
         VIEW_SCROLL_SPECS,
         BILLING_SPECS,
         REVENUE_SPECS,
+        WORK_STUCK_SPECS,
+        REPORTS_GLANCE_SPECS,
         COMPLETE_PROMPT_SPECS,
         MONTH_CLOSE_SPECS,
         REVENUE_DAILY_SPECS,

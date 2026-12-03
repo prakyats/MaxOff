@@ -14,7 +14,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(61);
+select plan(62);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -224,7 +224,12 @@ select is((select count(*)::integer from public.project_cycles where generated_b
 -- Made at 00:00 IST (the trigger stamps now(); this run is today's midnight).
 update public.project_cycles set ready_armed_at = pg_temp.at(0, '00:00') where generated_by = 'schedule';
 select is(app.client_work_alerts(pg_temp.at(0, '07:59')), 0, 'nothing before 08:00 IST');
-select is(app.client_work_alerts(pg_temp.at(0, '08:00')), 2, 'at 08:00 IST: one combined notice per Admin');
+-- v3.0.2: the same run also nudges each Admin, once per client per cycle, about the new cycles' undated
+-- deliverables (deliverables_no_date), so 2 + 2.
+select is(app.client_work_alerts(pg_temp.at(0, '08:00')), 4, 'at 08:00 IST: one combined notice per Admin (and the no-date nudges)');
+select is((select string_agg(m.role::text, ',' order by m.role) from public.notifications x
+           join public.members m on m.id = x.recipient_id where x.kind = 'deliverables_no_date'),
+  'admin,admin', 'v3.0.2: one no-date nudge per client, to its Admin only');
 select is((select string_agg(p.name || '=' || c.generated_by || '/' || c.period_start::text || '/' || (c.created_by is null)::text, ', ' order by p.name)
            from public.project_cycles c join public.projects p on p.id = c.project_id
            where p.id in (pg_temp.fx('pm1'), pg_temp.fx('pm2'), pg_temp.fx('pw'), pg_temp.fx('pb'))),
@@ -255,16 +260,16 @@ select is((pg_temp.last('admin2', 'cycle_generated')).title,
   'one project: its label and name');
 select is((pg_temp.last('admin2', 'cycle_generated')).link,
   '/clients/' || pg_temp.fx('client_b') || '/projects/' || pg_temp.fx('pb'), 'opening it');
-select is(pg_temp.n('owner') + pg_temp.n('admin2') + pg_temp.n('admin'), 2::bigint, 'the Owner is not told');
+select is(pg_temp.n('owner') + pg_temp.n('admin2', 'cycle_generated') + pg_temp.n('admin', 'cycle_generated'), 2::bigint, 'the Owner is not told');
 select is((select string_agg(kind || '/' || (answers_at = pg_temp.at(0, '00:00'))::text, ',') from public.client_work_alerts
-           where entity_id in (select id from public.project_cycles where project_id = pg_temp.fx('pb'))),
+           where entity_id in (select id from public.project_cycles where project_id = pg_temp.fx('pb')) and kind <> 'no_date_notice'),
   'cycle_generated/true', 'the send is recorded, answering the cycle''s arming');
 select is(app.client_work_alerts(pg_temp.at(0, '08:05')), 0, 'the next run sends nothing twice');
 select is(app.client_work_alerts(pg_temp.at(1, '08:00')), 0, 'nor the next morning');
 
 -- Idempotent --------------------------------------------------------------------------------------------
 select is(app.cycle_generate(now()), 0, 'a second run creates nothing');
-select is(pg_temp.total(), 2::bigint, 'and tells nobody again');
+select is(pg_temp.total(), 4::bigint, 'and tells nobody again (the 08:00 notices and nudges only)');
 select is(app.cycle_generate(now() - interval '1 minute'), 0, 'an early re-run neither');
 
 -- A manual start is kept; the next period comes on its night ---------------------------------------

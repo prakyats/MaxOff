@@ -1,7 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { addISTDays, todayIST } from "../src/core/time";
-import { memberIdOf, openMoreOptions, serviceInsert, serviceSelect, USERS } from "./helpers";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
+import {
+  memberIdOf,
+  openMoreOptions,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  USERS,
+} from "./helpers";
 
 /**
  * The in-app guide's screenshots, one entry per picture (ROADMAP 6b.14, Release 2). Read by
@@ -879,7 +886,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/today",
     highlight: (page) => slot(page, "today-approvals"),
     crop: main,
-    alt: "Today with the Needs you card highlighted, listing what waits for a decision.",
+    alt: "Today with Needs you highlighted: two lines per decision, the name over what it is, the routine days folded into Approve all.",
   },
   {
     id: "owner/attendance-board",
@@ -887,7 +894,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "today-strip"),
     crop: main,
     badge: 2,
-    alt: "Today with the attendance counts highlighted.",
+    alt: "Today with the Attendance card's three counts highlighted.",
   },
   {
     id: "owner/today-late-line",
@@ -895,7 +902,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="today-hours-line"][data-line="late"]:visible'),
     crop: (page) => slot(page, "today-attendance-card"),
     badge: 3,
-    alt: "Today's Attendance card with the amber 1 started late today line highlighted.",
+    alt: "Today's Attendance card with its amber 1 started late row highlighted.",
   },
   {
     id: "owner/everyone-today",
@@ -1034,7 +1041,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/clients",
     highlight: (page) => button(page, "Actions for Sample Client"),
     crop: main,
-    alt: "Clients with a row's actions button highlighted, where Change Admin is.",
+    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
   },
   {
     id: "owner/client-states",
@@ -1043,6 +1050,18 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.getByRole("menuitem", { name: "Pause" }),
     crop: main,
     alt: "A client's menu open with Pause highlighted.",
+  },
+  {
+    // v3.0.1: the Owner can run a client himself; the picker offers him first, "‹Name› (Owner)".
+    id: "owner/client-runner",
+    path: (demo) => `/clients/${demo.clientId}`,
+    prepare: async (page) => {
+      await openMenu(page, "Actions for Sample Client", "Change who runs it");
+      await layer(page).getByRole("combobox").click();
+    },
+    highlight: (page) => page.getByRole("option", { name: /\(Owner\)$/ }),
+    crop: main,
+    alt: "Change who runs Sample Client, its list open with the Owner's own name, marked (Owner), highlighted.",
   },
   {
     id: "owner/new-project",
@@ -1204,11 +1223,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/today-revenue",
     path: "/today",
-    // The main column's last line (above This week on a phone): masked, before the tap.
+    // The main column's last row (above This week on a phone): masked, before the tap.
     prepare: (page) => slot(page, "today-revenue").scrollIntoViewIfNeeded(),
     highlight: (page) => slot(page, "today-revenue-toggle"),
     crop: (page) => slot(page, "today-revenue"),
-    alt: "The last line of Today's main list: this month's achieved and potential amounts hidden as dots with Show, highlighted, and Open Revenue beside it.",
+    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
   },
   // v2.1 (9.2): Reports → Revenue, the month in rupees. The Owner's alone.
   {
@@ -1291,10 +1310,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/reports",
     path: "/reports",
-    highlight: (page) => page.getByRole("link", { name: /^Month/ }),
+    // v3.4: the brief first (Reports at a glance).
+    highlight: (page) => slot(page, "reports-brief"),
     crop: main,
     badge: 2,
-    alt: "Reports with the Month report highlighted.",
+    alt: "Reports with the brief highlighted: this month's deliverables as a ring and four numbers, the bar that adds up, the pace and days left, and how many are stuck over 3 days.",
   },
   {
     id: "owner/report-month-counts",
@@ -1311,9 +1331,78 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/report-eod",
     path: () => `/reports/end-of-day/${todayIST()}`,
-    highlight: (page) => slot(page, "eod-attendance"),
+    highlight: (page) => slot(page, "eod-client-work"),
     crop: main,
     badge: 3,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
+  },
+  // v3.0: the Owner's reports.
+  {
+    id: "owner/report-people",
+    path: "/reports/people?period=month",
+    highlight: (page) => page.locator('[data-slot="person-card"]').first(),
+    crop: main,
+    badge: 3,
+    alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
+  },
+  {
+    id: "owner/report-stages",
+    path: "/reports/stages?period=month",
+    // v3.3: two demo deliverables wait at their next stage, so Stuck now has rows: Reel 3's Script
+    // ticked 6 days ago (red) and Launch film's 4 days ago (amber). Only count pictures follow.
+    prepare: async (page) => {
+      await tickDaysAgo("Monthly retainer", "Reel 3", "Script", 6);
+      await tickDaysAgo("Launch video", "Launch film", "Script", 4);
+      await page.reload();
+      await slot(page, "stuck-now").waitFor();
+    },
+    highlight: (page) => slot(page, "stages-report").locator("section").first(),
+    crop: main,
+    badge: 3,
+    alt: "Where work is stuck with Stuck now highlighted: each deliverable waiting more than 3 days, with its client, stage, who runs the client and the days, oldest first.",
+  },
+  {
+    id: "owner/report-client-work",
+    path: "/reports/client-work?period=month",
+    highlight: (page) => page.locator('[data-slot="client-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
+  },
+  {
+    id: "owner/report-client-work-admin",
+    path: "/reports/client-work?period=month&view=admin",
+    highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work By Admin with an Admin's card highlighted: the done ring and status, Overdue with the ones from earlier, No date, On track and On hold, the bar that adds up, the month line with the next thing to do, the facts row, and each client on one line with its own bar.",
+  },
+  {
+    id: "owner/client-summary",
+    path: (demo) => `/clients/${demo.clientId}`,
+    // v3.4: the ring makes the section taller; it is centred so it is whole in the picture.
+    prepare: (page) =>
+      page
+        .locator('[data-slot="client-deliverables"]')
+        .evaluate((section) => section.scrollIntoView({ block: "center" })),
+    highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
+    // The section alone: the Overview above it is taller than the picture.
+    crop: (page) => page.locator('[data-slot="client-deliverables"]'),
+    badge: 2,
+    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
   },
 ];
+
+/** Ticks a demo deliverable's stage some days ago (the guide's local stack only). */
+async function tickDaysAgo(project: string, item: string, stage: string, days: number) {
+  const [row] = await serviceSelect<{ id: string }>(
+    `project_items?select=id,projects!inner(name)&title=eq.${encodeURIComponent(item)}&projects.name=eq.${encodeURIComponent(project)}&limit=1`,
+  );
+  await serviceUpdate(
+    `project_item_stage_list?item_id=eq.${row?.id}&name=eq.${encodeURIComponent(stage)}`,
+    {
+      done_at: new Date(systemClock().getTime() - days * 86_400_000).toISOString(),
+      done_by: await memberIdOf(USERS.admin.email),
+    },
+  );
+}
