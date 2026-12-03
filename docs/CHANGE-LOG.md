@@ -4,6 +4,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 3 Dec 2026 | **Released `v3.7.0` to production** (owner tagged `51caed43`; production deploy 47138160429 succeeded, health 200). Reports landing, final: four cards (Work, Tasks, Team, Money), each opening its page; working days left; on time against last month at the same point; Money's month-close row kept empty for v3.5. | Owner, Reports landing (locked design). | tag `v3.7.0`, PR #205 |
 | 3 Dec 2026 | **Released `v3.6.0` to production** (owner tagged `667ea463`; production deploy 47127067291 succeeded at 14:28 UTC, health 200). Reports at a glance, part 2: Revenue's ring and last six months, Month decluttered with day strips, Tasks by person, one Remaining (only what is still open). | Owner, Reports at a glance (part 2). | tag `v3.6.0`, PR #202 |
 | 3 Dec 2026 | **Released `v3.4.0` to production** (tagged `8de71a2e`; production deploy 47080104716 succeeded, health 200). Reports at a glance, part 1. | Owner, Reports at a glance (part 1: the brief and the client page). | tag `v3.4.0`, PR #199 |
 | 3 Dec 2026 | **Released `v3.2.1` to production** (owner checked staging, tagged `c7584e6f`, approved the deploy). Today readable on phones: two-line Needs you rows, one Attendance card, one-line money row, This week said once. Also: workflow rules (one walk, A/B gate, one logged re-run for known flakes). | Owner, from staging v3.2. | tag `v3.2.1`, PR #197, #198 |
