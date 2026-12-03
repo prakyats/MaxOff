@@ -81,6 +81,12 @@ import {
 } from "./reads";
 
 /**
+ * The bar's Tasks tab: Today's task rows prefetch only once its own loading prefetch has left, so
+ * that prefetch keeps the form a cold reopen asks for (`core/ui/navigation/tab-prefetch-gate.ts`).
+ */
+const TASKS_TAB = "/tasks";
+
+/**
  * The Owner's Today, **v3.2 "Today"** (owner-approved spec `docs/handoff/one-truth-spec.md` §A; PRODUCT
  * §2.1 "One truth"; it replaces the 6.2 / 6b.7 / V5b layout). Four blocks, in this order, nothing twice:
  *
@@ -295,7 +301,14 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
       <PhoneDateLine line={dateLine(today)} />
       <DayColumns
         slot="owner-today"
-        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} chips="exceptions" />}
+        week={
+          <ThisWeek
+            blocks={week.blocks}
+            hidden={week.hidden}
+            chips="exceptions"
+            waitForTab={TASKS_TAB}
+          />
+        }
         main={
           <>
             {/* 1. Needs you. With nothing waiting, one quiet line and no heading. */}
@@ -408,6 +421,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         detail={`Due today, ${formatTime(row.dueAt)}`}
                         waiting={null}
                         action="Open"
+                        waitForTab={TASKS_TAB}
                       />
                     ))}
                   </ul>
@@ -456,6 +470,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       faceOf={(id) => faces[id]}
                       today={today}
                       now={now}
+                      waitForTab={TASKS_TAB}
                     />
                   ) : null}
                 </div>

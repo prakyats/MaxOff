@@ -6,6 +6,7 @@ import { cn } from "@/core/lib/utils";
 import { CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
+import { TabGatedLink } from "@/core/ui/composites/tab-gated-link";
 import {
   APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
@@ -165,8 +166,11 @@ export function ApprovalPersonRow({
   waiting,
   action = "Review",
   slot = "approval-person-row",
+  waitForTab,
 }: {
   href: string;
+  /** Its prefetch waits for this tab's (`TabGatedLink`; Today's own task rows). */
+  waitForTab?: string;
   kind: string;
   name: string;
   /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
@@ -177,24 +181,37 @@ export function ApprovalPersonRow({
   detail: string;
   waiting: { label: string; tone: "muted" | "attention" | "danger" } | null;
 }) {
+  const className = cn(
+    "focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+    APPROVAL_ROW_MIN_H,
+    APPROVAL_ROW_WRAP,
+  );
+  const content = (
+    <>
+      {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
+      <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
+        <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
+      </span>
+      <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
+        {action}
+      </span>
+    </>
+  );
   return (
     <li data-slot={slot} className="min-w-0">
-      <Link
-        href={href}
-        className={cn(
-          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-          APPROVAL_ROW_MIN_H,
-          APPROVAL_ROW_WRAP,
-        )}
-      >
-        {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
-        <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
-          <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
-        </span>
-        <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
-          {action}
-        </span>
-      </Link>
+      {waitForTab ? (
+        <TabGatedLink
+          href={href}
+          waitForTab={waitForTab}
+          className={cn("pressable-row", className)}
+        >
+          {content}
+        </TabGatedLink>
+      ) : (
+        <Link href={href} className={cn("pressable-row", className)}>
+          {content}
+        </Link>
+      )}
     </li>
   );
 }
