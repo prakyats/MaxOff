@@ -85,3 +85,26 @@ Owner answers (3 Dec):
 6. Everything Admins see ships together (v3.13).
 
 Shipping order: v3.6 → v3.5 Month close → v3.7 landing → v3.8 → v3.13.
+
+## Master export for an AI agent (owner requirement, 3 Dec)
+
+The Owner's words, in short: one master button exports everything in MaxOff up to the exact moment of the click (for example today at 4 pm) as a `.md` file. The Owner gives that file to an AI agent, which reads it and says what to do tomorrow, what is pending and what is left. The Owner acts as a "human API" instead of connecting MaxOff to an outside AI.
+
+Spec (Exports page, `/reports/exports`, Owner only):
+- **One primary button:** "Export everything (.md) · as of now". The file name and header carry the IST time, e.g. `maxoff-2026-12-18-1600-IST.md`.
+- **Content, in order:**
+  1. a short "how to read this" header written for the AI;
+  2. today so far: attendance, decisions, tasks done, deliverables done;
+  3. everything waiting for the Owner, by kind, with its age;
+  4. tasks that are open, overdue or due tomorrow, with their owner and deadline;
+  5. client work by client: overdue, no date, stuck over 3 days, nothing planned, on hold;
+  6. the team's month: days, leave, late starts, overtime, comp leave;
+  7. expenses to pay;
+  8. revenue this month (Owner only, decided 3 Dec);
+  9. tomorrow's events;
+  10. what changed in the last 7 days.
+- **Numbers:** every figure uses the same definitions as the screens, through the same reads. A test checks that the file's totals equal the screens'.
+- **When it's built:** on the click only, never at page load.
+- **Record:** each export is audited in `activity_log`.
+- **Money:** allowed for the Owner only (ADR with the unit).
+- **Priority:** it is its own unit, scheduled right after v3.7, ahead of the rest of the Exports page. It is no longer "deferred past launch".
