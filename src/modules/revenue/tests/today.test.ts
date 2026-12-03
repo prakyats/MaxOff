@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { onHoldText, revenueView, toRevenueMonth } from "../domain/revenue";
 import {
   MASKED_AMOUNT,
-  maskedTodayLine,
   monthTotalsOf,
   type MonthTotals,
-  todayRevenueLine,
+  todayRevenueHeadline,
+  todayRevenueSub,
 } from "../domain/today";
 
 const totals = (over: Partial<MonthTotals> = {}): MonthTotals => ({
@@ -18,50 +18,6 @@ const totals = (over: Partial<MonthTotals> = {}): MonthTotals => ({
   notPriced: 0,
   noAmount: 0,
   ...over,
-});
-
-describe("todayRevenueLine: the Owner's line at the end of Today (R5)", () => {
-  it("masks both amounts until tapped: the rupee sign and dots, never a digit", () => {
-    const line = todayRevenueLine(totals(), { masked: true });
-    expect(line).toBe(`November · ${MASKED_AMOUNT} achieved of ${MASKED_AMOUNT}`);
-    expect(line).not.toMatch(/\d/);
-  });
-
-  it("shows the real figures once tapped", () => {
-    expect(todayRevenueLine(totals(), { masked: false })).toBe(
-      "November · ₹45,000 achieved of ₹1,20,000",
-    );
-  });
-
-  it("adds what needs a look, each only above zero", () => {
-    expect(todayRevenueLine(totals({ notPriced: 2 }), { masked: true })).toBe(
-      "November · ₹ ••• achieved of ₹ ••• · 2 not priced",
-    );
-    expect(todayRevenueLine(totals({ notPriced: 2, noAmount: 1 }), { masked: false })).toBe(
-      "November · ₹45,000 achieved of ₹1,20,000 · 2 not priced · 1 with no amount",
-    );
-    expect(todayRevenueLine(totals({ noAmount: 3 }), { masked: true })).toBe(
-      "November · ₹ ••• achieved of ₹ ••• · 3 with no amount",
-    );
-  });
-
-  it("names the month of the read, from any day of it", () => {
-    expect(todayRevenueLine(totals({ month: "2027-01-15" }), { masked: true })).toMatch(
-      /^January · /,
-    );
-  });
-});
-
-describe("todayRevenueLine: On hold (one truth, v3.1 spec)", () => {
-  it("names the month's On hold after the two amounts, masked like them, left out at zero", () => {
-    expect(todayRevenueLine(totals({ onHold: 12000, notPriced: 2 }), { masked: false })).toBe(
-      "November · ₹45,000 achieved of ₹1,20,000 · On hold ₹12,000 · 2 not priced",
-    );
-    expect(todayRevenueLine(totals({ onHold: 12000 }), { masked: true })).toBe(
-      `November · ${MASKED_AMOUNT} achieved of ${MASKED_AMOUNT} · On hold ${MASKED_AMOUNT}`,
-    );
-    expect(todayRevenueLine(totals({ onHold: 0 }), { masked: false })).not.toMatch(/On hold/);
-  });
 });
 
 const C1 = "11111111-1111-4111-8111-111111111111";
@@ -154,9 +110,7 @@ describe("monthTotalsOf: the Today line's figures are the Revenue page's (one tr
 
   it("says the page's own On hold words once tapped", () => {
     const page = revenueView(month, "all").totals;
-    expect(todayRevenueLine(monthTotalsOf(month), { masked: false })).toContain(
-      onHoldText(page.onHold) ?? "",
-    );
+    expect(todayRevenueSub(monthTotalsOf(month))).toContain(onHoldText(page.onHold) ?? "");
   });
 
   it("is all zero for a month with no lines", () => {
@@ -172,20 +126,22 @@ describe("monthTotalsOf: the Today line's figures are the Revenue page's (one tr
   });
 });
 
-describe("maskedTodayLine: the line before the tap, from the date alone (v2.5 review)", () => {
-  it("names the IST month and masks both amounts: no digit, no count", () => {
-    expect(maskedTodayLine("2026-11-25")).toBe(
-      `November · ${MASKED_AMOUNT} achieved of ${MASKED_AMOUNT}`,
+describe("the Today row's two lines (v3.2.1)", () => {
+  it("masks both amounts before the tap: no digit, no count, from the date alone", () => {
+    expect(todayRevenueHeadline("2026-12-01", null)).toBe(
+      `December · ${MASKED_AMOUNT} of ${MASKED_AMOUNT}`,
     );
-    expect(maskedTodayLine("2026-12-01")).toBe(
-      `December · ${MASKED_AMOUNT} achieved of ${MASKED_AMOUNT}`,
-    );
-    expect(maskedTodayLine("2026-11-25")).not.toMatch(/\d/);
+    const line = todayRevenueHeadline("2026-11-20", null);
+    expect(line).toBe(`November · ${MASKED_AMOUNT} of ${MASKED_AMOUNT}`);
+    expect(line).not.toMatch(/\d/);
+    expect(todayRevenueSub(null)).toBe("Revenue achieved");
   });
 
-  it("is the read's masked line without its counts", () => {
-    expect(maskedTodayLine("2026-11-25")).toBe(
-      todayRevenueLine(totals({ notPriced: 0, noAmount: 0 }), { masked: true }),
+  it("shows the figures once tapped, and what needs a look on the second line", () => {
+    expect(todayRevenueHeadline("2026-11-20", totals())).toBe("November · ₹45,000 of ₹1,20,000");
+    expect(todayRevenueSub(totals())).toBe("Revenue achieved");
+    expect(todayRevenueSub(totals({ onHold: 12000, notPriced: 2, noAmount: 1 }))).toBe(
+      "Revenue achieved · On hold ₹12,000 · 2 not priced · 1 with no amount",
     );
   });
 });

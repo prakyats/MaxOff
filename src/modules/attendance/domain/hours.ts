@@ -326,14 +326,17 @@ export function hoursTodayCounts(rows: readonly HoursToday[]): { late: number; a
   };
 }
 
-/** "1 started late today", "2 ended after their end time": null at zero (the line is hidden). */
+/**
+ * The attendance card's footer rows (v3.2.1, owner-approved sample): "1 started late", "2 stayed past
+ * end time": null at zero (the row is hidden).
+ */
 export function lateLineWords(late: number): string | null {
   if (late <= 0) return null;
-  return `${late} started late today`;
+  return `${late} started late`;
 }
 export function afterEndLineWords(count: number): string | null {
   if (count <= 0) return null;
-  return `${count} ended after the end time`;
+  return `${count} stayed past end time`;
 }
 
 /** A board row's working-hours words: "Late 22 min · “Traffic”", "Stay until 8:00 pm". */

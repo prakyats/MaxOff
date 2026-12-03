@@ -3,11 +3,11 @@ import type { TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   acceptFixtureInvite,
+  expectNoHorizontalScroll,
   hydrated,
   inviteFixturePerson,
   removeFixturePerson,
   serviceInsert,
-  serviceSelect,
   storageStateFor,
 } from "./helpers";
 import { systemClock, todayIST } from "../src/core/time";
@@ -23,8 +23,9 @@ import { systemClock, todayIST } from "../src/core/time";
 
 const PASSWORD = "today-v32-local-password";
 const who = (info: TestInfo, n: 1 | 2) => `today-v32-${n}-${info.project.name}@maxoff.local`;
+/** Long, realistic names (v3.2.1: the owner's phone cut names to a letter). */
 const nameOf = (info: TestInfo, n: 1 | 2) =>
-  `Routine ${n === 1 ? "Ana" : "Ben"} (${info.project.name})`;
+  `${n === 1 ? "Lakshmi Venkataraman Iyer" : "Mohanakrishnan Subramaniam"} (${info.project.name})`;
 
 /** Two people of this project, each with today's day waiting (Present, started an hour ago). */
 async function routineDays(info: TestInfo): Promise<string[]> {
@@ -106,5 +107,63 @@ test.describe("v3.2 the Owner's Today", () => {
       /\d+ await your OK/,
     );
     await expect(card.locator('[data-slot="today-count"]')).toHaveCount(3);
+  });
+
+  test("long names stay readable on two lines at 375, 412 and 430 px and 130 and 200 % text (v3.2.1)", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "desktop", "the phone widths");
+    await routineDays(info);
+    await page.goto("/today");
+    await hydrated(page);
+    const list = page.locator('[data-slot="today-approval-rows"]:visible');
+    await expect(list).toBeVisible();
+    for (const width of [375, 412, 430]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const scale of [100, 130, 200]) {
+        await page.evaluate((percent) => {
+          document.documentElement.style.fontSize = `${percent}%`;
+        }, scale);
+        await expectNoHorizontalScroll(page);
+        // Every name, kind and detail on screen: never cut below 64 px (a name cut to "R" fails).
+        const squeezed = await list
+          .locator(
+            '[data-slot="approval-title"], [data-slot="approval-detail"], [data-slot="routine-days-label"]',
+          )
+          .evaluateAll((els) =>
+            els
+              .filter((el) => {
+                const box = el.getBoundingClientRect();
+                if (box.width === 0) return false;
+                const cut = el.scrollWidth > el.clientWidth + 1;
+                return cut && el.clientWidth < 64;
+              })
+              .map((el) => `"${el.textContent?.trim().slice(0, 30)}" ${el.clientWidth}px`),
+          );
+        expect(squeezed, `${width} px at ${scale} %: nothing cut below 64 px`).toEqual([]);
+        if (scale === 100) {
+          // At the default text size the name is whole (ellipsis only when it truly cannot fit).
+          for (const n of [1, 2] as const) {
+            const title = list
+              .locator('[data-slot="approval-title"]')
+              .filter({ hasText: nameOf(info, n) });
+            if ((await title.count()) === 0) continue;
+            // Whole, or cut only when it fills its line (beside the button there is no more room).
+            const fits = await title.first().evaluate((el) => {
+              const whole = el.scrollWidth <= el.clientWidth + 1;
+              const line = el.parentElement?.getBoundingClientRect().width ?? 0;
+              return whole || el.getBoundingClientRect().width >= line - 24;
+            });
+            expect(
+              fits,
+              `${nameOf(info, n)} whole, or cut only at its line's end, at ${width} px`,
+            ).toBe(true);
+          }
+        }
+      }
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "";
+      });
+    }
   });
 });

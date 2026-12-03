@@ -56,6 +56,12 @@ export type WeekRow = {
   detail?: string | null;
   href: string;
   key: string;
+  /**
+   * v3.2.1 (owner-approved sample, the Owner's Today): a leave row's parts, for one row per item
+   * ("Prakyat" · "until Thu 15" · the chip "On leave" or "Half day"): the name alone, the span's
+   * end, and the kind of leave. Absent on any other row.
+   */
+  leave?: { who: string; until: string | null; kind: "leave" | "half_day" | "comp_leave" };
 };
 
 /** A day's block: its word and its rows. */
@@ -197,6 +203,11 @@ export function weekBlocks(input: {
       title: `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}${spanTail(span.from, span.to, input.today)}`,
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
+      leave: {
+        who: span.memberId === input.selfId ? "You" : span.name,
+        until: span.from === span.to ? null : `until ${shortDay(span.to, input.today)}`,
+        kind: span.kind,
+      },
     });
     leaveByDay.set(span.from, rows);
   }
@@ -280,4 +291,12 @@ export function ownLeaveDays(
     }
   }
   return days;
+}
+
+/**
+ * v3.2.1: a deadline's time column on the Owner's Today, "Due 6 pm" ("Due 6:30 pm"): the clock
+ * word without a ":00".
+ */
+export function dueWhen(when: string): string {
+  return `Due ${when.replace(/:00(?= [ap]m$)/, "")}`;
 }

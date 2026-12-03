@@ -309,7 +309,7 @@ function PreviewRow({
         href={`/approvals#${group}`}
         data-slot="approval-row-open"
         className={cn(
-          "pressable-row focus-visible:ring-ring @container/line flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_WORDS,
         )}
       >
