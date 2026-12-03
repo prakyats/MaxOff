@@ -151,9 +151,12 @@ describe("loading.tsx coverage", () => {
     for (const route of ["today", "my-day", "calendar", "reports/end-of-day"]) {
       expect(shapeOf(route), `${route} traces its own screen, not a shape`).toBeUndefined();
     }
-    // The team's month traces its own rows (3b review), under the month switcher.
+    // The team's month traces its own rows (3b review), under the month switcher; since v3.6's
+    // declutter they are drawn by `TeamMonthListSkeleton` (its `loading-team-month` slot, traced
+    // point by point in loading-screens.spec), beside the team card's own skeleton.
     const teamMonth = sourceOf("reports/month");
-    expect(teamMonth).toContain("loading-team-month");
+    expect(teamMonth).toContain("TeamMonthListSkeleton");
+    expect(teamMonth).toContain("TeamMonthGlanceSkeleton");
     expect(teamMonth).toContain("loading-leave-pager");
     // The list sits in a route group so its skeleton never wraps a person (2.9).
     expect(shapeOf("people/(list)")).toBe("cards");

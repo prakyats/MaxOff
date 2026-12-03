@@ -877,7 +877,14 @@ export const OWNER_GUIDE: Guide = {
             note("The Month report does not show salary."),
           ],
           link: { href: "/reports/month", label: "Open Month" },
-          keywords: ["month report", "attendance month", "ring", "days worked", "day strip", "also"],
+          keywords: [
+            "month report",
+            "attendance month",
+            "ring",
+            "days worked",
+            "day strip",
+            "also",
+          ],
         },
         {
           id: "owner-report-eod",
