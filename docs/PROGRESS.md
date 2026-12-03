@@ -43,6 +43,7 @@
 | v3.0.1 Owner as a client's assignee | merged (#174) | **live** (1 Dec); owner checked on staging and prod | — | `docs/handoff/feat-owner-assignee.md` |
 | v3.1 One truth | merged (#175) | **live** as `v3.1.0` (1 Dec); India check waived (owner) | — | `docs/handoff/phase-v31-one-truth.md` |
 | v3.0.2 Undated deliverables count | `fix-undated-deliverables` | helpers, v2 reads, By Admin card, no-date nudge, docs, guide + pictures, e2e done; `pnpm check` green | Owner Today row after v3.2 → speed gate → full CI → READY | `docs/handoff/fix-undated-deliverables.md` |
+| v3.0.2 tests follow-up | `test-v302-followup` | pgTAP 144 (an escalation) and 153 (window, no Admin, next morning, new cycle); local | after v3.2.1 and #195 merge: merge `main` → ONE push → PR | `docs/handoff/test-v302-followup.md` |
 | fix: live refresh (v3.1.1) | merged (#184) | **live** as `v3.1.1` (2 Dec, tag on c17187ad) | — | `docs/handoff/fix-live-refresh-view-switch.md` |
 | fix: extra-work held tap | `fix-extra-work-held-tap` | first-screen openers held before hydration; e2e red without, green with | PR #191 (A/Bs pass) → merge | `docs/handoff/fix-extra-work-held-tap.md` |
 | fix: live refresh after a move (dashboards:261) | `fix-live-refresh-move-race` (#193) | spec only (advisor): 261 drains the late notice first; the app is unchanged | PR run → merge | `docs/handoff/fix-live-refresh-move-race.md` |
