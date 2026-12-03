@@ -1,6 +1,7 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { EVERYTHING_COPY, EVERYTHING_MODES } from "@/modules/exports";
+import { cn } from "@/core/lib/utils";
+import { EVERYTHING_COPY, EVERYTHING_MODES, INCLUDES_BY_MODE } from "@/modules/exports";
 
 import { EXPORTS_DESCRIPTION } from "./copy";
 
@@ -29,10 +30,20 @@ export default function Loading() {
             <p className="text-base leading-tight font-semibold">{EVERYTHING_COPY.title}</p>
             <p className="text-muted-foreground text-sm">{EVERYTHING_COPY.body}</p>
           </div>
-          <p className="text-xs">
-            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-              {EVERYTHING_COPY.includes} · what changed in the last 7 days
-            </span>
+          {/* Both modes' Includes words in one cell, unseen, as the card draws them. */}
+          <p className="grid text-xs">
+            {EVERYTHING_MODES.map((choice, index) => (
+              <span key={choice.value} className="col-start-1 row-start-1">
+                <span
+                  className={cn(
+                    "rounded-md box-decoration-clone text-transparent select-none",
+                    index === 0 ? "bg-muted motion-safe:animate-pulse" : "invisible",
+                  )}
+                >
+                  {INCLUDES_BY_MODE[choice.value]}
+                </span>
+              </span>
+            ))}
           </p>
           {/* The toggle's words drawn unseen, so it wraps (at large text) where the card's does. */}
           <div className="bg-muted flex min-w-0 gap-1 rounded-lg p-1">

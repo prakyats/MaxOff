@@ -21,3 +21,9 @@ export const EVERYTHING_COPY = {
   download: "Download .md",
   again: "Build again",
 } as const;
+
+/** The Includes line, per mode: both are drawn in one cell, so the card's height never depends on the mode. */
+export const INCLUDES_BY_MODE: Record<ExportMode, string> = {
+  full: `${EVERYTHING_COPY.includes} · what changed in the last 7 days`,
+  since_last: `${EVERYTHING_COPY.includes} · what changed since your last export`,
+};

@@ -152,9 +152,9 @@ test.describe("Exports (Owner)", () => {
     await hydrated(page);
     const entries = await page.evaluate(() => history.length);
     await page.locator('[data-choice="full"]').click();
-    await expect(page.locator('[data-slot="everything-includes"]')).toHaveText(
-      /what changed in the last 7 days$/,
-    );
+    await expect(
+      page.locator('[data-slot="everything-includes"] > span:not([aria-hidden])'),
+    ).toHaveText(/what changed in the last 7 days$/);
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 

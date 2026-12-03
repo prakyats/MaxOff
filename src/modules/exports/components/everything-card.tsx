@@ -9,7 +9,7 @@ import { cn } from "@/core/lib/utils";
 import { formatDateTime } from "@/core/time";
 import { Button } from "@/core/ui/primitives/button";
 
-import { EVERYTHING_COPY, EVERYTHING_MODES } from "../domain/copy";
+import { EVERYTHING_COPY, EVERYTHING_MODES, INCLUDES_BY_MODE } from "../domain/copy";
 import { type ExportAction, type ExportMode, sizeWords } from "../domain/everything";
 
 /** The device's share support never changes while the page is open. */
@@ -119,9 +119,18 @@ export function EverythingCard({
         </h2>
         <p className="text-muted-foreground text-sm">{EVERYTHING_COPY.body}</p>
       </div>
-      <p className="text-muted-foreground text-xs" data-slot="everything-includes">
-        {EVERYTHING_COPY.includes} · what changed{" "}
-        {mode === "full" ? "in the last 7 days" : "since your last export"}
+      {/* Both modes' words in one grid cell, the other one invisible: the line keeps the taller
+          one's height whichever mode is on, so the card (and its trace) never moves with it. */}
+      <p className="text-muted-foreground grid text-xs" data-slot="everything-includes">
+        {EVERYTHING_MODES.map((choice) => (
+          <span
+            key={choice.value}
+            aria-hidden={choice.value !== mode || undefined}
+            className={cn("col-start-1 row-start-1", choice.value !== mode && "invisible")}
+          >
+            {INCLUDES_BY_MODE[choice.value]}
+          </span>
+        ))}
       </p>
       <div
         role="radiogroup"

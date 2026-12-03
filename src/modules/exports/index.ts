@@ -4,7 +4,7 @@
  * reads; this module words them (`buildEverything`) and records the export (`recordExport`).
  */
 export { getExportState, recordExport } from "./data/exports";
-export { EVERYTHING_COPY, EVERYTHING_MODES } from "./domain/copy";
+export { EVERYTHING_COPY, EVERYTHING_MODES, INCLUDES_BY_MODE } from "./domain/copy";
 export {
   ACTIVITY_CAP,
   ageWords,
