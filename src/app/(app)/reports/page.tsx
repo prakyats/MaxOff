@@ -8,38 +8,39 @@ import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { PageHeader } from "@/core/ui/composites/page-header";
-
+import { formatIST, istDayStart, todayIST } from "@/core/time";
 import {
   type BoardClient,
-  clientWorkKey,
   daysLeftIn,
+  getLandingWork,
+  getTasksMonth,
   listClientBoard,
-  getWorkStuckCount,
-  monthKey,
   monthOf as periodMonthOf,
   parsePeriod,
   periodShare,
   previousPeriod,
-  ReportRowKey,
-  ReportRowKeySkeleton,
-  ReportsBrief,
-  ReportsBriefSkeleton,
-  stuckKey,
   sumBoard,
+  TasksCard,
+  TasksCardSkeleton,
+  WorkCard,
+  WorkCardSkeleton,
 } from "@/modules/reports";
-import { formatIST, istDayStart, todayIST } from "@/core/time";
-import { getMonthSummary, monthLabel, monthOf, monthRange } from "@/modules/attendance";
-import { TodayRevenueLine } from "@/modules/revenue";
-import { formatRupees } from "@/core/lib/rupees";
-import { listApprovedInMonth } from "@/modules/expenses";
-import type { MonthSummary } from "@/modules/attendance";
+import {
+  getMonthSummary,
+  monthOf,
+  type MonthSummary,
+  TeamCard,
+  TeamCardSkeleton,
+} from "@/modules/attendance";
+import { ExpensesToPayRow, listApprovedUnpaid } from "@/modules/expenses";
+import { MoneyCard } from "@/modules/revenue";
 
 import { AdminReport } from "./admin-report";
 import { REPORTS_DESCRIPTION } from "./copy";
-import { monthStrip } from "./month-strip";
-import { MonthStripSkeleton, MonthStripView } from "./month-strip-view";
 import {
-  OWNER_REPORTS,
+  LANDING_GRID_CLASS,
+  MORE_REPORTS,
+  MoreReportsHeading,
   REPORT_LINES_CLASS,
   REPORT_ROW_CLASS,
   REPORTS_LIST_CLASS,
@@ -49,10 +50,13 @@ import {
 export const metadata: Metadata = { title: "Reports" };
 
 /**
- * Owner reports (task 9.3) and the Admin's scoped operational reports share this route. Since
- * 3b.4 the Owner's first real report is here: **Month** (the team's month summary,
- * `attendance.view_all`), a row that drills into it, in the shape of the Settings list. Since 6.3
- * an Admin reads their **work report** (`reports.scoped`, `AdminReport`).
+ * Owner reports (task 9.3) and the Admin's scoped operational reports share this route. The
+ * Owner's Reports is the **landing** (v3.7 "Reports landing, final", owner-approved 3 Dec 2026;
+ * the owner's principle: "make the best use of all the data we have, so the owner can hold people
+ * accountable and see where work is pending and where it is stuck, tasks or client work, for the
+ * overall improvement of the workflow"): four cards, each a glance that opens one page and names
+ * it (Work → Client work, Tasks → People, Team → Month, Money → Revenue), then "More reports".
+ * Nothing repeats. Since 6.3 an Admin reads their **work report** (`reports.scoped`, `AdminReport`).
  */
 export default async function ReportsPage({
   searchParams,
@@ -66,60 +70,66 @@ export default async function ReportsPage({
   if (!can(viewer.role, "attendance.view_all")) {
     return <AdminReport viewer={viewer} period={parsePeriod(params, todayIST())} />;
   }
-  // Major change 7 (PP-reports-1): this month at a glance, from the Month report's own reads
-  // (month_summary(), and with expenses.decide the approved claims not yet paid; never money
-  // anywhere else, invariant 2). Started here and streamed into the strip (v1.8 speed fix 1): the
-  // header and the list don't wait for them. They start after the permission check, not with the
-  // session read (`startEarly`): the role picks this branch and is not in the JWT, so an early
-  // start would add two reads (one of them money) to every Admin's request (ARCHITECTURE §19).
-  const month = monthOf(todayIST());
-  const summaries = getMonthSummary(month);
-  const approved = can(viewer.role, "expenses.decide")
-    ? listApprovedInMonth(monthRange(month))
-    : Promise.resolve(null);
-  // v3.4 the brief (Reports at a glance): this month's deliverables for every client (the By Admin
-  // board's own read, summed) and how many are stuck over 3 days (`report_work_stuck_count`, the
-  // stuck half of Where work is stuck's read without its stage durations: A/B 3 Dec). Both
-  // after the permission check, both counts only, streamed behind the brief's skeleton.
+  // The landing's reads (six, the page's limit): every one after the permission check, not with
+  // the session read (`startEarly`): the role picks this branch and is not in the JWT, so an early
+  // start would add them (one of them money) to every Admin's request (ARCHITECTURE §19). Each card
+  // streams behind its own skeleton; Money reads nothing until its Show.
   const today = todayIST();
   const period = periodMonthOf(today);
   const before = previousPeriod(period);
   const board = listClientBoard(period.from, period.to, before.from, before.to);
-  const stuck = getWorkStuckCount();
-  startEarly(summaries, approved, board, stuck);
+  const work = getLandingWork();
+  const tasks = getTasksMonth(period.from);
+  const summaries = getMonthSummary(monthOf(today), undefined, { hours: true });
+  // Expenses to pay: money, so only with `expenses.decide` (the Owner), through modules/expenses.
+  const claims = can(viewer.role, "expenses.decide") ? listApprovedUnpaid() : Promise.resolve(null);
+  startEarly(board, work, tasks, summaries, claims);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
+  const lastMonthName = formatIST(istDayStart(before.from), "MMMM");
   return (
     <>
       <PageHeader title="Reports" description={REPORTS_DESCRIPTION} help={REPORTS_DESCRIPTION} />
-      <div className="mb-4">
+      <div data-slot="reports-landing" className={LANDING_GRID_CLASS}>
         <Suspense
           fallback={
-            // The page's own wait for the brief (loading-screens holds its board read here).
-            <div data-slot="reports-brief-pending">
-              <ReportsBriefSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
+            // The page's own wait for the Work card (loading-screens holds its board read here).
+            <div data-slot="reports-brief-pending" className="min-w-0">
+              <WorkCardSkeleton month={monthName} daysLeft={daysLeftIn(period, today)} />
             </div>
           }
         >
-          <BriefSection
+          <WorkSection
             board={board}
-            stuck={stuck}
+            work={work}
             month={monthName}
             share={periodShare(period, today)}
             daysLeft={daysLeftIn(period, today)}
           />
         </Suspense>
+        <Suspense
+          fallback={
+            <div data-slot="landing-tasks-pending" className="min-w-0">
+              <TasksCardSkeleton />
+            </div>
+          }
+        >
+          <TasksSection tasks={tasks} lastMonthName={lastMonthName} />
+        </Suspense>
+        <Suspense
+          fallback={
+            <div data-slot="landing-team-pending" className="min-w-0">
+              <TeamCardSkeleton />
+            </div>
+          }
+        >
+          <TeamSection summaries={summaries} claims={claims} monthFirst={period.from} />
+        </Suspense>
+        {can(viewer.role, "finance.view") ? <MoneyCard month={monthName} /> : null}
       </div>
-      <Suspense fallback={<MonthStripSkeleton />}>
-        <MonthStripSection summaries={summaries} approved={approved} month={monthLabel(month)} />
-      </Suspense>
-      <ul data-slot="reports-list" className={REPORTS_LIST_CLASS}>
-        {OWNER_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) =>
-          report.glance === "revenue" ? (
-            // v3.4: the masked Today line (v2.5), its own Show and Open Revenue; no money read.
-            <li key={report.key}>
-              <TodayRevenueLine today={today} variant="row" />
-            </li>
-          ) : (
+      <section aria-labelledby="more-reports-title" className="flex min-w-0 flex-col gap-2">
+        <MoreReportsHeading />
+        <ul data-slot="reports-list" className={REPORTS_LIST_CLASS}>
+          {MORE_REPORTS.filter((report) => showsReport(viewer.role, report)).map((report) => (
             <li key={report.key}>
               <DrillLink
                 href={report.href}
@@ -131,47 +141,38 @@ export default async function ReportsPage({
               >
                 <span className={REPORT_LINES_CLASS}>
                   <span className="text-sm font-medium">{report.label}</span>
-                  {report.glance ? (
-                    <Suspense fallback={<ReportRowKeySkeleton />}>
-                      <RowKeySection
-                        glance={report.glance}
-                        board={board}
-                        stuck={stuck}
-                        summaries={summaries}
-                      />
-                    </Suspense>
-                  ) : null}
                   <span className="text-muted-foreground text-sm">{report.description}</span>
                 </span>
                 <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
               </DrillLink>
             </li>
-          ),
-        )}
-      </ul>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }
 
-/** The brief (v3.4), streamed: its two reads together, then the ring, the bar and the stuck row. */
-async function BriefSection({
+/** The Work card, streamed: the board and the landing's work counts together. */
+async function WorkSection({
   board,
-  stuck,
+  work,
   month,
   share,
   daysLeft,
 }: {
   board: Promise<BoardClient[]>;
-  stuck: Promise<{ total: number; red: number }>;
+  work: Promise<{ total: number; red: number; unplanned: number }>;
   month: string;
   share: number;
   daysLeft: number | null;
 }) {
-  const [clients, waiting] = await Promise.all([board, stuck]);
+  const [clients, counts] = await Promise.all([board, work]);
   return (
-    <ReportsBrief
+    <WorkCard
       totals={sumBoard(clients)}
-      stuck={waiting.total}
+      stuck={counts.total}
+      unplanned={counts.unplanned}
       month={month}
       share={share}
       daysLeft={daysLeft}
@@ -179,50 +180,35 @@ async function BriefSection({
   );
 }
 
-/**
- * The strip, streamed: it awaits the page's reads inside the page's `<Suspense>`, whose fallback
- * is the strip's own skeleton (the one `loading.tsx` draws), so nothing moves when it arrives.
- * `approved` is null unless the viewer decides expenses (the Owner): no money otherwise.
- */
-async function MonthStripSection({
-  summaries,
-  approved,
-  month,
+/** The Tasks card, streamed from its one read. */
+async function TasksSection({
+  tasks,
+  lastMonthName,
 }: {
-  summaries: Promise<MonthSummary[]>;
-  approved: Promise<{ memberId: string; amount: number }[] | null>;
-  month: string;
+  tasks: ReturnType<typeof getTasksMonth>;
+  lastMonthName: string;
 }) {
-  const [people, claims] = await Promise.all([summaries, approved]);
-  // Paise as integers, so the total adds up exactly (as the Month report).
-  const paise = (claims ?? []).reduce((sum, claim) => sum + Math.round(claim.amount * 100), 0);
-  const strip = monthStrip(
-    people,
-    claims === null ? null : { paise, count: claims.length, words: formatRupees(paise / 100) },
-  );
-  return <MonthStripView strip={strip} month={month} />;
+  return <TasksCard month={await tasks} lastMonthName={lastMonthName} />;
 }
 
 /**
- * A report row's key number and mini bar (v3.4), streamed from the reads the page already makes:
- * the board (Client work), the stuck list (Where work is stuck), the month summary (Month).
+ * The Team card, streamed: the month's people with their counts, and (the Owner's) the claims to
+ * pay for its footer row, drawn by modules/expenses.
  */
-async function RowKeySection({
-  glance,
-  board,
-  stuck,
+async function TeamSection({
   summaries,
+  claims,
+  monthFirst,
 }: {
-  glance: "month" | "stuck" | "client-work";
-  board: Promise<BoardClient[]>;
-  stuck: Promise<{ total: number; red: number }>;
   summaries: Promise<MonthSummary[]>;
+  claims: Promise<{ amount: number; expenseDate: string }[] | null>;
+  monthFirst: string;
 }) {
-  const rowKey =
-    glance === "client-work"
-      ? clientWorkKey(sumBoard(await board))
-      : glance === "stuck"
-        ? stuckKey(await stuck)
-        : monthKey(await summaries);
-  return <ReportRowKey rowKey={rowKey} />;
+  const [people, unpaid] = await Promise.all([summaries, claims]);
+  return (
+    <TeamCard
+      summaries={people}
+      footer={unpaid === null ? null : <ExpensesToPayRow claims={unpaid} monthFirst={monthFirst} />}
+    />
+  );
 }

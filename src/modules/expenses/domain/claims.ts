@@ -161,3 +161,20 @@ export function unpaidTotal(claims: readonly Pick<ExpenseClaim, "state" | "amoun
 export function claimsLabel(count: number): string {
   return `${count} ${count === 1 ? "claim" : "claims"}`;
 }
+
+/**
+ * v3.7 the Reports landing's expenses row: the approved claims not yet paid, in paise (so the sum
+ * adds up exactly), how many, and how many of them are dated before this month.
+ */
+export function unpaidSoFar(
+  claims: readonly { amount: number; expenseDate: string }[],
+  monthFirst: string,
+): { paise: number; count: number; earlier: number } {
+  let paise = 0;
+  let earlier = 0;
+  for (const claim of claims) {
+    paise += Math.round(claim.amount * 100);
+    if (claim.expenseDate < monthFirst) earlier += 1;
+  }
+  return { paise, count: claims.length, earlier };
+}

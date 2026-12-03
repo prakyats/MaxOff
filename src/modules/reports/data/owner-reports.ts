@@ -18,6 +18,7 @@ import {
   type StageFact,
 } from "../domain/owner-reports";
 import type { StuckItem } from "../domain/stuck";
+import { type TasksMonth, toTasksMonth } from "../domain/tasks-month";
 
 /**
  * The Owner's reports' reads (v3.0, 9.3): one database function each, counted in the database and
@@ -167,15 +168,29 @@ export const listPeopleDays = cache(
 );
 
 /**
- * How many deliverables are stuck now, and how many of them red (v3.4, the Reports brief:
- * `report_work_stuck_count`, the stuck half of `report_work_stuck` without its stage durations).
+ * v3.7 the Work card's two rows in one read (`report_landing_work`): deliverables stuck over 3 days
+ * (total, and red at 5 days or more) and the Active clients with nothing planned this month.
  */
-export const getWorkStuckCount = cache(async (): Promise<{ total: number; red: number }> => {
+export const getLandingWork = cache(
+  async (): Promise<{ total: number; red: number; unplanned: number }> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_landing_work");
+    if (error) throw error;
+    const row = data[0];
+    return {
+      total: num(row?.total) ?? 0,
+      red: num(row?.red) ?? 0,
+      unplanned: num(row?.unplanned_clients) ?? 0,
+    };
+  },
+);
+
+/** v3.7 the Tasks card's month (`report_tasks_month`): employee tasks only, counts and two names. */
+export const getTasksMonth = cache(async (month: ISODate): Promise<TasksMonth> => {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("report_work_stuck_count");
+  const { data, error } = await supabase.rpc("report_tasks_month", { p_month: month });
   if (error) throw error;
-  const row = data[0];
-  return { total: num(row?.total) ?? 0, red: num(row?.red) ?? 0 };
+  return toTasksMonth(data[0] ?? null);
 });
 
 /**

@@ -24,6 +24,7 @@ export { RevenueSkeleton } from "./components/revenue-skeleton";
 export { readRevenueMonth, readRevenueMonths } from "./data/revenue";
 export { RevenueMonths, RevenueMonthsSkeleton } from "./components/revenue-months";
 export { parseCategory, parseMonth } from "./domain/revenue";
+export { MoneyCard, MoneyCardSkeleton } from "./components/money-card";
 export { TodayRevenueLine } from "./components/today-revenue-line";
 export { TodayRevenueLineSkeleton } from "./components/today-revenue-parts";
 export { todayRevenueHeadline } from "./domain/today";

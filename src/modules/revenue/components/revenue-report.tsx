@@ -51,6 +51,8 @@ import {
   REVENUE_PAGE,
   REVENUE_PAGER,
   REVENUE_SECTION,
+  MONEY_FILLS,
+  MONEY_NAMES,
 } from "./revenue-layout";
 
 const ROW_FOCUS =
@@ -243,19 +245,6 @@ function PagerLink({
     </Button>
   );
 }
-
-const MONEY_FILLS = {
-  achieved: "bg-success",
-  remaining: "bg-neutral/40",
-  onHold: "held-stripes",
-  notAchieved: "bg-danger",
-} as const;
-const MONEY_NAMES = {
-  achieved: "Achieved",
-  remaining: "Remaining",
-  onHold: "On hold",
-  notAchieved: "Not achieved",
-} as const;
 
 /**
  * v3.4 part 2 (the owner-approved sample): the month's money at a glance. The ring is Achieved of
