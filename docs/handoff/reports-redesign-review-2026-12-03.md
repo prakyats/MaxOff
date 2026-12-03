@@ -108,3 +108,21 @@ Spec (Exports page, `/reports/exports`, Owner only):
 - **Record:** each export is audited in `activity_log`.
 - **Money:** allowed for the Owner only (ADR with the unit).
 - **Priority:** it is its own unit, scheduled right after v3.7, ahead of the rest of the Exports page. It is no longer "deferred past launch".
+
+### Master export: no download needed (owner, 3 Dec)
+
+The Owner approved two buttons, so the daily file never has to be downloaded:
+- **"Copy for AI"** (laptop): one tap copies the whole report to the clipboard, ready to paste into a ChatGPT chat.
+- **"Share to…"** (phone): opens the phone's share sheet (Web Share API), so the report goes straight into the ChatGPT app with nothing saved on the phone.
+
+Both of them:
+- start the text with the Owner's standing prompt: "You are my operations assistant. From this, tell me what to do tomorrow, what is pending and what is slipping.";
+- offer **"since my last export"**: only what changed since the previous export, plus everything still open. "Full" stays the default once a week and at month end.
+
+The **.md download** stays as a fallback.
+
+All of it is Owner only. Every copy, share or download is recorded like an export (`activity_log` / `exports`).
+
+Never use:
+- a URL that pre-fills a chat (size limits, and the data ends up in URLs and logs);
+- any public link an AI fetches by itself (that is "connecting", which is out of scope).
