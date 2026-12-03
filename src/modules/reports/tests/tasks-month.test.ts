@@ -66,6 +66,6 @@ describe("the Tasks card's month (v3.7)", () => {
         { memberId: "a", fullName: "Asha Rao", open: 9 },
         { memberId: "b", fullName: "Ravi", open: 7 },
       ]),
-    ).toBe("Most open: Asha 9 · Ravi 7");
+    ).toBe("Most open: Asha Rao 9 · Ravi 7");
   });
 });

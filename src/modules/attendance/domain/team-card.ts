@@ -12,7 +12,7 @@ export type TeamMonth = {
   workedShare: number;
   /** "2 leave · 1 absent · 3 not decided yet", amber when any is above zero. */
   away: { words: string; attention: boolean };
-  /** Late starts in all, then "3 people · most: Asha 4". */
+  /** Late starts in all, then "3 people · most: Asha Rao 4" (a full name: first names repeat). */
   late: { days: number; second: string };
   /** Overtime notes, then "2 earned comp leave". */
   overtime: { notes: number; second: string };
@@ -54,7 +54,7 @@ export function teamMonth(people: readonly MonthSummary[]): TeamMonth {
     late: {
       days: lateDays,
       second: most
-        ? `${late.length} ${late.length === 1 ? "person" : "people"} · most: ${firstName(most.name)} ${most.days}`
+        ? `${late.length} ${late.length === 1 ? "person" : "people"} · most: ${most.name} ${most.days}`
         : "No late starts",
     },
     overtime: {
@@ -62,8 +62,4 @@ export function teamMonth(people: readonly MonthSummary[]): TeamMonth {
       second: granted > 0 ? `${granted} earned comp leave` : "No comp leave earned",
     },
   };
-}
-
-function firstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0] ?? fullName;
 }

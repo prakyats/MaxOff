@@ -79,13 +79,11 @@ export function lastMonthOnTime(month: TasksMonth, lastMonthName: string): strin
   return share === null ? `None in ${lastMonthName}` : `${lastMonthName} ${share}%`;
 }
 
-/** "Most open: Asha 9 · Ravi 7", or the quiet line that keeps the row's place. */
+/**
+ * "Most open: Asha Rao 9 · Ravi Kumar 7" (full names: two people can share a first name), or the
+ * quiet line that keeps the row's place.
+ */
 export function mostOpenWords(top: readonly OpenPerson[]): string {
   if (top.length === 0) return "No open tasks";
-  return `Most open: ${top.map((person) => `${firstName(person.fullName)} ${person.open}`).join(" · ")}`;
-}
-
-/** A first name for a short line ("Asha Rao" → "Asha"). */
-function firstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0] ?? fullName;
+  return `Most open: ${top.map((person) => `${person.fullName} ${person.open}`).join(" · ")}`;
 }

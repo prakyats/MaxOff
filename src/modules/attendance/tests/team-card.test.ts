@@ -66,7 +66,7 @@ describe("the Team card's month (v3.7)", () => {
     expect(team.workedShare).toBeCloseTo(92.5);
     expect(team.away).toEqual({ words: "1 leave · 1 absent · 1 not decided yet", attention: true });
     // Ties go by name: Asha before Ravi.
-    expect(team.late).toEqual({ days: 6, second: "2 people · most: Asha 3" });
+    expect(team.late).toEqual({ days: 6, second: "2 people · most: Asha Rao 3" });
     expect(team.overtime).toEqual({ notes: 2, second: "1 earned comp leave" });
   });
 
