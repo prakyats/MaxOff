@@ -6383,6 +6383,14 @@ export type Database = {
           projects_completed: number;
         }[];
       };
+      report_landing_work: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+          unplanned_clients: number;
+        }[];
+      };
       report_people: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -6430,6 +6438,20 @@ export type Database = {
           task_id: string;
           title: string;
           type_name: string;
+        }[];
+      };
+      report_tasks_month: {
+        Args: { p_month: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          on_time: number;
+          open_top: Json;
+          owned_completed: number;
+          prev_on_time: number;
+          prev_owned_completed: number;
+          revision_loops: number;
         }[];
       };
       report_work_stuck: {
