@@ -40,3 +40,12 @@ Docker dies on container restarts: `rm -f /var/run/docker.pid /var/run/docker/co
 (`month_close_reminder` on `/reports`; `month_close_states` on `/reports/revenue`; `month_snapshots_read` on `/reports/revenue?month=` an ended month; `month_snapshots` = `readClosedMonths` on the Owner's project page. If `month_close_states` costs > 50 ms, fold it into `month_close_read` (advisor).)
 - **Gates on b2a37f0 + ff9ee58 (3 Dec):** `pnpm check` green after `db:reset` (unit 3,076; pgTAP 170, 171, 172 all run). e2e local: month-close + revenue + reports-glance 84 pass / 4 skip; loading-screens + back-gesture `/reports` green after the close-line trace waits for the brief and strip (`beforeMeasure`; 12/12 at 1280, 375, 430). The strip skeleton's 68 px mismatch is main's (IDEAS).
 - **Next:** HOLD for GO → ONE push → PR (body: the order proof, the cancelled-line intended change, the speed-ab-reads block) → its run is the only run → same-machine A/B (Owner `/reports`, `/reports/revenue`, the close screen, the project page; Admin/Crew `/reports` unchanged) + CI cap probe → guide pictures (`owner/reports`, `owner/revenue`, `owner/month-close`, daytime window) → READY.
+
+## Order change (owner, 3 Dec, via the advisor)
+v3.7 (the landing) ships FIRST; v3.5 is walked on or after 6 Dec using November (staging has no closable month before then). #204 stays open, nothing pushed (head 485e9a5; `bcaab6d` guide pictures and the walk-script update held locally). After v3.7 merges:
+1. merge `main`;
+2. move the close line into the v3.7 Money card's reserved footer row (the same fixed box): due → "November isn't closed yet / Close November"; otherwise "November closed ‹date› · v1" when the latest ended month is closed, else "No month waiting to close";
+3. re-trace (loading-screens), `pnpm check`, the touched e2e;
+4. retake the guide pictures against the landing;
+5. ONE push (that + the pictures). The advisor re-runs the owner speed A/B for the declared reads.
+The walk script now uses November, on or after 6 Dec, with Test1 (Yamuna) as the setup project.
