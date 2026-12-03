@@ -8,15 +8,18 @@
 //     `perf-probe --only`;
 //   node scripts/speed-ab.mjs report --role owner --samples 5
 //     --head1 head.json --base1 base.json [--head2 head-2.json --base2 base-2.json]
-//     --reads-head head.log --reads-base base.log
+//     --reads-head head.log --reads-base base.log [--declared pr-body.md]
 //     prints the tables (and adds them to $GITHUB_STEP_SUMMARY), one `::error::` per failing
-//     route, and exits 1 when a route failed in both runs or the reads differ.
+//     route, and exits 1 when a route failed in both runs or a read differs that the PR's
+//     `speed-ab-reads` block (in --declared, the PR description) does not declare.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 import {
   abReport,
+  checkDeclaredReads,
   diffReads,
   judgeAb,
+  parseDeclaredReads,
   parseReadLog,
   routesToReprobe,
   twoRunAb,
@@ -65,12 +68,16 @@ if (mode === "reprobe") {
     parseReadLog(readFileSync(args["reads-head"], "utf8")),
     parseReadLog(readFileSync(args["reads-base"], "utf8")),
   );
+  const declared = parseDeclaredReads(
+    args.declared && existsSync(args.declared) ? readFileSync(args.declared, "utf8") : "",
+  );
   const { markdown, pass } = abReport({
     role: args.role,
     judgements,
     reprobed,
     reads,
     samples: Number(args.samples ?? 5),
+    declared,
   });
   process.stdout.write(markdown + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
@@ -79,9 +86,10 @@ if (mode === "reprobe") {
       `::error title=Speed A/B (${args.role})::${j.name}: ${j.reasons.join("; ")}\n`,
     );
   }
-  if (!reads.same) {
+  const check = checkDeclaredReads(reads, declared, args.role);
+  if (!check.ok) {
     process.stderr.write(
-      `::error title=Speed A/B (${args.role})::The reads differ: head ${reads.headTotal}, base ${reads.baseTotal} (table in the job summary).\n`,
+      `::error title=Speed A/B (${args.role})::${check.undeclared.length} read(s) differ and are not declared in the PR's speed-ab-reads block (table in the job summary).\n`,
     );
   }
   if (!pass) process.exitCode = 1;

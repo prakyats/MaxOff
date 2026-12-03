@@ -4,10 +4,12 @@ import {
   AB_PROXY_DELAY_MS,
   abProxyOptions,
   abReport,
+  checkDeclaredReads,
   diffReads,
   judgeAb,
   judgeAbRoute,
   lastByteP50,
+  parseDeclaredReads,
   parseReadLog,
   routesToReprobe,
   twoRunAb,
@@ -231,5 +233,88 @@ describe("abProxyOptions", () => {
     expect(() =>
       abProxyOptions(["--port", "1", "--upstream", "http://127.0.0.1:1", "--delay", "-5"], {}),
     ).toThrow();
+  });
+});
+
+describe("declared read changes (speed-ab-reads, owner 3 Dec 2026)", () => {
+  const body = [
+    "The release adds the month read.",
+    "",
+    "```speed-ab-reads:",
+    "+ POST /rest/v1/rpc/today_summary",
+    "- /rest/v1/tasks",
+    "+ [owner] GET /rest/v1/rpc/revenue_month",
+    "```",
+  ].join("\n");
+
+  it("reads the fenced block: sign, optional role and method, the path without its query", () => {
+    expect(
+      parseDeclaredReads(body).map(({ sign, role, method, path }) => ({
+        sign,
+        role,
+        method,
+        path,
+      })),
+    ).toEqual([
+      { sign: "+", role: null, method: "POST", path: "/rest/v1/rpc/today_summary" },
+      { sign: "-", role: null, method: null, path: "/rest/v1/tasks" },
+      { sign: "+", role: "owner", method: "GET", path: "/rest/v1/rpc/revenue_month" },
+    ]);
+    expect(parseDeclaredReads("no block here")).toEqual([]);
+    expect(() => parseDeclaredReads("```speed-ab-reads\nmore tasks\n```")).toThrow(/cannot read/);
+  });
+
+  const reads = (head: Record<string, number>, base: Record<string, number>) =>
+    diffReads(new Map(Object.entries(head)), new Map(Object.entries(base)));
+
+  it("passes when every difference is declared the right way; an unseen declaration only reports", () => {
+    const diff = reads(
+      { "POST /rest/v1/rpc/today_summary": 1, "GET /rest/v1/tasks": 1 },
+      { "GET /rest/v1/tasks": 3 },
+    );
+    const crew = checkDeclaredReads(diff, parseDeclaredReads(body), "staff");
+    expect(crew.ok).toBe(true);
+    expect(crew.declared).toHaveLength(2);
+    expect(crew.unseen).toEqual([]);
+    const owner = checkDeclaredReads(diff, parseDeclaredReads(body), "owner");
+    expect(owner.ok).toBe(true);
+    expect(owner.unseen.map((d) => d.path)).toEqual(["/rest/v1/rpc/revenue_month"]);
+  });
+
+  it("fails on a difference nobody declared, or declared the other way", () => {
+    const extra = reads({ "GET /rest/v1/members": 2 }, { "GET /rest/v1/members": 1 });
+    expect(checkDeclaredReads(extra, parseDeclaredReads(body), "staff").ok).toBe(false);
+    const wrongWay = reads({ "GET /rest/v1/tasks": 4 }, { "GET /rest/v1/tasks": 3 });
+    const check = checkDeclaredReads(wrongWay, parseDeclaredReads(body), "staff");
+    expect(check.ok).toBe(false);
+    expect(check.undeclared.map((row) => row.key)).toEqual(["GET /rest/v1/tasks"]);
+  });
+
+  it("the summary lists the declared lines, marks undeclared reads, and passes on a declared diff", () => {
+    const diff = reads({ "POST /rest/v1/rpc/today_summary": 1 }, {});
+    const declared = parseDeclaredReads(body);
+    const { markdown, pass } = abReport({
+      role: "staff",
+      judgements: [],
+      reprobed: [],
+      reads: diff,
+      samples: 5,
+      declared,
+    });
+    expect(pass).toBe(true);
+    expect(markdown).toContain("reads differ only as declared");
+    expect(markdown).toContain("`+ POST /rest/v1/rpc/today_summary`");
+    const undeclared = abReport({
+      role: "staff",
+      judgements: [],
+      reprobed: [],
+      reads: diff,
+      samples: 5,
+    });
+    expect(undeclared.pass).toBe(false);
+    expect(undeclared.markdown).toContain("| **no** |");
+    expect(undeclared.markdown).toContain(
+      "Declared read changes (`speed-ab-reads` in the PR description): none.",
+    );
   });
 });

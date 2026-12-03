@@ -223,6 +223,70 @@ export function diffReads(head, base) {
   return { headTotal: sum(head), baseTotal: sum(base), same: rows.length === 0, rows };
 }
 
+/**
+ * The reads a pull request declares it changes (owner, 3 Dec 2026: a release that means to add
+ * or swap a read says so), from its description's fenced block:
+ *
+ *     ```speed-ab-reads
+ *     + POST /rest/v1/rpc/today_summary
+ *     - GET /rest/v1/tasks
+ *     + [owner] /rest/v1/rpc/revenue_month
+ *     ```
+ *
+ * `+` the head reads it more (or newly), `-` less (or no more); the method is optional, and a
+ * `[role]` limits the line to that role's run. The info string may end with a colon.
+ * @param {string} body
+ * @returns {{ sign: "+" | "-", role: string | null, method: string | null, path: string, line: string }[]}
+ */
+export function parseDeclaredReads(body) {
+  /** @type {{ sign: "+" | "-", role: string | null, method: string | null, path: string, line: string }[]} */
+  const declared = [];
+  const fence = /^\s*(```|~~~)\s*speed-ab-reads:?\s*$([\s\S]*?)^\s*\1\s*$/gm;
+  for (const block of body.replace(/\r\n/g, "\n").matchAll(fence)) {
+    for (const raw of (block[2] ?? "").split("\n")) {
+      const line = raw.trim();
+      if (line === "" || line.startsWith("#")) continue;
+      const match = /^([+-])\s*(?:\[(\w+)\]\s*)?(?:([A-Z]+)\s+)?(\/\S*)$/.exec(line);
+      if (!match)
+        throw new Error(`speed-ab-reads: cannot read "${line}" (+|- [role] [METHOD] /path)`);
+      declared.push({
+        sign: /** @type {"+" | "-"} */ (match[1]),
+        role: match[2] ?? null,
+        method: match[3] ?? null,
+        path: (match[4] ?? "").split("?")[0] ?? "",
+        line,
+      });
+    }
+  }
+  return declared;
+}
+
+/**
+ * The reads' difference against the declared one, for one role: a differing read nobody declared
+ * (or declared the other way) fails; a declared line this role's run never shows is reported, not
+ * failed (a release's reads usually differ by role: an Owner-only read is absent from Crew's run).
+ * @param {ReturnType<typeof diffReads>} reads
+ * @param {ReturnType<typeof parseDeclaredReads>} declared
+ * @param {string} role
+ */
+export function checkDeclaredReads(reads, declared, role) {
+  const mine = declared.filter((d) => d.role === null || d.role === role);
+  const covers = (
+    /** @type {(typeof mine)[number]} */ d,
+    /** @type {{ key: string, head: number, base: number }} */ row,
+  ) => {
+    const [method = "", path = ""] = row.key.split(" ");
+    return (
+      (d.method === null || d.method === method) &&
+      d.path === path &&
+      (d.sign === "+" ? row.head > row.base : row.head < row.base)
+    );
+  };
+  const undeclared = reads.rows.filter((row) => !mine.some((d) => covers(d, row)));
+  const unseen = mine.filter((d) => !reads.rows.some((row) => covers(d, row)));
+  return { declared: mine, undeclared, unseen, ok: undeclared.length === 0 };
+}
+
 const ms = (/** @type {number} */ v) => `${Math.round(v)}`;
 const signed = (/** @type {number} */ v) => `${v >= 0 ? "+" : ""}${Math.round(v)}`;
 
@@ -235,25 +299,31 @@ const signed = (/** @type {number} */ v) => `${v >= 0 ? "+" : ""}${Math.round(v)
  *   reprobed: readonly string[],
  *   reads: ReturnType<typeof diffReads>,
  *   samples: number,
+ *   declared?: ReturnType<typeof parseDeclaredReads>,
  * }} input
  * @returns {{ markdown: string, pass: boolean }}
  */
-export function abReport({ role, judgements, reprobed, reads, samples }) {
+export function abReport({ role, judgements, reprobed, reads, samples, declared = [] }) {
   const failing = judgements.filter((j) => j.verdict === "FAIL");
-  const pass = failing.length === 0 && reads.same;
+  const check = checkDeclaredReads(reads, declared, role);
+  const pass = failing.length === 0 && check.ok;
   const lines = [`### Speed A/B: ${role}, head vs merge base`, ""];
   lines.push(
     pass
-      ? `**PASS**: no route's finished page slower than the base (fresh or kept-alive), reads identical (${reads.headTotal} each).`
+      ? `**PASS**: no route's finished page slower than the base (fresh or kept-alive), ${
+          reads.same
+            ? `reads identical (${reads.headTotal} each)`
+            : `reads differ only as declared (head ${reads.headTotal}, base ${reads.baseTotal})`
+        }.`
       : `**FAIL**: ${[
           failing.length > 0
             ? `${failing.length} route(s) slower or broken in two consecutive runs: ${failing
                 .map((j) => `${j.name} (${j.reasons.join("; ")})`)
                 .join(", ")}`
             : null,
-          reads.same
+          check.ok
             ? null
-            : `the reads differ (head ${reads.headTotal}, base ${reads.baseTotal}; table below)`,
+            : `${check.undeclared.length} read(s) differ undeclared (head ${reads.headTotal}, base ${reads.baseTotal}; table below)`,
         ]
           .filter(Boolean)
           .join("; ")}.`,
@@ -288,9 +358,23 @@ export function abReport({ role, judgements, reprobed, reads, samples }) {
     lines.push(
       `**Reads differ**: head ${reads.headTotal}, base ${reads.baseTotal}. By method and path:`,
     );
-    lines.push("", "| Read | Base | Head | Δ |", "|---|---|---|---|");
+    lines.push("", "| Read | Base | Head | Δ | Declared |", "|---|---|---|---|---|");
     for (const row of reads.rows) {
-      lines.push(`| \`${row.key}\` | ${row.base} | ${row.head} | ${signed(row.head - row.base)} |`);
+      const undeclared = check.undeclared.includes(row);
+      lines.push(
+        `| \`${row.key}\` | ${row.base} | ${row.head} | ${signed(row.head - row.base)} | ${undeclared ? "**no**" : "yes"} |`,
+      );
+    }
+  }
+  lines.push("");
+  if (check.declared.length === 0) {
+    lines.push("Declared read changes (`speed-ab-reads` in the PR description): none.");
+  } else {
+    lines.push("Declared read changes (`speed-ab-reads` in the PR description):", "");
+    for (const d of check.declared) {
+      lines.push(
+        `- \`${d.line}\`${check.unseen.includes(d) ? " (not seen in this role's run)" : ""}`,
+      );
     }
   }
   lines.push("");

@@ -520,11 +520,16 @@ jobs:
       - name: Judge (the last byte, two runs, and the reads)
         env:
           ROLE: ${{ matrix.role }}
+          # The PR description, for its `speed-ab-reads` block (the read changes it declares);
+          # through the environment, never interpolated into the script.
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          printf '%s' "${PR_BODY:-}" > "$RUNNER_TEMP/ab/pr-body.md"
           node scripts/speed-ab.mjs report --role "$ROLE" --samples 5 \
             --head1 "$RUNNER_TEMP/ab/head-1.json" --base1 "$RUNNER_TEMP/ab/base-1.json" \
             --head2 "$RUNNER_TEMP/ab/head-2.json" --base2 "$RUNNER_TEMP/ab/base-2.json" \
-            --reads-head "$RUNNER_TEMP/ab/reads-head.log" --reads-base "$RUNNER_TEMP/ab/reads-base.log"
+            --reads-head "$RUNNER_TEMP/ab/reads-head.log" --reads-base "$RUNNER_TEMP/ab/reads-base.log" \
+            --declared "$RUNNER_TEMP/ab/pr-body.md"
       - if: failure()
         name: The servers' errors
         run: |
