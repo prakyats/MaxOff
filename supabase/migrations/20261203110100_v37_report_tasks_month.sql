@@ -55,7 +55,9 @@ begin
     join employees e on e.id = t.primary_owner_id
     where t.org_id = v_org and t.state <> 'cancelled' and t.archived_at is null
       and t.held_at is null
-      and app.to_ist_date(t.due_at) between v_from and v_to
+      -- The month's IST bounds as instants: the index decides, not a date per row (A/B 3 Dec:
+      -- app.to_ist_date on every task under its policy cost ~470 ms on the measure seeds).
+      and t.due_at >= app.ist_day_start(v_from) and t.due_at < app.ist_day_start(v_to + 1)
   ),
   -- Completed this month or the month before, with the primary owner's first hand-in.
   done as materialized (
