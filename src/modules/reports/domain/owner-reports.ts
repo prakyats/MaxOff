@@ -621,7 +621,8 @@ export function deliverableHref(item: CardDeliverable): string {
 
 /**
  * The By Admin card's next action (owner 2 Dec 2026; replaces the pace words on the month line):
- * the oldest overdue deliverable, else what is due this week and the next one, else (every open one
+ * the oldest overdue deliverable, else what is due this week and the next one (or, with nothing
+ * due this week, "Next: ‹item› (‹client›), ‹day›"), else (every open one
  * undated) a nudge to add dates. Null when nothing is open.
  */
 export function nextActionWords(
@@ -636,6 +637,13 @@ export function nextActionWords(
       text: `Oldest overdue: ${named(facts.oldestOverdue)}, ${days === 1 ? "1 day" : `${days} days`}`,
       tone: "bad",
       href: deliverableHref(facts.oldestOverdue),
+    };
+  }
+  if (facts.nextDue && facts.dueThisWeek === 0) {
+    return {
+      text: `Next: ${named(facts.nextDue)}, ${dueDayWords(facts.nextDue.date, today)}`,
+      tone: "quiet",
+      href: deliverableHref(facts.nextDue),
     };
   }
   if (facts.nextDue) {

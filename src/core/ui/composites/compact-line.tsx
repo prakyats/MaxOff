@@ -99,19 +99,26 @@ export function CompactLine({
         <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
           {/* Each part its own box, so a cut detail is clipped in its own place (never past the
               row's edge), and keeps 4 rem: narrower (large text), it wraps under the kind. */}
-          <span data-slot="approval-kind" className="shrink-0">
-            {kind}
-          </span>
+          {/* v3.4 (owner, from staging v3.2.1): an attendance row says its state and day first, with
+              no generic kind before them ("Absent (proposed) · Wed 2 Dec"); `kind` "" drops it. */}
+          {kind ? (
+            <span data-slot="approval-kind" className="shrink-0">
+              {kind}
+            </span>
+          ) : null}
           {hasWhat ? (
             <>
-              <span aria-hidden className="shrink-0">
-                ·
-              </span>
+              {kind ? (
+                <span aria-hidden className="shrink-0">
+                  ·
+                </span>
+              ) : null}
               <span
                 data-slot={detailError ? "approval-error" : "approval-detail"}
                 role={detailError ? "status" : undefined}
                 className={cn(
-                  "min-w-16 flex-1 basis-16 truncate",
+                  // Two lines before an ellipsis (owner, v3.4): the useful part is never cut first.
+                  "line-clamp-2 min-w-16 flex-1 basis-16 break-words",
                   detailError && "text-destructive",
                 )}
               >

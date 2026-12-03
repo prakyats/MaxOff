@@ -106,7 +106,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): two lines per thing waiting, the name on the first, what it is and when on the second, its button beside them. The number beside "Needs you" is the same as the Approvals badge; "Approvals" on its right opens them all. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
+                text: 'Read "Needs you" (highlighted): two lines per thing waiting, the name on the first, what it is and when on the second (an attendance day reads its state and day, such as “Absent (proposed) · Wed 2 Dec”; a long second line wraps onto a third), its button beside them. The number beside "Needs you" is the same as the Approvals badge; "Approvals" on its right opens them all. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
                 shot: "owner/today",
               },
               'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',

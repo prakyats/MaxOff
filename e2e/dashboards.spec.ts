@@ -616,10 +616,11 @@ test.describe("the Owner's Today (6.2)", () => {
       for (const row of measured) {
         // The kind's words: shown from `sm`, still the row's first words for a screen reader.
         // v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"), first.
+        // v3.4 (owner): an attendance row has no kind; its line 2 starts with the state and day.
         expect([
           "Leaving early",
           "Left early",
-          "Attendance",
+          "",
           "Leave",
           "Extra work",
           "Expense",

@@ -327,6 +327,21 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v3.4: the Owner's Reports opens on the brief, streamed behind its own skeleton (held by the
+  // board read only the brief makes): the stuck row ends both at the same place, so nothing under
+  // the brief moves when it arrives, planned or not (advisor review, #199).
+  {
+    role: "owner",
+    path: "/reports",
+    marker: 'data-slot="reports-brief-loading"',
+    hold: "/rest/v1/rpc/report_client_board_v2",
+    trace: {
+      "the brief's stuck row": {
+        held: '[data-slot="reports-brief-loading"] > :last-child',
+        settled: '[data-slot="brief-stuck"]',
+      },
+    },
+  },
   // v3.0: the Owner's reports. Each traces its period control and its first card, held by the
   // report function only that page calls.
   {

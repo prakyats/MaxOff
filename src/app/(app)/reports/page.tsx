@@ -14,7 +14,7 @@ import {
   clientWorkKey,
   daysLeftIn,
   listClientBoard,
-  listWorkStuck,
+  getWorkStuckCount,
   monthKey,
   monthOf as periodMonthOf,
   parsePeriod,
@@ -24,7 +24,6 @@ import {
   ReportRowKeySkeleton,
   ReportsBrief,
   ReportsBriefSkeleton,
-  type StuckItem,
   stuckKey,
   sumBoard,
 } from "@/modules/reports";
@@ -79,13 +78,14 @@ export default async function ReportsPage({
     ? listApprovedInMonth(monthRange(month))
     : Promise.resolve(null);
   // v3.4 the brief (Reports at a glance): this month's deliverables for every client (the By Admin
-  // board's own read, summed) and what is stuck over 3 days (Where work is stuck's own read). Both
+  // board's own read, summed) and how many are stuck over 3 days (`report_work_stuck_count`, the
+  // stuck half of Where work is stuck's read without its stage durations: A/B 3 Dec). Both
   // after the permission check, both counts only, streamed behind the brief's skeleton.
   const today = todayIST();
   const period = periodMonthOf(today);
   const before = previousPeriod(period);
   const board = listClientBoard(period.from, period.to, before.from, before.to);
-  const stuck = listWorkStuck(period.from, period.to);
+  const stuck = getWorkStuckCount();
   startEarly(summaries, approved, board, stuck);
   const monthName = formatIST(istDayStart(period.from), "MMMM");
   return (
@@ -155,7 +155,7 @@ async function BriefSection({
   daysLeft,
 }: {
   board: Promise<BoardClient[]>;
-  stuck: Promise<{ stuck: StuckItem[] }>;
+  stuck: Promise<{ total: number; red: number }>;
   month: string;
   share: number;
   daysLeft: number | null;
@@ -164,7 +164,7 @@ async function BriefSection({
   return (
     <ReportsBrief
       totals={sumBoard(clients)}
-      stuck={waiting.stuck.length}
+      stuck={waiting.total}
       month={month}
       share={share}
       daysLeft={daysLeft}
@@ -208,14 +208,14 @@ async function RowKeySection({
 }: {
   glance: "month" | "stuck" | "client-work";
   board: Promise<BoardClient[]>;
-  stuck: Promise<{ stuck: StuckItem[] }>;
+  stuck: Promise<{ total: number; red: number }>;
   summaries: Promise<MonthSummary[]>;
 }) {
   const rowKey =
     glance === "client-work"
       ? clientWorkKey(sumBoard(await board))
       : glance === "stuck"
-        ? stuckKey((await stuck).stuck)
+        ? stuckKey(await stuck)
         : monthKey(await summaries);
   return <ReportRowKey rowKey={rowKey} />;
 }

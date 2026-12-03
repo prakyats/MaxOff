@@ -136,6 +136,18 @@ export const listWorkStuck = cache(
 );
 
 /**
+ * How many deliverables are stuck now, and how many of them red (v3.4, the Reports brief:
+ * `report_work_stuck_count`, the stuck half of `report_work_stuck` without its stage durations).
+ */
+export const getWorkStuckCount = cache(async (): Promise<{ total: number; red: number }> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_work_stuck_count");
+  if (error) throw error;
+  const row = data[0];
+  return { total: num(row?.total) ?? 0, red: num(row?.red) ?? 0 };
+});
+
+/**
  * Each client's deliverables for the period (`report_client_work_v2`: every deliverable by its
  * period date, undated ones included; owner 1 Dec 2026): counts, never money.
  */

@@ -38,18 +38,13 @@ describe("the report rows' key numbers", () => {
   });
 
   it("Where work is stuck: how many wait, red from 5 days, amber below", () => {
-    const key = stuckKey([
-      { waitingDays: 6 },
-      { waitingDays: 4 },
-      { waitingDays: 3 },
-      { waitingDays: 5 },
-    ]);
+    const key = stuckKey({ total: 4, red: 2 });
     expect(key.text).toBe("4 waiting");
     expect(key.parts).toEqual([
       { part: "red", share: 50 },
       { part: "amber", share: 50 },
     ]);
-    expect(stuckKey([]).text).toBe("Nothing stuck");
+    expect(stuckKey({ total: 0, red: 0 }).text).toBe("Nothing stuck");
   });
 
   it("Month: the team's days worked of working days, halves kept", () => {

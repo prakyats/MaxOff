@@ -69,26 +69,33 @@ export function ReportsBrief({
           </span>
         ) : null}
       </BriefHeader>
-      {totals.planned === 0 ? (
-        <p className="text-muted-foreground text-sm" data-slot="brief-empty">
-          No deliverables planned this month.
-        </p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <DoneRing done={totals.done} planned={totals.planned} />
-            <PartCounts
-              overdue={totals.overdue}
-              noDate={totals.noDate}
-              onTrack={totals.onTrack}
-              held={totals.held}
-              compact
-            />
-          </div>
-          <PartsBar bar={boardBar(totals)} label={partsLabel(totals)} className="h-3" />
-          <MonthClock facts={totals} share={share} daysLeft={daysLeft} clockWords="this month" />
-        </>
-      )}
+      {/* Nothing planned (advisor review, #199): the same boxes as the skeleton, the ring at 0 and
+          a line in the counts' place, so nothing moves when the brief arrives (§14.1). */}
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <DoneRing done={totals.done} planned={totals.planned} />
+        {totals.planned === 0 ? (
+          <p
+            className={cn(COMPACT_COUNTS, "text-muted-foreground text-sm")}
+            data-slot="brief-empty"
+          >
+            Nothing planned yet this month
+          </p>
+        ) : (
+          <PartCounts
+            overdue={totals.overdue}
+            noDate={totals.noDate}
+            onTrack={totals.onTrack}
+            held={totals.held}
+            compact
+          />
+        )}
+      </div>
+      <PartsBar
+        bar={boardBar(totals)}
+        label={totals.planned === 0 ? "Nothing planned" : partsLabel(totals)}
+        className="h-3"
+      />
+      <MonthClock facts={totals} share={share} daysLeft={daysLeft} clockWords="this month" />
       <DrillLink
         href="/reports/stages"
         data-slot="brief-stuck"
