@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createServerSupabase } from "@/core/db/server";
-import type { ISODate } from "@/core/time";
+import { addISTDays, type ISODate } from "@/core/time";
 
 import type { Database } from "@/core/db/database.types";
 
@@ -135,34 +135,30 @@ export const listWorkStuck = cache(
   },
 );
 
-/** PostgREST's row cap (`supabase/config.toml` `max_rows`, the same on hosted). */
-const PEOPLE_DAYS_PAGE = 1000;
-
-/** The People report's day strips (v3.6, `report_people_days`): one word per person and IST day. */
+/**
+ * The Month report's day strips (v3.6): one word per person and IST day. One call to
+ * `report_people_days_v2`, one row per person with the day words in date order (the speed A/B on
+ * #202: the row-a-day `report_people_days` passed PostgREST's 1000 rows on a large team and was read
+ * page after page, each page a round trip on the last byte), spread back into a row a day here.
+ */
 export const listPeopleDays = cache(
   async (
     from: ISODate,
     to: ISODate,
   ): Promise<{ memberId: string; date: string; status: string }[]> => {
     const supabase = await createServerSupabase();
-    // One row per person and day: a team of 33 already passes PostgREST's 1000 rows in a month
-    // (must-know), so the read pages, in the function's own order.
-    const rows: { member_id: string; work_date: string; status: string }[] = [];
-    for (let first = 0; ; first += PEOPLE_DAYS_PAGE) {
-      const { data, error } = await supabase
-        .rpc("report_people_days", { p_from: from, p_to: to })
-        .order("member_id")
-        .order("work_date")
-        .range(first, first + PEOPLE_DAYS_PAGE - 1);
-      if (error) throw error;
-      rows.push(...data);
-      if (data.length < PEOPLE_DAYS_PAGE) break;
-    }
-    return rows.map((row) => ({
-      memberId: row.member_id,
-      date: row.work_date,
-      status: row.status,
-    }));
+    const { data, error } = await supabase.rpc("report_people_days_v2", {
+      p_from: from,
+      p_to: to,
+    });
+    if (error) throw error;
+    return data.flatMap((row) =>
+      row.statuses.map((status, index) => ({
+        memberId: row.member_id,
+        date: addISTDays(from, index),
+        status,
+      })),
+    );
   },
 );
 

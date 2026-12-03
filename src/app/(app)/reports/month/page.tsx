@@ -20,7 +20,6 @@ import {
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
 import { listApprovedInMonth } from "@/modules/expenses";
-import { listDirectory } from "@/modules/team";
 
 import { LeavePager } from "../../leave/leave-nav";
 import { MONTH_DESCRIPTION } from "../copy";
@@ -53,15 +52,13 @@ export default async function TeamMonthPage({
   const seesExpenses = can(viewer.role, "expenses.decide");
   const range = monthRange(month);
   // v3.6 (locked design): each person's day strip, moved here from People; one more read.
-  // The decluttered rows (owner, 3 Dec 2026) draw each person's photo: the directory, in parallel
-  // (advisor 3 Dec, Q4 (b), declared in the A/B).
-  const [summaries, approved, days, directory] = await Promise.all([
+  // The rows show each person's initials (advisor 3 Dec, Q4 (a)): the directory's photos were one
+  // more read, and the speed A/B asked for every millisecond back.
+  const [summaries, approved, days] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
     seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
     listPeopleDays(range.first, range.last),
-    listDirectory(),
   ]);
-  const avatars = Object.fromEntries(directory.map((member) => [member.id, member.avatarFileId]));
   const today = todayIST();
   const personStrips = stripsOf(days);
   const calendar = {
@@ -131,7 +128,6 @@ export default async function TeamMonthPage({
           soFar={soFar}
           toPay={toPay}
           strips={strips}
-          avatars={avatars}
           legend={<DayStripLegend />}
         />
       </div>

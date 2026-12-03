@@ -7,7 +7,7 @@
 -- past working day with nothing) and ahead. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(26);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -110,8 +110,29 @@ select isnt_empty($$ select 1 from public.report_people_days(app.today_ist() - 7
                     where member_id = pg_temp.fx('p') $$,
   'the Owner reads the strips with app.is_working_day revoked from authenticated (v7.5)');
 
+-- report_people_days_v2 (20261203100300, the speed A/B): one row per person, the same words in
+-- date order; it equals v1 regrouped, for every person and day of the period.
+select is_empty($$
+  select v.member_id, v.statuses
+  from public.report_people_days_v2(app.today_ist() - 60, app.today_ist() + 3) v
+  except
+  select d.member_id, array_agg(d.status order by d.work_date)
+  from public.report_people_days(app.today_ist() - 60, app.today_ist() + 3) d
+  group by d.member_id
+$$, 'v2 equals v1 regrouped: the same people, the same words in date order');
+select is((select count(*) from public.report_people_days_v2(app.today_ist() - 60, app.today_ist() + 3)),
+          (select count(distinct member_id) from public.report_people_days(app.today_ist() - 60, app.today_ist() + 3)),
+  'v2: one row per person');
+select is((select array_length(statuses, 1) from public.report_people_days_v2(app.today_ist() - 60, app.today_ist() + 3)
+           where member_id = pg_temp.fx('p')), 64,
+  'v2: one word for each day of the period');
+select ok(not exists (select 1 from public.report_people_days_v2(app.today_ist() - 60, app.today_ist())
+                      where member_id = '00000000-0000-4000-8000-000000158901'),
+  'v2: another organization''s people never appear (with app.is_working_day revoked)');
+
 select pg_temp.as_member('admin');
 select throws_ok($$ select * from public.report_people_days(app.today_ist() - 7, app.today_ist()) $$, 'P0001', null, 'Admin: refused');
+select throws_ok($$ select * from public.report_people_days_v2(app.today_ist() - 7, app.today_ist()) $$, 'P0001', null, 'v2, Admin: refused');
 select pg_temp.as_member('staff');
 select throws_ok($$ select * from public.report_people_days(app.today_ist() - 7, app.today_ist()) $$, 'P0001', null, 'Crew: refused');
 select pg_temp.as_member('free');
@@ -120,6 +141,10 @@ select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_people_days(date, date)', 'execute')
   and not has_function_privilege('service_role', 'public.report_people_days(date, date)', 'execute'),
   'anon and service_role may not call it');
+select ok((select prosecdef and provolatile = 's' from pg_proc where oid = 'public.report_people_days_v2(date, date)'::regprocedure)
+      and not has_function_privilege('anon', 'public.report_people_days_v2(date, date)', 'execute')
+      and not has_function_privilege('service_role', 'public.report_people_days_v2(date, date)', 'execute'),
+  'v2: security definer, stable, no anon or service_role execute');
 select is((select provolatile from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), 's',
   'read only (stable)');
 select is((select prosecdef from pg_proc where oid = 'public.report_people_days(date, date)'::regprocedure), true,

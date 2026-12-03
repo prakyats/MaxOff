@@ -6429,6 +6429,13 @@ export type Database = {
           work_date: string;
         }[];
       };
+      report_people_days_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          statuses: string[];
+        }[];
+      };
       report_stage_durations: {
         Args: { p_from: string; p_to: string };
         Returns: {

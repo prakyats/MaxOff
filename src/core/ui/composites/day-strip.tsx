@@ -39,6 +39,10 @@ const CELL: Record<DayStripStatus, string> = {
   ahead: "bg-neutral-soft opacity-45",
 };
 
+/**
+ * The legend's swatches (seven, so a class each is fine). The strip's own cells are styled in
+ * globals.css (`[data-day-strip] > i[data-status]`) with exactly these colours; keep them together.
+ */
 /** The legend's words, in the locked file's order (no "nothing recorded" or "ahead": plain track). */
 export const DAY_STRIP_KEY: readonly [DayStripStatus, string][] = [
   ["in", "Worked"],
@@ -72,20 +76,14 @@ export function DayStrip({
       role="img"
       aria-label={label}
       data-slot={slot}
+      data-day-strip=""
       className={GRID}
       style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
     >
+      {/* Bare cells, styled once in globals.css by `data-status` (a large team's month is
+          thousands of cells: a class list on each doubled the Month report's HTML). */}
       {days.map((day) => (
-        <span
-          key={day.date}
-          data-status={day.status}
-          data-today={day.date === today || undefined}
-          className={cn(
-            "h-3.5 rounded-sm",
-            CELL[day.status],
-            day.date === today && "outline-foreground outline-2 outline-offset-1",
-          )}
-        />
+        <i key={day.date} data-status={day.status} data-today={day.date === today || undefined} />
       ))}
     </span>
   );
