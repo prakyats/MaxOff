@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayWords, stripLabel, stripsOf, stripTally } from "../domain/people-days";
+import { calendarDays, dayWords, stripLabel, stripsOf, stripTally } from "../domain/people-days";
 
 describe("the day strips (v3.6, on Month since the locked design)", () => {
   it("groups the rows per person, days in order, an unknown word as none", () => {
@@ -67,5 +67,33 @@ describe("the day strips (v3.6, on Month since the locked design)", () => {
       soFarDays: 0,
       todayWorking: false,
     });
+  });
+});
+
+describe("v3.12 the person's month calendar words", () => {
+  it("says each state in a word, and a late start's clock time", () => {
+    const days = calendarDays(
+      [
+        { date: "2026-12-01", status: "in" },
+        { date: "2026-12-02", status: "late" },
+        { date: "2026-12-03", status: "late" },
+        { date: "2026-12-04", status: "absent" },
+        { date: "2026-12-05", status: "leave" },
+        { date: "2026-12-06", status: "off" },
+        { date: "2026-12-07", status: "waiting_half" },
+        { date: "2026-12-08", status: "ahead" },
+      ],
+      new Map([["2026-12-02", "10:42"]]),
+    );
+    expect(days.map((day) => day.word)).toEqual([
+      "In",
+      "10:42",
+      "Late",
+      "Absent",
+      "Leave",
+      "Off",
+      "Not decided",
+      "",
+    ]);
   });
 });

@@ -19,10 +19,12 @@ import {
   workingSoFar,
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
-import { listApprovedInMonth } from "@/modules/expenses";
+import { listApprovedUnpaidClaims } from "@/modules/expenses";
+import { ExpensesToPayCard } from "@/modules/expenses/components/expenses-to-pay-card";
 
 import { LeavePager } from "../../leave/leave-nav";
 import { MONTH_DESCRIPTION } from "../copy";
+import { MONTH_TOP } from "./month-layout";
 
 export const metadata: Metadata = { title: "Month" };
 
@@ -54,9 +56,11 @@ export default async function TeamMonthPage({
   // v3.6 (locked design): each person's day strip, moved here from People; one more read.
   // The rows show each person's initials (advisor 3 Dec, Q4 (a)): the directory's photos were one
   // more read, and the speed A/B asked for every millisecond back.
-  const [summaries, approved, days] = await Promise.all([
+  // v3.12: every approved claim not yet paid (the Expenses to pay card); the rows' "To pay" is its
+  // part dated in this month, so Month still makes one expenses read.
+  const [summaries, unpaidClaims, days] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
-    seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
+    seesExpenses ? listApprovedUnpaidClaims() : Promise.resolve(null),
     listPeopleDays(range.first, range.last),
   ]);
   const today = todayIST();
@@ -94,6 +98,9 @@ export default async function TeamMonthPage({
 
   // Paise as integers, so a person's claims add up exactly (kickoff 3b decision 18).
   const unpaid = new Map<string, number>();
+  const approved = (unpaidClaims ?? []).filter(
+    (claim) => claim.expenseDate >= range.first && claim.expenseDate <= range.last,
+  );
   for (const claim of approved) {
     unpaid.set(claim.memberId, (unpaid.get(claim.memberId) ?? 0) + Math.round(claim.amount * 100));
   }
@@ -118,9 +125,19 @@ export default async function TeamMonthPage({
         nextLabel="Next month"
       />
       <div className="flex flex-col gap-4">
-        {summaries.length > 0 ? (
-          <TeamMonthGlance summaries={summaries} title={title} days={{ ...calendar, soFarTotal }} />
-        ) : null}
+        {/* v3.12 (locked design): the team card beside Expenses to pay on a laptop. */}
+        <div className={MONTH_TOP}>
+          {summaries.length > 0 ? (
+            <TeamMonthGlance
+              summaries={summaries}
+              title={title}
+              days={{ ...calendar, soFarTotal }}
+            />
+          ) : null}
+          {unpaidClaims ? (
+            <ExpensesToPayCard claims={unpaidClaims} monthFirst={`${current}-01`} today={today} />
+          ) : null}
+        </div>
         <TeamMonthList
           summaries={summaries}
           month={month}

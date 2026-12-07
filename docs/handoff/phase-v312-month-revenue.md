@@ -1,0 +1,22 @@
+# v3.12 Month & Revenue, the rest (Reports redesign, locked 3 Dec 2026)
+
+Branch `phase-v312-month-revenue` from `main` fa75af2 (#211 merged). Builder session: https://claude.ai/code/session_015vyzMSrA6LsFJz6a9qgzyu. Advisor: session_015vyzMUgXy4TaM5bDuVMZze.
+
+## Scope (as drawn, `docs/design/reports-final-locked.html` pages Month, A person's month, Revenue)
+- **Month** (`/reports/month`): the Team card gains four boxes (Late starts · n people, Left early not answered (amber), Overtime notes, Comp leave earned · used) and the row "n days waiting for your review · names · Approvals" (quiet "Nothing waiting…" when none). New **Expenses to pay** card beside it: every approved unpaid claim, any month ("· n from earlier months"), one row per person (most to pay first) with **Mark paid** → a sheet listing each claim with its date and month, "Paid on" (today, never future), neutral solid "Mark ₹X paid". By person rows unchanged (v3.6).
+- **A person's month** (`/people/[id]/month`): ring (worked of working days so far) + Leave, Absent (red), Late starts, Not decided (amber); the month as a Monday-first calendar (44 px+ cells, 12 px text; a late start shows its clock time; a day opens the Attendance tab, a `ViewLink` that replaces the entry like the tabs); three boxes (Additional leave = its sum, Comp leave · credits, Overtime notes); "Approved, not paid" with the page's one solid **Mark paid** (the month's approved claims, behaviour unchanged) over the claims; "‹Name›'s tasks" → Tasks by person. Back says Month (already in the layout's `from`). The old figures list (`MonthSummaryCard`) is removed.
+- **Revenue** (`/reports/revenue`): By category rows inside the summary card (achieved of potential + bar, from every line whatever the filter; a row sets the filter like a chip); each By client card's head is the drawn bar row (achieved of potential, bar on one scale with a mark at potential, Remaining (open), On hold · n not priced), lines unchanged beneath.
+
+## Data
+- **No new SQL, no migration** (pgTAP 178–179 unused).
+- Mark paid uses the existing `markExpenseClaimsPaid` → `expense_claim_mark_paid` once per claim (each audited; per-claim results). No batch transition exists; advisor asked (defaults stated in the plan).
+- Month: `listApprovedInMonth` replaced by `listApprovedUnpaidClaims` (same table, same RLS, + member name); the rows' "To pay" is its part dated in the month, so still one expenses read.
+- Person's month: + `report_people_days_v2` (the strip's words, so the calendar and the Month row agree) + `listLateStarts` (attendance_days: work_date, started_at where late), both beside the summary.
+- Revenue: no read change (all from `RevenueMonth`).
+
+## Tests
+- Unit: Σ category / Σ client achieved & potential == ring (revenue.test); payGroups total == landing `unpaidSoFar` (claims.test); teamFacts == Σ rows, waitingWords, additionalLeaveWords (summary.test); calendarDays (people-days.test); leadingBlanks (day-calendar.test).
+- e2e: month-summary (Month card + sheet, person's month, installed back for the Month sheet and a calendar day), revenue (client figure, category row adds no history), working-hours (person month late starts).
+
+## State
+See PROGRESS row.

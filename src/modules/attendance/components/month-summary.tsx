@@ -6,11 +6,9 @@ import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
-import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
-import { StatusDot } from "@/core/ui/composites/status-badge";
+import { LandingRow, LandingRowSkeleton } from "@/core/ui/composites/landing-card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { monthHoursCounts } from "../domain/hours";
 import { DayStripSkeleton } from "@/core/ui/composites/day-strip";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import {
@@ -18,125 +16,12 @@ import {
   type MonthSummary,
   type MonthCalendar,
   monthAlso,
-  pendingText,
   sumMonth,
-  summaryLines,
+  teamFacts,
   teamMonthWords,
   teamSoFar,
+  waitingWords,
 } from "../domain/summary";
-
-/**
- * One person's month for the Owner (PRODUCT §4.18, 3b.4; `/people/[id]/month`): what is waiting
- * for review first (it changes the figures once decided), then PRODUCT's lines in its order,
- * additional leave marked as the one that can reduce pay. Live: it reads the days as they stand.
- */
-export function MonthSummaryCard({ summary }: { summary: MonthSummary }) {
-  const pending = pendingText(summary.pendingDays);
-  return (
-    <section
-      aria-label="The month in figures"
-      data-slot="month-summary"
-      className="border-border bg-card rounded-lg border"
-    >
-      {pending ? (
-        <div
-          data-slot="month-pending"
-          className="border-border flex min-h-11 items-center border-b px-4 py-2 text-sm"
-        >
-          <StatusDot status="pending_review" label={pending} />
-        </div>
-      ) : null}
-      <dl className="divide-border divide-y">
-        {summaryLines(summary).map((line) => (
-          <div
-            key={line.key}
-            data-slot="month-line"
-            data-line={line.key}
-            className={cn(
-              "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2",
-              line.emphasis && "bg-muted/60",
-            )}
-          >
-            <dt className={cn("flex flex-col", CARD_ROW_TITLE)}>
-              <span className={cn("text-sm", line.emphasis && "font-medium")}>{line.label}</span>
-              {line.detail ? (
-                <span className="text-muted-foreground text-xs">{line.detail}</span>
-              ) : null}
-            </dt>
-            <dd
-              className={cn(
-                "text-base tabular-nums",
-                CARD_ROW_TRAILING,
-                line.emphasis ? "font-semibold" : "font-medium",
-              )}
-            >
-              {line.value}
-            </dd>
-          </div>
-        ))}
-        {summary.hours
-          ? monthHoursCounts(summary.hours).map((count) => (
-              <div
-                key={count.key}
-                data-slot="month-line"
-                data-line={`hours-${count.key}`}
-                className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2"
-              >
-                <dt className={cn("flex flex-col", CARD_ROW_TITLE)}>
-                  <span className="text-sm">{count.label}</span>
-                  {count.detail ? (
-                    <span className="text-muted-foreground text-xs">{count.detail}</span>
-                  ) : null}
-                </dt>
-                <dd
-                  data-tone={count.tone ?? undefined}
-                  className={cn(
-                    "text-base font-medium tabular-nums",
-                    CARD_ROW_TRAILING,
-                    count.tone === "attention" && "text-attention",
-                  )}
-                >
-                  {count.value}
-                </dd>
-              </div>
-            ))
-          : null}
-      </dl>
-    </section>
-  );
-}
-
-/** Which of the ten lines carry a detail line under the label (`summaryLines`). */
-const LINES_WITH_DETAIL = [false, true, false, false, false, false, true, false, true, true];
-/** v1.9 W4: the four month counts under them (each detail line only above zero: not reserved). */
-const COUNT_LINES = 4;
-
-/**
- * The card's tracing for `loading.tsx`: the ten lines, label left and figure right, with the
- * detail line under the four that have one. The "waiting for your review" row is data (most
- * months have none), so it is not reserved.
- */
-export function MonthSummarySkeleton() {
-  return (
-    <div
-      aria-hidden
-      data-slot="loading-month-summary"
-      className="border-border bg-card divide-border divide-y rounded-lg border"
-    >
-      {[...LINES_WITH_DETAIL, ...Array.from({ length: COUNT_LINES }, () => false)].map(
-        (detail, i) => (
-          <div key={i} className="flex min-h-12 items-center gap-3 px-4 py-2">
-            <span className="flex flex-1 flex-col gap-1">
-              <Skeleton className="h-4 w-2/5" />
-              {detail ? <Skeleton className="h-3 w-3/5" /> : null}
-            </span>
-            <Skeleton className="h-4 w-10" />
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
 
 /** The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 px, strip, Worked 80, Also up to 200, To pay 80, the chevron. */
 const PERSON_GRID =
@@ -445,6 +330,7 @@ export function TeamMonthGlance({
   const team = sumMonth(summaries);
   const glance = teamSoFar(team, days.soFarTotal);
   const sub = teamMonthWords(days, summaries.length);
+  const facts = teamFacts(summaries);
   const counts = [
     { part: "leave", label: "Leave", value: team.leaveDays, fill: TEAM_FILLS.leave, tone: "" },
     {
@@ -518,9 +404,78 @@ export function TeamMonthGlance({
           .join(", ")}
         parts={glance.parts.map((part) => ({ ...part, fill: TEAM_FILLS[part.part] }))}
       />
+      {/* v3.12 (locked design): what the strips cannot show, as four boxes, then what waits. */}
+      <div className={TEAM_FACTS} data-slot="team-month-facts">
+        <FactBox
+          slot="team-month-late"
+          value={facts.lateStarts}
+          label={
+            facts.latePeople > 0
+              ? `Late starts · ${facts.latePeople} ${facts.latePeople === 1 ? "person" : "people"}`
+              : "Late starts"
+          }
+        />
+        <FactBox
+          slot="team-month-unanswered"
+          value={facts.leftUnanswered}
+          tone={facts.leftUnanswered > 0 ? "text-attention" : undefined}
+          label="Left early, not answered"
+        />
+        <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Overtime notes" />
+        <FactBox
+          slot="team-month-comp"
+          value={dayFigure(facts.compEarned)}
+          label={`Comp leave earned · ${dayFigure(facts.compUsed)} used`}
+        />
+      </div>
+      <div className="-mb-2 flex flex-col">
+        <LandingRow
+          href="/approvals"
+          slot="team-month-waiting"
+          quiet={facts.waiting === 0}
+          page={
+            facts.waitingPeople.length > 0
+              ? `${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")} · Approvals`
+              : "Approvals"
+          }
+        >
+          {waitingWords(facts.waiting)}
+        </LandingRow>
+      </div>
     </section>
   );
 }
+
+/** One of the Team card's boxes: a figure over its words (the locked design's `.fb`). */
+function FactBox({
+  value,
+  label,
+  slot,
+  tone,
+}: {
+  value: ReactNode;
+  label: ReactNode;
+  slot?: string;
+  tone?: string | undefined;
+}) {
+  return (
+    <div className={FACT_BOX} data-slot={slot}>
+      <b
+        className={cn(
+          "text-foreground block text-base leading-tight font-semibold tabular-nums",
+          tone,
+        )}
+      >
+        {value}
+      </b>
+      {label}
+    </div>
+  );
+}
+
+const TEAM_FACTS = "grid grid-cols-2 gap-2";
+const FACT_BOX =
+  "bg-muted/60 text-muted-foreground min-h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs";
 
 /** The team's month card while it reads: its header (the words drawn unseen), the ring and counts, the bar. */
 export function TeamMonthGlanceSkeleton() {
@@ -552,6 +507,21 @@ export function TeamMonthGlanceSkeleton() {
         </div>
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
+      <div className={TEAM_FACTS} data-slot="team-month-facts-loading">
+        {[0, 1, 2, 3].map((box) => (
+          <div key={box} className={FACT_BOX}>
+            <span className="flex h-5 items-center">
+              <Skeleton className="h-4 w-6" />
+            </span>
+            <span className="flex h-4 items-center">
+              <Skeleton className="h-3 w-24 max-w-full" />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="-mb-2 flex flex-col">
+        <LandingRowSkeleton width="w-52" />
+      </div>
     </div>
   );
 }

@@ -183,7 +183,11 @@ test.describe("the Owner's Revenue page", () => {
 
       // This client's card: its totals and its three lines.
       const mine = card(page, client);
-      await expect(mine).toContainText("Potential ₹90,000 · Achieved ₹10,000 · Remaining ₹80,000");
+      // v3.12 (locked design): achieved of potential over the bar, then Remaining.
+      await expect(mine.locator('[data-slot="revenue-client-figure"]')).toHaveText(
+        "₹10,000 of ₹90,000",
+      );
+      await expect(mine).toContainText("Remaining ₹80,000");
       const reels = line(mine, "Rev reels");
       await expect(reels.locator('[data-slot="revenue-line-status"]')).toHaveText(
         `${made.cycle.label} · 1 of 4 done`,
@@ -283,7 +287,9 @@ test.describe("the Owner's Revenue page", () => {
       );
       await expect(line(mine, "Rev film")).toBeVisible();
       await expect(line(mine, "Rev reels")).toHaveCount(0);
-      await expect(mine).toContainText("Potential ₹60,000 · Achieved ₹0 · Remaining ₹60,000");
+      // v3.12 (locked design): achieved of potential over the bar, then Remaining.
+      await expect(mine.locator('[data-slot="revenue-client-figure"]')).toHaveText("₹0 of ₹60,000");
+      await expect(mine).toContainText("Remaining ₹60,000");
       await expect(exception(page, client, /not priced/)).toHaveCount(0);
 
       // Retainer: the cycle alone; no advances line belongs to a retainer.
@@ -291,7 +297,11 @@ test.describe("the Owner's Revenue page", () => {
       await expect(page).toHaveURL(/\/reports\/revenue\?category=retainer$/);
       await expect(line(mine, "Rev reels")).toBeVisible();
       await expect(line(mine, "Rev film")).toHaveCount(0);
-      await expect(mine).toContainText("Potential ₹30,000 · Achieved ₹10,000 · Remaining ₹20,000");
+      // v3.12 (locked design): achieved of potential over the bar, then Remaining.
+      await expect(mine.locator('[data-slot="revenue-client-figure"]')).toHaveText(
+        "₹10,000 of ₹30,000",
+      );
+      await expect(mine).toContainText("Remaining ₹20,000");
       await expect(page.locator('[data-slot="revenue-advances"]')).toHaveCount(0);
 
       // Additional Work: this client has none, so no card of its own.
@@ -384,6 +394,9 @@ test.describe("installed: the Revenue page (§14.2)", () => {
       await page.locator('[data-slot="landing-money-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
+      // v3.12: a By category row sets the filter as a chip does, adding no history.
+      await page.locator('[data-slot="revenue-category"][data-category="retainer"]').click();
+      await expect(page).toHaveURL(/category=retainer$/);
       const filter = page.locator('[data-slot="revenue-filter"]');
       await filter.getByRole("link", { name: "Project", exact: true }).click();
       await expect(page).toHaveURL(/category=project$/);

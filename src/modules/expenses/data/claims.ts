@@ -169,6 +169,29 @@ export async function listApprovedUnpaid(): Promise<
 }
 
 /**
+ * v3.12 Month's "Expenses to pay" card: every approved claim not yet paid, whatever month it is
+ * dated in, with what the confirm sheet lists (date, category, amount). Read under RLS: only
+ * `expenses.decide` (the Owner) sees anyone else's; an Admin is never sent this (the page asks
+ * for it only with `expenses.decide`). The Month rows' "To pay" is this list's part dated in the
+ * month shown, so the page makes no second expenses read.
+ */
+export async function listApprovedUnpaidClaims(): Promise<
+  (ExpenseClaim & { memberName: string })[]
+> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("expense_claims")
+    .select(`${CLAIM_COLUMNS}, member:members!member_id(full_name)`)
+    .eq("state", "approved")
+    .order("expense_date", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data as unknown as (ClaimRow & { member: { full_name: string } | null })[]).map(
+    (row) => ({ ...toClaim(row), memberName: displayName(row.member?.full_name) }),
+  );
+}
+
+/**
  * The claim form's setup: the active categories in the Owner's order, and the receipt amount.
  * Once per request (`cache()`): My Day and Today start it beside reads they already wait for
  * (never in the first wave), and its promise goes to End day's claim form.

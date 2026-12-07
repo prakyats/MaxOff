@@ -64,20 +64,22 @@ export function MemberMonthClaims({
       data-slot="month-claims"
       className="flex flex-col gap-3"
     >
+      {/* v3.12 (locked design): what to pay first, big, with the page's one solid action. */}
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col">
-          <h2 id={`${id}-heading`} className="text-sm font-medium">
-            Expenses
+          <h2 id={`${id}-heading`} className="text-muted-foreground text-xs font-normal">
+            Approved, not paid
           </h2>
-          <p className="text-muted-foreground text-sm tabular-nums" data-slot="unpaid-total">
-            {unpaid.count > 0
-              ? `Approved, not paid: ${formatRupees(unpaid.total)} · ${claimsLabel(unpaid.count)}`
-              : "Nothing approved and unpaid"}
+          <p className="text-xl leading-tight font-semibold tabular-nums" data-slot="unpaid-total">
+            {formatRupees(unpaid.total)}
+            <span className="text-muted-foreground ml-2 text-xs font-normal">
+              {unpaid.count > 0 ? claimsLabel(unpaid.count) : "nothing to pay"}
+            </span>
           </p>
         </div>
-        {approved.length > 1 ? (
-          <Button variant="secondary" onClick={() => open(approved)}>
-            Mark all paid
+        {approved.length > 0 ? (
+          <Button onClick={() => open(approved)} data-slot="month-claims-mark-paid">
+            Mark paid
           </Button>
         ) : null}
       </div>

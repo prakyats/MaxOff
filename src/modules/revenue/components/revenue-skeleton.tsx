@@ -2,7 +2,9 @@ import { RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
+  REVENUE_BAR,
   REVENUE_CARD,
+  REVENUE_CATEGORY_ROW,
   REVENUE_CLIENT_HEAD,
   REVENUE_FILTER,
   REVENUE_GLANCE,
@@ -22,7 +24,7 @@ import { RevenueMonthsSkeleton } from "./revenue-months";
 /**
  * The Revenue page traced (ARCHITECTURE §14.1), in the page's own boxes: the month row with its
  * two arrows, the category filter's four cells, the ring beside the month's four figures with the bar and
- * the Potential line (v3.6, the locked design) and, under them, the
+ * the Potential line (v3.6, the locked design), the three category rows (v3.12) and, under them, the
  * "Mark all N billed" row (v2.5 review M1: the usual state, a line not billed yet; the page has
  * no such row only once every line is billed), then the first section's heading and one card with
  * two lines ("By client", or "Needs a look", which sits in the same boxes). The "On hold ₹X" line
@@ -78,6 +80,18 @@ export function RevenueSkeleton() {
             <Skeleton className="h-3.5 w-40" />
           </span>
         </div>
+        {/* v3.12: the three category rows, each a line over its bar. */}
+        <div className="divide-border divide-y" data-slot="loading-revenue-categories">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className={REVENUE_CATEGORY_ROW}>
+              <span className="flex h-5 items-center justify-between gap-3">
+                <Skeleton className="h-3.5 w-20" />
+                <Skeleton className="h-3.5 w-32" />
+              </span>
+              <Skeleton className={REVENUE_BAR} />
+            </div>
+          ))}
+        </div>
         {/* v2.5: "Billing · N lines not billed yet" beside "Mark all N billed". */}
         <div className={REVENUE_LINE} data-slot="loading-revenue-mark-all">
           <span className={REVENUE_LINE_TEXT}>
@@ -97,9 +111,11 @@ export function RevenueSkeleton() {
         </span>
         <div className={REVENUE_CARD} data-slot="loading-revenue-client">
           <div className={REVENUE_CLIENT_HEAD}>
-            <span className="flex h-5 items-center">
+            <span className="flex h-5 items-center justify-between gap-3">
               <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-3.5 w-28" />
             </span>
+            <Skeleton className={REVENUE_BAR} />
             <span className="flex h-4 items-center">
               <Skeleton className="h-3 w-3/4" />
             </span>

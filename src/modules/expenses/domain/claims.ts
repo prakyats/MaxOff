@@ -178,3 +178,45 @@ export function unpaidSoFar(
   }
   return { paise, count: claims.length, earlier };
 }
+
+/**
+ * v3.12 Month's "Expenses to pay" card (the locked Reports design; owner 3 Dec 2026: Mark paid
+ * pays all of that person's approved, unpaid claims): every approved claim not yet paid, whatever
+ * month it is dated in, grouped by person, most to pay first. Each group's claims are oldest
+ * first. In paise, so the groups add up exactly to the card's total (and the landing's row).
+ */
+export type PayGroup<C extends PayClaim = PayClaim> = {
+  memberId: string;
+  paise: number;
+  claims: C[];
+};
+type PayClaim = Pick<ExpenseClaim, "id" | "memberId" | "amount" | "expenseDate">;
+
+export function payGroups<C extends PayClaim>(claims: readonly C[]): PayGroup<C>[] {
+  const groups = new Map<string, PayGroup<C>>();
+  for (const claim of claims) {
+    const group = groups.get(claim.memberId) ?? { memberId: claim.memberId, paise: 0, claims: [] };
+    group.paise += Math.round(claim.amount * 100);
+    group.claims.push(claim);
+    groups.set(claim.memberId, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      claims: [...group.claims].sort(
+        (a, b) => a.expenseDate.localeCompare(b.expenseDate) || a.id.localeCompare(b.id),
+      ),
+    }))
+    .sort((a, b) => b.paise - a.paise || a.memberId.localeCompare(b.memberId));
+}
+
+/** "December 2026": the month a claim is dated in, on the confirm sheet. */
+export function claimMonth(date: string): string {
+  return formatIST(istDayStart(date), "MMMM yyyy");
+}
+
+/** "2 from earlier months": how many claims are dated before this IST month, or null for none. */
+export function earlierWords(earlier: number): string | null {
+  if (earlier <= 0) return null;
+  return `${earlier} from earlier ${earlier === 1 ? "month" : "months"}`;
+}

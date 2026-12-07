@@ -590,6 +590,8 @@ export type RevenueView = {
   unbilled: string[];
   /** v3.6 (locked design): the lines with a deliverable not priced yet ("2 lines not priced yet"). */
   notPricedLines: number;
+  /** v3.12 (locked design): achieved of potential per category, from every line, whatever the filter. */
+  categories: CategoryRow[];
 };
 
 export function revenueView(read: RevenueMonth, filter: CategoryFilter): RevenueView {
@@ -604,7 +606,52 @@ export function revenueView(read: RevenueMonth, filter: CategoryFilter): Revenue
     empty: lines.length === 0 && advances.received === 0 && advances.returned === 0,
     unbilled: unbilledCycleIds(lines),
     notPricedLines: lines.filter((line) => line.kind === "cycle" && line.notPricedCount > 0).length,
+    categories: categoryRows(read.lines),
   };
+}
+
+// --- By category and by client (v3.12; the locked Reports design, page 11) ----------------------
+
+export type CategoryRow = { category: BillingCategory; potential: number; achieved: number };
+
+/**
+ * The summary card's category rows: achieved of potential for each category, in the filter's
+ * order, from every line of the month (so the split is visible without tapping each chip). A
+ * category with no line is left out. Their achieved add up to the month's Achieved under "All".
+ */
+export function categoryRows(lines: readonly RevenueLine[]): CategoryRow[] {
+  return BILLING_CATEGORIES.flatMap((category) => {
+    const own = lines.filter((line) => line.category === category);
+    if (own.length === 0) return [];
+    const totals = totalsOf(own);
+    return [{ category, potential: totals.potential, achieved: totals.achieved }];
+  });
+}
+
+/** A bar's fill as a share (0–100) of a scale; nothing when the scale is empty. */
+export function barShare(value: number, scale: number): number {
+  if (scale <= 0 || value <= 0) return 0;
+  return Math.min(100, (value / scale) * 100);
+}
+
+/** By client's one scale: the largest potential (or achieved, if an override lifts it) shown. */
+export function clientScale(clients: readonly Pick<ClientGroup, "totals">[]): number {
+  return clients.reduce(
+    (max, client) => Math.max(max, client.totals.potential, client.totals.achieved),
+    0,
+  );
+}
+
+/** A client bar's quiet notes: "₹45,000 on hold", "1 not priced". */
+export function clientNotes(client: Pick<ClientGroup, "totals" | "lines">): string[] {
+  const notPriced = client.lines.reduce(
+    (count, line) => count + (line.kind === "cycle" ? line.notPricedCount : 0),
+    0,
+  );
+  return [
+    onHoldText(client.totals.onHold),
+    notPriced > 0 ? `${notPriced} not priced` : null,
+  ].filter((note): note is string => note !== null);
 }
 
 // --- At a glance (v3.4 part 2, owner-approved sample 1–2 Dec 2026) ------------------------------

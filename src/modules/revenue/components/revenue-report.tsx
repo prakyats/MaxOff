@@ -12,11 +12,15 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
+  barShare,
   CATEGORY_CHIP_LABELS,
   CATEGORY_FILTER_LABELS,
   CATEGORY_FILTERS,
   type CategoryFilter,
+  type CategoryRow,
   type ClientGroup,
+  clientNotes,
+  clientScale,
   lineBilling,
   lineFigure,
   lineHref,
@@ -27,7 +31,6 @@ import {
   moneyGlance,
   moneyParts,
   monthSwitcher,
-  onHoldText,
   remainingOpen,
   type RevenueException,
   revenueHref,
@@ -48,7 +51,9 @@ import { type CloseLink, closeHref, closeLink } from "../domain/month-close-view
 import { BillingRetry } from "./billing-retry";
 import { BillingSheetButton } from "./billing-sheet-button";
 import {
+  REVENUE_BAR,
   REVENUE_CARD,
+  REVENUE_CATEGORY_ROW,
   REVENUE_CLIENT_HEAD,
   REVENUE_FILTER,
   REVENUE_GLANCE,
@@ -222,6 +227,13 @@ export async function RevenueReport({
 
       <div className={REVENUE_CARD} data-slot="revenue-summary">
         <MoneyGlanceBand totals={view.totals} notPricedLines={view.notPricedLines} />
+        {view.categories.length > 0 ? (
+          <CategoryRows
+            rows={view.categories}
+            current={category}
+            href={(option) => href({ category: option })}
+          />
+        ) : null}
         {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
         {view.unbilled.length > 0 ? (
           <div className={REVENUE_LINE} data-slot="revenue-mark-all">
@@ -269,14 +281,21 @@ export async function RevenueReport({
           {view.exceptions.length > 0 ? <NeedsALook exceptions={view.exceptions} /> : null}
           {view.clients.length > 0 ? (
             <section aria-labelledby="revenue-by-client" className={REVENUE_SECTION}>
-              <h2 id="revenue-by-client" className="text-sm font-medium">
+              <h2
+                id="revenue-by-client"
+                className="flex items-baseline justify-between gap-2 text-sm font-medium"
+              >
                 By client
+                <span className="text-muted-foreground text-xs font-normal">
+                  achieved of potential
+                </span>
               </h2>
               <div className="flex flex-col gap-3">
                 {view.clients.map((client) => (
                   <ClientCard
                     key={client.clientId}
                     client={client}
+                    scale={clientScale(view.clients)}
                     atClose={closed?.atClose ?? null}
                   />
                 ))}
@@ -432,23 +451,41 @@ function NeedsALook({ exceptions }: { exceptions: RevenueException[] }) {
 
 function ClientCard({
   client,
+  scale,
   atClose,
 }: {
   client: ClientGroup;
+  /** By client's one scale (`clientScale`): every client's bar is drawn against it. */
+  scale: number;
   /** A closed month's billing status at close, per line, where it differs from now (v3.5 Q13). */
   atClose: ReadonlyMap<string, string> | null;
 }) {
   const { totals } = client;
+  const notes = clientNotes(client);
   return (
     <div className={REVENUE_CARD} data-slot="revenue-client">
       <div className={REVENUE_CLIENT_HEAD}>
-        <h3 className="font-medium break-words">{client.clientName}</h3>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+          <h3 className="min-w-0 font-medium break-words">{client.clientName}</h3>
+          <p className="tabular-nums" data-slot="revenue-client-figure">
+            <span className="font-medium">{formatRupees(totals.achieved)}</span>{" "}
+            <span className="text-muted-foreground text-xs">
+              of {formatRupees(totals.potential)}
+            </span>
+          </p>
+        </div>
+        {/* v3.12 (locked design): the achieved bar with a mark at potential, one scale for all. */}
+        <AchievedBar
+          slot="revenue-client-bar"
+          fill={barShare(totals.achieved, scale)}
+          mark={barShare(totals.potential, scale)}
+          label={`${client.clientName}: ${formatRupees(totals.achieved)} achieved of ${formatRupees(totals.potential)}`}
+        />
         <p className="text-muted-foreground text-xs break-words tabular-nums">
           {/* Remaining is only the work still open (owner, 3 Dec 2026); On hold is its own figure. */}
-          Potential {formatRupees(totals.potential)} · Achieved {formatRupees(totals.achieved)} ·
           Remaining {formatRupees(remainingOpen(totals))}
-          {totals.onHold > 0 ? (
-            <span data-slot="revenue-client-on-hold"> · {onHoldText(totals.onHold)}</span>
+          {notes.length > 0 ? (
+            <span data-slot="revenue-client-notes"> · {notes.join(" · ")}</span>
           ) : null}
         </p>
       </div>
@@ -460,6 +497,86 @@ function ClientCard({
         ))}
       </ul>
     </div>
+  );
+}
+
+/** A thin bar: achieved filled (success), an optional mark where potential sits. */
+function AchievedBar({
+  fill,
+  mark,
+  label,
+  slot,
+}: {
+  fill: number;
+  mark?: number;
+  label: string;
+  slot: string;
+}) {
+  return (
+    <span role="img" aria-label={label} data-slot={slot} className={REVENUE_BAR}>
+      <span
+        className="bg-success absolute inset-y-0 left-0 rounded-full"
+        style={{ width: `${fill}%` }}
+      />
+      {mark !== undefined && mark > 0 ? (
+        <span
+          aria-hidden
+          className="bg-foreground absolute -inset-y-0.5 w-0.5 rounded-full"
+          style={{ left: `calc(${mark}% - 1px)` }}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * By category (v3.12; the locked Reports design, page 11): each category's achieved of potential,
+ * inside the summary card, from every line of the month. A row sets the filter (a view control:
+ * it replaces the entry); the current filter's row is marked.
+ */
+function CategoryRows({
+  rows,
+  current,
+  href,
+}: {
+  rows: CategoryRow[];
+  current: CategoryFilter;
+  href: (category: CategoryFilter) => string;
+}) {
+  return (
+    <ul data-slot="revenue-categories" aria-label="By category" className="divide-border divide-y">
+      {rows.map((row) => (
+        <li key={row.category}>
+          <ViewLink
+            href={href(row.category)}
+            scroll={false}
+            aria-current={row.category === current ? "true" : undefined}
+            data-slot="revenue-category"
+            data-category={row.category}
+            className={cn(REVENUE_CATEGORY_ROW, ROW_FOCUS)}
+          >
+            <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+              <span className={cn("min-w-0", row.category === current && "font-medium")}>
+                {CATEGORY_FILTER_LABELS[row.category]}
+              </span>
+              <span className="tabular-nums">
+                <span className="font-medium" data-slot="revenue-category-achieved">
+                  {formatRupees(row.achieved)}
+                </span>{" "}
+                <span className="text-muted-foreground text-xs">
+                  of {formatRupees(row.potential)}
+                </span>
+              </span>
+            </span>
+            <AchievedBar
+              slot="revenue-category-bar"
+              fill={barShare(row.achieved, row.potential)}
+              label={`${CATEGORY_FILTER_LABELS[row.category]}: ${formatRupees(row.achieved)} achieved of ${formatRupees(row.potential)}`}
+            />
+          </ViewLink>
+        </li>
+      ))}
+    </ul>
   );
 }
 

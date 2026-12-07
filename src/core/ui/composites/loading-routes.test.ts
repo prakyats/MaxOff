@@ -201,8 +201,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("people/[id]")).toContain("loading-profile");
     expect(shapeOf("people/[id]/leave")).toBe("cards");
     expect(shapeOf("people/[id]/attendance")).toBe("cards");
-    // A person's month (3b.4): the pager and the summary's lines.
-    expect(sourceOf("people/[id]/month")).toContain("MonthSummarySkeleton");
+    // A person's month (3b.4; v3.12): the pager and the month card with its calendar.
+    expect(sourceOf("people/[id]/month")).toContain("PersonMonthGlanceSkeleton");
     expect(sourceOf("people/[id]/attendance")).toContain("loading-leave-pager");
   });
 

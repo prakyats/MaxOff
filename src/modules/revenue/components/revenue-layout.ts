@@ -23,8 +23,15 @@ export const REVENUE_GLANCE_BAND = "flex flex-wrap items-center gap-3 sm:gap-4";
 /** The money ring's four figures, one a line (the locked Reports design): they are the bar's key. */
 export const REVENUE_GLANCE_FIGURES = "grid min-w-0 flex-1 basis-48 grid-cols-1 gap-y-0.5";
 export const REVENUE_SECTION = "flex min-w-0 flex-col gap-2";
-/** A client's own line: its name over Potential · Achieved · Remaining. */
-export const REVENUE_CLIENT_HEAD = "flex min-h-16 flex-col justify-center gap-0.5 px-4 py-2";
+/**
+ * A client's own head (v3.12, locked design): name and achieved of potential, the bar with a mark
+ * at potential, then Remaining and the notes.
+ */
+export const REVENUE_CLIENT_HEAD = "flex min-h-24 flex-col justify-center gap-1.5 px-4 py-3";
+/** The thin achieved bar of a category row and a client head. */
+export const REVENUE_BAR = "bg-neutral-soft relative block h-2 w-full rounded-full";
+/** A category row in the summary card (v3.12): name and achieved of potential over its bar. */
+export const REVENUE_CATEGORY_ROW = "flex min-h-14 flex-col justify-center gap-1.5 px-4 py-2";
 /** One line (a cycle or a one-time project): two lines of text beside its figure. */
 export const REVENUE_LINE = "flex min-h-16 items-center gap-3 px-4 py-2";
 export const REVENUE_LINE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
