@@ -52,7 +52,7 @@
 | v3.6 Reports at a glance (part 2) | merged (#202) | **live** as `v3.6.0` (3 Dec, tag on 667ea463, deploy 47127067291, health 200) | — | `docs/handoff/phase-v36-reports-glance-2.md` |
 | v3.7 Reports landing, final | merged (#205) | **live** as `v3.7.0` (3 Dec, tag on 51caed43, deploy 47138160429, health 200) | — | `docs/handoff/phase-v37-reports-landing.md` |
 | v3.9 Client work (Reports: By client, client page) | `phase-v39-client-work` | check green; touched e2e green locally; pictures retaken | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v39-client-work.md` |
-| v3.10 Where work is stuck | `phase-v310-stuck` | built; pgTAP 176 + unit + touched e2e green; check green | guide picture (IST window) → ONE push → PR → full CI + speed A/B → owner walk | `docs/handoff/phase-v310-stuck.md` |
+| v3.10 Where work is stuck | `phase-v310-stuck` | PR open; check + touched e2e green | full CI + speed A/B → picture at 08:45 IST (docs-only) → owner walk | `docs/handoff/phase-v310-stuck.md` |
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
