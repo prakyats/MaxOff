@@ -12,7 +12,16 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(192);
+select plan(193);
+
+-- Amount checks read values only: uuids and timestamps are left out, as a random id or a time can hold any digits.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
 
 
 delete from public.deliverable_templates;
@@ -753,7 +762,7 @@ begin
   perform pg_temp.as_member(k);
   select count(*)::integer into v from public.activity_log a
   where a.entity in ('project_billing', 'cycle_billing', 'item_billing', 'revenue_overrides', 'project_advances')
-     or a.diff::text ~ '(61234|31234|2718|12000|40000)' or a.meta::text ~ '(61234|31234|2718|12000|40000)';
+     or pg_temp.values_text(a.diff) ~ '(61234|31234|2718|12000|40000)' or pg_temp.values_text(a.meta) ~ '(61234|31234|2718|12000|40000)';
   return v;
 end;
 $$;
@@ -773,9 +782,9 @@ select is(pg_temp.audit_seen('free'), 0, 'nor a freelancer');
 select pg_temp.as_member('admin');
 select ok((select count(*) > 0 from public.activity_log a where a.entity = 'project_items'),
   '(the client''s Admin does read the deliverables'' own history, so the check above is not empty)');
-select ok(not exists (select 1 from public.projects p where to_jsonb(p)::text ~ '(61234|31234|2718|40000)')
-          and not exists (select 1 from public.project_cycles c where to_jsonb(c)::text ~ '(61234|31234|2718|12000|40000)')
-          and not exists (select 1 from public.project_items i where to_jsonb(i)::text ~ '(61234|31234|2718|12000|40000)'),
+select ok(not exists (select 1 from public.projects p where pg_temp.values_text(to_jsonb(p)) ~ '(61234|31234|2718|40000)')
+          and not exists (select 1 from public.project_cycles c where pg_temp.values_text(to_jsonb(c)) ~ '(61234|31234|2718|12000|40000)')
+          and not exists (select 1 from public.project_items i where pg_temp.values_text(to_jsonb(i)) ~ '(61234|31234|2718|12000|40000)'),
   'the project, cycle and deliverable rows an Admin reads hold no amount');
 select pg_temp.as_anon();
 select ok((select bool_and(pg_temp.n('select 1 from public.' || r) = -1) from rel), 'anon has no privilege on any table or view');
@@ -783,8 +792,12 @@ select is((select string_agg(distinct pg_temp.code(c), ',') from calls), 'NO_PRI
 select pg_temp.as_system();
 select ok(not exists (select 1 from public.notifications n
                       where n.entity in ('project_billing', 'cycle_billing', 'item_billing', 'revenue_overrides', 'project_advances')
-                         or coalesce(n.title, '') || coalesce(n.body, '') || n.payload::text ~ '(61234|31234|2718|12000|40000)'),
+                         or coalesce(n.title, '') || ' ' || coalesce(n.body, '') || ' ' || pg_temp.values_text(n.payload) ~ '(61234|31234|2718|12000|40000)'),
   'no notification carries money or points at a money row');
+select ok((select count(*) > 0 from public.activity_log a
+           where a.entity in ('project_billing', 'cycle_billing', 'item_billing', 'revenue_overrides', 'project_advances')
+             and pg_temp.values_text(a.diff) || ' ' || pg_temp.values_text(a.meta) ~ '(61234|31234|2718|12000|40000)'),
+  '(the same value check finds the amounts in the Owner''s money audit rows, so the checks above can see one)');
 select is((select count(*)::integer from public.notifications n where n.recipient_id = pg_temp.fx('owner') and n.kind like '%billing%'), 0,
   'the money functions notify nobody');
 select ok((select bool_and(a.actor_id = pg_temp.fx('owner')) from public.activity_log a

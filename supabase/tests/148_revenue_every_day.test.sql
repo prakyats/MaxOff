@@ -5,6 +5,15 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(56);
 
+-- Amount checks read values only: uuids and timestamps are left out, as a random id or a time can hold any digits.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
+
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
   ('owner', '10000000-0000-4000-8000-000000000001'),
@@ -51,7 +60,7 @@ create function pg_temp.notes(k text, p_kind text) returns integer language sql 
   select count(*)::integer from public.notifications n where n.recipient_id = pg_temp.fx(k) and n.kind = p_kind;
 $$;
 create function pg_temp.note_text() returns text language sql stable security definer as $$
-  select coalesce(string_agg(coalesce(n.title, '') || ' ' || coalesce(n.body, '') || ' ' || n.payload::text || ' ' || coalesce(n.link, ''), ' | '), '')
+  select coalesce(string_agg(coalesce(n.title, '') || ' ' || coalesce(n.body, '') || ' ' || pg_temp.values_text(n.payload) || ' ' || coalesce(n.link, ''), ' | '), '')
   from public.notifications n where n.kind = 'deliverable_not_priced';
 $$;
 
@@ -275,7 +284,7 @@ select ok(exists (select 1 from jsonb_array_elements(public.project_billing_hist
   'Billed is listed, with the cycle it was for');
 select is(jsonb_array_length(public.project_billing_history(pg_temp.fx('p'), 2)), 2, 'the limit is kept');
 select ok(not exists (select 1 from jsonb_array_elements(public.project_billing_history(pg_temp.fx('ot'))) e
-                      where e ->> 'subject' like '%Monthly 148%' or e::text like '%12345%'), 'another project''s changes are not in it');
+                      where e ->> 'subject' like '%Monthly 148%' or pg_temp.values_text(e) like '%12345%'), 'another project''s changes are not in it');
 select is(pg_temp.code($$select public.project_billing_history(gen_random_uuid())$$), 'NOT_FOUND', 'an unknown project is NOT_FOUND');
 
 -- R5: the Today totals equal the Revenue page's month.
