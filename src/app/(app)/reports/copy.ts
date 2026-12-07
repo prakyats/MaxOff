@@ -21,4 +21,4 @@ export const STAGES_TITLE = "Where work is stuck";
 export const STAGES_DESCRIPTION =
   "What is waiting now and where, then the steps that took longest in the period, then each project's slowest stage.";
 export const CLIENT_WORK_DESCRIPTION =
-  "Each client's deliverables for the period: planned and done, on time, overdue and on hold now, and projects completed.";
+  "Each client's deliverables for the period: planned and done, on time, overdue and on hold now.";

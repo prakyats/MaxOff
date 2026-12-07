@@ -31,14 +31,13 @@ import {
 } from "@/modules/client-work";
 import { readClientOverview } from "@/modules/clients";
 import {
-  type BoardFacts,
+  type ClientSummary,
   ClientDeliverablesSkeleton,
-  getClientBoard,
+  getClientSummary,
   monthOf,
   type Period,
   previousPeriod,
 } from "@/modules/reports";
-import { ClientDeliverablesSummary } from "@/modules/reports/components/client-deliverables";
 import { AddContactDialog } from "@/modules/clients/components/add-contact-dialog";
 import { ArchivedContacts } from "@/modules/clients/components/archived-contacts";
 import {
@@ -50,6 +49,7 @@ import { AddClientFieldButton } from "@/modules/settings/components/add-client-f
 
 import { assertClientId, loadClient, loadPeople } from "../client";
 import { ProjectList } from "../project-list";
+import { ClientSummarySection } from "../client-summary";
 
 /**
  * The tab names the client ("Shetty · MaxOff") from `loadClient`, the layout's own read.
@@ -95,7 +95,7 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   const summaryPeriod = monthOf(today);
   const summaryBefore = previousPeriod(summaryPeriod);
   const summary = can(viewer.role, "reports.all")
-    ? getClientBoard(
+    ? getClientSummary(
         id,
         summaryPeriod.from,
         summaryPeriod.to,
@@ -403,10 +403,10 @@ async function DeliverablesSummary({
   clientId: string;
   today: string;
   period: Period;
-  facts: Promise<BoardFacts | null>;
+  facts: Promise<ClientSummary | null>;
 }) {
   return (
-    <ClientDeliverablesSummary
+    <ClientSummarySection
       clientId={clientId}
       today={today}
       initialPeriod={period}

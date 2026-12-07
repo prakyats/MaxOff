@@ -805,9 +805,9 @@ export const GUIDE_SHOTS: Readonly<
   },
   "owner/report-client-work": {
     src: "/guide/owner/report-client-work.webp",
-    width: 1216,
-    height: 748,
-    alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
+    width: 1222,
+    height: 577,
+    alt: "Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.",
   },
   "owner/report-client-work-admin": {
     src: "/guide/owner/report-client-work-admin.webp",
@@ -818,7 +818,7 @@ export const GUIDE_SHOTS: Readonly<
   "owner/client-summary": {
     src: "/guide/owner/client-summary.webp",
     width: 1222,
-    height: 410,
-    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
+    height: 711,
+    alt: "A client's Deliverables summary: Custom range at the top, the month with its arrows, the ring of done of planned with Overdue, No date, On track and On hold beside it, the bar that adds up, one row per project, and the stuck and sent-back lines.",
   },
 };

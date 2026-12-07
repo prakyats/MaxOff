@@ -5612,15 +5612,26 @@ export type Database = {
         Returns: string;
       };
       expense_claim_withdraw: { Args: { claim_id: string }; Returns: string };
-      export_record: {
-        Args: {
-          p_bytes: number;
-          p_kind: string;
-          p_mode: string;
-          p_sections: string[];
-        };
-        Returns: string;
-      };
+      export_record:
+        | {
+            Args: {
+              p_action: string;
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          };
       export_state: {
         Args: { p_kind: string };
         Returns: {
@@ -6424,6 +6435,46 @@ export type Database = {
           prev_open: number;
           prev_planned: number;
           projects_completed: number;
+        }[];
+      };
+      report_client_board_v3: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          active: boolean;
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          delivery_date: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          project_id: string;
+          project_name: string;
+          projects_completed: number;
+          recurrence: string;
+          sent_back: number;
+          stuck: number;
+          stuck_oldest_days: number;
+          stuck_oldest_stage: string;
         }[];
       };
       report_client_deliverables: {

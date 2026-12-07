@@ -67,6 +67,7 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  */
 export {
   getClientBoard,
+  getClientSummary,
   getLandingWork,
   type LandingWork,
   getTasksMonth,
@@ -74,6 +75,7 @@ export {
   listAdminFacts,
   listClientWork,
   listClientBoard,
+  listClientRows,
   listDelays,
   listPeopleFacts,
   listStageDurations,
@@ -103,6 +105,7 @@ export {
   type StuckItem,
   type StuckTone,
 } from "./domain/stuck";
+export { ByClientRows, ByClientSkeleton } from "./components/by-client";
 export {
   NoTicksCards,
   ProjectStages,
@@ -117,6 +120,17 @@ export {
   type BoardClient,
   type BoardFacts,
   type BoardGroup,
+  byNeed,
+  type ClientRow,
+  type ClientSummary,
+  isNothingPlanned,
+  nothingPlannedCount,
+  projectKindWords,
+  type ProjectPart,
+  type ProjectRecurrence,
+  rowKey,
+  sentBackWords,
+  stuckHereWords,
   summaryExtras,
   isSettled,
   onTimeWords,

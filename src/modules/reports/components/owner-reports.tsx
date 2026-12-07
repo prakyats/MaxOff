@@ -8,7 +8,8 @@ import {
   SummaryBodySkeleton,
   SummaryFrame,
   SummaryPager,
-  SummarySwitch,
+  SummaryMoreSkeleton,
+  RANGE_LINK_CLASS,
 } from "./client-deliverables-view";
 import { ADMIN_COUNTS, RING_SIZE } from "./glance";
 
@@ -344,9 +345,10 @@ export function ClientWorkCardSkeleton() {
 }
 
 /**
- * The Owner's client deliverable summary while it loads (owner 30 Nov 2026), traced: the card and
- * its heading, the switch on Month (the summary opens on this month), the pager row with the
- * period's words as a bar, then the bar, its key and the seven lines (`SummaryBodySkeleton`).
+ * The Owner's client deliverable summary while it loads (v3.9), traced: the card, its heading and
+ * "Custom range", the pager row with the period's words as a bar, the ring, counts and bar
+ * (`SummaryBodySkeleton`), then "By project" over two rows and the two footer rows
+ * (`SummaryMoreSkeleton`).
  */
 export function ClientDeliverablesSkeleton({
   slot = "loading-client-deliverables",
@@ -356,10 +358,13 @@ export function ClientDeliverablesSkeleton({
   return (
     <div role="status" aria-busy="true" data-slot={slot}>
       <span className="sr-only">Loading the deliverables summary</span>
-      <SummaryFrame slot={`${slot}-card`}>
-        <SummarySwitch chosen="month" />
+      <SummaryFrame
+        slot={`${slot}-card`}
+        action={<span className={RANGE_LINK_CLASS}>Custom range</span>}
+      >
         <SummaryPager label={<Skeleton className="h-4 w-24" />} />
         <SummaryBodySkeleton />
+        <SummaryMoreSkeleton />
       </SummaryFrame>
     </div>
   );

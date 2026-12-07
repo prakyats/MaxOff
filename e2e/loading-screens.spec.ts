@@ -462,15 +462,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work",
     marker: 'data-slot="loading-client-work-report"',
-    hold: "/rest/v1/rpc/report_client_work_v2",
+    hold: "/rest/v1/rpc/report_client_board_v3",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "totals card": {
-        held: '[data-slot="loading-client-work-report"] [data-slot="client-work-card-skeleton"]',
-        settled: '[data-slot="client-work-card"]',
+      // v3.9: By client's rows card (the column row on a laptop, then the client rows).
+      "client rows": {
+        held: '[data-slot="loading-client-work-report"] [data-slot="by-client-rows-skeleton"]',
+        settled: '[data-slot="by-client-rows"], [data-slot="client-work-empty"]',
       },
     },
   },

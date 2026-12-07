@@ -1058,14 +1058,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each client's deliverables for the period.",
           blocks: [
             text(
-              "Client work shows each client's deliverables for the period, with the totals for all clients first. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
+              "Client work shows each client's deliverables for the period: four tiles for all clients first, then one row per client. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
             ),
             steps(
               "Open Reports.",
               "Tap Client work at the top right of the Work card.",
-              "Choose Week, Month or Custom.",
+              "Choose Week, Month or Custom, or step back with the arrows. Every past month looks the same.",
               {
-                text: "Read a card (highlighted): Planned in the period (done of planned), On time, Done in the period, Overdue now, No date now, On hold now and Projects completed. Tap a client's name to open the client.",
+                text: 'At the top, four tiles: Not done, Overdue (red), Done % and On time, each against the period before. Then "Clients", one row each (highlighted), most in need first: overdue (most first), then clients with nothing planned, then no date (most first), then stuck (most first), then by name. Each row has the client, who runs it, and a bar of done, overdue, no date, on track and on hold. On a laptop the columns give Done ("4 of 10"), Overdue (red), No date (amber), Stuck (amber: waiting more than 3 days at a stage) and On time; on a phone the row names the one number that matters most ("3 overdue", "Nothing planned" in amber) with the rest in a line under the bar. The rows add up to the tiles, and to the ring on the Reports Work card. Tap a row to open the client.',
                 shot: "owner/report-client-work",
               },
             ),
@@ -1230,7 +1230,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports brief. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. One small line adds on time, on hold, projects completed and the oldest overdue, when they apply. Overdue from earlier periods is a separate red line. Counts only, never amounts.',
+              'On a client\'s Overview, under the active projects, "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports Work card. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. Overdue from earlier periods is a separate red line. Under it, "By project": one row per project with its own bar and its one key number ("3 overdue"); tap one to open the project. Then two lines: what is stuck here now ("2 stuck here · oldest 4 days at Client review", in amber; tap it for Where work is stuck), and how often work was sent back in the period (tap it to see each one, with its reason, in a sheet over the card; the card keeps its month). When there is nothing to say, a quiet line stands in its place ("Nothing stuck over 3 days"). Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",
@@ -1238,7 +1238,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Read "Deliverables summary" (highlighted). It opens on this month.',
                 shot: "owner/client-summary",
               },
-              "Tap Week or Custom to change the period, or the arrows to step back a week or a month. The page stays where it is, and Back still leaves the client.",
+              "Tap the arrows to step back or forward a month: every month looks the same. Or tap Custom range at the top right, choose From and To, and tap Show (This month goes back). The page stays where it is, and Back still leaves the client.",
             ),
             note(
               "Only you see this summary. A client's Admin never does. A Custom range can be up to a year; a longer one shows its latest year.",

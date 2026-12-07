@@ -18,6 +18,10 @@ import {
   periodShare,
   previousPeriod,
   previousWords,
+  byNeed,
+  ByClientRows,
+  type ClientRow,
+  listClientRows,
   sumBoard,
   TeamStrip,
   type BoardClient,
@@ -27,14 +31,8 @@ import {
   clientWorkQuery,
   clientWorkView,
   ClientWorkViewSwitch,
-  CARD_GRID_CLASS,
-  ClientWorkCard,
-  type ClientWorkFacts,
-  clientTotals,
-  listClientWork,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
-  ReportHeading,
 } from "@/modules/reports";
 
 import type { TeamMember } from "@/modules/team";
@@ -50,13 +48,10 @@ const BASE = "/reports/client-work";
 
 /**
  * The Owner's client-work report (v3.0, 9.3; PRODUCT §4.13 "client work completion · project
- * progress"): every client's deliverables for the period, the totals first. Counts only, one read
- * (`report_client_work()`), streamed behind its skeleton.
- *
- * **The money seam (v2.1, invariant 2):** each client card takes a `revenue` node. When v2.1's
- * money tables are on `main`, this page fills it, for `finance.view` only, from `modules/revenue`
- * in its own `<Suspense>` (never in this page's first wave, never in an Admin's payload, and never
- * through `modules/reports`, which holds no money). Until then the slot stays empty.
+ * progress"), By client as locked on 3 Dec 2026 (v3.9): the four tiles, then one row per client,
+ * most in need first, from one read (`report_client_board_v3`), streamed behind its skeleton. By
+ * Admin is v3.4's. Counts only: money stays Owner-only in `modules/revenue` (invariant 2), never in
+ * this page's reads.
  */
 export default async function ClientWorkReportPage({
   searchParams,
@@ -69,8 +64,10 @@ export default async function ClientWorkReportPage({
   // By client (the default) or By Admin (owner 29 Nov 2026): a view control, the period kept.
   const view = clientWorkView(params.view);
   const query = clientWorkQuery(view);
-  const facts = view === "client" ? listClientWork(period.from, period.to) : null;
   const before = previousPeriod(period);
+  // By client (v3.9): one read, report_client_board_v3 (the rows, their stuck and nothing planned).
+  const facts =
+    view === "client" ? listClientRows(period.from, period.to, before.from, before.to) : null;
   const board =
     view === "admin" ? listClientBoard(period.from, period.to, before.from, before.to) : null;
   const directory = view === "admin" ? readDirectory() : null;
@@ -101,7 +98,7 @@ export default async function ClientWorkReportPage({
       ) : null}
       {facts ? (
         <Suspense fallback={<ClientWorkSkeleton />}>
-          <ClientWorkSection facts={facts} />
+          <ClientWorkSection facts={facts} ownerId={me.id} versus={previousWords(period, today)} />
         </Suspense>
       ) : null}
       {board && directory && adminFacts ? (
@@ -120,30 +117,31 @@ export default async function ClientWorkReportPage({
   );
 }
 
-async function ClientWorkSection({ facts }: { facts: Promise<ClientWorkFacts[]> }) {
+/**
+ * By client (v3.9, locked 3 Dec 2026): the four tiles By Admin already has (the totals: the sum of
+ * the rows below, so the two views agree and the landing's ring is their sum), then one row per
+ * client, most in need first. The ring stays on the landing: this page holds the split.
+ */
+async function ClientWorkSection({
+  facts,
+  ownerId,
+  versus,
+}: {
+  facts: Promise<ClientRow[]>;
+  ownerId: string;
+  versus: string;
+}) {
   const rows = await facts;
+  const runnerOf = (row: ClientRow) =>
+    row.adminId === null || row.adminId === ownerId
+      ? "Your client"
+      : row.adminName
+        ? `Admin ${row.adminName}`
+        : "An Admin";
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-slot="client-work-report">
-      <section aria-labelledby="client-work-total-title" className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="client-work-total-title">Totals</ReportHeading>
-        <div className={CARD_GRID_CLASS}>
-          <ClientWorkCard row={clientTotals(rows)} />
-        </div>
-      </section>
-      <section aria-labelledby="client-work-list-title" className="flex min-w-0 flex-col gap-2">
-        <ReportHeading id="client-work-list-title">By client</ReportHeading>
-        {rows.length === 0 ? (
-          <p className="text-muted-foreground text-sm" data-slot="client-work-empty">
-            No client had deliverables in this period.
-          </p>
-        ) : (
-          <div className={CARD_GRID_CLASS}>
-            {rows.map((row) => (
-              <ClientWorkCard key={row.clientId} row={row} />
-            ))}
-          </div>
-        )}
-      </section>
+    <div className="flex min-w-0 flex-col gap-4" data-slot="client-work-report">
+      <TeamStrip totals={sumBoard(rows)} versus={versus} />
+      <ByClientRows rows={byNeed(rows)} runnerOf={runnerOf} />
     </div>
   );
 }

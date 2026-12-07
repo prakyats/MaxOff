@@ -51,6 +51,7 @@
 | v3.4 Reports at a glance (part 1) | merged (#199) | **live** as `v3.4.0` (3 Dec 2026: tagged 8de71a2e, production deploy 47080104716 success, health 200) | — | `docs/handoff/phase-v34-reports-glance.md` |
 | v3.6 Reports at a glance (part 2) | merged (#202) | **live** as `v3.6.0` (3 Dec, tag on 667ea463, deploy 47127067291, health 200) | — | `docs/handoff/phase-v36-reports-glance-2.md` |
 | v3.7 Reports landing, final | merged (#205) | **live** as `v3.7.0` (3 Dec, tag on 51caed43, deploy 47138160429, health 200) | — | `docs/handoff/phase-v37-reports-landing.md` |
+| v3.9 Client work (Reports: By client, client page) | `phase-v39-client-work` | check green; touched e2e green locally; pictures retaken | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v39-client-work.md` |
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
