@@ -35,6 +35,7 @@ import {
   parsePeriod,
 } from "@/modules/reports";
 
+import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
@@ -184,6 +185,8 @@ async function ByAdminSection({
       ) : (
         <>
           <TeamStrip totals={sumBoard(clients)} versus={versus} />
+          {/* v3.10: Where work is stuck's "Lata 3" lands on that Admin's card. */}
+          <ScrollToHashCard />
           {/* Two Admin cards per row where each stays 440 px or wider (a laptop), one column below (owner 30 Nov 2026). */}
           <div
             className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2"

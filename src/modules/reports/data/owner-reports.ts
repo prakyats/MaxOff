@@ -21,7 +21,7 @@ import {
   type ProjectPart,
   type StageFact,
 } from "../domain/owner-reports";
-import type { StuckItem } from "../domain/stuck";
+import type { StuckItem, WaitingStage } from "../domain/stuck";
 import { type TasksMonth, toTasksMonth } from "../domain/tasks-month";
 
 /**
@@ -434,3 +434,24 @@ export const getClientSummary = cache(
     return { client: toClientRow(head), projects };
   },
 );
+
+/**
+ * Where work is stuck's Waiting by age and Open work by stage (v3.10, `report_work_waiting`): one
+ * row per stage, every open deliverable waiting there now and its five age buckets. Counts only.
+ */
+export const listWorkWaiting = cache(async (): Promise<WaitingStage[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_work_waiting");
+  if (error) throw error;
+  return data.map((row) => ({
+    stageName: row.stage_name ?? "A stage",
+    open: num(row.open) ?? 0,
+    buckets: [
+      num(row.b_lt1) ?? 0,
+      num(row.b_1_2) ?? 0,
+      num(row.b_2_3) ?? 0,
+      num(row.b_3_5) ?? 0,
+      num(row.b_ge5) ?? 0,
+    ],
+  }));
+});

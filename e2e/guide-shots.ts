@@ -1499,7 +1499,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "stages-report").locator("section").first(),
     crop: main,
     badge: 3,
-    alt: "Where work is stuck with Stuck now highlighted: each deliverable waiting more than 3 days, with its client, stage, who runs the client and the days, oldest first.",
+    alt: "Where work is stuck with Stuck now highlighted: each deliverable waiting more than 3 days, with its client, stage, who runs the client and the days, oldest first, and who to ask under them; below it, Waiting by age and Open work by stage.",
   },
   {
     id: "owner/report-client-work",

@@ -1018,7 +1018,8 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-stages",
           title: "See where work is stuck",
-          summary: "What waits too long now, the slowest steps, and each project's slowest stage.",
+          summary:
+            "What waits too long now and who to ask, how long everything open has waited, the slowest steps, and each project's slowest stage.",
           blocks: [
             text(
               'Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle\'s start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.',
@@ -1028,18 +1029,21 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" on the Work card.',
               "Choose Week, Month or Custom.",
               {
-                text: 'Read "Stuck now" (highlighted, shown only when something waits): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber from 3 days, red from 5. Tap one to open it.',
+                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
                 shot: "owner/report-stages",
               },
             ),
             text(
-              '"Slowest steps" lists the steps done 3 or more times in the period that typically take a day or more, with how many were done and the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.',
+              '"Waiting by age" shows every open deliverable waiting at a stage now, in five bars: under 1 day, 1 to under 2, 2 to 3, over 3 to under 5 (amber: stuck) and 5 days or more (red). The two last bars together are Stuck now. Under them, how many reach 3 days tomorrow if nothing moves. "Open work by stage" shows how many open deliverables sit at each stage now, the most first, with "· n stuck" in amber where some have waited more than 3 days.',
+            ),
+            text(
+              '"Slowest steps" lists the steps done 3 or more times in the period that typically take a day or more, with how many were done and the longest: the bar is the typical time, the mark on it the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.',
             ),
             text(
               '"Projects" shows one row per project with its slowest stage. Tap a project to see all its stages: the typical (median) and longest time and how many were done, slowest first.',
             ),
             note(
-              "Stuck now is always today's, whatever period you choose. On hold projects never count.",
+              "Stuck now, Waiting by age and Open work by stage are always today's, whatever period you choose. On hold projects never count, nor a deliverable with no stage left to tick.",
             ),
           ],
           link: { href: "/reports/stages", label: "Open Where work is stuck" },

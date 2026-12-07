@@ -4,10 +4,18 @@ import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import Link from "next/link";
+
 import { type StageFact, stageWords } from "../domain/owner-reports";
 import {
+  AGE_LABELS,
+  ageBuckets,
   barShare,
   otherWords,
+  stageStuck,
+  stuckByAdmin,
+  tomorrowWords,
+  type WaitingStage,
   type ProjectRow,
   projectWords,
   quickWords,
@@ -47,10 +55,26 @@ const VALUE_TONE = {
   calm: "",
 } as const;
 
-function Bar({ share, tone }: { share: number; tone: keyof typeof BAR_TONE }) {
+function Bar({
+  share,
+  tone,
+  mark,
+}: {
+  share: number;
+  tone: keyof typeof BAR_TONE;
+  /** v3.10: the longest time as a mark on the same scale (Slowest steps). */
+  mark?: number;
+}) {
   return (
-    <span aria-hidden className="bg-muted flex h-1.5 overflow-hidden rounded-full">
+    <span aria-hidden className="bg-muted relative flex h-1.5 rounded-full">
       <span className={cn("h-full rounded-full", BAR_TONE[tone])} style={{ width: `${share}%` }} />
+      {mark !== undefined ? (
+        <span
+          className="bg-foreground absolute -top-1 h-3.5 w-0.5 rounded-full"
+          style={{ left: `calc(${mark}% - 1px)` }}
+          data-slot="longest-mark"
+        />
+      ) : null}
     </span>
   );
 }
@@ -102,7 +126,16 @@ function QuietLine({ children, slot }: { children: ReactNode; slot: string }) {
  * With none, a neutral card (no coloured edge) says so in one quiet line, the size of the
  * skeleton's first card.
  */
-export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; viewerId: string }) {
+export function StuckNow({
+  items,
+  viewerId,
+  admins = [],
+}: {
+  items: readonly StuckItem[];
+  viewerId: string;
+  /** Every active Admin, so the header names those with nothing stuck too ("Kiran 0"). */
+  admins?: readonly { id: string; name: string }[];
+}) {
   if (items.length === 0) {
     return (
       <section
@@ -113,6 +146,7 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
       >
         <CardHeading id="stuck-now-title" title="Stuck now" />
         <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
+        <StuckSplit items={items} viewerId={viewerId} admins={admins} />
       </section>
     );
   }
@@ -151,21 +185,203 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
           );
         })}
       </ul>
+      <StuckSplit items={items} viewerId={viewerId} admins={admins} />
       <p className={NOTE_CLASS}>
-        Open deliverables whose next stage has waited more than 3 days. Amber from 3 days, red from
+        Open deliverables whose next stage has waited more than 3 days. Amber over 3 days, red from
         5.
       </p>
     </section>
   );
 }
 
+/**
+ * "Who to ask: Lata 3 · Yours 1 · Kiran 0", each opening that Admin's card on Client work · By
+ * Admin. A line of its own under the rows: it wraps with many Admins, and nothing above it moves.
+ */
+function StuckSplit({
+  items,
+  viewerId,
+  admins,
+}: {
+  items: readonly StuckItem[];
+  viewerId: string;
+  admins: readonly { id: string; name: string }[];
+}) {
+  const groups = stuckByAdmin(items, viewerId, admins);
+  return (
+    <p
+      className="text-muted-foreground border-border flex flex-wrap items-center gap-x-1 border-t pt-1 text-xs"
+      data-slot="stuck-by-admin"
+    >
+      <span className="text-foreground mr-1 font-medium">Who to ask</span>
+      {groups.map((group, index) => (
+        <span key={group.key} className="inline-flex items-center">
+          {index > 0 ? <span aria-hidden>·</span> : null}
+          <Link
+            href={group.href}
+            className="pressable focus-visible:ring-ring hover:text-foreground inline-flex h-11 items-center rounded-sm px-1 underline-offset-2 outline-none hover:underline focus-visible:ring-2"
+            data-slot="stuck-admin"
+          >
+            {group.label} {group.count}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+// Waiting by age · Open work by stage (v3.10) -----------------------------------------------------
+
+const AGE_TONE = ["calm", "calm", "calm", "amber", "red"] as const;
+const AGE_FILL = {
+  calm: "bg-muted-foreground/40",
+  amber: "bg-attention",
+  red: "bg-danger",
+} as const;
+const AGE_VALUE = { calm: "", amber: "text-attention", red: "text-danger" } as const;
+
+/** The two v3.10 cards' row: side by side on a laptop, one under the other on a phone. */
+export const WAITING_GRID_CLASS = "grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2";
+
+/**
+ * Every open deliverable waiting at a stage now, in five half-open buckets: under 1 day, 1 to under
+ * 2, 2 to 3, over 3 to under 5 (stuck, amber) and 5 or more (stuck, red). The two stuck buckets add
+ * up to Stuck now's count and the landing's. Under it, how many reach 3 days tomorrow.
+ */
+export function WaitingByAge({ stages }: { stages: readonly WaitingStage[] }) {
+  const { buckets, open } = ageBuckets(stages);
+  const highest = Math.max(1, ...buckets);
+  const next = tomorrowWords(buckets);
+  return (
+    <section aria-labelledby="waiting-age-title" className={CARD_CLASS} data-slot="waiting-by-age">
+      <CardHeading
+        id="waiting-age-title"
+        title="Waiting by age"
+        aside={`${open} open ${open === 1 ? "deliverable" : "deliverables"} waiting at a stage`}
+      />
+      <ol
+        className="grid h-36 grid-cols-5 items-end gap-2"
+        aria-label={AGE_LABELS.map((label, index) => `${label}: ${buckets[index]}`).join(", ")}
+      >
+        {buckets.map((count, index) => {
+          const tone = AGE_TONE[index] ?? "calm";
+          return (
+            <li
+              key={AGE_LABELS[index]}
+              className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
+              data-slot="age-bucket"
+              data-count={count}
+            >
+              <span className={cn("text-sm font-semibold tabular-nums", AGE_VALUE[tone])}>
+                {count}
+              </span>
+              <span
+                aria-hidden
+                className={cn("w-full max-w-10 rounded-t-sm", AGE_FILL[tone])}
+                style={{ height: `${Math.max(count > 0 ? 4 : 1, (count / highest) * 100)}%` }}
+              />
+              <span className="text-muted-foreground text-center text-xs leading-tight">
+                {AGE_LABELS[index]}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className={cn(NOTE_CLASS, !next.quiet && "text-foreground")} data-slot="waiting-tomorrow">
+        {next.text}
+      </p>
+    </section>
+  );
+}
+
+/** How many open deliverables sit at each stage now, the most first, with the stuck share. */
+export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
+  const most = stages[0]?.open ?? 0;
+  return (
+    <section aria-labelledby="open-stage-title" className={CARD_CLASS} data-slot="open-by-stage">
+      <CardHeading id="open-stage-title" title="Open work by stage" aside="now" />
+      {stages.length === 0 ? (
+        <QuietLine slot="open-stage-none">No open deliverable is waiting at a stage.</QuietLine>
+      ) : (
+        <ul className={LIST_CLASS}>
+          {stages.map((stage) => {
+            const stuck = stageStuck(stage);
+            return (
+              <li
+                key={stage.stageName}
+                className={ROW_CLASS}
+                data-slot="open-stage"
+                data-stuck={stuck}
+              >
+                <span className="truncate font-medium" title={stage.stageName}>
+                  {stage.stageName}
+                </span>
+                <Bar share={barShare(stage.open, most)} tone="calm" />
+                <span className="text-right text-xs whitespace-nowrap tabular-nums">
+                  {stage.open}
+                  {stuck > 0 ? <span className="text-attention"> · {stuck} stuck</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The two cards while they load, traced: headings, the five bars' box and the note; four rows. */
+export function WaitingCardsSkeleton() {
+  return (
+    <div className={WAITING_GRID_CLASS} aria-hidden data-slot="waiting-skeleton">
+      <div className={CARD_CLASS}>
+        <span className="flex h-5 items-center">
+          <Skeleton className="h-4 w-32" />
+        </span>
+        <span className="grid h-36 grid-cols-5 items-end gap-2">
+          {[40, 70, 55, 25, 10].map((height, index) => (
+            <span key={index} className="flex h-full flex-col items-center justify-end gap-1">
+              <Skeleton className="h-5 w-5" />
+              <Skeleton className="w-full max-w-10" style={{ height: `${height}%` }} />
+              <Skeleton className="h-3 w-8" />
+            </span>
+          ))}
+        </span>
+        <span className="flex h-4 items-center">
+          <Skeleton className="h-3 w-52 max-w-full" />
+        </span>
+      </div>
+      <div className={CARD_CLASS}>
+        <span className="flex h-5 items-center">
+          <Skeleton className="h-4 w-36" />
+        </span>
+        <span className={LIST_CLASS}>
+          {[0, 1, 2, 3].map((row) => (
+            <span key={row} className={ROW_CLASS}>
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-1.5 w-full" />
+              <Skeleton className="h-3 w-10" />
+            </span>
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // Slowest steps -----------------------------------------------------------------------------------
 
 function StepRow({ fact, longest }: { fact: StageFact; longest: number }) {
+  // v3.10: one scale for the list (its longest time): the bar is the typical time, the mark the
+  // longest.
   return (
     <li className={ROW_CLASS} data-slot="slow-step" data-stage={fact.stageKey}>
       <Words title={fact.stageName} line={stepWords(fact)} />
-      <Bar share={barShare(fact.medianDays, longest)} tone="calm" />
+      <Bar
+        share={barShare(fact.medianDays, longest)}
+        tone="calm"
+        mark={barShare(fact.longestDays, longest)}
+      />
       <span className="text-right text-xs whitespace-nowrap tabular-nums">
         {shortDays(fact.medianDays)} typical
       </span>
@@ -184,7 +400,7 @@ function Folded({
   slot: string;
 }) {
   if (steps.length === 0) return null;
-  const longest = steps[0]?.medianDays ?? 0;
+  const longest = Math.max(0, ...steps.map((fact) => fact.longestDays));
   return (
     <details className="group border-border border-t" data-slot={slot}>
       <summary className="focus-visible:ring-ring text-muted-foreground flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-1 text-sm outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
@@ -214,13 +430,13 @@ export function SlowestSteps({
   other: readonly StageFact[];
   quick: readonly StageFact[];
 }) {
-  const longest = slowest[0]?.medianDays ?? 0;
+  const longest = Math.max(0, ...slowest.map((fact) => fact.longestDays));
   return (
     <section aria-labelledby="slowest-steps-title" className={CARD_CLASS} data-slot="slowest-steps">
       <CardHeading
         id="slowest-steps-title"
         title={`Slowest steps · ${periodLabel}`}
-        aside="done 3+ times"
+        aside="bar = typical · mark = longest"
       />
       {slowest.length > 0 ? (
         <ul className={LIST_CLASS}>
@@ -340,10 +556,13 @@ export function StuckCardSkeleton({
   rows,
   note = false,
   folded = 0,
+  tall = false,
 }: {
   rows: number;
   note?: boolean;
   folded?: number;
+  /** Stuck now's "Who to ask" line under its rows (v3.10). */
+  tall?: boolean;
 }) {
   return (
     <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
@@ -366,6 +585,12 @@ export function StuckCardSkeleton({
           </span>
         ))}
       </span>
+      {tall ? (
+        <span className="border-border flex h-12 items-center gap-2 border-t pt-1">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-40 max-w-full" />
+        </span>
+      ) : null}
       {folded > 0 ? (
         <span className="flex flex-col">
           {Array.from({ length: folded }, (_, index) => (

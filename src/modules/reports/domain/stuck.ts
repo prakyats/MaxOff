@@ -177,3 +177,85 @@ export function projectWords(row: ProjectRow): string {
   if (row.slowest.medianDays < QUICK_DAYS) return `${client} · every stage under an hour`;
   return `${client} · slowest: ${row.slowest.stageName} ${shortDays(row.slowest.medianDays)}`;
 }
+
+// v3.10 (locked 3 Dec 2026) -------------------------------------------------------------------------
+
+/** One stage's open deliverables now and how long they have waited there (`report_work_waiting`). */
+export type WaitingStage = {
+  stageName: string;
+  open: number;
+  /** Under 1 day, 1 to under 2, 2 to 3, over 3 to under 5 (stuck, amber), 5 or more (stuck, red). */
+  buckets: [number, number, number, number, number];
+};
+
+export const AGE_LABELS = ["<1 d", "1–<2 d", "2–3 d", "over 3–<5 d", "≥5 d"] as const;
+
+/** Waiting by age: the five buckets over every stage (they add up to the open count). */
+export function ageBuckets(stages: readonly WaitingStage[]): {
+  buckets: [number, number, number, number, number];
+  open: number;
+} {
+  const buckets: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  let open = 0;
+  for (const stage of stages) {
+    open += stage.open;
+    stage.buckets.forEach((count, index) => {
+      buckets[index] = (buckets[index] ?? 0) + count;
+    });
+  }
+  return { buckets, open };
+}
+
+/** A stage's stuck share: waiting more than 3 days (the two last buckets). */
+export function stageStuck(stage: WaitingStage): number {
+  return stage.buckets[3] + stage.buckets[4];
+}
+
+/** "6 reach 3 days tomorrow if nothing moves" (the 2–3 d bucket), or the quiet line. */
+export function tomorrowWords(buckets: readonly number[]): { text: string; quiet: boolean } {
+  const next = buckets[2] ?? 0;
+  if (next <= 0) return { text: "None reach 3 days tomorrow.", quiet: true };
+  return {
+    text: `${next} ${next === 1 ? "reaches" : "reach"} 3 days tomorrow if nothing moves.`,
+    quiet: false,
+  };
+}
+
+/** One "who to ask" entry in Stuck now's header: an Admin (or Yours) and how many of theirs wait. */
+export type StuckByAdmin = { key: string; label: string; count: number; href: string };
+
+/**
+ * Stuck now split by Admin ("Lata 3 · Yours 1 · Kiran 0", as drawn; advisor 7 Dec 2026: a 0 tells
+ * the Owner who is clear), the most first, then by name: every active Admin, and "Yours" (the
+ * clients the viewer runs and those with no Admin, as on By Admin). Each opens that Admin's card on
+ * Client work · By Admin.
+ */
+export function stuckByAdmin(
+  items: readonly StuckItem[],
+  viewerId: string,
+  admins: readonly { id: string; name: string }[] = [],
+): StuckByAdmin[] {
+  const href = (key: string) =>
+    `/reports/client-work?period=month&view=admin#admin-${key === "yours" ? "unassigned" : key}`;
+  const groups = new Map<string, StuckByAdmin>();
+  groups.set("yours", { key: "yours", label: "Yours", count: 0, href: href("yours") });
+  for (const admin of admins) {
+    if (admin.id === viewerId) continue;
+    groups.set(admin.id, { key: admin.id, label: admin.name, count: 0, href: href(admin.id) });
+  }
+  for (const item of items) {
+    const yours = item.adminId === null || item.adminId === viewerId;
+    const key = yours ? "yours" : (item.adminId ?? "yours");
+    const group = groups.get(key) ?? {
+      key,
+      label: item.adminName ?? "An Admin",
+      count: 0,
+      href: href(key),
+    };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label, "en-IN"),
+  );
+}
