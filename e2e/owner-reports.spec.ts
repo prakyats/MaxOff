@@ -122,29 +122,71 @@ test.describe("the Owner's reports", () => {
     await page.goto("/reports/client-work?period=month");
     await expect(page.locator('[data-slot="team-strip"]')).toBeVisible();
     await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
-    await expect(page.locator('[data-slot="by-client-row"]').first()).toBeVisible();
+    await expect(
+      page.locator('[data-slot="by-client-rows"], [data-slot="client-work-empty"]'),
+    ).toBeVisible();
   });
 
   test("Client work By client (v3.9): rows by need, nothing planned in amber, a row opens the client", async ({
     page,
-  }) => {
-    await page.goto("/reports/client-work?period=month");
-    const rows = page.locator('[data-slot="by-client-row"]');
-    await expect(rows.first()).toBeVisible();
-    // The order rule: every row with something overdue comes before every other row.
-    const keys = await rows.evaluateAll((nodes) =>
-      nodes.map((node) => node.getAttribute("data-key") ?? ""),
-    );
-    const firstCalm = keys.findIndex((key) => !key.endsWith("overdue"));
-    if (firstCalm >= 0) {
-      expect(keys.slice(firstCalm).some((key) => key.endsWith(" overdue"))).toBe(false);
+  }, info) => {
+    // Two Active clients of its own (a fresh shard's database has none): one with nothing
+    // planned this month and, past the 1st, one with a deliverable overdue (planned on the 1st).
+    const calm = `By client calm ${info.project.name}`;
+    const late = `By client late ${info.project.name}`;
+    await removeClientFixture(calm);
+    await removeClientFixture(late);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const made: Record<string, string> = {};
+    for (const name of [calm, late]) {
+      const client = await serviceInsert<{ id: string }>("clients", {
+        org_id: org?.id,
+        name,
+        admin_id: await memberIdOf(USERS.admin.email),
+      });
+      await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+        client_id: client.id,
+      });
+      made[name] = client.id;
     }
-    // Counts only (invariant 2).
-    await expect(page.locator('[data-slot="client-work-report"]')).not.toContainText("₹");
-    const first = rows.first().getByRole("link");
-    const href = await first.getAttribute("href");
-    await first.click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    const today = todayIST();
+    const firstOfMonth = `${today.slice(0, 8)}01`;
+    const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: made[late],
+      name: "By client project",
+      recurrence: "monthly",
+      stages: [],
+      items: ["By client reel"],
+    });
+    await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: firstOfMonth });
+    try {
+      await page.goto("/reports/client-work?period=month");
+      const rows = page.locator('[data-slot="by-client-row"]');
+      const calmRow = page.locator(`[data-client="${made[calm]}"]`);
+      const lateRow = page.locator(`[data-client="${made[late]}"]`);
+      await expect(calmRow).toHaveAttribute("data-key", "Nothing planned");
+      if (today !== firstOfMonth) {
+        await expect(lateRow).toHaveAttribute("data-key", "1 overdue");
+        // The order rule: every row with something overdue comes before every other row, and
+        // "Nothing planned" comes before the rest.
+        const keys = await rows.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("data-key") ?? ""),
+        );
+        const firstCalm = keys.findIndex((key) => !key.endsWith(" overdue"));
+        expect(firstCalm).toBeGreaterThan(0);
+        expect(keys.slice(firstCalm).some((key) => key.endsWith(" overdue"))).toBe(false);
+      }
+      // Nothing planned is amber (needs attention, not yet wrong); on a phone the key carries it.
+      const key = calmRow.locator('[data-slot="by-client-key"], [data-slot="by-client-nothing"]');
+      await expect(key.filter({ visible: true }).first()).toHaveClass(/text-attention/);
+      // Counts only (invariant 2).
+      await expect(page.locator('[data-slot="client-work-report"]')).not.toContainText("₹");
+      await calmRow.getByRole("link").click();
+      await expect(page).toHaveURL(new RegExp(`/clients/${made[calm]}$`));
+    } finally {
+      await removeClientFixture(calm);
+      await removeClientFixture(late);
+    }
   });
 
   test("Client work By Admin: a card per Admin in name order, the parts add up, the period kept", async ({
