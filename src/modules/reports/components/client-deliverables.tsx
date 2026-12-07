@@ -1,20 +1,33 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { cn } from "@/core/lib/utils";
+import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Button } from "@/core/ui/primitives/button";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/core/ui/primitives/dialog";
 import { Label } from "@/core/ui/primitives/label";
 
 import { readClientDeliverables } from "../actions/client-deliverables";
-import { cn } from "@/core/lib/utils";
-
 import {
-  type BoardFacts,
   boardBar,
+  type ClientSummary,
   openCount,
   outsideWords,
-  summaryExtras,
+  type ProjectPart,
+  projectKindWords,
+  rowKey,
+  sentBackWords,
+  stuckHereWords,
 } from "../domain/owner-reports";
 import {
   clippedWords,
@@ -26,25 +39,28 @@ import {
   periodLabel,
   periodPhrase,
   previousPeriod,
-  weekOf,
 } from "../domain/work-report";
-import { DoneRing, PartCounts, PartsBar, partsLabel } from "./glance";
+import { DoneRing, PartCounts, PartsBar, partsLabel, TONE_TEXT } from "./glance";
 import {
+  FOOT_ROW_CLASS,
+  PROJECT_ROW_CLASS,
+  RANGE_LINK_CLASS,
   SummaryBodySkeleton,
   SummaryFrame,
+  SummaryMoreSkeleton,
   SUMMARY_BODY_CLASS,
   SummaryPager,
-  SummarySwitch,
-  type SummaryKind,
 } from "./client-deliverables-view";
 
 /**
- * The Owner's client deliverable summary on a client's Overview (owner 30 Nov 2026: "the owner
- * should be able to see the client deliverable summary section in the client's page"). It opens
- * on this month, read on the server; Week · Month · Custom and the arrows are view controls that
- * read the new period here (`readClientDeliverables`), so the client's page never reloads and
- * history never grows (§14.2 d). Counts only, never money. While a period loads, the body keeps
- * its place behind its skeleton; a failed read says so inside the section, with Try again.
+ * The Owner's Deliverables summary on a client's Overview (owner 30 Nov 2026; v3.9 as locked on
+ * 3 Dec, `docs/design/reports-final-locked.html` page 4). It opens on this month, read on the
+ * server; the month arrows and "Custom range" (a sheet with From and To: back closes it) are view
+ * controls that read the new period here (`readClientDeliverables`), so the page never reloads and
+ * history never grows (§14.2 d). Every period draws the same card: the ring, its four counts and
+ * the bar, overdue from outside the period, one row per project, then what is stuck here now and
+ * how often work was sent back, each with a quiet line when there is nothing to say. Counts only,
+ * never money.
  */
 export function ClientDeliverablesSummary({
   clientId,
@@ -55,14 +71,14 @@ export function ClientDeliverablesSummary({
   clientId: string;
   today: string;
   initialPeriod: Period;
-  /** The first period's facts, or null when that read failed. */
-  initial: BoardFacts | null;
+  /** The first period's figures, or null when that read failed. */
+  initial: ClientSummary | null;
 }) {
   const [period, setPeriod] = useState<Period>(initialPeriod);
-  const [facts, setFacts] = useState<BoardFacts | null>(initial);
+  const [summary, setSummary] = useState<ClientSummary | null>(initial);
   const [failed, setFailed] = useState(initial === null);
   const [pending, startTransition] = useTransition();
-  const [custom, setCustom] = useState({ from: initialPeriod.from, to: initialPeriod.to });
+  const [sheet, setSheet] = useState(false);
 
   const show = (next: Period) => {
     setPeriod(next);
@@ -75,8 +91,8 @@ export function ClientDeliverablesSummary({
         prevFrom: prior.from,
         prevTo: prior.to,
       });
-      if (result.ok) {
-        setFacts(result.data);
+      if (result.ok && result.data) {
+        setSummary(result.data);
         setFailed(false);
       } else {
         setFailed(true);
@@ -84,79 +100,45 @@ export function ClientDeliverablesSummary({
     });
   };
 
-  const choose = (kind: SummaryKind) => {
-    if (kind === period.kind) return;
-    if (kind === "week") show(weekOf(today));
-    else if (kind === "month") show(monthOf(today));
-    else {
-      // Custom starts from the period on screen, never past today (the dates' own limit: a To
-      // after it would stop the form); the dates below change it.
-      const to = period.to > today ? today : period.to;
-      setCustom({ from: period.from, to });
-      show({ kind: "custom", from: period.from, to });
-    }
-  };
-
-  const before = period.kind !== "custom" ? previousPeriod(period) : null;
-  const after = nextPeriod(period, today);
-  const validRange = custom.from !== "" && custom.to !== "" && custom.from <= custom.to;
+  // The month arrows: a custom range steps to the month it starts in, then by month.
+  const month = period.kind === "month" ? period : monthOf(period.from);
+  const before = period.kind === "month" ? previousPeriod(month) : month;
+  const after = period.kind === "month" ? nextPeriod(month, today) : null;
   const clipped = clippedWords(period, OWNER_CUSTOM_MAX_DAYS);
 
   return (
-    <SummaryFrame busy={pending}>
-      <SummarySwitch chosen={period.kind} onChoose={choose} />
-      {period.kind === "custom" ? (
-        <form
-          data-slot="summary-custom-range"
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!validRange) return;
-            const next = parsePeriod(custom, today, OWNER_CUSTOM_MAX_DAYS, "month");
-            setCustom({ from: next.from, to: next.to });
-            show(next);
-          }}
+    <SummaryFrame
+      busy={pending}
+      action={
+        // pending: none — a view control: it opens the range sheet, saves nothing.
+        <button
+          type="button"
+          className={cn("pressable", RANGE_LINK_CLASS)}
+          onClick={() => setSheet(true)}
+          data-slot="summary-custom-open"
         >
-          <div className="flex min-w-36 flex-1 flex-col gap-1.5">
-            <Label htmlFor="summary-from">From</Label>
-            <DateInput
-              id="summary-from"
-              value={custom.from}
-              max={today}
-              onChange={(event) => setCustom((range) => ({ ...range, from: event.target.value }))}
-            />
-          </div>
-          <div className="flex min-w-36 flex-1 flex-col gap-1.5">
-            <Label htmlFor="summary-to">To</Label>
-            <DateInput
-              id="summary-to"
-              value={custom.to}
-              max={today}
-              onChange={(event) => setCustom((range) => ({ ...range, to: event.target.value }))}
-            />
-          </div>
-          {/* pending: none (a view control: it changes what the summary shows, saves nothing) */}
-          <Button type="submit" variant="secondary" disabled={!validRange}>
-            Show
-          </Button>
-          {clipped ? (
-            <p className="text-muted-foreground w-full text-sm" role="status">
-              {clipped}
-            </p>
-          ) : null}
-        </form>
-      ) : (
-        <SummaryPager
-          label={periodLabel(period, today)}
-          previousLabel={period.kind === "week" ? "Previous week" : "Previous month"}
-          nextLabel={period.kind === "week" ? "Next week" : "Next month"}
-          onPrevious={before ? () => show(before) : null}
-          onNext={after ? () => show(after) : null}
-        />
-      )}
+          Custom range
+        </button>
+      }
+    >
+      <SummaryPager
+        label={periodLabel(period, today)}
+        previousLabel="Previous month"
+        nextLabel="Next month"
+        onPrevious={() => show(before)}
+        onNext={after ? () => show(after) : null}
+      />
+      {clipped ? (
+        <p className="text-muted-foreground -mt-2 text-sm" role="status">
+          {clipped}
+        </p>
+      ) : null}
       {pending ? (
-        <SummaryBodySkeleton />
-      ) : failed || facts === null ? (
+        <>
+          <SummaryBodySkeleton />
+          <SummaryMoreSkeleton />
+        </>
+      ) : failed || summary === null ? (
         <div className="flex flex-wrap items-center gap-3" role="alert" data-slot="summary-error">
           <p className="text-sm">Couldn&apos;t load the summary.</p>
           {/* pending: the section's own skeleton shows while it reads again. */}
@@ -165,51 +147,245 @@ export function ClientDeliverablesSummary({
           </Button>
         </div>
       ) : (
-        <SummaryBody facts={facts} phrase={periodPhrase(period, today)} />
+        <SummaryBody summary={summary} phrase={periodPhrase(period, today)} clientId={clientId} />
       )}
+      {sheet ? (
+        <RangeSheet
+          period={period}
+          today={today}
+          onClose={() => setSheet(false)}
+          onShow={(next) => {
+            setSheet(false);
+            show(next);
+          }}
+        />
+      ) : null}
     </SummaryFrame>
   );
 }
 
-function SummaryBody({ facts, phrase }: { facts: BoardFacts; phrase: string }) {
-  const outside = outsideWords(facts);
-  if (facts.planned === 0) {
-    // Nothing planned: the sentence in the body's own height, so nothing below moves.
-    return (
-      <div className={cn(SUMMARY_BODY_CLASS, "justify-center")} data-slot="summary-empty">
-        <p className="text-muted-foreground text-sm">No deliverables planned {phrase}.</p>
-        {outside ? <OutsideLine words={outside} /> : null}
-      </div>
-    );
-  }
-  const extras = summaryExtras(facts);
+/** "Custom range": From and To, Show; "This month" goes back to the months. Back closes it. */
+function RangeSheet({
+  period,
+  today,
+  onClose,
+  onShow,
+}: {
+  period: Period;
+  today: string;
+  onClose: () => void;
+  onShow: (next: Period) => void;
+}) {
+  const [from, setFrom] = useState(period.from);
+  const [to, setTo] = useState(period.to > today ? today : period.to);
+  const valid = from !== "" && to !== "" && from <= to;
   return (
-    <div className={SUMMARY_BODY_CLASS}>
-      {/* Reports at a glance (owner 1–2 Dec 2026): the ring, the four open parts as its key, and
-          the bar of all five that adds up to the planned, as on the By Admin card. */}
-      <div className="flex flex-wrap items-center gap-3 sm:gap-4" data-slot="summary-glance">
-        <DoneRing done={facts.done} planned={facts.planned} />
-        <PartCounts
-          overdue={facts.overdue}
-          noDate={facts.noDate}
-          onTrack={facts.onTrack}
-          held={facts.held}
-          compact
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent data-slot="summary-custom-range">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) onShow(parsePeriod({ from, to }, today, OWNER_CUSTOM_MAX_DAYS, "month"));
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Custom range</DialogTitle>
+            <DialogDescription>
+              Show this client&apos;s deliverables between two dates, up to a year.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-3">
+            <div className="flex min-w-36 flex-1 flex-col gap-1.5">
+              <Label htmlFor="summary-from">From</Label>
+              <DateInput
+                id="summary-from"
+                value={from}
+                max={today}
+                onChange={(event) => setFrom(event.target.value)}
+              />
+            </div>
+            <div className="flex min-w-36 flex-1 flex-col gap-1.5">
+              <Label htmlFor="summary-to">To</Label>
+              <DateInput
+                id="summary-to"
+                value={to}
+                max={today}
+                onChange={(event) => setTo(event.target.value)}
+              />
+            </div>
+          </div>
+          {!valid ? (
+            <p className="text-muted-foreground text-sm">Choose a From on or before the To.</p>
+          ) : null}
+          <DialogFooter>
+            {/* pending: none — view controls: they change what the summary shows, save nothing. */}
+            <Button type="button" variant="secondary" onClick={() => onShow(monthOf(today))}>
+              This month
+            </Button>
+            {/* pending: none (a view control: the card shows its own skeleton while it reads) */}
+            <Button type="submit" variant="primary" disabled={!valid}>
+              Show
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SummaryBody({
+  summary,
+  phrase,
+  clientId,
+}: {
+  summary: ClientSummary;
+  phrase: string;
+  clientId: string;
+}) {
+  const facts = summary.client;
+  const outside = outsideWords(facts);
+  const stuck = stuckHereWords(facts);
+  const sent = sentBackWords(facts.sentBack, phrase).text;
+  return (
+    <>
+      {facts.planned === 0 ? (
+        // Nothing planned: the sentence in the body's own height, so nothing below moves.
+        <div className={cn(SUMMARY_BODY_CLASS, "justify-center")} data-slot="summary-empty">
+          <p className="text-muted-foreground text-sm">No deliverables planned {phrase}.</p>
+          {outside ? <OutsideLine words={outside} /> : null}
+        </div>
+      ) : (
+        <div className={SUMMARY_BODY_CLASS}>
+          {/* Reports at a glance (owner 1–2 Dec 2026): the ring, the four open parts as its key,
+              and the bar of all five that adds up to the planned, as on the By Admin card. */}
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4" data-slot="summary-glance">
+            <DoneRing done={facts.done} planned={facts.planned} />
+            <PartCounts
+              overdue={facts.overdue}
+              noDate={facts.noDate}
+              onTrack={facts.onTrack}
+              held={facts.held}
+              compact
+            />
+          </div>
+          <PartsBar
+            bar={boardBar(facts)}
+            slot="summary-bar"
+            label={`${facts.planned} planned: ${partsLabel(facts)}; ${openCount(facts)} not done`}
+            className="h-3"
+          />
+          {outside ? <OutsideLine words={outside} /> : null}
+        </div>
+      )}
+      <div className="flex flex-col">
+        <h3 className="text-muted-foreground pb-1 text-xs font-medium">By project</h3>
+        {summary.projects.length === 0 ? (
+          <p
+            className={cn(FOOT_ROW_CLASS, "border-border text-muted-foreground border-t")}
+            data-slot="summary-projects-empty"
+          >
+            No project has deliverables {phrase}
+          </p>
+        ) : (
+          <ul className="border-border -mx-4 border-t" data-slot="summary-projects">
+            {summary.projects.map((project) => (
+              <ProjectRow key={project.projectId} project={project} clientId={clientId} />
+            ))}
+          </ul>
+        )}
+        <FootRow
+          href="/reports/stages"
+          text={stuck.text}
+          quiet={stuck.quiet}
+          to="Where work is stuck"
+          slot="summary-stuck"
+        />
+        <FootRow
+          href={`/clients/${clientId}/activity`}
+          text={sent}
+          quiet
+          to="History"
+          slot="summary-sent-back"
         />
       </div>
-      <PartsBar
-        bar={boardBar(facts)}
-        slot="summary-bar"
-        label={`${facts.planned} planned: ${partsLabel(facts)}; ${openCount(facts)} not done`}
-        className="h-3"
-      />
-      {extras.length > 0 ? (
-        <p className="text-muted-foreground text-xs" data-slot="summary-extras">
-          {extras.join(" · ")}
-        </p>
-      ) : null}
-      {outside ? <OutsideLine words={outside} /> : null}
-    </div>
+    </>
+  );
+}
+
+function ProjectRow({ project, clientId }: { project: ProjectPart; clientId: string }) {
+  const key = rowKey(project);
+  return (
+    <li className="border-border border-b" data-slot="summary-project">
+      <DrillLink
+        href={`/clients/${clientId}/projects/${project.projectId}`}
+        className={cn(
+          PROJECT_ROW_CLASS,
+          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+        )}
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium">{project.projectName}</span>
+          <span className="text-muted-foreground truncate text-xs">
+            {projectKindWords(project)}
+          </span>
+        </span>
+        <span
+          className={cn("text-right text-xs font-medium whitespace-nowrap", TONE_TEXT[key.tone])}
+          data-slot="summary-project-key"
+        >
+          {key.text}
+        </span>
+        <span className="col-span-2 min-w-0 md:col-span-1">
+          <PartsBar
+            bar={boardBar(project)}
+            className="h-2"
+            label={`${project.planned} planned: ${partsLabel(project)}`}
+          />
+        </span>
+        <ChevronRight aria-hidden className="text-muted-foreground hidden size-4 md:block" />
+      </DrillLink>
+    </li>
+  );
+}
+
+/**
+ * A footer row: the fact, where it leads, an arrow. Stuck is amber (needs attention, not yet
+ * wrong); a quiet row (nothing stuck, and the sent-back count, drawn quiet) is muted.
+ */
+function FootRow({
+  href,
+  text,
+  quiet,
+  to,
+  slot,
+}: {
+  href: string;
+  text: string;
+  quiet: boolean;
+  to: string;
+  slot: string;
+}) {
+  return (
+    <DrillLink
+      href={href}
+      data-slot={slot}
+      className={cn(
+        FOOT_ROW_CLASS,
+        "border-border focus-visible:ring-ring border-b outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset",
+      )}
+    >
+      <span
+        className={cn(
+          "min-w-0 flex-1",
+          quiet ? "text-muted-foreground" : "text-attention font-medium",
+        )}
+      >
+        {text}
+      </span>
+      <span className="text-muted-foreground hidden text-xs sm:inline">{to}</span>
+      <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+    </DrillLink>
   );
 }
 

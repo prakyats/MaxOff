@@ -120,10 +120,31 @@ test.describe("the Owner's reports", () => {
     ).toBeVisible();
     await expect(page.locator('[data-slot="stages-report"]')).toBeVisible();
     await page.goto("/reports/client-work?period=month");
-    await expect(page.getByRole("heading", { name: "Totals" })).toBeVisible();
-    await expect(page.locator('[data-slot="client-work-card"]').first()).toContainText(
-      "All clients",
+    await expect(page.locator('[data-slot="team-strip"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
+    await expect(page.locator('[data-slot="by-client-row"]').first()).toBeVisible();
+  });
+
+  test("Client work By client (v3.9): rows by need, nothing planned in amber, a row opens the client", async ({
+    page,
+  }) => {
+    await page.goto("/reports/client-work?period=month");
+    const rows = page.locator('[data-slot="by-client-row"]');
+    await expect(rows.first()).toBeVisible();
+    // The order rule: every row with something overdue comes before every other row.
+    const keys = await rows.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-key") ?? ""),
     );
+    const firstCalm = keys.findIndex((key) => !key.endsWith("overdue"));
+    if (firstCalm >= 0) {
+      expect(keys.slice(firstCalm).some((key) => key.endsWith(" overdue"))).toBe(false);
+    }
+    // Counts only (invariant 2).
+    await expect(page.locator('[data-slot="client-work-report"]')).not.toContainText("₹");
+    const first = rows.first().getByRole("link");
+    const href = await first.getAttribute("href");
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
   });
 
   test("Client work By Admin: a card per Admin in name order, the parts add up, the period kept", async ({

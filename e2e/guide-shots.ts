@@ -1504,10 +1504,10 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/report-client-work",
     path: "/reports/client-work?period=month",
-    highlight: (page) => page.locator('[data-slot="client-work-card"]').first(),
+    highlight: (page) => page.locator('[data-slot="by-client-rows"]'),
     crop: main,
     badge: 2,
-    alt: "Client work with the All clients totals highlighted: planned and done, on time, done in the period, overdue, on hold and projects completed.",
+    alt: "Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.",
   },
   {
     id: "owner/report-client-work-admin",
@@ -1529,7 +1529,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     // The section alone: the Overview above it is taller than the picture.
     crop: (page) => page.locator('[data-slot="client-deliverables"]'),
     badge: 2,
-    alt: "A client's Deliverables summary: Week, Month or Custom, the ring of done of planned with Overdue, No date, On track and On hold beside it, and the bar that adds up.",
+    alt: "A client's Deliverables summary: Custom range at the top, the month with its arrows, the ring of done of planned with Overdue, No date, On track and On hold beside it, the bar that adds up, one row per project, and the stuck and sent-back lines.",
   },
 ];
 

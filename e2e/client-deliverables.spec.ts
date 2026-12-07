@@ -18,8 +18,9 @@ import { addISTDays, systemClock, todayIST } from "../src/core/time";
 
 /**
  * The Owner's client deliverable summary on a client's Overview (owner 30 Nov 2026): this month's
- * planned deliverables as done / pending (overdue marked), with the facts under it; Week · Month ·
- * Custom switch the summary in place, adding no history (§14.2 d). The client's own Admin opens
+ * planned deliverables as done / pending (overdue marked); v3.9: By project rows, the stuck and
+ * sent-back lines, the month arrows and the Custom range sheet change it in place, adding no history
+ * (§14.2 d; back closes the sheet). The client's own Admin opens
  * the same page and gets none of it: not in the HTML, not in the page's data.
  */
 
@@ -111,10 +112,7 @@ test.describe("the Owner's client deliverable summary", () => {
       await hydrated(page);
       const section = summary(page);
       await expect(section.getByRole("heading", { name: "Deliverables summary" })).toBeVisible();
-      await expect(section.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      await expect(section.getByRole("button", { name: "Custom range" })).toBeVisible();
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
       // One done, one due today (on track) and, past the 1st, one overdue (v3.4 at a glance): the
       // ring, its counts, and the bar's parts adding up to the planned.
@@ -144,28 +142,43 @@ test.describe("the Owner's client deliverable summary", () => {
       // Counts only (invariant 2).
       await expect(section).not.toContainText("₹");
 
-      // Week, then Custom: the address and the history stay as they were.
-      const url = page.url();
-      const entries = await page.evaluate(() => history.length);
-      await section.getByRole("button", { name: "Week", exact: true }).click();
-      await expect(section.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
+      // v3.9 (locked 3 Dec 2026): one row per project, then the stuck and sent-back lines.
+      const project = section.locator('[data-slot="summary-project"]');
+      await expect(project).toHaveCount(1);
+      await expect(project).toContainText("Summary project");
+      await expect(project).toContainText("Monthly");
+      await expect(project.locator('[data-slot="summary-project-key"]')).toHaveText(
+        client.overdue ? "1 overdue" : "2 on track",
       );
-      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This week");
-      await expect(
-        section.locator('[data-slot="summary-glance"], [data-slot="summary-empty"]'),
-      ).toBeVisible();
-      await section.getByRole("button", { name: "Custom", exact: true }).click();
-      const range = section.locator('[data-slot="summary-custom-range"]');
+      await expect(section.locator('[data-slot="summary-stuck"]')).toContainText(
+        "Nothing stuck over 3 days",
+      );
+      await expect(section.locator('[data-slot="summary-sent-back"]')).toContainText(
+        "Not sent back this month",
+      );
+
+      // A past month through the arrows looks the same; Custom range in its sheet. The address
+      // stays as it was.
+      const url = page.url();
+      await section.getByRole("button", { name: "Previous month" }).click();
+      await expect(section.locator('[data-slot="summary-period-label"]')).not.toHaveText(
+        "This month",
+      );
+      await expect(section.locator('[data-slot="summary-projects-empty"]')).toBeVisible();
+      await expect(section.locator('[data-slot="summary-stuck"]')).toBeVisible();
+      await expect(section.locator('[data-slot="summary-sent-back"]')).toContainText(
+        "Not sent back in",
+      );
+      await section.getByRole("button", { name: "Custom range" }).click();
+      const range = page.locator('[data-slot="summary-custom-range"]');
       await range.getByLabel("From", { exact: true }).fill(addISTDays(todayIST(), -400));
       await range.getByRole("button", { name: "Show", exact: true }).click();
-      await expect(range).toContainText("(up to a year)");
+      await expect(range).toHaveCount(0);
+      await expect(section).toContainText("(up to a year)");
       await expect(
         section.locator('[data-slot="summary-glance"], [data-slot="summary-empty"]'),
       ).toBeVisible();
       expect(page.url()).toBe(url);
-      expect(await page.evaluate(() => history.length)).toBe(entries);
     } finally {
       await removeClientFixture(client.name);
     }
@@ -206,7 +219,7 @@ test.describe("the Owner's client deliverable summary", () => {
     }
   });
 
-  test("installed: the period switch adds no history; one back leaves the client", async ({
+  test("installed: back closes Custom range; the arrows add no history; one back leaves the client", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
@@ -218,9 +231,14 @@ test.describe("the Owner's client deliverable summary", () => {
       await page.goto(`/clients/${client.id}`);
       await hydrated(page);
       const section = summary(page);
-      await section.getByRole("button", { name: "Week", exact: true }).click();
-      await section.getByRole("button", { name: "Previous week" }).click();
-      await section.getByRole("button", { name: "Month", exact: true }).click();
+      await section.getByRole("button", { name: "Custom range" }).click();
+      const range = page.locator('[data-slot="summary-custom-range"]');
+      await expect(range).toBeVisible();
+      await page.goBack();
+      await expect(range).toHaveCount(0);
+      await expect(section).toBeVisible();
+      await section.getByRole("button", { name: "Previous month" }).click();
+      await section.getByRole("button", { name: "Next month" }).click();
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
       await expectBackStack(page, [{ url: /\/clients$/ }]);
     } finally {

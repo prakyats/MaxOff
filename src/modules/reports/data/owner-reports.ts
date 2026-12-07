@@ -11,10 +11,14 @@ import {
   type AdminFacts,
   type BoardClient,
   type BoardFacts,
+  type ClientRow,
+  type ClientSummary,
   type ClientWorkFacts,
   type DelayFact,
   EMPTY_BOARD,
   type PersonFacts,
+  type ProjectRecurrence,
+  type ProjectPart,
   type StageFact,
 } from "../domain/owner-reports";
 import type { StuckItem } from "../domain/stuck";
@@ -344,5 +348,89 @@ export const getClientBoard = cache(
     if (error) throw error;
     const row = data[0];
     return row ? toBoard(row) : EMPTY_BOARD;
+  },
+);
+
+type BoardV3Row = Database["public"]["Functions"]["report_client_board_v3"]["Returns"][number];
+
+function toClientRow(row: BoardV3Row): ClientRow {
+  return {
+    ...toBoard(row),
+    adminName: row.admin_name ?? null,
+    active: row.active === true,
+    stuck: num(row.stuck) ?? 0,
+    stuckOldestDays: num(row.stuck_oldest_days),
+    stuckOldestStage: row.stuck_oldest_stage ?? null,
+    sentBack: num(row.sent_back) ?? 0,
+  };
+}
+
+const RECURRENCES: readonly ProjectRecurrence[] = ["one_time", "weekly", "monthly"];
+
+function toProjectPart(row: BoardV3Row & { project_id: string }): ProjectPart {
+  const recurrence = RECURRENCES.find((value) => value === row.recurrence) ?? "one_time";
+  return {
+    projectId: row.project_id,
+    projectName: row.project_name ?? "A project",
+    recurrence,
+    deliveryDate: row.delivery_date ?? null,
+    planned: num(row.planned) ?? 0,
+    done: num(row.done) ?? 0,
+    overdue: num(row.overdue) ?? 0,
+    noDate: num(row.no_date) ?? 0,
+    held: num(row.held) ?? 0,
+    onTrack: num(row.on_track) ?? 0,
+    doneOnTime: num(row.done_on_time) ?? 0,
+  };
+}
+
+/**
+ * Client work · By client (v3.9, `report_client_board_v3`): every client with work in the period,
+ * every Active client (planned 0: "Nothing planned"), and any with work stuck now, for the period
+ * and the one before. Counts only.
+ */
+export const listClientRows = cache(
+  async (from: ISODate, to: ISODate, prevFrom: ISODate, prevTo: ISODate): Promise<ClientRow[]> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_board_v3", {
+      p_from: from,
+      p_to: to,
+      p_prev_from: prevFrom,
+      p_prev_to: prevTo,
+    });
+    if (error) throw error;
+    return data.filter((row) => row.project_id === null).map(toClientRow);
+  },
+);
+
+/**
+ * The client page's Deliverables summary (v3.9): the client's figures and one row per project with
+ * a live deliverable in the period, in one read. Null: not a client of this organization.
+ */
+export const getClientSummary = cache(
+  async (
+    clientId: string,
+    from: ISODate,
+    to: ISODate,
+    prevFrom: ISODate,
+    prevTo: ISODate,
+  ): Promise<ClientSummary | null> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("report_client_board_v3", {
+      p_from: from,
+      p_to: to,
+      p_prev_from: prevFrom,
+      p_prev_to: prevTo,
+      p_client_id: clientId,
+    });
+    if (error) throw error;
+    const head = data.find((row) => row.project_id === null);
+    if (!head) return null;
+    const projects: ProjectPart[] = [];
+    for (const row of data) {
+      if (row.project_id !== null)
+        projects.push(toProjectPart({ ...row, project_id: row.project_id }));
+    }
+    return { client: toClientRow(head), projects };
   },
 );

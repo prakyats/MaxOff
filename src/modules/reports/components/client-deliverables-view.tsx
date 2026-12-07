@@ -9,18 +9,10 @@ import { COMPACT_COUNTS, RING_SIZE } from "./glance";
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
  * (`ClientDeliverablesSummary`) and its skeleton (`ClientDeliverablesSkeleton`) share, so the
- * skeleton traces the section exactly: the card, its heading, the Week · Month · Custom switch,
- * the period's line, and the body's ring, counts and bar. Server-safe (no hooks): the skeleton draws them on
+ * skeleton traces the section exactly: the card, its heading and "Custom range", the period's
+ * line, and the body's ring, counts and bar. Server-safe (no hooks): the skeleton draws them on
  * the server with nothing to tap.
  */
-
-export const SUMMARY_KINDS = [
-  { kind: "week", label: "Week" },
-  { kind: "month", label: "Month" },
-  { kind: "custom", label: "Custom" },
-] as const;
-
-export type SummaryKind = (typeof SUMMARY_KINDS)[number]["kind"];
 
 /**
  * The summary body's box: headline, bar, key and the extras line; the empty state and the
@@ -32,10 +24,13 @@ export function SummaryFrame({
   children,
   busy = false,
   slot = "client-deliverables",
+  action,
 }: {
   children: ReactNode;
   busy?: boolean;
   slot?: string;
+  /** The header's "Custom range" (v3.9; drawn, without a tap, by the skeleton). */
+  action?: ReactNode;
 }) {
   return (
     <section
@@ -44,50 +39,20 @@ export function SummaryFrame({
       data-slot={slot}
       className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-3 rounded-lg border px-4 py-3"
     >
-      <h2 id={`${slot}-title`} className="text-muted-foreground text-xs font-medium">
-        Deliverables summary
-      </h2>
+      <div className="-my-1.5 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <h2 id={`${slot}-title`} className="min-w-0 text-base font-semibold">
+          Deliverables summary
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-/** Week · Month · Custom: a view control (it saves nothing and adds no history, §14.2 d). */
-export function SummarySwitch({
-  chosen,
-  onChoose,
-}: {
-  chosen: SummaryKind;
-  onChoose?: (kind: SummaryKind) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Summary period"
-      data-slot="summary-period"
-      className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-80"
-    >
-      {SUMMARY_KINDS.map(({ kind, label }) => (
-        // pending: none — a view control: it changes what the summary shows, saves nothing.
-        <button
-          key={kind}
-          type="button"
-          aria-pressed={chosen === kind}
-          disabled={onChoose === undefined}
-          onClick={onChoose ? () => onChoose(kind) : undefined}
-          className={cn(
-            "pressable focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 disabled:cursor-default",
-            chosen === kind
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground active:bg-background/60",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
+/** The header's "Custom range": a view control that opens the range sheet (no history of its own). */
+export const RANGE_LINK_CLASS =
+  "text-primary focus-visible:ring-ring -mr-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2 disabled:cursor-default";
 
 /** The pager row: back, the period's words, forward (each arrow only where it leads somewhere). */
 export function SummaryPager({
@@ -158,9 +123,43 @@ export function SummaryBodySkeleton() {
         </div>
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
-      <div className="flex h-4 items-center">
-        <Skeleton className="h-3 w-56 max-w-full" />
-      </div>
     </div>
   );
 }
+
+/** The card's lower half while it loads: "By project" over two rows, then the two footer rows. */
+export function SummaryMoreSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col">
+      <span className="text-muted-foreground pb-1 text-xs font-medium">By project</span>
+      <div className="border-border -mx-4 border-t">
+        {[0, 1].map((row) => (
+          <div key={row} className={cn(PROJECT_ROW_CLASS, "border-border border-b")}>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-4 w-36 max-w-full" />
+              </span>
+              <span className="flex h-4 items-center">
+                <Skeleton className="h-3 w-24" />
+              </span>
+            </span>
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="col-span-2 h-2 w-full md:col-span-1" />
+          </div>
+        ))}
+      </div>
+      {[0, 1].map((row) => (
+        <div key={row} className={cn(FOOT_ROW_CLASS, "border-border border-b last:border-b-0")}>
+          <Skeleton className="h-4 w-56 max-w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A By project row: name and kind, the key number, the bar (beside them on a laptop). */
+export const PROJECT_ROW_CLASS =
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_7.5rem_10rem_1rem]";
+
+/** A footer row of the card (stuck here, sent back): 44 px, full width, a link. */
+export const FOOT_ROW_CLASS = "-mx-4 flex min-h-11 items-center gap-3 px-4 py-2 text-sm";

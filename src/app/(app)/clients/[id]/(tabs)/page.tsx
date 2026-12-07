@@ -31,9 +31,9 @@ import {
 } from "@/modules/client-work";
 import { readClientOverview } from "@/modules/clients";
 import {
-  type BoardFacts,
+  type ClientSummary,
   ClientDeliverablesSkeleton,
-  getClientBoard,
+  getClientSummary,
   monthOf,
   type Period,
   previousPeriod,
@@ -95,7 +95,7 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   const summaryPeriod = monthOf(today);
   const summaryBefore = previousPeriod(summaryPeriod);
   const summary = can(viewer.role, "reports.all")
-    ? getClientBoard(
+    ? getClientSummary(
         id,
         summaryPeriod.from,
         summaryPeriod.to,
@@ -403,7 +403,7 @@ async function DeliverablesSummary({
   clientId: string;
   today: string;
   period: Period;
-  facts: Promise<BoardFacts | null>;
+  facts: Promise<ClientSummary | null>;
 }) {
   return (
     <ClientDeliverablesSummary

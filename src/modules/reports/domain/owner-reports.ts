@@ -416,7 +416,9 @@ export type BoardBar = {
   held: number;
 };
 
-export function boardBar(facts: BoardFacts): BoardBar {
+export function boardBar(
+  facts: Pick<BoardFacts, "planned" | "done" | "overdue" | "noDate" | "onTrack" | "held">,
+): BoardBar {
   if (facts.planned <= 0) return { done: 0, overdue: 0, noDate: 0, onTrack: 0, held: 0 };
   const share = (count: number) => (Math.max(0, count) / facts.planned) * 100;
   return {
@@ -691,4 +693,116 @@ export function clientKeyNumber(client: BoardFacts): { text: string; tone: Tone 
 export function trendArrow(now: number, before: number): string {
   if (now === before) return "=";
   return now > before ? `▲${now - before}` : `▼${before - now}`;
+}
+
+/**
+ * Client work · By client and the client page (v3.9, locked 3 Dec 2026): one client's row from
+ * `report_client_board_v3`: the board's figures plus whether it is Active (an Active client with
+ * nothing planned is the landing's "client with nothing planned"), what is stuck there now (waiting
+ * more than 3 days at the next stage, the landing's rule) and how often its work was sent back in
+ * the period. Counts only, never money.
+ */
+export type ClientRow = BoardClient & {
+  adminName: string | null;
+  active: boolean;
+  stuck: number;
+  /** The longest stuck wait, in days (one decimal); null: nothing stuck. */
+  stuckOldestDays: number | null;
+  stuckOldestStage: string | null;
+  sentBack: number;
+};
+
+export type ProjectRecurrence = "one_time" | "weekly" | "monthly";
+
+/** One project's part of its client's period (the client page's By project rows). */
+export type ProjectPart = {
+  projectId: string;
+  projectName: string;
+  recurrence: ProjectRecurrence;
+  deliveryDate: ISODate | null;
+} & Pick<BoardFacts, "planned" | "done" | "overdue" | "noDate" | "held" | "onTrack" | "doneOnTime">;
+
+/** The client page's card: the client's figures and its projects, in one read. */
+export type ClientSummary = { client: ClientRow; projects: ProjectPart[] };
+
+/** An Active client with no live deliverable in the period (amber "Nothing planned"). */
+export function isNothingPlanned(row: Pick<ClientRow, "active" | "planned">): boolean {
+  return row.active && row.planned === 0;
+}
+
+/**
+ * By client's order (owner Q1, 3 Dec 2026, exactly): overdue (most first) → clients with nothing
+ * planned → no date (most first) → stuck (most first) → name A–Z.
+ */
+export function byNeed<T extends ClientRow>(rows: readonly T[]): T[] {
+  const band = (row: ClientRow) =>
+    row.overdue > 0 ? 0 : isNothingPlanned(row) ? 1 : row.noDate > 0 ? 2 : row.stuck > 0 ? 3 : 4;
+  return [...rows].sort(
+    (a, b) =>
+      band(a) - band(b) ||
+      b.overdue - a.overdue ||
+      b.noDate - a.noDate ||
+      b.stuck - a.stuck ||
+      a.clientName.localeCompare(b.clientName, "en-IN"),
+  );
+}
+
+/** The one number that matters most on a row (the drawing's key, in words on a phone). */
+export function rowKey(
+  row: Pick<BoardFacts, "planned" | "overdue" | "noDate" | "held" | "onTrack"> & {
+    active?: boolean;
+  },
+): { text: string; tone: Tone } {
+  if (row.planned === 0) {
+    return { text: "Nothing planned", tone: row.active === false ? "quiet" : "warn" };
+  }
+  if (row.overdue > 0) return { text: `${row.overdue} overdue`, tone: "bad" };
+  if (row.noDate > 0) return { text: `${row.noDate} no date`, tone: "warn" };
+  if (row.held > 0) return { text: `${row.held} on hold`, tone: "quiet" };
+  if (row.onTrack > 0) return { text: `${row.onTrack} on track`, tone: "quiet" };
+  return { text: "All done", tone: "good" };
+}
+
+/** How many Active clients have nothing planned: the landing's footer count, as rows. */
+export function nothingPlannedCount(rows: readonly ClientRow[]): number {
+  return rows.filter(isNothingPlanned).length;
+}
+
+const RECURRENCE_WORDS: Record<ProjectRecurrence, string> = {
+  one_time: "One-time",
+  weekly: "Weekly",
+  monthly: "Monthly",
+};
+
+/** "Monthly", "Weekly", "One-time · delivery 22 Dec" or "One-time · no delivery date". */
+export function projectKindWords(
+  project: Pick<ProjectPart, "recurrence" | "deliveryDate">,
+): string {
+  const kind = RECURRENCE_WORDS[project.recurrence];
+  if (project.recurrence !== "one_time") return kind;
+  return project.deliveryDate
+    ? `${kind} · delivery ${formatIST(istDayStart(project.deliveryDate), "d MMM")}`
+    : `${kind} · no delivery date`;
+}
+
+/** "2 stuck here · oldest 4 days at Client review", or the quiet line when nothing is. */
+export function stuckHereWords(
+  row: Pick<ClientRow, "stuck" | "stuckOldestDays" | "stuckOldestStage">,
+): {
+  text: string;
+  quiet: boolean;
+} {
+  if (row.stuck <= 0) return { text: "Nothing stuck over 3 days", quiet: true };
+  const days = Math.floor(row.stuckOldestDays ?? 0);
+  const at = row.stuckOldestStage ? ` at ${row.stuckOldestStage}` : "";
+  return { text: `${row.stuck} stuck here · oldest ${daysWords(days)}${at}`, quiet: false };
+}
+
+/** "Sent back 3 times in December", or the quiet "Not sent back in December". */
+export function sentBackWords(sentBack: number, phrase: string): { text: string; quiet: boolean } {
+  if (sentBack <= 0) return { text: `Not sent back ${phrase}`, quiet: true };
+  return {
+    text: `Sent back ${sentBack === 1 ? "once" : `${sentBack} times`} ${phrase}`,
+    quiet: false,
+  };
 }
