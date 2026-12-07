@@ -17,6 +17,17 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(47);
 
+-- Every scalar value of a document, joined, without uuids, ISO dates and timestamps: an amount or a note
+-- check searches this, so a random id or time that happens to contain "700" never fails it (main's CI,
+-- run 47861296348, 7 Dec 2026), while every figure, note, meta and diff value is still searched.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
+
 delete from public.month_snapshots;
 
 delete from public.deliverable_templates;
@@ -308,7 +319,8 @@ select is(pg_temp.rd('m1') -> 'waiting',
     'open_work', 0, 'carry_decisions', 2, 'no_amount', 1, 'ready_to_complete', 0, 'total', 8,
     'claims_until', pg_temp.mo('m0') + 4, 'claims_open', app.today_ist() <= pg_temp.mo('m0') + 4),
   'last month''s waiting list: one of each people kind, B and U to carry or close, Unpriced''s cycle has no amount');
-select ok(pg_temp.rd('m1')::text not like '%450%' and pg_temp.rd('m1')::text not like '%6000%',
+select ok(pg_temp.values_text(pg_temp.rd('m1')) not like '%450%'
+          and pg_temp.values_text(pg_temp.rd('m1')) not like '%6000%',
   'no amount anywhere in a month not closed');
 
 -- ===========================================================================================================
