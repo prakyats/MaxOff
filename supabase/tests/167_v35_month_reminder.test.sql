@@ -15,6 +15,15 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(44);
 
+-- Amount checks read values only: uuids and timestamps are left out, as a random id or a time can hold any digits.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
+
 
 delete from public.month_snapshots;
 
@@ -321,7 +330,7 @@ select ok((select position(E'Now\n' || pg_temp.word('m2') || ' and 1 more month 
   'the body: "‹m2› and 1 more month aren''t closed yet", under Now');
 select ok((select body ~ ('Holiday ' || '.*: Holiday 167') from public.notifications where kind = 'owner_digest_weekly'),
   'the body''s other lines are still there');
-select ok((select body !~ '(7,?777|8,?888|9,?000|₹)' and payload::text !~ '(7777|8888|9000|₹)'
+select ok((select body !~ '(7,?777|8,?888|9,?000|₹)' and pg_temp.values_text(payload) !~ '(7777|8888|9000|₹)'
            from public.notifications where kind = 'owner_digest_weekly'),
   'no amount in the body or the payload');
 select ok((select (regexp_match(body, '^(.*closed yet)$', 'n'))[1]
