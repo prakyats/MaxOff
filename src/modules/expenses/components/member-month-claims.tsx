@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { bulkSummary } from "@/core/errors/bulk";
 import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -26,6 +25,7 @@ import {
   claimTitle,
   type ExpenseClaim,
   formatRupees,
+  paidOutcome,
   unpaidTotal,
 } from "../domain/claims";
 
@@ -150,14 +150,16 @@ export function MemberMonthClaims({
             setError(result.error.message);
             return false;
           }
-          const failed = result.data.failed[0];
-          if (failed) {
-            setError(failed.message);
-            router.refresh();
+          // Each claim is its own transition: say exactly which were paid (advisor, 7 Dec 2026),
+          // and keep the sheet on the claims still unpaid.
+          const paid = paidOutcome(target, result.data);
+          router.refresh();
+          if (!paid.complete) {
+            setError(paid.text);
+            setTarget(paid.left);
             return false;
           }
-          toast.success(bulkSummary(result.data, "marked paid"));
-          router.refresh();
+          toast.success(paid.text);
           return true;
         }}
       >

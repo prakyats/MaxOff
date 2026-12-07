@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   claimMonth,
   earlierWords,
+  paidOutcome,
   payGroups,
   unpaidSoFar,
   claimActions,
@@ -209,5 +210,40 @@ describe("v3.12 Month's Expenses to pay card", () => {
 
   it("names a claim's month on the confirm sheet", () => {
     expect(claimMonth("2026-11-28")).toBe("November 2026");
+  });
+});
+
+describe("v3.12 Mark paid says exactly what was paid", () => {
+  const claims = [
+    { id: "a", categoryName: "Taxi", expenseDate: "2026-11-12" },
+    { id: "b", categoryName: "Food", expenseDate: "2026-12-02" },
+    { id: "c", categoryName: "Props", expenseDate: "2026-12-04" },
+  ];
+
+  it("all paid: says so", () => {
+    const result = paidOutcome(claims, { done: ["a", "b", "c"], failed: [] });
+    expect(result).toEqual({ complete: true, text: "3 claims marked paid", left: [] });
+  });
+
+  it("a partial result names what was paid and each claim that failed, never all paid", () => {
+    const result = paidOutcome(claims, {
+      done: ["b", "c"],
+      failed: [{ id: "a", message: "This claim is no longer approved." }],
+    });
+    expect(result.complete).toBe(false);
+    expect(result.text).toBe("2 of 3 paid · Taxi 12 Nov failed: This claim is no longer approved.");
+    expect(result.left.map((claim) => claim.id)).toEqual(["a"]);
+  });
+
+  it("nothing paid: 0 of n, each failure named", () => {
+    const result = paidOutcome(claims.slice(0, 2), {
+      done: [],
+      failed: [
+        { id: "a", message: "x" },
+        { id: "b", message: "y" },
+      ],
+    });
+    expect(result.text).toBe("0 of 2 paid · Taxi 12 Nov failed: x · Food 2 Dec failed: y");
+    expect(result.left).toHaveLength(2);
   });
 });

@@ -58,7 +58,7 @@ function PersonHead({ days }: { days: ReactNode }) {
       <span>{days}</span>
       <span className="text-right">Worked</span>
       <span>Also</span>
-      <span className="text-right">To pay</span>
+      <span className="text-right">To pay this month</span>
       <span />
     </div>
   );
@@ -201,7 +201,7 @@ export function TeamMonthList({
                       ) : null}
                       {pay ? (
                         <span className="text-muted-foreground">
-                          <b className="text-foreground font-semibold">{pay}</b> to pay
+                          <b className="text-foreground font-semibold">{pay}</b> to pay this month
                         </span>
                       ) : null}
                     </span>

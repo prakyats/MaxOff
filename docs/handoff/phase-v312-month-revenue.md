@@ -9,7 +9,8 @@ Branch `phase-v312-month-revenue` from `main` fa75af2 (#211 merged). Builder ses
 
 ## Data
 - **No new SQL, no migration** (pgTAP 178–179 unused).
-- Mark paid uses the existing `markExpenseClaimsPaid` → `expense_claim_mark_paid` once per claim (each audited; per-claim results). No batch transition exists; advisor asked (defaults stated in the plan).
+- Mark paid uses the existing `markExpenseClaimsPaid` → `expense_claim_mark_paid` once per claim (each audited). No batch transition exists (advisor OK, 7 Dec). A partial result is said exactly ("2 of 3 paid · Taxi 12 Nov failed: …", `paidOutcome`, unit-tested) and the sheet then offers only the claims still unpaid.
+- Labels (advisor, 7 Dec): the Month row says "To pay this month"; the card says "All unpaid · n claims · n from earlier months".
 - Month: `listApprovedInMonth` replaced by `listApprovedUnpaidClaims` (same table, same RLS, + member name); the rows' "To pay" is its part dated in the month, so still one expenses read.
 - Person's month: + `report_people_days_v2` (the strip's words, so the calendar and the Month row agree) + `listLateStarts` (attendance_days: work_date, started_at where late), both beside the summary.
 - Revenue: no read change (all from `RevenueMonth`).

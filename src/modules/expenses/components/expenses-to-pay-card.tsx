@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import { bulkSummary } from "@/core/errors/bulk";
 import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -21,6 +20,7 @@ import {
   earlierWords,
   type ExpenseClaim,
   formatRupees,
+  paidOutcome,
   type PayGroup,
   payGroups,
 } from "../domain/claims";
@@ -80,7 +80,7 @@ export function ExpensesToPayCard({
           </p>
         </div>
         <p className="text-muted-foreground text-right text-xs" data-slot="month-expenses-count">
-          {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
+          {claims.length === 0 ? "Nothing to pay" : `All unpaid · ${claimsLabel(claims.length)}`}
           {earlier ? ` · ${earlier}` : null}
         </p>
       </div>
@@ -141,14 +141,20 @@ export function ExpensesToPayCard({
             setError(result.error.message);
             return false;
           }
-          const failed = result.data.failed[0];
-          if (failed) {
-            setError(failed.message);
-            router.refresh();
+          // Each claim is its own transition: say exactly which were paid (advisor, 7 Dec 2026),
+          // and keep the sheet on the claims still unpaid so "Mark paid" offers only those.
+          const paid = paidOutcome(target.claims, result.data);
+          router.refresh();
+          if (!paid.complete) {
+            setError(paid.text);
+            setTarget({
+              ...target,
+              claims: paid.left,
+              paise: paid.left.reduce((sum, claim) => sum + Math.round(claim.amount * 100), 0),
+            });
             return false;
           }
-          toast.success(bulkSummary(result.data, "marked paid"));
-          router.refresh();
+          toast.success(paid.text);
           return true;
         }}
       >

@@ -220,3 +220,29 @@ export function earlierWords(earlier: number): string | null {
   if (earlier <= 0) return null;
   return `${earlier} from earlier ${earlier === 1 ? "month" : "months"}`;
 }
+
+/**
+ * v3.12 what Mark paid did, said exactly (advisor, 7 Dec 2026): each claim is its own transition,
+ * so some can be paid while others fail. All paid: "2 claims marked paid". Otherwise which were
+ * paid and which were not, "2 of 3 paid · Taxi 12 Nov failed: …", never "all paid"; `left` is the
+ * claims still unpaid, so the sheet can offer only those again.
+ */
+export function paidOutcome<C extends Pick<ExpenseClaim, "id" | "categoryName" | "expenseDate">>(
+  claims: readonly C[],
+  outcome: { done: readonly string[]; failed: readonly { id: string; message: string }[] },
+): { complete: boolean; text: string; left: C[] } {
+  const failed = new Map(outcome.failed.map((failure) => [failure.id, failure.message]));
+  const left = claims.filter((claim) => failed.has(claim.id) || !outcome.done.includes(claim.id));
+  if (left.length === 0) {
+    return { complete: true, text: `${claimsLabel(claims.length)} marked paid`, left };
+  }
+  const reasons = left.map((claim) => {
+    const day = formatIST(istDayStart(claim.expenseDate), "d MMM");
+    return `${claim.categoryName} ${day} failed: ${failed.get(claim.id) ?? "not marked paid"}`;
+  });
+  return {
+    complete: false,
+    text: [`${outcome.done.length} of ${claims.length} paid`, ...reasons].join(" · "),
+    left,
+  };
+}

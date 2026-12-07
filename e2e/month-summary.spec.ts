@@ -115,7 +115,9 @@ test("the team's month, one person's month, and the month's claims marked paid",
   if (info.project.name === "desktop") {
     await expect(row.locator('[data-slot="team-month-unpaid"]')).toHaveText("₹420.50");
   } else {
-    await expect(row.locator('[data-slot="team-month-meta"]')).toContainText("₹420.50 to pay");
+    await expect(row.locator('[data-slot="team-month-meta"]')).toContainText(
+      "₹420.50 to pay this month",
+    );
   }
 
   // v3.12: Expenses to pay lists every approved, unpaid claim by person; Mark paid pays them all.
