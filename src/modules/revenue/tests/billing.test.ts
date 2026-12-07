@@ -313,11 +313,22 @@ describe("the section's words", () => {
     expect(amountSheetNote("weekly", null, "2026-11-18")).toBe(
       'From November 2026 on. Earlier weeks stay "No amount set".',
     );
+    // A later change names the cycle it applies from (the current one), never "this month" (v3.5 walk).
     expect(amountSheetNote("monthly", "2026-10-01", "2026-11-18")).toBe(
-      "Applies from this month on. Earlier ones keep their amount.",
+      "Applies from November on. Earlier months keep their amount.",
     );
+    expect(amountSheetNote("monthly", "2026-10-01", "2026-12-07")).toBe(
+      "Applies from December on. Earlier months keep their amount.",
+    );
+    // 18 Nov 2026 is a Wednesday: its week began Monday 16 Nov; 7 Dec 2026 is a Monday.
     expect(amountSheetNote("weekly", "2026-10-01", "2026-11-18")).toBe(
-      "Applies from this week on. Earlier ones keep their amount.",
+      "Applies from the week of 16 Nov on. Earlier weeks keep their amount.",
+    );
+    expect(amountSheetNote("weekly", "2026-10-01", "2026-12-07")).toBe(
+      "Applies from the week of 7 Dec on. Earlier weeks keep their amount.",
+    );
+    expect(amountSheetNote("weekly", "2026-10-01", "2026-12-13")).toBe(
+      "Applies from the week of 7 Dec on. Earlier weeks keep their amount.",
     );
     expect(amountSheetNote("one_time", null, "2026-11-18")).toBe(
       "One amount for the whole project.",

@@ -60,3 +60,9 @@ The walk script now uses November, on or after 6 Dec, with Test1 (Yamuna) as the
 3. **PATCH the PR body BEFORE pushing**: `gh api repos/prakyats/maxoff/pulls/204 -X PATCH -F body=@docs/handoff/v35-pr-body.md` (the speed A/B reads the body from the push event; the block declares `month_close_line`, `month_close_states`, `month_snapshots_read`, `month_snapshots`, and the close route's `month_close_read` + `session_bundle` + `session_early`).
 4. ONE push: `git push origin v35-month-close`. Message the advisor (session_015vyzMUgXy4TaM5bDuVMZze) with the head SHA and the preview link `https://v35-month-close-maxoff-staging.pixoraclips.workers.dev` once the Preview run is green (its staging migrations apply `20261203142000_v35_month_close_line`).
 5. The owner walks (`docs/handoff/v3.5-owner-walk-script.md`, November, Test1 (Yamuna)). Then READY with the CI result and the speed table.
+
+## The owner's answers to the walk script's three questions (7 Dec 2026, via the advisor): all match the build
+1. **Weekly digest, a week whose only content is the month-close line:** NO, it sends no digest on its own (`app.digest_weekly_zero` unchanged).
+2. **₹0 ("Not billable") counts as priced** for the first priced month: YES.
+3. **Add "not priced" deliverables (or staff tasks) to the waiting list:** NO, the list stays as built. Idea logged in IDEAS for later.
+The walk (7 Dec) passed 23 of 24; step 18's fix and step 1's script wording are in the same commit; step 11 accepted as built.

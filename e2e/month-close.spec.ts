@@ -516,6 +516,45 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await expect(notBilledSheet.locator('[data-slot="billing-closed-month"]')).toBeHidden();
       await notBilledSheet.getByRole("button", { name: "Cancel" }).click();
       await expect(notBilledSheet).toBeHidden();
+      // A retainer's "Change the amount" applies from the current cycle on (billing_set_project
+      // writes the cycles ending today or later), never the closed month the page shows: the
+      // sheet names that month and says nothing of the close (v3.5 walk, step 18), and saving leaves
+      // the closed month's own amount and its saved report as they were.
+      await rpcAs(owner.email, owner.password, "billing_set_project", {
+        project_id: made.projectId,
+        amount: 30000,
+        set_amount: true,
+        category: null,
+      });
+      await page.goto(projectPage);
+      await hydrated(page);
+      await page
+        .locator('[data-slot="billing-amount"]')
+        .getByRole("button", { name: "Change the amount" })
+        .click();
+      const amountSheet = page.getByRole("dialog", { name: "Change the amount" });
+      await expect(amountSheet).toContainText(
+        `Applies from ${formatIST(istDayStart(`${today.slice(0, 8)}01`), "MMMM")} on. Earlier months keep their amount.`,
+      );
+      // The sheet's closed line is a live region kept in place, hidden and empty when there is none.
+      await expect(amountSheet.locator('[data-slot="billing-closed-month"]')).toBeHidden();
+      await expect(amountSheet.locator('[data-slot="billing-closed-month"]')).toHaveText("");
+      await amountSheet.getByLabel("Amount per month (₹)").fill("35000");
+      await amountSheet.getByRole("button", { name: "Save amount" }).click();
+      await expect(amountSheet).toBeHidden();
+      const [cycleBilling] = await serviceSelect<{ cycle_amount: number | string }>(
+        `cycle_billing?cycle_id=eq.${made.cycleId}&select=cycle_amount`,
+      );
+      expect(Number(cycleBilling?.cycle_amount), "the closed month's amount is unchanged").toBe(
+        20000,
+      );
+      const snapshots = await serviceSelect<{ version: number }>(
+        `month_snapshots?month=eq.${month}&select=version`,
+      );
+      expect(
+        snapshots.map((row) => row.version),
+        "its saved report is not touched",
+      ).toEqual([1]);
       // Revenue still shows the saved Potential.
       await page.goto(`/reports/revenue?month=${slug(month)}`);
       await hydrated(page);

@@ -1,5 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { formatIST, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, istDayStart } from "@/core/time";
 
 /**
  * A project's Billing section (9.2, v2.1 "Money in"; DATA-MODEL §7, WORKFLOWS §6): what the one
@@ -347,7 +347,9 @@ export function monthName(date: string): string {
 
 /**
  * What the amount sheet says under its title. A retainer's **first** amount covers this IST month
- * on (Q1); a later change covers the current cycle on (decision 3); a one-time project has one.
+ * on (Q1); a later change covers the current cycle on (decision 3: `billing_set_project` writes the
+ * cycles ending today or later), named, so the sheet never reads as the month the page shows (the
+ * v3.5 walk: "this month" on a closed November read as November); a one-time project has one.
  */
 export function amountSheetNote(
   recurrence: BillingRecurrence,
@@ -358,7 +360,15 @@ export function amountSheetNote(
   const word = periodWord(recurrence);
   return pricedFrom === null
     ? `From ${monthName(today)} on. Earlier ${word}s stay "No amount set".`
-    : `Applies from this ${word} on. Earlier ones keep their amount.`;
+    : `Applies from ${currentCycleWords(recurrence, today)} on. Earlier ${word}s keep their amount.`;
+}
+
+/** The cycle current today: "December" (monthly) or "the week of 7 Dec" (weekly, from Monday). */
+function currentCycleWords(recurrence: "weekly" | "monthly", today: string): string {
+  if (recurrence === "monthly") return formatIST(istDayStart(`${today.slice(0, 7)}-01`), "MMMM");
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const monday = addISTDays(today, -((weekday + 6) % 7));
+  return `the week of ${shortDay(monday)}`;
 }
 
 /** "Set this month's amount" / "Set this week's amount": one earlier cycle, priced alone (Q1). */
