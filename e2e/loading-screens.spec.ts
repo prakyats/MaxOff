@@ -560,6 +560,15 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-eod-list"] > li:nth-child(2)',
         settled: '[data-slot="eod-list"] > li:nth-child(2)',
       },
+      // v3.13: the pace card and the month calendar (its first day, past the weekday row and blanks).
+      "pace card": {
+        held: '[data-slot="loading-eod-pace"]',
+        settled: '[data-slot="eod-pace"]',
+      },
+      "the calendar": {
+        held: '[data-slot="loading-eod-calendar"]',
+        settled: '[data-slot="eod-calendar"]',
+      },
     },
   },
   // Reports → Revenue (9.2, v2.1; v2.5 review M1): the month row, the category filter, the

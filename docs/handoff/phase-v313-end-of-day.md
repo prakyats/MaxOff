@@ -1,0 +1,26 @@
+# v3.13 End of day (Reports redesign, locked design page 9)
+
+Branch `phase-v313-end-of-day` from `main` fa75af2. Builder session: https://claude.ai/code/session_015vyzMVT4sLQ18Tw8FgYrBn. Advisor: session_015vyzMUgXy4TaM5bDuVMZze.
+
+## Scope (owner 3 Dec, locked)
+`/reports/end-of-day` only: the month calendar replaces the 31-row list; Today and Yesterday stay as two rows; the pace card. The day page `/[date]` is unchanged.
+
+## Built
+- `modules/reports/domain/eod-calendar.ts` (pure, `tests/eod-calendar.test.ts`): `eodSavedDay`, `eodCalendar` (Monday first, states future / today / saved / missing, off from the saved `day_off` or the working-day rules), `eodBarHeight` (one scale, full = 8), `eodPaceAverage` (last 14 closed working days: saved, before today, not off, with a strip), `workingDaysAfter` (IST, today not counted, weekly off days + holidays), `eodPaceNeeded`, words.
+- `modules/reports/data/eod.ts`: `listEodDays(from, to)` (`report_date, generated_at, data->strip, data->day_off`, never the whole report) and `firstEodDate()` (the pager's first month).
+- Page: reads in parallel after `requirePermission("reports.all")`: settings, holidays, the saved days from min(month start, today − 40) to today, the first saved date, `listClientBoard` for this month (not done = planned − done − held, the landing Work card's figure). A past month outside that range is one more `listEodDays`.
+- `eod-calendar.tsx` (cells are `DrillLink`s, a future day is not a link), `eod-key.tsx` (weekdays, colours, key; no client import, so `loading.tsx` can use it), `eod-pace.tsx`, `list-row.ts` geometry shared with `loading.tsx`.
+- Month arrows: `LeavePager` (`ViewLink`, replace, no history). `?month=YYYY-MM`, held between the first saved month and now.
+- Colour: done green (as the landing's parts bar), tasks neutral, overdue at close red; nothing amber here.
+- Guide: owner topic `owner-report-eod` text (pictures paused, owner 7 Dec).
+- WORKFLOWS §8a line updated. No SQL, no migration, no money.
+
+## Defaults taken (told to the advisor in the plan)
+1. The arrows move the calendar only; the pace card is always the current month.
+2. Days saved before v3.1 have no strip: the average counts only closed working days with one, and the label says the real count until 14 exist.
+3. Working days = the org's weekly off days + holidays (`app.is_working_day`'s rule), today Sundays.
+
+## Tests
+- Unit: `eod-calendar.test.ts` (the locked design's numbers: 28 ÷ 14 = 2.0, 30 ÷ 11 = 2.7).
+- e2e `eod-report.spec.ts`: the saved day as a calendar cell; a strip day's bars, 44 px cell, 12 px text, pace card, opens its day; installed month arrows add no history. `loading-screens.spec.ts`: pace card and calendar traced.
+- Local: typecheck, lint, format, unit (3138), build, budget green. No Docker in this container: pgTAP (unchanged) and Playwright run in CI.

@@ -42,7 +42,31 @@ export {
 } from "./domain/work-report";
 export { ItemKpiCard, KpiCard, KpiCardSkeleton, LoadList } from "./components/work-report";
 /** The end-of-day report (6.5; PRODUCT §4.7, WORKFLOWS §8a): the Owner's, live and saved. */
-export { getEodReport, listEodReports, previewEodReport, type SavedEodReport } from "./data/eod";
+export {
+  firstEodDate,
+  getEodReport,
+  listEodDays,
+  listEodReports,
+  previewEodReport,
+  type SavedEodReport,
+} from "./data/eod";
+/** v3.13 End of day: the month calendar and the pace card. */
+export {
+  EOD_BAR_FULL,
+  eodBarHeight,
+  eodCalendar,
+  eodPaceAverage,
+  eodPaceNeeded,
+  neededWords,
+  paceNote,
+  paceWindowWords,
+  rateWords,
+  workingDaysAfter,
+  type EodBars,
+  type EodCalendarCell,
+  type EodPaceAverage,
+  type EodSavedDay,
+} from "./domain/eod-calendar";
 export {
   cutoffWords,
   EOD_PAGE_SIZE,

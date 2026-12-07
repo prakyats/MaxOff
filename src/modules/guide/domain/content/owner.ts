@@ -909,15 +909,26 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-eod",
           title: "Read the End of day report",
-          summary: "The day in four numbers, then one row per Admin.",
+          summary:
+            "The month as a calendar and the pace; a day in four numbers, then one row per Admin.",
           blocks: [
             text(
               "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
             ),
-            steps("Open Reports.", "Under More reports, tap End of day, then the day you want.", {
-              text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
-              shot: "owner/report-eod",
-            }),
+            text(
+              'End of day opens on Today and Yesterday, then the pace: deliverables done a day over the last 14 closed working days, against what is needed to finish the month ("2.0 a day · 2.7 a day needed to finish December"). Needed is what is not done, divided by the working days left after today (days off and holidays are not counted).',
+            ),
+            text(
+              "Beside it is the month as a calendar. Each saved day has three small bars on one scale: deliverables done, tasks completed, and overdue at close (red). A full bar means 8 or more, so a bad day stands out before you open it. Days off say Off. Days saved before December have no bars but still open. Use the arrows to see an earlier month; they never add a step to Back.",
+            ),
+            steps(
+              "Open Reports.",
+              "Under More reports, tap End of day, then the day you want in the calendar.",
+              {
+                text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
+                shot: "owner/report-eod",
+              },
+            ),
             text(
               'Attendance is one row: "In 5" counts everyone who started, including days still waiting for your OK. A waiting day is never counted as present or absent until you decide it. Tap the row for each person\'s day, with Late and how they left.',
             ),
@@ -927,7 +938,7 @@ export const OWNER_GUIDE: Guide = {
             note("Today and yesterday are live. Earlier days are saved the morning after."),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
-          keywords: ["end of day", "daily report", "overdue", "waiting"],
+          keywords: ["end of day", "daily report", "overdue", "waiting", "calendar", "pace"],
         },
         {
           id: "owner-export-ai",
