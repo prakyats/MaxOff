@@ -94,6 +94,60 @@ test.describe("Where work is stuck", () => {
     }
   });
 
+  test("v3.10: who to ask, Waiting by age and Open work by stage add up; a name opens By Admin at that card", async ({
+    page,
+  }, info) => {
+    const name = `Waiting client ${info.project.name}`;
+    await stuckFixture(name);
+    try {
+      await page.goto(range());
+      await hydrated(page);
+      // The visible screen only: an earlier one may be kept, hidden, beside it.
+      const report = page.locator('[data-slot="stages-report"]:visible');
+      const stuckNow = report.locator('[data-slot="stuck-now"]');
+      const rows = stuckNow.locator('[data-slot="stuck-row"]');
+      await expect(rows.filter({ hasText: `${name} · Stuck reel` })).toBeVisible();
+      const stuckCount = await rows.count();
+      // Who to ask: every stuck row counted once, the fixture's Admin among them.
+      const split = stuckNow.locator('[data-slot="stuck-admin"]');
+      const counts = await split.evaluateAll((links) =>
+        links.map((link) => Number((link.textContent ?? "").trim().split(" ").at(-1))),
+      );
+      expect(counts.reduce((sum, count) => sum + count, 0)).toBe(stuckCount);
+      for (const link of await split.all()) {
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      // Waiting by age: five buckets; the two over 3 days are Stuck now's rows.
+      const buckets = report.locator('[data-slot="age-bucket"]');
+      await expect(buckets).toHaveCount(5);
+      const values = await buckets.evaluateAll((nodes) =>
+        nodes.map((node) => Number(node.getAttribute("data-count"))),
+      );
+      expect((values[3] ?? 0) + (values[4] ?? 0)).toBe(stuckCount);
+      expect(values[4] ?? 0).toBeGreaterThanOrEqual(1);
+      await expect(report.locator('[data-slot="waiting-tomorrow"]')).toBeVisible();
+      // Open work by stage: the stages' stuck shares add up to the same count, Shoot's included.
+      const stages = report.locator('[data-slot="open-stage"]');
+      const stuckShares = await stages.evaluateAll((nodes) =>
+        nodes.map((node) => Number(node.getAttribute("data-stuck"))),
+      );
+      expect(stuckShares.reduce((sum, count) => sum + count, 0)).toBe(stuckCount);
+      await expect(stages.filter({ hasText: "Shoot" }).first()).toContainText("stuck");
+      await expectNoHorizontalScroll(page);
+      // A name opens Client work · By Admin with that Admin's card in view.
+      const admin = split.filter({ hasNotText: "Yours" }).first();
+      const href = (await admin.getAttribute("href")) ?? "";
+      const cardId = href.split("#")[1] ?? "";
+      await admin.click();
+      await expect(page).toHaveURL(/\/reports\/client-work\?period=month&view=admin#admin-/);
+      await expect(page.locator(`#${cardId}`)).toBeInViewport();
+      await page.goBack();
+      await expect(stuckNow).toBeVisible();
+    } finally {
+      await removeClientFixture(name);
+    }
+  });
+
   test("a project unfolds its stages and the step lines unfold, with no history; back returns to Reports", async ({
     page,
   }, info) => {

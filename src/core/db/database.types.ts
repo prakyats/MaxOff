@@ -6662,6 +6662,18 @@ export type Database = {
           total: number;
         }[];
       };
+      report_work_waiting: {
+        Args: never;
+        Returns: {
+          b_1_2: number;
+          b_2_3: number;
+          b_3_5: number;
+          b_ge5: number;
+          b_lt1: number;
+          open: number;
+          stage_name: string;
+        }[];
+      };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
       revenue_months_summary: {

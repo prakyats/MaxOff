@@ -80,11 +80,19 @@ export {
   listPeopleFacts,
   listStageDurations,
   listWorkStuck,
+  listWorkWaiting,
 } from "./data/owner-reports";
 /** Where work is stuck (v3.3; replaces Stage durations): one read, `report_work_stuck`. */
 export {
+  ageBuckets,
+  AGE_LABELS,
   barShare,
   otherWords,
+  stageStuck,
+  stuckByAdmin,
+  type StuckByAdmin,
+  tomorrowWords,
+  type WaitingStage,
   projectRows,
   projectWords,
   quickWords,
@@ -108,7 +116,11 @@ export {
 export { ByClientRows, ByClientSkeleton } from "./components/by-client";
 export {
   NoTicksCards,
+  OpenByStage,
   ProjectStages,
+  WaitingByAge,
+  WaitingCardsSkeleton,
+  WAITING_GRID_CLASS,
   SlowestSteps,
   StuckCardSkeleton,
   StuckNow,
