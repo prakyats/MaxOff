@@ -695,6 +695,12 @@ export const GUIDE_SHOTS: Readonly<
     height: 800,
     alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
   },
+  "owner/month-close": {
+    src: "/guide/owner/month-close.webp",
+    width: 1190,
+    height: 572,
+    alt: "Last month's close screen: what is still waiting, each with a count, and the Close button highlighted with how many things are still waiting.",
+  },
   "owner/send-back": {
     src: "/guide/owner/send-back.webp",
     width: 408,

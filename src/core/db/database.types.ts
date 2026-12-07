@@ -2160,6 +2160,78 @@ export type Database = {
           },
         ];
       };
+      month_snapshots: {
+        Row: {
+          closed_at: string;
+          closed_by: string;
+          correction_note: string | null;
+          corrects_id: string | null;
+          data: Json;
+          id: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Insert: {
+          closed_at?: string;
+          closed_by: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data: Json;
+          id?: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Update: {
+          closed_at?: string;
+          closed_by?: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data?: Json;
+          id?: string;
+          month?: string;
+          org_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_id_fkey";
+            columns: ["corrects_id"];
+            isOneToOne: true;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_same_month_fkey";
+            columns: ["org_id", "month", "corrects_id"];
+            isOneToOne: false;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["org_id", "month", "id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_deliveries: {
         Row: {
           attempts: number;
@@ -5902,6 +5974,13 @@ export type Database = {
         Args: { coordinator_id: string; member_id: string; reason?: string };
         Returns: string;
       };
+      month_close: { Args: { month: string }; Returns: number };
+      month_close_line: { Args: never; Returns: Json };
+      month_close_read: { Args: { month: string }; Returns: Json };
+      month_close_reminder: { Args: never; Returns: Json };
+      month_close_states: { Args: { last_month?: string }; Returns: Json };
+      month_correct: { Args: { month: string; note: string }; Returns: number };
+      month_snapshots_read: { Args: { month: string }; Returns: Json };
       month_summary: {
         Args: { member_id?: string; month: string };
         Returns: {

@@ -77,6 +77,7 @@ import zlib from "node:zlib";
 
 import {
   judgeRun,
+  lastMonthIST,
   median,
   pageProblem,
   planExtraRoutes,
@@ -575,6 +576,9 @@ async function main() {
     const { session, email } = await mintSession();
     cookie = await cookieHeaderFor(session);
     ({ role: memberRole, ids } = await pickIds(session));
+    // The ended month the v3.5 routes open: last month in IST.
+    // eslint-disable-next-line no-restricted-syntax -- the instant only; lastMonthIST reads its month in IST (a .mjs script cannot import @/core/time)
+    ids = { ...ids, endedMonth: lastMonthIST(new Date()) };
     const [, payload] = session.access_token.split(".");
     const header = JSON.parse(Buffer.from(session.access_token.split(".")[0], "base64url"));
     const claims = JSON.parse(Buffer.from(payload, "base64url"));

@@ -1797,7 +1797,7 @@ All amounts are `numeric(12,2)` in INR.
 
 **Q1 is a floor (review M1, migration `money_q1_clamp`):** the project's amount never reaches a cycle whose `period_start` is before `priced_from`: not at the first entry, not on a later change, not through the copy trigger (a back-filled earlier cycle copies nothing). Only `billing_set_cycle_amount` prices an earlier cycle, one at a time, on purpose. `revenue_project_lines_v` likewise shows a one-time project's amount as null in a month before `priced_from` (no back-fill). The over-amount check (`app.cycle_explicit_total`) counts exactly the rows `item_values_v` values as `explicit`. **The money functions check no project or month state** (corrections after completion, cancellation or a month's end are intended, R2); an override of a one-time project needs it completed.
 
-**The Revenue page's read:** `revenue_month_read(month date default null) returns jsonb` (security invoker, FORBIDDEN without `finance.view`; migration `money_revenue_month_read`, re-created in `money_reads_scoped`; pgTAP 146): one IST month (any day of it; null = this month): `month`, `this_month`, `months` (every month that has a retainer cycle or a one-time line), `cycles` (the month's retainer cycles with client and project names), `projects` (the one-time lines sitting in the month), `advances` (received and returned in the month). It finds the month's cycles first and values only those.
+**The Revenue page's read:** `revenue_month_read(month date default null) returns jsonb` (security invoker, FORBIDDEN without `finance.view`; migration `money_revenue_month_read`, re-created in `money_reads_scoped`; pgTAP 146): one IST month (any day of it; null = this month): `month`, `this_month`, `months` (every month that has a retainer cycle or a one-time line), `cycles` (the month's retainer cycles with client and project names), `projects` (the one-time lines sitting in the month), `advances` (received and returned in the month). It finds the month's cycles first and values only those. **Since v3.5 U5** (migration `v35_revenue_read_billing`, pgTAP 166) each cycle and one-time line also carries `billing_status` (`not_billed` / `billed`, the same value `app.month_snapshot_build` stores), so a closed month's page shows the status at close and now; nothing else changed.
 
 **The retainer views are functions asked for everything (migration `money_reads_scoped`).** `app.item_values(p_cycle_ids uuid[])` and `app.revenue_cycles(p_cycle_ids uuid[])` hold the logic; `item_values_v` and `revenue_by_cycle_v` are `select … from app.item_values(null)` / `app.revenue_cycles(null)` with the same names and columns. A list of cycles values only those cycles' deliverables (the split is per cycle and a carried deliverable is followed from its origin cycle, so a whole cycle is always valued correctly alone); **null means every cycle, so a caller that has no cycle must pass an empty array, never null**. Both functions are **security invoker** (the tables' own `finance.view` policies apply) **and carry the `finance.view` gate themselves**; the views keep `security_invoker`. They are granted like every `app` function (authenticated and service_role, never anon). `revenue_month_read`, `project_billing_read` and `app.cycle_explicit_total` ask only for their own cycles. pgTAP 146 proves the scoped read equals the whole view for the same month, a carried deliverable included. All three names are in the money-lint list.
 
@@ -2236,12 +2236,151 @@ eod_reports          id, org_id, report_date, data jsonb (check: an object), gen
                      -- own reopens, each with the reason; approved holds only approvals made apart
                      -- before amendment D3 (a report saved before has no reopened: zero). Read in
                      -- the app through modules/reports (zod-checked).
-month_snapshots      id, org_id, month date (1st), version int, data jsonb, closed_by, closed_at,
-                     corrects_id null, correction_note, unique(org_id, month, version)
-                     -- month_snapshots contain revenue; both are Owner-only tables
-                     -- (single policy has_permission('reports.all')). Admin scoped reports are computed live.
+month_snapshots      id, org_id, month date (1st of the IST month), version int (1, 2, ...), data jsonb,
+                     closed_by → members, closed_at, corrects_id null → month_snapshots, correction_note null,
+                     unique(org_id, month, version)
+                     -- v3.5 "Month close" (WORKFLOWS §7; kickoff 9 decisions 10, 16-19; the table, RLS and
+                     -- pgTAP 160 built in U1, migration v35_month_snapshots; its functions are U2 and U3).
+                     -- Owned by modules/revenue (ADR-0007 amendment
+                     -- 2026-11-25): the snapshot holds revenue, so it is a money table.
+                     -- One row per version, never changed: version 1 is the close, version N+1 a
+                     -- correction (corrects_id = the version it replaces, correction_note 10-500
+                     -- characters; both null on version 1, both set after it: a check). The latest
+                     -- version is the month's report; every earlier one is kept.
+                     -- RLS: ONE policy, select for has_permission('finance.view') in the caller's org
+                     -- (the Owner). Was 'reports.all' in this document until v3.5 (v3.5 Q5, advisor
+                     -- autopilot 2026-11-25, owner to confirm): the snapshot is money, so it reads
+                     -- like every table of §7. No insert, update or delete grant to anyone: rows are
+                     -- written only by month_close() / month_correct() (months.close), and UPDATE and
+                     -- DELETE are REVOKED from authenticated (append-only, ARCHITECTURE §6), not just
+                     -- left without a policy. Never in the Realtime publication (pgTAP 46 names it),
+                     -- never in search, notifications or an Admin or Crew payload. Audited by the two
+                     -- functions under the entity name month_snapshots, with no amount in meta.
+                     -- As built (U1): checks month = a 1st, version >= 1, data is a JSON object, the
+                     -- correction pair, the note's 10-500 trimmed characters, corrects_id <> id. NO
+                     -- audit_row_change() trigger, unlike the tables of §7: it would copy data (the
+                     -- amounts) into activity_log.diff.
+                     -- As built (U3, migration v35_month_correct): unique (org_id, month, id); a foreign key
+                     -- (org_id, month, corrects_id) -> it (a correction corrects a version of the same org
+                     -- and month); unique (corrects_id) (a version is corrected once): the versions of a
+                     -- month form one line v1 <- v2 <- v3, whoever writes.
+                     -- As built (U6, migration v35_month_reminder): app.month_close_reminder reads the
+                     -- month column only (never data) for the Reports line and the weekly digest. pgTAP
+                     -- 168 (U7) pins the catalog: only month_close, month_correct, month_close_read and
+                     -- app.month_close_reminder name the table, no view, rule, trigger or other policy.
+                     -- After the v2.5 merge (migration v35_revenue_read_after_v25): month_snapshots_read
+                     -- (the Revenue page's light read) names it too; pgTAP 168 lists it.
+                     -- eod_reports (above) keeps its own reports.all policy and holds no money.
 feature_flags        key pk, enabled, description
 ```
+
+### 9a. The month snapshot's `data` (v3.5; WORKFLOWS §7; the builder built in U2, see "As built" below)
+Decision 17 (owner 2026-10-09): "The snapshot holds everything the Owner's month reports show, with stable ids: revenue lines and totals (retainer items with value, method, approval, override; one-time projects; advances received and returned; billing status at close), client work progress, the people report, `month_summary()` per person, expense totals per person (approved and paid). Owner-only; no ADR change for the expense totals."
+
+**Versioned (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** `data.schema` is `1`. A reader checks it (zod in `modules/revenue`); a later shape is `schema: 2` and old rows keep reading as 1. Rows are never rewritten to a new shape.
+
+```
+data = {
+  schema: 1,
+  month: 'YYYY-MM-01', built_at: timestamptz,
+  revenue: {                                       -- U2 (first stage)
+    cycles:   [{ id (cycle), client_id, client, project_id, project, category, amount, potential,
+                 achieved_calculated, achieved (headline), override {id, adjusted_value, note} | null,
+                 closed_not_achieved, added_total, not_priced, billing_status, billed_on,
+                 items: [{ id (item), title, kind (plan | added), value,
+                           method (explicit | split | added | not_priced | no_amount),
+                           in_potential, achieved, closed_not_achieved, approved_at, approved_by }] }],
+    projects: [{ id (project), client_id, client, project, category, amount, potential, achieved,
+                 override | null, was_due, ready_to_complete, held, billing_status, billed_on }],
+    advances: [{ id (advance), project_id, kind (received | returned), amount, on }],
+    totals:   { potential, achieved, remaining, closed_not_achieved, advances_received,
+                advances_returned, by_client: [{client_id, ...}], by_category: [{category, ...}] }
+  },
+  expenses: [{ member_id, full_name, approved, paid }],   -- U2; totals per person for the month
+  month_summary: [ one object per member: the columns of month_summary(month), §7b ],   -- U2
+  -- Added later, same schema number while only keys are added (below):
+  -- people:      the people report of v3.0 "Reports"
+  -- client_work: client work progress of v3.0 "Reports"
+}
+```
+- **Stable ids:** every line carries the id of the row it came from (cycle, item, one-time project, advance, override, member), and names are copied beside them as they read at close. "Changed since close" and a correction compare by these ids (WORKFLOWS §7.1), so a renamed client is not a change and a reopened deliverable is.
+- **Revenue comes from §7's own views** (`revenue_by_cycle_v` / `app.revenue_cycles`, `item_values_v` / `app.item_values`, `revenue_project_lines_v`, `revenue_advances_v`) for the month, so the snapshot and the live Revenue page share one definition. The block above was the plan; **the exact field names are in "As built (U2)" below**, which wins.
+- **Billing status at close** is `billing_status` and `billed_on` on each cycle and one-time line. The live status is read beside it, and both show only when they differ (v3.5 Q13, advisor autopilot 2026-11-25, owner to confirm).
+- **Staging (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** U1–U2 build `revenue`, `expenses` and `month_summary`. `people` and `client_work` belong to v3.0 "Reports", which is not on this branch; they are added **after v3.0 is merged to `main` and `main` is merged into this branch**. A month closed before then gets them through a correction.
+- **No raw rows (v3.5 Q3, advisor autopilot 2026-11-25, owner to confirm):** the v3.5 snapshot holds report figures and revenue lines only. The raw rows the AI export needs (attendance, tasks, items) are not in it: exports are deferred (ROADMAP 9.5) and the rows come later via a correction.
+- **Expense totals** are read in SQL by the snapshot builder (`app.month_snapshot_build`, internal), per person, approved and paid, for claims with an expense date in the month. `modules/revenue` still imports nothing from `modules/expenses` (ADR-0007 amendment 2026-09-27); the totals reach the app only inside the Owner-only snapshot.
+
+**As built (U2, 25 Nov 2026; migration `v35_month_close`, pgTAP 161).** `app.month_snapshot_build(org, month)` returns exactly this (field names follow the money reads; the line objects are a superset of `revenue_month_read`'s, so the Revenue page can draw a closed month from the same shape):
+```
+data = {
+  schema: 1,
+  month: 'YYYY-MM-01',
+  revenue: {
+    cycles: [{ cycle_id, label, period_start, period_end, client_id, client_name, project_id, project_name,
+               category, amount, potential, achieved_calculated, achieved,
+               override: { id, calculated_value, adjusted_value, note, by_id, at } | null,
+               on_hold, closed_not_achieved, remaining, added_value, added_count, not_priced_count, plan_count,
+               done_count, held, billing_status, billed_on, billing_note,
+               items: [{ item_id, title, position, kind (plan | added),
+                         method (explicit | split | added | not_priced | no_amount | excluded), value,
+                         in_potential, achieved, closed_not_achieved, leaf_item_id, leaf_state,
+                         approved_at, approved_by }] }],              -- app.revenue_cycles + app.item_values
+    projects: [{ project_id, cycle_id, client_id, client_name, project_name, category, state, delivery_date,
+                 amount, potential, achieved_calculated, achieved, override | null, on_hold, closed_not_achieved,
+                 remaining, was_due, ready_to_complete, held, advances_kept, advances_returned,
+                 billing_status, billed_on, billing_note }],          -- revenue_project_lines_v, month = M
+    advances: [{ advance_id, event (received | returned), on_date, amount, note, returned, client_id,
+                 client_name, project_id, project_name }],            -- revenue_advances_v, month = M
+    totals:   { potential, achieved, on_hold, closed_not_achieved, remaining, advances_received, advances_returned,
+                by_client: [{ client_id, client_name, potential, achieved, on_hold, closed_not_achieved, remaining }],
+                by_category: [{ category, potential, achieved, on_hold, closed_not_achieved, remaining }] },
+    remaining_basis: 'open'                                             -- since v35_remaining_open (below)
+  },
+  expenses: [{ member_id, full_name, approved, approved_count, paid, paid_count }],
+  month_summary: [ month_summary(M)'s own columns, one object per row (id = the member) ]
+}
+```
+- **Which lines:** the org's retainer cycles whose `period_start` is in M (as `revenue_month_read`), each valued through `app.revenue_cycles` / `app.item_values` for just those cycles (a carried deliverable stays in its origin cycle); the one-time lines and advance events whose `month` is M. A one-time project's `remaining` is `greatest(potential − achieved, 0)`, as the page's `totalsOf` and `revenue_by_client_month_v`.
+- **Totals** are the stored lines summed (cycles and projects together), exactly as the page sums them; the advances apart (`advances_received`, `advances_returned`), never in Achieved.
+- **Remaining = open work only (owner decision 3 Dec 2026; migration `v35_remaining_open`).** `remaining` = potential − achieved − on hold − closed not achieved, floored at 0, through v3.6's one definition: each cycle and one-time line is split by `app.revenue_parts(potential, achieved, held, closed_not_achieved)` → `on_hold` (held ? greatest(p − a − c, 0) : 0), `closed_not_achieved` and `remaining` (its open work); the totals, each `by_client` and each `by_category` store the four parts **summed** and `remaining = app.revenue_open(` those summed parts `)`, never a sum of the lines' `remaining` (a line above its potential floors at 0 and would break "the four add up to Potential"). Achieved is not capped (an Adjust can exceed potential; then `remaining` is 0). `app.revenue_cycles`' own `remaining` (potential − achieved) is not copied into the snapshot. `revenue.remaining_basis = 'open'` marks such a document; one without it holds the earlier potential − achieved (built before this migration; none in production, and saved documents are never rewritten). Keys only were added, so `schema` stays 1. pgTAP 161 checks, at every level and line, `remaining = greatest(p − a − h − c, 0)` and `a + h + c + remaining = p` whenever `a + h + c ≤ p`; 164 the one-time lines against the view through `app.revenue_parts`. Intended change: a cancelled one-time line used to keep remaining = its whole potential; it is now closed not achieved, 0 open (say so in the PR body).
+- **Expenses:** claims of the org's members with an `expense_date` in M; `approved` = state `approved` (approved, not paid yet: the month summary's expense line, `unpaidTotal`), `paid` = state `paid`; a person with neither is left out. Totals and counts only, never a claim.
+- **Deterministic:** every array is ordered by ids and dates only, never by a name (cycles by `period_start, cycle_id`; items, projects, expenses and `month_summary` by their ids; advances by `on_date, event, advance_id`; `by_client` by `client_id`, `by_category` by category), and **`built_at` is not stored** (the row's `closed_at` is the time): the same data always builds the same document (pgTAP 161 compares a stored snapshot with a fresh build). Readers sort for display.
+- **Live inputs that read today** stay as the live reads have them: a one-time project still open past its delivery month sits in the current month (`revenue_project_lines_v`), and `month_summary`'s `credits_expired` counts credits expired by today.
+- **The builder builds only for an Owner of `org`** (`finance.view` and the caller's organization = `org`, else `FORBIDDEN`): the money views are gated on the caller's `finance.view` and `month_summary()` reads the caller's organization, so it never builds an empty document by mistake. It runs inside the security-definer functions, where the views see every organization, so every read in it is filtered by `org` (pgTAP 161: another org's figures, clients and people never enter). Executable by `service_role` only.
+- **`app.first_priced_month(org)`** reads the tables, not the gated views (the reminder, U6, asks from a job with no caller): the earliest `period_start` month of a retainer cycle with `cycle_billing.cycle_amount` set, or the month of a one-time line priced by the view's own rules (the line's month as `revenue_project_lines_v`, `fixed_amount` set and month ≥ `priced_from`); ₹0 counts. pgTAP 161 pins it against the views. `service_role` only.
+
+**Functions (WORKFLOWS §7.4 has the checks and paths):**
+```
+month_close(month date) returns int               months.close; version 1; refused for the current or a later
+                                                  month, a month before the first priced month, a closed month
+month_correct(month date, note text) returns int  months.close; note 10-500; a full rebuild as version N+1,
+                                                  corrects_id = the latest; "Nothing changed" when equal
+month_close_read(month date) returns jsonb        finance.view (security definer, its own check; U3): can it be closed, the waiting
+                                                  list's counts, the latest snapshot, the versions' headers,
+                                                  "Changed since close" (revenue lines and totals only)
+month_snapshots_read(month date) returns jsonb    finance.view (security definer, its own check; after the
+                                                  v2.5 merge): the Revenue page's light read of an ended month:
+                                                  the versions (number, closed_at), the latest version's schema
+                                                  and revenue section, and the first priced month
+month_close_line() returns jsonb                  finance.view (security definer, its own check; migration
+                                                  v35_month_close_line, pgTAP 173): the Reports close line's one
+                                                  read: { due: month_close_reminder()'s {month, more} | null,
+                                                  last_closed: { month, version, first_closed_at } | null }
+month_close_states(last_month date default null) returns jsonb
+                                                  finance.view (security definer, its own check; migration
+                                                  v35_month_close_states, pgTAP 172): Revenue's six month rows,
+                                                  the six IST months ending at last_month (default this one):
+                                                  { first_priced_month, months: [{ month, version (latest),
+                                                  first_closed_at }] } for the closed ones only; months only,
+                                                  never data, a note or an amount
+app.month_snapshot_build(org_id, month) returns jsonb   internal (service_role only): the document above (U2)
+app.first_priced_month(org_id) returns date             internal: the earliest month with a cycle amount or a
+                                                  priced one-time line in the org (v3.5 Q1, advisor autopilot
+                                                  2026-11-25, owner to confirm); null when nothing is priced
+```
+**As built (U3, 25 Nov 2026; migration `v35_month_correct`, pgTAP 162–164).** Three more internal helpers, `service_role` only, called only inside `month_correct` and `month_close_read`: `app.month_snapshot_figures(data) returns jsonb` (the document with the keys `client_name`, `project_name`, `title`, `full_name` and `label` removed at every depth: what a correction compares, so a rename alone is "Nothing changed."), `app.month_revenue_changes(org, stored, live, since) returns jsonb` ("Changed since close": revenue lines and totals by stable id, figures only) and `app.month_waiting(org, month, today) returns jsonb` (the waiting list's counts). `month_close_read` is **security definer** with its own `finance.view` check, because its live rebuild calls the builder. The return shapes and the comparison's exact rules are in WORKFLOWS §7.4 "As built (U3)"; the TypeScript twin of the comparison is `changedSinceClose` in `modules/revenue/domain/month-close.ts`.
+
+**pgTAP for v3.5 is numbered from 160** (150 is v2.0.1's and 151 is v6.5's `151_v65_next_booking`).
 
 ### 9.x One truth: the shared definitions (v3.1, migration `20261130140000_v31_one_truth`; PRODUCT §2.1)
 No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):

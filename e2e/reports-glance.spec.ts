@@ -233,11 +233,13 @@ test.describe("Reports at a glance", () => {
       const money = page.locator('[data-slot="landing-money"]');
       await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
       await expect(money).toContainText(/Revenue achieved · \w+/);
-      // v3.5's month-close row: its place kept (48 px under a divider), empty, no link.
-      const reserved = money.locator('[data-slot="money-close-reserved"]');
-      expect((await reserved.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
-      await expect(reserved).toHaveText("");
-      await expect(reserved.locator("a")).toHaveCount(0);
+      // v3.5's month close row, in the box v3.7 kept for it: 48 px, one link, the month only.
+      const closeRow = money.locator('[data-slot="report-month-close"]');
+      expect((await closeRow.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
+      await expect(closeRow).toHaveAttribute("href", /^\/reports\/(close\/\d{4}-\d{2}|revenue)$/);
+      await expect(closeRow.locator('[data-slot="report-month-close-text"]')).toHaveText(
+        /isn't closed yet|aren't closed yet| closed \d{1,2} [A-Z][a-z]{2} · v\d+|No month waiting to close/,
+      );
       await expect(money).not.toContainText(/₹\s?\d/);
 
       // More reports: End of day, then Exports (the master export).

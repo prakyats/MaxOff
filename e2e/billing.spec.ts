@@ -213,7 +213,7 @@ test.describe("the Owner's Billing section", () => {
     await amount.getByRole("button", { name: "Change the amount" }).click();
     const change = sheet(page, "Change the amount");
     await expect(change).toContainText(
-      "Applies from this month on. Earlier ones keep their amount.",
+      `Applies from ${formatIST(istDayStart(`${todayIST().slice(0, 8)}01`), "MMMM")} on. Earlier months keep their amount.`,
     );
     await expect(change.getByLabel("Amount per month (₹)")).toHaveValue("40000");
     await change.getByRole("button", { name: "Cancel" }).click();

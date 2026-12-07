@@ -37,6 +37,8 @@ const MONEY_NAMES = [
   "cycle_billing",
   "revenue_overrides",
   "project_advances",
+  // the month close's frozen snapshot (v3.5; ADR-0007 amendment 2026-11-25)
+  "month_snapshots",
   // views
   "item_values_v",
   "revenue_by_client_month_v",
@@ -64,6 +66,20 @@ const MONEY_NAMES = [
   "item_values",
   "revenue_cycles",
   "cycle_explicit_total",
+  // the month close (v3.5 U2; migration v35_month_close): the Owner's close and its internal builder
+  "month_close",
+  "month_snapshot_build",
+  // the correction, the close screen's read and their internal helpers (v3.5 U3; migration v35_month_correct)
+  "month_correct",
+  "month_close_read",
+  "month_snapshot_figures",
+  "month_revenue_changes",
+  "month_waiting",
+  // the reminder's read and its internal helpers (v3.5 U6; migration v35_month_reminder)
+  "month_close_reminder",
+  "month_close_reminder_line",
+  // the Revenue page's light read of an ended month (v3.5; migration v35_revenue_read_after_v25)
+  "month_snapshots_read",
 ];
 const MONEY_RELATIONS = MONEY_NAMES.join("|");
 

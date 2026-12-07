@@ -93,6 +93,8 @@ export function LandingRow({
   slot,
   quiet = false,
   page,
+  label,
+  data,
   children,
 }: {
   href: string;
@@ -100,12 +102,18 @@ export function LandingRow({
   quiet?: boolean;
   /** The page's name, muted, under the words on a phone and before the arrow from `sm`. */
   page: string;
+  /** The link's whole name when its words are cut short on screen. */
+  label?: string;
+  /** Extra `data-*` attributes on the link (a row's state, for tests and styles). */
+  data?: Readonly<Record<`data-${string}`, string>>;
   children: ReactNode;
 }) {
   return (
     <DrillLink
       href={href}
       data-slot={slot}
+      aria-label={label}
+      {...data}
       className={cn(
         ROW,
         "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",

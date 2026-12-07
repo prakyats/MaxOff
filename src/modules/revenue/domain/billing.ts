@@ -1,5 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { formatIST, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, istDayStart } from "@/core/time";
 
 /**
  * A project's Billing section (9.2, v2.1 "Money in"; DATA-MODEL §7, WORKFLOWS §6): what the one
@@ -61,6 +61,8 @@ export type Adjustment = {
 export type CycleFigures = {
   cycleId: string;
   label: string | null;
+  /** The IST month the cycle counts in (its first day), for the closed-month line (v3.5 U5). */
+  month: string | null;
   /** This cycle's own amount; null = "No amount set" (a cycle from before the first amount). */
   amount: number | null;
   potential: number;
@@ -137,6 +139,8 @@ export type OneTimeBilling = {
   projectId: string;
   recurrence: "one_time";
   billing: BillingBasics;
+  /** The IST month the project counts in (its first day; null before it has a line), v3.5 U5. */
+  month: string | null;
   /** The delivery date, when the project is working and past it ("Was due 15 Nov"). */
   wasDue: string | null;
   readyToComplete: boolean;
@@ -247,6 +251,7 @@ export function toProjectBilling(value: unknown): ProjectBilling {
       projectId,
       recurrence,
       billing: toBasics(read.billing, recurrence),
+      month: textOrNull(line?.month),
       wasDue: line?.was_due === true ? textOrNull(line.delivery_date) : null,
       readyToComplete: line?.ready_to_complete === true,
       advancesKept: amount(line?.advances_kept),
@@ -283,6 +288,7 @@ export function toProjectBilling(value: unknown): ProjectBilling {
       ? {
           cycleId: text(cycle.cycle_id, "cycle"),
           label: textOrNull(cycle.label),
+          month: textOrNull(cycle.month),
           amount: amountOrNull(cycle.amount),
           potential: amount(cycle.potential),
           achieved: amount(cycle.achieved),
@@ -341,7 +347,9 @@ export function monthName(date: string): string {
 
 /**
  * What the amount sheet says under its title. A retainer's **first** amount covers this IST month
- * on (Q1); a later change covers the current cycle on (decision 3); a one-time project has one.
+ * on (Q1); a later change covers the current cycle on (decision 3: `billing_set_project` writes the
+ * cycles ending today or later), named, so the sheet never reads as the month the page shows (the
+ * v3.5 walk: "this month" on a closed November read as November); a one-time project has one.
  */
 export function amountSheetNote(
   recurrence: BillingRecurrence,
@@ -352,7 +360,15 @@ export function amountSheetNote(
   const word = periodWord(recurrence);
   return pricedFrom === null
     ? `From ${monthName(today)} on. Earlier ${word}s stay "No amount set".`
-    : `Applies from this ${word} on. Earlier ones keep their amount.`;
+    : `Applies from ${currentCycleWords(recurrence, today)} on. Earlier ${word}s keep their amount.`;
+}
+
+/** The cycle current today: "December" (monthly) or "the week of 7 Dec" (weekly, from Monday). */
+function currentCycleWords(recurrence: "weekly" | "monthly", today: string): string {
+  if (recurrence === "monthly") return formatIST(istDayStart(`${today.slice(0, 7)}-01`), "MMMM");
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const monday = addISTDays(today, -((weekday + 6) % 7));
+  return `the week of ${shortDay(monday)}`;
 }
 
 /** "Set this month's amount" / "Set this week's amount": one earlier cycle, priced alone (Q1). */
@@ -402,6 +418,37 @@ export function oneTimeStatusExpected(project: {
     project.itemStates.length > 0 &&
     !project.itemStates.some((state) => state === "open" || state === "done")
   );
+}
+
+/**
+ * A money sheet's line for a closed month (decision 10; WORKFLOWS §7.1): "September is closed. Its
+ * report changes only when you correct it." when `date`'s IST month is among `closedMonths` (their
+ * first days), else null. Editing stays allowed: the line only says the saved report does not
+ * follow (v3.5 U5). `date` is any day of the month; null (nothing dated yet) is never closed.
+ */
+export function closedMonthLine(
+  date: string | null,
+  closedMonths: readonly string[],
+): string | null {
+  if (!date || !/^\d{4}-\d{2}/.test(date)) return null;
+  const month = `${date.slice(0, 7)}-01`;
+  if (!closedMonths.includes(month)) return null;
+  const name = formatIST(istDayStart(month), "MMMM");
+  return `${name} is closed. Its report changes only when you correct it.`;
+}
+
+/**
+ * The closed line of the project's own line (v3.5, decision 10 applied to v2.5's sheets, advisor
+ * 26 Nov 2026): the month a retainer's cycle in view or a one-time project counts in, for the
+ * sheets that change that line's figures (Adjust, a planned deliverable's value, a one-time
+ * amount). Never for Mark billed / Mark not billed: a mark changes no figure.
+ */
+export function billingLineClosed(
+  billing: ProjectBilling,
+  closedMonths: readonly string[],
+): string | null {
+  const month = billing.kind === "retainer" ? (billing.cycle?.month ?? null) : billing.month;
+  return closedMonthLine(month, closedMonths);
 }
 
 // --- v2.5 "Revenue every day": Billed, the adjustment, planned values ----------------------------

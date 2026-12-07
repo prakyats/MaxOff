@@ -15,7 +15,7 @@ import {
   USERS,
   runInstalled,
 } from "./helpers";
-import { addISTDays, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, istDayStart, systemClock, todayIST } from "../src/core/time";
 
 /**
  * v3.3 "Where work is stuck" (owner 1–2 Dec 2026; replaces Stage durations at /reports/stages):
@@ -28,7 +28,7 @@ import { addISTDays, systemClock, todayIST } from "../src/core/time";
 test.describe("Where work is stuck", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  async function stuckFixture(name: string) {
+  async function stuckFixture(name: string, scriptTick?: Date) {
     await removeClientFixture(name);
     const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
     const client = await serviceInsert<{ id: string }>("clients", {
@@ -49,9 +49,9 @@ test.describe("Where work is stuck", () => {
     const [item] = await serviceSelect<{ id: string; cycle_id: string }>(
       `project_items?project_id=eq.${project}&select=id,cycle_id`,
     );
-    // Script ticked 6 days ago: Shoot has waited 6 days (red, from 5).
+    // Script ticked 6 days ago (or at `scriptTick`): Shoot has waited 6 days or more (red, from 5).
     await serviceUpdate(`project_item_stage_list?item_id=eq.${item?.id}&name=eq.Script`, {
-      done_at: new Date(systemClock().getTime() - 6 * 86_400_000).toISOString(),
+      done_at: (scriptTick ?? new Date(systemClock().getTime() - 6 * 86_400_000)).toISOString(),
       done_by: await memberIdOf(USERS.admin.email),
     });
     return { client: client.id, project, item: item?.id ?? "", cycle: item?.cycle_id ?? "" };
@@ -98,7 +98,13 @@ test.describe("Where work is stuck", () => {
     page,
   }, info) => {
     const name = `Stuck fold client ${info.project.name}`;
-    await stuckFixture(name);
+    // Script's step time runs from this month's cycle start to its tick (never below 0), and the
+    // fold below needs it under an hour ("quick"). "6 days ago" falls before the 1st only on days
+    // 1–6 of a month (red from the 7th, found 7 Dec 2026), so the tick is pinned to the cycle: 30
+    // minutes after its start, or 6 days ago when that is earlier. Shoot still waits more than 5 days.
+    const cycleStart = istDayStart(`${todayIST().slice(0, 8)}01`).getTime();
+    const sixDaysAgo = systemClock().getTime() - 6 * 86_400_000;
+    await stuckFixture(name, new Date(Math.min(cycleStart + 30 * 60_000, sixDaysAgo)));
     try {
       await runInstalled(page);
       await page.goto("/today");
@@ -106,7 +112,7 @@ test.describe("Where work is stuck", () => {
       await hydrated(page);
       await page.locator('[data-slot="work-stuck"]').click();
       await expect(page).toHaveURL(/\/reports\/stages$/);
-      // The tick sits before this month's cycle start: a custom range holds it.
+      // The tick sits at or before this month's cycle start + 30 min: a custom range holds it.
       await page.goto(range());
       await hydrated(page);
       const url = page.url();

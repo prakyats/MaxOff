@@ -32,7 +32,12 @@ import {
   TeamCardSkeleton,
 } from "@/modules/attendance";
 import { ExpensesToPayRow, listApprovedUnpaid } from "@/modules/expenses";
-import { MoneyCard } from "@/modules/revenue";
+import {
+  MoneyCard,
+  MoneyCloseRow,
+  MoneyCloseRowSkeleton,
+  readMonthCloseLine,
+} from "@/modules/revenue";
 
 import { AdminReport } from "./admin-report";
 import { REPORTS_DESCRIPTION } from "./copy";
@@ -82,7 +87,10 @@ export default async function ReportsPage({
   const summaries = getMonthSummary(monthOf(today), undefined, { hours: true });
   // Expenses to pay: money, so only with `expenses.decide` (the Owner), through modules/expenses.
   const claims = can(viewer.role, "expenses.decide") ? listApprovedUnpaid() : Promise.resolve(null);
-  startEarly(board, work, tasks, summaries, claims);
+  // v3.5: the Money card's month close row (`month_close_line`: what is due and the latest closed
+  // month), only with `finance.view` (the Owner): months only, never an amount.
+  const closeLine = can(viewer.role, "finance.view") ? readMonthCloseLine() : null;
+  startEarly(board, work, tasks, summaries, claims, closeLine ?? Promise.resolve(null));
   const monthName = formatIST(istDayStart(period.from), "MMMM");
   const lastMonthShort = formatIST(istDayStart(before.from), "MMM");
   return (
@@ -117,7 +125,16 @@ export default async function ReportsPage({
         >
           <TeamSection summaries={summaries} work={work} claims={claims} monthFirst={period.from} />
         </Suspense>
-        {can(viewer.role, "finance.view") ? <MoneyCard month={monthName} /> : null}
+        {closeLine ? (
+          <MoneyCard
+            month={monthName}
+            closeRow={
+              <Suspense fallback={<MoneyCloseRowSkeleton slot="report-month-close-pending" />}>
+                <MoneyCloseRow read={closeLine} today={today} />
+              </Suspense>
+            }
+          />
+        ) : null}
       </div>
       <section aria-labelledby="more-reports-title" className="flex min-w-0 flex-col gap-2">
         <MoreReportsHeading />

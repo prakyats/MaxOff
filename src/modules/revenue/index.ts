@@ -25,6 +25,36 @@ export { readRevenueMonth, readRevenueMonths } from "./data/revenue";
 export { RevenueMonths, RevenueMonthsSkeleton } from "./components/revenue-months";
 export { parseCategory, parseMonth } from "./domain/revenue";
 export { MoneyCard, MoneyCardSkeleton } from "./components/money-card";
+export { MoneyCloseRow, MoneyCloseRowSkeleton } from "./components/money-close-row";
+// The month close (v3.5 U3): the one read and its shape, for the close screen (U4) and a closed month
+// on the Revenue page (U5). The close and the correction are this module's actions, reached only
+// through the close screen's own client components (U4). `MonthCloseScreen` and
+// `MonthCloseSkeleton` are server components; `readMonthSnapshots` is the Revenue page's light read
+// for its month header's "Close month" / "Closed 3 Oct · v1" and a closed month's figures (U5);
+// `readClosedMonths` is the project page's, for the money sheets' "September is closed." line (U5).
+export { MonthCloseScreen } from "./components/month-close-screen";
+export { MonthCloseSkeleton } from "./components/month-close-skeleton";
+export {
+  readClosedMonths,
+  readMonthClose,
+  readMonthCloseStates,
+  readMonthCloseLine,
+  readMonthSnapshots,
+} from "./data/month-close";
+export { closeHref, parseCloseMonth, revenueMonthHref } from "./domain/month-close-view";
+// The reminder (v3.5 U6): the Reports line's words; `readMonthCloseLine` above is its read.
+export { monthClosedLine, monthReminderAction, monthReminderLine } from "./domain/month-reminder";
+export type { MonthCloseLine, MonthReminder } from "./domain/month-reminder";
+export { CORRECTION_NOTE_MAX_LENGTH, CORRECTION_NOTE_MIN_LENGTH } from "./domain/month-close";
+export type {
+  ChangedSinceClose,
+  LineChange,
+  MonthCloseRead,
+  SnapshotData,
+  SnapshotVersion,
+  TotalChange,
+  WaitingList,
+} from "./domain/month-close";
 export { TodayRevenueLine } from "./components/today-revenue-line";
 export { TodayRevenueLineSkeleton } from "./components/today-revenue-parts";
 export { todayRevenueHeadline } from "./domain/today";
