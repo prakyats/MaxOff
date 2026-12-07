@@ -1,0 +1,315 @@
+import { ChevronRightIcon } from "lucide-react";
+
+import { cn } from "@/core/lib/utils";
+import { DrillLink } from "@/core/ui/composites/drill-link";
+import { ViewLink } from "@/core/ui/composites/view-link";
+import { Skeleton } from "@/core/ui/primitives/skeleton";
+
+import {
+  loopsWords,
+  medianShort,
+  type PeopleBlock,
+  type PeopleSort,
+  PEOPLE_SORTS,
+  PEOPLE_SORT_LABELS,
+  type PersonTasks,
+  type Subtotal,
+} from "../domain/tasks-by-person";
+import { ENGAGEMENT_LABELS, type Period, periodHref } from "../domain/work-report";
+import { ReportHeading } from "./owner-reports";
+
+/**
+ * Tasks by person (v3.11; the locked design, page 6): one comparable row per person in two blocks
+ * (Employees, Freelancers), each with its subtotal line. Colour: green on time, amber late, red only
+ * for overdue now; everything else neutral. Phone: a stacked row; md and up: the drawn columns under
+ * one header. Never money.
+ */
+
+/** The row's columns from md up (as drawn): person, completed, own on time, open, loops, hand-in, noted. */
+const COLS =
+  "md:grid md:grid-cols-[minmax(0,170px)_minmax(0,1fr)_80px_minmax(0,150px)_56px_88px_80px_16px] md:items-center md:gap-3";
+const ROW_CLASS = cn(
+  "flex min-h-11 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0",
+  COLS,
+);
+const DOT_LIMIT = 12;
+
+/** Sort (Name · Open · Overdue): a view control, so it replaces the entry (§14.2 d). */
+export function PeopleSortControl({
+  period,
+  sort,
+}: {
+  period: Period | null;
+  sort: PeopleSort | null;
+}) {
+  return (
+    <div className="flex min-h-11 items-center gap-3" data-slot="people-sort">
+      <span className="text-muted-foreground text-sm" id="people-sort-label">
+        Sort
+      </span>
+      <nav
+        aria-labelledby="people-sort-label"
+        className="bg-muted grid flex-1 grid-cols-3 gap-1 rounded-lg p-1 md:w-72 md:flex-none"
+      >
+        {PEOPLE_SORTS.map((option) => {
+          const label = PEOPLE_SORT_LABELS[option];
+          const className = cn(
+            "flex min-h-11 items-center justify-center rounded-md px-2 text-sm font-medium select-none",
+            sort === option
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          );
+          return period === null ? (
+            <span key={option} className={className}>
+              {label}
+            </span>
+          ) : (
+            <ViewLink
+              key={option}
+              href={periodHref(
+                period,
+                "/reports/people",
+                option === "name" ? undefined : `sort=${option}`,
+              )}
+              scroll={false}
+              aria-current={sort === option ? "page" : undefined}
+              className={cn(className, "focus-visible:ring-ring outline-none focus-visible:ring-2")}
+            >
+              {label}
+            </ViewLink>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function OpenDots({ open, overdue }: { open: number; overdue: number }) {
+  if (open === 0) return <span className="text-muted-foreground text-xs">No open tasks</span>;
+  const shown = Math.min(open, DOT_LIMIT);
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span
+        role="img"
+        aria-label={overdue ? `${open} open, ${overdue} overdue` : `${open} open`}
+        className="flex flex-wrap gap-1"
+      >
+        {Array.from({ length: shown }, (_, index) => (
+          <i
+            key={index}
+            className={cn(
+              "block size-2 rounded-full",
+              index < overdue ? "bg-danger" : "bg-muted-foreground/40",
+            )}
+          />
+        ))}
+      </span>
+      <span className="text-muted-foreground shrink-0 text-xs">
+        {open > DOT_LIMIT ? `+${open - DOT_LIMIT} · ` : ""}
+        {open} open
+      </span>
+    </span>
+  );
+}
+
+function CompletedBar({ row, max }: { row: PersonTasks; max: number }) {
+  const late = row.ownedCompleted - row.onTime;
+  return (
+    <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+      <span
+        role="img"
+        aria-label={`${row.ownedCompleted} completed, ${row.onTime} on time, ${late} late`}
+        className="flex h-2 min-w-0 overflow-hidden rounded-full"
+      >
+        <span className="bg-success" style={{ width: `${(row.onTime / max) * 100}%` }} />
+        <span className="bg-attention" style={{ width: `${(late / max) * 100}%` }} />
+      </span>
+      <span className="text-muted-foreground text-xs">
+        <b className="text-foreground font-semibold">{row.ownedCompleted}</b> done
+        {row.helped > 0 ? ` · +${row.helped} helped` : ""}
+      </span>
+    </span>
+  );
+}
+
+function PersonRow({ row, max }: { row: PersonTasks; max: number }) {
+  const ownOnTime = row.ownedCompleted === 0 ? "—" : `${row.onTime} of ${row.ownedCompleted}`;
+  return (
+    <DrillLink
+      href={`/people/${row.memberId}`}
+      className={ROW_CLASS}
+      data-slot="person-row"
+      data-member={row.memberId}
+      aria-label={`${row.fullName}: ${row.ownedCompleted} done, ${row.openNow} open, ${row.overdueNow} overdue`}
+    >
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="truncate text-sm font-semibold" data-slot="person-name">
+          {row.fullName}
+        </span>
+        {row.overdueNow > 0 ? (
+          <span className="text-danger shrink-0 text-xs font-medium md:hidden">
+            {row.overdueNow} overdue
+          </span>
+        ) : null}
+      </span>
+      <CompletedBar row={row} max={max} />
+      <span className="hidden text-sm md:block">{ownOnTime}</span>
+      <OpenDots open={row.openNow} overdue={row.overdueNow} />
+      <span className="hidden text-sm md:block">{row.revisionLoops || "—"}</span>
+      <span className="hidden text-sm md:block">{medianShort(row.handInHours)}</span>
+      <span className="hidden text-sm md:block">{medianShort(row.notedInHours)}</span>
+      <ChevronRightIcon className="text-muted-foreground hidden size-4 md:block" aria-hidden />
+      <span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs md:hidden">
+        <span>{ownOnTime} own on time</span>
+        <span>{loopsWords(row.revisionLoops)}</span>
+        <span>first hand-in {medianShort(row.handInHours)}</span>
+        <span>noted in {medianShort(row.notedInHours)}</span>
+      </span>
+    </DrillLink>
+  );
+}
+
+function Header() {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "text-muted-foreground border-border hidden border-b px-4 py-2 text-xs md:grid",
+        COLS,
+      )}
+    >
+      <span>Person</span>
+      <span>Completed as primary owner: on time · late (+ helped, not summed)</span>
+      <span>Own on time</span>
+      <span>Open now (red = overdue)</span>
+      <span>Loops</span>
+      <span>First hand-in</span>
+      <span>Noted in (working h)</span>
+      <span />
+    </div>
+  );
+}
+
+/** The block's subtotal line: the employees' equals the landing's Tasks card. */
+export function SubtotalLine({
+  engagement,
+  total,
+}: {
+  engagement: PeopleBlock["engagement"];
+  total: Subtotal;
+}) {
+  const late = total.ownedCompleted - total.onTime;
+  return (
+    <p
+      className="bg-muted/40 flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-xs"
+      data-slot="people-subtotal"
+    >
+      <span>
+        {ENGAGEMENT_LABELS[engagement]}:{" "}
+        {engagement === "permanent" ? (
+          <>
+            <b>{total.dueDone}</b> of {total.due} due done
+          </>
+        ) : (
+          <>
+            <b>{total.ownedCompleted}</b> done
+          </>
+        )}
+      </span>
+      <span>
+        <b>{total.onTime}</b> on time · {late} late
+      </span>
+      <span>
+        <b>{total.openNow}</b> open
+      </span>
+      <span className={total.overdueNow > 0 ? "text-danger" : "text-muted-foreground"}>
+        {total.overdueNow} overdue
+      </span>
+      {engagement === "permanent" ? <span>{loopsWords(total.revisionLoops)}</span> : null}
+    </p>
+  );
+}
+
+function names(rows: readonly PersonTasks[]): string {
+  const all = rows.map((row) => row.fullName);
+  if (all.length <= 1) return all[0] ?? "";
+  return `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
+}
+
+/** One block: its heading, the rows under the header, the subtotal, then the quiet line. */
+export function PeopleBlockView({ block }: { block: PeopleBlock }) {
+  const max = Math.max(1, ...block.rows.map((row) => row.ownedCompleted));
+  const title = ENGAGEMENT_LABELS[block.engagement];
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-2"
+      data-slot="people-block"
+      data-engagement={block.engagement}
+    >
+      <ReportHeading id={`people-${block.engagement}`}>{title}</ReportHeading>
+      <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
+        {block.rows.length > 0 ? (
+          <>
+            <Header />
+            {block.rows.map((row) => (
+              <PersonRow key={row.memberId} row={row} max={max} />
+            ))}
+          </>
+        ) : (
+          <p className="text-muted-foreground px-4 py-3 text-sm">No tasks in this period.</p>
+        )}
+        <SubtotalLine engagement={block.engagement} total={block.total} />
+      </div>
+      {block.quiet.length > 0 ? (
+        <p className="text-muted-foreground text-sm" data-slot="people-quiet">
+          No tasks in this period: {names(block.quiet)}.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function RowSkeleton() {
+  return (
+    <div className={ROW_CLASS} aria-hidden data-slot="person-row-skeleton">
+      <span className="flex h-5 items-center">
+        <Skeleton className="h-3.5 w-32" />
+      </span>
+      <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
+        <Skeleton className="h-2 w-full rounded-full" />
+        <Skeleton className="h-3 w-12" />
+      </span>
+      <Skeleton className="hidden h-3.5 w-12 md:block" />
+      <span className="flex h-4 items-center gap-1">
+        <Skeleton className="h-2 w-24 rounded-full" />
+      </span>
+      <Skeleton className="hidden h-3.5 w-6 md:block" />
+      <Skeleton className="hidden h-3.5 w-12 md:block" />
+      <Skeleton className="hidden h-3.5 w-10 md:block" />
+      <span className="hidden size-4 md:block" />
+      <span className="flex h-4 items-center md:hidden">
+        <Skeleton className="h-3 w-56" />
+      </span>
+    </div>
+  );
+}
+
+/** The employees' block while it reads: its heading, four rows of the row's shape, the subtotal. */
+export function PeopleBlockSkeleton({ id }: { id: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
+      <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
+        <div className={cn("border-border hidden border-b px-4 py-2 md:grid", COLS)}>
+          <Skeleton className="h-3 w-16" />
+        </div>
+        {[0, 1, 2, 3].map((row) => (
+          <RowSkeleton key={row} />
+        ))}
+        <div className="bg-muted/40 flex h-[42px] items-center px-4">
+          <Skeleton className="h-3 w-64" />
+        </div>
+      </div>
+    </div>
+  );
+}

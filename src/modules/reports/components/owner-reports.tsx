@@ -21,8 +21,6 @@ import {
   delayCountWords,
   delayWords,
   type FactLine,
-  type PersonRow,
-  personLines,
   type StageFact,
   type StageProject,
   stageWords,
@@ -86,40 +84,6 @@ export function ReportHeadingSkeleton({ width = "w-28" }: { width?: string }) {
   return (
     <div className="flex h-5 items-center" aria-hidden>
       <Skeleton className={`h-4 ${width}`} />
-    </div>
-  );
-}
-
-// People ------------------------------------------------------------------------------------------
-
-/**
- * One person's card: their name and the task facts (always all seven, in a fixed order). Tasks
- * only (the locked Reports design, 3 Dec 2026): days, leave and lateness are on Month, once.
- */
-export function PersonCard({ row }: { row: PersonRow }) {
-  return (
-    <section
-      className={CARD_CLASS}
-      data-slot="person-card"
-      data-member={row.memberId}
-      aria-label={row.fullName}
-    >
-      <h3 className="truncate text-sm font-semibold">{row.fullName}</h3>
-      <Facts lines={personLines(row)} slot="person-facts" />
-    </section>
-  );
-}
-
-export const PERSON_FACT_COUNT = 7;
-
-/** A person's card while it reads: the name and the seven facts. */
-export function PersonCardSkeleton() {
-  return (
-    <div className={CARD_CLASS} aria-hidden data-slot="person-card-skeleton">
-      <span className="flex h-5 items-center">
-        <Skeleton className="h-3.5 w-32" />
-      </span>
-      <FactsSkeleton count={PERSON_FACT_COUNT} />
     </div>
   );
 }

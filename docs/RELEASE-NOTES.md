@@ -4,9 +4,53 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.11: Tasks by person, one row per person
+
+**Not released yet.** Release candidate: `phase-v311-tasks-by-person` (its PR's READY post).
+
+### What the Owner will notice (Reports → Tasks by person)
+- One row per person instead of a card: what they completed (green on time, amber late, "+n helped" apart), how many of their own were on time, open tasks as dots (red = overdue), revision loops, first hand-in and "noted in" (working hours, 10 am to 6 pm on working days).
+- Every task counts once, for its primary owner; employees and freelancers each get a subtotal line. The employees' line matches the Tasks card on Reports.
+- Sort: Name (default) · Open · Overdue. Back still returns to Reports.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v3.10.0: Where work is stuck, who to ask
+
+**Released 8 Dec 2026** (tag `v3.10.0` on `fa75af21`, PR #211). Stuck now split by Admin, waiting by age (five buckets), open work by stage. Owner only.
+
+## v3.9.0: Client work by need
+
+**Released 7 Dec 2026** (tag `v3.9.0` on `6013c021`, PR #210). Reports → Client work: By client ordered by need (overdue, then no date, then stuck); the client page as locked. Owner only.
+
+## v3.5.0: Month close
+
+**Released 7 Dec 2026** (tag `v3.5.0` on `49ca6bb2`, PR #204). The Owner closes a month on Revenue; the Money card's close row. Owner only.
+
+## v3.8.0: Exports, everything for your AI assistant
+
+**Released 3 Dec 2026** (tag `v3.8.0` on `37d6b081`, PR #207). The master export. Owner only.
+
+## v3.7.1: Today's instant skeleton every morning
+
+**Released 3 Dec 2026** (tag `v3.7.1` on `6f83858c`, PR #206). Today's task rows prefetch after the bar, so the kept skeleton shows on a cold reopen; CI hardening. Everyone: no visible change except a steadier first open.
+
+## v3.7.0: Reports landing, final
+
+**Released 3 Dec 2026** (tag `v3.7.0` on `51caed43`, PR #205). Reports opens on four cards (Work, Tasks, Team, Money), each opening its page, and More reports. Owner only.
+
+## v3.6.0: Reports at a glance, part 2
+
+**Released 3 Dec 2026** (tag `v3.6.0` on `667ea463`, PR #202). Revenue's ring and last six months, Month decluttered with day strips, People renamed Tasks by person (tasks only). Owner only.
+
+## v3.4.0: Reports at a glance, part 1
+
+**Released 3 Dec 2026** (tag `v3.4.0` on `8de71a2e`, PR #199). The brief and the client page. Owner only.
+
 ## v3.2.1: Today, readable on a phone
 
-**Not released yet.** Release candidate: `fix-v321-today-readable` (the head named in #89's READY FOR OWNER post). A same-day fix for the live app, from the owner's phone (412 px) and his approved sample (2 Dec).
+**Released 3 Dec 2026** (tag `v3.2.1` on `c7584e6f`; the Owner checked staging and approved the deploy). A same-day fix for the live app, from the owner's phone (412 px) and his approved sample (2 Dec).
 
 ### What the Owner will notice (Today)
 - **Needs you on two lines:** the name in full on the first line (cut with "…" only when it truly can't fit), and under it what it is and when ("Leave · Sat 6 Dec", "Task · due Wed 2 Dec, 6:00 pm"), then "1 day" in amber from a day of waiting, red from three. "Approvals ›" on the heading. The routine days: "3 days, all on time" over "Started on time · ready to approve".
@@ -21,7 +65,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v3.2: Today
 
-**Not released yet.** Release candidate: `phase-v32-today` (the head named in #89's READY FOR OWNER post).
+**Released 2 Dec 2026** (tag `v3.2.0` on `029ce7ca`).
 
 The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing twice, every number the same as everywhere else.
 
@@ -54,7 +98,7 @@ India check: **waived by the owner, 2 Dec** (replaced by real-phone timing in a 
 
 ## v3.1.1: a live update never reloads the page
 
-**Not released yet.** Release candidate: `fix-live-refresh-view-switch` (the head named in its READY post). Ships under its own tag after the Owner's staging check.
+**Released 2 Dec 2026** (tag `v3.1.1` on `c17187ad`).
 
 After you switch a view on a screen (a task's Details or Chat on a phone, a list's filter), a live update that arrived while you closed a sheet, or two updates close together, could reload the whole page: a white flash, your place and anything half-typed lost. Now the screen just refreshes in place. This is a fix inside the app's router, not in any screen (ADR-0018).
 
@@ -75,7 +119,7 @@ Same-machine A/B, Admin (`main` 005c7b34 as A vs branch a38f9483 as B; productio
 
 ## v2.5: revenue every day
 
-**Not released yet.** Release candidate: `phase-v25-revenue-daily` (the head named in #89's READY FOR OWNER post). Ships under its own tag (owner, 30 Nov: the combined release is dropped).
+**Released 2 Dec 2026** (tag `v2.5.0` on `22b27ad8`).
 
 The second part of Revenue (phase 9): the Owner keeps track of billing and sees the month's money every day. **Only the Owner sees any of it.**
 
@@ -100,7 +144,7 @@ The second part of Revenue (phase 9): the Owner keeps track of billing and sees 
 
 ## v3.1: one truth (numbers)
 
-**Not released yet.** Release candidate: `phase-v31-one-truth` (the head named in #89's READY FOR OWNER post). Ships after v3.0 and v3.0.1.
+**Released 1 Dec 2026** (tag `v3.1.0` on `db236cfc`).
 
 One number, one meaning, one place: every report, email and notification now counts "overdue", "waiting" and "done" the same way (the glossary in PRODUCT §2.1).
 
@@ -123,7 +167,7 @@ One number, one meaning, one place: every report, email and notification now cou
 
 ## v3.0: Reports
 
-**Not released yet.** Ships under its own tag once ready (lean workflow, owner 30 Nov 2026; the combined release is dropped).
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
 
 ### What the Owner will notice
 - **Three new reports under More → Reports: People, Stage durations and Client work.** Each one opens on this month and has Week · Month · Custom (up to a year). Back returns to Reports.
@@ -146,7 +190,7 @@ One number, one meaning, one place: every report, email and notification now cou
 
 ## v2.1: money in
 
-**Not released yet.** Release candidate: `phase-v21-money` (the head named in #89's READY FOR OWNER post).
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
 
 The first part of Revenue (phase 9): the Owner can enter what each project is worth and see the month's money. **Only the Owner sees any amount.** Admins and the Crew see no money anywhere.
 
@@ -459,7 +503,7 @@ The v2.0 database stays; only the Worker goes back, and **nothing needs switchin
 
 ## v1.9.0: working hours, On hold, two kinds of Close, approval reminders, the calendar's day row
 
-**Not released yet** (branch `claude/lucid-turing-sfdv10` → `phase-6b-r4` → `main`; the Owner tags after his walk).
+**Released** (tag `v1.9.0` on `a7dafc62`, 5 Nov 2026).
 Written in W6 (2 Nov 2026); the speed-probe table and the CI run are added by the integrator in the READY post.
 
 ### What ships

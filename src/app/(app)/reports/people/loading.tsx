@@ -1,16 +1,21 @@
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { PendingPeriodControls } from "@/modules/reports/components/pending-period-controls";
-import { OWNER_CUSTOM_MAX_DAYS, DelayReportSkeleton, ReportHeading } from "@/modules/reports";
+import {
+  OWNER_CUSTOM_MAX_DAYS,
+  DelayReportSkeleton,
+  PeopleSortControl,
+  ReportHeading,
+} from "@/modules/reports";
 
 import { PEOPLE_DESCRIPTION } from "../copy";
 import { PeopleSkeleton } from "./people-skeleton";
 
 /**
- * The people report, traced (ARCHITECTURE §14.1): the same header, the period switch (the period the
- * address asks for) and its pager row, the "Tasks by person" heading (its own words) over four person cards of the
- * card's own shape with the attendance block (the report opens on this month), then the delays' heading and
- * its three pattern cards.
+ * Tasks by person, traced (ARCHITECTURE §14.1): the same header, the period switch (the period the
+ * address asks for) and its pager row, the Sort row (nothing chosen yet), the employees' block (its
+ * heading, four rows of the row's shape, the subtotal line), then the delays' heading and its three
+ * pattern cards.
  */
 export default function Loading() {
   return (
@@ -29,6 +34,7 @@ export default function Loading() {
       />
       <div className="flex min-w-0 flex-col gap-6" data-slot="loading-people-route-sections">
         <div className="flex min-w-0 flex-col gap-2">
+          <PeopleSortControl period={null} sort={null} />
           <PeopleSkeleton slot="loading-people-route" />
         </div>
         <div className="flex min-w-0 flex-col gap-2">

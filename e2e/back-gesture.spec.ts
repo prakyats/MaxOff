@@ -374,6 +374,33 @@ test.describe("installed: overlays and view controls", () => {
       await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });
 
+    // v3.11: Tasks by person's Sort (Name · Open · Overdue) is a view control; it survives the pager.
+    test("/reports/people: Sort and the pager add no history; back returns to Reports", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.locator('[data-slot="reports-landing"] a[href="/reports/people"]').first().click();
+      await expect(page).toHaveURL(/\/reports\/people$/);
+      await hydrated(page);
+      const sort = page.locator('[data-slot="people-sort"]:visible');
+      await sort.getByRole("link", { name: "Overdue", exact: true }).click();
+      await expect(page).toHaveURL(/\/reports\/people\?period=month&at=[\d-]+&sort=overdue$/);
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page).toHaveURL(/sort=overdue$/);
+      await sort.getByRole("link", { name: "Open", exact: true }).click();
+      await expect(page).toHaveURL(/sort=open$/);
+      await sort.getByRole("link", { name: "Name", exact: true }).click();
+      await expect(sort.getByRole("link", { name: "Name", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
+    });
+
     test("/settings/notifications: back returns to Settings", async ({ page }) => {
       // 5.4: a Settings screen with no overlay or view control of its own.
       await runInstalled(page);

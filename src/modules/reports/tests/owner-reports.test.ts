@@ -15,16 +15,12 @@ import {
   type DelayFact,
   EMPTY_BOARD,
   isSettled,
-  medianWords,
   onTimeWords,
   openCount,
   outsideWords,
   overdueAll,
   paceStatus,
-  peopleRows,
   percentOf,
-  type PersonFacts,
-  personLines,
   stageReport,
   type StageFact,
   stageWords,
@@ -47,21 +43,6 @@ import {
 } from "../domain/work-report";
 
 const TODAY = "2026-11-25";
-
-function facts(over: Partial<PersonFacts> = {}): PersonFacts {
-  return {
-    memberId: "m1",
-    completed: 0,
-    onTime: 0,
-    ownedCompleted: 0,
-    revisionLoops: 0,
-    handInHours: null,
-    ackLagHours: null,
-    openNow: 0,
-    overdueNow: 0,
-    ...over,
-  };
-}
 
 describe("the Owner's report periods (v3.0, decision 12)", () => {
   it("a too-long custom range keeps its latest days: 366 for the Owner, 92 for the Admin", () => {
@@ -116,69 +97,6 @@ describe("the Owner's report periods (v3.0, decision 12)", () => {
       periodHref({ kind: "custom", from: "2026-10-01", to: "2026-10-05" }, "/reports/stages"),
     ).toBe("/reports/stages?from=2026-10-01&to=2026-10-05");
     expect(periodHref(weekOf(TODAY))).toBe("/reports?period=week&at=2026-11-23");
-  });
-});
-
-describe("the people report (decision 13)", () => {
-  const people = [
-    { id: "a", fullName: "Zara", engagement: "permanent" as const },
-    { id: "b", fullName: "Anil", engagement: "permanent" as const },
-    { id: "c", fullName: "Meera", engagement: "freelance" as const },
-    { id: "d", fullName: "Dev", engagement: "permanent" as const },
-  ];
-
-  it("splits by engagement, sorts by name (never by a number) and folds the quiet away", () => {
-    const { rows, quiet } = peopleRows(
-      [
-        facts({ memberId: "a", completed: 9 }),
-        facts({ memberId: "b", completed: 1 }),
-        facts({ memberId: "c", openNow: 2 }),
-        facts({ memberId: "d" }),
-      ],
-      people,
-    );
-    expect(rows.permanent.map((row) => row.fullName)).toEqual(["Anil", "Zara"]);
-    expect(rows.freelance.map((row) => row.fullName)).toEqual(["Meera"]);
-    expect(quiet.permanent.map((row) => row.fullName)).toEqual(["Dev"]);
-  });
-
-  it("someone the directory doesn't know keeps their facts", () => {
-    const { rows } = peopleRows([facts({ memberId: "x", completed: 1 })], people);
-    expect(rows.permanent[0]?.fullName).toBe("Someone");
-  });
-
-  it("always all seven facts, in the same order, in plain words", () => {
-    const lines = personLines(
-      facts({
-        completed: 3,
-        onTime: 1,
-        ownedCompleted: 2,
-        revisionLoops: 1,
-        handInHours: 30,
-        ackLagHours: 1.5,
-        openNow: 1,
-        overdueNow: 0,
-      }),
-    );
-    expect(lines.map((line) => [line.label, line.value])).toEqual([
-      ["Completed", "3 tasks"],
-      ["On time", "1 of 2"],
-      ["Revision loops", "1 send-back"],
-      ["To first hand-in", "Median 30 h"],
-      ["Acknowledgement lag", "Median 1.5 h"],
-      ["Open now", "1 task"],
-      ["Overdue now", "0 tasks"],
-    ]);
-    expect(personLines(facts()).map((line) => line.value)).toEqual([
-      "0 tasks",
-      "None of their own",
-      "None",
-      "No data",
-      "No data",
-      "0 tasks",
-      "0 tasks",
-    ]);
-    expect(medianWords(72)).toBe("Median 3 days");
   });
 });
 

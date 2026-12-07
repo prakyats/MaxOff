@@ -103,13 +103,19 @@ test.describe("the Owner's reports", () => {
     ).toHaveText("Month");
     const employees = page.locator('[data-slot="people-block"][data-engagement="permanent"]');
     await expect(employees).toBeVisible();
-    const cards = employees.locator('[data-slot="person-card"]');
-    if ((await cards.count()) > 0) {
+    // v3.11: one row per person, name order by default, the employees' subtotal line always there.
+    await expect(employees.locator('[data-slot="people-subtotal"]')).toContainText(
+      /Employees: \d+ of \d+ due done/,
+    );
+    const rows = employees.locator('[data-slot="person-row"]');
+    if ((await rows.count()) > 0) {
       // The locked design (3 Dec): no attendance on People, the Month view included.
       await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
       await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
-      const names = await cards.locator("h3").allInnerTexts();
+      const names = await rows.locator('[data-slot="person-name"]').allInnerTexts();
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+      // A row opens the person.
+      await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
     }
   });
 

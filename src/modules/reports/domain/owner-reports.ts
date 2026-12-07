@@ -1,11 +1,9 @@
 import { formatIST, type ISODate, istDayStart } from "@/core/time";
 
-import { ENGAGEMENTS, type Engagement, hoursWords, type Split } from "./work-report";
-
 /**
  * The Owner's reports (v3.0, task 9.3; PRODUCT §4.13; kickoff 9 decisions 12–14, the 14 Nov
  * refresh's R7 and Q5): People, Stage durations and Client work. The facts are counted in the
- * database (`report_people`, `report_task_delays`, `report_stage_durations`, `report_client_work`,
+ * database (`report_task_delays`, `report_stage_durations`, `report_client_work`,
  * the Owner's alone); this file only shapes them and words them. **Raw facts, never a score**
  * (PRODUCT §2 principle 10): people are listed by name, never ranked or coloured, and freelancers
  * stand apart (ADR-0013). Never money: a client's revenue joins only through `modules/revenue`
@@ -14,109 +12,8 @@ import { ENGAGEMENTS, type Engagement, hoursWords, type Split } from "./work-rep
 
 // People ------------------------------------------------------------------------------------------
 
-/** One person's task facts for the period (`report_people`). */
-export type PersonFacts = {
-  memberId: string;
-  /** Owner-approved tasks completed in the period, counted for every active assignee. */
-  completed: number;
-  /** Of the tasks they own (primary owner) completed in the period, those first handed in by the deadline. */
-  onTime: number;
-  ownedCompleted: number;
-  /** Send-backs on the tasks they completed in the period. */
-  revisionLoops: number;
-  /** Median hours from assignment to the first hand-in, on the tasks they own; null: none. */
-  handInHours: number | null;
-  /** Median hours from assignment to "Task Noted", notes tapped in the period; null: none. */
-  ackLagHours: number | null;
-  openNow: number;
-  overdueNow: number;
-};
-
-export type Person = { id: string; fullName: string; engagement: Engagement };
-
-export type PersonRow = PersonFacts & { fullName: string; engagement: Engagement };
-
-/** Whether a row has anything to say: a person with no task at all in or around the period. */
-function quiet(row: PersonFacts): boolean {
-  return (
-    row.completed === 0 &&
-    row.ownedCompleted === 0 &&
-    row.openNow === 0 &&
-    row.ackLagHours === null &&
-    row.handInHours === null
-  );
-}
-
-/**
- * The people report's rows, split by engagement and **sorted by name** (decision 13: nothing
- * ranked). A person the directory doesn't know (left the organization) keeps their facts under
- * "Someone". With `withQuiet` false the people with nothing in the period fold away (the page
- * names how many).
- */
-export function peopleRows(
-  facts: readonly PersonFacts[],
-  people: readonly Person[],
-): { rows: Split<PersonRow[]>; quiet: Split<PersonRow[]> } {
-  const byId = new Map(people.map((person) => [person.id, person]));
-  const rows: Split<PersonRow[]> = { permanent: [], freelance: [] };
-  const still: Split<PersonRow[]> = { permanent: [], freelance: [] };
-  for (const fact of facts) {
-    const person = byId.get(fact.memberId);
-    const row: PersonRow = {
-      ...fact,
-      fullName: person?.fullName ?? "Someone",
-      engagement: person?.engagement ?? "permanent",
-    };
-    (quiet(row) ? still : rows)[row.engagement].push(row);
-  }
-  for (const engagement of ENGAGEMENTS) {
-    for (const list of [rows[engagement], still[engagement]]) {
-      list.sort(
-        (a, b) => a.fullName.localeCompare(b.fullName) || a.memberId.localeCompare(b.memberId),
-      );
-    }
-  }
-  return { rows, quiet: still };
-}
-
-/** One labelled fact of a person's card, in the report's fixed order. */
+/** One labelled fact of a card, in the report's fixed order. */
 export type FactLine = { key: string; label: string; value: string };
-
-/** "1 task", "3 tasks". */
-function tasks(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
-
-/** A person's facts as the card shows them, always in this order and always all of them. */
-export function personLines(row: PersonFacts): FactLine[] {
-  return [
-    { key: "completed", label: "Completed", value: tasks(row.completed) },
-    {
-      key: "on-time",
-      label: "On time",
-      value:
-        row.ownedCompleted === 0 ? "None of their own" : `${row.onTime} of ${row.ownedCompleted}`,
-    },
-    {
-      key: "loops",
-      label: "Revision loops",
-      value: row.revisionLoops === 0 ? "None" : sendBacks(row.revisionLoops),
-    },
-    { key: "hand-in", label: "To first hand-in", value: medianWords(row.handInHours) },
-    { key: "ack", label: "Acknowledgement lag", value: medianWords(row.ackLagHours) },
-    { key: "open", label: "Open now", value: tasks(row.openNow) },
-    { key: "overdue", label: "Overdue now", value: tasks(row.overdueNow) },
-  ];
-}
-
-function sendBacks(count: number): string {
-  return count === 1 ? "1 send-back" : `${count} send-backs`;
-}
-
-/** "Median 3.5 h", "No data". */
-export function medianWords(hours: number | null): string {
-  return hours === null ? "No data" : `Median ${hoursWords(hours)}`;
-}
 
 // Delays ------------------------------------------------------------------------------------------
 
@@ -192,7 +89,7 @@ export function delayWords(fact: DelayFact, now: Date): string {
 
 /** "2 tasks", for a group's count. */
 export function delayCountWords(count: number): string {
-  return tasks(count);
+  return count === 1 ? "1 task" : `${count} tasks`;
 }
 
 // Stage durations (R7) ----------------------------------------------------------------------------

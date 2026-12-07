@@ -16,12 +16,12 @@ import {
   type ClientWorkFacts,
   type DelayFact,
   EMPTY_BOARD,
-  type PersonFacts,
   type ProjectRecurrence,
   type ProjectPart,
   type StageFact,
 } from "../domain/owner-reports";
 import type { StuckItem, WaitingStage } from "../domain/stuck";
+import { type PersonTasks, toPersonTasks } from "../domain/tasks-by-person";
 import { type TasksMonth, toTasksMonth } from "../domain/tasks-month";
 
 /**
@@ -37,22 +37,12 @@ function num(value: number | string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** The people report's task facts per person (`report_people`). */
-export const listPeopleFacts = cache(async (from: ISODate, to: ISODate): Promise<PersonFacts[]> => {
+/** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
+export const listPeopleTasks = cache(async (from: ISODate, to: ISODate): Promise<PersonTasks[]> => {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("report_people", { p_from: from, p_to: to });
+  const { data, error } = await supabase.rpc("report_people_v2", { p_from: from, p_to: to });
   if (error) throw error;
-  return data.map((row) => ({
-    memberId: row.member_id,
-    completed: num(row.completed) ?? 0,
-    onTime: num(row.on_time) ?? 0,
-    ownedCompleted: num(row.owned_completed) ?? 0,
-    revisionLoops: num(row.revision_loops) ?? 0,
-    handInHours: num(row.hand_in_hours),
-    ackLagHours: num(row.ack_lag_hours),
-    openNow: num(row.open_now) ?? 0,
-    overdueNow: num(row.overdue_now) ?? 0,
-  }));
+  return data.map(toPersonTasks);
 });
 
 /** The tasks due in the period that were late or still are (`report_task_delays`). */
