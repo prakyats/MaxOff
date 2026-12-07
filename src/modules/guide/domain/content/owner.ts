@@ -1029,7 +1029,7 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" on the Work card.',
               "Choose Week, Month or Custom.",
               {
-                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber over 3 days, red from 5. Tap one to open it. At its top right, who to ask: each Admin with stuck work and how many ("Lata 3 · Yours 1"); tap a name to open Client work By Admin at that Admin\'s card. With nothing stuck, one quiet line says so.',
+                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
                 shot: "owner/report-stages",
               },
             ),

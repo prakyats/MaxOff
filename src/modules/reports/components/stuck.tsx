@@ -126,7 +126,16 @@ function QuietLine({ children, slot }: { children: ReactNode; slot: string }) {
  * With none, a neutral card (no coloured edge) says so in one quiet line, the size of the
  * skeleton's first card.
  */
-export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; viewerId: string }) {
+export function StuckNow({
+  items,
+  viewerId,
+  admins = [],
+}: {
+  items: readonly StuckItem[];
+  viewerId: string;
+  /** Every active Admin, so the header names those with nothing stuck too ("Kiran 0"). */
+  admins?: readonly { id: string; name: string }[];
+}) {
   if (items.length === 0) {
     return (
       <section
@@ -137,6 +146,7 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
       >
         <CardHeading id="stuck-now-title" title="Stuck now" />
         <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
+        <StuckSplit items={items} viewerId={viewerId} admins={admins} />
       </section>
     );
   }
@@ -150,11 +160,7 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
       data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
-      <CardHeading
-        id="stuck-now-title"
-        title={`Stuck now · ${stuckCount(items.length)}`}
-        aside={<StuckSplit items={items} viewerId={viewerId} />}
-      />
+      <CardHeading id="stuck-now-title" title={`Stuck now · ${stuckCount(items.length)}`} />
       <ul className={LIST_CLASS}>
         {items.map((item) => {
           const tone = stuckTone(item.waitingDays);
@@ -179,6 +185,7 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
           );
         })}
       </ul>
+      <StuckSplit items={items} viewerId={viewerId} admins={admins} />
       <p className={NOTE_CLASS}>
         Open deliverables whose next stage has waited more than 3 days. Amber over 3 days, red from
         5.
@@ -187,24 +194,39 @@ export function StuckNow({ items, viewerId }: { items: readonly StuckItem[]; vie
   );
 }
 
-/** "Lata 3 · Yours 1": who to ask, each opening that Admin's card on Client work · By Admin. */
-function StuckSplit({ items, viewerId }: { items: readonly StuckItem[]; viewerId: string }) {
-  const groups = stuckByAdmin(items, viewerId);
+/**
+ * "Who to ask: Lata 3 · Yours 1 · Kiran 0", each opening that Admin's card on Client work · By
+ * Admin. A line of its own under the rows: it wraps with many Admins, and nothing above it moves.
+ */
+function StuckSplit({
+  items,
+  viewerId,
+  admins,
+}: {
+  items: readonly StuckItem[];
+  viewerId: string;
+  admins: readonly { id: string; name: string }[];
+}) {
+  const groups = stuckByAdmin(items, viewerId, admins);
   return (
-    <span className="flex flex-wrap items-center gap-x-1" data-slot="stuck-by-admin">
+    <p
+      className="text-muted-foreground border-border flex flex-wrap items-center gap-x-1 border-t pt-1 text-xs"
+      data-slot="stuck-by-admin"
+    >
+      <span className="text-foreground mr-1 font-medium">Who to ask</span>
       {groups.map((group, index) => (
         <span key={group.key} className="inline-flex items-center">
           {index > 0 ? <span aria-hidden>·</span> : null}
           <Link
             href={group.href}
-            className="pressable focus-visible:ring-ring hover:text-foreground -my-3 inline-flex min-h-11 items-center rounded-sm px-1 underline-offset-2 outline-none hover:underline focus-visible:ring-2"
+            className="pressable focus-visible:ring-ring hover:text-foreground inline-flex h-11 items-center rounded-sm px-1 underline-offset-2 outline-none hover:underline focus-visible:ring-2"
             data-slot="stuck-admin"
           >
             {group.label} {group.count}
           </Link>
         </span>
       ))}
-    </span>
+    </p>
   );
 }
 
@@ -534,10 +556,13 @@ export function StuckCardSkeleton({
   rows,
   note = false,
   folded = 0,
+  tall = false,
 }: {
   rows: number;
   note?: boolean;
   folded?: number;
+  /** Stuck now's "Who to ask" line under its rows (v3.10). */
+  tall?: boolean;
 }) {
   return (
     <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
@@ -560,6 +585,12 @@ export function StuckCardSkeleton({
           </span>
         ))}
       </span>
+      {tall ? (
+        <span className="border-border flex h-12 items-center gap-2 border-t pt-1">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-3 w-40 max-w-full" />
+        </span>
+      ) : null}
       {folded > 0 ? (
         <span className="flex flex-col">
           {Array.from({ length: folded }, (_, index) => (

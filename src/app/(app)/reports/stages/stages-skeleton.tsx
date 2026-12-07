@@ -16,7 +16,7 @@ export function StagesSkeleton({
   return (
     <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
       <span className="sr-only">Loading where work is stuck</span>
-      <StuckCardSkeleton rows={1} />
+      <StuckCardSkeleton rows={1} tall />
       <WaitingCardsSkeleton />
       <StuckCardSkeleton rows={3} folded={2} />
       <StuckCardSkeleton rows={3} note />

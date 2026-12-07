@@ -225,20 +225,32 @@ export function tomorrowWords(buckets: readonly number[]): { text: string; quiet
 export type StuckByAdmin = { key: string; label: string; count: number; href: string };
 
 /**
- * Stuck now split by Admin ("Lata 3 · Yours 1"), the most first, then by name: the clients the
- * viewer runs and those with no Admin are "Yours", as on By Admin. Each opens that Admin's card on
- * Client work · By Admin. Only who has stuck work is listed (no read beyond the stuck rows).
+ * Stuck now split by Admin ("Lata 3 · Yours 1 · Kiran 0", as drawn; advisor 7 Dec 2026: a 0 tells
+ * the Owner who is clear), the most first, then by name: every active Admin, and "Yours" (the
+ * clients the viewer runs and those with no Admin, as on By Admin). Each opens that Admin's card on
+ * Client work · By Admin.
  */
-export function stuckByAdmin(items: readonly StuckItem[], viewerId: string): StuckByAdmin[] {
+export function stuckByAdmin(
+  items: readonly StuckItem[],
+  viewerId: string,
+  admins: readonly { id: string; name: string }[] = [],
+): StuckByAdmin[] {
+  const href = (key: string) =>
+    `/reports/client-work?period=month&view=admin#admin-${key === "yours" ? "unassigned" : key}`;
   const groups = new Map<string, StuckByAdmin>();
+  groups.set("yours", { key: "yours", label: "Yours", count: 0, href: href("yours") });
+  for (const admin of admins) {
+    if (admin.id === viewerId) continue;
+    groups.set(admin.id, { key: admin.id, label: admin.name, count: 0, href: href(admin.id) });
+  }
   for (const item of items) {
     const yours = item.adminId === null || item.adminId === viewerId;
     const key = yours ? "yours" : (item.adminId ?? "yours");
     const group = groups.get(key) ?? {
       key,
-      label: yours ? "Yours" : (item.adminName ?? "An Admin"),
+      label: item.adminName ?? "An Admin",
       count: 0,
-      href: `/reports/client-work?period=month&view=admin#admin-${yours ? "unassigned" : key}`,
+      href: href(key),
     };
     group.count += 1;
     groups.set(key, group);

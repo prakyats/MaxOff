@@ -80,4 +80,18 @@ describe("Where work is stuck v3.10: Waiting by age and Open work by stage", () 
     expect(groups[1]?.href).toBe("/reports/client-work?period=month&view=admin#admin-unassigned");
     expect(groups.reduce((sum, group) => sum + group.count, 0)).toBe(6);
   });
+
+  it("every active Admin is named, with 0 when clear, and Yours always (advisor, 7 Dec 2026)", () => {
+    const groups = stuckByAdmin([item({ itemId: "1" })], "owner", [
+      { id: "lata", name: "Lata" },
+      { id: "kiran", name: "Kiran" },
+      { id: "owner", name: "Owner" },
+    ]);
+    expect(groups.map((group) => `${group.label} ${group.count}`)).toEqual([
+      "Lata 1",
+      "Kiran 0",
+      "Yours 0",
+    ]);
+    expect(groups[1]?.href).toBe("/reports/client-work?period=month&view=admin#admin-kiran");
+  });
 });

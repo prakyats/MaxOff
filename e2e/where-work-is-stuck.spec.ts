@@ -114,9 +114,10 @@ test.describe("Where work is stuck", () => {
         links.map((link) => Number((link.textContent ?? "").trim().split(" ").at(-1))),
       );
       expect(counts.reduce((sum, count) => sum + count, 0)).toBe(stuckCount);
-      for (const link of await split.all()) {
-        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      }
+      const heights = await split.evaluateAll((links) =>
+        links.map((link) => link.getBoundingClientRect().height),
+      );
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
       // Waiting by age: five buckets; the two over 3 days are Stuck now's rows.
       const buckets = report.locator('[data-slot="age-bucket"]');
       await expect(buckets).toHaveCount(5);
