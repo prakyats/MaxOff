@@ -11,7 +11,18 @@
 -- Every name here is neutral.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(73);
+select plan(74);
+
+-- Every scalar value of a document, joined, without uuids, ISO dates and timestamps: an amount or a note
+-- check searches this, so a random id or time that happens to contain "700" never fails it (main's CI,
+-- run 47861296348, 7 Dec 2026), while every figure, note, meta and diff value is still searched.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
 
 delete from public.month_snapshots;
 
@@ -410,10 +421,10 @@ select ok((select l.action = 'closed' and l.actor_id = pg_temp.fx('owner') and l
 select is((select l.meta from public.activity_log l where l.entity = 'month_snapshots'),
   jsonb_build_object('month', pg_temp.mo('m1'), 'version', 1), 'meta = the month and the version, nothing else');
 select is((select l.diff from public.activity_log l where l.entity = 'month_snapshots'), '{}'::jsonb, 'no diff');
-select ok((select to_jsonb(l)::text not like '%6000%' and to_jsonb(l)::text not like '%3500%'
-                  and to_jsonb(l)::text not like '%5000%' and to_jsonb(l)::text not like '%700%'
-                  and to_jsonb(l)::text not like '%Agreed%' and to_jsonb(l)::text not like '%Invoice%'
-           from public.activity_log l where l.entity = 'month_snapshots'),
+select ok((select v not like '%6000%' and v not like '%3500%' and v not like '%5000%' and v not like '%700%'
+                  and v not like '%Agreed%' and v not like '%Invoice%'
+           from (select pg_temp.values_text(to_jsonb(l) - 'id') as v
+                 from public.activity_log l where l.entity = 'month_snapshots') e),
   'no amount and no note anywhere in the entry');
 select is((select count(*)::integer from public.notifications), (select n from counts where key = 'notifications'),
   'the close notified nobody');
@@ -436,7 +447,9 @@ select pg_temp.as_member('b_owner');
 select is(public.month_close(pg_temp.mo('m1')), 1, 'org B closes the same month (closed is per organization)');
 select is(public.month_close(pg_temp.mo('m2')), 1, 'and its ₹0 month');
 select pg_temp.as_system();
-select ok((pg_temp.snap(pg_temp.fx('org'), 'm1')).data::text not like '%7777%'
+select ok(pg_temp.values_text((pg_temp.snap(pg_temp.fx('org'), 'm1')).data) like '%6000%',
+  'the value search still sees the amounts (Potential 6,000): only ids and times are left out');
+select ok(pg_temp.values_text((pg_temp.snap(pg_temp.fx('org'), 'm1')).data) not like '%7777%'
           and (pg_temp.snap(pg_temp.fx('org'), 'm1')).data::text not like '%' || pg_temp.fx('b_client') || '%'
           and (pg_temp.snap(pg_temp.fx('org'), 'm1')).data::text not like '%' || pg_temp.fx('b_owner') || '%',
   'org B''s figures, client and people never enter org A''s snapshot');

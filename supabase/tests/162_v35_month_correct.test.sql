@@ -16,6 +16,17 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(57);
 
+-- Every scalar value of a document, joined, without uuids, ISO dates and timestamps: an amount or a note
+-- check searches this, so a random id or time that happens to contain "700" never fails it (main's CI,
+-- run 47861296348, 7 Dec 2026), while every figure, note, meta and diff value is still searched.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
+
 delete from public.month_snapshots;
 
 delete from public.deliverable_templates;
@@ -365,10 +376,10 @@ select ok((select bool_and(l.actor_id = pg_temp.fx('owner') and l.entity_id = s.
            from public.activity_log l join public.month_snapshots s on s.id = l.entity_id
            where l.entity = 'month_snapshots' and l.action = 'corrected'),
   'each: by the Owner, on its snapshot row, meta = the month and the version, no diff');
-select ok((select bool_and(to_jsonb(l)::text not like '%reopened after%' and to_jsonb(l)::text not like '%done again%'
-                           and to_jsonb(l)::text not like '%3000%' and to_jsonb(l)::text not like '%6000%'
-                           and to_jsonb(l)::text not like '%3,000%')
-           from public.activity_log l where l.entity = 'month_snapshots'),
+select ok((select bool_and(v not like '%reopened after%' and v not like '%done again%'
+                           and v not like '%3000%' and v not like '%6000%' and v not like '%3,000%')
+           from (select pg_temp.values_text(to_jsonb(l) - 'id') as v
+                 from public.activity_log l where l.entity = 'month_snapshots') e),
   'no note and no amount anywhere in the entries');
 select is((select count(*)::integer from public.notifications where entity = 'month_snapshots'), 0,
   'no notification names a snapshot');
