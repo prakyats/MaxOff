@@ -30,6 +30,14 @@ export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
     // The locked design's words (3 Dec 2026).
     description: "Today live, every day before saved",
   },
+  {
+    key: "exports",
+    label: "Exports",
+    href: "/reports/exports",
+    // The master export (advisor-approved plan, 3 Dec 2026; the locked design's appended row): Owner only.
+    description: "Everything, for your AI assistant",
+    permission: "reports.all",
+  },
 ]);
 
 /** The landing's cards: one column on a phone (Work, Tasks, Team, Money), 2 × 2 on a laptop. */

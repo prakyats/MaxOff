@@ -145,6 +145,13 @@ export const MEMBER_ROUTES = [
     roles: ["owner"],
     landmark: ["team-month", "empty-state"],
   },
+  {
+    // Master export: the page reads one row (export_state); the text is built only on a tap.
+    name: "/reports/exports",
+    path: "/reports/exports",
+    roles: ["owner"],
+    landmark: ["everything-card"],
+  },
   { name: "/leave", path: "/leave", roles: ["admin", "staff"], landmark: ["leave-balance"] },
   {
     name: "/leave/attendance",

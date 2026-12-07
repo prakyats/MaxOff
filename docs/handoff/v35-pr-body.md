@@ -1,6 +1,6 @@
 ## v3.5 "Month close"
 
-Closes an ended month from the first priced month on: a frozen snapshot of the month's revenue report (versioned, corrected with a note, never rewritten), "Changed since close", a reminder on Reports and in the weekly digest, and the close state of each of Revenue's last six months. Owner only throughout (money, invariant 2). Branch `v35-month-close` = `phase-v35` (61f7807) + `main` merged in (v3.4.0, v3.6, #203, v3.7) + the locked Reports design's v3.5 parts.
+Closes an ended month from the first priced month on: a frozen snapshot of the month's revenue report (versioned, corrected with a note, never rewritten), "Changed since close", a reminder on Reports and in the weekly digest, and the close state of each of Revenue's last six months. Owner only throughout (money, invariant 2). Branch `v35-month-close` = `phase-v35` (61f7807) + `main` merged in (v3.4.0, v3.6, #203, v3.7, v3.8 Exports) + the locked Reports design's v3.5 parts.
 
 ### What the Owner will notice
 - **Reports:** the Money card's last row (the box v3.7 reserved): "November isn't closed yet" (from the 6th of the next month), opening its close screen; when nothing is due, "November closed 3 Dec · v1", opening that month's close screen; before any close, "No month waiting to close", opening Revenue. One read (`month_close_line`), one fixed box: the card never moves.
@@ -44,7 +44,7 @@ New since: `20261203140000_v35_remaining_open` (re-creates `app.month_snapshot_b
 DATA-MODEL §9 / §9a, WORKFLOWS §7, the guide's Owner topics (Reports line, close screen bars, closed month side by side, the six months), ROADMAP 9.4, PROGRESS row, `docs/handoff/v35-month-close.md`. Guide pictures (`owner/reports`, `owner/revenue`, `owner/month-close`) are retaken before READY, in the daytime window.
 
 ### Walk script
-`docs/handoff/v3.5-owner-walk-script.md` (about 20 minutes on the preview). **Re-check first: steps 8, 17, 18 and 22** from the 26 Nov walk (their causes, v2.5's migrations on staging and core history, are fixed on `main` and merged in); the rest is a quick pass of the steps marked (new). Three questions for the owner are at its end.
+`docs/handoff/v3.5-owner-walk-script.md` (about 20 minutes on the preview): **November**, closable since 6 Dec, with **Test1 (Yamuna)** as the setup project. **Re-check first: steps 8, 17, 18 and 22** from the 26 Nov walk (their causes, v2.5's migrations on staging and core history, are fixed on `main` and merged in); the rest is a quick pass of the steps marked (new). Three questions for the owner are at its end.
 
 Session: https://claude.ai/code/session_015vyzMRjnr1Q1GeoVveUEr4
 

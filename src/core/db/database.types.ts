@@ -5612,6 +5612,22 @@ export type Database = {
         Returns: string;
       };
       expense_claim_withdraw: { Args: { claim_id: string }; Returns: string };
+      export_record: {
+        Args: {
+          p_bytes: number;
+          p_kind: string;
+          p_mode: string;
+          p_sections: string[];
+        };
+        Returns: string;
+      };
+      export_state: {
+        Args: { p_kind: string };
+        Returns: {
+          last_at: string;
+          suggest_full: boolean;
+        }[];
+      };
       extra_work_note_decide: {
         Args: {
           days?: number;

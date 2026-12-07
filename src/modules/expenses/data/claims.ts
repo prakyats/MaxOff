@@ -150,15 +150,22 @@ export async function listApprovedInMonth(range: {
  * v3.7 the Reports landing's expenses row (owner-approved 3 Dec 2026): every claim approved and not
  * yet paid, whatever month it is dated in (one read, no date bound), with its date so the row can
  * say how many are from earlier months. The Owner's (`expenses.decide`; the table's policy decides).
+ * The master export lists them by person (`memberId`).
  */
-export async function listApprovedUnpaid(): Promise<{ amount: number; expenseDate: string }[]> {
+export async function listApprovedUnpaid(): Promise<
+  { memberId: string; amount: number; expenseDate: string }[]
+> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("expense_claims")
-    .select("amount, expense_date")
+    .select("member_id, amount, expense_date")
     .eq("state", "approved");
   if (error) throw error;
-  return data.map((row) => ({ amount: Number(row.amount), expenseDate: row.expense_date }));
+  return data.map((row) => ({
+    memberId: row.member_id,
+    amount: Number(row.amount),
+    expenseDate: row.expense_date,
+  }));
 }
 
 /**
