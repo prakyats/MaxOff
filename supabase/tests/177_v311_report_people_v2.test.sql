@@ -4,11 +4,12 @@
 -- each task counted once, for its primary owner (due, done of due, on time, late, helped apart,
 -- revision loops once per task, open and overdue now); "noted in" in WORKING hours (10:00-18:00 IST
 -- on working days); another organization never counts; and the landing's Tasks card
--- (report_tasks_month) equals the sum of the employee rows for done, due, on time, late and loops.
+-- (report_tasks_month) equals the sum of the employee rows for done, due, on time, late and loops,
+-- and its Most open names carry their row's open count.
 -- Fixtures in a fixed past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(34);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -151,6 +152,13 @@ select is((select due_done from public.report_tasks_month('2025-03-15')), (selec
 select is((select on_time from public.report_tasks_month('2025-03-15')), (select coalesce(sum(x.on_time), 0)::integer from public.report_people_v2('2025-03-01', '2025-03-31') x where x.engagement = 'permanent'), 'landing Tasks card on time == the sum of the employee rows');
 select is((select completed_late from public.report_tasks_month('2025-03-15')), (select coalesce(sum(x.completed_late), 0)::integer from public.report_people_v2('2025-03-01', '2025-03-31') x where x.engagement = 'permanent'), 'landing Tasks card completed late == the sum of the employee rows');
 select is((select revision_loops from public.report_tasks_month('2025-03-15')), (select coalesce(sum(x.revision_loops), 0)::integer from public.report_people_v2('2025-03-01', '2025-03-31') x where x.engagement = 'permanent'), 'landing Tasks card revision loops == the sum of the employee rows');
+
+-- v3.11 (advisor 7 Dec): the landing's "Most open" equals each named person's row (open by primary owner).
+select ok(not exists (
+    select 1 from public.report_tasks_month('2025-03-15') m, jsonb_array_elements(m.open_top) x
+    where (x->>'open')::integer is distinct from (select r.open_now from public.report_people_v2('2025-03-01', '2025-03-31') r
+                                                  where r.member_id = (x->>'member_id')::uuid)),
+  'Most open == the named person''s open count on Tasks by person');
 
 -- Another organization's employee and task, due and completed in March: never a row, never counted.
 select pg_temp.as_system();

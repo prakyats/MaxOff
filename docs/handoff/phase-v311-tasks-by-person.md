@@ -13,5 +13,5 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 ## Not run locally
 - No Docker in this cloud container: pgTAP and Playwright run in CI only.
 
-## Open question to the advisor
-- Landing "Most open" (`report_tasks_month.open_top`) counts every assignee; the rows count open by primary owner. Left as is unless the advisor says align.
+## Most open aligned (advisor, 7 Dec)
+- Migration `20261207150100_v311_tasks_month_open_by_owner.sql`: `report_tasks_month` create or replace, same shape; `open_top` counts open tasks by primary owner. pgTAP 177: Most open == the named person's row.
