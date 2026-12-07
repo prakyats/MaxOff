@@ -40,6 +40,9 @@ New since: `20261203140000_v35_remaining_open` (re-creates `app.month_snapshot_b
 - e2e locally: `month-close` (close, correct, changed since close, an Admin and a Crew member kept away, the reminder, the six-month states, back gestures at 1280 / 375 / 430), `revenue`, `reports-glance` (84 pass, 4 skip); `loading-screens` and `back-gesture` on `/reports*` (incl. the close line's box and the close screen).
 - The close-line trace waits for the brief and month strip above it (`beforeMeasure`): main's `MonthStripSkeleton` draws four tiles and can be a row taller than the settled strip on a phone (logged in IDEAS for v3.7).
 
+### pgTAP 71 (fixed here, a red on main from the 7th of every month)
+Tests 74, 103, 104 failed on `main` too from the 7th: v3.0.2's no-date nudge correctly fires on the first 08:00 IST inside a running cycle, and the fixtures' retainer blueprint items are undated from the 1st, so the simulated past morning `s(-6)` falls inside the cycle from the 7th. Test-only fix (own commit): the two items carry today's date through the simulated past mornings and lose it before `r`; no expected count changed. Red without, green with. The month's-last-day trap in IDEAS is separate and still open.
+
 ### Docs
 DATA-MODEL §9 / §9a, WORKFLOWS §7, the guide's Owner topics (Reports line, close screen bars, closed month side by side, the six months), ROADMAP 9.4, PROGRESS row, `docs/handoff/v35-month-close.md`. Guide pictures (`owner/reports`, `owner/revenue`, `owner/month-close`) are retaken before READY, in the daytime window.
 
