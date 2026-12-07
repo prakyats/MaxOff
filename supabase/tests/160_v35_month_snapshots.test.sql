@@ -12,6 +12,15 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(66);
 
+-- Amount checks read values only: uuids and timestamps are left out, as a random id or a time can hold any digits.
+create function pg_temp.values_text(j jsonb) returns text language sql immutable as $$
+  select coalesce(string_agg(v #>> '{}', ' '), '')
+  from jsonb_path_query(j, 'strict $.**') v
+  where jsonb_typeof(v) in ('string', 'number', 'boolean')
+    and not (jsonb_typeof(v) = 'string'
+             and (v #>> '{}') ~* '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]{4}-[0-9]{2}-[0-9]{2}([ T].*)?)$');
+$$;
+
 delete from public.month_snapshots;
 
 delete from public.deliverable_templates;
@@ -271,7 +280,7 @@ select ok(not exists (select 1 from pg_publication_tables where tablename = 'mon
 select ok(not exists (select 1 from pg_trigger g where g.tgrelid = 'public.month_snapshots'::regclass and not g.tgisinternal),
   'no trigger copies the row: the amounts in data never reach activity_log (the functions of U2 and U3 audit by hand)');
 select is((select count(*)::integer from public.activity_log a
-           where a.entity = 'month_snapshots' or a.diff::text ~ '6123[45]' or a.meta::text ~ '6123[45]'), 0,
+           where a.entity = 'month_snapshots' or pg_temp.values_text(a.diff) ~ '6123[45]' or pg_temp.values_text(a.meta) ~ '6123[45]'), 0,
   'writing the three rows left no audit row and no amount in activity_log');
 select is((select count(*)::integer from public.notifications n where n.entity = 'month_snapshots'), 0,
   'and no notification');
@@ -363,8 +372,8 @@ create function pg_temp.amount_seen(k text) returns integer language plpgsql as 
 declare v integer;
 begin
   perform pg_temp.as_member(k);
-  select (select count(*) from public.activity_log a where a.entity = 'month_snapshots' or a.diff::text ~ '6123[45]' or a.meta::text ~ '6123[45]')
-       + (select count(*) from public.notifications n where n.payload::text ~ '6123[45]')
+  select (select count(*) from public.activity_log a where a.entity = 'month_snapshots' or pg_temp.values_text(a.diff) ~ '6123[45]' or pg_temp.values_text(a.meta) ~ '6123[45]')
+       + (select count(*) from public.notifications n where pg_temp.values_text(n.payload) ~ '6123[45]')
     into v;
   return v;
 end;
