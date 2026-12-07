@@ -38,7 +38,6 @@ import {
   type Period,
   previousPeriod,
 } from "@/modules/reports";
-import { ClientDeliverablesSummary } from "@/modules/reports/components/client-deliverables";
 import { AddContactDialog } from "@/modules/clients/components/add-contact-dialog";
 import { ArchivedContacts } from "@/modules/clients/components/archived-contacts";
 import {
@@ -50,6 +49,7 @@ import { AddClientFieldButton } from "@/modules/settings/components/add-client-f
 
 import { assertClientId, loadClient, loadPeople } from "../client";
 import { ProjectList } from "../project-list";
+import { ClientSummarySection } from "../client-summary";
 
 /**
  * The tab names the client ("Shetty · MaxOff") from `loadClient`, the layout's own read.
@@ -406,7 +406,7 @@ async function DeliverablesSummary({
   facts: Promise<ClientSummary | null>;
 }) {
   return (
-    <ClientDeliverablesSummary
+    <ClientSummarySection
       clientId={clientId}
       today={today}
       initialPeriod={period}

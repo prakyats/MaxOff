@@ -59,7 +59,8 @@ import {
  * controls that read the new period here (`readClientDeliverables`), so the page never reloads and
  * history never grows (§14.2 d). Every period draws the same card: the ring, its four counts and
  * the bar, overdue from outside the period, one row per project, then what is stuck here now and
- * how often work was sent back, each with a quiet line when there is nothing to say. Counts only,
+ * how often work was sent back (it opens those send-backs in a sheet over the card), each with a
+ * quiet line when there is nothing to say. Counts only,
  * never money.
  */
 export function ClientDeliverablesSummary({
@@ -67,12 +68,18 @@ export function ClientDeliverablesSummary({
   today,
   initialPeriod,
   initial,
+  onSentBack,
 }: {
   clientId: string;
   today: string;
   initialPeriod: Period;
   /** The first period's figures, or null when that read failed. */
   initial: ClientSummary | null;
+  /**
+   * Opens the deliverables sent back in the period shown (the page's Sent back sheet, over the
+   * card: the card keeps its period). Without it the line is plain text.
+   */
+  onSentBack?: (range: { from: string; to: string; phrase: string }) => void;
 }) {
   const [period, setPeriod] = useState<Period>(initialPeriod);
   const [summary, setSummary] = useState<ClientSummary | null>(initial);
@@ -147,7 +154,21 @@ export function ClientDeliverablesSummary({
           </Button>
         </div>
       ) : (
-        <SummaryBody summary={summary} phrase={periodPhrase(period, today)} clientId={clientId} />
+        <SummaryBody
+          summary={summary}
+          phrase={periodPhrase(period, today)}
+          clientId={clientId}
+          onSentBack={
+            onSentBack
+              ? () =>
+                  onSentBack({
+                    from: period.from,
+                    to: period.to,
+                    phrase: periodPhrase(period, today),
+                  })
+              : null
+          }
+        />
       )}
       {sheet ? (
         <RangeSheet
@@ -238,10 +259,12 @@ function SummaryBody({
   summary,
   phrase,
   clientId,
+  onSentBack,
 }: {
   summary: ClientSummary;
   phrase: string;
   clientId: string;
+  onSentBack: (() => void) | null;
 }) {
   const facts = summary.client;
   const outside = outsideWords(facts);
@@ -301,13 +324,27 @@ function SummaryBody({
           to="Where work is stuck"
           slot="summary-stuck"
         />
-        <FootRow
-          href={`/clients/${clientId}/activity`}
-          text={sent}
-          quiet
-          to="History"
-          slot="summary-sent-back"
-        />
+        {onSentBack ? (
+          // pending: none — it opens the Sent back sheet over the card (a layer back closes); the
+          // card keeps its period.
+          <button
+            type="button"
+            data-slot="summary-sent-back"
+            onClick={onSentBack}
+            className={cn(
+              FOOT_ROW_CLASS,
+              "pressable-row focus-visible:ring-ring w-[calc(100%+2rem)] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+            )}
+          >
+            <span className="text-muted-foreground min-w-0 flex-1">{sent}</span>
+            <span className="text-muted-foreground hidden text-xs sm:inline">History</span>
+            <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+          </button>
+        ) : (
+          <p data-slot="summary-sent-back" className={cn(FOOT_ROW_CLASS, "text-muted-foreground")}>
+            {sent}
+          </p>
+        )}
       </div>
     </>
   );

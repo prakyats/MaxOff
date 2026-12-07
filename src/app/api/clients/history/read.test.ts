@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   listProjectsActivity: vi.fn(),
   describeProjectActivity: vi.fn(),
   listDirectory: vi.fn(),
+  listSendBacks: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -24,6 +25,7 @@ vi.mock("@/modules/client-work", () => ({
   listClientProjects: m.listClientProjects,
   listProjectsActivity: m.listProjectsActivity,
   describeProjectActivity: m.describeProjectActivity,
+  listSendBacks: m.listSendBacks,
 }));
 vi.mock("@/modules/team", () => ({ listDirectory: m.listDirectory }));
 
@@ -80,5 +82,47 @@ describe("readClientHistory", () => {
       new AppError("FORBIDDEN"),
     );
     expect(m.getClient).not.toHaveBeenCalled();
+  });
+
+  it("v3.9: with a period, only that period's send-backs (IST bounds), with the reason", async () => {
+    m.listSendBacks.mockResolvedValue([
+      {
+        id: "r1",
+        at: "2026-11-20T05:00:00Z",
+        reviewerId: "owner",
+        reason: "Recut",
+        title: "Reel 2",
+        projectId: "p1",
+      },
+    ]);
+    const data = await readClientHistory({
+      clientId: CLIENT,
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+    expect(m.listSendBacks).toHaveBeenCalledWith(
+      ["p1"],
+      new Date("2026-10-31T18:30:00Z"),
+      new Date("2026-11-30T18:30:00Z"),
+    );
+    expect(m.listClientActivity).not.toHaveBeenCalled();
+    expect(data.lines).toEqual([
+      {
+        id: 0,
+        at: "2026-11-20T05:00:00Z",
+        actor: "Owner One",
+        text: "sent back Reel 2 (Retainer)",
+        note: "Recut",
+      },
+    ]);
+  });
+
+  it("v3.9: refuses half a period or one the wrong way round", async () => {
+    await expect(readClientHistory({ clientId: CLIENT, from: "2026-11-01" })).rejects.toEqual(
+      new AppError("VALIDATION"),
+    );
+    await expect(
+      readClientHistory({ clientId: CLIENT, from: "2026-11-30", to: "2026-11-01" }),
+    ).rejects.toEqual(new AppError("VALIDATION"));
   });
 });

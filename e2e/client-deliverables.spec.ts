@@ -184,6 +184,62 @@ test.describe("the Owner's client deliverable summary", () => {
     }
   });
 
+  test("v3.9 walk: Sent back opens those send-backs over the card; the period stays", async ({
+    page,
+  }, info) => {
+    const client = await summaryClient(info);
+    try {
+      // One send-back now (this month) of "Summary late", with its reason.
+      const [item] = await serviceSelect<{ id: string; org_id: string }>(
+        `project_items?title=eq.Summary%20late&project_id=in.(${(
+          await serviceSelect<{ id: string }>(`projects?client_id=eq.${client.id}&select=id`)
+        )
+          .map((project) => project.id)
+          .join(",")})&select=id,org_id`,
+      );
+      await serviceInsert("item_reviews", {
+        org_id: item!.org_id,
+        item_id: item!.id,
+        decision: "rejected",
+        reason: "Recut the ending",
+        reviewer_id: await memberIdOf(USERS.owner.email),
+      });
+      await page.goto(`/clients/${client.id}`);
+      await hydrated(page);
+      const section = summary(page);
+      const label = section.locator('[data-slot="summary-period-label"]');
+      const line = section.locator('[data-slot="summary-sent-back"]');
+      const sheet = page.locator('[data-slot="history-sheet"]');
+
+      // A past month: nothing sent back; the sheet says so, and closing it keeps that month.
+      await section.getByRole("button", { name: "Previous month" }).click();
+      await expect(label).not.toHaveText("This month");
+      const month = (await label.textContent()) ?? "";
+      await expect(line).toContainText("Not sent back in");
+      await line.click();
+      await expect(sheet).toContainText("Nothing sent back in");
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(label).toHaveText(month);
+      await expect(line).toContainText("Not sent back in");
+
+      // This month: the line counts one, and the sheet lists that send-back with its reason.
+      await section.getByRole("button", { name: "Next month" }).click();
+      await expect(label).toHaveText("This month");
+      await expect(line).toContainText("Sent back once this month");
+      await line.click();
+      await expect(sheet.locator('[data-slot="activity-row"]')).toHaveCount(1);
+      await expect(sheet).toContainText("sent back Summary late (Summary project)");
+      await expect(sheet).toContainText("Recut the ending");
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(label).toHaveText("This month");
+      await expect(line).toContainText("Sent back once this month");
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
+
   test("v3.0.2: deliverables with no date count, in amber, never as nothing planned", async ({
     page,
   }, info) => {
