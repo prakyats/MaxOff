@@ -15,6 +15,8 @@ The Owner's principle, quoted: "make the best use of all the data we have, so th
 
 Owner 8 Dec 2026: avatars show the person's photo when they have one, initials otherwise, everywhere (the drawing's initials are sample data).
 
+Owner-approved deviation (8 Dec 2026), Tasks by person: name column 155 px, not 170, so the header fits 3 lines with a scrollbar.
+
 1. **Each fact once per depth.** The landing gives the total; the page it opens gives the split, never the same glance again. Reports never repeats Today.
 2. Every card has a **fixed height**. When a line has nothing to show, a quiet line stands in its place ("Nothing stuck over 3 days", "No open tasks", "Every active client has work planned").
 3. **Colour:** red is only for overdue or absent, amber for no date, late or not decided, and everything else is neutral.
@@ -89,3 +91,8 @@ Owner answers (3 Dec):
 6. Everything Admins see ships together (v3.13).
 
 Shipping order: v3.6 → v3.5 Month close → v3.7 landing → v3.8 → v3.13.
+
+## Owner decisions on v3.12's walk (8 Dec 2026)
+- **(a)** A person's month calendar: words 12 px ("Not decided" kept), tight line height, cells tall enough (64 px) that a two-line word sits at the bottom under the number.
+- **(b)** Revenue · Last 6 months: amounts under ₹1 L in rupees ("₹3,000 of ₹10,000"), from ₹1 L up in lakhs ("₹6.55 L").
+- **Owner-approved exception to the 12 px minimum (8 Dec 2026):** calendar day-cell words are 10 px on phones (below `sm`), 12 px from `sm` up; words never break mid-word.

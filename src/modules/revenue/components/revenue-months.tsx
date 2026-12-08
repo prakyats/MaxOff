@@ -1,4 +1,5 @@
-import { formatRupees, formatRupeesShort } from "@/core/lib/rupees";
+import { ghostText } from "@/core/lib/ghost-text";
+import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { formatIST, istDayStart } from "@/core/time";
@@ -8,7 +9,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { MonthCloseStates } from "../domain/month-close";
 import { monthRowState } from "../domain/month-close-view";
-import { type MonthTotalsRow, revenueHref } from "../domain/revenue";
+import { lakhs, type MonthTotalsRow, revenueHref } from "../domain/revenue";
 
 import { REVENUE_CARD, REVENUE_SECTION } from "./revenue-layout";
 
@@ -88,8 +89,11 @@ export async function RevenueMonths({
               >
                 {/* ViewLink wraps its words in one span: the row's grid is this inner one. */}
                 <span className={cn(ROW, current && "bg-muted/40")}>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className={cn("truncate", current && "font-medium")}>{name}</span>
+                  {/* The drawn row (`.hb .nm small`): the month, then its close state on a line under it. */}
+                  <span className="flex min-w-0 flex-col items-start gap-0.5">
+                    <span className={cn("max-w-full truncate", current && "font-medium")}>
+                      {name}
+                    </span>
                     {state ? (
                       <Badge
                         data-slot="revenue-month-state"
@@ -102,12 +106,17 @@ export async function RevenueMonths({
                       >
                         {state.text}
                       </Badge>
-                    ) : null}
+                    ) : (
+                      // Every drawn row has its chip line: kept, unseen, so all rows are one height.
+                      <Badge aria-hidden className="invisible">
+                        {ghostText("So far")}
+                      </Badge>
+                    )}
                   </span>
                   <span className="text-right whitespace-nowrap tabular-nums">
-                    {formatRupeesShort(row.totals.achieved, 2)}{" "}
+                    {lakhs(row.totals.achieved)}{" "}
                     <span className="text-muted-foreground text-xs">
-                      of {formatRupeesShort(row.totals.potential, 2)}
+                      of {lakhs(row.totals.potential)}
                     </span>
                   </span>
                   <span
@@ -146,8 +155,14 @@ export function RevenueMonthsSkeleton() {
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <div key={row}>
             <div className={ROW}>
-              <span className="flex h-5 items-center">
-                <Skeleton className="h-3.5 w-28" />
+              <span className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-28" />
+                </span>
+                {/* The state chip's own box, its word unseen. */}
+                <Badge className="bg-muted text-transparent motion-safe:animate-pulse">
+                  {ghostText("Not closed")}
+                </Badge>
               </span>
               <span className="flex h-5 items-center justify-end">
                 <Skeleton className="h-3.5 w-24" />

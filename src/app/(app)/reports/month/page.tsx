@@ -19,10 +19,13 @@ import {
   workingSoFar,
 } from "@/modules/attendance";
 import { formatRupees } from "@/core/lib/rupees";
-import { listApprovedInMonth } from "@/modules/expenses";
+import { listApprovedUnpaidClaims } from "@/modules/expenses";
+import { ExpensesToPayCard } from "@/modules/expenses/components/expenses-to-pay-card";
 
 import { LeavePager } from "../../leave/leave-nav";
 import { MONTH_DESCRIPTION } from "../copy";
+import { readDirectory } from "../../tasks/reads";
+import { MONTH_TOP } from "./month-layout";
 
 export const metadata: Metadata = { title: "Month" };
 
@@ -52,13 +55,19 @@ export default async function TeamMonthPage({
   const seesExpenses = can(viewer.role, "expenses.decide");
   const range = monthRange(month);
   // v3.6 (locked design): each person's day strip, moved here from People; one more read.
-  // The rows show each person's initials (advisor 3 Dec, Q4 (a)): the directory's photos were one
-  // more read, and the speed A/B asked for every millisecond back.
-  const [summaries, approved, days] = await Promise.all([
+  // v3.12: every approved claim not yet paid (the Expenses to pay card); the rows' "To pay" is its
+  // part dated in this month, so Month still makes one expenses read.
+  // Owner rule (8 Dec): a person's photo wherever they have one, initials otherwise. The
+  // directory read is the one Tasks and Stages already share (cached per request), in parallel.
+  const [summaries, unpaidClaims, days, directory] = await Promise.all([
     getMonthSummary(month, undefined, { hours: true }),
-    seesExpenses ? listApprovedInMonth(range) : Promise.resolve([]),
+    seesExpenses ? listApprovedUnpaidClaims() : Promise.resolve(null),
     listPeopleDays(range.first, range.last),
+    readDirectory(),
   ]);
+  const avatars = Object.fromEntries(
+    directory.map((person) => [person.id, person.avatarFileId] as const),
+  );
   const today = todayIST();
   const personStrips = stripsOf(days);
   const calendar = {
@@ -94,6 +103,9 @@ export default async function TeamMonthPage({
 
   // Paise as integers, so a person's claims add up exactly (kickoff 3b decision 18).
   const unpaid = new Map<string, number>();
+  const approved = (unpaidClaims ?? []).filter(
+    (claim) => claim.expenseDate >= range.first && claim.expenseDate <= range.last,
+  );
   for (const claim of approved) {
     unpaid.set(claim.memberId, (unpaid.get(claim.memberId) ?? 0) + Math.round(claim.amount * 100));
   }
@@ -111,6 +123,7 @@ export default async function TeamMonthPage({
         help={MONTH_DESCRIPTION}
       />
       <LeavePager
+        compact
         label={monthLabel(month)}
         previous={previous ? href(previous) : null}
         next={next ? href(next) : null}
@@ -118,9 +131,25 @@ export default async function TeamMonthPage({
         nextLabel="Next month"
       />
       <div className="flex flex-col gap-4">
-        {summaries.length > 0 ? (
-          <TeamMonthGlance summaries={summaries} title={title} days={{ ...calendar, soFarTotal }} />
-        ) : null}
+        {/* v3.12 (locked design): the team card beside Expenses to pay on a laptop. */}
+        <div className={MONTH_TOP}>
+          {summaries.length > 0 ? (
+            <TeamMonthGlance
+              summaries={summaries}
+              title={title}
+              days={{ ...calendar, soFarTotal }}
+            />
+          ) : null}
+          {unpaidClaims ? (
+            <ExpensesToPayCard
+              claims={unpaidClaims}
+              monthFirst={`${current}-01`}
+              month={month}
+              today={today}
+              avatars={avatars}
+            />
+          ) : null}
+        </div>
         <TeamMonthList
           summaries={summaries}
           month={month}
@@ -128,6 +157,7 @@ export default async function TeamMonthPage({
           soFar={soFar}
           toPay={toPay}
           strips={strips}
+          avatars={avatars}
           legend={<DayStripLegend />}
         />
       </div>

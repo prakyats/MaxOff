@@ -1,16 +1,14 @@
-import { ChevronRightIcon, ClockIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon, ClockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ROLE_LABELS } from "@/core/lib/role-labels";
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
-import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
-import { StatusDot } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { monthHoursCounts } from "../domain/hours";
 import { DayStripSkeleton } from "@/core/ui/composites/day-strip";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import {
@@ -18,130 +16,17 @@ import {
   type MonthSummary,
   type MonthCalendar,
   monthAlso,
-  pendingText,
   sumMonth,
-  summaryLines,
+  teamFacts,
   teamMonthWords,
   teamSoFar,
+  waitingWords,
 } from "../domain/summary";
-
-/**
- * One person's month for the Owner (PRODUCT §4.18, 3b.4; `/people/[id]/month`): what is waiting
- * for review first (it changes the figures once decided), then PRODUCT's lines in its order,
- * additional leave marked as the one that can reduce pay. Live: it reads the days as they stand.
- */
-export function MonthSummaryCard({ summary }: { summary: MonthSummary }) {
-  const pending = pendingText(summary.pendingDays);
-  return (
-    <section
-      aria-label="The month in figures"
-      data-slot="month-summary"
-      className="border-border bg-card rounded-lg border"
-    >
-      {pending ? (
-        <div
-          data-slot="month-pending"
-          className="border-border flex min-h-11 items-center border-b px-4 py-2 text-sm"
-        >
-          <StatusDot status="pending_review" label={pending} />
-        </div>
-      ) : null}
-      <dl className="divide-border divide-y">
-        {summaryLines(summary).map((line) => (
-          <div
-            key={line.key}
-            data-slot="month-line"
-            data-line={line.key}
-            className={cn(
-              "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2",
-              line.emphasis && "bg-muted/60",
-            )}
-          >
-            <dt className={cn("flex flex-col", CARD_ROW_TITLE)}>
-              <span className={cn("text-sm", line.emphasis && "font-medium")}>{line.label}</span>
-              {line.detail ? (
-                <span className="text-muted-foreground text-xs">{line.detail}</span>
-              ) : null}
-            </dt>
-            <dd
-              className={cn(
-                "text-base tabular-nums",
-                CARD_ROW_TRAILING,
-                line.emphasis ? "font-semibold" : "font-medium",
-              )}
-            >
-              {line.value}
-            </dd>
-          </div>
-        ))}
-        {summary.hours
-          ? monthHoursCounts(summary.hours).map((count) => (
-              <div
-                key={count.key}
-                data-slot="month-line"
-                data-line={`hours-${count.key}`}
-                className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2"
-              >
-                <dt className={cn("flex flex-col", CARD_ROW_TITLE)}>
-                  <span className="text-sm">{count.label}</span>
-                  {count.detail ? (
-                    <span className="text-muted-foreground text-xs">{count.detail}</span>
-                  ) : null}
-                </dt>
-                <dd
-                  data-tone={count.tone ?? undefined}
-                  className={cn(
-                    "text-base font-medium tabular-nums",
-                    CARD_ROW_TRAILING,
-                    count.tone === "attention" && "text-attention",
-                  )}
-                >
-                  {count.value}
-                </dd>
-              </div>
-            ))
-          : null}
-      </dl>
-    </section>
-  );
-}
-
-/** Which of the ten lines carry a detail line under the label (`summaryLines`). */
-const LINES_WITH_DETAIL = [false, true, false, false, false, false, true, false, true, true];
-/** v1.9 W4: the four month counts under them (each detail line only above zero: not reserved). */
-const COUNT_LINES = 4;
-
-/**
- * The card's tracing for `loading.tsx`: the ten lines, label left and figure right, with the
- * detail line under the four that have one. The "waiting for your review" row is data (most
- * months have none), so it is not reserved.
- */
-export function MonthSummarySkeleton() {
-  return (
-    <div
-      aria-hidden
-      data-slot="loading-month-summary"
-      className="border-border bg-card divide-border divide-y rounded-lg border"
-    >
-      {[...LINES_WITH_DETAIL, ...Array.from({ length: COUNT_LINES }, () => false)].map(
-        (detail, i) => (
-          <div key={i} className="flex min-h-12 items-center gap-3 px-4 py-2">
-            <span className="flex flex-1 flex-col gap-1">
-              <Skeleton className="h-4 w-2/5" />
-              {detail ? <Skeleton className="h-3 w-3/5" /> : null}
-            </span>
-            <Skeleton className="h-4 w-10" />
-          </div>
-        ),
-      )}
-    </div>
-  );
-}
 
 /** The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 px, strip, Worked 80, Also up to 200, To pay 80, the chevron. */
 const PERSON_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:grid-cols-[minmax(0,150px)_minmax(0,1fr)_80px_minmax(0,200px)_80px_16px] md:gap-4";
-const PERSON_ROW = "min-h-14 px-4 py-3 md:px-5 md:py-2.5";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_minmax(0,200px)_80px_16px] xl:gap-4";
+const PERSON_ROW = "min-h-14 px-4 py-3 xl:px-5 xl:py-2.5";
 const PERSON_CARD = "border-border bg-card shadow-raised overflow-hidden rounded-lg border";
 
 function AlsoWords({ also }: { also: ReturnType<typeof monthAlso> }) {
@@ -166,7 +51,7 @@ function PersonHead({ days }: { days: ReactNode }) {
       data-slot="team-month-head"
       className={cn(
         PERSON_GRID,
-        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs md:grid",
+        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs xl:grid",
       )}
     >
       <span>Person</span>
@@ -272,32 +157,32 @@ export function TeamMonthList({
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate">{summary.fullName}</span>
-                      <span className="text-muted-foreground hidden truncate text-xs font-normal md:block">
+                      <span className="text-muted-foreground hidden truncate text-xs font-normal xl:block">
                         {ROLE_LABELS[summary.role]}
                       </span>
                     </span>
                   </span>
                   <span
-                    className="text-right text-xs whitespace-nowrap tabular-nums md:hidden"
+                    className="text-right text-xs whitespace-nowrap tabular-nums xl:hidden"
                     data-slot="team-month-worked"
                   >
                     {worked}
                   </span>
-                  <span className="col-span-full md:col-span-1" data-slot="team-month-strip">
+                  <span className="col-span-full xl:col-span-1" data-slot="team-month-strip">
                     {strips?.[summary.memberId] ?? null}
                   </span>
                   <span
-                    className="hidden text-right text-sm whitespace-nowrap tabular-nums md:block"
+                    className="hidden text-right text-sm whitespace-nowrap tabular-nums xl:block"
                     data-slot="team-month-worked"
                   >
                     {worked}
                   </span>
-                  <span className="hidden min-w-0 text-xs md:block" data-slot="team-month-also">
+                  <span className="hidden min-w-0 text-xs xl:block" data-slot="team-month-also">
                     <AlsoWords also={also} />
                   </span>
                   <span
                     className={cn(
-                      "hidden text-right text-sm whitespace-nowrap tabular-nums md:block",
+                      "hidden text-right text-sm whitespace-nowrap tabular-nums xl:block",
                       !pay && "text-muted-foreground",
                     )}
                     data-slot="team-month-unpaid"
@@ -306,7 +191,7 @@ export function TeamMonthList({
                   </span>
                   {also.length > 0 || pay ? (
                     <span
-                      className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-xs md:hidden"
+                      className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-xs xl:hidden"
                       data-slot="team-month-meta"
                     >
                       {also.length > 0 ? (
@@ -322,7 +207,7 @@ export function TeamMonthList({
                     </span>
                   ) : null}
                   <ChevronRightIcon
-                    className="text-muted-foreground hidden size-4 shrink-0 md:block"
+                    className="text-muted-foreground hidden size-4 shrink-0 xl:block"
                     aria-hidden
                   />
                 </DrillLink>
@@ -331,7 +216,7 @@ export function TeamMonthList({
           })}
         </ul>
         {legend ? (
-          <div className="border-border border-t px-4 pt-1 pb-4 md:px-5">{legend}</div>
+          <div className="border-border border-t px-4 pt-1 pb-4 xl:px-5">{legend}</div>
         ) : null}
       </div>
     </section>
@@ -364,29 +249,29 @@ export function TeamMonthListSkeleton({ legend }: { legend: ReactNode }) {
                   <span className="flex h-6 items-center">
                     <Skeleton className="h-4 w-24 max-w-full" />
                   </span>
-                  <span className="hidden h-4 items-center md:flex">
+                  <span className="hidden h-4 items-center xl:flex">
                     <Skeleton className="h-3 w-12" />
                   </span>
                 </span>
               </span>
-              <span className="flex h-5 items-center md:hidden">
+              <span className="flex h-5 items-center xl:hidden">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <span className="col-span-full md:col-span-1" data-slot="loading-team-month-strip">
+              <span className="col-span-full xl:col-span-1" data-slot="loading-team-month-strip">
                 <DayStripSkeleton />
               </span>
-              <span className="hidden h-5 items-center justify-end md:flex">
+              <span className="hidden h-5 items-center justify-end xl:flex">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <span className="hidden md:block" />
-              <span className="hidden h-5 items-center justify-end md:flex">
+              <span className="hidden xl:block" />
+              <span className="hidden h-5 items-center justify-end xl:flex">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <Skeleton className="hidden size-4 md:block" />
+              <Skeleton className="hidden size-4 xl:block" />
             </li>
           ))}
         </ul>
-        <div className="border-border border-t px-4 pt-1 pb-4 md:px-5">{legend}</div>
+        <div className="border-border border-t px-4 pt-1 pb-4 xl:px-5">{legend}</div>
       </div>
     </div>
   );
@@ -445,6 +330,7 @@ export function TeamMonthGlance({
   const team = sumMonth(summaries);
   const glance = teamSoFar(team, days.soFarTotal);
   const sub = teamMonthWords(days, summaries.length);
+  const facts = teamFacts(summaries);
   const counts = [
     { part: "leave", label: "Leave", value: team.leaveDays, fill: TEAM_FILLS.leave, tone: "" },
     {
@@ -518,9 +404,115 @@ export function TeamMonthGlance({
           .join(", ")}
         parts={glance.parts.map((part) => ({ ...part, fill: TEAM_FILLS[part.part] }))}
       />
+      {/* v3.12 (locked design): what the strips cannot show, as four boxes, then what waits. */}
+      <div className={TEAM_FACTS} data-slot="team-month-facts">
+        <FactBox
+          slot="team-month-late"
+          value={facts.lateStarts}
+          label={
+            facts.latePeople > 0
+              ? `Late starts · ${facts.latePeople} ${facts.latePeople === 1 ? "person" : "people"}`
+              : "Late starts"
+          }
+        />
+        <FactBox
+          slot="team-month-unanswered"
+          value={facts.leftUnanswered}
+          label="Left early, not answered"
+        />
+        <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Overtime notes" />
+        <FactBox
+          slot="team-month-comp"
+          value={dayFigure(facts.compEarned)}
+          label={`Comp leave earned · ${dayFigure(facts.compUsed)} used`}
+        />
+      </div>
+      <div className="-mb-2 flex flex-col">
+        {/* The drawn footer: the words, then who (muted), then Approvals. One line that cuts
+            short on a narrow screen (its full words are the link's name), so the card keeps its
+            height and nothing reaches past the edge at large text. */}
+        {/* The drawn footer (`foot`): the words on the left, who and "Approvals" on the right
+            beside the arrow, at every width (the drawing's phone frame too). The words wrap to two
+            lines at most and the row keeps two lines' height, so it never depends on the data; the
+            names are cut short first, and at very large text the right side takes its own line. */}
+        <DrillLink
+          href="/approvals"
+          data-slot="team-month-waiting"
+          aria-label={
+            facts.waitingPeople.length > 0
+              ? `${waitingWords(facts.waiting)} · ${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")} · Approvals`
+              : `${waitingWords(facts.waiting)} · Approvals`
+          }
+          className={cn(
+            WAITING_ROW,
+            "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          )}
+        >
+          <span className={WAITING_LINE}>
+            <span
+              className={cn(
+                WAITING_WORDS,
+                facts.waiting === 0 ? "text-muted-foreground" : "font-medium",
+              )}
+              data-slot="team-month-waiting-words"
+            >
+              {waitingWords(facts.waiting)}
+            </span>
+            <span className={WAITING_PAGE} data-slot="team-month-waiting-page">
+              {facts.waitingPeople.length > 0 ? (
+                <span className="min-w-16 truncate">
+                  {facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}
+                  &nbsp;·&nbsp;
+                </span>
+              ) : null}
+              <span className="shrink-0">Approvals</span>
+            </span>
+          </span>
+          <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </DrillLink>
+      </div>
     </section>
   );
 }
+
+/** One of the Team card's boxes: a figure over its words (the locked design's `.fb`). */
+function FactBox({
+  value,
+  label,
+  slot,
+  tone,
+}: {
+  value: ReactNode;
+  label: ReactNode;
+  slot?: string;
+  tone?: string | undefined;
+}) {
+  return (
+    <div className={FACT_BOX} data-slot={slot}>
+      <b
+        className={cn(
+          "text-foreground block text-base leading-tight font-semibold tabular-nums",
+          tone,
+        )}
+      >
+        {value}
+      </b>
+      {label}
+    </div>
+  );
+}
+
+const TEAM_FACTS = "grid grid-cols-2 gap-2";
+/** The waiting row: the landing footer row's box (`LandingRow`), its words and page side by side. */
+const WAITING_ROW =
+  "border-border -mx-4 flex min-h-14 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
+const WAITING_LINE = "flex min-w-0 flex-1 flex-wrap items-center gap-x-3";
+const WAITING_WORDS = "line-clamp-2 min-w-24 flex-1";
+const WAITING_PAGE =
+  "text-muted-foreground ml-auto flex max-w-full min-w-0 items-center justify-end text-xs";
+/** 68 px: the figure and two label lines, so a label that wraps (or its skeleton's unseen run) never changes the card's height. */
+const FACT_BOX =
+  "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
 
 /** The team's month card while it reads: its header (the words drawn unseen), the ring and counts, the bar. */
 export function TeamMonthGlanceSkeleton() {
@@ -531,13 +523,13 @@ export function TeamMonthGlanceSkeleton() {
         // past month never flashes "so far" (owner, 3 Dec 2026: any past month looks the same).
         title={
           <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-            December so far
+            {ghostText("December so far")}
           </span>
         }
         sub={
           // This month's line, its words unseen, so it wraps where the page's does.
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            Working day 16 of 27 · 15 gone, 12 left including today · 9 people
+            {ghostText("Working day 16 of 27 · 15 gone, 12 left including today · 9 people")}
           </span>
         }
       />
@@ -552,6 +544,46 @@ export function TeamMonthGlanceSkeleton() {
         </div>
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
+      <div className={TEAM_FACTS} data-slot="team-month-facts-loading">
+        {/* The boxes' words drawn unseen, so they wrap as the real ones do at large text. */}
+        {["9", "1", "6", "3"].map(ghostText).map((value, box) => (
+          <div key={box} className={FACT_BOX}>
+            <b className="block text-base leading-tight font-semibold">
+              <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                {value}
+              </span>
+            </b>
+            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+              {ghostText(
+                [
+                  "Late starts · 4 people",
+                  "Left early, not answered",
+                  "Overtime notes",
+                  "Comp leave earned · 0 used",
+                ][box] ?? "",
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="-mb-2 flex flex-col">
+        {/* The waiting row's own boxes, its words unseen (two lines' height, as the row). */}
+        <div className={WAITING_ROW}>
+          <span className={WAITING_LINE}>
+            <span className={WAITING_WORDS}>
+              <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                {ghostText("2 days waiting")}
+              </span>
+            </span>
+            <span className={WAITING_PAGE}>
+              <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+                {ghostText("Approvals")}
+              </span>
+            </span>
+          </span>
+          <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" />
+        </div>
+      </div>
     </div>
   );
 }

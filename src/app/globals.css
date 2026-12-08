@@ -1138,7 +1138,7 @@ html:has([data-slot="bulk-bar"]) {
  */
 @layer components {
   [data-day-strip] > i {
-    @apply bg-neutral-soft h-3.5 rounded-sm;
+    @apply bg-neutral-soft h-3.5 rounded-none;
   }
   [data-day-strip] > i[data-status="in"] {
     @apply bg-success/60;

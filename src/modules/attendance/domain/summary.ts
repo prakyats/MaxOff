@@ -235,3 +235,73 @@ export function sumMonth(people: readonly TeamFigures[]): TeamFigures {
     halfDays: add((p) => p.halfDays),
   };
 }
+
+/**
+ * The Team card's four boxes and its footer (v3.12; the locked Reports design, Month): late starts
+ * and how many people, left early not answered, overtime notes, comp leave earned and used, and the
+ * days still waiting for the Owner's review with who they belong to (most first, then by name).
+ * Every figure is the sum of the rows below it (each person's `month_summary` + hours).
+ */
+export type TeamFacts = {
+  lateStarts: number;
+  latePeople: number;
+  leftUnanswered: number;
+  overtimeNotes: number;
+  compEarned: number;
+  compUsed: number;
+  waiting: number;
+  waitingPeople: { memberId: string; fullName: string; days: number }[];
+};
+
+export function teamFacts(
+  people: readonly Pick<
+    MonthSummary,
+    | "memberId"
+    | "fullName"
+    | "hours"
+    | "overtimeNotes"
+    | "creditsGranted"
+    | "creditsUsed"
+    | "pendingDays"
+  >[],
+): TeamFacts {
+  const add = (pick: (p: (typeof people)[number]) => number) =>
+    people.reduce((sum, person) => sum + pick(person), 0);
+  return {
+    lateStarts: add((p) => p.hours?.lateDays ?? 0),
+    latePeople: people.filter((p) => (p.hours?.lateDays ?? 0) > 0).length,
+    leftUnanswered: add((p) => p.hours?.leftUnanswered ?? 0),
+    overtimeNotes: add((p) => p.overtimeNotes),
+    compEarned: add((p) => p.creditsGranted),
+    compUsed: add((p) => p.creditsUsed),
+    waiting: add((p) => p.pendingDays),
+    waitingPeople: people
+      .filter((p) => p.pendingDays > 0)
+      .map((p) => ({ memberId: p.memberId, fullName: p.fullName, days: p.pendingDays }))
+      .sort((a, b) => b.days - a.days || a.fullName.localeCompare(b.fullName)),
+  };
+}
+
+/** "2½ days waiting for your review", or the quiet line when none wait. */
+export function waitingWords(days: number): string {
+  if (days <= 0) return "Nothing waiting for your review";
+  return `${dayFigure(days)} ${days <= 1 ? "day" : "days"} waiting for your review`;
+}
+
+/**
+ * v3.12 the person's month (the locked Reports design): additional leave shown with its sum,
+ * "1 leave + 1 absent" (leave + ½ × half days + absent, only the parts above zero), or null when
+ * there is none.
+ */
+export function additionalLeaveWords(
+  summary: Pick<MonthSummary, "leaveDays" | "halfDays" | "absentDays">,
+): string | null {
+  const parts = [
+    summary.leaveDays > 0 ? `${dayFigure(summary.leaveDays)} leave` : null,
+    summary.halfDays > 0
+      ? `½ × ${summary.halfDays} ${summary.halfDays === 1 ? "half day" : "half days"}`
+      : null,
+    summary.absentDays > 0 ? `${dayFigure(summary.absentDays)} absent` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(" + ") : null;
+}

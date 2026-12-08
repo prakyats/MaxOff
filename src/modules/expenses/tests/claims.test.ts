@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  claimMonth,
+  earlierWords,
+  ownerClaimLine,
+  paidOutcome,
+  payGroups,
+  personClaims,
   unpaidSoFar,
   claimActions,
   claimDetail,
@@ -174,5 +180,120 @@ describe("the Reports landing's expenses to pay (v3.7)", () => {
       ),
     ).toEqual({ paise: 120030, count: 3, earlier: 1 });
     expect(unpaidSoFar([], "2026-12-01")).toEqual({ paise: 0, count: 0, earlier: 0 });
+  });
+});
+
+describe("v3.12 Month's Expenses to pay card", () => {
+  const claim = (id: string, memberId: string, amount: number, expenseDate: string) => ({
+    id,
+    memberId,
+    amount,
+    expenseDate,
+  });
+  const claims = [
+    claim("c1", "isha", 1200.1, "2026-12-03"),
+    claim("c2", "arjun", 1800, "2026-12-09"),
+    claim("c3", "arjun", 1400, "2026-11-28"),
+    claim("c4", "isha", 1199.9, "2026-11-30"),
+    claim("c5", "dev", 0.2, "2026-12-01"),
+  ];
+
+  it("groups by person, most to pay first, each person's claims oldest first", () => {
+    const groups = payGroups(claims);
+    expect(groups.map((group) => [group.memberId, group.paise])).toEqual([
+      ["arjun", 320000],
+      ["isha", 240000],
+      ["dev", 20],
+    ]);
+    expect(groups[0]!.claims.map((c) => c.id)).toEqual(["c3", "c2"]);
+  });
+
+  it("the card's total == Σ the people's rows == the landing's expenses row (in paise)", () => {
+    const groups = payGroups(claims);
+    const card = groups.reduce((sum, group) => sum + group.paise, 0);
+    const landing = unpaidSoFar(claims, "2026-12-01");
+    expect(card).toBe(landing.paise);
+    expect(groups.reduce((n, group) => n + group.claims.length, 0)).toBe(landing.count);
+  });
+
+  it("says how many are from earlier months, quiet when none", () => {
+    expect(earlierWords(2)).toBe("2 from earlier months");
+    expect(earlierWords(1)).toBe("1 from earlier month");
+    expect(earlierWords(0)).toBeNull();
+  });
+
+  it("names a claim's month on the confirm sheet", () => {
+    expect(claimMonth("2026-11-28")).toBe("November 2026");
+  });
+});
+
+describe("v3.12 Mark paid says exactly what was paid", () => {
+  const claims = [
+    { id: "a", categoryName: "Taxi", expenseDate: "2026-11-12" },
+    { id: "b", categoryName: "Food", expenseDate: "2026-12-02" },
+    { id: "c", categoryName: "Props", expenseDate: "2026-12-04" },
+  ];
+
+  it("all paid: says so", () => {
+    const result = paidOutcome(claims, { done: ["a", "b", "c"], failed: [] });
+    expect(result).toEqual({ complete: true, text: "3 claims marked paid", left: [] });
+  });
+
+  it("a partial result names what was paid and each claim that failed, never all paid", () => {
+    const result = paidOutcome(claims, {
+      done: ["b", "c"],
+      failed: [{ id: "a", message: "This claim is no longer approved." }],
+    });
+    expect(result.complete).toBe(false);
+    expect(result.text).toBe("2 of 3 paid · Taxi 12 Nov failed: This claim is no longer approved.");
+    expect(result.left.map((claim) => claim.id)).toEqual(["a"]);
+  });
+
+  it("nothing paid: 0 of n, each failure named", () => {
+    const result = paidOutcome(claims.slice(0, 2), {
+      done: [],
+      failed: [
+        { id: "a", message: "x" },
+        { id: "b", message: "y" },
+      ],
+    });
+    expect(result.text).toBe("0 of 2 paid · Taxi 12 Nov failed: x · Food 2 Dec failed: y");
+    expect(result.left).toHaveLength(2);
+  });
+});
+
+describe("v3.12 a claim's line on the person's month (locked design)", () => {
+  const base = {
+    expenseDate: "2026-12-09",
+    categoryName: "Travel",
+    decisionReason: null,
+    paidOn: null,
+  };
+  it("says the day, the category and where it stands, in the Owner's words", () => {
+    expect(ownerClaimLine({ ...base, state: "approved" })).toBe("9 Dec · Travel · Approved");
+    expect(ownerClaimLine({ ...base, state: "submitted" })).toBe(
+      "9 Dec · Travel · Waiting for your decision",
+    );
+    expect(ownerClaimLine({ ...base, state: "rejected" })).toBe("9 Dec · Travel · Rejected");
+  });
+});
+
+describe("v3.12 the person's month: the month's claims and every unpaid one, by month", () => {
+  const c = (id: string, expenseDate: string) => ({
+    id,
+    expenseDate,
+    createdAt: `${expenseDate}T09:00:00Z`,
+  });
+  it("adds earlier unpaid claims once, oldest first, grouped by their month", () => {
+    const month = [c("d1", "2026-12-09"), c("d2", "2026-12-14")];
+    const unpaid = [c("s1", "2026-09-20"), c("d1", "2026-12-09")];
+    const groups = personClaims(month, unpaid);
+    expect(groups.map((g) => [g.month, g.claims.map((x) => x.id)])).toEqual([
+      ["September 2026", ["s1"]],
+      ["December 2026", ["d1", "d2"]],
+    ]);
+  });
+  it("one month: one group (no headings are drawn)", () => {
+    expect(personClaims([c("d1", "2026-12-09")], [])).toHaveLength(1);
   });
 });

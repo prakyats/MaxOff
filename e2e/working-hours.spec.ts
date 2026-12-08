@@ -502,14 +502,9 @@ test("the Owner's Today: the Late line (amber), and the month counts", async ({
   await expect(row.locator("[data-count]")).toHaveCount(0);
   await expectNoHorizontalScroll(owner);
   await owner.goto(`/people/${await memberIdOf(email)}/month`);
-  const line = owner.locator('[data-slot="month-line"][data-line="hours-late"]');
-  await expect(line).toContainText(/Late days/);
-  await expect(line).toContainText(/min in all/);
-  await expect(owner.locator('[data-line="hours-unanswered"]')).toContainText(
-    "Left early, not answered",
-  );
-  await expect(owner.locator('[data-line="hours-approved"]')).toContainText(
-    "Early leaves approved",
+  // v3.12 (locked design): the person's month counts late starts beside its ring.
+  await expect(owner.locator('[data-slot="person-month"] [data-part="late"]')).toContainText(
+    "Late starts",
   );
   await owner.context().close();
 });

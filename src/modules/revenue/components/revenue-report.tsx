@@ -5,6 +5,7 @@ import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { GlanceBar, GlanceRing } from "@/core/ui/composites/glance";
 import { OnHoldBadge } from "@/core/ui/composites/status-badge";
@@ -12,11 +13,15 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
+  barShare,
   CATEGORY_CHIP_LABELS,
   CATEGORY_FILTER_LABELS,
   CATEGORY_FILTERS,
   type CategoryFilter,
+  type CategoryRow,
   type ClientGroup,
+  clientNotes,
+  clientScale,
   lineBilling,
   lineFigure,
   lineHref,
@@ -27,7 +32,6 @@ import {
   moneyGlance,
   moneyParts,
   monthSwitcher,
-  onHoldText,
   remainingOpen,
   type RevenueException,
   revenueHref,
@@ -46,10 +50,13 @@ import {
 import { type CloseLink, closeHref, closeLink } from "../domain/month-close-view";
 
 import { BillingRetry } from "./billing-retry";
+import { RevenueClientRow } from "./revenue-client-row";
+import { RevenueHbCells } from "./revenue-hb";
 import { BillingSheetButton } from "./billing-sheet-button";
 import {
   REVENUE_CARD,
-  REVENUE_CLIENT_HEAD,
+  REVENUE_HB,
+  REVENUE_COLUMNS,
   REVENUE_FILTER,
   REVENUE_GLANCE,
   REVENUE_GLANCE_BAND,
@@ -220,74 +227,95 @@ export async function RevenueReport({
         ))}
       </nav>
 
-      <div className={REVENUE_CARD} data-slot="revenue-summary">
-        <MoneyGlanceBand totals={view.totals} notPricedLines={view.notPricedLines} />
-        {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
-        {view.unbilled.length > 0 ? (
-          <div className={REVENUE_LINE} data-slot="revenue-mark-all">
-            <div className={REVENUE_LINE_TEXT}>
-              <p className="text-muted-foreground text-xs">Billing</p>
-              <p className="break-words">
-                {view.unbilled.length === 1
-                  ? "1 line not billed yet"
-                  : `${view.unbilled.length} lines not billed yet`}
-              </p>
-            </div>
-            <BillingSheetButton
-              label={markAllLabel(view.unbilled.length)}
-              slot="revenue-mark-all-billed"
-              sheet={{
-                kind: "markAll",
-                cycleIds: view.unbilled,
-                month: switcher.label,
-                today,
-              }}
-            />
-          </div>
-        ) : null}
-        {view.advances.received > 0 || view.advances.returned > 0 ? (
-          // The summary card's footer, the locked design's Advances place (owner, 3 Dec 2026).
-          <div className="flex min-h-12 items-center px-4 py-2">
-            <p className="min-w-0 break-words tabular-nums" data-slot="revenue-advances">
-              Advances received{" "}
-              <span className="font-medium">{formatRupees(view.advances.received)}</span>
-              {view.advances.returned > 0 ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {formatRupees(view.advances.returned)} returned
-                </span>
-              ) : null}
-            </p>
-          </div>
-        ) : null}
-      </div>
-
-      {view.empty ? (
-        <EmptyState title="No revenue this month." />
-      ) : (
-        <>
-          {view.exceptions.length > 0 ? <NeedsALook exceptions={view.exceptions} /> : null}
-          {view.clients.length > 0 ? (
-            <section aria-labelledby="revenue-by-client" className={REVENUE_SECTION}>
-              <h2 id="revenue-by-client" className="text-sm font-medium">
-                By client
-              </h2>
-              <div className="flex flex-col gap-3">
-                {view.clients.map((client) => (
-                  <ClientCard
-                    key={client.clientId}
-                    client={client}
-                    atClose={closed?.atClose ?? null}
-                  />
-                ))}
+      {/* v3.12 (locked design; owner 8 Dec): two columns on a laptop, the month on the left
+          (summary, Needs a look, By client), the last six months on the right. */}
+      <div className={REVENUE_COLUMNS}>
+        <div className={REVENUE_PAGE}>
+          <div className={REVENUE_CARD} data-slot="revenue-summary">
+            <MoneyGlanceBand totals={view.totals} notPricedLines={view.notPricedLines} />
+            {view.categories.length > 0 ? (
+              <CategoryRows
+                rows={view.categories}
+                current={category}
+                href={(option) => href({ category: option })}
+              />
+            ) : null}
+            {/* v2.5: the month's lines not billed yet, marked billed together (a confirm sheet). */}
+            {view.unbilled.length > 0 ? (
+              <div className={REVENUE_LINE} data-slot="revenue-mark-all">
+                <div className={REVENUE_LINE_TEXT}>
+                  <p className="text-muted-foreground text-xs">Billing</p>
+                  <p className="break-words">
+                    {view.unbilled.length === 1
+                      ? "1 line not billed yet"
+                      : `${view.unbilled.length} lines not billed yet`}
+                  </p>
+                </div>
+                <BillingSheetButton
+                  label={markAllLabel(view.unbilled.length)}
+                  slot="revenue-mark-all-billed"
+                  sheet={{
+                    kind: "markAll",
+                    cycleIds: view.unbilled,
+                    month: switcher.label,
+                    today,
+                  }}
+                />
               </div>
-            </section>
-          ) : null}
-        </>
-      )}
+            ) : null}
+            {view.advances.received > 0 || view.advances.returned > 0 ? (
+              // The summary card's footer, the locked design's Advances place (owner, 3 Dec 2026).
+              <div className="flex min-h-12 items-center px-4 py-2">
+                <p className="min-w-0 break-words tabular-nums" data-slot="revenue-advances">
+                  Advances received{" "}
+                  <span className="font-medium">{formatRupees(view.advances.received)}</span>
+                  {view.advances.returned > 0 ? (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {formatRupees(view.advances.returned)} returned
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+            ) : null}
+          </div>
 
-      {/* v3.6 (locked design): the last six months, under By client. */}
-      {months}
+          {view.empty ? (
+            <EmptyState title="No revenue this month." />
+          ) : (
+            <>
+              {view.exceptions.length > 0 ? <NeedsALook exceptions={view.exceptions} /> : null}
+              {view.clients.length > 0 ? (
+                <section aria-labelledby="revenue-by-client" className={REVENUE_SECTION}>
+                  <h2
+                    id="revenue-by-client"
+                    className="flex items-baseline justify-between gap-2 text-sm font-medium"
+                  >
+                    By client
+                    <span className="text-muted-foreground text-xs font-normal">
+                      achieved of potential
+                    </span>
+                  </h2>
+                  {/* v3.12 (locked design; owner 8 Dec): one card of bar rows on one scale; a row
+                  opens the client's lines in a sheet. */}
+                  <div className={REVENUE_CARD} data-slot="revenue-clients">
+                    {view.clients.map((client) => (
+                      <ClientRow
+                        key={client.clientId}
+                        client={client}
+                        scale={clientScale(view.clients)}
+                        atClose={closed?.atClose ?? null}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          )}
+        </div>
+        {/* v3.6 (locked design): the last six months, under By client (beside it on a laptop). */}
+        <div className={REVENUE_PAGE}>{months}</div>
+      </div>
     </div>
   );
 }
@@ -430,36 +458,90 @@ function NeedsALook({ exceptions }: { exceptions: RevenueException[] }) {
   );
 }
 
-function ClientCard({
+function ClientRow({
   client,
+  scale,
   atClose,
 }: {
   client: ClientGroup;
+  /** By client's one scale (`clientScale`): every client's bar is drawn against it. */
+  scale: number;
   /** A closed month's billing status at close, per line, where it differs from now (v3.5 Q13). */
   atClose: ReadonlyMap<string, string> | null;
 }) {
   const { totals } = client;
+  const notes = clientNotes(client);
   return (
-    <div className={REVENUE_CARD} data-slot="revenue-client">
-      <div className={REVENUE_CLIENT_HEAD}>
-        <h3 className="font-medium break-words">{client.clientName}</h3>
-        <p className="text-muted-foreground text-xs break-words tabular-nums">
-          {/* Remaining is only the work still open (owner, 3 Dec 2026); On hold is its own figure. */}
-          Potential {formatRupees(totals.potential)} · Achieved {formatRupees(totals.achieved)} ·
-          Remaining {formatRupees(remainingOpen(totals))}
-          {totals.onHold > 0 ? (
-            <span data-slot="revenue-client-on-hold"> · {onHoldText(totals.onHold)}</span>
-          ) : null}
-        </p>
-      </div>
-      <ul className="divide-border divide-y">
-        {client.lines.map((line) => (
-          <li key={lineKey(line)}>
-            <Line line={line} atClose={atClose?.get(lineKey(line)) ?? null} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <RevenueClientRow
+      name={client.clientName}
+      // Remaining is only the work still open (owner, 3 Dec 2026).
+      description={`${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)} · Remaining ${formatRupees(remainingOpen(totals))}`}
+      row={
+        <RevenueHbCells
+          name={client.clientName}
+          // The drawing's one small note: on hold first, else not priced.
+          note={notes[0]}
+          achieved={formatRupees(totals.achieved)}
+          potential={formatRupees(totals.potential)}
+          fill={barShare(totals.achieved, scale)}
+          mark={barShare(totals.potential, scale)}
+          label={`${formatRupees(totals.achieved)} achieved of ${formatRupees(totals.potential)}`}
+          slots={{
+            figure: "revenue-client-figure",
+            bar: "revenue-client-bar",
+            note: "revenue-client-notes",
+          }}
+        />
+      }
+    >
+      {client.lines.map((line) => (
+        <li key={lineKey(line)}>
+          <Line line={line} atClose={atClose?.get(lineKey(line)) ?? null} />
+        </li>
+      ))}
+    </RevenueClientRow>
+  );
+}
+
+/**
+ * By category (v3.12; the locked Reports design, page 11): each category's achieved of potential,
+ * inside the summary card, from every line of the month. A row sets the filter (a view control:
+ * it replaces the entry); the current filter's row is marked.
+ */
+function CategoryRows({
+  rows,
+  current,
+  href,
+}: {
+  rows: CategoryRow[];
+  current: CategoryFilter;
+  href: (category: CategoryFilter) => string;
+}) {
+  return (
+    <ul data-slot="revenue-categories" aria-label="By category" className="divide-border divide-y">
+      {rows.map((row) => (
+        <li key={row.category}>
+          <ViewLink
+            href={href(row.category)}
+            scroll={false}
+            aria-current={row.category === current ? "true" : undefined}
+            data-slot="revenue-category"
+            data-category={row.category}
+            // ViewLink wraps its content in a span: `contents`, so the cells sit in the row's grid.
+            className={cn(REVENUE_HB, ROW_FOCUS, "[&>span]:contents")}
+          >
+            <RevenueHbCells
+              name={CATEGORY_FILTER_LABELS[row.category]}
+              achieved={formatRupees(row.achieved)}
+              potential={formatRupees(row.potential)}
+              fill={barShare(row.achieved, row.potential)}
+              label={`${CATEGORY_FILTER_LABELS[row.category]}: ${formatRupees(row.achieved)} achieved of ${formatRupees(row.potential)}`}
+              slots={{ achieved: "revenue-category-achieved", bar: "revenue-category-bar" }}
+            />
+          </ViewLink>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -467,7 +549,7 @@ function ClientCard({
 function Line({ line, atClose }: { line: RevenueLine; atClose: string | null }) {
   const notes = lineNotes(line);
   return (
-    <DrillLink
+    <OverlayLink
       href={lineHref(line)}
       data-slot="revenue-line"
       data-kind={line.kind}
@@ -525,6 +607,6 @@ function Line({ line, atClose }: { line: RevenueLine; atClose: string | null }) 
           </span>
         ) : null}
       </span>
-    </DrillLink>
+    </OverlayLink>
   );
 }

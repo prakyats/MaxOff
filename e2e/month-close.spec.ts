@@ -382,7 +382,17 @@ test.describe("a closed month on the Revenue page (U5)", () => {
     });
     const projectPage = `/clients/${made.clientId}/projects/${made.projectId}?cycle=${made.cycleId}`;
     const card = page.locator('[data-slot="revenue-client"]', { hasText: client });
-    const line = card.locator('[data-slot="revenue-line"]');
+    // v3.12 (owner 8 Dec): a By client row opens the client's lines in a sheet.
+    const lines = page.getByRole("dialog", { name: client });
+    const line = lines.locator('[data-slot="revenue-line"]');
+    const openLines = async () => {
+      await card.click();
+      await expect(lines).toBeVisible();
+    };
+    const closeLines = async () => {
+      await page.keyboard.press("Escape");
+      await expect(lines).toBeHidden();
+    };
     const changed = page.locator('[data-slot="revenue-changed"]');
     const closedLine = `${shortMonth(month)} is closed. Its report changes only when you correct it.`;
     const priceSheet = page.getByRole("dialog", { name: "Set the price" });
@@ -410,8 +420,10 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await hydrated(page);
       await expect(page.locator('[data-slot="revenue"]')).not.toHaveAttribute("data-closed");
       // v2.5's Billed mark is on every line; an open month has nothing "at close".
+      await openLines();
       await expect(line.locator('[data-slot="revenue-line-billing"]')).toHaveText("Not billed");
       await expect(line.locator('[data-slot="revenue-line-billing-at-close"]')).toHaveCount(0);
+      await closeLines();
       // Its row in "Last 6 months" says it is not closed yet, in amber (the locked design, page 11).
       const monthRow = page
         .locator('[data-slot="revenue-month-row"]')
@@ -434,12 +446,14 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await expect(monthRow.locator('[data-slot="revenue-month-state"]')).toHaveText(
         `Closed ${closedToday} · v1`,
       );
+      await openLines();
       await expect(line.locator('[data-slot="revenue-line-figure"]')).toHaveText("₹20,000");
       await expect(line.locator('[data-slot="revenue-line-achieved"]')).toHaveText(
         "₹10,000 achieved",
       );
       await expect(line.locator('[data-slot="revenue-line-billing"]')).toHaveText("Not billed");
       await expect(line.locator('[data-slot="revenue-line-billing-at-close"]')).toHaveCount(0);
+      await closeLines();
       await expect(changed).toHaveCount(0);
       await expectNoHorizontalScroll(page);
 
@@ -459,6 +473,7 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await page.reload();
       await hydrated(page);
       await expectSettled(page);
+      await openLines();
       await expect(line.locator('[data-slot="revenue-line-achieved"]')).toHaveText(
         "₹10,000 achieved",
       );
@@ -469,6 +484,7 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       await expect(line.locator('[data-slot="revenue-line-billing-at-close"]')).toHaveText(
         "· Not billed at close",
       );
+      await closeLines();
       await expect(changed).toHaveText("Changed since close · See Month close");
       await expect(changed).toHaveAttribute("href", `/reports/close/${slug(month)}`);
       const [stored] = await serviceSelect<{ version: number }>(
@@ -558,7 +574,9 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       // Revenue still shows the saved Potential.
       await page.goto(`/reports/revenue?month=${slug(month)}`);
       await hydrated(page);
+      await openLines();
       await expect(line.locator('[data-slot="revenue-line-figure"]')).toHaveText("₹20,000");
+      await closeLines();
       await expect(changed).toBeVisible();
 
       // The client's Admin opens the same project: no Billing, no word of the close.

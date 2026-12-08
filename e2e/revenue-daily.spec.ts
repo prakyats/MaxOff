@@ -536,16 +536,31 @@ test.describe("the Revenue page, v2.5", () => {
       await expect(page.locator('[data-slot="revenue-remaining"] dd')).toHaveText("₹60,000");
       await expect(page.locator('[data-slot="revenue-on-hold"] dd')).toHaveText("₹30,000");
       const card = page.locator('[data-slot="revenue-client"]', { hasText: name });
-      // Remaining means the same on the client's card (owner, 3 Dec 2026): On hold apart.
-      await expect(card).toContainText("Remaining ₹60,000 · On hold ₹30,000");
+      // v3.12 (locked design; owner 8 Dec): the row's one note says what is on hold; its sheet
+      // says Remaining (still open only, owner 3 Dec) and lists the lines.
+      await expect(card.locator('[data-slot="revenue-client-notes"]')).toHaveText(
+        "₹30,000 on hold",
+      );
+      const lines = page.getByRole("dialog", { name });
+      const openLines = async () => {
+        await card.click();
+        await expect(lines).toBeVisible();
+      };
+      const closeLines = async () => {
+        await page.keyboard.press("Escape");
+        await expect(lines).toBeHidden();
+      };
+      await openLines();
+      await expect(lines).toContainText("Remaining ₹60,000");
       const line = (project: string) =>
-        card.locator('[data-slot="revenue-line"]', { hasText: project });
+        lines.locator('[data-slot="revenue-line"]', { hasText: project });
       await expect(
         line("Daily held reels").locator('[data-slot="revenue-line-billing"]'),
       ).toHaveText("Not billed");
       await expect(line("Daily far film").locator('[data-slot="revenue-line-billing"]')).toHaveText(
         "Not billed",
       );
+      await closeLines();
       await expectNoHorizontalScroll(page);
 
       // Mark all 2 billed: a confirm sheet, then the list re-reads.
@@ -557,11 +572,13 @@ test.describe("the Revenue page, v2.5", () => {
       await expect(confirm.getByLabel("Date billed")).toHaveValue(today);
       await confirm.getByRole("button", { name: "Mark 2 billed" }).click();
       await expect(confirm).toBeHidden();
+      await openLines();
       for (const project of ["Daily held reels", "Daily far film"]) {
         await expect(line(project).locator('[data-slot="revenue-line-billing"]')).toHaveText(
           `Billed ${day(today)}`,
         );
       }
+      await closeLines();
       await expect(markAll).toHaveCount(0);
 
       // An adjusted line says so.
@@ -580,6 +597,7 @@ test.describe("the Revenue page, v2.5", () => {
       });
       await page.reload();
       await hydrated(page);
+      await openLines();
       await expect(
         line("Daily held reels").locator('[data-slot="revenue-line-adjusted"]'),
       ).toHaveText("· Adjusted");

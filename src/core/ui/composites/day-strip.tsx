@@ -95,7 +95,7 @@ export function DayStripLegend({ slot = "day-strip-key" }: { slot?: string }) {
     <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs" data-slot={slot}>
       {DAY_STRIP_KEY.map(([status, label]) => (
         <li key={status} className="flex items-center gap-1.5">
-          <span aria-hidden className={cn("size-2.5 rounded-sm", CELL[status])} />
+          <span aria-hidden className={cn("size-2.5 rounded-none", CELL[status])} />
           {label}
         </li>
       ))}
@@ -105,5 +105,5 @@ export function DayStripLegend({ slot = "day-strip-key" }: { slot?: string }) {
 
 /** A strip while it reads: its 14 px line. */
 export function DayStripSkeleton() {
-  return <Skeleton aria-hidden className="h-3.5 w-full rounded-sm" />;
+  return <Skeleton aria-hidden className="h-3.5 w-full rounded-none" />;
 }

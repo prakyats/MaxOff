@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  additionalLeaveWords,
+  teamFacts,
+  waitingWords,
   dayFigure,
   type MonthSummary,
   pendingText,
@@ -226,5 +229,59 @@ describe("the Month report's declutter (owner, 3 Dec 2026)", () => {
     expect(teamMonthWords({ ...calendar, current: false }, 9)).toBe("27 working days · 9 people");
     expect(monthDaysWords("2026-12-01", "2026-12-18", 16)).toBe("1–18 Dec · 16 working days");
     expect(monthDaysWords("2026-11-01", "2026-11-30", 1)).toBe("1–30 Nov · 1 working day");
+  });
+});
+
+describe("v3.12 the Team card's boxes and waiting row", () => {
+  const hours = (lateDays: number, leftUnanswered = 0) => ({
+    lateDays,
+    lateMinutes: lateDays * 20,
+    leftUnanswered,
+    earlyLeavesApproved: 0,
+    halfDaysMorning: 0,
+    halfDaysAfternoon: 0,
+  });
+  const people: MonthSummary[] = [
+    { ...SUMMARY, memberId: "a", fullName: "Rohan Das", hours: hours(3, 1), pendingDays: 1.5 },
+    { ...SUMMARY, memberId: "b", fullName: "Dev Nair", hours: hours(0), pendingDays: 1 },
+    { ...SUMMARY, memberId: "c", fullName: "Anu Rao", hours: null, pendingDays: 0 },
+  ];
+
+  it("adds up every row (the card == Σ the rows below it)", () => {
+    const facts = teamFacts(people);
+    expect(facts.lateStarts).toBe(3);
+    expect(facts.latePeople).toBe(1);
+    expect(facts.leftUnanswered).toBe(1);
+    expect(facts.overtimeNotes).toBe(SUMMARY.overtimeNotes * 3);
+    expect(facts.compEarned).toBe(SUMMARY.creditsGranted * 3);
+    expect(facts.compUsed).toBe(SUMMARY.creditsUsed * 3);
+    expect(facts.waiting).toBe(2.5);
+    expect(facts.waitingPeople.reduce((sum, p) => sum + p.days, 0)).toBe(facts.waiting);
+  });
+
+  it("names who waits, most first, then by name, leaving out who has none", () => {
+    expect(teamFacts(people).waitingPeople.map((p) => [p.fullName, p.days])).toEqual([
+      ["Rohan Das", 1.5],
+      ["Dev Nair", 1],
+    ]);
+  });
+
+  it("says the waiting days, or a quiet line when none wait", () => {
+    expect(waitingWords(2.5)).toBe("2½ days waiting for your review");
+    expect(waitingWords(1)).toBe("1 day waiting for your review");
+    expect(waitingWords(0.5)).toBe("½ day waiting for your review");
+    expect(waitingWords(0)).toBe("Nothing waiting for your review");
+  });
+});
+
+describe("v3.12 additional leave with its sum", () => {
+  it("writes only the parts above zero", () => {
+    expect(additionalLeaveWords({ leaveDays: 1, halfDays: 0, absentDays: 1 })).toBe(
+      "1 leave + 1 absent",
+    );
+    expect(additionalLeaveWords({ leaveDays: 2, halfDays: 1, absentDays: 0 })).toBe(
+      "2 leave + ½ × 1 half day",
+    );
+    expect(additionalLeaveWords({ leaveDays: 0, halfDays: 0, absentDays: 0 })).toBeNull();
   });
 });
