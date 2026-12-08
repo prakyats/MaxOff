@@ -8,7 +8,12 @@ import {
 } from "@/modules/reports";
 
 import { EOD_BAR_COLOURS } from "./eod-key";
-import { EOD_PACE_BARS_CLASS, EOD_PACE_CLASS } from "./list-row";
+import {
+  EOD_PACE_BARS_CLASS,
+  EOD_PACE_CLASS,
+  EOD_PACE_FIGURE_LINES,
+  EOD_PACE_TWO_LINES,
+} from "./list-row";
 
 /**
  * v3.13 the pace card (locked design, page 9; 3 Dec correction): "are we finishing more a day than
@@ -32,7 +37,7 @@ export function EodPace({
   const scale = Math.max(1, ...average.days.map((day) => day.done));
   return (
     <section data-slot="eod-pace" aria-labelledby="eod-pace-title" className={EOD_PACE_CLASS}>
-      <h2 id="eod-pace-title" className="text-muted-foreground text-xs">
+      <h2 id="eod-pace-title" className={cn("text-muted-foreground text-xs", EOD_PACE_TWO_LINES)}>
         Deliverables done a day · {paceWindowWords(average.days)}
       </h2>
       {average.perDay === null ? (
@@ -41,7 +46,7 @@ export function EodPace({
         </p>
       ) : (
         <>
-          <p className="text-xl leading-7 font-semibold tabular-nums">
+          <p className={cn("text-xl leading-7 font-semibold tabular-nums", EOD_PACE_FIGURE_LINES)}>
             {rateWords(average.perDay)}{" "}
             <span className="text-muted-foreground text-sm font-normal" data-slot="eod-pace-needed">
               a day · {neededWords(needed, notDone, month)}
@@ -60,7 +65,10 @@ export function EodPace({
               />
             ))}
           </div>
-          <p data-slot="eod-pace-note" className="text-muted-foreground mt-1.5 text-xs">
+          <p
+            data-slot="eod-pace-note"
+            className={cn("text-muted-foreground mt-1.5 text-xs", EOD_PACE_TWO_LINES)}
+          >
             {paceNote(average, notDone, daysLeft)}
           </p>
         </>

@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
-import { istWeekday, todayIST } from "@/core/time";
+import { formatIST, istDayStart, istWeekday, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -15,6 +15,8 @@ import {
   EOD_LIST_CLASS,
   EOD_PACE_BARS_CLASS,
   EOD_PACE_CLASS,
+  EOD_PACE_FIGURE_LINES,
+  EOD_PACE_TWO_LINES,
   EOD_PAGER_CLASS,
   EOD_ROW_CLASS,
   EOD_WEEKDAY_CLASS,
@@ -34,6 +36,7 @@ export default function Loading() {
   next.setUTCMonth(next.getUTCMonth() + 1);
   next.setUTCDate(0);
   const days = next.getUTCDate();
+  const month = formatIST(istDayStart(first), "MMMM");
   return (
     <>
       <PageHeader
@@ -60,21 +63,35 @@ export default function Loading() {
                 </li>
               ))}
             </ul>
+            {/* The pace card's words drawn unseen in the page's own type, so they wrap where the
+                card's will at a phone's width and nothing below moves (§14.1). */}
             <div data-slot="loading-eod-pace" className={EOD_PACE_CLASS}>
-              <div className="flex h-4 items-center">
-                <Skeleton className="h-3 w-64 max-w-full" />
-              </div>
-              <div className="flex h-7 items-center">
-                <Skeleton className="h-5 w-56 max-w-full" />
-              </div>
+              <p className={cn("text-xs", EOD_PACE_TWO_LINES)}>
+                <Unseen>
+                  Deliverables done a day · last 14 closed working days (17 Nov – 6 Dec)
+                </Unseen>
+              </p>
+              <p
+                className={cn(
+                  "text-xl leading-7 font-semibold tabular-nums",
+                  EOD_PACE_FIGURE_LINES,
+                )}
+              >
+                <Unseen>0.0</Unseen>{" "}
+                <span className="text-sm font-normal">
+                  <Unseen>a day · 0.0 a day needed to finish {month}</Unseen>
+                </span>
+              </p>
               <div className={EOD_PACE_BARS_CLASS}>
                 {Array.from({ length: 14 }, (_, i) => (
                   <Skeleton key={i} className="h-1/2 max-w-14 flex-1 rounded-t-sm rounded-b-none" />
                 ))}
               </div>
-              <div className="mt-1.5 flex h-4 items-center">
-                <Skeleton className="h-3 w-72 max-w-full" />
-              </div>
+              <p className={cn("mt-1.5 text-xs", EOD_PACE_TWO_LINES)}>
+                <Unseen>
+                  00 done in 14 days. Needed = 00 not done ÷ 11 working days left after today.
+                </Unseen>
+              </p>
             </div>
           </div>
           <div className="min-w-0">
@@ -107,5 +124,14 @@ export default function Loading() {
         <span className="sr-only">Loading the reports</span>
       </div>
     </>
+  );
+}
+
+/** Words drawn unseen in a skeleton, so a line wraps where the page's will. */
+function Unseen({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+      {children}
+    </span>
   );
 }

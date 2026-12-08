@@ -36,3 +36,12 @@ export const EOD_LEGEND_CLASS =
 /** The month pager: ‹ month › across the column on a phone, together on the left on a laptop. */
 export const EOD_PAGER_CLASS =
   "mb-3 flex min-h-11 items-center justify-between gap-2 lg:justify-start lg:gap-1";
+
+/**
+ * The pace card's lines hold two lines' height on a phone, where the card sits above the calendar:
+ * its words (the window, the rate, the note) wrap differently with the data, and the calendar below
+ * must not move when the page arrives (§14.1; loading-screens trace, PR #212). Beside the calendar on a
+ * laptop nothing sits below it, so the lines take their own height there.
+ */
+export const EOD_PACE_TWO_LINES = "min-h-8 lg:min-h-0";
+export const EOD_PACE_FIGURE_LINES = "min-h-14 lg:min-h-0";
