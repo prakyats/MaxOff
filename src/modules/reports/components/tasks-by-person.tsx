@@ -264,8 +264,9 @@ function PersonRow({
 /**
  * A row with its anchor (`#person-‹id›`, Month's "‹Name›'s tasks", v3.12): a zero-height marker just
  * above the row, so the row itself is never the scroll target and keeps its own border (owner's
- * walk, 8 Dec 2026: arriving left a white line under the row). It lands clear of the sticky top bar
- * (md up) and the safe area, so the name and photo show.
+ * walk, 8 Dec 2026: arriving left a white line under the row). It lands 16 px clear of the sticky
+ * bar at every width: the phone's page header bar (`PageHeader`: 44 px + border + safe area) and the
+ * laptop's top bar (`--app-top-bar-h`), so the name and photo show.
  */
 function PersonRowAnchored(props: Parameters<typeof PersonRow>[0]) {
   return (
@@ -273,7 +274,7 @@ function PersonRowAnchored(props: Parameters<typeof PersonRow>[0]) {
       <span
         id={`person-${props.row.memberId}`}
         aria-hidden
-        className="block h-0 scroll-mt-[calc(var(--app-safe-top)+1rem)] md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]"
+        className="block h-0 scroll-mt-[calc(var(--app-safe-top)+2.75rem+1px+1rem)] md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]"
         data-slot="person-anchor"
       />
       <PersonRow {...props} />
