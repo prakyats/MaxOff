@@ -4,6 +4,12 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 8 Dec 2026 | **Released `v3.10.0`** (owner tagged `fa75af21`). Where work is stuck: who to ask (Stuck now split by Admin), waiting by age, open work by stage. | Locked Reports design, page 5. | tag `v3.10.0`, PR #211 |
+| 7 Dec 2026 | **Released `v3.9.0`** (owner tagged `6013c021`). Client work: By client ordered by need, the client page as locked. | Locked Reports design. | tag `v3.9.0`, PR #210 |
+| 7 Dec 2026 | **Guide pictures paused** for every version until MaxOff is complete: the guide's text is still updated per task; all pictures are retaken in one run at the end. | Owner decision, 7 Dec (fewer runs, faster releases). | CLAUDE.md, Definition of Done |
+| 7 Dec 2026 | **Released `v3.5.0`** (owner tagged `49ca6bb2`). Month close: close a month on Revenue; the close row in the Money card. | Owner, Month close. | tag `v3.5.0`, PR #204 |
+| 3 Dec 2026 | **Released `v3.8.0`** (owner tagged `37d6b081`). Exports: "Everything, for your AI assistant" (the master export). | Owner, Exports. | tag `v3.8.0`, PR #207 |
+| 3 Dec 2026 | **Released `v3.7.1`** (owner tagged `6f83858c`). Today's task rows prefetch after the bar, so the instant skeleton shows every morning; CI hardening. | Fix found after v3.7.0. | tag `v3.7.1`, PR #206 |
 | 3 Dec 2026 | **Released `v3.7.0` to production** (owner tagged `51caed43`; production deploy 47138160429 succeeded, health 200). Reports landing, final: four cards (Work, Tasks, Team, Money), each opening its page; working days left; on time against last month at the same point; Money's month-close row kept empty for v3.5. | Owner, Reports landing (locked design). | tag `v3.7.0`, PR #205 |
 | 3 Dec 2026 | **Released `v3.6.0` to production** (owner tagged `667ea463`; production deploy 47127067291 succeeded at 14:28 UTC, health 200). Reports at a glance, part 2: Revenue's ring and last six months, Month decluttered with day strips, Tasks by person, one Remaining (only what is still open). | Owner, Reports at a glance (part 2). | tag `v3.6.0`, PR #202 |
 | 3 Dec 2026 | **Released `v3.4.0` to production** (tagged `8de71a2e`; production deploy 47080104716 succeeded, health 200). Reports at a glance, part 1. | Owner, Reports at a glance (part 1: the brief and the client page). | tag `v3.4.0`, PR #199 |

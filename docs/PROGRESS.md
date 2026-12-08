@@ -55,6 +55,7 @@
 | v3.10 Where work is stuck | `phase-v310-stuck` | PR open; check + touched e2e green | full CI + speed A/B → picture at 08:45 IST (docs-only) → owner walk | `docs/handoff/phase-v310-stuck.md` |
 | v3.12 Month & Revenue, the rest | `phase-v312-month-revenue` | built: Month boxes + Expenses to pay (Mark paid all), person's month calendar, Revenue by category/client bars; no SQL | check + touched e2e green; advisor conditions done; push held (Actions down, advisor 7 Dec) → ONE push → PR | `docs/handoff/phase-v312-month-revenue.md` |
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
+| v3.11 Tasks by person rows | `phase-v311-tasks-by-person` | built; check green locally (no Docker: pgTAP + e2e in CI) | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v311-tasks-by-person.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).
