@@ -5,5 +5,7 @@
  * character becomes "x", the spaces stay (so the lines wrap where the real words do).
  */
 export function ghostText(text: string): string {
-  return text.replace(/\S/g, "x");
+  // Capitals stay wide ("X"), the "·" separator stays, everything else (letters, digits, ₹, commas)
+  // is an "x": close to the real words' width, so the unseen lines wrap where the real ones do.
+  return text.replace(/[^\s·]/g, (char) => (/\p{Lu}/u.test(char) ? "X" : "x"));
 }
