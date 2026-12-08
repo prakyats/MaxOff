@@ -1,4 +1,5 @@
 import { type DelayFact, type DelayGroup, delayPatterns } from "./owner-reports";
+import type { PersonTasks } from "./tasks-by-person";
 import type { Engagement } from "./work-report";
 
 /**
@@ -40,6 +41,19 @@ export function splitLate(
     );
   }
   return split;
+}
+
+/**
+ * The facts split by the rows' own people (owner's audit, 8 Dec 2026): only a task whose primary
+ * owner has a row on the page is listed (never the Owner's own), each under that row's block, so the
+ * heading's counts equal the blocks' subtotals (late == completed late, overdue == overdue).
+ */
+export function lateForRows(facts: readonly DelayFact[], rows: readonly PersonTasks[]): LateSplit {
+  const engagement = new Map(rows.map((row) => [row.memberId, row.engagement]));
+  return splitLate(
+    facts.filter((fact) => engagement.has(fact.primaryOwnerId)),
+    (id) => engagement.get(id),
+  );
 }
 
 export type LateCounts = { total: number; late: number; overdue: number };

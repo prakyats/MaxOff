@@ -36,3 +36,8 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 2. Open now: dots only from md up; "n open" on a phone only.
 3. Freelancers card: no column header row.
 4. Bug: the late list read tasks DUE in the period (`report_task_delays`), the subtotal counted every overdue task. New `report_task_delays_v2` (completed late in the period + overdue now) and `report_people_v2.overdue_now` on `app.task_is_overdue` (migration `20261208090000`), pgTAP 177: per person, rows == counts.
+
+## Phone audit (8 Dec)
+- (a) Role line under each name as drawn: "Admin", "Crew" (ROLE_LABELS) or "Freelancer".
+- (b) Subtotal: "n revision loops" at every width (one element; already so since 2e613d37).
+- (c) The late list counts only people with a row (`lateForRows`: never the Owner's own tasks), each under their block, so the heading's late/overdue == the employees' subtotal (unit test) and, per person, == the row (pgTAP 177).

@@ -229,6 +229,7 @@ export {
   isOverdue,
   lateCharts,
   lateCounts,
+  lateForRows,
   lateHeadingWords,
   lateRowWords,
   type LateSplit,

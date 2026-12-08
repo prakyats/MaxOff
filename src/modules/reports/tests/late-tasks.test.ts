@@ -6,12 +6,14 @@ import {
   freelancersApartWords,
   lateCharts,
   lateCounts,
+  lateForRows,
   lateHeadingWords,
   lateRowWords,
   sortLate,
   splitLate,
 } from "../domain/late-tasks";
 import type { DelayFact } from "../domain/owner-reports";
+import { type PersonTasks, subtotal } from "../domain/tasks-by-person";
 
 const NOW = new Date("2026-11-08T12:30:00Z");
 
@@ -97,5 +99,47 @@ describe("Late and overdue tasks (v3.11, as drawn)", () => {
     const charts = lateCharts([delay({}), delay({ taskId: "2", clientName: null })]);
     expect(charts.byLabel.map((bar) => bar.label)).toEqual(["Delta Motors", "No label"]);
     expect(charts.byType).toEqual([{ key: "Edit", label: "Edit", count: 2 }]);
+  });
+
+  it("the heading's counts equal the blocks' subtotals; the Owner's own tasks are never listed", () => {
+    const row = (memberId: string, over: Partial<PersonTasks>): PersonTasks => ({
+      memberId,
+      fullName: memberId,
+      engagement: "permanent",
+      due: 0,
+      dueDone: 0,
+      ownedCompleted: 0,
+      onTime: 0,
+      completedLate: 0,
+      helped: 0,
+      revisionLoops: 0,
+      handInHours: null,
+      notedInHours: null,
+      openNow: 0,
+      overdueNow: 0,
+      ...over,
+    });
+    const rows = [
+      row("a", { ownedCompleted: 1, completedLate: 1, openNow: 1, overdueNow: 1 }),
+      row("f", { engagement: "freelance", openNow: 1, overdueNow: 1 }),
+    ];
+    const facts = [
+      delay({ taskId: "1", primaryOwnerId: "a", open: false, handedInAt: "2026-11-06T12:30:00Z" }),
+      delay({ taskId: "2", primaryOwnerId: "a" }),
+      delay({ taskId: "3", primaryOwnerId: "f" }),
+      delay({ taskId: "4", primaryOwnerId: "owner" }),
+    ];
+    const split = lateForRows(facts, rows);
+    const employees = subtotal(rows.filter((r) => r.engagement === "permanent"));
+    const freelancers = subtotal(rows.filter((r) => r.engagement === "freelance"));
+    expect(lateCounts(split.employees)).toEqual({
+      total: 2,
+      late: employees.completedLate,
+      overdue: employees.overdueNow,
+    });
+    expect(lateCounts(split.freelancers).overdue).toBe(freelancers.overdueNow);
+    expect([...split.employees, ...split.freelancers].map((fact) => fact.taskId)).not.toContain(
+      "4",
+    );
   });
 });

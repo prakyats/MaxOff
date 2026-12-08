@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { startEarly } from "@/core/lib/start-early";
+import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
@@ -24,7 +25,7 @@ import {
   type PersonLook,
   type PersonTasks,
   sortQuery,
-  splitLate,
+  lateForRows,
 } from "@/modules/reports";
 import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
 import type { TeamMember } from "@/modules/team";
@@ -89,7 +90,7 @@ export default async function PeopleReportPage({
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
           <Suspense fallback={<LateTasksSkeleton />}>
-            <DelaysSection delays={delays} directory={directory} />
+            <DelaysSection delays={delays} facts={facts} />
           </Suspense>
         </section>
       </div>
@@ -112,7 +113,10 @@ async function PeopleSection({
   const looks = new Map<string, PersonLook>(
     members.map((member) => [
       member.id,
-      { jobTitle: member.jobTitle, avatarFileId: member.avatarFileId },
+      {
+        roleLine: member.engagement === "freelance" ? "Freelancer" : ROLE_LABELS[member.role],
+        avatarFileId: member.avatarFileId,
+      },
     ]),
   );
   if (rows.length === 0) {
@@ -143,16 +147,16 @@ async function PeopleSection({
 
 async function DelaysSection({
   delays,
-  directory,
+  facts,
 }: {
   delays: Promise<DelayFact[]>;
-  directory: Promise<TeamMember[]>;
+  facts: Promise<PersonTasks[]>;
 }) {
-  const [facts, members] = await Promise.all([delays, directory]);
-  const people = new Map(members.map((member) => [member.id, member]));
+  const [late, rows] = await Promise.all([delays, facts]);
+  const people = new Map(rows.map((row) => [row.memberId, row]));
   return (
     <LateTasks
-      split={splitLate(facts, (id) => people.get(id)?.engagement)}
+      split={lateForRows(late, rows)}
       nameOf={(id) => people.get(id)?.fullName ?? "Someone"}
       now={systemClock()}
     />

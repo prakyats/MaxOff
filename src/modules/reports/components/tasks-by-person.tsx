@@ -162,8 +162,12 @@ function hours(value: number | null): number | null {
   return value === null ? null : Math.round(value * 10) / 10;
 }
 
-/** What the page knows of a person from the directory read: the job title and the avatar. */
-export type PersonLook = { jobTitle: string | null; avatarFileId: string | null };
+/** What the page knows of a person from the directory read: the role line and the avatar. */
+export type PersonLook = {
+  /** The line under the name, as drawn: "Admin", "Crew" or "Freelancer". */
+  roleLine: string | null;
+  avatarFileId: string | null;
+};
 
 export type RowScale = { done: number; handInDays: number; notedHours: number };
 
@@ -201,9 +205,9 @@ function PersonRow({
             <span className="block truncate text-sm font-medium" data-slot="person-name">
               {row.fullName}
             </span>
-            {look?.jobTitle ? (
+            {look?.roleLine ? (
               <small className="text-muted-foreground block truncate text-xs">
-                {look.jobTitle}
+                {look.roleLine}
               </small>
             ) : null}
           </span>
