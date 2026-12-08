@@ -29,3 +29,4 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 - C: "0 overdue" stays neutral at 0. D: no "Free now" reserved box. F: the bar scales to the block's highest count.
 - E: "Late and overdue tasks" built as drawn from `report_task_delays` (no new SQL): counts beside the heading, By task type and By client label bar charts (at most 5 bars, the rest as "Other"), the list (red dot overdue now, amber handed in late, the reason in quotes), its first 3 rows and "See all n · Freelancers apart: …", which opens the rest in place (a `<details>`, no history), freelancers' rows last.
 - Guide picture (d): none until the final retake (advisor OK).
+- #person-‹id› anchor on every row (`ScrollToHashCard prefix="person-"`), for v3.12's "‹Name›'s tasks" link; no history.

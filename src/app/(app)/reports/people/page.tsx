@@ -26,6 +26,7 @@ import {
   sortQuery,
   splitLate,
 } from "@/modules/reports";
+import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
@@ -124,6 +125,8 @@ async function PeopleSection({
   // Employees always (their subtotal is the landing's Tasks card); freelancers when there are any.
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      {/* v3.12: Month's "‹Name›'s tasks" lands on that person's row (#person-‹id›), no history. */}
+      <ScrollToHashCard prefix="person-" />
       {peopleBlocks(rows, sort)
         .filter((block) => block.engagement === "permanent" || block.rows.length > 0)
         .map((block) => (

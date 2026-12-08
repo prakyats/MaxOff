@@ -120,6 +120,9 @@ test.describe("the Owner's reports", () => {
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
       // A row opens the person.
       await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
+      // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
+      const id = await rows.first().getAttribute("data-member");
+      await expect(rows.first()).toHaveAttribute("id", `person-${id}`);
     }
   });
 

@@ -176,7 +176,8 @@ function PersonRow({
   return (
     <DrillLink
       href={`/people/${row.memberId}`}
-      className={ROW_CLASS}
+      id={`person-${row.memberId}`}
+      className={cn(ROW_CLASS, "scroll-mt-4")}
       data-slot="person-row"
       data-member={row.memberId}
       aria-label={`${row.fullName}: ${row.ownedCompleted} done, ${row.openNow} open, ${row.overdueNow} overdue`}
