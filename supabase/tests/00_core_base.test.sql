@@ -209,7 +209,10 @@ insert into app_internal values
   -- v2.0.1: per-half leave conflicts, their message and label, the two halves of a date and the
   -- day settled from them (migration split_leave_days, pgTAP 150)
   ('leave_conflict'), ('leave_conflict_message'), ('leave_label'), ('leave_halves'),
-  ('attendance_settle_halves');
+  ('attendance_settle_halves'),
+  -- v3.13: the pay-day reminder's due day and the 08:00 job itself, service_role only (pg_cron)
+  -- (migration v313_pay_day_reminder, pgTAP 180-181)
+  ('expense_pay_day_due'), ('expense_pay_day_reminder');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
