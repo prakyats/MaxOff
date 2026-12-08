@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { cycleAmountLabel, cycleAmountNote } from "../domain/billing";
 import {
+  barShare,
+  lakhs,
+  categoryRows,
+  clientNotes,
+  clientScale,
   advanceTotals,
   exceptionsOf,
   filterLines,
@@ -734,5 +739,93 @@ describe("the six month rows (v3.6)", () => {
   it("labels a month short, with its year when it is not the shown month's", () => {
     expect(shortMonth("2026-07-01", "2026-12-01")).toBe("Jul");
     expect(shortMonth("2025-12-01", "2026-03-01")).toBe("Dec 2025");
+  });
+});
+
+describe("v3.12: by category and by client, each adding up to the ring", () => {
+  const month = read({
+    cycles: [
+      cycle(),
+      cycle({
+        cycle_id: Y2,
+        client_id: C2,
+        client_name: "acme Studio",
+        project_id: P4,
+        category: "additional_work",
+        achieved: 1000.33,
+        held: true,
+      }),
+    ],
+    projects: [
+      project({ achieved: 20000.17, achieved_calculated: 20000.17 }),
+      project({ project_id: P3, category: "additional_work", amount: 5000, potential: 5000 }),
+    ],
+  });
+  const all = revenueView(month, "all");
+  const paise = (n: number) => Math.round(n * 100);
+  const sum = (values: number[]) => values.reduce((total, n) => total + paise(n), 0);
+
+  it("lists all three categories in the filter's order, ₹0 of ₹0 for one with no line", () => {
+    expect(all.categories.map((row) => row.category)).toEqual([
+      "retainer",
+      "project",
+      "additional_work",
+    ]);
+    expect(categoryRows(read({ projects: [] }).lines)).toEqual([
+      { category: "retainer", potential: 42718, achieved: 13333.34 },
+      { category: "project", potential: 0, achieved: 0 },
+      { category: "additional_work", potential: 0, achieved: 0 },
+    ]);
+  });
+
+  it("Σ category achieved and potential == the ring's Achieved and Potential (in paise)", () => {
+    expect(sum(all.categories.map((row) => row.achieved))).toBe(paise(all.totals.achieved));
+    expect(sum(all.categories.map((row) => row.potential))).toBe(paise(all.totals.potential));
+  });
+
+  it("Σ client achieved and potential == the ring's Achieved and Potential (in paise)", () => {
+    expect(sum(all.clients.map((client) => client.totals.achieved))).toBe(
+      paise(all.totals.achieved),
+    );
+    expect(sum(all.clients.map((client) => client.totals.potential))).toBe(
+      paise(all.totals.potential),
+    );
+  });
+
+  it("keeps every category row under a filter, so the split is visible without tapping", () => {
+    expect(revenueView(month, "project").categories).toEqual(all.categories);
+  });
+
+  it("draws every client against one scale, with a mark at potential", () => {
+    const scale = clientScale(all.clients);
+    expect(scale).toBe(Math.max(...all.clients.map((client) => client.totals.potential)));
+    expect(barShare(scale, scale)).toBe(100);
+    expect(barShare(0, scale)).toBe(0);
+    expect(barShare(5, 0)).toBe(0);
+    expect(barShare(200, 100)).toBe(100);
+  });
+
+  it("notes what is on hold and what is not priced, quiet otherwise", () => {
+    const acme = all.clients.find((client) => client.clientName === "acme Studio")!;
+    const zeta = all.clients.find((client) => client.clientName === "Zeta Foods")!;
+    expect(clientNotes(acme)).toEqual([
+      expect.stringMatching(/^₹[\d,.]+ on hold$/),
+      "1 not priced",
+    ]);
+    expect(clientNotes(zeta)).toEqual(["1 not priced"]);
+    expect(clientNotes({ ...zeta, lines: [], totals: { ...zeta.totals, onHold: 0 } })).toEqual([]);
+  });
+});
+
+describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
+  it("writes lakhs from ₹1 L up, rupees under it", () => {
+    expect(lakhs(655000)).toBe("₹6.55 L");
+    expect(lakhs(720000)).toBe("₹7.2 L");
+    expect(lakhs(100000)).toBe("₹1.0 L");
+    // Owner, 8 Dec: under ₹1 L in rupees.
+    expect(lakhs(30000)).toBe("₹30,000");
+    expect(lakhs(3000)).toBe("₹3,000");
+    expect(lakhs(3333.34)).toBe("₹3,333");
+    expect(lakhs(0)).toBe("₹0");
   });
 });

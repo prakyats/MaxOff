@@ -197,7 +197,7 @@ export {
   workingDaysLeftWords,
 } from "./domain/brief";
 /** The Month report's day strips (v3.6, `report_people_days_v2`: one row per person). */
-export { stripLabel, stripsOf, stripTally } from "./domain/people-days";
+export { calendarDays, stripLabel, stripsOf, stripTally } from "./domain/people-days";
 /** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
 export {
   blockTotals,

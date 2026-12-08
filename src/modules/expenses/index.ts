@@ -15,10 +15,27 @@ export {
   getReceiptAbove,
   listApprovedInMonth,
   listApprovedUnpaid,
+  listApprovedUnpaidClaims,
   listMemberMonthClaims,
+  listMemberUnpaidClaims,
   listOwnClaims,
   listPendingClaims,
 } from "./data/claims";
 export type { ClaimSetup, ExpenseClaim } from "./domain/claims";
-export { claimsLabel, formatRupees, unpaidTotal, unpaidSoFar } from "./domain/claims";
+export {
+  claimsLabel,
+  formatRupees,
+  payGroups,
+  personClaims,
+  unpaidTotal,
+  unpaidSoFar,
+} from "./domain/claims";
 export { ExpensesToPayRow } from "./components/expenses-to-pay-row";
+export {
+  PAY_CARD,
+  PAY_HEAD,
+  PAY_LIST,
+  PAY_MORE,
+  PAY_ROW,
+  PAY_WHO,
+} from "./components/expenses-to-pay-layout";

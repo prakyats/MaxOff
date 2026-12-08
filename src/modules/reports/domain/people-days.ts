@@ -87,3 +87,34 @@ export function stripTally(
     todayWorking: dates.includes(today),
   };
 }
+
+/** A calendar cell's word for each state (v3.12, the person's month). */
+const CALENDAR_WORDS: Record<DayStatus, string> = {
+  in: "In",
+  late: "Late",
+  half: "Half day",
+  leave: "Leave",
+  absent: "Absent",
+  waiting: "Not decided",
+  waiting_half: "Not decided",
+  off: "Off",
+  none: "",
+  ahead: "",
+};
+
+/**
+ * v3.12 the person's month calendar (the locked Reports design): their strip's days, each with its
+ * word; a late start says its clock time instead ("10:42 am", from `startTimes` by date).
+ */
+export function calendarDays(
+  days: readonly { date: string; status: DayStatus }[],
+  startTimes: ReadonlyMap<string, string>,
+): { date: string; status: DayStatus; word: string }[] {
+  return days.map((day) => ({
+    ...day,
+    word:
+      day.status === "late"
+        ? (startTimes.get(day.date) ?? CALENDAR_WORDS.late)
+        : CALENDAR_WORDS[day.status],
+  }));
+}

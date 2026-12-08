@@ -2,9 +2,10 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { CalendarCheckIcon, ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { StatusDot } from "@/core/ui/composites/status-badge";
@@ -59,8 +60,14 @@ export function AttendanceHistory({
   today,
   viewpoint = SELF,
   noteDays = [],
+  focusDay,
 }: {
   days: HistoryDay[];
+  /**
+   * v3.12 (locked design, owner 8 Dec): a day the person's month calendar opened (`?day=`). Its
+   * sheet is open on arrival; the address then drops `day`, so a reload or back never reopens it.
+   */
+  focusDay?: string | undefined;
   /** "September 2026", for the empty state. */
   monthName: string;
   /** The IST date: the last 7 days carry the extra work note. */
@@ -70,7 +77,18 @@ export function AttendanceHistory({
   noteDays?: NoteDay[];
 }) {
   // Desktop opens the same timeline in a side sheet; a phone uses DataTable's own sheet.
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(
+    () => days.find((day) => day.workDate === focusDay)?.id ?? null,
+  );
+  useEffect(() => {
+    if (!focusDay) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("day")) return;
+    url.searchParams.delete("day");
+    replaceViewAddress(`${url.pathname}${url.search}${url.hash}`);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const open = days.find((day) => day.id === openId) ?? null;
   // Held here, above both sheets: choosing the action closes the phone's detail sheet.
   const [noteDate, setNoteDate] = useState<string | null>(null);
