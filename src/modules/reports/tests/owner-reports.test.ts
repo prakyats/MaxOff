@@ -11,7 +11,6 @@ import {
   daysWords,
   delayPatterns,
   nextActionWords,
-  delayWords,
   type DelayFact,
   EMPTY_BOARD,
   isSettled,
@@ -138,17 +137,6 @@ describe("the delay patterns (decision 14)", () => {
       ["Cafe", 3],
       ["No client label", 1],
     ]);
-  });
-
-  it("says how late, handed in or still open", () => {
-    const now = new Date("2026-11-08T12:30:00Z");
-    expect(delayWords(delay({ handedInAt: "2026-11-07T12:30:00Z" }), now)).toBe(
-      "Due 5 Nov · handed in 2 days late",
-    );
-    expect(delayWords(delay({}), now)).toBe("Due 5 Nov · still open, 3 days past");
-    expect(delayWords(delay({ handedInAt: "2026-11-05T13:30:00Z" }), now)).toBe(
-      "Due 5 Nov · handed in 1 day late",
-    );
   });
 });
 

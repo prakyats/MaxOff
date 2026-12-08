@@ -9,22 +9,22 @@ import {
   PeriodControls,
   clippedWords,
   type DelayFact,
-  delayPatterns,
-  DelayReport,
-  DelayReportSkeleton,
+  LateTasks,
+  LateTasksSkeleton,
   listDelays,
   listPeopleTasks,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeopleSort,
   parsePeriod,
+  type Period,
   peopleBlocks,
   PeopleBlockView,
   type PeopleSort,
   PeopleSortControl,
   type PersonLook,
   type PersonTasks,
-  ReportHeading,
   sortQuery,
+  splitLate,
 } from "@/modules/reports";
 import type { TeamMember } from "@/modules/team";
 
@@ -82,14 +82,12 @@ export default async function PeopleReportPage({
         {/* As drawn (advisor 3 Dec 2026): no wrapper heading; the page is "Tasks by person" and the
             blocks' own "Employees" and "Freelancers" are the section's headings. */}
         <section aria-label="Tasks by person" className="flex min-w-0 flex-col gap-2">
-          <PeopleSortControl period={period} sort={sort} />
           <Suspense fallback={<PeopleSkeleton />}>
-            <PeopleSection facts={facts} directory={directory} sort={sort} />
+            <PeopleSection facts={facts} directory={directory} sort={sort} period={period} />
           </Suspense>
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="delays-title">Late and overdue tasks</ReportHeading>
-          <Suspense fallback={<DelayReportSkeleton />}>
+          <Suspense fallback={<LateTasksSkeleton />}>
             <DelaysSection delays={delays} directory={directory} />
           </Suspense>
         </section>
@@ -102,10 +100,12 @@ async function PeopleSection({
   facts,
   directory,
   sort,
+  period,
 }: {
   facts: Promise<PersonTasks[]>;
   directory: Promise<TeamMember[]>;
   sort: PeopleSort;
+  period: Period;
 }) {
   const [rows, members] = await Promise.all([facts, directory]);
   const looks = new Map<string, PersonLook>(
@@ -125,11 +125,14 @@ async function PeopleSection({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {peopleBlocks(rows, sort)
-        .filter(
-          (block) => block.engagement === "permanent" || block.rows.length + block.quiet.length > 0,
-        )
+        .filter((block) => block.engagement === "permanent" || block.rows.length > 0)
         .map((block) => (
-          <PeopleBlockView key={block.engagement} block={block} looks={looks} />
+          <PeopleBlockView
+            key={block.engagement}
+            block={block}
+            looks={looks}
+            aside={<PeopleSortControl period={period} sort={sort} />}
+          />
         ))}
     </div>
   );
@@ -143,20 +146,11 @@ async function DelaysSection({
   directory: Promise<TeamMember[]>;
 }) {
   const [facts, members] = await Promise.all([delays, directory]);
-  if (facts.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm" data-slot="delays-empty">
-        No task due in this period ran late.
-      </p>
-    );
-  }
-  const people = new Map(members.map((member) => [member.id, member.fullName]));
-  const nameOf = (id: string) => people.get(id) ?? "Someone";
+  const people = new Map(members.map((member) => [member.id, member]));
   return (
-    <DelayReport
-      patterns={delayPatterns(facts, nameOf)}
-      facts={facts}
-      nameOf={nameOf}
+    <LateTasks
+      split={splitLate(facts, (id) => people.get(id)?.engagement)}
+      nameOf={(id) => people.get(id)?.fullName ?? "Someone"}
       now={systemClock()}
     />
   );

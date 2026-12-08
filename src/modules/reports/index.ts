@@ -157,7 +157,6 @@ export {
   clientTotals,
   daysWords,
   delayPatterns,
-  delayWords,
   stageReport,
   stageWords,
   type ClientWorkFacts,
@@ -173,8 +172,6 @@ export {
   ClientDeliverablesSkeleton,
   ClientWorkCard,
   ClientWorkCardSkeleton,
-  DelayReport,
-  DelayReportSkeleton,
   ReportHeading,
   ReportHeadingSkeleton,
   StageCardSkeleton,
@@ -204,7 +201,6 @@ export { stripLabel, stripsOf, stripTally } from "./domain/people-days";
 /** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
 export {
   blockTotals,
-  hasTasks,
   parsePeopleSort,
   peopleBlocks,
   type PeopleBlock,
@@ -224,3 +220,18 @@ export {
   type PersonLook,
   SubtotalLine,
 } from "./components/tasks-by-person";
+/** Tasks by person's "Late and overdue tasks" (v3.11, as drawn; `report_task_delays`). */
+export { LateTasks, LateTasksSkeleton } from "./components/late-tasks";
+export {
+  chartBars,
+  daysPast,
+  freelancersApartWords,
+  isOverdue,
+  lateCharts,
+  lateCounts,
+  lateHeadingWords,
+  lateRowWords,
+  type LateSplit,
+  sortLate,
+  splitLate,
+} from "./domain/late-tasks";

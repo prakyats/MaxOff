@@ -11,7 +11,10 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 ### What the Owner will notice (Reports → Tasks by person)
 - One row per person instead of a card: what they completed (green on time, amber late, "+n helped" apart), how many of their own were on time, open tasks as dots (red = overdue), revision loops, first hand-in and "noted in" (working hours, 10 am to 6 pm on working days).
 - Every task counts once, for its primary owner; employees and freelancers each get a subtotal line. The employees' line matches the Tasks card on Reports.
-- Sort: Name (default) · Open · Overdue. Back still returns to Reports.
+- Sort: Name (default) · Open · Overdue, beside the Employees heading. Back still returns to Reports.
+- Everyone is listed, even with no tasks in the period.
+- Late and overdue tasks: counts beside the heading, two small charts (by task type, by client label), then the list with red (overdue) and amber (late) dots and the late reason; "See all" opens the rest, freelancers last.
+- On the Reports landing, "Most open" counts each task once, for its primary owner, so it matches that person's row; the Tasks and Team cards' small lines wrap instead of being cut.
 
 ### What Admins and the Crew will notice
 - Nothing.

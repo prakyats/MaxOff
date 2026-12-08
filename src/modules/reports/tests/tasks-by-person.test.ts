@@ -88,11 +88,15 @@ describe("Tasks by person (v3.11)", () => {
     expect(sortQuery("overdue")).toBe("sort=overdue");
   });
 
-  it("employees first, freelancers apart; the quiet fold into their own line", () => {
+  it("employees first, freelancers apart; everyone a row, with or without tasks", () => {
     const [employees, freelancers] = peopleBlocks(ROWS, "name");
     expect(employees?.engagement).toBe("permanent");
-    expect(employees?.rows.map((row) => row.fullName)).toEqual(["Arjun", "Bala", "Chitra"]);
-    expect(employees?.quiet.map((row) => row.fullName)).toEqual(["Quiet"]);
+    expect(employees?.rows.map((row) => row.fullName)).toEqual([
+      "Arjun",
+      "Bala",
+      "Chitra",
+      "Quiet",
+    ]);
     expect(freelancers?.rows.map((row) => row.fullName)).toEqual(["Farah"]);
   });
 

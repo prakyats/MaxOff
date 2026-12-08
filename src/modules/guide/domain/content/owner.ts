@@ -985,19 +985,19 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each person's tasks for a week, a month or a range of dates.",
           blocks: [
             text(
-              "Tasks by person shows each person's tasks for the period you choose, one row per person so you can compare down the page. Every task is counted once, for its primary owner. Employees come first; freelancers are listed apart with their own subtotal. The list is in name order; Sort (Name · Open · Overdue) puts the most open or most overdue first. Nothing is scored.",
+              "Tasks by person shows each person's tasks for the period you choose, one row per person so you can compare down the page. Every task is counted once, for its primary owner. Employees come first; freelancers are listed apart with their own subtotal. The list is in name order; Sort (Name · Open · Overdue, beside the Employees heading) puts the most open or most overdue first. Nothing is scored.",
             ),
             steps(
               "Open Reports.",
               "Tap Tasks by person at the top right of the Tasks card.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
-              "To change the order, tap Name, Open or Overdue next to Sort. Back still returns to Reports.",
+              'To change the order, tap Name, Open or Overdue after "Sort:" beside the Employees heading. Back still returns to Reports.',
               'Read a person\'s row: the bar is what they completed as primary owner, green on time and amber late, with "+n helped" for tasks they helped on (never added up). Then how many of their own were on time, their open tasks as dots (red = overdue), revision loops, the typical time to the first hand-in, and "noted in": the typical working hours (10 am to 6 pm on working days) before they tapped Task Noted. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
               'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 revision loops") is the same as the Tasks card on Reports.',
-              'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
+              'Scroll to "Late and overdue tasks": the employees\' tasks due in the period that were handed in late or are still open, with how many of each beside the heading. Two small charts count them by task type and by client label. Under them, the list: a red dot is overdue now, an amber dot was handed in late, with the late reason in quotes. Tap a task to open it. "See all" opens the rest in place, with the freelancers\' late tasks at the end.',
             ),
             note(
-              "Completed counts tasks you approved, once, for the task's primary owner. People with no tasks in the period are named in one line under their block.",
+              "Completed counts tasks you approved, once, for the task's primary owner. Everyone is listed, even with no tasks in the period.",
             ),
             note(
               "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",

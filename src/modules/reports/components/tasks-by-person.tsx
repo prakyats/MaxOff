@@ -1,4 +1,5 @@
 import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -41,45 +42,45 @@ export function PeopleSortControl({
   period: Period | null;
   sort: PeopleSort | null;
 }) {
+  // As drawn: "Sort: Name · Open · Overdue" in the Employees heading; each word a 44 px tap area
+  // that overlaps the 20 px heading row (negative margins), so the row keeps its height.
   return (
-    <div className="flex min-h-11 items-center gap-3" data-slot="people-sort">
-      <span className="text-muted-foreground text-sm" id="people-sort-label">
-        Sort
-      </span>
-      <nav
-        aria-labelledby="people-sort-label"
-        className="bg-muted grid flex-1 grid-cols-3 gap-1 rounded-lg p-1 md:w-72 md:flex-none"
-      >
-        {PEOPLE_SORTS.map((option) => {
+    <small className="text-muted-foreground flex items-center text-xs" data-slot="people-sort">
+      <span id="people-sort-label">Sort:</span>
+      <nav aria-labelledby="people-sort-label" className="flex items-center">
+        {PEOPLE_SORTS.map((option, index) => {
           const label = PEOPLE_SORT_LABELS[option];
           const className = cn(
-            "flex min-h-11 items-center justify-center rounded-md px-2 text-sm font-medium select-none",
-            sort === option
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
+            "-my-3 inline-flex min-h-11 min-w-11 items-center justify-center px-1 select-none",
+            sort === option ? "text-foreground font-medium" : "hover:text-foreground",
           );
-          return period === null ? (
-            <span key={option} className={className}>
-              {label}
-            </span>
-          ) : (
-            <ViewLink
-              key={option}
-              href={periodHref(
-                period,
-                "/reports/people",
-                option === "name" ? undefined : `sort=${option}`,
+          return (
+            <span key={option} className="flex items-center">
+              {index > 0 ? <span aria-hidden>·</span> : null}
+              {period === null ? (
+                <span className={className}>{label}</span>
+              ) : (
+                <ViewLink
+                  href={periodHref(
+                    period,
+                    "/reports/people",
+                    option === "name" ? undefined : `sort=${option}`,
+                  )}
+                  scroll={false}
+                  aria-current={sort === option ? "page" : undefined}
+                  className={cn(
+                    className,
+                    "focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2",
+                  )}
+                >
+                  {label}
+                </ViewLink>
               )}
-              scroll={false}
-              aria-current={sort === option ? "page" : undefined}
-              className={cn(className, "focus-visible:ring-ring outline-none focus-visible:ring-2")}
-            >
-              {label}
-            </ViewLink>
+            </span>
           );
         })}
       </nav>
-    </div>
+    </small>
   );
 }
 
@@ -303,18 +304,15 @@ export function SubtotalLine({
   );
 }
 
-function names(rows: readonly PersonTasks[]): string {
-  const all = rows.map((row) => row.fullName);
-  if (all.length <= 1) return all[0] ?? "";
-  return `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
-}
-
-/** One block: its heading, the rows under the header, the subtotal, then the quiet line. */
+/** One block: its heading (Sort on the employees'), the rows under the header, the subtotal. */
 export function PeopleBlockView({
   block,
   looks,
+  aside,
 }: {
   block: PeopleBlock;
+  /** The heading row's right side: Sort on the employees' block. */
+  aside?: ReactNode;
   /** Job title and avatar by member id, from the directory read the page already makes. */
   looks: ReadonlyMap<string, PersonLook>;
 }) {
@@ -336,7 +334,9 @@ export function PeopleBlockView({
           <small className="text-muted-foreground text-xs">
             listed apart · not in the landing&apos;s totals
           </small>
-        ) : null}
+        ) : (
+          aside
+        )}
       </div>
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
         {block.rows.length > 0 ? (
@@ -356,11 +356,6 @@ export function PeopleBlockView({
         )}
         <SubtotalLine engagement={block.engagement} total={block.total} />
       </div>
-      {block.quiet.length > 0 ? (
-        <p className="text-muted-foreground text-sm" data-slot="people-quiet">
-          No tasks in this period: {names(block.quiet)}.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -398,7 +393,10 @@ function RowSkeleton() {
 export function PeopleBlockSkeleton({ id }: { id: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
+      <div className="flex min-w-0 items-baseline justify-between gap-3">
+        <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
+        <PeopleSortControl period={null} sort={null} />
+      </div>
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
         <div className={cn("border-border hidden border-b px-5 py-2 md:grid", COLS)}>
           <Skeleton className="h-3 w-16" />

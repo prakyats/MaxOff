@@ -92,6 +92,10 @@ test.describe("the Owner's reports", () => {
     // As drawn (3 Dec 2026): the employees' block heading opens the section.
     await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
+    // v3.11 as drawn: the employees' counts beside the heading, or the quiet line.
+    await expect(
+      report.locator('[data-slot="late-counts"], [data-slot="delays-empty"]').first(),
+    ).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
     await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);
 

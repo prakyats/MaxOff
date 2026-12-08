@@ -69,18 +69,6 @@ export function sortPeople(rows: readonly PersonTasks[], sort: PeopleSort): Pers
   return list.sort(byName);
 }
 
-/** Whether a person has anything in or around the period (else they fold into one quiet line). */
-export function hasTasks(row: PersonTasks): boolean {
-  return (
-    row.due > 0 ||
-    row.ownedCompleted > 0 ||
-    row.helped > 0 ||
-    row.openNow > 0 ||
-    row.revisionLoops > 0 ||
-    row.notedInHours !== null
-  );
-}
-
 export type Subtotal = Pick<
   PersonTasks,
   | "due"
@@ -123,9 +111,8 @@ export function subtotal(rows: readonly PersonTasks[]): Subtotal {
 
 export type PeopleBlock = {
   engagement: Engagement;
+  /** Every person of the block, with or without tasks (owner 8 Dec 2026, answer B). */
   rows: PersonTasks[];
-  quiet: PersonTasks[];
-  /** Every row of the block, the quiet ones included (they add nothing). */
   total: Subtotal;
 };
 
@@ -133,15 +120,7 @@ export type PeopleBlock = {
 export function peopleBlocks(rows: readonly PersonTasks[], sort: PeopleSort): PeopleBlock[] {
   return ENGAGEMENTS.map((engagement) => {
     const mine = rows.filter((row) => row.engagement === engagement);
-    return {
-      engagement,
-      rows: sortPeople(mine.filter(hasTasks), sort),
-      quiet: sortPeople(
-        mine.filter((row) => !hasTasks(row)),
-        "name",
-      ),
-      total: subtotal(mine),
-    };
+    return { engagement, rows: sortPeople(mine, sort), total: subtotal(mine) };
   });
 }
 

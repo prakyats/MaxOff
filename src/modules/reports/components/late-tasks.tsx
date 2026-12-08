@@ -1,0 +1,227 @@
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
+
+import { cn } from "@/core/lib/utils";
+import { Skeleton } from "@/core/ui/primitives/skeleton";
+
+import {
+  freelancersApartWords,
+  isOverdue,
+  LATE_LIST_FIRST,
+  lateCharts,
+  lateCounts,
+  lateHeadingWords,
+  lateRowWords,
+  type LateSplit,
+  sortLate,
+} from "../domain/late-tasks";
+import type { DelayFact, DelayGroup } from "../domain/owner-reports";
+
+/**
+ * "Late and overdue tasks" as drawn (v3.11; locked design page 6; owner 8 Dec 2026, answer E):
+ * the heading with its employees' counts, two small bar charts (by task type, by client label),
+ * then the list (red dot: overdue now; amber: handed in late; the late reason in quotes), its
+ * first three rows and "See all n", which opens the rest in place (no history).
+ */
+
+const CARD = "border-border bg-card min-w-0 rounded-lg border";
+const CHART_HEIGHT = "h-[120px]";
+
+function Heading({ words }: { words: string | null }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-2">
+      <h2
+        id={words === null ? undefined : "delays-title"}
+        className="flex h-5 shrink-0 items-center text-sm font-semibold"
+      >
+        Late and overdue tasks
+      </h2>
+      {words === null ? (
+        <Skeleton className="h-3 w-48 max-w-[50%]" />
+      ) : (
+        <small className="text-muted-foreground min-w-0 text-right text-xs" data-slot="late-counts">
+          {words}
+        </small>
+      )}
+    </div>
+  );
+}
+
+function Chart({ title, bars, slot }: { title: string; bars: DelayGroup[]; slot: string }) {
+  const max = Math.max(1, ...bars.map((bar) => bar.count));
+  return (
+    <section className={cn(CARD, "p-4")} data-slot={slot} aria-label={title}>
+      <div className="text-muted-foreground mb-2 text-xs">{title}</div>
+      <div
+        role="img"
+        aria-label={`${title}: ${bars.map((bar) => `${bar.label} ${bar.count}`).join(", ")}`}
+        className={cn("grid auto-cols-fr grid-flow-col items-end gap-2 px-1", CHART_HEIGHT)}
+      >
+        {bars.map((bar) => (
+          <div
+            key={bar.key}
+            className="text-muted-foreground flex h-full min-w-0 flex-col items-center justify-end gap-1 text-xs"
+          >
+            <b className="text-foreground text-sm font-semibold">{bar.count}</b>
+            <i
+              className="bg-neutral/45 block min-h-0.5 w-full max-w-14 rounded-t"
+              style={{ height: `${(bar.count / max) * 100}%` }}
+            />
+            <span className="w-full truncate text-center" title={bar.label}>
+              {bar.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LateRow({
+  fact,
+  nameOf,
+  now,
+}: {
+  fact: DelayFact;
+  nameOf: (memberId: string) => string;
+  now: Date;
+}) {
+  return (
+    <Link
+      href={`/tasks/${fact.taskId}`}
+      className="pressable-row focus-visible:ring-ring border-border flex min-h-14 items-center gap-3 border-t px-4 py-3 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-inset"
+      data-slot="delay-row"
+    >
+      <i
+        aria-hidden
+        className={cn(
+          "block size-2 shrink-0 rounded-full",
+          isOverdue(fact) ? "bg-danger" : "bg-attention",
+        )}
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <b className="truncate text-sm font-medium">{fact.title}</b>
+        <span className="text-muted-foreground text-sm break-words">
+          {lateRowWords(fact, nameOf(fact.primaryOwnerId), now)}
+        </span>
+      </span>
+      <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+    </Link>
+  );
+}
+
+export function LateTasks({
+  split,
+  nameOf,
+  now,
+}: {
+  split: LateSplit;
+  nameOf: (memberId: string) => string;
+  now: Date;
+}) {
+  const employees = sortLate(split.employees, now);
+  const freelancers = sortLate(split.freelancers, now);
+  const counts = lateCounts(employees);
+  const apart = lateCounts(freelancers);
+  const charts = lateCharts(employees);
+  const first = employees.slice(0, LATE_LIST_FIRST);
+  const rest = employees.slice(LATE_LIST_FIRST);
+  if (employees.length === 0 && freelancers.length === 0) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2">
+        <Heading words={lateHeadingWords(counts)} />
+        <p className="text-muted-foreground text-sm" data-slot="delays-empty">
+          No task due in this period ran late.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
+      <Heading words={lateHeadingWords(counts)} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <Chart title="By task type" bars={charts.byType} slot="delays-by-type" />
+        <Chart title="By client label" bars={charts.byLabel} slot="delays-by-label" />
+      </div>
+      <div className={cn(CARD, "overflow-hidden")} data-slot="delay-list">
+        {first.map((fact) => (
+          <LateRow key={fact.taskId} fact={fact} nameOf={nameOf} now={now} />
+        ))}
+        {rest.length > 0 || freelancers.length > 0 ? (
+          <details className="group border-border border-t first:border-t-0">
+            <summary
+              className="pressable-row focus-visible:ring-ring flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden"
+              data-slot="delay-see-all"
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <b className="text-sm font-medium">See all {employees.length}</b>
+                <span className="text-muted-foreground text-sm">
+                  {freelancersApartWords(apart)}
+                </span>
+              </span>
+              <ChevronDownIcon
+                className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
+                aria-hidden
+              />
+            </summary>
+            {rest.map((fact) => (
+              <LateRow key={fact.taskId} fact={fact} nameOf={nameOf} now={now} />
+            ))}
+            {freelancers.length > 0 ? (
+              <>
+                <div className="text-muted-foreground border-border border-t px-4 pt-3 pb-1 text-xs">
+                  Freelancers
+                </div>
+                {freelancers.map((fact) => (
+                  <LateRow key={fact.taskId} fact={fact} nameOf={nameOf} now={now} />
+                ))}
+              </>
+            ) : null}
+          </details>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ChartSkeleton() {
+  return (
+    <div className={cn(CARD, "p-4")}>
+      <span className="mb-2 flex h-4 items-center">
+        <Skeleton className="h-3 w-20" />
+      </span>
+      <div className={cn("grid grid-cols-4 items-end gap-2 px-1", CHART_HEIGHT)}>
+        {["h-3/4", "h-1/2", "h-1/3", "h-1/4"].map((height) => (
+          <Skeleton key={height} className={cn("w-full rounded-t", height)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The section while it reads: the heading (its counts pending), two charts, three rows. */
+export function LateTasksSkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col gap-3" aria-hidden data-slot="delay-report-skeleton">
+      <Heading words={null} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <ChartSkeleton />
+        <ChartSkeleton />
+      </div>
+      <div className={cn(CARD, "overflow-hidden")}>
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="border-border flex min-h-14 items-center gap-3 border-t px-4 py-3 first:border-t-0"
+          >
+            <Skeleton className="size-2 shrink-0 rounded-full" />
+            <span className="flex flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-40" />
+              <Skeleton className="h-3 w-56 max-w-full" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

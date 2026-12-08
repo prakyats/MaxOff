@@ -20,3 +20,12 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 - (b) Table header shortened ("Done · on time · late", "Open now", "Noted in"); the full meanings sit in each header cell's `title` and in the guide text.
 - (d) The guide step no longer shows the old People card picture (pictures paused; it showed the replaced design). Re-add `shot: "owner/report-people"` to the "Read a person's row" step when all pictures are retaken.
 - (a) `LandingCell` (core) words wrap in a two-line box instead of "…"; its skeleton's second line is 32 px to match. Affects the Tasks and Team cards alike.
+
+## Owner rule and answers (8 Dec 2026, via the advisor)
+- Rule: every Reports page is identical to the locked sample; any deviation needs the Owner's approval before it is built.
+- Parity fixes (plain mistakes): the header's exact words and alignment, the drawn column widths, avatar + job title, own on time, thin bars for first hand-in (d) and noted in (h), the phone meta line, the Freelancers subtitle, "n revision loops" in the subtotal.
+- A: Sort is "Sort: Name · Open · Overdue" text links in the Employees heading, each a 44 px tap area (negative margins keep the row 20 px); a view control.
+- B: everyone is a row, with or without tasks (the quiet line is gone).
+- C: "0 overdue" stays neutral at 0. D: no "Free now" reserved box. F: the bar scales to the block's highest count.
+- E: "Late and overdue tasks" built as drawn from `report_task_delays` (no new SQL): counts beside the heading, By task type and By client label bar charts (at most 5 bars, the rest as "Other"), the list (red dot overdue now, amber handed in late, the reason in quotes), its first 3 rows and "See all n · Freelancers apart: …", which opens the rest in place (a `<details>`, no history), freelancers' rows last.
+- Guide picture (d): none until the final retake (advisor OK).

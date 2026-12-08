@@ -76,22 +76,6 @@ export function delayPatterns(
   };
 }
 
-const DAY_MS = 86_400_000;
-
-/** "Due 5 Mar · handed in 2 days late", "Due 20 Mar · still open, 3 days past". */
-export function delayWords(fact: DelayFact, now: Date): string {
-  const due = `Due ${formatIST(new Date(fact.dueAt), "d MMM")}`;
-  const until = fact.handedInAt ? Date.parse(fact.handedInAt) : now.getTime();
-  const days = Math.max(1, Math.round((until - Date.parse(fact.dueAt)) / DAY_MS));
-  const span = days === 1 ? "1 day" : `${days} days`;
-  return fact.handedInAt ? `${due} · handed in ${span} late` : `${due} · still open, ${span} past`;
-}
-
-/** "2 tasks", for a group's count. */
-export function delayCountWords(count: number): string {
-  return count === 1 ? "1 task" : `${count} tasks`;
-}
-
 // Stage durations (R7) ----------------------------------------------------------------------------
 
 /** One stage name's durations: overall (`projectId` null) or in one project. */
