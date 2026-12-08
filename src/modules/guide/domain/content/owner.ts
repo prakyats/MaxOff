@@ -921,9 +921,6 @@ export const OWNER_GUIDE: Guide = {
             "The month as a calendar and the pace; a day in four numbers, then one row per Admin.",
           blocks: [
             text(
-              "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
-            ),
-            text(
               'End of day opens on Today and Yesterday, then the pace: deliverables done a day over the last 14 closed working days, against what is needed to finish the month ("2.0 a day · 2.7 a day needed to finish December"). Needed is what is not done, divided by the working days left after today (days off and holidays are not counted).',
             ),
             text(
@@ -932,10 +929,8 @@ export const OWNER_GUIDE: Guide = {
             steps(
               "Open Reports.",
               "Under More reports, tap End of day, then the day you want in the calendar.",
-              {
-                text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
-                shot: "owner/report-eod",
-              },
+              "A day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
+              'Read "Deliverables by Admin": one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
             ),
             text(
               'Attendance is one row: "In 5" counts everyone who started, including days still waiting for your OK. A waiting day is never counted as present or absent until you decide it. Tap the row for each person\'s day, with Late and how they left.',

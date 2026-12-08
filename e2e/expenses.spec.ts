@@ -447,6 +447,8 @@ test("v3.13: the Owner sets the pay day; a day outside 1 to 28 is refused", asyn
     await field.fill("30");
     await save.click();
     await expect(form).toContainText("Pick a day from 1 to 28.");
+    // The refused value stays to be corrected (owner walk, 8 Dec).
+    await expect(field).toHaveValue("30");
     await field.fill("15");
     await save.click();
     await expect(page.getByText("Pay day saved")).toBeVisible();

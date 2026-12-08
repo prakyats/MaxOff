@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
 import type { Result } from "@/core/errors";
@@ -19,6 +19,9 @@ import { PAY_DAY_MAX } from "../domain/schemas";
  * receipt amount's Save, so this Save is the neutral secondary one (ADR-0015).
  */
 export function PayDayForm({ payDay }: { payDay: number }) {
+  // Controlled, so a refused value stays in the field with its message, to be corrected (owner walk,
+  // 8 Dec): an uncontrolled field is reset to the saved day after the form's action.
+  const [value, setValue] = useState(String(payDay));
   const [state, formAction, pending] = useActionState(
     async (_previous: Result<null> | null, formData: FormData) => {
       const text = String(formData.get("payDay") ?? "").trim();
@@ -62,7 +65,8 @@ export function PayDayForm({ payDay }: { payDay: number }) {
             name="payDay"
             inputMode="numeric"
             autoComplete="off"
-            defaultValue={String(payDay)}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
             className="max-w-24"
             required
           />

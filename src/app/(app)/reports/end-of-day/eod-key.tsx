@@ -31,7 +31,7 @@ export function EodCalendarLegend({ slot = "eod-calendar-key" }: { slot?: string
 function Key({ colour, children }: { colour: string; children: React.ReactNode }) {
   return (
     <span className="inline-flex items-center gap-[5px]">
-      <span aria-hidden className={cn("size-2.5 rounded-sm", colour)} />
+      <span aria-hidden className={cn("size-2.5 rounded-none", colour)} />
       {children}
     </span>
   );

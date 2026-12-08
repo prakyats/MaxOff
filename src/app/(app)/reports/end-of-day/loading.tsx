@@ -1,7 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
-import { formatIST, istDayStart, istWeekday, todayIST } from "@/core/time";
+import { ghostText } from "@/core/lib/ghost-text";
+import { istWeekday, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -9,8 +10,10 @@ import { END_OF_DAY_DESCRIPTION } from "./copy";
 import { EodCalendarLegend, EOD_WEEKDAYS } from "./eod-key";
 import {
   EOD_CALENDAR_CLASS,
+  EOD_CALENDAR_PLACES,
   EOD_CELL_BARS_CLASS,
   EOD_CELL_CLASS,
+  EOD_CELL_SPACE_CLASS,
   EOD_COLUMNS_CLASS,
   EOD_LIST_CLASS,
   EOD_PACE_BARS_CLASS,
@@ -36,7 +39,6 @@ export default function Loading() {
   next.setUTCMonth(next.getUTCMonth() + 1);
   next.setUTCDate(0);
   const days = next.getUTCDate();
-  const month = formatIST(istDayStart(first), "MMMM");
   return (
     <>
       <PageHeader
@@ -63,13 +65,12 @@ export default function Loading() {
                 </li>
               ))}
             </ul>
-            {/* The pace card's words drawn unseen in the page's own type, so they wrap where the
-                card's will at a phone's width and nothing below moves (§14.1). */}
+            {/* The pace card traced with neutral unseen text (core ghostText: no sample fact, as
+                the skeleton also streams to an Admin before the redirect) in the page's own type and
+                fixed line heights, so nothing below moves (§14.1). */}
             <div data-slot="loading-eod-pace" className={EOD_PACE_CLASS}>
               <p className={cn("text-xs", EOD_PACE_TWO_LINES)}>
-                <Unseen>
-                  Deliverables done a day · last 14 closed working days (17 Nov – 6 Dec)
-                </Unseen>
+                <Unseen>{GHOST_TITLE}</Unseen>
               </p>
               <p
                 className={cn(
@@ -77,9 +78,9 @@ export default function Loading() {
                   EOD_PACE_FIGURE_LINES,
                 )}
               >
-                <Unseen>0.0</Unseen>{" "}
+                <Unseen>{GHOST_RATE}</Unseen>{" "}
                 <span className="text-sm font-normal">
-                  <Unseen>a day · 0.0 a day needed to finish {month}</Unseen>
+                  <Unseen>{GHOST_NEEDED}</Unseen>
                 </span>
               </p>
               <div className={EOD_PACE_BARS_CLASS}>
@@ -88,9 +89,7 @@ export default function Loading() {
                 ))}
               </div>
               <p className={cn("mt-1.5 text-xs", EOD_PACE_TWO_LINES)}>
-                <Unseen>
-                  00 done in 14 days. Needed = 00 not done ÷ 11 working days left after today.
-                </Unseen>
+                <Unseen>{GHOST_NOTE}</Unseen>
               </p>
             </div>
           </div>
@@ -117,6 +116,9 @@ export default function Loading() {
                   <span className={EOD_CELL_BARS_CLASS} />
                 </span>
               ))}
+              {Array.from({ length: EOD_CALENDAR_PLACES - blanks - days }, (_, i) => (
+                <span key={`after-${i}`} className={EOD_CELL_SPACE_CLASS} />
+              ))}
             </div>
             <EodCalendarLegend slot="loading-eod-calendar-key" />
           </div>
@@ -126,6 +128,16 @@ export default function Loading() {
     </>
   );
 }
+
+// The pace card's lines as unseen neutral text of about the real words' length (no fact in them).
+const GHOST_TITLE = ghostText(
+  "Deliverables done a day · last 14 closed working days (17 Nov – 6 Dec)",
+);
+const GHOST_RATE = ghostText("2.0");
+const GHOST_NEEDED = ghostText("a day · 2.7 a day needed to finish December");
+const GHOST_NOTE = ghostText(
+  "28 done in 14 days. Needed = 30 not done ÷ 11 working days left after today.",
+);
 
 /** Words drawn unseen in a skeleton, so a line wraps where the page's will. */
 function Unseen({ children }: { children: React.ReactNode }) {

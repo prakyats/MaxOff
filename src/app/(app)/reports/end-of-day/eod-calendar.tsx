@@ -5,6 +5,8 @@ import { eodBarHeight, eodHref, type EodCalendarCell } from "@/modules/reports";
 import { EOD_BAR_COLOURS, EodCalendarLegend, EOD_WEEKDAYS } from "./eod-key";
 import {
   EOD_CALENDAR_CLASS,
+  EOD_CALENDAR_PLACES,
+  EOD_CELL_SPACE_CLASS,
   EOD_CELL_BARS_CLASS,
   EOD_CELL_CLASS,
   EOD_WEEKDAY_CLASS,
@@ -37,6 +39,9 @@ export function EodCalendar({
         {cells.map((cell) => (
           <Cell key={cell.date} cell={cell} />
         ))}
+        {Array.from({ length: EOD_CALENDAR_PLACES - blanks - cells.length }, (_, i) => (
+          <span key={`after-${i}`} aria-hidden className={EOD_CELL_SPACE_CLASS} />
+        ))}
       </div>
       <EodCalendarLegend />
     </>
@@ -49,7 +54,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
       <span className="flex items-baseline gap-1 text-xs leading-4 font-medium tabular-nums">
         {cell.day}
         {cell.state === "today" ? (
-          <span className="text-muted-foreground font-normal">Live</span>
+          <span className="text-muted-foreground hidden font-normal lg:inline">Live</span>
         ) : null}
       </span>
       {cell.bars ? (
@@ -59,8 +64,14 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
           <Bar value={cell.bars.overdue} colour={EOD_BAR_COLOURS.overdue} />
         </span>
       ) : (
-        <span aria-hidden className="text-muted-foreground flex h-4 items-end text-xs leading-4">
-          {cell.off ? "Off" : ""}
+        <span className="text-muted-foreground flex h-4 items-end text-xs leading-4">
+          {cell.off ? <span aria-hidden>Off</span> : null}
+          {/* Phone: "Live" under the day number, as the drawing's phone frame (owner walk, 8 Dec). */}
+          {cell.state === "today" ? (
+            <span aria-hidden className="lg:hidden">
+              Live
+            </span>
+          ) : null}
         </span>
       )}
     </>
@@ -89,7 +100,9 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
       aria-label={cell.label}
       className={cn(
         EOD_CELL_CLASS,
-        cell.state === "today" ? "border-foreground" : "border-border",
+        cell.state === "today"
+          ? "border-foreground ring-foreground ring-1 ring-inset"
+          : "border-border",
         "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2",
       )}
     >
@@ -101,7 +114,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
 function Bar({ value, colour }: { value: number; colour: string }) {
   return (
     <span
-      className={cn("flex-1 rounded-none", colour)}
+      className={cn("min-h-0.5 flex-1 rounded-none", colour)}
       style={{ height: `${eodBarHeight(value)}%` }}
     />
   );

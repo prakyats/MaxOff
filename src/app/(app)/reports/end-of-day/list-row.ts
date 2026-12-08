@@ -45,3 +45,10 @@ export const EOD_PAGER_CLASS =
  */
 export const EOD_PACE_TWO_LINES = "min-h-8 lg:min-h-0";
 export const EOD_PACE_FIGURE_LINES = "min-h-14 lg:min-h-0";
+
+/**
+ * Six weeks of places, always (owner walk, 8 Dec): a month that needs five or six rows keeps the same
+ * height, so paging to another month never moves the page. Empty places hold a cell's height.
+ */
+export const EOD_CALENDAR_PLACES = 42;
+export const EOD_CELL_SPACE_CLASS = "min-h-12 lg:min-h-16";
