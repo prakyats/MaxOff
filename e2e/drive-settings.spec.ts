@@ -68,6 +68,9 @@ test.describe("the Owner", () => {
     const connect = page.getByRole("link", { name: "Connect Google Drive" });
     await expect(connect).toHaveAttribute("href", "/api/drive/connect");
     await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Reconnect" })).toHaveCount(0);
+    // The heading alone names the state; the line under it starts with what to do (owner, 26 Nov).
+    await expect(page.getByText(/^Connect the studio's Google account/)).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     const start = await page.request.get("/api/drive/connect", { maxRedirects: 0 });
@@ -102,6 +105,9 @@ test.describe("the Owner", () => {
     await expect(space).toContainText("300 GB free of 2 TB");
     await expect(space.getByRole("meter")).toHaveAttribute("aria-valuenow", "85");
     await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
+    // Reconnect is only for "Needs reconnecting" (v4.0 walk check 3).
+    await expect(page.getByRole("link", { name: "Reconnect" })).toHaveCount(0);
+    await expect(page.getByText(/^MaxOff will archive client work/)).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     await hydrated(page);
@@ -127,6 +133,29 @@ test.describe("the Owner", () => {
       "primary",
     );
     await expect(page.locator('[data-slot="drive-space"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Use another account" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  });
+
+  test("coming back to the page shows the state now, without a reload", async ({ page }) => {
+    // v4.0 walk check 1: a tab left open while Google ran elsewhere, or a page restored by Back
+    // from Google, showed the old state until a reload.
+    await resetDrive();
+    await page.goto("/settings/drive");
+    await expect(page.getByRole("heading", { name: "Not connected" })).toBeVisible();
+    await hydrated(page);
+    const entries = await page.evaluate(() => history.length);
+
+    await connectedDrive("connected", 400_000_000_000);
+    await page.evaluate(() =>
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+    );
+    await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
+
+    await resetDrive();
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("heading", { name: "Not connected" })).toBeVisible();
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 
   test("installed: back from Google Drive returns to Settings, and closes Disconnect first", async ({
