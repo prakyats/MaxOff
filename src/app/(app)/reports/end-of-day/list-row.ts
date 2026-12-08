@@ -4,7 +4,7 @@
  * row's height and padding around its two lines (the day, then live / saved / not saved).
  */
 export const EOD_LIST_CLASS =
-  "border-border divide-border divide-y overflow-hidden rounded-lg border";
+  "border-border bg-card divide-border divide-y overflow-hidden rounded-lg border shadow-sm";
 
 export const EOD_ROW_CLASS = "flex min-h-14 items-center gap-3 px-4 py-3";
 
@@ -15,19 +15,24 @@ export const EOD_ROW_CLASS = "flex min-h-14 items-center gap-3 px-4 py-3";
  */
 export const EOD_COLUMNS_CLASS = "grid items-start gap-4 lg:grid-cols-2";
 
-export const EOD_PACE_CLASS = "border-border rounded-lg border p-4";
+export const EOD_PACE_CLASS = "border-border bg-card rounded-lg border p-4 shadow-sm lg:px-5";
 
 /** The 14 bars' box under the pace figure. */
-export const EOD_PACE_BARS_CLASS = "mt-3 flex h-12 items-end gap-1";
+export const EOD_PACE_BARS_CLASS = "mt-2.5 flex h-16 items-end gap-[3px] px-1";
 
 export const EOD_CALENDAR_CLASS = "grid grid-cols-7 gap-1";
 
-export const EOD_WEEKDAY_CLASS = "text-muted-foreground py-1 text-center text-xs";
+export const EOD_WEEKDAY_CLASS = "text-muted-foreground text-center text-xs";
 
 export const EOD_CELL_CLASS =
-  "flex min-h-14 min-w-0 flex-col items-stretch gap-1 rounded-md border px-1 pt-1 pb-1.5";
+  "bg-card flex min-h-12 min-w-0 flex-col items-stretch justify-between rounded-md border px-[5px] py-1 lg:min-h-16 lg:px-2 lg:py-1.5";
 
 /** The three bars' box inside a cell. */
-export const EOD_CELL_BARS_CLASS = "flex h-6 items-end justify-center gap-0.5";
+export const EOD_CELL_BARS_CLASS = "flex h-4 items-end gap-0.5";
 
-export const EOD_LEGEND_CLASS = "text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs";
+export const EOD_LEGEND_CLASS =
+  "text-muted-foreground mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs";
+
+/** The month pager: ‹ month › across the column on a phone, together on the left on a laptop. */
+export const EOD_PAGER_CLASS =
+  "mb-3 flex min-h-11 items-center justify-between gap-2 lg:justify-start lg:gap-1";

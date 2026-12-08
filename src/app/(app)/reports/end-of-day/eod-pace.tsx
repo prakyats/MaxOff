@@ -41,7 +41,7 @@ export function EodPace({
         </p>
       ) : (
         <>
-          <p className="mt-1 text-2xl leading-8 font-semibold tabular-nums">
+          <p className="text-xl leading-7 font-semibold tabular-nums">
             {rateWords(average.perDay)}{" "}
             <span className="text-muted-foreground text-sm font-normal" data-slot="eod-pace-needed">
               a day · {neededWords(needed, notDone, month)}
@@ -55,18 +55,12 @@ export function EodPace({
             {average.days.map((day) => (
               <span
                 key={day.date}
-                className={cn(
-                  "flex-1 rounded-t-sm",
-                  day.done > 0 ? EOD_BAR_COLOURS.done : "bg-muted",
-                )}
-                style={{
-                  height:
-                    day.done > 0 ? `${Math.max(Math.round((day.done / scale) * 100), 8)}%` : "4%",
-                }}
+                className={cn("min-h-0.5 max-w-14 flex-1 rounded-t-sm", EOD_BAR_COLOURS.done)}
+                style={{ height: `${Math.round((day.done / scale) * 100)}%` }}
               />
             ))}
           </div>
-          <p data-slot="eod-pace-note" className="text-muted-foreground mt-2 text-xs">
+          <p data-slot="eod-pace-note" className="text-muted-foreground mt-1.5 text-xs">
             {paceNote(average, notDone, daysLeft)}
           </p>
         </>

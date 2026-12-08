@@ -59,7 +59,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
           <Bar value={cell.bars.overdue} colour={EOD_BAR_COLOURS.overdue} />
         </span>
       ) : (
-        <span aria-hidden className="text-muted-foreground flex h-6 items-end text-xs leading-4">
+        <span aria-hidden className="text-muted-foreground flex h-4 items-end text-xs leading-4">
           {cell.off ? "Off" : ""}
         </span>
       )}
@@ -76,7 +76,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
       <span
         {...shared}
         aria-label={cell.label}
-        className={cn(EOD_CELL_CLASS, "border-transparent opacity-50")}
+        className={cn(EOD_CELL_CLASS, "border-border opacity-35")}
       >
         {body}
       </span>
@@ -89,7 +89,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
       aria-label={cell.label}
       className={cn(
         EOD_CELL_CLASS,
-        cell.state === "today" ? "border-foreground/40" : "border-border",
+        cell.state === "today" ? "border-foreground" : "border-border",
         "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2",
       )}
     >
@@ -101,7 +101,7 @@ function Cell({ cell }: { cell: EodCalendarCell }) {
 function Bar({ value, colour }: { value: number; colour: string }) {
   return (
     <span
-      className={cn("w-1.5 rounded-t-sm", colour, value > 0 ? "min-h-0.5" : "")}
+      className={cn("flex-1 rounded-none", colour)}
       style={{ height: `${eodBarHeight(value)}%` }}
     />
   );

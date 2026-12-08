@@ -15,6 +15,7 @@ import {
   EOD_LIST_CLASS,
   EOD_PACE_BARS_CLASS,
   EOD_PACE_CLASS,
+  EOD_PAGER_CLASS,
   EOD_ROW_CLASS,
   EOD_WEEKDAY_CLASS,
 } from "./list-row";
@@ -63,24 +64,21 @@ export default function Loading() {
               <div className="flex h-4 items-center">
                 <Skeleton className="h-3 w-64 max-w-full" />
               </div>
-              <div className="mt-1 flex h-8 items-center">
-                <Skeleton className="h-6 w-56 max-w-full" />
+              <div className="flex h-7 items-center">
+                <Skeleton className="h-5 w-56 max-w-full" />
               </div>
               <div className={EOD_PACE_BARS_CLASS}>
                 {Array.from({ length: 14 }, (_, i) => (
-                  <Skeleton key={i} className="h-1/2 flex-1 rounded-t-sm rounded-b-none" />
+                  <Skeleton key={i} className="h-1/2 max-w-14 flex-1 rounded-t-sm rounded-b-none" />
                 ))}
               </div>
-              <div className="mt-2 flex h-4 items-center">
+              <div className="mt-1.5 flex h-4 items-center">
                 <Skeleton className="h-3 w-72 max-w-full" />
               </div>
             </div>
           </div>
           <div className="min-w-0">
-            <div
-              data-slot="loading-leave-pager"
-              className="mb-3 flex min-h-11 items-center justify-between gap-2"
-            >
+            <div data-slot="loading-eod-pager" className={EOD_PAGER_CLASS}>
               <Skeleton className="size-11 rounded-md md:size-8" />
               <Skeleton className="h-4 w-28" />
               <Skeleton className="size-11 rounded-md md:size-8" />

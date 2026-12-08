@@ -24,10 +24,10 @@ import {
 } from "@/modules/reports";
 import { getSettings, listHolidays } from "@/modules/settings";
 
-import { LeavePager } from "../../leave/leave-nav";
 import { END_OF_DAY_DESCRIPTION } from "./copy";
 import { EodCalendar } from "./eod-calendar";
 import { EodPace } from "./eod-pace";
+import { EodPager } from "./eod-pager";
 import { EOD_COLUMNS_CLASS, EOD_LIST_CLASS, EOD_ROW_CLASS } from "./list-row";
 
 export const metadata: Metadata = { title: "End of day" };
@@ -137,12 +137,10 @@ export default async function EndOfDayListPage({
           />
         </div>
         <section aria-label="The month's reports" className="min-w-0">
-          <LeavePager
+          <EodPager
             label={monthLabel(month)}
             previous={previous ? href(previous) : null}
             next={next ? href(next) : null}
-            previousLabel="Previous month"
-            nextLabel="Next month"
           />
           <EodCalendar blanks={calendar.blanks} cells={calendar.cells} />
         </section>
