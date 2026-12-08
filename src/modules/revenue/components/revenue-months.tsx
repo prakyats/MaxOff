@@ -109,7 +109,7 @@ export async function RevenueMonths({
                     ) : (
                       // Every drawn row has its chip line: kept, unseen, so all rows are one height.
                       <Badge aria-hidden className="invisible">
-                        So far
+                        {ghostText("So far")}
                       </Badge>
                     )}
                   </span>
