@@ -825,6 +825,7 @@ describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
     // Owner, 8 Dec: under ₹1 L in rupees.
     expect(lakhs(30000)).toBe("₹30,000");
     expect(lakhs(3000)).toBe("₹3,000");
+    expect(lakhs(3333.34)).toBe("₹3,333");
     expect(lakhs(0)).toBe("₹0");
   });
 });

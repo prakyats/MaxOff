@@ -7,7 +7,6 @@ import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
-import { LandingRowSkeleton } from "@/core/ui/composites/landing-card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { DayStripSkeleton } from "@/core/ui/composites/day-strip";
@@ -433,8 +432,9 @@ export function TeamMonthGlance({
             short on a narrow screen (its full words are the link's name), so the card keeps its
             height and nothing reaches past the edge at large text. */}
         {/* The drawn footer (`foot`): the words on the left, who and "Approvals" on the right
-            beside the arrow. On a phone the two always stack (as `LandingRow` and its skeleton do),
-            so the row's height never depends on the names; the names are cut short first. */}
+            beside the arrow, at every width (the drawing's phone frame too). The words wrap to two
+            lines at most and the row keeps two lines' height, so it never depends on the data; the
+            names are cut short first, and at very large text the right side takes its own line. */}
         <DrillLink
           href="/approvals"
           data-slot="team-month-waiting"
@@ -448,22 +448,19 @@ export function TeamMonthGlance({
             "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
           )}
         >
-          <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+          <span className={WAITING_LINE}>
             <span
               className={cn(
-                "max-w-full shrink-0 truncate",
+                WAITING_WORDS,
                 facts.waiting === 0 ? "text-muted-foreground" : "font-medium",
               )}
               data-slot="team-month-waiting-words"
             >
               {waitingWords(facts.waiting)}
             </span>
-            <span
-              className="text-muted-foreground flex min-w-0 text-xs leading-4 sm:min-w-[min(10rem,100%)] sm:flex-1 sm:basis-0 sm:justify-end"
-              data-slot="team-month-waiting-page"
-            >
+            <span className={WAITING_PAGE} data-slot="team-month-waiting-page">
               {facts.waitingPeople.length > 0 ? (
-                <span className="min-w-0 truncate">
+                <span className="min-w-16 truncate">
                   {facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}
                   &nbsp;·&nbsp;
                 </span>
@@ -508,7 +505,11 @@ function FactBox({
 const TEAM_FACTS = "grid grid-cols-2 gap-2";
 /** The waiting row: the landing footer row's box (`LandingRow`), its words and page side by side. */
 const WAITING_ROW =
-  "border-border -mx-4 flex min-h-12 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
+  "border-border -mx-4 flex min-h-14 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
+const WAITING_LINE = "flex min-w-0 flex-1 flex-wrap items-center gap-x-3";
+const WAITING_WORDS = "line-clamp-2 min-w-24 flex-1";
+const WAITING_PAGE =
+  "text-muted-foreground ml-auto flex max-w-full min-w-0 items-center justify-end text-xs";
 /** 68 px: the figure and two label lines, so a label that wraps (or its skeleton's unseen run) never changes the card's height. */
 const FACT_BOX =
   "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
@@ -566,7 +567,22 @@ export function TeamMonthGlanceSkeleton() {
         ))}
       </div>
       <div className="-mb-2 flex flex-col">
-        <LandingRowSkeleton width="w-52" />
+        {/* The waiting row's own boxes, its words unseen (two lines' height, as the row). */}
+        <div className={WAITING_ROW}>
+          <span className={WAITING_LINE}>
+            <span className={WAITING_WORDS}>
+              <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                {ghostText("2 days waiting")}
+              </span>
+            </span>
+            <span className={WAITING_PAGE}>
+              <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+                {ghostText("Approvals")}
+              </span>
+            </span>
+          </span>
+          <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" />
+        </div>
       </div>
     </div>
   );

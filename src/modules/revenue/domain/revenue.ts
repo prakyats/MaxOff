@@ -769,7 +769,8 @@ export function shortMonth(month: string, shown: string): string {
  * Owner only, like the page.
  */
 export function lakhs(amount: number): string {
-  if (Math.abs(amount) < 100000) return formatRupees(amount);
+  // Whole rupees, as everywhere else in Reports (owner, 8 Dec): never "₹3,333.34".
+  if (Math.abs(amount) < 100000) return formatRupees(Math.round(amount));
   const text = (Math.round((amount / 100000) * 100) / 100).toFixed(2).replace(/0$/, "");
   return `₹${text} L`;
 }

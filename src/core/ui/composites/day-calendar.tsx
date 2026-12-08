@@ -43,7 +43,7 @@ const CALENDAR_BLEED = "-mx-3 flex flex-col gap-1";
 // Owner, 8 Dec: 12 px words with tight lines; 64 px cells at every width, so a two-line "Not
 // decided" sits at the bottom, clear of the number.
 export const CALENDAR_CELL =
-  "border-border flex min-h-16 min-w-0 flex-col items-start justify-between rounded-md border px-1.5 py-1 text-xs leading-none lg:px-2 lg:py-1.5";
+  "border-border flex min-h-16 min-w-0 flex-col items-start justify-between rounded-md border px-[3px] py-1 text-xs leading-none lg:px-2 lg:py-1.5";
 
 /** How many blank cells come before the 1st (Monday first). */
 export function leadingBlanks(firstDate: string): number {
@@ -92,7 +92,7 @@ export function DayCalendar({
               <span className="font-medium tabular-nums">{Number(day.date.slice(8))}</span>
               <span
                 className={cn(
-                  "min-w-0 break-words",
+                  "max-w-full min-w-0 [overflow-wrap:anywhere]",
                   day.status === "late" ? "tabular-nums" : "text-muted-foreground",
                 )}
               >
