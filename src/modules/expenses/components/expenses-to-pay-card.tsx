@@ -45,7 +45,10 @@ export function ExpensesToPayCard({
   monthFirst,
   month,
   today,
+  avatars = {},
 }: {
+  /** Each person's photo by member id (owner rule, 8 Dec); initials where none. */
+  avatars?: Readonly<Record<string, string | null>>;
   claims: Claim[];
   /** The month Month shows ("2026-12"): a row opens the person's month at it. */
   month: string;
@@ -117,7 +120,13 @@ export function ExpensesToPayCard({
       ) : (
         <ul className={PAY_LIST} aria-label="People to pay">
           {groups.slice(0, PAY_SHOWN).map((group) => (
-            <PersonRow key={group.memberId} group={group} month={month} onPay={open} />
+            <PersonRow
+              key={group.memberId}
+              group={group}
+              month={month}
+              onPay={open}
+              avatarFileId={avatars[group.memberId] ?? null}
+            />
           ))}
         </ul>
       )}
@@ -147,7 +156,13 @@ export function ExpensesToPayCard({
       >
         <ul className="divide-border divide-y" data-slot="month-expenses-all">
           {groups.map((group) => (
-            <PersonRow key={group.memberId} group={group} month={month} onPay={open} />
+            <PersonRow
+              key={group.memberId}
+              group={group}
+              month={month}
+              onPay={open}
+              avatarFileId={avatars[group.memberId] ?? null}
+            />
           ))}
         </ul>
       </ReviewSheet>
@@ -235,7 +250,9 @@ function PersonRow({
   group,
   month,
   onPay,
+  avatarFileId,
 }: {
+  avatarFileId: string | null;
   group: PayGroup<Claim>;
   month: string;
   onPay: (group: PayGroup<Claim>) => void;
@@ -253,7 +270,7 @@ function PersonRow({
       >
         <PersonAvatar
           size={28}
-          person={{ id: group.memberId, name: first.memberName, avatarFileId: null }}
+          person={{ id: group.memberId, name: first.memberName, avatarFileId }}
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{first.memberName}</span>

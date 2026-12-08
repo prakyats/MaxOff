@@ -43,3 +43,4 @@ See PROGRESS row.
 8. Last 6 months in lakhs as the drawing's `L()` ("₹6.55 L", "₹0.3 L"; `lakhs`).
 Anchor: `#expenses-to-pay` on Month's card (v3.13's pay-day reminder), scrolled into view once on arrival, no history.
 2. "The legend's numbers are coloured": asked the advisor which legend (the drawing colours Absent / Not decided numbers on Month and the person's month itself).
+- Owner rule (8 Dec): a photo wherever a person has one, initials otherwise, on Month's By person rows and the Expenses rows (card and sheet): the request-cached directory read (`readDirectory`, as Tasks and Stages), in parallel; +1 read on /reports/month, declared. (2) the coloured numbers: kept as drawn (advisor).
