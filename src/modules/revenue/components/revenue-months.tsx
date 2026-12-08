@@ -1,4 +1,4 @@
-import { formatRupees, formatRupeesShort } from "@/core/lib/rupees";
+import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 import { formatIST, istDayStart } from "@/core/time";
@@ -8,7 +8,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { MonthCloseStates } from "../domain/month-close";
 import { monthRowState } from "../domain/month-close-view";
-import { type MonthTotalsRow, revenueHref } from "../domain/revenue";
+import { lakhs, type MonthTotalsRow, revenueHref } from "../domain/revenue";
 
 import { REVENUE_CARD, REVENUE_SECTION } from "./revenue-layout";
 
@@ -105,9 +105,9 @@ export async function RevenueMonths({
                     ) : null}
                   </span>
                   <span className="text-right whitespace-nowrap tabular-nums">
-                    {formatRupeesShort(row.totals.achieved, 2)}{" "}
+                    {lakhs(row.totals.achieved)}{" "}
                     <span className="text-muted-foreground text-xs">
-                      of {formatRupeesShort(row.totals.potential, 2)}
+                      of {lakhs(row.totals.potential)}
                     </span>
                   </span>
                   <span

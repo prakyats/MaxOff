@@ -27,7 +27,7 @@ export default function Loading() {
       <div
         data-slot="loading-leave-pager"
         aria-hidden
-        className="mb-3 flex min-h-11 items-center justify-between gap-2"
+        className="mb-3 flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1"
       >
         <Skeleton className="size-11 rounded-md md:size-8" />
         <Skeleton className="h-4 w-28" />

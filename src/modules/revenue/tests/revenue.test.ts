@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cycleAmountLabel, cycleAmountNote } from "../domain/billing";
 import {
   barShare,
+  lakhs,
   categoryRows,
   clientNotes,
   clientScale,
@@ -813,5 +814,14 @@ describe("v3.12: by category and by client, each adding up to the ring", () => {
     ]);
     expect(clientNotes(zeta)).toEqual(["1 not priced"]);
     expect(clientNotes({ ...zeta, lines: [], totals: { ...zeta.totals, onHold: 0 } })).toEqual([]);
+  });
+});
+
+describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
+  it("writes lakhs with two decimals, a trailing zero dropped", () => {
+    expect(lakhs(655000)).toBe("₹6.55 L");
+    expect(lakhs(720000)).toBe("₹7.2 L");
+    expect(lakhs(30000)).toBe("₹0.3 L");
+    expect(lakhs(0)).toBe("₹0.0 L");
   });
 });

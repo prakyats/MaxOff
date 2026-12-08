@@ -33,3 +33,13 @@ See PROGRESS row.
 - M: no standalone Owner claim sheet exists (the only one is Approvals' decide sheet), so claim rows stay not tappable (advisor told).
 - P: Expenses to pay shows the 4 drawn rows, then "+ n more" (more than 4 only; a quiet spacer otherwise), which opens everyone in a sheet, each with Mark paid; the skeleton traces 4 + that line; back closes the sheet only (installed spec).
 - Design-parity fixes (plain): Left early not amber; the expenses row opens the person's month; 1.5 : 1 columns; calendar cells as `.cal7(.bleed)`; leave swatch 40 %; claims as one card (note, "9 Dec · Travel · Approved"); arrow on the tasks link; `.hb` bar rows; "₹45,000 on hold"; all three category rows always.
+
+## Owner's Chrome audit of the old preview (8 Dec), fixed
+1. Pager: "‹ December 2026 ›" together at the left from `md` (`.laptop .pager`) on Month, the person's month and Revenue (`LeavePager compact`, `REVENUE_PAGER`).
+3. Day strips: the six-column By person grid starts at `xl` (the 31 squares need ~310 px; below `xl` the strip has its own full-width line), strip column `minmax(308px,1fr)` (31 squares of 8 px).
+4. "Expenses to pay" never wraps; "n days waiting for your review" keeps its line, the names after it are cut short first.
+5. BUG fixed: the person's month shows and pays EVERY approved unpaid claim (`listMemberUnpaidClaims` + `personClaims`), grouped under their month when more than one; +1 read on `/people/[id]/month` (declared).
+6, 7, 9: fixed in 31b23f9 (ViewLink's wrapper span broke the calendar cells and the category rows).
+8. Last 6 months in lakhs as the drawing's `L()` ("₹6.55 L", "₹0.3 L"; `lakhs`).
+Anchor: `#expenses-to-pay` on Month's card (v3.13's pay-day reminder), scrolled into view once on arrival, no history.
+2. "The legend's numbers are coloured": asked the advisor which legend (the drawing colours Absent / Not decided numbers on Month and the person's month itself).

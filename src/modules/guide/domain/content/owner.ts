@@ -897,7 +897,7 @@ export const OWNER_GUIDE: Guide = {
               'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Three boxes follow: Additional leave with its sum ("2 = 1 leave + 1 absent"), Comp leave with the credits earned, and Overtime notes.',
             ),
             text(
-              'On the right (below on a phone), "Approved, not paid" is the total of their claims of that month still to pay, with "Mark paid" for all of them, and under it each claim of the month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" opens Tasks by person at their row.',
+              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them, and under it each claim of the month and any unpaid one from an earlier month (under that month\'s name): what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" opens Tasks by person at their row.',
             ),
             note("The Month report does not show salary."),
           ],

@@ -28,11 +28,15 @@ import {
  * approved claims at once, on a date (default today). Decisions themselves are made in Approvals.
  */
 export function MemberMonthClaims({
-  claims,
+  groups,
   today,
   personName,
 }: {
-  claims: ExpenseClaim[];
+  /**
+   * The month's claims and every approved, unpaid one from other months (`personClaims`), by the
+   * month they are dated in (owner, 8 Dec): the total and Mark paid cover every approved claim.
+   */
+  groups: { month: string; claims: ExpenseClaim[] }[];
   today: string;
   personName: string;
 }) {
@@ -41,6 +45,7 @@ export function MemberMonthClaims({
   const [target, setTarget] = useState<ExpenseClaim[] | null>(null);
   const [paidOn, setPaidOn] = useState(today);
   const [error, setError] = useState<string | null>(null);
+  const claims = groups.flatMap((group) => group.claims);
   const unpaid = unpaidTotal(claims);
   const approved = claims.filter((claim) => claim.state === "approved");
 
@@ -79,28 +84,42 @@ export function MemberMonthClaims({
         </p>
       ) : (
         <ul className="divide-border divide-y">
-          {claims.map((claim) => (
-            <li
-              key={claim.id}
-              data-slot="month-claim"
-              data-state={claim.state}
-              className={cn("flex items-center gap-3 sm:px-5", CARD_ROW_MIN_H, CARD_ROW_PADDING)}
-            >
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-medium break-words">{claim.note || claim.categoryName}</span>
-                <span
-                  className={cn(
-                    "text-xs",
-                    claim.state === "submitted" ? "text-attention" : "text-muted-foreground",
-                  )}
-                  data-slot="month-claim-meta"
-                >
-                  {ownerClaimLine(claim)}
+          {groups.map((group) => [
+            // A month heading only when the claims span more than one month (as drawn otherwise).
+            groups.length > 1 ? (
+              <li
+                key={`month-${group.month}`}
+                data-slot="month-claims-month"
+                className="text-muted-foreground bg-muted/40 px-4 py-1.5 text-xs font-medium sm:px-5"
+              >
+                {group.month}
+              </li>
+            ) : null,
+            ...group.claims.map((claim) => (
+              <li
+                key={claim.id}
+                data-slot="month-claim"
+                data-state={claim.state}
+                className={cn("flex items-center gap-3 sm:px-5", CARD_ROW_MIN_H, CARD_ROW_PADDING)}
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium break-words">
+                    {claim.note || claim.categoryName}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      claim.state === "submitted" ? "text-attention" : "text-muted-foreground",
+                    )}
+                    data-slot="month-claim-meta"
+                  >
+                    {ownerClaimLine(claim)}
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 tabular-nums">{formatRupees(claim.amount)}</span>
-            </li>
-          ))}
+                <span className="shrink-0 tabular-nums">{formatRupees(claim.amount)}</span>
+              </li>
+            )),
+          ])}
         </ul>
       )}
       <ConfirmDialog

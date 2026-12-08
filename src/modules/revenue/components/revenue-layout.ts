@@ -3,7 +3,9 @@
  * (ARCHITECTURE §14.1): the month row, the category filter (one row of chips), the month's figures, and a client's card with its lines.
  */
 export const REVENUE_PAGE = "flex min-w-0 flex-col gap-4";
-export const REVENUE_PAGER = "flex min-h-11 items-center justify-between gap-2";
+/** The month row: spread on a phone; "‹ December 2026 ›" together at the left from `md` (`.laptop .pager`). */
+export const REVENUE_PAGER =
+  "flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1";
 /**
  * The category filter (corrected locked design, 3 Dec 2026, page 11): one row of chips that never
  * wraps (it scrolls sideways if the text is very large), 44 px on a phone, 36 px on a laptop.

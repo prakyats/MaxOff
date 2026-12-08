@@ -6,6 +6,7 @@ import {
   ownerClaimLine,
   paidOutcome,
   payGroups,
+  personClaims,
   unpaidSoFar,
   claimActions,
   claimDetail,
@@ -262,5 +263,25 @@ describe("v3.12 a claim's line on the person's month (locked design)", () => {
       "9 Dec · Travel · Waiting for your decision",
     );
     expect(ownerClaimLine({ ...base, state: "rejected" })).toBe("9 Dec · Travel · Rejected");
+  });
+});
+
+describe("v3.12 the person's month: the month's claims and every unpaid one, by month", () => {
+  const c = (id: string, expenseDate: string) => ({
+    id,
+    expenseDate,
+    createdAt: `${expenseDate}T09:00:00Z`,
+  });
+  it("adds earlier unpaid claims once, oldest first, grouped by their month", () => {
+    const month = [c("d1", "2026-12-09"), c("d2", "2026-12-14")];
+    const unpaid = [c("s1", "2026-09-20"), c("d1", "2026-12-09")];
+    const groups = personClaims(month, unpaid);
+    expect(groups.map((g) => [g.month, g.claims.map((x) => x.id)])).toEqual([
+      ["September 2026", ["s1"]],
+      ["December 2026", ["d1", "d2"]],
+    ]);
+  });
+  it("one month: one group (no headings are drawn)", () => {
+    expect(personClaims([c("d1", "2026-12-09")], [])).toHaveLength(1);
   });
 });

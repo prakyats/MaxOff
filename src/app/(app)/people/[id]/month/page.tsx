@@ -19,7 +19,7 @@ import {
   workingSoFar,
 } from "@/modules/attendance";
 import { calendarDays, listPeopleDays, stripsOf, stripTally } from "@/modules/reports";
-import { listMemberMonthClaims } from "@/modules/expenses";
+import { listMemberMonthClaims, listMemberUnpaidClaims, personClaims } from "@/modules/expenses";
 import { MemberMonthClaims } from "@/modules/expenses/components/member-month-claims";
 
 import { LeavePager } from "../../../leave/leave-nav";
@@ -68,13 +68,16 @@ export default async function PersonMonthPage({
   const range = monthRange(month);
   // v3.12 (locked design): the month calendar reads the day strips' words (the Month row's own
   // read, so the two always agree) and the late starts' clock times, beside the summary.
-  const [summaries, claims, peopleDays, lateStarts] = await Promise.all([
+  // Claims (owner, 8 Dec): the month's, plus every approved claim still unpaid from other months.
+  const [summaries, monthClaims, unpaidClaims, peopleDays, lateStarts] = await Promise.all([
     getMonthSummary(month, person.id, { hours: true }),
     seesExpenses ? listMemberMonthClaims(person.id, range) : Promise.resolve(null),
+    seesExpenses ? listMemberUnpaidClaims(person.id) : Promise.resolve([]),
     listPeopleDays(range.first, range.last),
     listLateStarts(person.id, month),
   ]);
   const summary = summaries[0] ?? null;
+  const claims = monthClaims ? personClaims(monthClaims, unpaidClaims) : null;
   const strips = stripsOf(peopleDays);
   const own = strips.find((strip) => strip.memberId === person.id) ?? null;
   const tally = stripTally(own ? [own] : strips, today);
@@ -90,6 +93,7 @@ export default async function PersonMonthPage({
   return (
     <>
       <LeavePager
+        compact
         label={monthLabel(month)}
         previous={previous ? href(previous) : null}
         next={next ? href(next) : null}
@@ -122,7 +126,7 @@ export default async function PersonMonthPage({
         )}
         <div className="flex min-w-0 flex-col gap-4">
           {claims ? (
-            <MemberMonthClaims claims={claims} today={today} personName={person.fullName} />
+            <MemberMonthClaims groups={claims} today={today} personName={person.fullName} />
           ) : null}
           {/* v3.12 (locked design): their tasks are one tap away; no task number is repeated here. */}
           <DrillLink

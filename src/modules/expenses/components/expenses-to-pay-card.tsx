@@ -2,7 +2,7 @@
 
 import { ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
@@ -62,6 +62,12 @@ export function ExpensesToPayCard({
   const [paidOn, setPaidOn] = useState(today);
   const [error, setError] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
+  // v3.13's pay-day reminder links to /reports/month#expenses-to-pay. The card streams in after
+  // the browser's own jump to the hash, so it brings itself into view once; no history is written.
+  useEffect(() => {
+    if (window.location.hash !== "#expenses-to-pay") return;
+    document.getElementById("expenses-to-pay")?.scrollIntoView({ block: "start" });
+  }, []);
 
   function open(group: PayGroup<Claim>) {
     setPaidOn(today);
@@ -73,10 +79,18 @@ export function ExpensesToPayCard({
   const amount = target ? formatRupees(target.paise / 100) : "";
 
   return (
-    <section aria-labelledby={`${id}-heading`} className={PAY_CARD} data-slot="month-expenses">
+    <section
+      id="expenses-to-pay"
+      aria-labelledby={`${id}-heading`}
+      className={PAY_CARD}
+      data-slot="month-expenses"
+    >
       <div className={PAY_HEAD}>
-        <div className="flex min-w-0 flex-col">
-          <h2 id={`${id}-heading`} className="text-muted-foreground text-xs font-normal">
+        <div className="flex shrink-0 flex-col">
+          <h2
+            id={`${id}-heading`}
+            className="text-muted-foreground text-xs font-normal whitespace-nowrap"
+          >
             Expenses to pay
           </h2>
           <p
@@ -86,7 +100,10 @@ export function ExpensesToPayCard({
             {formatRupees(totalPaise / 100)}
           </p>
         </div>
-        <p className="text-muted-foreground text-right text-xs" data-slot="month-expenses-count">
+        <p
+          className="text-muted-foreground min-w-0 text-right text-xs"
+          data-slot="month-expenses-count"
+        >
           {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
           {earlier ? ` · ${earlier}` : null}
         </p>

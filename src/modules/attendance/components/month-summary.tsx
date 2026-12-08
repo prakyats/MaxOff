@@ -25,8 +25,8 @@ import {
 
 /** The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 px, strip, Worked 80, Also up to 200, To pay 80, the chevron. */
 const PERSON_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 md:grid-cols-[minmax(0,150px)_minmax(0,1fr)_80px_minmax(0,200px)_80px_16px] md:gap-4";
-const PERSON_ROW = "min-h-14 px-4 py-3 md:px-5 md:py-2.5";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_minmax(0,200px)_80px_16px] xl:gap-4";
+const PERSON_ROW = "min-h-14 px-4 py-3 xl:px-5 xl:py-2.5";
 const PERSON_CARD = "border-border bg-card shadow-raised overflow-hidden rounded-lg border";
 
 function AlsoWords({ also }: { also: ReturnType<typeof monthAlso> }) {
@@ -51,7 +51,7 @@ function PersonHead({ days }: { days: ReactNode }) {
       data-slot="team-month-head"
       className={cn(
         PERSON_GRID,
-        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs md:grid",
+        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs xl:grid",
       )}
     >
       <span>Person</span>
@@ -157,32 +157,32 @@ export function TeamMonthList({
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate">{summary.fullName}</span>
-                      <span className="text-muted-foreground hidden truncate text-xs font-normal md:block">
+                      <span className="text-muted-foreground hidden truncate text-xs font-normal xl:block">
                         {ROLE_LABELS[summary.role]}
                       </span>
                     </span>
                   </span>
                   <span
-                    className="text-right text-xs whitespace-nowrap tabular-nums md:hidden"
+                    className="text-right text-xs whitespace-nowrap tabular-nums xl:hidden"
                     data-slot="team-month-worked"
                   >
                     {worked}
                   </span>
-                  <span className="col-span-full md:col-span-1" data-slot="team-month-strip">
+                  <span className="col-span-full xl:col-span-1" data-slot="team-month-strip">
                     {strips?.[summary.memberId] ?? null}
                   </span>
                   <span
-                    className="hidden text-right text-sm whitespace-nowrap tabular-nums md:block"
+                    className="hidden text-right text-sm whitespace-nowrap tabular-nums xl:block"
                     data-slot="team-month-worked"
                   >
                     {worked}
                   </span>
-                  <span className="hidden min-w-0 text-xs md:block" data-slot="team-month-also">
+                  <span className="hidden min-w-0 text-xs xl:block" data-slot="team-month-also">
                     <AlsoWords also={also} />
                   </span>
                   <span
                     className={cn(
-                      "hidden text-right text-sm whitespace-nowrap tabular-nums md:block",
+                      "hidden text-right text-sm whitespace-nowrap tabular-nums xl:block",
                       !pay && "text-muted-foreground",
                     )}
                     data-slot="team-month-unpaid"
@@ -191,7 +191,7 @@ export function TeamMonthList({
                   </span>
                   {also.length > 0 || pay ? (
                     <span
-                      className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-xs md:hidden"
+                      className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-xs xl:hidden"
                       data-slot="team-month-meta"
                     >
                       {also.length > 0 ? (
@@ -207,7 +207,7 @@ export function TeamMonthList({
                     </span>
                   ) : null}
                   <ChevronRightIcon
-                    className="text-muted-foreground hidden size-4 shrink-0 md:block"
+                    className="text-muted-foreground hidden size-4 shrink-0 xl:block"
                     aria-hidden
                   />
                 </DrillLink>
@@ -216,7 +216,7 @@ export function TeamMonthList({
           })}
         </ul>
         {legend ? (
-          <div className="border-border border-t px-4 pt-1 pb-4 md:px-5">{legend}</div>
+          <div className="border-border border-t px-4 pt-1 pb-4 xl:px-5">{legend}</div>
         ) : null}
       </div>
     </section>
@@ -249,29 +249,29 @@ export function TeamMonthListSkeleton({ legend }: { legend: ReactNode }) {
                   <span className="flex h-6 items-center">
                     <Skeleton className="h-4 w-24 max-w-full" />
                   </span>
-                  <span className="hidden h-4 items-center md:flex">
+                  <span className="hidden h-4 items-center xl:flex">
                     <Skeleton className="h-3 w-12" />
                   </span>
                 </span>
               </span>
-              <span className="flex h-5 items-center md:hidden">
+              <span className="flex h-5 items-center xl:hidden">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <span className="col-span-full md:col-span-1" data-slot="loading-team-month-strip">
+              <span className="col-span-full xl:col-span-1" data-slot="loading-team-month-strip">
                 <DayStripSkeleton />
               </span>
-              <span className="hidden h-5 items-center justify-end md:flex">
+              <span className="hidden h-5 items-center justify-end xl:flex">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <span className="hidden md:block" />
-              <span className="hidden h-5 items-center justify-end md:flex">
+              <span className="hidden xl:block" />
+              <span className="hidden h-5 items-center justify-end xl:flex">
                 <Skeleton className="h-3.5 w-12" />
               </span>
-              <Skeleton className="hidden size-4 md:block" />
+              <Skeleton className="hidden size-4 xl:block" />
             </li>
           ))}
         </ul>
-        <div className="border-border border-t px-4 pt-1 pb-4 md:px-5">{legend}</div>
+        <div className="border-border border-t px-4 pt-1 pb-4 xl:px-5">{legend}</div>
       </div>
     </div>
   );
@@ -442,10 +442,16 @@ export function TeamMonthGlance({
               : `${waitingWords(facts.waiting)} · Approvals`
           }
         >
-          <span className="block truncate" data-slot="team-month-waiting-words">
-            {facts.waitingPeople.length > 0
-              ? `${waitingWords(facts.waiting)} · ${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}`
-              : waitingWords(facts.waiting)}
+          {/* The drawn words on one line (they never wrap); the names after them are cut
+              short first on a narrow screen (the link's name has them all). */}
+          <span className="flex min-w-0 flex-wrap" data-slot="team-month-waiting-words">
+            <span className="max-w-full shrink-0 truncate">{waitingWords(facts.waiting)}</span>
+            {facts.waitingPeople.length > 0 ? (
+              <span className="text-muted-foreground max-w-full min-w-16 flex-1 basis-0 truncate font-normal">
+                &nbsp;·{" "}
+                {facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}
+              </span>
+            ) : null}
           </span>
         </LandingRow>
       </div>

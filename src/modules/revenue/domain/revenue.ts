@@ -762,3 +762,12 @@ export function shortMonth(month: string, shown: string): string {
     ? name.slice(0, 3)
     : `${name.slice(0, 3)} ${month.slice(0, 4)}`;
 }
+
+/**
+ * v3.12 the locked design's Last 6 months figure (its `L()`): always in lakhs, two decimals with a
+ * trailing zero dropped: "₹6.55 L", "₹7.2 L", "₹0.3 L". Owner only, like the page.
+ */
+export function lakhs(amount: number): string {
+  const text = (Math.round((amount / 100000) * 100) / 100).toFixed(2).replace(/0$/, "");
+  return `₹${text} L`;
+}

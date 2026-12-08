@@ -262,3 +262,27 @@ export function ownerClaimLine(
         : claimOutcome(claim).text;
   return `${formatIST(istDayStart(claim.expenseDate), "d MMM")} · ${claim.categoryName} · ${state}`;
 }
+
+/**
+ * v3.12 the person's month claims (owner, 8 Dec): the month's claims plus every approved, unpaid
+ * claim from other months, each once, oldest first, grouped by the month they are dated in. One
+ * group means no month headings (as drawn); more than one, each group is headed by its month.
+ */
+export function personClaims<C extends Pick<ExpenseClaim, "id" | "expenseDate" | "createdAt">>(
+  month: readonly C[],
+  unpaid: readonly C[],
+): { month: string; claims: C[] }[] {
+  const byId = new Map<string, C>();
+  for (const claim of [...unpaid, ...month]) byId.set(claim.id, claim);
+  const all = [...byId.values()].sort(
+    (a, b) => a.expenseDate.localeCompare(b.expenseDate) || a.createdAt.localeCompare(b.createdAt),
+  );
+  const groups: { month: string; claims: C[] }[] = [];
+  for (const claim of all) {
+    const label = claimMonth(claim.expenseDate);
+    const last = groups[groups.length - 1];
+    if (last && last.month === label) last.claims.push(claim);
+    else groups.push({ month: label, claims: [claim] });
+  }
+  return groups;
+}

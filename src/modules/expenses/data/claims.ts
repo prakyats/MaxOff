@@ -128,6 +128,24 @@ export async function listMemberMonthClaims(
 }
 
 /**
+ * v3.12 (owner, 8 Dec): one member's approved, unpaid claims, whatever month they are dated in, so
+ * the person's month shows and pays every claim still owed (a September claim is not lost on the
+ * December page). Oldest first. The Owner's only (`expenses.decide`; the table's policy decides).
+ */
+export async function listMemberUnpaidClaims(memberId: string): Promise<ExpenseClaim[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("expense_claims")
+    .select(CLAIM_COLUMNS)
+    .eq("member_id", memberId)
+    .eq("state", "approved")
+    .order("expense_date", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data as unknown as ClaimRow[]).map(toClaim);
+}
+
+/**
  * The approved, unpaid claims dated in a month, per member (the team month report's expense
  * column). Read under RLS: only `expenses.decide` sees anyone else's.
  */

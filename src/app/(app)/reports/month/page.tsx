@@ -118,6 +118,7 @@ export default async function TeamMonthPage({
         help={MONTH_DESCRIPTION}
       />
       <LeavePager
+        compact
         label={monthLabel(month)}
         previous={previous ? href(previous) : null}
         next={next ? href(next) : null}
