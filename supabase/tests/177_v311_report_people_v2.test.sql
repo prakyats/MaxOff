@@ -9,7 +9,7 @@
 -- Fixtures in a fixed past month (March 2025), so the file holds on any day. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(43);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -160,6 +160,19 @@ select ok(not exists (
                                                   where r.member_id = (x->>'member_id')::uuid)),
   'Most open == the named person''s open count on Tasks by person');
 
+-- v3.11 audit (8 Dec): "Late and overdue tasks" lists exactly the rows' late and overdue tasks.
+select ok(exists (select 1 from public.report_task_delays_v2('2025-03-01', '2025-03-31') d where d.task_id = pg_temp.fx('t2') and not d.open),
+  'delays v2: t2, completed late in March, listed as late');
+select ok(exists (select 1 from public.report_task_delays_v2('2025-03-01', '2025-03-31') d where d.task_id = pg_temp.fx('t3') and d.open),
+  'delays v2: t3, overdue now, listed as overdue');
+select ok(not exists (select 1 from public.report_task_delays_v2('2025-03-01', '2025-03-31') d where d.task_id in (pg_temp.fx('t1'), pg_temp.fx('t4'), pg_temp.fx('t5'))),
+  'delays v2: never an on-time, held or cancelled task');
+select ok(not exists (
+    select 1 from public.report_people_v2('2025-03-01', '2025-03-31') r
+    where r.completed_late is distinct from (select count(*)::integer from public.report_task_delays_v2('2025-03-01', '2025-03-31') d where d.primary_owner_id = r.member_id and not d.open)
+       or r.overdue_now is distinct from (select count(*)::integer from public.report_task_delays_v2('2025-03-01', '2025-03-31') d where d.primary_owner_id = r.member_id and d.open)),
+  'every person: late and overdue rows == their completed_late and overdue_now');
+
 -- Another organization's employee and task, due and completed in March: never a row, never counted.
 select pg_temp.as_system();
 insert into public.organizations (id, name) values ('00000000-0000-4000-8000-000000177900', 'Other org 177');
@@ -175,16 +188,25 @@ select ok(not exists (select 1 from public.report_people_v2('2025-03-01', '2025-
 select lives_ok($$ select * from public.report_people_v2(app.today_ist() - 30, app.today_ist()) $$, 'this month answers with app.is_working_day revoked from authenticated');
 select pg_temp.as_member('admin');
 select throws_ok($$ select * from public.report_people_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'Admin: refused');
+select throws_ok($$ select * from public.report_task_delays_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'delays v2, Admin: refused');
 select pg_temp.as_member('staff');
 select throws_ok($$ select * from public.report_people_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'Crew: refused');
+select throws_ok($$ select * from public.report_task_delays_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'delays v2, Crew: refused');
 select pg_temp.as_member('free');
 select throws_ok($$ select * from public.report_people_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'a freelancer: refused');
+select throws_ok($$ select * from public.report_task_delays_v2('2025-03-01', '2025-03-31') $$, 'P0001', null, 'delays v2, a freelancer: refused');
 select pg_temp.as_system();
 select ok(not has_function_privilege('anon', 'public.report_people_v2(date, date)', 'execute')
   and not has_function_privilege('service_role', 'public.report_people_v2(date, date)', 'execute'),
   'anon and service_role may not call it');
 select ok((select provolatile = 's' and prosecdef from pg_proc where oid = 'public.report_people_v2(date, date)'::regprocedure),
   'stable and security definer, the guard first and its own org filters');
+
+select ok(not has_function_privilege('anon', 'public.report_task_delays_v2(date, date)', 'execute')
+  and not has_function_privilege('service_role', 'public.report_task_delays_v2(date, date)', 'execute'),
+  'delays v2: anon and service_role may not call it');
+select ok((select provolatile = 's' and prosecdef from pg_proc where oid = 'public.report_task_delays_v2(date, date)'::regprocedure),
+  'delays v2: stable and security definer');
 
 select * from finish();
 rollback;

@@ -33,8 +33,10 @@ function delay(over: Partial<DelayFact>): DelayFact {
 describe("Late and overdue tasks (v3.11, as drawn)", () => {
   it("days past the deadline: to the hand-in, or to now while open; at least 1", () => {
     expect(daysPast(delay({}), NOW)).toBe(3);
-    expect(daysPast(delay({ handedInAt: "2026-11-07T12:30:00Z" }), NOW)).toBe(2);
-    expect(daysPast(delay({ handedInAt: "2026-11-05T13:30:00Z" }), NOW)).toBe(1);
+    expect(daysPast(delay({ open: false, handedInAt: "2026-11-07T12:30:00Z" }), NOW)).toBe(2);
+    expect(daysPast(delay({ open: false, handedInAt: "2026-11-05T13:30:00Z" }), NOW)).toBe(1);
+    // Overdue again after a send-back: counted to now, not to the old hand-in.
+    expect(daysPast(delay({ handedInAt: "2026-11-06T12:30:00Z" }), NOW)).toBe(3);
   });
 
   it("the row's words as drawn, the late reason in quotes, no type or label left out", () => {
@@ -46,6 +48,7 @@ describe("Late and overdue tasks (v3.11, as drawn)", () => {
         delay({
           typeName: "Script",
           clientName: null,
+          open: false,
           handedInAt: "2026-11-07T12:30:00Z",
           lateReason: "Brief changed on the 9th",
         }),
@@ -57,7 +60,7 @@ describe("Late and overdue tasks (v3.11, as drawn)", () => {
 
   it("freelancers apart; counts, overdue first then late, longest past first", () => {
     const facts = [
-      delay({ taskId: "1", title: "Late one", handedInAt: "2026-11-06T12:30:00Z" }),
+      delay({ taskId: "1", title: "Late one", open: false, handedInAt: "2026-11-06T12:30:00Z" }),
       delay({ taskId: "2", title: "Overdue short", dueAt: "2026-11-07T12:30:00Z" }),
       delay({ taskId: "3", title: "Overdue long" }),
       delay({ taskId: "4", title: "Freelance", primaryOwnerId: "f" }),

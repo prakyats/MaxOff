@@ -3,8 +3,8 @@ import type { Engagement } from "./work-report";
 
 /**
  * "Late and overdue tasks" on Tasks by person (v3.11; the locked design, page 6; owner 8 Dec 2026,
- * answer E): the tasks due in the period that were handed in late or are still past their
- * deadline (`report_task_delays`), employees in the charts and the list, freelancers counted apart.
+ * answer E): the tasks completed late in the period and those overdue now (`report_task_delays_v2`,
+ * the rows' own completed_late and overdue_now), employees in the charts and the list, freelancers counted apart.
  * Red for overdue now, amber for handed in late. Never money.
  */
 
@@ -15,14 +15,14 @@ export const CHART_BARS = 5;
 /** The list's first rows; the rest open in place under "See all n". */
 export const LATE_LIST_FIRST = 3;
 
-/** Overdue now: never handed in. Handed in late: handed in after its deadline. */
+/** Overdue now (still with its people, past its deadline); otherwise completed late in the period. */
 export function isOverdue(fact: DelayFact): boolean {
-  return fact.handedInAt === null;
+  return fact.open;
 }
 
 /** Whole days past the deadline: to the hand-in, or to now while still open; at least 1. */
 export function daysPast(fact: DelayFact, now: Date): number {
-  const until = fact.handedInAt ? Date.parse(fact.handedInAt) : now.getTime();
+  const until = !fact.open && fact.handedInAt ? Date.parse(fact.handedInAt) : now.getTime();
   return Math.max(1, Math.round((until - Date.parse(fact.dueAt)) / DAY_MS));
 }
 

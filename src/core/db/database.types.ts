@@ -6640,6 +6640,20 @@ export type Database = {
           type_name: string;
         }[];
       };
+      report_task_delays_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
       report_tasks_month: {
         Args: { p_month: string };
         Returns: {

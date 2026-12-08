@@ -14,7 +14,7 @@ import {
 
 /**
  * A report's period (6.3; v3.0 the Owner's reports too): Week · Month · Custom, a pager for a week or a month, and what
- * is shown. View controls: `ViewLink`s replace the entry, so one back leaves the report
+ * is shown (the locked design: full width at 44 px on a phone, a compact 36 px pill from md up). View controls: `ViewLink`s replace the entry, so one back leaves the report
  * (ARCHITECTURE §14.2 d). `period` null: the same control with nothing chosen; a loading screen
  * draws `PendingPeriodControls` instead, which reads the period from the address.
  */
@@ -54,7 +54,7 @@ export function PeriodControls({
     <div className="mb-4 flex flex-col gap-3" data-slot="report-period">
       <nav
         aria-label="Report period"
-        className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-80"
+        className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-auto md:self-start"
       >
         {kinds.map(({ kind, label, href }) => (
           <ViewLink
@@ -63,7 +63,7 @@ export function PeriodControls({
             scroll={false}
             aria-current={period?.kind === kind ? "page" : undefined}
             className={cn(
-              "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2",
+              "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9 md:px-[22px]",
               period?.kind === kind
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",

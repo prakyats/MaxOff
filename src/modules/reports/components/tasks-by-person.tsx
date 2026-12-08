@@ -33,6 +33,7 @@ const ROW_CLASS = cn(
   COLS,
 );
 const DOT_LIMIT = 12;
+const DOT_CAP = 60;
 
 /** Sort (Name · Open · Overdue): a view control, so it replaces the entry (§14.2 d). */
 export function PeopleSortControl({
@@ -86,7 +87,9 @@ export function PeopleSortControl({
 
 function OpenDots({ open, overdue }: { open: number; overdue: number }) {
   if (open === 0) return <span className="text-muted-foreground text-xs">No open tasks</span>;
-  const shown = Math.min(open, DOT_LIMIT);
+  // A phone shows the first 12 with "+n"; from md up the dots alone carry the count (as drawn), so
+  // every one is drawn there, wrapping (capped so a runaway count cannot flood the row).
+  const shown = Math.min(open, DOT_CAP);
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span
@@ -100,11 +103,13 @@ function OpenDots({ open, overdue }: { open: number; overdue: number }) {
             className={cn(
               "block size-2 rounded-full",
               index < overdue ? "bg-danger" : "bg-muted-foreground/40",
+              index >= DOT_LIMIT && "hidden md:block",
             )}
           />
         ))}
       </span>
-      <span className="text-muted-foreground shrink-0 text-xs">
+      {/* As drawn: "n open" on a phone only; dots alone from md up. */}
+      <span className="text-muted-foreground shrink-0 text-xs md:hidden">
         {open > DOT_LIMIT ? `+${open - DOT_LIMIT} · ` : ""}
         {open} open
       </span>
@@ -342,7 +347,8 @@ export function PeopleBlockView({
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
         {block.rows.length > 0 ? (
           <>
-            <Header />
+            {/* As drawn: the column header on the employees' card only. */}
+            {block.engagement === "permanent" ? <Header /> : null}
             {block.rows.map((row) => (
               <PersonRow
                 key={row.memberId}

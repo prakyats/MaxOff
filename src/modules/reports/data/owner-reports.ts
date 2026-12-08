@@ -45,10 +45,13 @@ export const listPeopleTasks = cache(async (from: ISODate, to: ISODate): Promise
   return data.map(toPersonTasks);
 });
 
-/** The tasks due in the period that were late or still are (`report_task_delays`). */
+/**
+ * Tasks by person's late and overdue tasks (v3.11, `report_task_delays_v2`): completed late in the
+ * period and overdue now, each once, for its primary owner, on the rows' own terms.
+ */
 export const listDelays = cache(async (from: ISODate, to: ISODate): Promise<DelayFact[]> => {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("report_task_delays", { p_from: from, p_to: to });
+  const { data, error } = await supabase.rpc("report_task_delays_v2", { p_from: from, p_to: to });
   if (error) throw error;
   return data.map((row) => ({
     taskId: row.task_id,
