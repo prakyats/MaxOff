@@ -8,9 +8,10 @@
 --   * app.expense_pay_day_due(org, month): the month's pay day, moved to the next working day when it
 --     falls on a weekly off day or a holiday (the organisation's own rules, read explicitly: the job has
 --     no member in scope for app.is_working_day).
---   * app.expense_pay_day_reminder(now): on the due day, when approved claims wait to be paid, ONE
+--   * app.expense_pay_day_reminder(now): from the due day on, when approved claims wait to be paid, ONE
 --     notification to the organisation's active Owner, at most once per month (the notification's own
---     payload month is the record). Nothing when nothing is unpaid; Admins and Crew never.
+--     payload month is the record); a missed day catches up within the month (advisor 8 Dec). Nothing
+--     when nothing is unpaid; Admins and Crew never.
 --   * pg_cron expense_pay_day at 08:00 IST (02:30 UTC), every day.
 
 alter table public.org_settings
@@ -71,6 +72,8 @@ declare
   v_this date := date_trunc('month', app.to_ist_date(p_now))::date;
   v_org record;
   v_month date;
+  v_due date;
+  v_prev date;
   v_owner uuid;
   v_people integer;
   v_earlier integer;
@@ -85,11 +88,16 @@ begin
     if v_owner is null then
       continue;
     end if;
-    -- This month's pay day, or last month's when moving it to a working day carried it into this one.
+    -- This month's reminder from its due day on, catching up within the month (advisor 8 Dec: a run
+    -- that was missed, claims approved after the day, or a pay day moved to a day already passed send
+    -- at the next 08:00, once). Before this month's due day, last month's reminder when moving its pay
+    -- day to a working day carried it into this month.
+    v_due := app.expense_pay_day_due(v_org.org_id, v_this);
+    v_prev := app.expense_pay_day_due(v_org.org_id, (v_this - interval '1 month')::date);
     v_month := null;
-    if app.expense_pay_day_due(v_org.org_id, v_this) = v_today then
+    if v_today >= v_due then
       v_month := v_this;
-    elsif app.expense_pay_day_due(v_org.org_id, (v_this - interval '1 month')::date) = v_today then
+    elsif v_prev >= v_this and v_today >= v_prev then
       v_month := (v_this - interval '1 month')::date;
     end if;
     if v_month is null then
@@ -131,9 +139,9 @@ $$;
 revoke all on function app.expense_pay_day_reminder(timestamptz) from public, anon, authenticated;
 grant execute on function app.expense_pay_day_reminder(timestamptz) to service_role;
 comment on function app.expense_pay_day_reminder(timestamptz) is
-  'v3.13, the 08:00 IST job (WORKFLOWS §8 expense_pay_day): on the pay day (app.expense_pay_day_due), '
-  'when approved claims wait to be paid, one expense_pay_day notification to the Owner, at most once a '
-  'month (payload month). Counts only, never an amount (invariant 2).';
+  'v3.13, the 08:00 IST job (WORKFLOWS §8 expense_pay_day): from the pay day (app.expense_pay_day_due) '
+  'on, catching up within the month, when approved claims wait to be paid, one expense_pay_day '
+  'notification to the Owner, at most once a month (payload month). Counts only, never an amount.';
 
 do $$
 begin

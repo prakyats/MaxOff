@@ -3,9 +3,10 @@
 --   1. the due day: the pay day itself; moved past a Sunday and a holiday; carried into the next month;
 --   2. the pay day with approved, unpaid claims: ONE notification to the Owner, the words (people, claims
 --      from earlier months, singular and plural), the link, the payload month, never an amount;
---   3. the day before and the day after: nothing; sent twice on the day: once;
+--   3. the day before: nothing; sent twice on the day, or the day after once sent: once;
 --   4. nobody but the Owner gets it (Admin, Crew); submitted and paid claims are not counted;
---   5. a pay day with nothing unpaid: nothing;
+--   5. a pay day with nothing unpaid: nothing; claims approved after it (or a missed run): the next 08:00
+--      catches up, once, within the month;
 --   6. the off-day shift: nothing on the Sunday or the holiday, the reminder on the next working day;
 --   7. a pay day carried into the next month is that month's (payload month);
 --   8. no active Owner: nothing.
@@ -13,7 +14,7 @@
 -- organisation's own days off. Neutral names.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -76,9 +77,10 @@ select is(app.expense_pay_day_due(pg_temp.fx('org'), '2027-02-01'), '2027-03-01'
   'a Sunday 28 Feb is carried to Monday 1 Mar');
 update public.org_settings set expense_pay_day = 1 where org_id = pg_temp.fx('org');
 
--- 2. The pay day, with claims -------------------------------------------------------------------------------
-select is(pg_temp.run('2027-02-28'), 0, 'the day before the pay day: nothing');
-select is(pg_temp.run('2027-03-01'), 1, 'on the pay day: one notification');
+-- 2. The pay day (the 2nd: Tue 2 Mar), with claims ---------------------------------------------------------
+update public.org_settings set expense_pay_day = 2 where org_id = pg_temp.fx('org');
+select is(pg_temp.run('2027-03-01'), 0, 'the day before the pay day: nothing');
+select is(pg_temp.run('2027-03-02'), 1, 'on the pay day: one notification');
 select is((select title from public.notifications where kind = 'expense_pay_day' and recipient_id = pg_temp.fx('owner')),
   'Pay day: 2 people to reimburse · 1 claim from earlier months', 'the words: people, then claims from earlier months');
 select is((select link from public.notifications where kind = 'expense_pay_day'),
@@ -91,8 +93,8 @@ select ok((select (coalesce(title, '') || coalesce(body, '') || payload::text) !
 select is((select actor_id from public.notifications where kind = 'expense_pay_day'), null::uuid, 'no actor: the job');
 
 -- 3. Once ---------------------------------------------------------------------------------------------------
-select is(pg_temp.run('2027-03-01'), 0, 'run again the same day: nothing more');
-select is(pg_temp.run('2027-03-02'), 0, 'the day after: nothing');
+select is(pg_temp.run('2027-03-02'), 0, 'run again the same day: nothing more');
+select is(pg_temp.run('2027-03-03'), 0, 'the day after, already sent: nothing');
 select is(pg_temp.sent(), 1::bigint, 'one notification in all');
 
 -- 4. Nobody but the Owner ------------------------------------------------------------------------------------
@@ -102,11 +104,15 @@ select is(pg_temp.sent('staff'), 0::bigint, 'Crew get nothing');
 -- 5. Nothing unpaid: nothing -------------------------------------------------------------------------------
 update public.expense_claims set state = 'paid', paid_on = '2027-03-31', paid_by = pg_temp.fx('owner'), paid_at = now()
   where state = 'approved';
+update public.org_settings set expense_pay_day = 1 where org_id = pg_temp.fx('org');
 select is(pg_temp.run('2027-04-01'), 0, 'a pay day with nothing approved and unpaid sends nothing');
-
--- 6. The off-day shift, one person, one earlier claim, singular words ---------------------------------------
+-- A claim approved after the pay day (as after a missed run): the next 08:00 catches up, once.
 update public.expense_claims set state = 'approved', paid_on = null, paid_by = null, paid_at = null
   where id = pg_temp.fx('c_now');
+select is(pg_temp.run('2027-04-02'), 1, 'the day after, missed: the next run sends April''s reminder');
+select is(pg_temp.run('2027-04-03'), 0, 'and only once');
+
+-- 6. The off-day shift, one person, one earlier claim, singular words ---------------------------------------
 update public.org_settings set expense_pay_day = 16 where org_id = pg_temp.fx('org');
 select is(pg_temp.run('2027-05-16'), 0, 'nothing on the Sunday pay day');
 select is(pg_temp.run('2027-05-17'), 0, 'nothing on the holiday');
