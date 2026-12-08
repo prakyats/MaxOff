@@ -11,6 +11,8 @@ import {
   pendingLabel,
   pendingOutcome,
   sortPending,
+  isRoutineDay,
+  routineDaysLabel,
   summariseToday,
   TODAY_CARD_COUNTS,
   TODAY_CARD_LABELS,
@@ -437,8 +439,49 @@ describe("correctDaySchema: a correction always asks for a reason", () => {
     expect(correctDaySchema.parse({ dayId: id, status: "absent", reason: " Not in " })).toEqual({
       dayId: id,
       status: "absent",
+      half: null,
+      compHalf: null,
       reason: "Not in",
     });
+  });
+  it("maps a half day, a ½ comp day and a split day onto attendance_decide's arguments (v2.0.1)", () => {
+    const parse = (input: Record<string, unknown>) =>
+      correctDaySchema.parse({ dayId: id, reason: "Was off", ...input });
+    expect(parse({ status: "half_day", half: "morning" })).toMatchObject({
+      status: "half_day",
+      half: "morning",
+      compHalf: null,
+    });
+    // ½ comp: the comp half is the half that is off.
+    expect(parse({ status: "half_day", half: "afternoon", comp: true })).toMatchObject({
+      status: "half_day",
+      half: "afternoon",
+      compHalf: "afternoon",
+    });
+    // "Full day: ½ comp + ½ leave": status leave with the comp half, no half off.
+    expect(parse({ status: "split", half: "morning" })).toMatchObject({
+      status: "leave",
+      half: null,
+      compHalf: "morning",
+    });
+    // Anything else sends neither, whatever came with it.
+    expect(parse({ status: "leave", half: "morning", comp: true })).toMatchObject({
+      status: "leave",
+      half: null,
+      compHalf: null,
+    });
+    expect(parse({ status: "present", half: "morning" })).toMatchObject({
+      half: null,
+      compHalf: null,
+    });
+  });
+  it("needs the half for a half day and a split day", () => {
+    const fields = (status: string) =>
+      correctDaySchema
+        .safeParse({ dayId: id, status, reason: "Was off" })
+        .error?.issues.map((issue) => [issue.path.join("."), issue.message]);
+    expect(fields("half_day")).toEqual([["half", "Choose which half was off."]]);
+    expect(fields("split")).toEqual([["half", "Choose which half is comp leave."]]);
   });
   it("refuses no status and a missing reason, with the field's own message", () => {
     const result = correctDaySchema.safeParse({ dayId: id, status: "", reason: " " });
@@ -613,5 +656,57 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
       pending({ id: "2", submittedChoice: null }),
     ]);
     expect(mixed[0]?.kind === "person" && mixed[0].person.label).toBe("2 days to review");
+  });
+});
+
+describe("v3.2 Today: the routine days and the In count", () => {
+  const STARTED = "2026-09-24T04:00:00Z";
+  it("folds only a day the person chose Present on and started on time, with nothing to look at", () => {
+    expect(isRoutineDay(pending({ startedAt: STARTED }), true)).toBe(true);
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: 12 }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: null }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, note: "Worked from home" }), true)).toBe(
+      false,
+    );
+    expect(isRoutineDay(pending({ startedAt: STARTED, proposedBySystem: true }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, submittedChoice: "half_day" }), true)).toBe(
+      false,
+    );
+    expect(isRoutineDay(pending({ startedAt: STARTED, isDayOff: true }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, onApprovedLeave: true }), true)).toBe(false);
+  });
+
+  it("a day with no set hours is never routine: no late minutes does not mean on time (M5)", () => {
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: null }), false)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: null }), true)).toBe(true);
+    expect(routineDaysLabel(3)).toBe("3 days, all on time");
+    expect(routineDaysLabel(1)).toBe("1 day, all on time");
+  });
+
+  it("counts a started day waiting for the Owner as In (never Present), and how many await the OK", () => {
+    const summary = summariseToday(
+      [
+        person({
+          memberId: "a",
+          dayId: "d1",
+          state: "pending_review",
+          submittedChoice: "present",
+          startedAt: STARTED,
+        }),
+        person({
+          memberId: "b",
+          dayId: "d2",
+          state: "approved",
+          finalStatus: "present",
+          startedAt: STARTED,
+        }),
+        person({ memberId: "c", dayId: "d3", state: "pending_review", submittedChoice: "leave" }),
+        person({ memberId: "d" }),
+      ],
+      false,
+    );
+    expect(summary.in).toEqual({ count: 2, awaiting: 1 });
+    expect(summary.counts.present).toBe(1);
+    expect(summary.counts.not_chosen).toBe(1);
   });
 });

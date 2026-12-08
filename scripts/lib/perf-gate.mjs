@@ -41,7 +41,7 @@ export const SLOWER_PCT_FLOOR_MS = 50;
 export const NOT_GATED = new Set(["/api/warm", "static (no Worker)", "404 (Worker, no data)"]);
 
 /** @typedef {"owner" | "admin" | "staff"} Role */
-/** @typedef {"task" | "client" | "project" | "projectClient" | "person"} IdKey */
+/** @typedef {"task" | "client" | "project" | "projectClient" | "person" | "endedMonth"} IdKey */
 /** @typedef {Partial<Record<IdKey, string | null>>} Ids */
 /**
  * @typedef {{
@@ -82,6 +82,76 @@ export const MEMBER_ROUTES = [
   { name: "/clients", path: "/clients", roles: LEADS, landmark: ["client-items-link"] },
   { name: "/people", path: "/people", roles: LEADS, landmark: ["data-table"] },
   { name: "/reports", path: "/reports", roles: LEADS, landmark: ["reports-list", "work-report"] },
+  // v3.0: the Owner's reports (new: a baseline without them answers 404, so they are judged by
+  // the caps alone until the release is live).
+  {
+    name: "/reports/people",
+    path: "/reports/people",
+    roles: ["owner"],
+    landmark: ["people-report"],
+  },
+  {
+    name: "/reports/stages",
+    path: "/reports/stages",
+    roles: ["owner"],
+    landmark: ["stages-report"],
+  },
+  {
+    name: "/reports/client-work",
+    path: "/reports/client-work",
+    roles: ["owner"],
+    landmark: ["client-work-report"],
+  },
+  // v2.1: the Owner's Revenue page (finance.view). A release older than v2.1 answers 404 for it, which
+  // makes that baseline unusable, so the route is then judged on its own cap alone.
+  {
+    name: "/reports/revenue",
+    path: "/reports/revenue",
+    roles: ["owner"],
+    landmark: ["revenue-summary", "revenue-error"],
+  },
+  // v3.5: last IST month on Revenue (an ended month: its header's close link and, once closed, the
+  // saved figures) and its close screen. `:endedMonth` is `lastMonthIST()`, never a fixed month.
+  // A release older than v3.5 answers 404 for the close screen, which makes that baseline
+  // unusable, so the route is then judged on its own cap alone. A closed month needs a staging
+  // write (a close), so it is measured locally instead (v3.5 U5). The close screen's landmark is
+  // one of its states' own parts (open, nothing waiting, cannot close, closed), never the error.
+  {
+    name: "/reports/revenue (last month)",
+    path: "/reports/revenue?month=:endedMonth",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: ["revenue-summary", "revenue-error"],
+  },
+  {
+    name: "/reports/close (last month)",
+    path: "/reports/close/:endedMonth",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: [
+      "month-close-waiting",
+      "month-close-nothing-waiting",
+      "month-close-reason",
+      "month-close-versions",
+    ],
+  },
+  // v3.6 (advisor 3 Dec 2026): the Owner's Month report, so a release that changes its reads (v3.6:
+  // the day strips, the directory's photos) is measured head against base like every route.
+  {
+    name: "/reports/month",
+    path: "/reports/month",
+    roles: ["owner"],
+    landmark: ["team-month", "empty-state"],
+  },
+  {
+    // Master export: the page reads one row (export_state); the text is built only on a tap.
+    name: "/reports/exports",
+    path: "/reports/exports",
+    roles: ["owner"],
+    landmark: ["everything-card"],
+  },
   { name: "/leave", path: "/leave", roles: ["admin", "staff"], landmark: ["leave-balance"] },
   {
     name: "/leave/attendance",
@@ -145,6 +215,23 @@ export const MEMBER_ROUTES = [
   { name: "/diagnostics/timing", path: "/diagnostics/timing", roles: ALL },
 ];
 
+/** IST is UTC+5:30, with no daylight saving. */
+const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
+
+/**
+ * The IST month before the one `now` falls in, as `YYYY-MM` (the Revenue page's `?month=` and the
+ * close screen's slug): the last month that has ended in IST. `now` is an instant; the business
+ * month is read in IST, never in the runner's zone (invariant 8).
+ * @param {Date} now
+ * @returns {string}
+ */
+export function lastMonthIST(now) {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const index = ist.getUTCFullYear() * 12 + ist.getUTCMonth() - 1;
+  const year = Math.floor(index / 12);
+  return `${String(year).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
 /**
  * The member routes for one role: the ones to probe with their real path, and the ones skipped
  * with the reason the table prints.
@@ -166,6 +253,34 @@ export function planMemberRoutes(role, ids) {
     );
     return { name: route.name, path, ...(route.landmark ? { landmark: route.landmark } : {}) };
   });
+}
+
+/**
+ * `--also "/people/:person/leave,/people/:person/attendance"` (v2.0.1, observation): extra
+ * signed-in paths for one run, outside the gate's route list, with the same `:id` placeholders.
+ * A placeholder this member has no record for is a skipped row; a path must start with "/".
+ * @param {string | null | undefined} list comma-separated paths
+ * @param {Ids} ids
+ * @returns {{ name: string, path?: string, skip?: string }[]}
+ */
+export function planExtraRoutes(list, ids) {
+  if (!list) return [];
+  return list
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .map((entry) => {
+      if (!entry.startsWith("/"))
+        throw new Error(`--also takes paths that start with "/": ${entry}`);
+      const missing = [...entry.matchAll(/:([A-Za-z]+)/g)]
+        .map((match) => match[1])
+        .filter((key) => !ids[/** @type {IdKey} */ (key)]);
+      if (missing.length > 0) return { name: entry, skip: `no ${missing[0]} this member can see` };
+      const path = entry.replace(/:([A-Za-z]+)/g, (_, key) =>
+        String(ids[/** @type {IdKey} */ (key)]),
+      );
+      return { name: entry, path };
+    });
 }
 
 /**

@@ -1,10 +1,11 @@
-import { type Page, type Request, type TestInfo } from "@playwright/test";
+import { type Page, type Request, type Route, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
 import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
 
 import {
+  holdNextRefresh,
   hydrated,
   insertAs,
   memberIdOf,
@@ -223,6 +224,167 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
     }
   });
 });
+
+/**
+ * A view switch, then a live refresh with a layer closing under it (CI 26 Nov, task-page:1103,
+ * two runs of shard 4 in three). After the view's hand-written address the router's tree still
+ * has the old page key, so the first refresh's answer mismatches and Next retries it from the
+ * server's tree. A back while that refresh is out (the History sheet closed: a popstate, a
+ * router restore) changes the router's tree first; Next then drops the seeded retry for a plain
+ * refresh of the stale tree, which mismatches a second time in a row and becomes a full load.
+ * The live refresh is held at the network here, so the close lands inside it every time. Fixed
+ * by the Next patch's option A (owner, 1 Dec): a retry dropped by a restore is not a second.
+ */
+test("a view switch, then a live refresh while a layer closes: the page stays, on its view", async ({
+  page,
+}, info) => {
+  test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
+  const title = `Live under a layer ${info.project.name}`;
+  const taskId = await longTask(info, title, 56);
+  await page.goto(`/tasks/${taskId}`);
+  await hydrated(page);
+  await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
+  await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+
+  await tab(page, "details").click();
+  await expect(panel(page, "details")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+
+  const held = await holdNextRefresh(page, `/tasks/${taskId}`);
+  const id = await notifyOwner(`${title} message`);
+  try {
+    // The live refresh is out (held at the network) when the layer opens and closes.
+    await held.held;
+    await page.locator('[data-slot="history-open"]:visible').click();
+    const sheet = page.locator('[data-slot="review-sheet"]:has([data-slot="history-sheet"])');
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    held.release();
+    await held.answered;
+    const fetches = watchScreenFetches(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
+    await refreshSettled(page, fetches, -1);
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+  } finally {
+    held.release();
+    await serviceDelete(`notifications?id=eq.${id}`);
+  }
+});
+
+/**
+ * A view switch, then two live refreshes that overlap (two notifications close together; on CI,
+ * another spec's notification for the shared Owner). Whichever answers first, the other's tree
+ * has changed the router's by then, so Next drops a seeded retry; refreshing again from the stale
+ * tree made two mismatches in a row and a full load. With the patch's option A2 (owner, 1 Dec)
+ * the dropped retry is let go: the newer refresh stands in for it. Each refresh is read by the
+ * server when it goes out and handed back when the test says, the first before the Crew member
+ * notes the task, the second after: in either order the screen ends on the newer data ("All
+ * noted"), never the stale one.
+ */
+for (const order of ["first", "second"] as const) {
+  test(`a view switch, then two live refreshes that overlap (the ${order} answers first): the page stays, on its view, with the newer data`, async ({
+    page,
+  }, info) => {
+    test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
+    const title = `Two live refreshes ${order} ${info.project.name}`;
+    const taskId = await longTask(info, title, 56);
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+
+    await tab(page, "details").click();
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+    await expect(panel(page, "details")).toContainText("0 of 1 noted");
+
+    const fetches = watchScreenFetches(page);
+    const refreshes = await holdRefreshes(page, `/tasks/${taskId}`, 2);
+    const ids = [await notifyOwner(`${title} first`)];
+    try {
+      // The first refresh is read before the Crew member notes the task; the second, after.
+      await refreshes.read(1);
+      await rpcAs(staffOf(info), PASSWORD, "task_acknowledge", { task_id: taskId });
+      ids.push(await notifyOwner(`${title} second`));
+      await refreshes.read(2);
+      const [early, late] = order === "first" ? [0, 1] : [1, 0];
+      await refreshes.answer(early);
+      await refreshes.answer(late);
+      await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
+      await refreshSettled(page, fetches, 0);
+      await expect(panel(page, "details")).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+      await expect(panel(page, "details")).toContainText("All noted");
+      await expect(panel(page, "details")).not.toContainText("0 of 1 noted");
+    } finally {
+      refreshes.releaseAll();
+      for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
+    }
+  });
+}
+
+/**
+ * Holds the next `count` refreshes of `path` (RSC requests, not prefetches): each is sent to the
+ * server at once (so it is read as the data stands then) and its answer handed back to the page
+ * only when the test says, in the order the test chooses. Later refreshes pass straight through.
+ */
+async function holdRefreshes(page: Page, path: string, count: number) {
+  const releases: (() => void)[] = [];
+  const finished: Promise<void>[] = [];
+  const read: Promise<void>[] = [];
+  const waiting: { count: number; resolve: () => void }[] = [];
+  let open = true;
+  const handler = async (route: Route) => {
+    const request = route.request();
+    const headers = request.headers();
+    const refresh =
+      headers["rsc"] === "1" &&
+      !headers["next-router-prefetch"] &&
+      new URL(request.url()).pathname === path;
+    if (!refresh || !open || releases.length >= count) return route.fallback();
+    const released = new Promise<void>((resolve) => releases.push(resolve));
+    finished.push(
+      new Promise<void>((resolve) => {
+        const done = (finishedRequest: Request) => {
+          if (finishedRequest !== request) return;
+          page.off("requestfinished", done);
+          page.off("requestfailed", done);
+          resolve();
+        };
+        page.on("requestfinished", done);
+        page.on("requestfailed", done);
+      }),
+    );
+    let markRead: () => void = () => undefined;
+    read.push(new Promise<void>((resolve) => (markRead = resolve)));
+    const response = await route.fetch();
+    const body = await response.body();
+    markRead();
+    for (const wait of waiting) if (read.length >= wait.count) wait.resolve();
+    await released;
+    await route.fulfill({ response, body });
+  };
+  await page.route(`**${path}?*`, handler);
+  await page.route(`**${path}`, handler);
+  return {
+    /** Resolves once the first `n` held refreshes have been read by the server. */
+    read: async (n: number) => {
+      if (read.length < n)
+        await new Promise<void>((resolve) => waiting.push({ count: n, resolve }));
+      await Promise.all(read.slice(0, n));
+    },
+    answer: async (index: number) => {
+      releases[index]?.();
+      await finished[index];
+    },
+    releaseAll: () => {
+      open = false;
+      for (const release of releases) release();
+    },
+  };
+}
 
 /**
  * The owner's condition on the patch: a view switch is still the page's own state and its

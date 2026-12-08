@@ -28,13 +28,18 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(182);
+select plan(186);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -75,6 +80,8 @@ delete from public.notification_deliveries;
 delete from public.notifications;
 delete from public.push_subscriptions;
 delete from public.member_reachability;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -235,6 +242,19 @@ insert into fx values
 select pg_temp.as_member('owner');
 insert into fx values
   ('dlate', public.item_add((pg_temp.cycle_of('pd', null)).id, 'D late', app.today_ist() - 11));
+-- The two retainers' planned deliverables ("Reel 1", "Menu") get no date from project_create, and v3.0.2's
+-- no-date nudge tells the Admin on the first 08:00 IST inside the running cycle. The simulated mornings below
+-- are past days relative to today: from the 7th of a month s(-6) is inside this month's cycle, so the nudge
+-- would fire there, on a day that depends on the calendar (red from the 7th, found 7 Dec 2026). They carry
+-- today's date (never overdue on a past morning) until the real-time steps, where they lose it, so the nudge
+-- comes at the first real 08:00 IST (r), whatever the date.
+select pg_temp.as_member('admin');
+select public.item_update(pg_temp.item_in('pm', app.period_start('monthly', app.today_ist()), 'Reel 1'),
+  jsonb_build_object('planned_date', app.today_ist()));
+select pg_temp.as_member('admin2');
+select public.item_update(pg_temp.item_in('pb', app.period_start('monthly', app.today_ist()), 'Menu'),
+  jsonb_build_object('planned_date', app.today_ist()));
+select pg_temp.as_member('owner');
 select pg_temp.as_system();
 select pg_temp.clear();
 -- The fixture was made long ago: the 7A review's M1 arms an item's notice when it is added and a
@@ -366,28 +386,29 @@ select is(pg_temp.n('owner'), 0::bigint, 'the Owner is not told yet: the Admin f
 -- E1. Then the Owner, at the first 08:00 IST 24 h after the notice ---------------------------------------------------
 select is(app.client_work_alerts(pg_temp.s(-11) - interval '1 minute'), 0, 'nothing at 07:59 IST the next day');
 select is(app.client_work_alerts(pg_temp.s(-11)), 1, 'at 08:00 IST, 24 h after the notice: the Owner');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).title, 'Ravi Admin has a client item overdue', 'naming the Admin');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).body,
-  pg_temp.line('Late 2', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 13) || '. Still not done 24 h after Ravi Admin was told.',
-  'listing the item');
-select ok((select bool_and(escalation_level = 1 and actor_id is null and link = '/clients/items?filter=overdue')
-           from public.notifications where kind = 'escalation_item_overdue'),
-  'an escalation (level 1: the per-person email cap is bypassed), no actor, linking the cross-client overdue list');
+select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint,
+  'v3.1: the Owner is no longer sent the E1 escalation (the 08:00 morning message names who is behind)');
+select is((select (kind, recipient_id = pg_temp.fx('admin'), sent_at = pg_temp.s(-11))::text from public.client_work_alerts
+           where entity_id = pg_temp.fx('late2') and kind = 'item_overdue_escalation'),
+  '(item_overdue_escalation,t,t)',
+  'v3.1: the escalation is still recorded for Late 2 (naming the Admin who was told, at this run), so it is not retried');
+select is(pg_temp.n('owner'), 0::bigint, 'v3.1: no notification of any kind reaches the Owner, and none is of the old escalation kind');
 
 -- E1. One row per recipient; Q9: the Owner's own client, at the Admin's time ------------------------------------------
 select pg_temp.clear();
 select is(app.client_work_alerts(pg_temp.s(-10)), 3, 'at 08:00 IST: one overdue notice per recipient');
 select is(pg_temp.n('admin', 'reminder_item_overdue'), 1::bigint, 'one row for two overdue items (never one per item)');
-select is((pg_temp.last('admin', 'reminder_item_overdue')).title, '2 client items overdue', 'naming the count');
+select is((pg_temp.last('admin', 'reminder_item_overdue')).title, '2 deliverables overdue', 'naming the count');
 select is((pg_temp.last('admin', 'reminder_item_overdue')).body,
   pg_temp.line('Late 1', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 11) || '; '
   || pg_temp.line('Late 1b', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 11) || '.',
   'listing the newly overdue open items: never Late 2 again, a done item or a future one');
 select is((pg_temp.last('admin2', 'reminder_item_overdue')).title, 'Overdue: B late', 'the other Admin, their own');
-select is((pg_temp.last('owner', 'reminder_item_overdue')).title, 'Overdue: D late',
-  'Q9: a client with no Admin (a draft the Owner runs): the Owner gets the reminder, at the Admin''s time');
-select is((pg_temp.last('owner', 'reminder_item_overdue')).body,
-  'Diner film · Draft Diner. Planned for ' || app.notify_date(app.today_ist() - 11) || '.', 'no Admin named');
+select is(pg_temp.n('owner', 'reminder_item_overdue'), 0::bigint,
+  'v3.1 Q9: a client with no Admin (a draft the Owner runs): the Owner is no longer sent the reminder (the morning message carries it)');
+select is((select (kind, recipient_id = pg_temp.fx('owner'), sent_at = pg_temp.s(-10), armed_for = app.today_ist() - 11)::text
+           from public.client_work_alerts where entity_id = pg_temp.fx('dlate') and kind = 'item_overdue'),
+  '(item_overdue,t,t,t)', 'v3.1: it is still recorded as told to the Owner, at the Admin''s time, for that planned date (never retried)');
 select ok((select bool_and(actor_id is null and escalation_level = 0) from public.notifications where kind = 'reminder_item_overdue'),
   'no actor (the job), not an escalation');
 select is((select recipient_id from public.client_work_alerts where entity_id = pg_temp.fx('dlate')), pg_temp.fx('owner'),
@@ -400,12 +421,13 @@ select pg_temp.as_system();
 select pg_temp.clear();
 select is(app.client_work_alerts(pg_temp.s(-9) - interval '1 minute'), 0, 'no escalation before 08:00 IST');
 select is(app.client_work_alerts(pg_temp.s(-9)), 2, 'then one escalation per Admin');
-select is((select string_agg(title, ' | ' order by title) from public.notifications where kind = 'escalation_item_overdue'),
-  'Other Admin has a client item overdue | Ravi Admin has a client item overdue',
-  'each naming the Admin, never one per item; Late 1, done in time, is left out');
-select is((select body from public.notifications where kind = 'escalation_item_overdue' and title like 'Ravi%'),
-  pg_temp.line('Late 1b', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 11) || '. Still not done 24 h after Ravi Admin was told.',
-  'listing the items still open');
+select is((select count(*) from public.notifications where kind = 'escalation_item_overdue'), 0::bigint,
+  'v3.1: no E1 escalation notice is sent to the Owner for either Admin');
+select is((select string_agg(i.title || '>' || m.full_name, ',' order by i.title) from public.client_work_alerts a
+           join public.project_items i on i.id = a.entity_id join public.members m on m.id = a.recipient_id
+           where a.kind = 'item_overdue_escalation' and a.sent_at = pg_temp.s(-9)),
+  'B late>Other Admin,Late 1b>Ravi Admin',
+  'v3.1: both escalations are still recorded, per item, naming the Admin who was told; Late 1, done in time, is left out');
 select is(pg_temp.n('admin') + pg_temp.n('admin2'), 0::bigint, 'the Admins get nothing more');
 select is(app.client_work_alerts(pg_temp.s(-8)), 0, 'each notice escalates once');
 select is((select count(*)::integer from public.client_work_alerts where entity_id = pg_temp.fx('dlate')), 1,
@@ -429,9 +451,11 @@ select is(app.client_work_alerts(pg_temp.s(-6) + interval '3 hours'), 0,
   'the setting''s 2 hours have passed, but the escalation waits for 08:00 IST (Q10)');
 select is(app.client_work_alerts(pg_temp.s(-5) - interval '1 minute'), 0, 'not at 07:59');
 select is(app.client_work_alerts(pg_temp.s(-5)), 1, 'at 08:00 IST');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).body,
-  pg_temp.line('Late 2', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 8) || '. Still not done 2 h after Ravi Admin was told.',
-  'once more for the new date');
+select is((select count(*) from public.client_work_alerts
+           where entity_id = pg_temp.fx('late2') and kind = 'item_overdue_escalation' and sent_at = pg_temp.s(-5)
+             and armed_for = app.today_ist() - 8), 1::bigint,
+  'v3.1: once more for the new date: recorded (no notice is sent to the Owner), at the 2 h setting');
+select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint, 'and the Owner is sent no escalation');
 update public.org_settings set item_overdue_escalate_hours = 24;
 
 -- E1. Once per item and planned date (the owner's rule): a date moved away and back is not told again ------------
@@ -445,9 +469,11 @@ update public.project_items set overdue_armed_at = now() - interval '30 days' wh
 select is(app.client_work_alerts(pg_temp.s(-15)), 1, 'Moved, planned for a date: its Admin is told at 08:00 IST the day after');
 select is((pg_temp.last('admin', 'reminder_item_overdue')).title, 'Overdue: Moved', 'about Moved');
 select is(app.client_work_alerts(pg_temp.s(-14)), 1, 'and the Owner the next morning');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).body,
-  pg_temp.line('Moved', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 16) || '. Still not done 24 h after Ravi Admin was told.',
-  'escalated for that date');
+select is((select count(*) from public.client_work_alerts
+           where entity_id = pg_temp.fx('moved') and kind = 'item_overdue_escalation' and sent_at = pg_temp.s(-14)
+             and armed_for = app.today_ist() - 16), 1::bigint,
+  'v3.1: escalated for that date: recorded, with no notice to the Owner');
+select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint, 'and the Owner is sent no escalation');
 select pg_temp.as_member('admin');
 select public.item_update(pg_temp.fx('moved'), jsonb_build_object('planned_date', app.today_ist() - 15));
 select public.item_update(pg_temp.fx('moved'), jsonb_build_object('planned_date', app.today_ist() - 16));
@@ -515,6 +541,11 @@ select pg_temp.as_member('admin');
 select public.item_reopen(pg_temp.fx('backn'), 'Not finished');
 select pg_temp.as_member('owner');
 select public.client_assign_admin(pg_temp.fx('client_b'), pg_temp.fx('admin'));
+-- The retainers' planned deliverables lose their date now (see the fixtures): undated from here on.
+select public.item_update(pg_temp.item_in('pm', app.period_start('monthly', app.today_ist()), 'Reel 1'),
+  jsonb_build_object('planned_date', null));
+select public.item_update(pg_temp.item_in('pb', app.period_start('monthly', app.today_ist()), 'Menu'),
+  jsonb_build_object('planned_date', null));
 select pg_temp.as_system();
 select is((select reopened_at from public.project_items where id = pg_temp.fx('backr')), now(), 'Q8: the Owner''s send-back stamps reopened_at (amendment D3)');
 select is((select reopened_at from public.project_items where id = pg_temp.fx('backn')), now(), 'and so does the Admin''s reopen');
@@ -525,7 +556,10 @@ select is((select reopened_at from public.project_items where id = pg_temp.fx('l
 select pg_temp.clear();
 select is(app.client_work_alerts((select r from t) - interval '1 minute'), 0,
   'before 08:00 IST nobody is told: the notices after the send-back, the reopen and the new Admin wait for the morning');
-select is(app.client_work_alerts((select r from t)), 2, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice');
+-- v3.0.2: the run also nudges the Admin about the running cycles' undated deliverables, once per client.
+select is(app.client_work_alerts((select r from t)), 4, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice, and two no-date nudges');
+select is((select string_agg(m.role::text, ',') from public.notifications x join public.members m on m.id = x.recipient_id
+           where x.kind = 'deliverables_no_date'), 'admin,admin', 'v3.0.2: the no-date nudges, one per client, to the Admin only');
 select is(pg_temp.n('owner') + pg_temp.n('admin2'), 0::bigint,
   'no escalation: the Owner''s earlier one does not stand for the new round, and the old Admin''s notice does not count');
 select is((pg_temp.last('admin', 'items_to_decide')).title, '2 unfinished items to decide',
@@ -535,7 +569,7 @@ select is((pg_temp.last('admin', 'items_to_decide')).body,
   || 'Monthly reels (Sharma Weddings) · ' || app.cycle_label('monthly', (select old_month from t)) || ': 1.',
   'each cycle with its undecided count');
 select is((pg_temp.last('admin', 'items_to_decide')).link, '/today', 'two projects: Today');
-select is((pg_temp.last('admin', 'reminder_item_overdue')).title, '4 client items overdue', 'and one overdue notice');
+select is((pg_temp.last('admin', 'reminder_item_overdue')).title, '4 deliverables overdue', 'and one overdue notice');
 select is((pg_temp.last('admin', 'reminder_item_overdue')).body,
   pg_temp.line('B late', 'Bakery menu', 'Blue Bakery', app.today_ist() - 11) || '; '
   || pg_temp.line('Back N', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 6) || '; '
@@ -546,14 +580,13 @@ select is((pg_temp.last('admin', 'reminder_item_overdue')).link, '/clients/items
 select is(app.client_work_alerts((select r from t) + interval '1 day' - interval '1 minute'), 0,
   'the Admin gets the full 24 h from this notice');
 select is(app.client_work_alerts((select r from t) + interval '1 day'), 1, 'then the Owner, at 08:00 IST');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).title, 'Ravi Admin has 4 client items overdue',
-  'naming the Admin who was told (Q11)');
-select is((pg_temp.last('owner', 'escalation_item_overdue')).body,
-  pg_temp.line('B late', 'Bakery menu', 'Blue Bakery', app.today_ist() - 11) || '; '
-  || pg_temp.line('Back N', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 6) || '; '
-  || pg_temp.line('Back R', 'Monthly reels', 'Sharma Weddings', app.today_ist() - 6) || '; '
-  || pg_temp.line('Swap', 'Bakery menu', 'Blue Bakery', app.today_ist() - 4) || '. Still not done 24 h after Ravi Admin was told.',
-  'the four items');
+select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint,
+  'v3.1: the Owner is sent no escalation notice (the morning message names Ravi Admin''s overdue)');
+select is((select string_agg(i.title || '>' || m.full_name, ',' order by i.title) from public.client_work_alerts a
+           join public.project_items i on i.id = a.entity_id join public.members m on m.id = a.recipient_id
+           where a.kind = 'item_overdue_escalation' and a.sent_at = (select r from t) + interval '1 day'),
+  'B late>Ravi Admin,Back N>Ravi Admin,Back R>Ravi Admin,Swap>Ravi Admin',
+  'v3.1: the four items are still recorded as escalated, each naming the Admin who was told (Q11)');
 select is((select array_agg(recipient_id order by sent_at) from public.client_work_alerts
            where kind = 'item_overdue' and entity_id = pg_temp.fx('swap')),
   array[pg_temp.fx('admin2'), pg_temp.fx('admin')], 'Swap''s record: told to Other Admin, then to Ravi Admin');
@@ -881,9 +914,12 @@ select pg_temp.clear();
 select is(app.client_work_alerts(pg_temp.s(1) + interval '7 hours'), 0,
   'the escalation due at 08:00 IST the next day, missed by an outage: nothing at 15:00');
 select app.client_work_alerts(pg_temp.s(2));
+select is((select count(*)::integer from public.client_work_alerts
+           where entity_id = pg_temp.fx('out_open') and kind = 'item_overdue_escalation' and sent_at = pg_temp.s(2)), 1,
+  'it is recorded at the next 08:00 IST, the item still open');
 select is((select count(*)::integer from public.notifications
-           where recipient_id = pg_temp.fx('owner') and kind = 'escalation_item_overdue' and body like '%Outage open%'), 1,
-  'it goes at the next 08:00 IST, the item still open');
+           where recipient_id = pg_temp.fx('owner') and kind = 'escalation_item_overdue'), 0,
+  'v3.1: and the Owner is sent no escalation notice for it');
 
 -- S2. The job refuses any isolation but read committed (its checks must see the last run's rows) ---------------------
 create extension if not exists dblink with schema extensions;

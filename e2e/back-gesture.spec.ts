@@ -12,7 +12,9 @@ import {
   hydrated,
   memberIdOf,
   recoveryLinkFor,
+  removeClientFixture,
   resetAttendanceAndLeave,
+  rpcAs,
   runInstalled,
   serviceInsert,
   serviceRest,
@@ -23,6 +25,7 @@ import {
   startPrompt,
   USERS,
 } from "./helpers";
+import { addISTDays, todayIST } from "../src/core/time";
 
 /**
  * Back behaves like an app, not a website (task 1.5, ARCHITECTURE §14.1).
@@ -99,15 +102,21 @@ test.describe("overlays close on back", () => {
 
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
+    // Its ✕ backs its entry out, as the back gesture would have (the v3.5 walk, 26 Nov 2026).
+    await expect.poll(() => overlayMarker(page), { message: "no spent entry" }).toBeNull();
 
-    // The entry the sheet opened over is left behind spent — it cannot be popped on close
-    // without cancelling a navigation started from inside an overlay. `onPopState` skips it,
-    // so one back press still leaves /today rather than being silently swallowed.
+    // A later page on top (hydrated: its own first history write is not taken for the back's
+    // navigation): one back press leaves it for /today, never swallowed.
     await page.goto("/calendar");
+    // Back once the app is live: pressed while Next's hydration writes its history, the back was
+    // taken for that write (fix-goback-guard).
+    await hydrated(page);
     await expectBackStack(page, [{ url: /\/today$/ }]);
   });
 
-  test("reopening reuses the spent entry instead of stacking more", async ({ page }) => {
+  test("reopening and closing by its ✕ never stacks entries: the next back leaves", async ({
+    page,
+  }) => {
     await page.goto("/today");
     const more = page.locator('[data-slot="bottom-nav"] [data-nav="more"]');
     const sheet = page.locator('[data-slot="more-sheet"]');
@@ -117,13 +126,12 @@ test.describe("overlays close on back", () => {
       await expect(sheet).toBeVisible();
       await sheet.getByRole("button", { name: "Close" }).click();
       await expect(sheet).toBeHidden();
+      // Each close backs its entry out: the page's own entry is the current one again.
+      await expect.poll(() => overlayMarker(page), { message: "no spent entry" }).toBeNull();
     }
 
-    // Dismissing by its ✕ leaves one spent entry, and it carries the same URL as the page, so
-    // the first back press is absorbed: it lands on /today again. The point of this test is
-    // that three open/dismiss cycles still cost exactly one absorbed press, not three — the
-    // spent entry is reused rather than a new one pushed each time.
-    await expectBackStack(page, [{ url: /\/today$/ }]);
+    // Three open/close cycles cost no back press at all: nothing stacked, nothing left behind,
+    // so the very first back leaves /today (as after Escape or the back gesture).
     await page.goBack();
     await expect(page).not.toHaveURL(/\/today$/);
   });
@@ -236,6 +244,54 @@ test.describe("installed: overlays and view controls", () => {
       ]);
     });
 
+    // The owner's v3.5 walk (26 Nov 2026, steps 8 and 22): a layer closed by its own button left
+    // its entry behind, and the next back landed on the same screen doing nothing. Closed by its
+    // way out (Cancel, ✕), by the backdrop or by its commit, it now goes as back would have.
+    test("/settings/days-off: the Add holiday dialog closed by Cancel; the next back leaves", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/settings");
+      await page.goto("/settings/days-off");
+      await hydrated(page);
+      await page.getByRole("button", { name: "Add holiday" }).click();
+      const dialog = page.getByRole("dialog", { name: "Add a holiday" });
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => overlayMarker(page), { message: "no spent entry" }).toBeNull();
+
+      await expectBackStack(page, [{ url: /\/settings$/ }]);
+    });
+
+    test("/settings/days-off: the Add holiday dialog closed by its ✕, then by the backdrop; the next back leaves", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/settings");
+      await page.goto("/settings/days-off");
+      await hydrated(page);
+      const dialog = page.getByRole("dialog", { name: "Add a holiday" });
+
+      await page.getByRole("button", { name: "Add holiday" }).click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => overlayMarker(page), { message: "no spent entry (✕)" }).toBeNull();
+
+      // A tap on the dimmed page above the bottom sheet.
+      await page.getByRole("button", { name: "Add holiday" }).click();
+      await expect(dialog).toBeVisible();
+      await animationsSettled(page);
+      await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 20, y: 20 } });
+      await expect(dialog).toBeHidden();
+      await expect
+        .poll(() => overlayMarker(page), { message: "no spent entry (backdrop)" })
+        .toBeNull();
+
+      await expectBackStack(page, [{ url: /\/settings$/ }]);
+    });
+
     test("/settings/thresholds: editing the quiet hours adds no history; back returns to Settings", async ({
       page,
     }) => {
@@ -243,6 +299,7 @@ test.describe("installed: overlays and view controls", () => {
       // serial push-cron project may move it (push-quiet.spec), so no push elsewhere is held.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       // 6b.6: the group opens in place (a view control): no history either.
@@ -256,6 +313,92 @@ test.describe("installed: overlays and view controls", () => {
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
 
       await expectBackStack(page, [{ url: /\/settings$/ }]);
+    });
+
+    // v3.0: the Owner's reports are one drill-down under Reports; their period switch, pager and
+    // custom range are view controls (§14.2 d): they replace the entry, so one back returns to
+    // Reports and the next leaves it.
+    for (const report of [
+      { name: "Tasks by person", path: "/reports/people" },
+      { name: "Where work is stuck", path: "/reports/stages" },
+      { name: "Client work", path: "/reports/client-work" },
+    ]) {
+      test(`${report.path}: the period controls add no history; back returns to Reports`, async ({
+        page,
+      }) => {
+        await runInstalled(page);
+        await page.goto("/today");
+        await page.goto("/reports");
+        // v3.7: each report is opened from its landing card (the header link or a footer row).
+        await hydrated(page);
+        await page
+          .locator(`[data-slot="reports-landing"] a[href="${report.path}"]`)
+          .first()
+          .click();
+        await expect(page).toHaveURL(new RegExp(`${report.path}$`));
+        const period = page.locator('[data-slot="report-period"]:visible');
+        await hydrated(page);
+        await period.getByRole("link", { name: "Month", exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${report.path}\\?period=month`));
+        await page.getByRole("link", { name: "Previous month" }).click();
+        await expect(page).toHaveURL(new RegExp(`${report.path}\\?period=month&at=`));
+        await period.getByRole("link", { name: "Custom", exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${report.path}\\?from=`));
+        await page.getByRole("button", { name: "Show" }).click();
+        await expectNoHorizontalScroll(page);
+
+        await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
+      });
+    }
+
+    // v3.0 (owner 29 Nov 2026): Client work's By client · By Admin is a view control too.
+    test("/reports/client-work: By Admin and back add no history; back returns to Reports", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.locator('[data-slot="landing-work-open"]').click();
+      await expect(page).toHaveURL(/\/reports\/client-work$/);
+      await hydrated(page);
+      const views = page.locator('[data-slot="client-work-view"]:visible');
+      await views.getByRole("link", { name: "By Admin" }).click();
+      await expect(page).toHaveURL(/\/reports\/client-work\?period=month&at=[\d-]+&view=admin$/);
+      await expect(page.locator('[data-slot="client-work-by-admin"]')).toBeVisible();
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page).toHaveURL(/view=admin$/);
+      await views.getByRole("link", { name: "By client" }).click();
+      await expect(page.locator('[data-slot="client-work-report"]')).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
+    });
+
+    // v3.11: Tasks by person's Sort (Name · Open · Overdue) is a view control; it survives the pager.
+    test("/reports/people: Sort and the pager add no history; back returns to Reports", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.locator('[data-slot="reports-landing"] a[href="/reports/people"]').first().click();
+      await expect(page).toHaveURL(/\/reports\/people$/);
+      await hydrated(page);
+      const sort = page.locator('[data-slot="people-sort"]:visible');
+      await sort.getByRole("link", { name: "Overdue", exact: true }).click();
+      await expect(page).toHaveURL(/\/reports\/people\?period=month&at=[\d-]+&sort=overdue$/);
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page).toHaveURL(/sort=overdue$/);
+      await sort.getByRole("link", { name: "Open", exact: true }).click();
+      await expect(page).toHaveURL(/sort=open$/);
+      await sort.getByRole("link", { name: "Name", exact: true }).click();
+      await expect(sort.getByRole("link", { name: "Name", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });
 
     test("/settings/notifications: back returns to Settings", async ({ page }) => {
@@ -279,6 +422,7 @@ test.describe("installed: overlays and view controls", () => {
       // 5.3. Opened and looked at, never saved: the default is the organisation's.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       await openThresholdGroups(page, "Tasks");
@@ -299,6 +443,7 @@ test.describe("installed: overlays and view controls", () => {
     }) => {
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Task types", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/task-types$/);
       await page.getByRole("button", { name: "Add task type" }).click();
@@ -427,6 +572,44 @@ test.describe("installed: overlays and view controls", () => {
       await serviceRest(`list_items?list_key=eq.job_title&name=eq.${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
+    });
+
+    test("/settings/job-titles: the same Delete closed by its commit leaves no entry; the next back leaves (v3.5 walk)", async ({
+      page,
+    }, info) => {
+      // A confirmation that runs a server action and then closes itself, with no navigation.
+      const name = `Back committed (${info.project.name})`;
+      const where = `list_items?list_key=eq.job_title&name=eq.${encodeURIComponent(name)}`;
+      await serviceRest(where, { method: "DELETE" });
+      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+      await serviceInsert("list_items", {
+        org_id: org?.id,
+        list_key: "job_title",
+        name,
+        position: "y8",
+      });
+      try {
+        await runInstalled(page);
+        await page.goto("/settings");
+        await page.goto("/settings/job-titles");
+        await hydrated(page);
+        const row = page.locator('[data-slot="list-item"]', { hasText: name });
+        await row.getByRole("button", { name: `Actions for ${name}` }).click();
+        const sheet = page.getByRole("dialog", { name, exact: true });
+        await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+        const confirm = page.getByRole("alertdialog", { name: `Delete job title “${name}”?` });
+        await expect(confirm).toBeVisible();
+        const commit = confirm.getByRole("button", { name: `Delete ${name}` });
+        await expect(commit).toBeEnabled();
+        await commit.click();
+        await expect(confirm).toBeHidden();
+        await expect(row).toHaveCount(0);
+        await expect.poll(() => overlayMarker(page), { message: "no spent entry" }).toBeNull();
+
+        await expectBackStack(page, [{ url: /\/settings$/ }]);
+      } finally {
+        await serviceRest(where, { method: "DELETE" });
+      }
     });
   });
 
@@ -827,6 +1010,7 @@ test.describe("tab history", () => {
   test("installed: a detail route inside a tab still pushes", async ({ page }) => {
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: /Job titles/ }).click();
     await expect(page).toHaveURL(/\/settings\/job-titles$/);
 
@@ -1002,5 +1186,243 @@ test.describe("installed: More → Appearance is its own sheet", () => {
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+  });
+});
+
+test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", () => {
+  test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
+  test.use({ storageState: storageStateFor("owner") });
+
+  /** An Active client of the seeded Admin's with one project, named for the test's project. */
+  async function billingProject(
+    name: string,
+    project: Record<string, unknown>,
+  ): Promise<{ path: string; projectId: string }> {
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+      client_id: client.id,
+    });
+    const projectId = await rpcAs<string>(
+      USERS.admin.email,
+      USERS.admin.password,
+      "project_create",
+      { client_id: client.id, name: "Back billing", stages: [], ...project },
+    );
+    return { path: `/clients/${client.id}/projects/${projectId}`, projectId };
+  }
+
+  test("a retainer: back closes the amount, category and price sheets in turn, then leaves", async ({
+    page,
+  }, info) => {
+    const name = `Back billing retainer (${info.project.name})`;
+    const { path, projectId } = await billingProject(name, {
+      recurrence: "monthly",
+      items: ["Reel A"],
+    });
+    const [cycle] = await serviceSelect<{ id: string }>(
+      `project_cycles?project_id=eq.${projectId}&select=id&limit=1`,
+    );
+    await rpcAs(USERS.admin.email, USERS.admin.password, "item_add", {
+      cycle_id: cycle?.id,
+      title: "Added reel",
+    });
+    const here = new RegExp(`${path}$`);
+    await runInstalled(page);
+    await page.goto("/today");
+    await page.goto(path);
+    await hydrated(page);
+    const billing = page.locator('[data-slot="project-billing"]');
+    await expect(billing).toBeVisible();
+
+    await billing.getByRole("button", { name: "Set amount" }).click();
+    const amount = page.getByRole("dialog", { name: "Set the amount" });
+    await expect(amount).toBeVisible();
+    await expectBackStack(page, [{ closes: amount, url: here }]);
+
+    await billing.getByRole("button", { name: "Change the category" }).click();
+    const category = page.getByRole("dialog", { name: "Change the category" });
+    await expect(category).toBeVisible();
+    await expectBackStack(page, [{ closes: category, url: here }]);
+
+    await billing.getByRole("button", { name: "Set price of Added reel" }).click();
+    const price = page.getByRole("dialog", { name: "Set the price" });
+    await expect(price).toBeVisible();
+    // Nothing was saved by backing out, and the next back leaves the project.
+    await expectBackStack(page, [{ closes: price, url: here }, { url: /\/today$/ }]);
+    const read = await rpcAs<{ billing: { cycle_amount: number | null; category: string } }>(
+      USERS.owner.email,
+      USERS.owner.password,
+      "project_billing_read",
+      { project_id: projectId },
+    );
+    expect(read.billing).toMatchObject({ cycle_amount: null, category: "retainer" });
+    await removeClientFixture(name);
+  });
+
+  test("a month before the first amount: back closes Set this month's amount, then leaves", async ({
+    page,
+  }, info) => {
+    const name = `Back billing earlier (${info.project.name})`;
+    const { path, projectId } = await billingProject(name, {
+      recurrence: "monthly",
+      items: ["Reel A"],
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "billing_set_project", {
+      project_id: projectId,
+      amount: 40000,
+      set_amount: true,
+      category: null,
+    });
+    // Last month's cycle, from before the amount (inserted by the service role: no function
+    // makes a past cycle).
+    const [project] = await serviceSelect<{ org_id: string }>(
+      `projects?id=eq.${projectId}&select=org_id`,
+    );
+    const end = addISTDays(`${todayIST().slice(0, 8)}01`, -1);
+    const earlier = await serviceInsert<{ id: string }>("project_cycles", {
+      org_id: project?.org_id,
+      project_id: projectId,
+      period_start: `${end.slice(0, 8)}01`,
+      period_end: end,
+      label: "Last month",
+      generated_by: "schedule",
+    });
+    const there = `${path}?cycle=${earlier.id}`;
+    await runInstalled(page);
+    await page.goto("/today");
+    await page.goto(there);
+    await hydrated(page);
+    const billing = page.locator('[data-slot="project-billing"]');
+    await expect(billing).toBeVisible();
+
+    await billing.getByRole("button", { name: "Set this month's amount" }).click();
+    const amount = page.getByRole("dialog", { name: "Set this month's amount" });
+    await expect(amount).toBeVisible();
+    await amount.getByLabel("Amount (₹)").fill("25000");
+    // Backing out saves nothing, and the next back leaves the project.
+    await expectBackStack(page, [
+      { closes: amount, url: new RegExp(`cycle=${earlier.id}$`) },
+      { url: /\/today$/ },
+    ]);
+    const read = await rpcAs<{ cycle: { amount: number | null } }>(
+      USERS.owner.email,
+      USERS.owner.password,
+      "project_billing_read",
+      { project_id: projectId, cycle_id: earlier.id },
+    );
+    expect(read.cycle.amount).toBeNull();
+    await removeClientFixture(name);
+  });
+
+  test("a one-time project: back closes Record advance and Mark returned, then leaves", async ({
+    page,
+  }, info) => {
+    const name = `Back billing one-time (${info.project.name})`;
+    const { path, projectId } = await billingProject(name, {
+      recurrence: "one_time",
+      items: ["Film"],
+      delivery_date: addISTDays(todayIST(), 10),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "billing_set_project", {
+      project_id: projectId,
+      amount: 60000,
+      set_amount: true,
+      category: null,
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "advance_record", {
+      project_id: projectId,
+      amount: 20000,
+      received_on: todayIST(),
+      note: null,
+    });
+    const here = new RegExp(`${path}$`);
+    await runInstalled(page);
+    await page.goto("/today");
+    await page.goto(path);
+    await hydrated(page);
+    const billing = page.locator('[data-slot="project-billing"]');
+    await expect(billing).toBeVisible();
+
+    await billing.getByRole("button", { name: "Record advance" }).click();
+    const record = page.getByRole("dialog", { name: "Record an advance" });
+    await expect(record).toBeVisible();
+    await expectBackStack(page, [{ closes: record, url: here }]);
+
+    await billing.getByRole("button", { name: "Mark returned: the advance of ₹20,000" }).click();
+    const returned = page.getByRole("dialog", { name: "Mark the advance returned" });
+    await expect(returned).toBeVisible();
+    await expectBackStack(page, [{ closes: returned, url: here }, { url: /\/today$/ }]);
+    // Backing out recorded and returned nothing.
+    const read = await rpcAs<{ advances: { returned_on: string | null }[] }>(
+      USERS.owner.email,
+      USERS.owner.password,
+      "project_billing_read",
+      { project_id: projectId },
+    );
+    expect(read.advances).toEqual([expect.objectContaining({ returned_on: null })]);
+    await removeClientFixture(name);
+  });
+});
+
+test.describe("installed: a one-time project's last deliverable (v2.1, kickoff 9 R1)", () => {
+  test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
+  test.use({ storageState: storageStateFor("owner") });
+
+  test('back closes "Complete the project too?" and nothing is marked; the next back leaves', async ({
+    page,
+  }, info) => {
+    const name = `Back complete prompt (${info.project.name})`;
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+      client_id: client.id,
+    });
+    const projectId = await rpcAs<string>(
+      USERS.admin.email,
+      USERS.admin.password,
+      "project_create",
+      {
+        client_id: client.id,
+        name: "Back film",
+        recurrence: "one_time",
+        stages: [],
+        items: ["Final cut"],
+        delivery_date: addISTDays(todayIST(), 10),
+      },
+    );
+    const path = `/clients/${client.id}/projects/${projectId}`;
+    const here = new RegExp(`${path}$`);
+    await runInstalled(page);
+    await page.goto("/today");
+    await page.goto(path);
+    await hydrated(page);
+
+    await page
+      .locator('[data-slot="item-row"]', { hasText: "Final cut" })
+      .getByRole("button", { name: "Mark done", exact: true })
+      .click();
+    const ask = page.getByRole("dialog", { name: "Complete the project too?" });
+    await expect(ask).toBeVisible();
+    await expectBackStack(page, [{ closes: ask, url: here }, { url: /\/today$/ }]);
+    const [item] = await serviceSelect<{ state: string }>(
+      `project_items?project_id=eq.${projectId}&select=state`,
+    );
+    expect(item?.state, "backing out marked nothing").toBe("open");
+    const [project] = await serviceSelect<{ state: string }>(
+      `projects?id=eq.${projectId}&select=state`,
+    );
+    expect(project?.state, "and completed nothing").toBe("open");
+    await removeClientFixture(name);
   });
 });

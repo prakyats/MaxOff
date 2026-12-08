@@ -4,6 +4,332 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v3.11: Tasks by person, one row per person
+
+**Not released yet.** Release candidate: `phase-v311-tasks-by-person` (its PR's READY post).
+
+### What the Owner will notice (Reports → Tasks by person)
+- One row per person instead of a card: what they completed (green on time, amber late, "+n helped" apart), how many of their own were on time, open tasks as dots (red = overdue), revision loops, first hand-in and "noted in" (working hours, 10 am to 6 pm on working days).
+- Every task counts once, for its primary owner; employees and freelancers each get a subtotal line. The employees' line matches the Tasks card on Reports.
+- Sort: Name (default) · Open · Overdue, beside the Employees heading. Back still returns to Reports.
+- Everyone is listed, even with no tasks in the period.
+- Late and overdue tasks: counts beside the heading, two small charts (by task type, by client label), then the list with red (overdue) and amber (late) dots and the late reason; "See all" opens the rest, freelancers last.
+- On the Reports landing, "Most open" counts each task once, for its primary owner, so it matches that person's row; the Tasks and Team cards' small lines wrap instead of being cut.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v3.10.0: Where work is stuck, who to ask
+
+**Released 8 Dec 2026** (tag `v3.10.0` on `fa75af21`, PR #211). Stuck now split by Admin, waiting by age (five buckets), open work by stage. Owner only.
+
+## v3.9.0: Client work by need
+
+**Released 7 Dec 2026** (tag `v3.9.0` on `6013c021`, PR #210). Reports → Client work: By client ordered by need (overdue, then no date, then stuck); the client page as locked. Owner only.
+
+## v3.5.0: Month close
+
+**Released 7 Dec 2026** (tag `v3.5.0` on `49ca6bb2`, PR #204). The Owner closes a month on Revenue; the Money card's close row. Owner only.
+
+## v3.8.0: Exports, everything for your AI assistant
+
+**Released 3 Dec 2026** (tag `v3.8.0` on `37d6b081`, PR #207). The master export. Owner only.
+
+## v3.7.1: Today's instant skeleton every morning
+
+**Released 3 Dec 2026** (tag `v3.7.1` on `6f83858c`, PR #206). Today's task rows prefetch after the bar, so the kept skeleton shows on a cold reopen; CI hardening. Everyone: no visible change except a steadier first open.
+
+## v3.7.0: Reports landing, final
+
+**Released 3 Dec 2026** (tag `v3.7.0` on `51caed43`, PR #205). Reports opens on four cards (Work, Tasks, Team, Money), each opening its page, and More reports. Owner only.
+
+## v3.6.0: Reports at a glance, part 2
+
+**Released 3 Dec 2026** (tag `v3.6.0` on `667ea463`, PR #202). Revenue's ring and last six months, Month decluttered with day strips, People renamed Tasks by person (tasks only). Owner only.
+
+## v3.4.0: Reports at a glance, part 1
+
+**Released 3 Dec 2026** (tag `v3.4.0` on `8de71a2e`, PR #199). The brief and the client page. Owner only.
+
+## v3.2.1: Today, readable on a phone
+
+**Released 3 Dec 2026** (tag `v3.2.1` on `c7584e6f`; the Owner checked staging and approved the deploy). A same-day fix for the live app, from the owner's phone (412 px) and his approved sample (2 Dec).
+
+### What the Owner will notice (Today)
+- **Needs you on two lines:** the name in full on the first line (cut with "…" only when it truly can't fit), and under it what it is and when ("Leave · Sat 6 Dec", "Task · due Wed 2 Dec, 6:00 pm"), then "1 day" in amber from a day of waiting, red from three. "Approvals ›" on the heading. The routine days: "3 days, all on time" over "Started on time · ready to approve".
+- **Attention** rows in the same two-line shape: "Ravi's clients" over "Deliverables overdue · By Admin", with the red "3 overdue" chip.
+- **Attendance is one card:** In · Not started · On leave in big numbers, then rows inside the card, each only above zero: "2 await your OK" (opens Approvals), "1 started late", "3 stayed past end time", and in red anyone absent or who didn't end yesterday. "Everyone ›" on the heading; nothing floats under the card.
+- **This month's revenue on one row:** "December · ₹ ••• of ₹ •••" over "Revenue achieved", the words open Revenue, and a real **Show** button reveals the figures in place (Hide hides them). Still the Owner's alone, read only on the tap.
+- **This week, one row per item:** the time ("Due 6 pm" for a deadline), the name or title, one chip: "On leave", "Half day", "Overdue", "Holiday". No more "Ravi on leave" beside an "On leave" chip.
+- At the largest text size the rows wrap instead of cutting a name to a letter.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v3.2: Today
+
+**Released 2 Dec 2026** (tag `v3.2.0` on `029ce7ca`).
+
+The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing twice, every number the same as everywhere else.
+
+### What the Owner will notice
+- **Needs you:** one line per thing waiting, its button at the end; how long it waited shows only from a day (amber; red from three). At most 5 rows, then "+N more · Approvals". The number beside "Needs you" is always the Approvals badge's.
+- **Approve the routine days together:** "3 days, all on time · Approve all…" opens a sheet listing each person and their start time; "Approve 3 days", then a 6-second Undo. You still decide each day; a tap on a row never approves.
+- **Your own tasks due today** are rows in Needs you, each with Open, in the same five rows (decisions first, the rest behind "+N more · My tasks"); an overdue one is under Attention instead, never both.
+- **Attention**, only when something is there: overdue tasks (a task handed in is never overdue), each Admin behind on deliverables ("Ravi's clients · 2 overdue", opening By Admin), tasks nobody has noted, a task due today or tomorrow whose person is on leave, someone who can't be reached, emails held back by the daily limit.
+- **Attendance:** "In 5 (2 await your OK) · Not started 3 · On leave 1". Someone who started but is not approved yet is In, never "Waiting · Present 0".
+- **This week:** a chip only for an exception (overdue, on leave, a holiday); on a laptop the arrow no longer drops onto its own line.
+- **Gone from Today** (nothing twice): the "Today's tasks" line and the "Client work" line (the Admins behind are under Attention).
+
+### What Admins will notice
+- Nothing.
+
+### Speed gate (every route, every role; paired with `main-maxoff-staging`, a build of `main` 005c7b34)
+The (app) layout changed (the badge's sum is one function now, no new read), so every route was probed for every role.
+
+| Role | Run | Verdict |
+|---|---|---|
+| Owner | 46747086863 | PASS (25 routes). Today: warm first byte 295 vs 445 ms, finished page 1196 vs 1284 (−88) |
+| Admin | 46808323078 → 46810979910 → 46811987089 → samples 10: 46822130059 | each run's reds were one-off, on screens v3.2 does not touch ("a person", /approvals, /settings, a client, a project); slow twice: /leave and /diagnostics/timing, settled by the A/B below. **Samples 10: PASS, all 25** (Today +22 last byte, /leave +26, /diagnostics/timing +23) |
+| Crew | 46812987003 | /my-day PASS (−19); /leave +110 (its second slow run), settled by the A/B below |
+
+**Same-machine A/B** (`main` 005c7b34 as A vs branch ab566c96 as B; production builds, each behind its own +150 ms logging proxy, measure seed, `perf-probe --pair`, 10 samples): /leave as Crew 182 vs 181 ms (+1), /diagnostics/timing as Admin 166 vs 166 (+0), every other route within ±4 ms (Admin Today 653 vs 652). **Reads identical**: Crew 1,353 each, Admin 2,870 each, the same by method and path.
+
+**A/A noise floor** (46813900172, `main` probed on its own): `main`'s /leave finished page moved from 347 ms (LAX) to 590 ms (PDX) between two runs, the same build.
+
+India check: **waived by the owner, 2 Dec** (replaced by real-phone timing in a later version).
+
+## v3.1.1: a live update never reloads the page
+
+**Released 2 Dec 2026** (tag `v3.1.1` on `c17187ad`).
+
+After you switch a view on a screen (a task's Details or Chat on a phone, a list's filter), a live update that arrived while you closed a sheet, or two updates close together, could reload the whole page: a white flash, your place and anything half-typed lost. Now the screen just refreshes in place. This is a fix inside the app's router, not in any screen (ADR-0018).
+
+### What everyone will notice
+- Nothing new on screen. The occasional full reload after a view switch, when a notification arrives, is gone.
+
+### Speed gate (every route, every role; paired with a fresh build of `main` 005c7b34, `main-maxoff-staging`)
+| Role | Run | Verdict |
+|---|---|---|
+| Crew | 46734175123 | PASS (16 routes) |
+| Owner | 46731801405 → re-probe 46736993104 | first run: /reports/people +110 ms, /settings +118 ms (most other routes faster, /clients −220); **re-probe PASS, all 25** (two-run rule: not slower) |
+| Admin | 46734961734 → re-probe 46738320051 | uniform +30–275 ms shift on server-only routes too (/login, /diagnostics/timing); slow twice: /approvals, /leave/expenses, a task, a person → **same-machine A/B PASS** |
+
+Same-machine A/B, Admin (`main` 005c7b34 as A vs branch a38f9483 as B; production builds, each behind its own +150 ms logging proxy, measure seeds, `perf-probe --pair`, 10 samples): every route within ±45 ms last byte (/approvals +25, /leave/expenses +1, a task −1, a person +1, /today −45). **Reads identical: 3,373 each, the same by method and path.** The patch is client-only router code; the CI shift was the runners. No India check (no read changed; Today, My Day and the shared layout untouched). First-load JS: /calendar 728,978 of 729,088 B, no budget raised.
+
+### How to check it (staging)
+- On a phone, open a task, tap Details, and open and close History while someone sends you a notification: the page stays on Details, with no reload.
+
+## v2.5: revenue every day
+
+**Released 2 Dec 2026** (tag `v2.5.0` on `22b27ad8`).
+
+The second part of Revenue (phase 9): the Owner keeps track of billing and sees the month's money every day. **Only the Owner sees any of it.**
+
+### What the Owner will notice
+- **Billed / Not billed** in each project's Billing section: for the month or week in view, or a one-time project as a whole. "Mark billed" (a day, today unless changed, and a note such as the invoice number) and "Mark not billed".
+- **Adjust what was achieved**: set the month's (or a completed one-time project's) Achieved by hand with a note; Billing then shows "Owner adjusted" with "System calculated" beside it. "Back to calculated" undoes it, with a note.
+- **A planned deliverable's own value**: under "Planned deliverables", give one deliverable its own value off the top of the month's amount (the others share the rest), or put it back to its share.
+- **Billing history** on every project: each change to its money, who made it and when, newest first, with "Show older".
+- **On the Revenue page**: "On hold ₹X" inside Remaining (work waiting on held projects, neither earned nor lost), "Billed" / "Not billed" and "Adjusted" on every line, and "Mark all N billed" for the month. "Mark all" counts only the lines not billed yet that have something to bill: a line with no amount set or at ₹0 is left out, a line on hold is included, and a line you billed on another screen meanwhile keeps its own date and note.
+- **The last line of Today's main list** (above "This week" on a phone): "November · ₹ ••• achieved of ₹ ••• · Show". The figures are fetched only when you tap it (they are never part of Today itself), then it reads "November · ₹45,000 achieved of ₹1,20,000 · On hold ₹12,000 · 2 not priced · Hide". Its figures are the Revenue page's own: "On hold" is the same amount as the Revenue page's On hold for the month (one truth). Tap again to hide them; they are hidden again whenever Today opens. "Open Revenue" opens the month. If the figures can't load, the line says "Revenue couldn't load" beside "Open Revenue".
+- **A notification when someone adds a deliverable to a priced month**: "‹project›: a deliverable isn't priced". It opens that month's Billing, where the deliverable waits for its price. It never shows an amount.
+
+### What Admins will notice
+- Nothing. No amount, no billing word and no new notification.
+
+### What the Crew will notice
+- Nothing.
+
+### Deploying
+- **Any time of day.** Three expand-only migrations: `20261125160001_revenue_every_day` (the "isn't priced" notification kind, two new Owner-only reads, three reads re-created with new keys), `20261125170001_revenue_every_day_review` ("Mark all billed", the history read on its index) and `20261125220000_billing_mark_unbilled_one_call` (one call, one transaction). Their timestamps sort before v3.0's and v3.1's; production applies them with `--include-all`, and no later migration touches the functions they define.
+- **Nothing happens on its own:** no job, no backfill.
+
+## v3.1: one truth (numbers)
+
+**Released 1 Dec 2026** (tag `v3.1.0` on `db236cfc`).
+
+One number, one meaning, one place: every report, email and notification now counts "overdue", "waiting" and "done" the same way (the glossary in PRODUCT §2.1).
+
+### Three wrong counts fixed
+- **A task handed in is no longer "overdue".** The end-of-day report, the morning summary and the weekly summary counted a task waiting for your approval as overdue. It now reads "waiting for you".
+- **A day waiting for your OK is no longer "present".** The end-of-day report and the morning summary counted a waiting day as present (or absent) by the person's choice. It now reads "waiting" until you decide it.
+- **A task sits in one list only.** The end-of-day report could show the same task under both "Handed in" and "Overdue".
+
+### What the Owner will notice
+- **One morning message at 08:00** (notification and email) replaces the morning summary: "‹n› decisions wait for you" (the same number as Approvals), who is behind ("Ravi: 3 overdue · 2 escalated (told 2 days ago)", the escalated part in red), overdue tasks, and one line on yesterday ("5 in, 1 absent, 12 deliverables done"). Tapping it opens Today.
+- **Told once:** an Admin's overdue deliverables reach you in the morning message, no longer as a separate 08:00 alert. Urgent task escalations still arrive at once.
+- **A new End of day report:** four numbers on top (deliverables done · overdue now · tasks completed · wait for you), then one row per Admin with Behind / At risk / On track and "9 done · 5 overdue", attendance in one row ("In 5 · 1 on leave · 2 waiting") and tasks in one row; tap a row for the details. The "Approved" group is gone (it was the same as Done).
+- **"Deliverables" everywhere,** never "client items".
+
+### What Admins will notice
+- Their overdue notice says "N deliverables overdue" (was "client items"). Nothing else changes.
+
+### What the Crew will notice
+- Nothing.
+
+## v3.0: Reports
+
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
+
+### What the Owner will notice
+- **Three new reports under More → Reports: People, Stage durations and Client work.** Each one opens on this month and has Week · Month · Custom (up to a year). Back returns to Reports.
+- **People:** a card per person, in name order, with freelancers in their own block. Each card shows tasks completed, on time, revision loops, the time to the first hand-in, how quickly tasks are noted, and what is open and overdue now. In the Month view it also shows days worked, additional and comp leave, late days, early leaves and half days. Nothing is ranked or coloured. Below the cards, "Late and overdue tasks" counts the late tasks by person, by type and by client, each with its late reason.
+- **Stage durations:** how long each deliverable stage took, from the stage before it. Same-named stages count together whatever their capitals ("Edit" and "edit"): first across every project, then per project, slowest first.
+- **Client work:** each client's deliverables for the period: planned and done, on time, done in the period, overdue now, on hold now and projects completed, with the totals first. No amounts yet; revenue joins this report later.
+- **Client work → By Admin.** A switch at the top, By client | By Admin. By Admin opens with four tiles for the team (Not done, Overdue in red, Done %, On time), each against the period before, then one bar per Admin on one scale, then a card per Admin: a % done ring, a status (Behind, At risk or On track), the period's planned split into done, overdue, on track and on hold (they add up), a mark for today, the pace ("Due so far 22 · done 13"), the oldest overdue, and each client on one line with its own bar. Overdue from earlier periods is shown apart. No amounts.
+- **A deliverables summary on each client's page** (Overview, under the active projects; only you see it): the overdue count in red with how many are done beside it, the same four-part bar, and one small line (on time, on hold, projects completed, oldest overdue). Week, Month and Custom change it in place. No amounts.
+- **On time reads the same everywhere:** "3 of 4 done (75%)", counted against what is done.
+- **The guide** has a topic for each report.
+
+### What Admins will notice
+- In their report, "Where deliverables wait longest" now counts stage names that differ only in capitals as one line. Nothing else changes; the new reports are the Owner's.
+
+### What the Crew will notice
+- Nothing.
+
+### After the release
+- Nothing runs on its own. The reports are counted live when opened.
+
+## v2.1: money in
+
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
+
+The first part of Revenue (phase 9): the Owner can enter what each project is worth and see the month's money. **Only the Owner sees any amount.** Admins and the Crew see no money anywhere.
+
+### What the Owner will notice
+- **A Billing section at the end of every project page.** Category (Retainer, Project or Additional Work; it starts from the kind of project), and the amount: per month or week for a retainer, one lump sum for a one-time project.
+- **Amounts start from this month.** The first amount you enter covers this month and later ones. Earlier months read "No amount set" until you set each one ("Set this month's amount").
+- **Added deliverables are priced on top.** A deliverable added after the month's list was made is "Not priced" until you give it a price; that price is added to the month's amount.
+- **Advances on one-time projects.** Record an advance (amount, date, note) and mark one returned. Advances are shown apart and are never counted as earned.
+- **Reports → Revenue.** One month at a time: Potential, Achieved and Remaining, advances received, a "Needs a look" list (no amount set, not priced, ready to complete, was due), then each client with its projects.
+- **A one-time project earns its amount when it is completed** (by you or the client's Admin). A cancelled one counts ₹0.
+- **"Complete the project too?"** Marking the last open deliverable of a one-time project done offers "Mark done and complete project" or "Mark done only". If the last one is marked done elsewhere, the project reads "Ready to complete" and a message offers "Complete project".
+
+### What Admins will notice
+- **"Complete the project too?"** on the last open deliverable of a one-time project, and the "ready to complete" message. Nothing else changes, and no amount is ever shown.
+
+### What the Crew will notice
+- Nothing.
+
+### Not in this release (coming in v2.5)
+The Owner's adjusted figure, Billed / Not billed, a planned deliverable's own value, "On hold ₹X", the notification for an unpriced added deliverable, the revenue line on Today, billing history.
+
+### Also fixed
+- The client page's loading screen keeps "Key people" in place at phone width (the project row's chip is now the real chip).
+
+## v2.0.1: flexible comp leave
+
+**Ships in one combined release with v2.1 to v4.5 (owner, 26 Nov 2026, #89 7182409206);** no `v2.0.1` tag of its
+own. Walk passed on `91b22fb1`, speed gate by the same-machine A/B (method accepted), India check waived for this
+part (owner, 26 Nov, #89 7182356694). PR #151 (branch `claude/lucid-turing-sfdv10`). One expand-only migration,
+`split_leave_days`.
+
+The owner's words (23 and 25 Nov 2026): "make the requirements as flexible as possible so people can make use of
+their comp leave, half day or full day; if it's a half-day comp leave, the other half can be their normal leave."
+
+### What the Crew (and Admins) will notice
+- **Two halves of one day can be different kinds.** Morning and afternoon can each be off on their own: ½ comp
+  leave in the morning and ½ leave in the afternoon, two comp halves, or two ordinary halves. A half that is already
+  taken is named: "You already have the morning off on 25 Nov. Request the afternoon instead."
+- **"Full day: ½ comp + ½ leave" in one go.** With half a day of comp leave, Request leave offers it: pick the date
+  and which half is comp; the other half is ordinary leave. It shows as one card, "Full day · ½ comp + ½ leave".
+- **Each half says which half it is:** "Half day · morning off", "Half day · comp · afternoon off".
+- **Once approved, each half can be cancelled on its own** ("Ask to cancel the afternoon"); a cancelled comp half
+  gives its ½ day back.
+
+### What the Owner will notice
+- **Approvals shows a split day as one row** ("Full day · ½ comp (morning) + ½ leave"): one Approve or Reject
+  decides both halves, and the badge counts it once.
+- **Edit** on a half day asks which half is off and can use ½ comp leave; **Correct** can set a half day (which
+  half), a ½ comp day, or a full day of ½ comp + ½ leave.
+- **The month counts it fairly:** a day of ½ comp + ½ leave is ½ comp leave and ½ additional leave; nothing worked.
+- A holiday added on such a day gives the comp half back and keeps the ordinary half.
+
+### Fixed
+- **A change request lost the half of a half day.** Asking to change (or cancel) a half day kept no record of which
+  half was off, so the Late and leaving-early rules stopped applying correctly. The half is now kept.
+- **The Owner's Edit turned a ½ comp day into ordinary leave.** Editing a half comp day dropped its half and released
+  its comp credit; the edited day became ordinary leave. Edit now keeps the half and the ½ comp unless the Owner
+  changes them.
+
+### Security (folded in on 25 Nov, the advisor's word; #89)
+`pnpm audit --prod` on `main` showed 4 critical advisories. This release:
+- **Closes the image optimizer**, because MaxOff serves no `next/image`. That kills Next's image
+  remote code execution and SSRF whatever the Next version:
+  - `images.unoptimized` makes Next answer 404;
+  - the Worker refuses `/_next/image` with a 404 before OpenNext, which answers that route itself
+    and does not read the setting.
+  - Today `main`'s build answers that route `200 image/png` on staging.
+- **@sentry/nextjs → 10.78.0:** the tunnel bypass (critical); MaxOff sets no tunnel route.
+- **zod → 4.6.7:** memory exhaustion.
+- **undici → 7.30.2:** four highs, through `shadcn`'s tooling.
+
+**Next stays 16.3.5 for now.** 16.4.6 broke a tab tap after a cold reopen of the installed app
+(`e2e/instant-skeleton.spec.ts`, at 375 and 430). The upgrade is its own follow-up. Until then, two
+critical advisories on next remain for features MaxOff does not use (`use cache`, `next/og`), plus the
+Server Actions denial of service (high).
+
+**The Crew will notice nothing.**
+
+### Nothing happens on its own
+No job, no backfill: existing requests and days are untouched. A day already recorded keeps its status.
+
+### v3.5: month close
+
+**Part of the combined release above** (owner decision, #89: one production release covers v2.0.1 → v4.5; v3.5 merges after v3.0). Release candidate: `phase-v35` (built on `phase-v21-money`). The
+head named in #89's READY FOR OWNER post (full CI green, the speed gate passed, the guide's pictures retaken).
+
+The second part of Revenue (phase 9, 9.4): the Owner can **close a month**, which saves its revenue report as it
+is, and **correct** it later as a new version. **Only the Owner sees any of it.** Admins and the Crew are never
+told that a month is closed, and their work is never locked by a close.
+
+#### What the Owner will notice
+- **Revenue → an ended month → "Close month"** beside the month's name opens the new **Month close** screen
+  (`/reports/close/2026-10`). The current month has no link: it hasn't ended.
+- **What is still waiting.** The close screen lists, as counts with no amount, what is still open for the month:
+  attendance, leave, leaving early never answered, extra work, expense claims, open work, carry decisions, no
+  amount set and ready to complete. Each row opens the place it is settled. Until the 5th it also says
+  "Expense claims for October can still be added until 5 Nov."
+- **Nothing blocks the close.** The button says "Close October with 4 things still waiting"; a sheet asks once,
+  then the month reads **"Closed 26 Nov · v1"**, on the close screen and beside its name on Revenue.
+- **A closed month on Revenue shows the saved figures**, not today's. When today's figures differ, a line says
+  **"Changed since close · See Month close"**; the close screen lists what moved, before → after, and who changed
+  a deliverable ("Reopened by Ravi").
+- **Billing at close and now.** Each line of a closed month shows "Billed 3 Dec" or "Not billed" as it is today
+  (as every month does since v2.5), and adds how it was at the close when that differs: "Billed 3 Dec · Not billed
+  at close".
+- **Work goes on.** Amounts, prices and advances of a closed month stay editable; their sheets say "October is
+  closed. Its report changes only when you correct it."
+- **Correct October** rebuilds the month from today's data as version 2, with your note (10 to 500 characters,
+  "Corrected: …"); version 1 is kept. With nothing different it says "Nothing changed." and saves nothing.
+- **The reminder.** From the 6th of the next month, Reports shows "October isn't closed yet" (the oldest month not
+  closed, "and 1 more month" when there are several), opening its close screen; the weekly summary email has the
+  same line last under "Now". No push, and closing or correcting notifies nobody.
+- **Months can be closed from the first month with an amount.** A month before it has no "Close month" on Revenue,
+  and its close screen says "Nothing to close."
+- **What moved, in plain words.** Under "Changed since close", a line whose amount changed says "Amount changed";
+  one where only its figures moved (a deliverable reopened) says "Figures changed". The month's totals that moved
+  are one "Month total" row.
+- **The guide** has two new topics, "Close a month" and "Correct a closed month", and a note in "Read the Revenue
+  page".
+
+#### What Admins will notice
+- Nothing. They can still reopen or send back a deliverable of a closed month exactly as before, and nothing on
+  any screen, message or email says a month is closed.
+
+#### What the Crew will notice
+- Nothing.
+
+#### Not in this release
+The Month, People and Client-work reports reading a closed month's saved figures (later releases); the people
+report and client-work progress inside the saved month (after v3.0 "Reports"); the raw rows for the AI export
+(with exports).
+
+#### Also fixed
+- The Revenue page's Admin test waits for the page to settle before it looks for the period control (a test
+  timing fix; nothing changes in the app).
+
 ## v2.0: fast and settled
 
 **Released Sat 14 Nov 2026, about 12:40 IST** (tag `v2.0` on `main` 6e9f19cc, PR #143; the Owner approved the production deploy, run 43569568961: 14 migrations applied, smoke checks passed). The tag is `v2.0`, not `v2.0.0`.
@@ -180,7 +506,7 @@ The v2.0 database stays; only the Worker goes back, and **nothing needs switchin
 
 ## v1.9.0: working hours, On hold, two kinds of Close, approval reminders, the calendar's day row
 
-**Not released yet** (branch `claude/lucid-turing-sfdv10` → `phase-6b-r4` → `main`; the Owner tags after his walk).
+**Released** (tag `v1.9.0` on `a7dafc62`, 5 Nov 2026).
 Written in W6 (2 Nov 2026); the speed-probe table and the CI run are added by the integrator in the READY post.
 
 ### What ships

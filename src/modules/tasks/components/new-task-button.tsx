@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import { Button } from "@/core/ui/primitives/button";
@@ -92,7 +93,14 @@ export function NewTaskButton({ setup }: { setup: Promise<TaskFormSetup | null> 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="strong" onClick={() => setOpen(true)} data-slot="new-task">
+      <Button
+        variant="strong"
+        type="button"
+        ref={markLive}
+        data-hold-tap="new-task"
+        onClick={() => setOpen(true)}
+        data-slot="new-task"
+      >
         <PlusIcon aria-hidden />
         New task
       </Button>

@@ -11,6 +11,7 @@
 //                               [--out probe.json] [--no-signin]
 //                               [--compare-to staging.json] [--candidate branch.json]
 //                               [--pair https://maxoff-staging.<sub>.workers.dev --pair-out staging.json]
+//                               [--only "/today,a task"]
 //
 // Environment: SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (the project the Worker talks to) and
 // one way to sign in: PROBE_EMAIL + PROBE_PASSWORD (GoTrue's password grant, no secret), or
@@ -74,7 +75,15 @@ import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
 import zlib from "node:zlib";
 
-import { judgeRun, median, pageProblem, planMemberRoutes, summaryLine } from "./lib/perf-gate.mjs";
+import {
+  judgeRun,
+  lastMonthIST,
+  median,
+  pageProblem,
+  planExtraRoutes,
+  planMemberRoutes,
+  summaryLine,
+} from "./lib/perf-gate.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -115,6 +124,19 @@ const traceRoute = args["trace-route"] ?? null;
  * route's chunks are decompressed as they come, so its segments keep their arrival times.
  */
 const acceptEncoding = args.encoding ?? null;
+/**
+ * `--only "/today,a task"`: probe only these routes, named as the table names them (the CI speed
+ * A/B re-probes just the routes its first run found slower, `scripts/speed-ab.mjs`). Every other
+ * route is left out of the run and of its tables.
+ */
+const only = args.only
+  ? new Set(
+      args.only
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean),
+    )
+  : null;
 
 const env = {
   url: process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -554,6 +576,9 @@ async function main() {
     const { session, email } = await mintSession();
     cookie = await cookieHeaderFor(session);
     ({ role: memberRole, ids } = await pickIds(session));
+    // The ended month the v3.5 routes open: last month in IST.
+    // eslint-disable-next-line no-restricted-syntax -- the instant only; lastMonthIST reads its month in IST (a .mjs script cannot import @/core/time)
+    ids = { ...ids, endedMonth: lastMonthIST(new Date()) };
     const [, payload] = session.access_token.split(".");
     const header = JSON.parse(Buffer.from(session.access_token.split(".")[0], "base64url"));
     const claims = JSON.parse(Buffer.from(payload, "base64url"));
@@ -567,7 +592,7 @@ async function main() {
   // Production (advisor, 2026-10-15): the public routes UptimeRobot-style only, read-only.
   const production = /maxoff\.in|^https:\/\/maxoff\.pixoraclips/.test(base);
   /** @type {{ name: string, path?: string, auth?: boolean, expect?: number[], skip?: string }[]} */
-  const plan = [
+  const fullPlan = [
     { name: "static (no Worker)", path: "/manifest.webmanifest", auth: false },
     ...(production
       ? []
@@ -586,8 +611,13 @@ async function main() {
     { name: "/api/warm", path: "/api/warm", auth: true },
     { name: "/login", path: "/login", auth: false },
     ...(cookie ? planMemberRoutes(memberRole, ids).map((r) => ({ ...r, auth: true })) : []),
+    // `--also` (observation): extra signed-in paths, e.g. a person's Leave tab (planExtraRoutes).
+    ...(cookie ? planExtraRoutes(args.also, ids).map((r) => ({ ...r, auth: true })) : []),
   ];
+  // `--only` (the CI speed A/B's re-probe, scripts/speed-ab.mjs): just these routes, by name.
+  const plan = only ? fullPlan.filter((route) => only.has(route.name)) : fullPlan;
   const routes = plan.filter((route) => route.path !== undefined);
+  if (routes.length === 0) throw new Error("--only names no route this member can open");
 
   const headersFor = (route) => ({
     "user-agent": "maxoff-perf-probe",

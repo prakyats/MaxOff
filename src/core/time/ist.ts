@@ -126,6 +126,11 @@ export function formatIST(instant: Instant, pattern = `d MMM yyyy, ${TIME_PATTER
   return formatInTimeZone(toDate(instant), IST_TIMEZONE, pattern);
 }
 
+/** An instant's IST date and 24-hour time for a file name: `2026-12-18-1600` (the master export). */
+export function formatFileStamp(instant: Instant): string {
+  return formatIST(instant, "yyyy-MM-dd-HHmm");
+}
+
 /** The IST time of day of an instant: `6:00 pm`, `9:51 am`. */
 export function formatTime(instant: Instant): string {
   return formatIST(instant, TIME_PATTERN);

@@ -94,6 +94,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   // is the reader's work, like a task's; the rest is information.
   item_rejected: "tasks",
   cycle_generated: "tasks",
+  // v3.0.2 (owner 1 Dec 2026): a client's deliverables have no date: the Admin's to give them one.
+  deliverables_no_date: "tasks",
   client_created: "other",
   project_created: "other",
   project_completed: "other",
@@ -103,6 +105,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   project_held: "other",
   project_resumed: "other",
   item_cancelled: "other",
+  // v2.5 (kickoff 9 Q3): the Owner is told an added deliverable is not priced in a priced month.
+  deliverable_not_priced: "other",
   carry_decided: "other",
   // 7A: the client's Admin decides unfinished items (issue #56 Q2): waiting for their decision.
   items_to_decide: "approvals",

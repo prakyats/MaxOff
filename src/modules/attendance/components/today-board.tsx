@@ -1,5 +1,5 @@
-import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
+import { ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
 import { toISTTime } from "@/core/time";
@@ -23,7 +23,6 @@ import {
   TODAY_CARD_LABELS,
   TODAY_CARD_LINES,
   TODAY_CARD_TONES,
-  TODAY_STRIP_COUNTS,
   type BoardBucket,
   type CountTone,
   type TodayPerson,
@@ -62,32 +61,23 @@ const COUNT_DOT: Record<CountTone | "zero", string> = {
   zero: "bg-muted-foreground/40",
 };
 
-/**
- * The strip: the four counts in one row (owner 2026-10-09). A container query, in rem, so it holds
- * four only while four fit their labels on one line: a 375px phone at the default text size has
- * room (21rem of 21.4rem); at large system text (§14.2 i) it is two rows of two, never a label
- * wrapped or cut.
- */
-const COUNT_GRID =
-  "border-border bg-card grid grid-cols-2 gap-1 rounded-lg border p-1 @min-[21rem]:grid-cols-4";
+/** v3.2.1: the Owner's three big counts (In, Not started, On leave) in equal columns, inside the card. */
+const TODAY_GRID = "grid grid-cols-3 gap-1 p-1";
 /** One count: the dot and the number (20 px, one step up: PP-today-3) on a 28px line, the label
  * under it; 44px tall at least. */
 const COUNT_CELL =
   "focus-visible:ring-ring flex min-h-11 min-w-0 flex-col justify-center rounded-md px-1 py-1 outline-none focus-visible:ring-2";
 
 /**
- * "Today's attendance" on the Owner's /today (task 2.4; 6.2, PRODUCT §2 principle 11; kickoff 6
- * decision 24, owner 2026-10-07): the counts for the IST day, each coloured by urgency with its dot
- * and label. **Every count is tappable** (ROADMAP 6.2): "Waiting" opens Approvals (another tab),
- * the others open the full people board filtered to that group (a drill-down,
- * `/today/people?group=…`); the section's title opens the whole board. On a day off it says so and
- * counts only who came in.
+ * "Today's attendance" on the Owner's /today (task 2.4; 6.2; kickoff 6 decision 24): the counts
+ * for the IST day, each coloured by urgency with its dot and label, each a tap target (the full
+ * board on its group; In the whole board). On a day off it says so and counts only who came in.
  *
- * **The Today refresh (owner 2026-10-09, and his preview review the same day):** the section's
- * heading ("Attendance ›") above a strip of exactly four counts, Not started · Waiting · Present ·
- * On leave, in one row, each a 44px tap target with its label on one line. The problem counts are
- * never a fifth cell: each is one red line under the strip, "1 didn't end their day yesterday ›",
- * "2 are absent today ›", hidden at zero, opening the same filtered board as the count did.
+ * **v3.2.1 (owner-approved sample, 2 Dec): one card.** "Attendance" with "Everyone ›" on its right;
+ * inside the card the three big numbers (In · Not started · On leave), then the card's footer rows,
+ * each 48 px with ›, each only above zero: "‹k› await your OK" (amber, Approvals), "‹n› started
+ * late" (amber), "‹n› stayed past end time" (neutral), and the red "‹n› are absent today", "‹n›
+ * didn't end their day yesterday" (the board on that group). Nothing floats under the card.
  */
 export function TodayAttendanceCard({
   summary,
@@ -95,9 +85,9 @@ export function TodayAttendanceCard({
 }: {
   summary: TodaySummary;
   /**
-   * v1.9 W4 (the working-hours sample §3): who started Late today (an amber line) and who ended
-   * after their end time (a quiet line), each hidden at zero, each opening the board, whose rows
-   * say it. Absent with the working hours off.
+   * v1.9 W4 (the working-hours sample §3): who started Late today and who stayed past their end
+   * time, each hidden at zero, each opening the board, whose rows say it. Absent with the working
+   * hours off.
    */
   hours?: { late: number; afterEnd: number } | undefined;
 }) {
@@ -107,115 +97,169 @@ export function TodayAttendanceCard({
   });
   const late = hours ? lateLineWords(hours.late) : null;
   const afterEnd = hours ? afterEndLineWords(hours.afterEnd) : null;
+  const awaiting = summary.in.awaiting;
+  const footer = awaiting > 0 || lines.length > 0 || late !== null || afterEnd !== null;
   return (
     <section
       aria-labelledby="today-attendance-title"
       data-slot="today-attendance-card"
       className="@container flex min-w-0 flex-col gap-2"
     >
-      <h2
-        id="today-attendance-title"
-        data-slot="today-see-all-people"
-        className="flex min-h-5 items-center text-sm font-semibold"
-      >
-        <DrillLink
-          href="/today/people"
-          aria-label="Today's attendance: everyone today"
-          className="focus-visible:ring-ring -my-3 -ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 outline-none focus-visible:ring-2"
-        >
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 id="today-attendance-title" className="text-sm font-semibold">
           Attendance{summary.isDayOff ? " · Day off" : ""}
-          <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </h2>
+        <DrillLink
+          href="/today/people"
+          data-slot="today-see-all-people"
+          aria-label="Today's attendance: everyone today"
+          className="focus-visible:ring-ring text-muted-foreground hover:text-foreground -my-3 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm font-medium outline-none focus-visible:ring-2"
+        >
+          Everyone
+          <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
         </DrillLink>
-      </h2>
-      <span className={COUNT_GRID} data-slot="today-strip">
-        {TODAY_STRIP_COUNTS.map((count) => {
-          const value = summary.counts[count];
-          const tone = value > 0 ? TODAY_CARD_TONES[count] : "zero";
-          const content = (
-            <>
-              <span className="flex h-7 items-center gap-1.5">
-                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", COUNT_DOT[tone])} />
-                <span
-                  className={cn("text-xl font-semibold tabular-nums", COUNT_NUMBER[tone])}
-                  data-tone={tone}
-                >
-                  {value}
-                </span>
-              </span>
+      </div>
+      <div className="border-border bg-card shadow-raised overflow-hidden rounded-lg border">
+        {/* v3.2 (one truth spec §A): "In · Not started · On leave"; a started day waiting for the
+            Owner counts as In, never "Waiting 2 · Present 0". */}
+        <span className={TODAY_GRID} data-slot="today-strip">
+          <DrillLink
+            href="/today/people"
+            data-slot="today-count"
+            data-bucket="in"
+            className={COUNT_CELL}
+          >
+            <span className="flex h-8 items-center gap-1.5">
               <span
-                data-slot="today-count-label"
-                className="text-muted-foreground text-xs whitespace-nowrap"
+                aria-hidden
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  COUNT_DOT[summary.in.count > 0 ? "neutral" : "zero"],
+                )}
+              />
+              <span
+                className={cn(
+                  "text-2xl font-semibold tabular-nums",
+                  COUNT_NUMBER[summary.in.count > 0 ? "neutral" : "zero"],
+                )}
               >
-                {TODAY_CARD_LABELS[count]}
+                {summary.in.count}
               </span>
-            </>
-          );
-          return count === "waiting" ? (
-            <Link
-              key={count}
-              href="/approvals"
-              data-slot="today-count"
-              data-bucket={count}
-              className={cn("pressable-row", COUNT_CELL)}
+            </span>
+            <span
+              data-slot="today-count-label"
+              className="text-muted-foreground text-sm whitespace-nowrap"
             >
-              {content}
-            </Link>
-          ) : (
-            <DrillLink
-              key={count}
-              href={`/today/people?group=${count}`}
-              data-slot="today-count"
-              data-bucket={count}
-              className={COUNT_CELL}
-            >
-              {content}
-            </DrillLink>
-          );
-        })}
-      </span>
-      {lines.map(({ line, words }) => (
-        <DrillLink
-          key={line}
-          href={`/today/people?group=${line}`}
-          data-slot="today-attendance-line"
-          data-bucket={line}
-          data-tone="danger"
-          className="focus-visible:ring-ring text-danger -my-1 flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2"
-        >
-          <span aria-hidden className="bg-danger size-2 shrink-0 rounded-full" />
-          <span className="min-w-0 break-words">{words}</span>
-          <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-        </DrillLink>
-      ))}
-      {late ? (
-        <DrillLink
-          href="/today/people"
-          data-slot="today-hours-line"
-          data-line="late"
-          data-tone="attention"
-          className="focus-visible:ring-ring text-attention -my-1 flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2"
-        >
-          <span aria-hidden className="bg-attention size-2 shrink-0 rounded-full" />
-          <span className="min-w-0 break-words">{late}</span>
-          <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-        </DrillLink>
-      ) : null}
-      {afterEnd ? (
-        <DrillLink
-          href="/today/people"
-          data-slot="today-hours-line"
-          data-line="after_end"
-          data-tone="neutral"
-          className="focus-visible:ring-ring text-muted-foreground -my-1 flex min-h-11 min-w-0 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2"
-        >
-          <span aria-hidden className="bg-neutral size-2 shrink-0 rounded-full" />
-          <span className="min-w-0 break-words">{afterEnd}</span>
-          <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-        </DrillLink>
-      ) : null}
+              In
+            </span>
+          </DrillLink>
+          {(["not_chosen", "on_leave"] as const).map((count) => {
+            const value = summary.counts[count];
+            const tone = value > 0 ? TODAY_CARD_TONES[count] : "zero";
+            return (
+              <DrillLink
+                key={count}
+                href={`/today/people?group=${count}`}
+                data-slot="today-count"
+                data-bucket={count}
+                className={COUNT_CELL}
+              >
+                <span className="flex h-8 items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className={cn("size-2 shrink-0 rounded-full", COUNT_DOT[tone])}
+                  />
+                  <span
+                    className={cn("text-2xl font-semibold tabular-nums", COUNT_NUMBER[tone])}
+                    data-tone={tone}
+                  >
+                    {value}
+                  </span>
+                </span>
+                <span
+                  data-slot="today-count-label"
+                  className="text-muted-foreground text-sm whitespace-nowrap"
+                >
+                  {TODAY_CARD_LABELS[count]}
+                </span>
+              </DrillLink>
+            );
+          })}
+        </span>
+        {footer ? (
+          <ul
+            aria-label="Attendance to look at"
+            className="border-border divide-border divide-y border-t"
+          >
+            {awaiting > 0 ? (
+              <li>
+                <Link
+                  href="/approvals"
+                  data-slot="today-in-awaiting"
+                  data-tone="attention"
+                  className={cn("pressable-row", FOOTER_ROW, "text-attention")}
+                >
+                  <span aria-hidden className="bg-attention size-2 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 break-words">{awaiting} await your OK</span>
+                  <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+                </Link>
+              </li>
+            ) : null}
+            {lines.map(({ line, words }) => (
+              <li key={line}>
+                <DrillLink
+                  href={`/today/people?group=${line}`}
+                  data-slot="today-attendance-line"
+                  data-bucket={line}
+                  data-tone="danger"
+                  className={cn(FOOTER_ROW, "text-danger")}
+                >
+                  <span aria-hidden className="bg-danger size-2 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 break-words">{words}</span>
+                  <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+                </DrillLink>
+              </li>
+            ))}
+            {late ? (
+              <li>
+                <DrillLink
+                  href="/today/people"
+                  data-slot="today-hours-line"
+                  data-line="late"
+                  data-tone="attention"
+                  className={cn("pressable-row", FOOTER_ROW, "text-attention")}
+                >
+                  <span aria-hidden className="bg-attention size-2 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 break-words">{late}</span>
+                  <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+                </DrillLink>
+              </li>
+            ) : null}
+            {afterEnd ? (
+              <li>
+                <DrillLink
+                  href="/today/people"
+                  data-slot="today-hours-line"
+                  data-line="after_end"
+                  data-tone="neutral"
+                  className={cn(FOOTER_ROW, "text-muted-foreground")}
+                >
+                  <span aria-hidden className="bg-neutral size-2 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1 break-words">{afterEnd}</span>
+                  <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+                </DrillLink>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+      </div>
     </section>
   );
 }
+
+/** One footer row inside the attendance card: 48 px, a dot, the words, ›. */
+const FOOTER_ROW =
+  "pressable-row focus-visible:ring-ring flex min-h-12 min-w-0 items-center gap-2 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
 /**
  * The people board under the card: everyone expected today, each exactly once, in the order the
@@ -304,6 +348,41 @@ export function PeopleBoard({
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The Owner's attendance card while Today loads (v3.2.1, §14.1): the heading with "Everyone ›",
+ * then the card with the three big numbers (`TODAY_GRID`: a dot and number over a label), the
+ * same heights as the card. Its footer rows show only above zero, so none is traced.
+ */
+export function TodayCardSkeleton() {
+  return (
+    <div
+      aria-hidden
+      data-slot="loading-today-card"
+      className="@container flex min-w-0 flex-col gap-2"
+    >
+      <div className="flex min-h-5 items-center justify-between">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-20" />
+      </div>
+      <div className="border-border bg-card shadow-raised overflow-hidden rounded-lg border">
+        <div className={TODAY_GRID}>
+          {[0, 1, 2].map((cell) => (
+            <div key={cell} className={COUNT_CELL}>
+              <div className="flex h-8 items-center gap-1.5">
+                <Skeleton className="size-2 rounded-full" />
+                <Skeleton className="h-7 w-7" />
+              </div>
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-16 max-w-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -415,37 +494,6 @@ export function PersonTodayLineSkeleton() {
     >
       <Skeleton className="h-3.5 w-12" />
       <Skeleton className="h-3.5 w-40" />
-    </div>
-  );
-}
-/**
- * The Owner's attendance section while Today loads: its heading and the strip of four, the same
- * container query and cells. The red lines under it are not drawn: each shows only above zero and
- * nothing the loading screen traces sits under them.
- */
-export function TodayCardSkeleton() {
-  return (
-    <div
-      aria-hidden
-      data-slot="loading-today-card"
-      className="@container flex min-w-0 flex-col gap-2"
-    >
-      <div className="flex h-5 items-center">
-        <Skeleton className="h-4 w-24" />
-      </div>
-      <div className={COUNT_GRID}>
-        {TODAY_STRIP_COUNTS.map((bucket) => (
-          <div key={bucket} className={COUNT_CELL}>
-            <div className="flex h-7 items-center gap-1.5">
-              <Skeleton className="size-2 rounded-full" />
-              <Skeleton className="h-6 w-6" />
-            </div>
-            <div className="flex h-4 items-center">
-              <Skeleton className="h-3 w-12 max-w-full" />
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

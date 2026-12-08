@@ -352,6 +352,15 @@ export async function serviceDelete(path: string): Promise<void> {
   expect(response.ok, `delete ${path}: ${await response.text()}`).toBe(true);
 }
 
+/**
+ * Opens a month a spec closed again (v3.5 U4): its snapshot versions go, in one statement (a
+ * correction points at the version it corrects). Fixtures only: production never deletes a
+ * snapshot (there is no reopen, WORKFLOWS §7.1). `month` is the month's first day.
+ */
+export async function removeMonthSnapshots(month: string): Promise<void> {
+  await serviceDelete(`month_snapshots?month=eq.${month}`);
+}
+
 /** Reads rows through `serviceRest` (a PostgREST query string, e.g. `leave_requests?id=eq.…`). */
 export async function serviceSelect<T>(path: string): Promise<T[]> {
   return (await (await serviceRest(path)).json()) as T[];
@@ -427,6 +436,9 @@ export async function removeFixturePerson(email: string): Promise<void> {
     await resetExpenseClaims(id);
     await serviceRest(`session_events?member_id=eq.${id}`, { method: "DELETE" });
     await serviceRest(`activity_log?actor_id=eq.${id}`, { method: "DELETE" });
+    // v3.5 U4: a closed month points at whoever closed it (`closed_by`); one statement, so a
+    // correction's link to the version it corrects never blocks the delete.
+    await serviceRest(`month_snapshots?closed_by=eq.${id}`, { method: "DELETE" });
     // 4C: a freelancer invited as an employee keeps their coordinator history (ADR-0013).
     await serviceRest(`member_coordinators?or=(member_id.eq.${id},coordinator_id.eq.${id})`, {
       method: "DELETE",
@@ -835,7 +847,8 @@ export async function removeFieldDefinitions(keys: string[]): Promise<void> {
 /**
  * Removes a client a spec creates (3.1), with the rows the triggers made for it, every
  * definition scoped to it and, since phase 7, its client work (projects, stages, the item list,
- * cycles, items, their own stages, ticks and reviews; fixtures only: production deletes nothing, invariant 9).
+ * cycles, items, their own stages, ticks and reviews, and since v2.1 its billing rows; fixtures only:
+ * production deletes nothing, invariant 9).
  * Nothing to remove is fine.
  */
 export async function removeClientFixture(name: string): Promise<void> {
@@ -848,8 +861,22 @@ export async function removeClientFixture(name: string): Promise<void> {
       let items = await serviceSelect<{ id: string; carried_from_item_id: string | null }>(
         `project_items?project_id=eq.${projectId}&select=id,carried_from_item_id`,
       );
+      // v2.1 (9.1): the Owner's money rows point at the project, its cycles and its items with no
+      // cascade (a project with money is never deleted in production), so a fixture's go first.
+      const cycles = await serviceSelect<{ id: string }>(
+        `project_cycles?project_id=eq.${projectId}&select=id`,
+      );
+      if (cycles.length > 0) {
+        const cycleIds = cycles.map((cycle) => cycle.id).join(",");
+        await serviceRest(`revenue_overrides?ref_id=in.(${cycleIds})`, { method: "DELETE" });
+      }
+      await serviceRest(`revenue_overrides?ref_id=eq.${projectId}`, { method: "DELETE" });
+      await serviceRest(`project_advances?project_id=eq.${projectId}`, { method: "DELETE" });
+      await serviceRest(`cycle_billing?project_id=eq.${projectId}`, { method: "DELETE" });
+      await serviceRest(`project_billing?project_id=eq.${projectId}`, { method: "DELETE" });
       if (items.length > 0) {
         const ids = items.map((item) => item.id).join(",");
+        await serviceRest(`item_billing?item_id=in.(${ids})`, { method: "DELETE" });
         await serviceRest(`item_reviews?item_id=in.(${ids})`, { method: "DELETE" });
         await serviceRest(`project_item_stages?item_id=in.(${ids})`, { method: "DELETE" });
       }

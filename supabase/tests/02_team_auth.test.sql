@@ -27,6 +27,11 @@ delete from public.activity_log; -- first: actor_id references members
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -55,6 +60,8 @@ delete from public.clients;
 -- File rows (3.3) reference members and are referenced by the organization's logo.
 update public.organizations set logo_file_id = null;
 delete from public.files;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from public.task_types; -- 4A: the seeded task types reference the organization
 delete from public.eod_reports; -- 6.5: a stack up past a cutoff has saved reports, which name the organization

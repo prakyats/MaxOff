@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 
 import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 
+import { guideDay, hhmm, istMinutes } from "../scripts/lib/guide-day.mjs";
 import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
 import { GUIDE_SHOTS } from "../src/modules/guide/domain/shots.generated";
 import {
@@ -51,8 +52,12 @@ import {
  * `GUIDE_ONLY=owner/task-hold-menu,staff/task-on-hold pnpm guide:screenshots` makes only the listed
  * pictures (a comma-separated list of ids, or of prefixes ending in `*`: `owner/task-hold*`); every
  * other picture and its manifest entry stay as they are. For a release's new topics, when the rest
- * would be retaken at a time of day that changes them. The run itself is refused outside 11:15 am to
- * 5:30 pm IST (`assertDaytime`): every picture's day is built for daytime.
+ * would be retaken at a time of day that changes them.
+ *
+ * It runs at any hour the demo working day fits (owner, 3 Dec 2026; `scripts/lib/guide-day.mjs`):
+ * the day is built around the run, so a daytime run shows the usual 10:00 am to 6:00 pm, an
+ * evening run only a later end, and a run before about 8:40 am or after 10:30 pm IST is refused
+ * with the hour to come back. `GUIDE_ANYTIME=1` is still accepted and changes nothing.
  */
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -78,8 +83,6 @@ const MANIFEST = "src/modules/guide/domain/shots.generated.ts";
 const { owner, admin, staff } = USERS;
 
 /** The pictures this run makes: `GUIDE_ONLY`'s ids and `prefix*`es, or every one. */
-/** `GUIDE_ANYTIME=1`: a run-once escape from the daytime guard (`assertDaytime`). */
-const ANYTIME = process.env.GUIDE_ANYTIME === "1";
 const ONLY = (process.env.GUIDE_ONLY ?? "")
   .split(",")
   .map((entry) => entry.trim())
@@ -335,7 +338,7 @@ async function makeDemo(): Promise<DemoIds> {
       ...["Post 1", "Post 2"].map((title) => ({ title, stage_groups: design })),
     ],
   });
-  await rpc(admin, "project_create_grouped", {
+  const oneTimeProjectId = await rpc<string>(admin, "project_create_grouped", {
     client_id: client.id,
     name: "Launch video",
     recurrence: "one_time",
@@ -343,6 +346,54 @@ async function makeDemo(): Promise<DemoIds> {
     stage_groups: [{ label: null, stages: ["Script", "Shoot", "Edit"] }],
     deliverables: [{ title: "Launch film", stage_groups: null }],
   });
+  // v2.1 (9.2): the one-time project's amount and one advance, for the Owner's Billing pictures.
+  // The monthly project keeps "No amount set": its picture shows the first Set amount.
+  await rpc(owner, "billing_set_project", {
+    project_id: oneTimeProjectId,
+    amount: 60000,
+    set_amount: true,
+    category: null,
+  });
+  await rpc(owner, "advance_record", {
+    project_id: oneTimeProjectId,
+    amount: 30000,
+    received_on: todayIST(),
+    note: "On signing",
+  });
+  // v2.1 (9.2): a project of its own for "Price added deliverables" and the Revenue page: its
+  // amount set, then one deliverable added by the Admin, which waits for its price.
+  const pricedProjectId = await rpc<string>(admin, "project_create_grouped", {
+    client_id: client.id,
+    name: "Monthly posts",
+    recurrence: "monthly",
+    stage_groups: [{ label: null, stages: ["Draft", "Final"] }],
+    deliverables: ["Post A", "Post B", "Post C", "Post D"].map((title) => ({
+      title,
+      stage_groups: null,
+    })),
+  });
+  await rpc(owner, "billing_set_project", {
+    project_id: pricedProjectId,
+    amount: 40000,
+    set_amount: true,
+    category: null,
+  });
+  const [pricedCycle] = await serviceSelect<{ id: string }>(
+    `project_cycles?project_id=eq.${pricedProjectId}&select=id&order=period_start.desc&limit=1`,
+  );
+  await rpc(admin, "item_add", { cycle_id: pricedCycle?.id, title: "Extra poster" });
+  // v2.5: that addition tells the Owner (deliverable_not_priced); the demo's alert lists stay as
+  // they were, so the Owner's alert pictures and counts do not change.
+  await serviceRest(
+    `notifications?recipient_id=eq.${await memberIdOf(owner.email)}&kind=eq.deliverable_not_priced`,
+    { method: "DELETE" },
+  );
+  // v2.5: Post A's own value (the planned values picture: one own value, three shares), which
+  // Billing history lists too.
+  const [postA] = await serviceSelect<{ id: string }>(
+    `project_items?project_id=eq.${pricedProjectId}&title=eq.Post%20A&select=id`,
+  );
+  await rpc(owner, "item_value_set", { item_id: postA?.id, value: 12000 });
   const items = await serviceSelect<{ id: string; title: string }>(
     `project_items?project_id=eq.${projectId}&select=id,title&order=position`,
   );
@@ -478,6 +529,9 @@ async function makeDemo(): Promise<DemoIds> {
     title: "Teaser cut",
     position: "a0",
   });
+  // v3.5 U4: last month is priced, so it can be closed (the close screen's picture); the Owner's
+  // own amount for that month alone, as "Set this month's amount" sets one.
+  await rpc(owner, "billing_set_cycle_amount", { cycle_id: lastMonth.id, amount: 15000 });
   await rpc(admin, "project_hold", { project_id: heldProjectId, reason: PROJECT_HOLD_REASON });
 
   // The Crew member's waiting requests.
@@ -501,6 +555,8 @@ async function makeDemo(): Promise<DemoIds> {
   return {
     clientId: client.id,
     projectId,
+    oneTimeProjectId,
+    pricedProjectId,
     heldProjectId,
     staffId,
     tasks: { notNoted, started, handedIn, checked, ownerOnly, held },
@@ -550,23 +606,15 @@ async function buildDay(
   if (stage === "not_started" || stage === "not_started_shoot") return;
   await rpc(person, "attendance_start_day", {});
   await serviceUpdate(`attendance_days?member_id=eq.${memberId}&work_date=eq.${today}`, {
-    started_at: istInstant(today, late ? "10:22" : "09:58"),
+    started_at: istInstant(today, hhmm(late ? workday.lateStart : workday.onTimeStart)),
     late_minutes: late ? 22 : null,
   });
   if (late) await rpc(person, "attendance_late_reason", { reason: LATE_REASON });
   if (stage === "late" || stage === "started") return;
-  let requestId: string;
-  try {
-    requestId = await rpc<string>(person, "attendance_ask_leave_early", {
-      reason: late ? "Doctor's appointment at 5" : "Bank closes at 4",
-    });
-  } catch (error) {
-    // A night run (GUIDE_ANYTIME, always with GUIDE_ONLY): after 6:00 pm the day has ended and
-    // no ask can be made, so this day stays started. Only the early-leave pictures need the ask,
-    // and a night run keeps their daytime pictures (it never names them in GUIDE_ONLY).
-    if (ANYTIME && String(error).includes("Your day ended")) return;
-    throw error;
-  }
+  // The day ends at least an hour after now (`guideDay`), so the ask can always be made.
+  const requestId = await rpc<string>(person, "attendance_ask_leave_early", {
+    reason: late ? "Doctor's appointment at 5" : "Bank closes at 4",
+  });
   const ago = stage === "asked" && !late ? 8 : ASKED_AGO[stage];
   await serviceUpdate(`early_leave_requests?id=eq.${requestId}`, {
     requested_at: new Date(systemClock().getTime() - ago * 60_000).toISOString(),
@@ -608,9 +656,10 @@ async function setShoot(on: boolean, staffId: string): Promise<void> {
 }
 
 /**
- * When work starts: 10:00 am, except for the late sheet's picture, where it is 22 minutes and 10
- * seconds before now so the sheet reads "You're starting 22 minutes late" like the strip's "Late
- * 22 min" (the sheet's picture shows the sheet alone, never the start time).
+ * The working hours: the run's day (`guideDay`: 10:00 am to 6:00 pm by day), except for the late
+ * sheet's picture, where work starts 22 minutes and 10 seconds before now so the sheet reads
+ * "You're starting 22 minutes late" like the strip's "Late 22 min" (the sheet's picture shows the
+ * sheet alone, never the start time).
  */
 async function setWorkStart(lateSheet: boolean): Promise<void> {
   const start = lateSheet
@@ -618,8 +667,11 @@ async function setWorkStart(lateSheet: boolean): Promise<void> {
         timeZone: "Asia/Kolkata",
         hour12: false,
       })
-    : "10:00:00";
-  await serviceUpdate("org_settings?org_id=not.is.null", { work_start_time: start });
+    : `${hhmm(workday.start)}:00`;
+  await serviceUpdate("org_settings?org_id=not.is.null", {
+    work_start_time: start,
+    work_end_time: `${hhmm(workday.end)}:00`,
+  });
 }
 
 async function buildDays(days: GuideDays): Promise<void> {
@@ -649,33 +701,19 @@ let demo: DemoIds;
 test.describe.configure({ mode: "serial" });
 
 /**
- * The pictures show a working day as it is lived (v1.9 W4): a Crew member started at 10:22 am and
- * asks to leave early, at the latest, 40 minutes before now; every ask must still be before the
- * 6:00 pm end. So the run is between 11:15 am and 5:30 pm IST, and refuses to start otherwise.
+ * The run's working day (owner, 3 Dec 2026: any hour): a Crew member started late and asks to
+ * leave early, at the latest 40 minutes before now, before the day's end (`guideDay`). Refused,
+ * with the hour to come back, only when no such day fits one IST date.
  */
-function assertDaytime(): void {
-  // A run-once escape (owner, 3 Nov 2026 evening: "the guide pictures may be taken at night"):
-  // `GUIDE_ANYTIME=1` skips this guard for one run; the default stays daytime only. A working-hours
-  // picture that cannot show its daytime state at night is then kept from the last daytime run.
-  if (ANYTIME) {
-    // Night runs retake named pictures only: the working-hours ones need the daytime state.
-    if (ONLY.length === 0) throw new Error("GUIDE_ANYTIME=1 needs GUIDE_ONLY: name the pictures.");
-    return;
-  }
-  const [hours, minutes] = systemClock()
-    .toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour12: false })
-    .split(":")
-    .map(Number);
-  const now = (hours ?? 0) * 60 + (minutes ?? 0);
-  if (now < 11 * 60 + 15 || now > 17 * 60 + 30) {
-    throw new Error(
-      "guide:screenshots runs between 11:15 am and 5:30 pm IST: its pictures show a working day (late starts, asks to leave early) with the working hours on.",
-    );
-  }
+let workday: { start: number; end: number; lateStart: number; onTimeStart: number };
+function planDay(): void {
+  const result = guideDay(istMinutes(systemClock()));
+  if (!result.ok) throw new Error(result.reason);
+  workday = result;
 }
 
 test.beforeAll(async () => {
-  assertDaytime();
+  planDay();
   demo = await makeDemo();
 });
 

@@ -68,7 +68,9 @@ const KNOWN_GAPS: Record<MemberRole, readonly string[]> = {
     "/people/[id]/attendance",
     "/people/[id]/leave",
     "/people/[id]/month",
-    "/reports",
+    // v3.5: a month's close screen needs the month in its path; "Close a month" reaches it from the
+    // Revenue page's month header (its link is "Open Revenue"), so no fixed link can name it.
+    "/reports/close/[month]",
     "/reports/end-of-day/[date]",
     "/settings/company",
   ],

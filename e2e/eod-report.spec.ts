@@ -188,12 +188,47 @@ test.describe("Reports → End of day, as the Owner", () => {
       await hydrated(page);
       const section = page.locator('[data-slot="eod-client-work"]');
       await expect(section).toBeVisible();
-      await expect(
-        section.locator('[data-slot="eod-client-item"]').filter({ hasText: title }),
-      ).toBeVisible();
+      // v3.1: one row per Admin with the By Admin status; its deliverables fold under it.
+      const row = section
+        .locator('[data-slot="eod-client-admin"]')
+        .filter({ hasText: "Local Admin" });
+      await expect(row.locator('[data-slot="pace-status"]')).toBeVisible();
+      await expect(row.locator('[data-slot="eod-client-admin-line"]')).toContainText(
+        /\d+ done · \d+ overdue/,
+      );
+      const item = section.locator('[data-slot="eod-client-item"]').filter({ hasText: title });
+      await expect(item).toBeHidden();
+      await row.locator("summary").click();
+      await expect(item).toBeVisible();
       expect(await section.textContent()).not.toMatch(/₹|\d+\.\d{2}\b/);
     } finally {
       await removeClientFixture(client);
+    }
+  });
+
+  test("v3.1: the strip, one row each, no Approved group, and every target at least 44 px", async ({
+    page,
+  }) => {
+    await page.goto(`/reports/end-of-day/${todayIST()}`);
+    await hydrated(page);
+    const strip = page.locator('[data-slot="eod-strip"]');
+    if ((await strip.count()) === 0) {
+      await expect(page.locator('[data-slot="eod-quiet"]')).toBeVisible();
+      return;
+    }
+    for (const label of ["Deliverables done", "Overdue now", "Tasks completed", "Wait for you"]) {
+      await expect(strip).toContainText(label);
+    }
+    await expect(page.locator("main")).not.toContainText("Approved ·");
+    // No accidental taps (spec rule 6): every row, tile and fold is at least 44 px tall.
+    const targets = page.locator(
+      'main [data-slot^="eod-strip-"], main [data-slot="eod-report"] summary',
+    );
+    const count = await targets.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i += 1) {
+      const box = await targets.nth(i).boundingBox();
+      if (box) expect(box.height).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -210,6 +245,9 @@ test.describe("Reports → End of day, as the Owner", () => {
     await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
     await hydrated(page);
+    // v3.1: a fold is a view control: opening one adds no history (§14.2), so back leaves the day.
+    const fold = page.locator('[data-slot="eod-report"] summary').first();
+    if ((await fold.count()) > 0) await fold.click();
     await expectBackStack(page, [{ url: /\/reports\/end-of-day$/ }, { url: /\/reports$/ }]);
     // The on-screen back control (§14.2 k) goes back too, adding nothing: reached the same way
     // (a `goto` here would open the day with /reports beneath it, and the control rightly goes

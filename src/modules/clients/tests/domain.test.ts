@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { clientLifecycleActions, sortClients } from "../domain/clients";
+import {
+  assigneeLabel,
+  clientAssignees,
+  clientLifecycleActions,
+  matchesAdmin,
+  NO_ADMIN,
+  sortClients,
+} from "../domain/clients";
 import {
   archiveContactSchema,
   createClientSchema,
@@ -127,5 +134,45 @@ describe("updateClientSchema is a patch (3.4 review)", () => {
     expect(parsed.notes).toBe("Pays late");
     expect(parsed.customFields).toBeUndefined();
     expect(updateClientSchema.safeParse({ clientId: uuid, name: " " }).success).toBe(false);
+  });
+});
+
+describe("who may run a client (v3.0.1, owner 2026-11-30)", () => {
+  const member = (id: string, fullName: string, role: string, status = "active") => ({
+    id,
+    fullName,
+    role,
+    status,
+  });
+  const members = [
+    member("r", "Ravi", "admin"),
+    member("c", "Meera", "staff"),
+    member("o", "Prishit", "owner"),
+    member("a", "Asha", "admin"),
+    member("g", "Gone", "admin", "deactivated"),
+  ];
+
+  it("offers the Owner first, then the active Admins by name; never Crew or a deactivated Admin", () => {
+    expect(clientAssignees(members)).toEqual([
+      { id: "o", name: "Prishit", owner: true },
+      { id: "a", name: "Asha" },
+      { id: "r", name: "Ravi" },
+    ]);
+  });
+
+  it("leaves out the departing Admin of a hand-over", () => {
+    expect(clientAssignees(members, "r").map((person) => person.id)).toEqual(["o", "a"]);
+  });
+
+  it('labels the Owner "Name (Owner)" and an Admin by name', () => {
+    expect(assigneeLabel({ name: "Prishit", owner: true })).toBe("Prishit (Owner)");
+    expect(assigneeLabel({ name: "Ravi" })).toBe("Ravi");
+  });
+
+  it("filters the Owner's own clients as one choice, Yours: no Admin or run by him", () => {
+    expect(matchesAdmin({ adminId: null }, NO_ADMIN, "o")).toBe(true);
+    expect(matchesAdmin({ adminId: "o" }, NO_ADMIN, "o")).toBe(true);
+    expect(matchesAdmin({ adminId: "r" }, NO_ADMIN, "o")).toBe(false);
+    expect(matchesAdmin({ adminId: "r" }, "r", "o")).toBe(true);
   });
 });

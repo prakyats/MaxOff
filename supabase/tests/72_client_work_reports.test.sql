@@ -7,11 +7,16 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -53,6 +58,8 @@ delete from public.notification_deliveries;
 delete from public.notifications;
 delete from public.push_subscriptions;
 delete from public.member_reachability;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -166,7 +173,11 @@ select is((pg_temp.admin_of('admin') #>> '{done,count}')::int, 4,
   'done: every item marked done that day (A done, A approved, A reopened, A twice), each once');
 select ok((pg_temp.admin_of('admin') #> '{done,items}') @> '[{"title": "A twice", "project": "Brand film", "client": "Sharma Weddings"}]'::jsonb,
   'a done item names its project and client, once though it was marked done twice');
-select is((pg_temp.admin_of('admin') #>> '{approved,count}')::int, 1, 'approved that day');
+select ok(not (pg_temp.admin_of('admin') ? 'approved') and not ((pg_temp.cw() -> 'counts') ? 'approved'),
+  'v3.1: no "approved" group (since D3 it is the same step as done): neither in an Admin''s entry nor in the counts');
+select ok((pg_temp.admin_of('admin') #> '{overdue,items}') @> '[{"title": "A overdue", "project": "Brand film", "client": "Sharma Weddings"}]'::jsonb
+          and pg_temp.admin_of('admin') ->> 'status' = 'behind' and (pg_temp.admin_of('admin') #>> '{pace,overdue}')::int >= 1,
+  'v3.1: the deliverable overdue now is listed under the client''s Admin, whose status is behind with its pace');
 select is((pg_temp.admin_of('admin') #>> '{sent_back,count}')::int, 1, 'sent back by the Owner that day');
 select is((pg_temp.admin_of('admin') #>> '{sent_back,items,0,title}') || ': ' || (pg_temp.admin_of('admin') #>> '{sent_back,items,0,reason}'),
   'A done: Wrong colours', 'the Owner''s send-back, with the reason');
@@ -219,7 +230,13 @@ select ok(not app.eod_report_zero(jsonb_build_object('client_work', jsonb_build_
   'a day with only a reopen is not a quiet day');
 select is(app.eod_report_text(jsonb_build_object('client_work', jsonb_build_object('counts',
   jsonb_build_object('done', 3, 'approved', 2, 'sent_back', 1, 'reopened', 2)))),
-  'Client items: 3 done, 2 approved, 1 sent back, 2 reopened', 'the notification line counts the client items');
+  'Deliverables: 3 done, 1 sent back, 2 reopened',
+  'v3.1: a report saved before the strip says "Deliverables:" (never "Client items:"), and no "approved" part');
+select is(app.eod_report_text(jsonb_build_object('strip', jsonb_build_object('deliverables_done', 5, 'overdue_now', 2,
+    'tasks_completed', 3, 'wait_for_you', 4),
+  'attendance', jsonb_build_object('counts', jsonb_build_object('in', 5, 'on_leave', 1, 'absent', 0, 'waiting', 2, 'end_not_recorded', 0)))),
+  E'5 deliverables done · 2 overdue now · 3 tasks completed · 4 wait for you\nIn 5 · 1 on leave · 2 waiting',
+  'v3.1: a version 2 report''s line: the strip, then the attendance row');
 
 -- 4. The weekly digest per Admin (amendment C E4) ---------------------------------------------------------
 insert into public.eod_reports (org_id, report_date, data, generated_at)

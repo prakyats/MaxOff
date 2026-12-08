@@ -27,6 +27,11 @@ delete from public.activity_log;
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -55,6 +60,8 @@ delete from public.clients;
 -- File rows (3.3) reference members and are referenced by the organization's logo.
 update public.organizations set logo_file_id = null;
 delete from public.files;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -201,12 +208,12 @@ select is(pg_get_function_result('app.attendance_apply_leave(public.leave_reques
 select ok(
   has_function_privilege('authenticated', 'public.attendance_submit(public.attendance_choice, text, date, text)', 'execute')
   and has_function_privilege('authenticated', 'public.leave_decide(uuid, text, text)', 'execute')
-  and has_function_privilege('authenticated', 'public.leave_owner_edit(uuid, public.leave_type, date, date, text)', 'execute'),
+  and has_function_privilege('authenticated', 'public.leave_owner_edit(uuid, public.leave_type, date, date, text, text, boolean)', 'execute'),
   'authenticated may execute the re-created functions');
 select ok(
   not has_function_privilege('anon', 'public.attendance_submit(public.attendance_choice, text, date, text)', 'execute')
   and not has_function_privilege('anon', 'public.leave_decide(uuid, text, text)', 'execute')
-  and not has_function_privilege('anon', 'public.leave_owner_edit(uuid, public.leave_type, date, date, text)', 'execute'),
+  and not has_function_privilege('anon', 'public.leave_owner_edit(uuid, public.leave_type, date, date, text, text, boolean)', 'execute'),
   'anon may execute none of them');
 select ok(
   not has_function_privilege('authenticated', 'app.leave_supersede_gate(uuid, date, date, uuid, uuid)', 'execute')

@@ -19,6 +19,11 @@ select plan(217);
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -56,6 +61,8 @@ update public.organizations set logo_file_id = null;
 delete from public.files;
 delete from public.notifications;
 delete from public.push_subscriptions;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -228,7 +235,7 @@ select ok(has_function_privilege('authenticated', 'public.notifications_mark_rea
           and has_function_privilege('authenticated', 'public.notifications_mark_all_read()', 'execute')
           and not has_function_privilege('anon', 'public.notifications_mark_all_read()', 'execute'),
   'the mark-read helpers are the API''s');
-select is((select count(*) from public.notification_kinds), 71::bigint, '29 kinds are seeded, plus approvals_moved (5A decision 27), 5.3''s eight reminders and escalations, 5B''s owner_digest, 5.4''s member_unreachable, 6.5''s eod_report_ready and owner_digest_weekly, 7A''s ten client-work kinds, amendment C''s overdue notice and three escalations, and Q9''s missed-delivery reminder, and amendment D3''s item_reopened, and 6b.2''s task_asked_about, and v1.9 W3''s approval_reminder, and v1.9 W0''s five, and v1.9 W7''s four On hold kinds, and v4.0 D1''s two Drive kinds');
+select is((select count(*) from public.notification_kinds), 73::bigint, '29 kinds are seeded, plus approvals_moved (5A decision 27), 5.3''s eight reminders and escalations, 5B''s owner_digest, 5.4''s member_unreachable, 6.5''s eod_report_ready and owner_digest_weekly, 7A''s ten client-work kinds, amendment C''s overdue notice and three escalations, and Q9''s missed-delivery reminder, and amendment D3''s item_reopened, and 6b.2''s task_asked_about, and v1.9 W3''s approval_reminder, and v1.9 W0''s five, and v1.9 W7''s four On hold kinds, and v2.5''s deliverable_not_priced (the Owner only, never an amount), and v3.0.2''s deliverables_no_date, and v4.0 D1''s two Drive kinds');
 select is((select array_agg(kind order by kind) from public.notification_kinds where actionable),
   array['attendance_decided', 'comp_leave_granted', 'comp_leave_revoked', 'cycle_generated', 'drive_needs_reconnect', 'drive_space_low', 'expense_decided',
         'extra_work_decided', 'item_rejected', 'items_to_decide', 'leave_decided', 'task_assigned', 'task_changes_requested'],
@@ -298,7 +305,7 @@ select app.notify(array[pg_temp.fx('staff1'), pg_temp.fx('owner')], 'task_change
 select app.notify(array[pg_temp.fx('staff1')], 'task_changed', 'Only staff1', null, '/tasks', 'tasks', pg_temp.fx('client_b'), '{}', null);
 select pg_temp.as_member('staff1');
 select is((select count(*) from public.notifications), 2::bigint, 'staff1 reads their own two rows');
-select is((select count(*) from public.notification_kinds), 71::bigint, 'and the kinds (29 + approvals_moved + 5.3''s eight + owner_digest + member_unreachable + 6.5''s two + 7A''s ten + amendment C''s four + Q9''s one + amendment D3''s item_reopened + 6b.2''s task_asked_about + v1.9 W3''s approval_reminder + v1.9 W0''s five + v1.9 W7''s four + v4.0 D1''s two)');
+select is((select count(*) from public.notification_kinds), 73::bigint, 'and the kinds (29 + approvals_moved + 5.3''s eight + owner_digest + member_unreachable + 6.5''s two + 7A''s ten + amendment C''s four + Q9''s one + amendment D3''s item_reopened + 6b.2''s task_asked_about + v1.9 W3''s approval_reminder + v1.9 W0''s five + v1.9 W7''s four + v2.5''s deliverable_not_priced + v3.0.2''s deliverables_no_date + v4.0 D1''s two)');
 select pg_temp.as_member('owner');
 select is((select count(*) from public.notifications), 1::bigint, 'the Owner reads their own row only, never another member''s');
 select pg_temp.as_member('admin1');

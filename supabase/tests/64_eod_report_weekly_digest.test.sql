@@ -19,6 +19,11 @@ select plan(109);
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -59,6 +64,8 @@ delete from public.notification_deliveries;
 delete from public.notifications;
 delete from public.push_subscriptions;
 delete from public.member_reachability;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -193,9 +200,9 @@ values
   (pg_temp.fx('kiran'),  pg_temp.d() - 1, 'approved', 'present', now(), 'present', false, now(), null, null, false, false, null);
 
 select is(pg_temp.payload() #> '{attendance,counts}',
-  '{"present": 2, "on_leave": 1, "absent": 1, "proposed_absent": 1, "waiting": 1, "end_not_recorded": 1, "overtime": 1,
+  '{"in": 2, "not_started": 0, "present": 2, "on_leave": 1, "absent": 0, "proposed_absent": 1, "waiting": 1, "end_not_recorded": 1, "overtime": 1,
     "late": 0, "left_early": 0}'::jsonb,
-  'attendance counts: present, on leave, absent (the proposal counts and is marked), waiting, end not recorded, overtime (v1.9 W0: late and left early)');
+  'v3.1 attendance counts: in (started, not decided away), present (decided), on leave, absent (decided only: the waiting proposal is not absent but counts as proposed_absent and waiting), not started, end not recorded, overtime (v1.9 W0: late and left early)');
 select is((select jsonb_agg(p ->> 'name') from jsonb_array_elements(pg_temp.payload() #> '{attendance,people}') p),
   '["Filler", "Kiran", "Lata", "Mohan"]'::jsonb, 'each employee with a day on D, by name; never the Owner or a freelancer');
 select is((select p - 'member_id' from jsonb_array_elements(pg_temp.payload() #> '{attendance,people}') p where p ->> 'name' = 'Kiran'),
@@ -205,7 +212,7 @@ select is((select p - 'member_id' from jsonb_array_elements(pg_temp.payload() #>
     'late_minutes', null, 'late_reason', null, 'left_early', null),
   'a person''s row: the status, the Start day and End day instants, the flags and the overtime reason');
 select is((select (p ->> 'waiting', p ->> 'proposed', p ->> 'status') from jsonb_array_elements(pg_temp.payload() #> '{attendance,people}') p where p ->> 'name' = 'Lata'),
-  ('true'::text, 'true'::text, 'absent'::text), 'a proposed absence still waiting is marked waiting and proposed');
+  ('true'::text, 'true'::text, null::text), 'v3.1: a proposed absence still waiting is marked waiting and proposed, and its status is null (never absent)');
 select is(pg_temp.payload() -> 'day_off', '{"holiday": null, "weekly_off": false}'::jsonb, 'D is a working day');
 update public.org_settings set weekly_off_days = array[extract(dow from pg_temp.d() - 3)::smallint];
 select is(app.eod_report_payload(pg_temp.fx('org'), pg_temp.d() - 3, now()) -> 'day_off',
@@ -334,8 +341,8 @@ select is((select count(*) from jsonb_path_query(pg_temp.payload(), 'strict $.**
 select ok(position('1234.56' in pg_temp.payload()::text) = 0 and position('777.77' in pg_temp.payload()::text) = 0
           and position('999.99' in pg_temp.payload()::text) = 0, 'no claim amount appears in the report');
 select is(app.eod_report_text(pg_temp.payload()),
-  '2 present · 1 on leave · 1 absent · 1 end not recorded · Tasks: 2 completed, 2 overdue, 1 waiting · 1 event tomorrow',
-  'the notification''s one line: the headline counts');
+  E'0 deliverables done · 0 overdue now · 2 tasks completed · 4 wait for you\nIn 2 · 1 on leave · 1 waiting · 1 not ended',
+  'v3.1 the notification''s text: the strip (deliverables done, overdue now, tasks completed, wait for you) and the attendance row');
 select is(app.eod_report_zero(pg_temp.payload()), false, 'a day with anything on it is not zero');
 select is(app.eod_report_zero('{"attendance": {"counts": {}, "people": []}, "decisions": {}, "tasks": {}, "approvals": [], "tomorrow": {"events": []}}'::jsonb),
   true, 'a report with nothing in it is zero');
@@ -415,10 +422,10 @@ select is((select bool_and((d ->> 'saved')::boolean) from jsonb_array_elements(p
 select is((select d ->> 'report_id' from jsonb_array_elements(pg_temp.weekly() -> 'days') d where d ->> 'date' = pg_temp.d()::text),
   (select id::text from public.eod_reports where report_date = pg_temp.d()), 'each day links to its report');
 select is((select d - 'report_id' - 'date' from jsonb_array_elements(pg_temp.weekly() -> 'days') d where d ->> 'date' = pg_temp.d()::text),
-  '{"saved": true, "present": 2, "on_leave": 1, "absent": 1, "end_not_recorded": 1, "overtime": 1, "completed": 2, "cancelled": 2, "created": 1, "decisions": 9, "holiday": null, "weekly_off": false}'::jsonb,
+  '{"saved": true, "present": 2, "on_leave": 1, "absent": 0, "end_not_recorded": 1, "overtime": 1, "completed": 2, "cancelled": 2, "created": 1, "decisions": 9, "holiday": null, "weekly_off": false}'::jsonb,
   'a day''s numbers are its saved report''s, not a fresh read (the overtime flag was cleared after the save)');
 select is(pg_temp.weekly() -> 'totals',
-  '{"present": 3, "on_leave": 1, "absent": 1, "end_not_recorded": 1, "overtime": 1, "completed": 3, "cancelled": 2, "created": 1, "decisions": 10, "missing": 0}'::jsonb,
+  '{"present": 3, "on_leave": 1, "absent": 0, "end_not_recorded": 1, "overtime": 1, "completed": 3, "cancelled": 2, "created": 1, "decisions": 10, "missing": 0}'::jsonb,
   'the week''s totals (D - 1 had one present day and one task completed, D - 2 a comp leave granted; the rest were empty when saved)');
 select is((select d ->> 'holiday' from jsonb_array_elements(pg_temp.weekly() -> 'days') d where d ->> 'date' = (pg_temp.d() - 3)::text),
   'Dussehra', 'a day''s holiday comes from its saved report');

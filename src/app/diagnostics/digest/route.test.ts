@@ -4,6 +4,8 @@ import type { WeeklyDigestPayload } from "@/core/notifications/weekly-digest-con
 
 const { readWeeklyDigestPreview } = vi.hoisted(() => ({ readWeeklyDigestPreview: vi.fn() }));
 vi.mock("@/core/notifications/digest-preview", () => ({ readWeeklyDigestPreview }));
+// The signed-in Owner (the digest's recipient, v3.0.1).
+vi.mock("@/core/auth/server", () => ({ getSessionUserId: async () => null }));
 
 import { GET } from "./route";
 
@@ -47,6 +49,7 @@ const PAYLOAD: WeeklyDigestPayload = {
   },
   ahead: { from: "2026-10-12", to: "2026-10-18", leave: [], events: [], holidays: [] },
   client_work: [],
+  month_close: null,
 };
 
 const request = () => new Request("http://localhost:3000/diagnostics/digest");

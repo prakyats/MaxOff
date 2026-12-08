@@ -338,6 +338,97 @@ function keptAddresses(page: Page): Promise<string[]> {
   }, SHELL_CACHE);
 }
 
+/** Every key the worker keeps, as "path segment=… tree=…" (the tree decoded), for a red's report. */
+function keptKeys(page: Page): Promise<string[]> {
+  return page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    return (await cache.keys()).map((request) => {
+      const url = new URL(request.url);
+      const tree = url.searchParams.get("tree") ?? "";
+      let decoded = tree;
+      try {
+        decoded = decodeURIComponent(tree);
+      } catch {
+        // Kept as stored.
+      }
+      return `${url.pathname} segment=${url.searchParams.get("segment") ?? ""} tree=${decoded}`;
+    });
+  }, SHELL_CACHE);
+}
+
+/**
+ * Whether the worker keeps the skeleton a cold reopen asks for at `path`: the key whose router
+ * state tree marks the address's own top segment "refetch" (a fresh router's prefetch of a bar
+ * link). The worker keys a skeleton by that tree (`shellKey`), and a prefetch made from inside
+ * the page after a quick tap marks the segment below instead: a different answer and a different
+ * key, which a cold reopen never hits (3 Dec 2026, #197's run 47042508132: the tap waited 3 s for
+ * the Worker, no skeleton).
+ */
+function keepsColdOpen(page: Page, path: string): Promise<boolean> {
+  return page.evaluate(
+    async ({ name, path }) => {
+      const segment = path.split("/")[1];
+      const marked = (node: unknown): boolean => {
+        if (!Array.isArray(node)) return false;
+        if (node[0] === segment) return node[3] === "refetch";
+        const children = node[1];
+        return (
+          !!children &&
+          typeof children === "object" &&
+          Object.values(children as Record<string, unknown>).some(marked)
+        );
+      };
+      const cache = await caches.open(name);
+      return (await cache.keys()).some((request) => {
+        const url = new URL(request.url);
+        if (url.pathname !== path) return false;
+        try {
+          return marked(JSON.parse(decodeURIComponent(url.searchParams.get("tree") ?? "")));
+        } catch {
+          return false;
+        }
+      });
+    },
+    { name: SHELL_CACHE, path },
+  );
+}
+
+/**
+ * Records every RSC request a page sends (elapsed ms since `mark()`, kind, address, whether the worker
+ * answered it), for a red's report only: it changes nothing the test does.
+ */
+function recordRsc(page: Page): { lines: string[]; mark: (what: string) => void } {
+  const lines: string[] = [];
+  let t0 = performance.now();
+  page.on("request", (request) => {
+    const headers = request.headers();
+    if (headers["rsc"] !== "1") return;
+    const kind =
+      headers["next-router-prefetch"] !== "1"
+        ? "navigation"
+        : headers["next-router-segment-prefetch"]
+          ? `prefetch ${headers["next-router-segment-prefetch"]}`
+          : "prefetch loading";
+    const path = new URL(request.url()).pathname;
+    lines.push(`${Math.round(performance.now() - t0)} sent ${kind} ${path}`);
+    request
+      .response()
+      .then((response) =>
+        lines.push(
+          `${Math.round(performance.now() - t0)} done ${kind} ${path} ${response?.status() ?? "-"}${response?.fromServiceWorker() ? " (worker)" : ""}`,
+        ),
+      )
+      .catch(() => lines.push(`${Math.round(performance.now() - t0)} failed ${kind} ${path}`));
+  });
+  return {
+    lines,
+    mark: (what) => {
+      t0 = performance.now();
+      lines.push(`0 ${what}`);
+    },
+  };
+}
+
 /**
  * A finger on `target`'s centre: the browser's own touch input (trusted touchstart and touchend,
  * held `TAP_HOLD_MS`; the browser makes the click from them), as a phone's touchscreen sends it.
@@ -502,6 +593,21 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
       const { viewer, fixture, second } = COLD_TAPS[role];
 
       let taskId = "";
+      // A red's evidence (instant-skeleton:529, 3 Dec 2026: the cause of a rare Owner red is not
+      // known): the RSC requests from home on and every key the worker keeps. Nothing the test
+      // does depends on it.
+      let evidence: { page: Page; lines: string[] } | null = null;
+      test.afterEach(async ({}, info) => {
+        const kept = evidence;
+        evidence = null;
+        if (!kept || info.status === info.expectedStatus) return;
+        await info.attach("RSC requests", {
+          body: kept.lines.join("\n"),
+          contentType: "text/plain",
+        });
+        const keys = await keptKeys(kept.page).catch((error: unknown) => [String(error)]);
+        await info.attach("kept shell keys", { body: keys.join("\n"), contentType: "text/plain" });
+      });
       test.beforeAll(async ({}, info) => {
         // The phone projects only, as the test (their people are seeded for those alone).
         if (!info.project.use.isMobile) return;
@@ -550,8 +656,19 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         // A warm visit: home, then Tasks, where the task's row is seen. Tasks' own row: home links
         // the task too, and stays on screen until Tasks commits (a row found there is gone a moment
         // later), so the row is found once Tasks is the page.
+        const rsc = recordRsc(page);
+        evidence = { page, lines: rsc.lines };
         await page.goto(home);
         await hydrated(page);
+        rsc.mark("home hydrated");
+        // The day's first open: the bar's Tasks link is prefetched from home before anyone taps it,
+        // and the worker keeps it in the form a cold reopen asks for (`keepsColdOpen`). Keys, not
+        // addresses: a Today task row's prefetch sent before the bar's held the `tasks` segment, so
+        // the bar's went as `(list)` "refetch" under another key, which a reopen in the other order
+        // missed (1 run in 10). Today's task rows now wait for the bar's to leave
+        // (`tab-prefetch-gate.ts`), so the order, and the key, is always the same.
+        // A red attaches every kept key and the RSC timeline (the afterEach above).
+        await expect.poll(() => keepsColdOpen(page, "/tasks")).toBe(true);
         await page.locator('[data-slot="bottom-nav"] a[href="/tasks"]').click();
         await expect(page).toHaveURL(/\/tasks$/);
         const row = page
@@ -581,6 +698,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         await coldWorker(context, baseURL!);
         await page.reload();
         await hydrated(page);
+        rsc.mark("reopened home hydrated");
         const historyAtHome = await page.evaluate(() => history.length);
 
         // A bottom-bar tab.

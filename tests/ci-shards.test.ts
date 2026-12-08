@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import config from "../playwright.config";
 
 /**
- * CI shards Playwright over four runners by naming the projects each shard runs, and runs
+ * CI shards Playwright over twelve runners by naming the projects each shard runs, and runs
  * `owner-bulk` (then `push-cron`) alone after the rest of the last shard (`.github/workflows/ci.yml`,
  * owner decisions 2026-09-28 and 2026-10-09, 6b.0). A project added to `playwright.config.ts` but
  * not to that list would silently never run in CI; this keeps the two in step.
@@ -39,10 +39,10 @@ function stepWith(needle: string): string {
 }
 
 describe("the CI Playwright shards", () => {
-  it("are four, each its own runner with one worker", () => {
-    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4\]$/m);
-    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/4)");
-    expect(shardStep()).toContain("--shard=${{ matrix.shard }}/4");
+  it("are twelve, each its own runner with one worker", () => {
+    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\]$/m);
+    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/12)");
+    expect(shardStep()).toContain("--shard=${{ matrix.shard }}/12");
     expect(shardStep()).toContain("--workers=1");
     expect(CI).not.toContain("}}/2");
   });
@@ -60,12 +60,12 @@ describe("the CI Playwright shards", () => {
     }
   });
 
-  it("run owner-bulk alone after the rest of shard 4, then push-cron after it", () => {
+  it("run owner-bulk alone after the rest of the last shard, then push-cron after it", () => {
     const shard = CI.indexOf("pnpm test:e2e --shard=");
     const bulk = "--project=owner-bulk --no-deps";
     const cron = "--project=push-cron --no-deps";
-    expect(stepWith(bulk)).toContain("if: matrix.shard == 4");
-    expect(stepWith(cron)).toContain("if: matrix.shard == 4");
+    expect(stepWith(bulk)).toContain("if: matrix.shard == 12");
+    expect(stepWith(cron)).toContain("if: matrix.shard == 12");
     expect(CI.indexOf(bulk)).toBeGreaterThan(shard);
     expect(CI.indexOf(cron)).toBeGreaterThan(CI.indexOf(bulk));
   });
@@ -73,7 +73,7 @@ describe("the CI Playwright shards", () => {
   it("run the working hours alone after push-cron, at each width, one worker (v1.9 W4)", () => {
     const hours =
       "--project=working-hours --project=working-hours-375 --project=working-hours-430 --no-deps --workers=1";
-    expect(stepWith(hours)).toContain("if: matrix.shard == 4");
+    expect(stepWith(hours)).toContain("if: matrix.shard == 12");
     expect(CI.indexOf(hours)).toBeGreaterThan(CI.indexOf("--project=push-cron --no-deps"));
   });
 
@@ -81,6 +81,51 @@ describe("the CI Playwright shards", () => {
     expect(CI).toMatch(/^ {4}name: playwright$/m);
     expect(CI).toMatch(/^ {4}name: pgTAP$/m);
     expect(CI).toMatch(/^ {4}name: typecheck · lint · format · unit · build$/m);
-    expect(CI).toContain("name: All four shards passed");
+    expect(CI).toContain("name: All twelve shards passed");
+  });
+
+  it("are skipped on main only by a check of every one of them, by the same count", () => {
+    // The `changes` job's e2e decision reads each `playwright (shard N/<total>)` check run: its
+    // total must be the matrix's, or a shard would go unchecked (owner 3 Dec 2026).
+    const total = CI.match(/^\s+shard: \[([\d, ]+)\]$/m)?.[1]?.split(",").length;
+    expect(CI).toContain(`SHARDS: "${total}"`);
+    expect(CI).toContain('name="playwright (shard $n/$SHARDS)"');
+    expect(CI).toContain("needs.changes.outputs.e2e == 'true'");
+  });
+
+  it("are skipped on main only by this workflow's own shard check runs (#201 review)", () => {
+    // A same-named check from another workflow or app must never count: the lookup reads the CI
+    // workflow's runs on the pull request's head and keeps only their check suites' runs from the
+    // github-actions app.
+    expect(CI).toContain('"repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"');
+    expect(CI).toContain('-f head_sha="$pr_head"');
+    expect(CI).toContain(
+      'select(.app.slug == "github-actions" and (.check_suite.id as $id | $suites | index($id) != null))',
+    );
+    expect(CI).toMatch(/\$suites"' as \$suites \| \[\.check_runs\[\] \| select/);
+  });
+});
+
+describe("the speed A/B's declared reads", () => {
+  it("come from the PR description read at run time, as data, so a re-run sees a later edit", () => {
+    // #204, run 47125905871 attempt 2: a block added after the push was never seen, because the
+    // body came from the event payload of the push.
+    const job = CI.slice(CI.indexOf("  speed-ab:\n"));
+    expect(job).toContain(
+      'gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq \'.body // ""\'',
+    );
+    expect(job).toContain("pull-requests: read");
+    expect(job).toContain('--declared "$RUNNER_TEMP/ab/pr-body.md"');
+    // The payload's body is only the fallback, through the environment, never in the script.
+    const mentions = job
+      .split("\n")
+      .filter((line) => line.includes("github.event.pull_request.body"));
+    expect(mentions.length).toBeGreaterThan(0);
+    for (const line of mentions) {
+      expect(line.trim()).toMatch(
+        /^PR_BODY_AT_PUSH: \$\{\{ github\.event\.pull_request\.body \}\}$/,
+      );
+    }
+    expect(job).not.toContain("eval ");
   });
 });

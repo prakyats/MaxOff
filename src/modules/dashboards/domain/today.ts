@@ -1,3 +1,4 @@
+import { isTaskOverdue } from "@/core/lib/one-truth";
 import { addISTDays, lateWords, toISTDate, type ISODate } from "@/core/time";
 
 import { inlineDay } from "./days";
@@ -459,8 +460,7 @@ export function clientCounts<C extends { id: string }>(
     return {
       client,
       open: tasks.length,
-      overdue: tasks.filter((task) => !task.heldAt && Date.parse(task.dueAt) < now.getTime())
-        .length,
+      overdue: tasks.filter((task) => isTaskOverdue(task, now)).length,
     };
   });
 }
