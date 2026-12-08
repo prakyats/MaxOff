@@ -65,6 +65,7 @@ on:
           - image-probe
           - today-tail
           - today-local
+          - staging-screenshots
       samples:
         description: "perf-probe: samples per route and connection kind"
         type: string
@@ -993,3 +994,43 @@ jobs:
           path: ${{ runner.temp }}/probe-*.json
           if-no-files-found: ignore
           retention-days: 14
+
+  # Design reviews (advisor, owner request 1 Dec 2026): full-page screenshots of STAGING as one
+  # member, at 375 and 1280 px, uploaded as an artifact. Staging only (the script refuses any other
+  # host and production's Supabase project). `also` lists the paths; `role` picks the member.
+  staging-screenshots:
+    name: staging screenshots
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'staging-screenshots'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Screenshots of staging
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BASE: ${{ vars.NEXT_PUBLIC_APP_URL }}
+          ROLE: ${{ inputs.role }}
+          ROUTES: ${{ inputs.also }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$ROUTES" | grep -Eqx '[A-Za-z0-9/?=&:,_-]{1,600}'; then
+            echo "::error::also must be comma-separated app paths."
+            exit 1
+          fi
+          node scripts/staging-shots.mjs --base "$BASE" --role "$ROLE" --routes "$ROUTES" --out "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-shots-${{ github.run_id }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
