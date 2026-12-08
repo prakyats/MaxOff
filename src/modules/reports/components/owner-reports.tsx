@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -16,13 +15,7 @@ import { ADMIN_COUNTS, RING_SIZE } from "./glance";
 import {
   type ClientWorkFacts,
   clientLines,
-  type DelayFact,
-  type DelayGroup,
-  delayCountWords,
-  delayWords,
   type FactLine,
-  type PersonRow,
-  personLines,
   type StageFact,
   type StageProject,
   stageWords,
@@ -86,137 +79,6 @@ export function ReportHeadingSkeleton({ width = "w-28" }: { width?: string }) {
   return (
     <div className="flex h-5 items-center" aria-hidden>
       <Skeleton className={`h-4 ${width}`} />
-    </div>
-  );
-}
-
-// People ------------------------------------------------------------------------------------------
-
-/**
- * One person's card: their name and the task facts (always all seven, in a fixed order). Tasks
- * only (the locked Reports design, 3 Dec 2026): days, leave and lateness are on Month, once.
- */
-export function PersonCard({ row }: { row: PersonRow }) {
-  return (
-    <section
-      className={CARD_CLASS}
-      data-slot="person-card"
-      data-member={row.memberId}
-      aria-label={row.fullName}
-    >
-      <h3 className="truncate text-sm font-semibold">{row.fullName}</h3>
-      <Facts lines={personLines(row)} slot="person-facts" />
-    </section>
-  );
-}
-
-export const PERSON_FACT_COUNT = 7;
-
-/** A person's card while it reads: the name and the seven facts. */
-export function PersonCardSkeleton() {
-  return (
-    <div className={CARD_CLASS} aria-hidden data-slot="person-card-skeleton">
-      <span className="flex h-5 items-center">
-        <Skeleton className="h-3.5 w-32" />
-      </span>
-      <FactsSkeleton count={PERSON_FACT_COUNT} />
-    </div>
-  );
-}
-
-// Delays ------------------------------------------------------------------------------------------
-
-function GroupList({ title, groups, slot }: { title: string; groups: DelayGroup[]; slot: string }) {
-  return (
-    <section className={CARD_CLASS} data-slot={slot} aria-label={title}>
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="flex flex-col gap-1.5">
-        {groups.map((group) => (
-          <li key={group.key} className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{group.label}</span>
-            <span className="text-muted-foreground shrink-0 tabular-nums">
-              {delayCountWords(group.count)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** How many late tasks the list shows; the patterns above it count every one. */
-export const DELAY_LIST_LIMIT = 30;
-
-/**
- * The delay patterns (decision 14): the late tasks by person (by name), by type and by client
- * label, then the tasks themselves (the first `DELAY_LIST_LIMIT` by deadline) with the primary
- * owner's late reason. A row opens its task.
- */
-export function DelayReport({
-  patterns,
-  facts,
-  nameOf,
-  now,
-}: {
-  patterns: { byType: DelayGroup[]; byClient: DelayGroup[]; byPerson: DelayGroup[] };
-  facts: readonly DelayFact[];
-  nameOf: (memberId: string) => string;
-  now: Date;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-        <GroupList title="By person" groups={patterns.byPerson} slot="delays-by-person" />
-        <GroupList title="By type" groups={patterns.byType} slot="delays-by-type" />
-        <GroupList title="By client label" groups={patterns.byClient} slot="delays-by-client" />
-      </div>
-      <ul
-        className="border-border divide-border bg-card divide-y overflow-hidden rounded-lg border"
-        data-slot="delay-list"
-      >
-        {facts.slice(0, DELAY_LIST_LIMIT).map((fact) => (
-          <li key={fact.taskId}>
-            <Link
-              href={`/tasks/${fact.taskId}`}
-              className="pressable-row focus-visible:ring-ring flex min-h-14 flex-col gap-0.5 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-              data-slot="delay-row"
-            >
-              <span className="truncate text-sm font-medium">{fact.title}</span>
-              <span className="text-muted-foreground text-sm">
-                {nameOf(fact.primaryOwnerId)} · {delayWords(fact, now)}
-              </span>
-              <span className="text-muted-foreground text-sm break-words">
-                {fact.lateReason ? `Reason: ${fact.lateReason}` : "No reason given"}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {facts.length > DELAY_LIST_LIMIT ? (
-        <p className="text-muted-foreground text-sm" data-slot="delay-list-more">
-          Showing the first {DELAY_LIST_LIMIT} of {facts.length} by deadline. Choose a shorter
-          period to see the rest.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-export function DelayReportSkeleton() {
-  return (
-    <div className="flex min-w-0 flex-col gap-3" aria-hidden>
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-        {[0, 1, 2].map((card) => (
-          <div key={card} className={CARD_CLASS}>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-24" />
-            </span>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-full" />
-            </span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

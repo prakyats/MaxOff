@@ -6596,6 +6596,26 @@ export type Database = {
           statuses: string[];
         }[];
       };
+      report_people_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          engagement: string;
+          full_name: string;
+          hand_in_hours: number;
+          helped: number;
+          member_id: string;
+          noted_in_hours: number;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+          status: string;
+        }[];
+      };
       report_stage_durations: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -6610,6 +6630,20 @@ export type Database = {
         }[];
       };
       report_task_delays: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_task_delays_v2: {
         Args: { p_from: string; p_to: string };
         Returns: {
           client_name: string;

@@ -54,6 +54,7 @@
 | v3.9 Client work (Reports: By client, client page) | `phase-v39-client-work` | check green; touched e2e green locally; pictures retaken | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v39-client-work.md` |
 | v3.10 Where work is stuck | `phase-v310-stuck` | PR open; check + touched e2e green | full CI + speed A/B → picture at 08:45 IST (docs-only) → owner walk | `docs/handoff/phase-v310-stuck.md` |
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
+| v3.11 Tasks by person rows | `phase-v311-tasks-by-person` | built; check green locally (no Docker: pgTAP + e2e in CI) | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v311-tasks-by-person.md` |
 | v3.13 End of day (calendar + pace) + pay-day reminder | `phase-v313-end-of-day` (#212) | calendar matched to the locked drawing (owner answers A–H); pay-day reminder built (migration + pgTAP 180–181, not run locally: no Docker); local, not pushed | after v3.11 + v3.12 merge: merge main → check → ONE push (PR run + speed A/B) → owner walk | `docs/handoff/phase-v313-end-of-day.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)

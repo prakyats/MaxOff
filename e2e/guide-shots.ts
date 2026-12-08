@@ -1480,10 +1480,10 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/report-people",
     path: "/reports/people?period=month",
-    highlight: (page) => page.locator('[data-slot="person-card"]').first(),
+    highlight: (page) => page.locator('[data-slot="person-row"]').first(),
     crop: main,
     badge: 4,
-    alt: "The People report in the Month view with the first person's card highlighted: their task facts, then their attendance lines and working-hours counts.",
+    alt: "Tasks by person in the Month view with the first person's row highlighted: completed on time and late, open tasks as dots (red = overdue), revision loops, first hand-in and noted in.",
   },
   {
     id: "owner/report-stages",
