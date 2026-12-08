@@ -63,3 +63,14 @@ export const receiptAboveSchema = z.object({
     .refine(hasAtMostTwoDecimals, "Use two decimals at most."),
 });
 export type ReceiptAboveInput = z.input<typeof receiptAboveSchema>;
+
+/** v3.13 the Owner's pay day (Settings → Expenses): a day of the month, 1 to 28. */
+export const PAY_DAY_MAX = 28;
+export const payDaySchema = z.object({
+  payDay: z
+    .number({ error: "Pick a day of the month." })
+    .int("Pick a whole day.")
+    .min(1, "Pick a day from 1 to 28.")
+    .max(PAY_DAY_MAX, "Pick a day from 1 to 28."),
+});
+export type PayDayInput = z.input<typeof payDaySchema>;

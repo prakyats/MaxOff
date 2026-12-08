@@ -42,7 +42,8 @@ notification_kind  a lookup table, not an enum (5.1, expand-only across releases
                    leave_decided*, extra_work_submitted, extra_work_decided*, comp_leave_granted*,
                    comp_leave_revoked*, expense_submitted, expense_decided*, end_day_reminder;
                    approvals_moved (5A decision 27, 20261001001614: the Owner's one row when an
-                   approving Admin's submitted tasks moved to them).
+                   approving Admin's submitted tasks moved to them); expense_pay_day (v3.13: the
+                   Owner's monthly pay-day reminder, counts only, never an amount).
                    * actionable = email fallback when the person has no working push (kickoff 5
                    decision 6); always_email (ADR-0009): none of the 5.1 set since 5B (5B decision
                    12, migration task_assigned_fallback_only: task_assigned was always_email until
@@ -248,6 +249,13 @@ org_settings         org_id pk, weekly_off_days smallint[] (0=Sun..6=Sat), logou
                      expense_receipt_above numeric(12,2) (500; 3b.3, expand-only: a claim above this
                      amount needs a receipt photo; check >= 0; in the API UPDATE grant, so
                      settings.manage edits it like the rest, from Settings -> Expenses),
+                     expense_pay_day smallint (1; v3.13, owner 8 Dec 2026, migration
+                     v313_pay_day_reminder, expand-only: the day of the month the Owner reimburses
+                     approved claims, check 1..28; in the API UPDATE grant, settings.manage through the
+                     existing policy, audited; Settings -> Expenses "Pay day"; the 08:00 IST
+                     expense_pay_day job reminds the Owner that day or on the next working day,
+                     app.expense_pay_day_due / app.expense_pay_day_reminder, service_role only,
+                     pgTAP 180-181; WORKFLOWS §8),
                      end_day_cutoff_time time ('05:00'; 3b review, expand-only: yesterday's open day
                      can be ended until this IST time, never once today started; Settings ->
                      Thresholds, which offers 00:00-11:59)

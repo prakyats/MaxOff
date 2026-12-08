@@ -430,3 +430,42 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     ]);
   });
 });
+
+// v3.13 (owner 8 Dec 2026): Settings → Expenses → Pay day, the Owner's (one project: the organisation's
+// setting is shared, so the parallel projects never race on it). A day outside 1–28 is refused with
+// its message; a saved day reads back after a reload; the default is restored after.
+test("v3.13: the Owner sets the pay day; a day outside 1 to 28 is refused", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "one project changes the shared setting");
+  await signInOwner(page);
+  await page.goto("/settings/expenses");
+  const form = page.locator('[data-slot="pay-day-form"]');
+  const field = form.getByLabel("Pay day: day of the month");
+  const save = form.getByRole("button", { name: "Save pay day" });
+  try {
+    await field.fill("30");
+    await save.click();
+    await expect(form).toContainText("Pick a day from 1 to 28.");
+    // The refused value stays to be corrected (owner walk, 8 Dec).
+    await expect(field).toHaveValue("30");
+    await field.fill("15");
+    await save.click();
+    await expect(page.getByText("Pay day saved")).toBeVisible();
+    await page.reload();
+    await expect(
+      page.locator('[data-slot="pay-day-form"]').getByLabel("Pay day: day of the month"),
+    ).toHaveValue("15");
+  } finally {
+    await page.goto("/settings/expenses");
+    await page
+      .locator('[data-slot="pay-day-form"]')
+      .getByLabel("Pay day: day of the month")
+      .fill("1");
+    await page
+      .locator('[data-slot="pay-day-form"]')
+      .getByRole("button", { name: "Save pay day" })
+      .click();
+    await expect(page.getByText("Pay day saved")).toBeVisible();
+  }
+});

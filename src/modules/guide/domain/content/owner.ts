@@ -294,7 +294,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve a claim, or reject it with a reason.",
           blocks: [
             text(
-              'Expense claims sit under "Expenses" on Approvals. Categories, and when a claim needs a receipt photo, are set in Settings under "Expenses".',
+              'Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".',
             ),
             steps(
               "Open Approvals and find the claim under Expenses.",
@@ -302,12 +302,15 @@ export const OWNER_GUIDE: Guide = {
               'To refuse, tap Review, then "Reject…". A reason is required.',
             ),
             next("Approve gives a 6-second Undo."),
+            text(
+              `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8:00 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8:00 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
+            ),
             note(
               "You see all claims. Each is visible to you and to the person who made it, and to nobody else.",
             ),
           ],
           link: { href: "/settings/expenses", label: "Expense settings" },
-          keywords: ["expense", "claim", "receipt", "reimburse"],
+          keywords: ["expense", "claim", "receipt", "reimburse", "pay day", "reminder"],
         },
         {
           id: "owner-person-leave",
@@ -914,15 +917,21 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-eod",
           title: "Read the End of day report",
-          summary: "The day in four numbers, then one row per Admin.",
+          summary:
+            "The month as a calendar and the pace; a day in four numbers, then one row per Admin.",
           blocks: [
             text(
-              "End of day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
+              'End of day opens on Today and Yesterday, then the pace: deliverables done a day over the last 14 closed working days, against what is needed to finish the month ("2.0 a day · 2.7 a day needed to finish December"). Needed is what is not done, divided by the working days left after today (days off and holidays are not counted).',
             ),
-            steps("Open Reports.", "Under More reports, tap End of day, then the day you want.", {
-              text: 'Read "Deliverables by Admin" (highlighted): one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
-              shot: "owner/report-eod",
-            }),
+            text(
+              "Beside it is the month as a calendar. Each saved day has three small bars on one scale: deliverables done, tasks completed, and overdue at close (red). A full bar means 8 or more, so a bad day stands out before you open it. Days off say Off. Days saved before December have no bars but still open. Use the arrows to see an earlier month; they never add a step to Back.",
+            ),
+            steps(
+              "Open Reports.",
+              "Under More reports, tap End of day, then the day you want in the calendar.",
+              "A day opens on four numbers: deliverables done, overdue now, tasks completed and what waits for you. Tap a number to open where it lives.",
+              'Read "Deliverables by Admin": one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "9 done · 5 overdue". Tap a row to see its deliverables.',
+            ),
             text(
               'Attendance is one row: "In 5" counts everyone who started, including days still waiting for your OK. A waiting day is never counted as present or absent until you decide it. Tap the row for each person\'s day, with Late and how they left.',
             ),
@@ -932,7 +941,7 @@ export const OWNER_GUIDE: Guide = {
             note("Today and yesterday are live. Earlier days are saved the morning after."),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
-          keywords: ["end of day", "daily report", "overdue", "waiting"],
+          keywords: ["end of day", "daily report", "overdue", "waiting", "calendar", "pace"],
         },
         {
           id: "owner-export-ai",
@@ -2630,7 +2639,7 @@ export const OWNER_GUIDE: Guide = {
               "Days off & holidays: weekly off days and the holiday list.",
               "Thresholds: reminders, escalations, the logout nudge and the email cap.",
               "Notifications: who cannot be reached by push, and why.",
-              "Expenses: expense categories and when a claim needs a receipt photo.",
+              "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
               "Task types: the kinds of task, their order and what each asks for.",
               "Custom fields: extra fields on clients and contacts.",

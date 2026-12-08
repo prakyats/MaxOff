@@ -5,6 +5,7 @@ import { AppError } from "@/core/errors";
 import type { ISODate } from "@/core/time";
 
 import { type EodReport, parseEodReport } from "../domain/eod";
+import { type EodSavedDay, eodSavedDay } from "../domain/eod-calendar";
 
 /**
  * The end-of-day report's reads (6.5): the saved rows under RLS (`reports.all`: the Owner) and the
@@ -71,4 +72,40 @@ export async function previewEodReport(date: ISODate): Promise<EodReport> {
     });
   }
   return report;
+}
+
+/**
+ * v3.13 the calendar's read: the saved days between two dates with the two keys the calendar
+ * needs (`data->strip`, `data->day_off`), never the whole report. At most 62 rows (two months).
+ */
+export async function listEodDays(from: ISODate, to: ISODate): Promise<EodSavedDay[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("eod_reports")
+    .select("report_date, generated_at, strip:data->strip, day_off:data->day_off")
+    .gte("report_date", from)
+    .lte("report_date", to)
+    .order("report_date", { ascending: true });
+  if (error) throw error;
+  return data.map((row) =>
+    eodSavedDay({
+      date: row.report_date as ISODate,
+      generatedAt: row.generated_at,
+      strip: row.strip,
+      dayOff: row.day_off,
+    }),
+  );
+}
+
+/** The first saved day (the month pager goes no further back), or null before any. */
+export async function firstEodDate(): Promise<ISODate | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("eod_reports")
+    .select("report_date")
+    .order("report_date", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? (data.report_date as ISODate) : null;
 }

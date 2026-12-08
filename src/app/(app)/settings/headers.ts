@@ -22,7 +22,7 @@ export const SETTINGS_HEADERS = {
     "A day off means nobody is marked absent. People may still log in and mark attendance, and the day shows as worked on a day off.",
   ),
   expenses: same(
-    "The categories people choose when they claim an expense, and the amount above which a claim needs a receipt photo.",
+    "The categories people choose when they claim an expense, the amount above which a claim needs a receipt photo, and your pay day.",
   ),
   jobTitles: same(
     "What people do, shown next to their name. A job title carries no permissions: roles do that.",
