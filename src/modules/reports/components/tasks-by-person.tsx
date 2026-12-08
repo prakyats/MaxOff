@@ -46,9 +46,12 @@ export function PeopleSortControl({
   // As drawn: "Sort: Name · Open · Overdue" in the Employees heading; each word a 44 px tap area
   // that overlaps the 20 px heading row (negative margins), so the row keeps its height.
   return (
-    <small className="text-muted-foreground flex items-center text-xs" data-slot="people-sort">
+    <small
+      className="text-muted-foreground flex min-w-0 flex-wrap items-center text-xs"
+      data-slot="people-sort"
+    >
       <span id="people-sort-label">Sort:</span>
-      <nav aria-labelledby="people-sort-label" className="flex items-center">
+      <nav aria-labelledby="people-sort-label" className="flex min-w-0 flex-wrap items-center">
         {PEOPLE_SORTS.map((option, index) => {
           const label = PEOPLE_SORT_LABELS[option];
           const className = cn(
@@ -338,7 +341,7 @@ export function PeopleBlockView({
       data-slot="people-block"
       data-engagement={block.engagement}
     >
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
         <ReportHeading id={`people-${block.engagement}`}>{title}</ReportHeading>
         {block.engagement === "freelance" ? (
           <small className="text-muted-foreground text-xs">
@@ -404,7 +407,7 @@ function RowSkeleton() {
 export function PeopleBlockSkeleton({ id }: { id: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
         <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
         <PeopleSortControl period={null} sort={null} />
       </div>
