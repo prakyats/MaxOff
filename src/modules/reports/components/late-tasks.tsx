@@ -29,17 +29,17 @@ const CHART_HEIGHT = "h-[120px]";
 
 function Heading({ words }: { words: string | null }) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
       <h2
         id={words === null ? undefined : "delays-title"}
-        className="flex h-5 shrink-0 items-center text-sm font-semibold"
+        className="flex min-h-5 min-w-0 items-center text-sm font-semibold"
       >
         Late and overdue tasks
       </h2>
       {words === null ? (
         <Skeleton className="h-3 w-48 max-w-[50%]" />
       ) : (
-        <small className="text-muted-foreground min-w-0 text-right text-xs" data-slot="late-counts">
+        <small className="text-muted-foreground min-w-0 text-xs" data-slot="late-counts">
           {words}
         </small>
       )}
@@ -49,29 +49,40 @@ function Heading({ words }: { words: string | null }) {
 
 function Chart({ title, bars, slot }: { title: string; bars: DelayGroup[]; slot: string }) {
   const max = Math.max(1, ...bars.map((bar) => bar.count));
+  const columns = { gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` };
   return (
     <section className={cn(CARD, "p-4")} data-slot={slot} aria-label={title}>
       <div className="text-muted-foreground mb-2 text-xs">{title}</div>
       <div
         role="img"
         aria-label={`${title}: ${bars.map((bar) => `${bar.label} ${bar.count}`).join(", ")}`}
-        className={cn("grid auto-cols-fr grid-flow-col items-end gap-2 px-1", CHART_HEIGHT)}
       >
-        {bars.map((bar) => (
-          <div
-            key={bar.key}
-            className="text-muted-foreground flex h-full min-w-0 flex-col items-center justify-end gap-1 text-xs"
-          >
-            <b className="text-foreground text-sm font-semibold">{bar.count}</b>
-            <i
-              className="bg-neutral/45 block min-h-0.5 w-full max-w-14 rounded-t"
-              style={{ height: `${(bar.count / max) * 100}%` }}
-            />
-            <span className="w-full truncate text-center" title={bar.label}>
+        {/* The bars in a fixed 120 px band; the labels in their own row under it, wrapping, never
+            cut (a label never squeezes a bar, at any text size). */}
+        <div className={cn("grid items-end gap-2 px-1", CHART_HEIGHT)} style={columns}>
+          {bars.map((bar) => (
+            <div
+              key={bar.key}
+              className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
+            >
+              <b className="text-sm font-semibold">{bar.count}</b>
+              <i
+                className="bg-neutral/45 block min-h-0.5 w-full max-w-14 rounded-t"
+                style={{ height: `${(bar.count / max) * 75}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="text-muted-foreground mt-1 grid gap-2 px-1 text-xs" style={columns}>
+          {bars.map((bar) => (
+            <span
+              key={bar.key}
+              className="min-w-0 text-center [overflow-wrap:anywhere] break-words"
+            >
               {bar.label}
             </span>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -195,6 +206,11 @@ function ChartSkeleton() {
           <Skeleton key={height} className={cn("w-full rounded-t", height)} />
         ))}
       </div>
+      <div className="mt-1 grid h-4 grid-cols-4 items-center gap-2 px-1">
+        {[0, 1, 2, 3].map((label) => (
+          <Skeleton key={label} className="h-3 w-full" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -215,7 +231,7 @@ export function LateTasksSkeleton() {
             className="border-border flex min-h-14 items-center gap-3 border-t px-4 py-3 first:border-t-0"
           >
             <Skeleton className="size-2 shrink-0 rounded-full" />
-            <span className="flex flex-1 flex-col gap-1.5">
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <Skeleton className="h-3.5 w-40" />
               <Skeleton className="h-3 w-56 max-w-full" />
             </span>

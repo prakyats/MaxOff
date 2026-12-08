@@ -379,7 +379,7 @@ function RowSkeleton() {
     <div className={ROW_CLASS} aria-hidden data-slot="person-row-skeleton">
       <span className="flex min-w-0 items-center gap-2.5">
         <Skeleton className="size-7 shrink-0 rounded-full" />
-        <span className="flex flex-col gap-1">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
           <Skeleton className="h-3.5 w-32" />
           <Skeleton className="h-3 w-16" />
         </span>
@@ -396,7 +396,7 @@ function RowSkeleton() {
       <Skeleton className="hidden h-3.5 w-12 md:block" />
       <Skeleton className="hidden h-3.5 w-10 md:block" />
       <span className="hidden size-4 md:block" />
-      <span className="flex h-4 items-center md:hidden">
+      <span className="flex h-4 min-w-0 items-center md:hidden">
         <Skeleton className="h-3 w-56" />
       </span>
     </div>
@@ -418,7 +418,7 @@ export function PeopleBlockSkeleton({ id }: { id: string }) {
         {[0, 1, 2, 3].map((row) => (
           <RowSkeleton key={row} />
         ))}
-        <div className="bg-muted/40 flex h-[42px] items-center px-4">
+        <div className="bg-muted/40 flex h-[42px] min-w-0 items-center px-4">
           <Skeleton className="h-3 w-64" />
         </div>
       </div>
