@@ -15,7 +15,7 @@ export const ADMIN_REPORT_DESCRIPTION = "How the work you run is going.";
 export const MONTH_DESCRIPTION =
   "Each person's IST month, live: days worked, leave, late starts, overtime, comp leave and approved expenses not yet paid.";
 export const PEOPLE_DESCRIPTION =
-  "Each person's tasks for the period. Days and leave are on Month.";
+  "Each person's tasks for the period, counted once, for the primary owner. Days and leave are on Month.";
 /** v3.3: Stage durations became "Where work is stuck" (owner 1–2 Dec 2026). */
 export const STAGES_TITLE = "Where work is stuck";
 export const STAGES_DESCRIPTION =

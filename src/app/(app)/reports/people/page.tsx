@@ -2,28 +2,32 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { startEarly } from "@/core/lib/start-early";
+import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   PeriodControls,
   clippedWords,
-  CARD_GRID_CLASS,
   type DelayFact,
-  delayPatterns,
-  DelayReport,
-  DelayReportSkeleton,
-  ENGAGEMENT_LABELS,
-  ENGAGEMENTS,
+  LateTasks,
+  LateTasksSkeleton,
   listDelays,
-  listPeopleFacts,
+  listPeopleTasks,
   OWNER_CUSTOM_MAX_DAYS,
+  parsePeopleSort,
   parsePeriod,
-  PersonCard,
-  type PersonFacts,
-  peopleRows,
-  ReportHeading,
+  type Period,
+  peopleBlocks,
+  PeopleBlockView,
+  type PeopleSort,
+  PeopleSortControl,
+  type PersonLook,
+  type PersonTasks,
+  sortQuery,
+  lateForRows,
 } from "@/modules/reports";
+import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
@@ -36,13 +40,11 @@ export const metadata: Metadata = { title: "Tasks by person" };
 const BASE = "/reports/people";
 
 /**
- * The Owner's people report (v3.0, 9.3; PRODUCT §4.13 "raw employee metrics"; kickoff 9 decision
- * 13): per person, freelancers in their own block, sorted by name, nothing ranked, scored or
- * coloured. The task facts come from `report_people()`; in the **Month** view each employee's card
- * also carries their attendance lines and working-hours counts (decision 13, the refresh's Q5),
- * from the Month report's own summary. Then the delay patterns (decision 14): the tasks due in the
- * period that ran late, by person, type and client label, each with its late reason. The header and
- * the period switch paint at once; each section streams in behind a skeleton of its own shape.
+ * Tasks by person (v3.11; the locked design, page 6): one row per person from `report_people_v2`,
+ * every task counted once, for its primary owner; Employees and Freelancers apart, each with its
+ * subtotal (the employees' equals the landing's Tasks card). Name order by default; Sort (Name ·
+ * Open · Overdue) is a view control. Then the delay patterns (kickoff 9 decision 14). The header,
+ * the period switch and Sort paint at once; each section streams in behind a skeleton of its shape.
  */
 export default async function PeopleReportPage({
   searchParams,
@@ -52,7 +54,8 @@ export default async function PeopleReportPage({
   const [, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
-  const facts = listPeopleFacts(period.from, period.to);
+  const sort = parsePeopleSort(params);
+  const facts = listPeopleTasks(period.from, period.to);
   const delays = listDelays(period.from, period.to);
   const directory = readDirectory();
   startEarly(facts, delays, directory);
@@ -64,7 +67,7 @@ export default async function PeopleReportPage({
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />
-      <PeriodControls period={period} today={today} base={BASE} />
+      <PeriodControls period={period} today={today} base={BASE} query={sortQuery(sort)} />
       {period.kind === "custom" ? (
         <div className="mb-4">
           <CustomRange
@@ -72,6 +75,7 @@ export default async function PeopleReportPage({
             to={period.to}
             today={today}
             base={BASE}
+            query={sortQuery(sort)}
             note={clippedWords(period, OWNER_CUSTOM_MAX_DAYS)}
           />
         </div>
@@ -81,13 +85,12 @@ export default async function PeopleReportPage({
             blocks' own "Employees" and "Freelancers" are the section's headings. */}
         <section aria-label="Tasks by person" className="flex min-w-0 flex-col gap-2">
           <Suspense fallback={<PeopleSkeleton />}>
-            <PeopleSection facts={facts} directory={directory} />
+            <PeopleSection facts={facts} directory={directory} sort={sort} period={period} />
           </Suspense>
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
-          <ReportHeading id="delays-title">Late and overdue tasks</ReportHeading>
-          <Suspense fallback={<DelayReportSkeleton />}>
-            <DelaysSection delays={delays} directory={directory} />
+          <Suspense fallback={<LateTasksSkeleton />}>
+            <DelaysSection delays={delays} facts={facts} />
           </Suspense>
         </section>
       </div>
@@ -95,94 +98,66 @@ export default async function PeopleReportPage({
   );
 }
 
-function names(rows: readonly { fullName: string }[]): string {
-  const all = rows.map((row) => row.fullName);
-  if (all.length <= 1) return all[0] ?? "";
-  return `${all.slice(0, -1).join(", ")} and ${all.at(-1)}`;
-}
-
 async function PeopleSection({
   facts,
   directory,
+  sort,
+  period,
 }: {
-  facts: Promise<PersonFacts[]>;
+  facts: Promise<PersonTasks[]>;
   directory: Promise<TeamMember[]>;
+  sort: PeopleSort;
+  period: Period;
 }) {
   const [rows, members] = await Promise.all([facts, directory]);
-  const { rows: active, quiet } = peopleRows(
-    rows,
-    members.map((member) => ({
-      id: member.id,
-      fullName: member.fullName,
-      engagement: member.engagement,
-    })),
+  const looks = new Map<string, PersonLook>(
+    members.map((member) => [
+      member.id,
+      {
+        roleLine: member.engagement === "freelance" ? "Freelancer" : ROLE_LABELS[member.role],
+        avatarFileId: member.avatarFileId,
+      },
+    ]),
   );
-  // Nobody at all (no active member, no facts): the quiet line alone. Otherwise every block shows,
-  // its cards and its quiet line, so the employees' label is always where the skeleton drew it.
-  const nobody = ENGAGEMENTS.every(
-    (engagement) => active[engagement].length === 0 && quiet[engagement].length === 0,
-  );
-  if (nobody) {
+  if (rows.length === 0) {
     return (
       <p className="text-muted-foreground text-sm" data-slot="people-empty">
         Nobody had task work in this period.
       </p>
     );
   }
+  // Employees always (their subtotal is the landing's Tasks card); freelancers when there are any.
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {ENGAGEMENTS.map((engagement) =>
-        active[engagement].length === 0 && quiet[engagement].length === 0 ? null : (
-          <div
-            key={engagement}
-            className="flex min-w-0 flex-col gap-2"
-            data-slot="people-block"
-            data-engagement={engagement}
-          >
-            <ReportHeading id={`people-${engagement}`}>
-              {ENGAGEMENT_LABELS[engagement]}
-            </ReportHeading>
-            {active[engagement].length > 0 ? (
-              <div className={CARD_GRID_CLASS}>
-                {active[engagement].map((row) => (
-                  <PersonCard key={row.memberId} row={row} />
-                ))}
-              </div>
-            ) : null}
-            {quiet[engagement].length > 0 ? (
-              <p className="text-muted-foreground text-sm" data-slot="people-quiet">
-                No tasks in this period: {names(quiet[engagement])}.
-              </p>
-            ) : null}
-          </div>
-        ),
-      )}
+      {/* v3.12: Month's "‹Name›'s tasks" lands on that person's row (#person-‹id›), no history. */}
+      <ScrollToHashCard prefix="person-" />
+      {peopleBlocks(rows, sort)
+        .filter((block) => block.engagement === "permanent" || block.rows.length > 0)
+        .map((block) => (
+          <PeopleBlockView
+            key={block.engagement}
+            block={block}
+            looks={looks}
+            aside={<PeopleSortControl period={period} sort={sort} />}
+          />
+        ))}
     </div>
   );
 }
 
 async function DelaysSection({
   delays,
-  directory,
+  facts,
 }: {
   delays: Promise<DelayFact[]>;
-  directory: Promise<TeamMember[]>;
+  facts: Promise<PersonTasks[]>;
 }) {
-  const [facts, members] = await Promise.all([delays, directory]);
-  if (facts.length === 0) {
-    return (
-      <p className="text-muted-foreground text-sm" data-slot="delays-empty">
-        No task due in this period ran late.
-      </p>
-    );
-  }
-  const people = new Map(members.map((member) => [member.id, member.fullName]));
-  const nameOf = (id: string) => people.get(id) ?? "Someone";
+  const [late, rows] = await Promise.all([delays, facts]);
+  const people = new Map(rows.map((row) => [row.memberId, row]));
   return (
-    <DelayReport
-      patterns={delayPatterns(facts, nameOf)}
-      facts={facts}
-      nameOf={nameOf}
+    <LateTasks
+      split={lateForRows(late, rows)}
+      nameOf={(id) => people.get(id)?.fullName ?? "Someone"}
       now={systemClock()}
     />
   );

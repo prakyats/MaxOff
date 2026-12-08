@@ -418,7 +418,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/people",
     marker: 'data-slot="loading-people-report"',
-    hold: "/rest/v1/rpc/report_people",
+    hold: "/rest/v1/rpc/report_people_v2",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',

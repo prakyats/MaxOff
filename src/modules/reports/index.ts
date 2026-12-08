@@ -72,12 +72,12 @@ export {
   type LandingWork,
   getTasksMonth,
   listPeopleDays,
+  listPeopleTasks,
   listAdminFacts,
   listClientWork,
   listClientBoard,
   listClientRows,
   listDelays,
-  listPeopleFacts,
   listStageDurations,
   listWorkStuck,
   listWorkWaiting,
@@ -157,19 +157,12 @@ export {
   clientTotals,
   daysWords,
   delayPatterns,
-  delayWords,
-  medianWords,
-  peopleRows,
-  personLines,
   stageReport,
   stageWords,
   type ClientWorkFacts,
   type DelayFact,
   type DelayGroup,
   type FactLine,
-  type Person,
-  type PersonFacts,
-  type PersonRow,
   type StageFact,
   type StageProject,
 } from "./domain/owner-reports";
@@ -179,10 +172,6 @@ export {
   ClientDeliverablesSkeleton,
   ClientWorkCard,
   ClientWorkCardSkeleton,
-  DelayReport,
-  DelayReportSkeleton,
-  PersonCard,
-  PersonCardSkeleton,
   ReportHeading,
   ReportHeadingSkeleton,
   StageCardSkeleton,
@@ -209,3 +198,41 @@ export {
 } from "./domain/brief";
 /** The Month report's day strips (v3.6, `report_people_days_v2`: one row per person). */
 export { stripLabel, stripsOf, stripTally } from "./domain/people-days";
+/** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
+export {
+  blockTotals,
+  parsePeopleSort,
+  peopleBlocks,
+  type PeopleBlock,
+  type PeopleSort,
+  PEOPLE_SORTS,
+  PEOPLE_SORT_LABELS,
+  type PersonTasks,
+  sortPeople,
+  sortQuery,
+  subtotal,
+  type Subtotal,
+} from "./domain/tasks-by-person";
+export {
+  PeopleBlockSkeleton,
+  PeopleBlockView,
+  PeopleSortControl,
+  type PersonLook,
+  SubtotalLine,
+} from "./components/tasks-by-person";
+/** Tasks by person's "Late and overdue tasks" (v3.11, as drawn; `report_task_delays`). */
+export { LateTasks, LateTasksSkeleton } from "./components/late-tasks";
+export {
+  chartBars,
+  daysPast,
+  freelancersApartWords,
+  isOverdue,
+  lateCharts,
+  lateCounts,
+  lateForRows,
+  lateHeadingWords,
+  lateRowWords,
+  type LateSplit,
+  sortLate,
+  splitLate,
+} from "./domain/late-tasks";

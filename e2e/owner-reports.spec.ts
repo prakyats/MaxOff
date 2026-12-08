@@ -92,6 +92,10 @@ test.describe("the Owner's reports", () => {
     // As drawn (3 Dec 2026): the employees' block heading opens the section.
     await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
+    // v3.11 as drawn: the employees' counts beside the heading, or the quiet line.
+    await expect(
+      report.locator('[data-slot="late-counts"], [data-slot="delays-empty"]').first(),
+    ).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
     await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);
 
@@ -103,13 +107,22 @@ test.describe("the Owner's reports", () => {
     ).toHaveText("Month");
     const employees = page.locator('[data-slot="people-block"][data-engagement="permanent"]');
     await expect(employees).toBeVisible();
-    const cards = employees.locator('[data-slot="person-card"]');
-    if ((await cards.count()) > 0) {
+    // v3.11: one row per person, name order by default, the employees' subtotal line always there.
+    await expect(employees.locator('[data-slot="people-subtotal"]')).toContainText(
+      /Employees: \d+ of \d+ due done/,
+    );
+    const rows = employees.locator('[data-slot="person-row"]');
+    if ((await rows.count()) > 0) {
       // The locked design (3 Dec): no attendance on People, the Month view included.
       await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
       await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
-      const names = await cards.locator("h3").allInnerTexts();
+      const names = await rows.locator('[data-slot="person-name"]').allInnerTexts();
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+      // A row opens the person.
+      await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
+      // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
+      const id = await rows.first().getAttribute("data-member");
+      await expect(page.locator(`#person-${id}`)).toHaveCount(1);
     }
   });
 

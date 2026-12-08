@@ -28,6 +28,7 @@ export function LandingCard({
   link,
   busy = false,
   footer,
+  footerFollows = false,
   children,
 }: {
   /** The card's `data-slot` ("landing-work"); its title's id is `${slot}-title`. */
@@ -41,6 +42,11 @@ export function LandingCard({
   busy?: boolean;
   /** Up to two `LandingRow`s, under the body. */
   footer?: ReactNode;
+  /**
+   * The footer sits right under the body instead of at the card's bottom (the locked Tasks card,
+   * owner's walk 8 Dec 2026): a taller neighbour in the row leaves its space below, not above.
+   */
+  footerFollows?: boolean;
   children: ReactNode;
 }) {
   const id = `${slot}-title`;
@@ -78,7 +84,9 @@ export function LandingCard({
         </div>
       ) : null}
       {children}
-      {footer ? <div className="mt-auto flex flex-col">{footer}</div> : null}
+      {footer ? (
+        <div className={cn("flex flex-col", footerFollows ? undefined : "mt-auto")}>{footer}</div>
+      ) : null}
     </section>
   );
 }
@@ -167,8 +175,9 @@ export function LandingRowReserved({ slot }: { slot: string }) {
 
 /**
  * A card's figure cell (Tasks, Team, Money; the locked design's pair): the figure on its own line,
- * then one muted line of words ("On time · 50 of 56 · Nov, same point: 84%"). Both lines are always
- * drawn and the words never wrap (they end with "…"), so every cell holds its height.
+ * then muted words ("On time · 50 of 56 · Nov, same point: 84%"). The words wrap, never cut
+ * (owner: no truncation without a way to read the rest), in a box two lines tall, so every cell
+ * holds its height (v3.11, advisor's walk 8 Dec 2026).
  */
 export function LandingCell({
   slot,
@@ -196,7 +205,7 @@ export function LandingCell({
       >
         {figure}
       </strong>
-      <p className="text-muted-foreground min-h-4 truncate text-xs leading-4">
+      <p className="text-muted-foreground min-h-8 text-xs leading-4 break-words">
         {label}
         {second ? <> · {second}</> : null}
       </p>
@@ -207,14 +216,14 @@ export function LandingCell({
 /** A cell's box: 10 px above and below, the card's side padding; the second has its divider. */
 const CELL = "flex min-w-0 flex-col px-4 py-2.5 sm:px-5 [&+&]:border-border [&+&]:border-l";
 
-/** A cell while it reads: line 1's 28 px and line 2's 16 px. */
+/** A cell while it reads: line 1's 28 px and the words' two-line 32 px. */
 export function LandingCellSkeleton() {
   return (
     <div aria-hidden className={CELL}>
       <span className="flex h-7 items-center">
         <Skeleton className="h-4 w-16 max-w-full" />
       </span>
-      <span className="flex h-4 items-center">
+      <span className="flex h-8 items-start pt-0.5">
         <Skeleton className="h-3 w-28 max-w-full" />
       </span>
     </div>
