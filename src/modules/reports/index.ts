@@ -205,8 +205,6 @@ export { stripLabel, stripsOf, stripTally } from "./domain/people-days";
 export {
   blockTotals,
   hasTasks,
-  loopsWords,
-  medianShort,
   parsePeopleSort,
   peopleBlocks,
   type PeopleBlock,
@@ -223,5 +221,6 @@ export {
   PeopleBlockSkeleton,
   PeopleBlockView,
   PeopleSortControl,
+  type PersonLook,
   SubtotalLine,
 } from "./components/tasks-by-person";

@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   blockTotals,
-  loopsWords,
-  medianShort,
   parsePeopleSort,
   peopleBlocks,
   type PersonTasks,
@@ -133,14 +131,5 @@ describe("Tasks by person (v3.11)", () => {
         overdue_now: 0,
       }),
     ).toMatchObject({ engagement: "freelance", handInHours: 30.5, notedInHours: null });
-  });
-
-  it("words: medians short, loops plain", () => {
-    expect(medianShort(null)).toBe("—");
-    expect(medianShort(4.5)).toBe("4.5 h");
-    expect(medianShort(60)).toBe("2.5 days");
-    expect(loopsWords(0)).toBe("No revision loops");
-    expect(loopsWords(1)).toBe("1 revision loop");
-    expect(loopsWords(3)).toBe("3 revision loops");
   });
 });

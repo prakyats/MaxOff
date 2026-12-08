@@ -2,12 +2,11 @@ import { ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
-  loopsWords,
-  medianShort,
   type PeopleBlock,
   type PeopleSort,
   PEOPLE_SORTS,
@@ -27,9 +26,9 @@ import { ReportHeading } from "./owner-reports";
 
 /** The row's columns from md up (as drawn): person, completed, own on time, open, loops, hand-in, noted. */
 const COLS =
-  "md:grid md:grid-cols-[minmax(0,170px)_minmax(0,1fr)_80px_minmax(0,150px)_56px_88px_80px_16px] md:items-center md:gap-3";
+  "md:grid md:grid-cols-[minmax(0,170px)_minmax(0,1fr)_90px_minmax(0,150px)_50px_110px_100px_16px] md:items-center md:gap-4";
 const ROW_CLASS = cn(
-  "flex min-h-11 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0",
+  "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 md:px-5 md:py-2.5",
   COLS,
 );
 const DOT_LIMIT = 12;
@@ -132,8 +131,47 @@ function CompletedBar({ row, max }: { row: PersonTasks; max: number }) {
   );
 }
 
-function PersonRow({ row, max }: { row: PersonTasks; max: number }) {
-  const ownOnTime = row.ownedCompleted === 0 ? "—" : `${row.onTime} of ${row.ownedCompleted}`;
+/** A thin bar and its value, as drawn for First hand-in and Noted in ("2.3 d", "6 h"). */
+function MiniBar({ value, max, unit }: { value: number | null; max: number; unit: "d" | "h" }) {
+  return (
+    <span className="hidden grid-cols-[1fr_44px] items-center gap-2 text-right text-sm md:grid">
+      <span className="bg-neutral-soft h-1.5 overflow-hidden rounded-full">
+        {value === null ? null : (
+          <span
+            className="bg-neutral block h-full rounded-full"
+            style={{ width: `${Math.min(100, (value / max) * 100)}%` }}
+          />
+        )}
+      </span>
+      <span className="whitespace-nowrap">{value === null ? "—" : `${value} ${unit}`}</span>
+    </span>
+  );
+}
+
+/** Hours as the drawing writes them: first hand-in in days, noted in in hours, one decimal. */
+function days(hours: number | null): number | null {
+  return hours === null ? null : Math.round((hours / 24) * 10) / 10;
+}
+function hours(value: number | null): number | null {
+  return value === null ? null : Math.round(value * 10) / 10;
+}
+
+/** What the page knows of a person from the directory read: the job title and the avatar. */
+export type PersonLook = { jobTitle: string | null; avatarFileId: string | null };
+
+export type RowScale = { done: number; handInDays: number; notedHours: number };
+
+function PersonRow({
+  row,
+  scale,
+  look,
+}: {
+  row: PersonTasks;
+  scale: RowScale;
+  look: PersonLook | undefined;
+}) {
+  const handIn = days(row.handInHours);
+  const noted = hours(row.notedInHours);
   return (
     <DrillLink
       href={`/people/${row.memberId}`}
@@ -142,28 +180,63 @@ function PersonRow({ row, max }: { row: PersonTasks; max: number }) {
       data-member={row.memberId}
       aria-label={`${row.fullName}: ${row.ownedCompleted} done, ${row.openNow} open, ${row.overdueNow} overdue`}
     >
-      <span className="flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate text-sm font-semibold" data-slot="person-name">
-          {row.fullName}
+      <span className="flex min-w-0 items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <PersonAvatar
+            person={{
+              id: row.memberId,
+              name: row.fullName,
+              avatarFileId: look?.avatarFileId ?? null,
+            }}
+            size={28}
+          />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-medium" data-slot="person-name">
+              {row.fullName}
+            </span>
+            {look?.jobTitle ? (
+              <small className="text-muted-foreground block truncate text-xs">
+                {look.jobTitle}
+              </small>
+            ) : null}
+          </span>
         </span>
         {row.overdueNow > 0 ? (
-          <span className="text-danger shrink-0 text-xs font-medium md:hidden">
-            {row.overdueNow} overdue
-          </span>
+          <span className="text-danger shrink-0 text-xs md:hidden">{row.overdueNow} overdue</span>
         ) : null}
       </span>
-      <CompletedBar row={row} max={max} />
-      <span className="hidden text-sm md:block">{ownOnTime}</span>
+      <CompletedBar row={row} max={scale.done} />
+      <span className="hidden text-right text-sm whitespace-nowrap md:block">
+        <b className="font-semibold">{row.onTime}</b>{" "}
+        <span className="text-muted-foreground">of {row.ownedCompleted}</span>
+      </span>
       <OpenDots open={row.openNow} overdue={row.overdueNow} />
-      <span className="hidden text-sm md:block">{row.revisionLoops || "—"}</span>
-      <span className="hidden text-sm md:block">{medianShort(row.handInHours)}</span>
-      <span className="hidden text-sm md:block">{medianShort(row.notedInHours)}</span>
+      <span className="hidden text-right text-sm md:block">{row.revisionLoops || "—"}</span>
+      <MiniBar value={handIn} max={scale.handInDays} unit="d" />
+      <MiniBar value={noted} max={scale.notedHours} unit="h" />
       <ChevronRightIcon className="text-muted-foreground hidden size-4 md:block" aria-hidden />
-      <span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 text-xs md:hidden">
-        <span>{ownOnTime} own on time</span>
-        <span>{loopsWords(row.revisionLoops)}</span>
-        <span>first hand-in {medianShort(row.handInHours)}</span>
-        <span>noted in {medianShort(row.notedInHours)}</span>
+      <span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs md:hidden">
+        <span>
+          <b className="text-foreground font-semibold">{row.onTime}</b> of {row.ownedCompleted} own
+          on time
+        </span>
+        <span>
+          {row.revisionLoops > 0 ? (
+            <>
+              <b className="text-foreground font-semibold">{row.revisionLoops}</b> revision loops
+            </>
+          ) : (
+            "no revision loops"
+          )}
+        </span>
+        <span>
+          first hand-in{" "}
+          <b className="text-foreground font-semibold">{handIn === null ? "—" : `${handIn} d`}</b>
+        </span>
+        <span>
+          noted in{" "}
+          <b className="text-foreground font-semibold">{noted === null ? "—" : `${noted} h`}</b>
+        </span>
       </span>
     </DrillLink>
   );
@@ -174,19 +247,17 @@ function Header() {
     <div
       aria-hidden
       className={cn(
-        "text-muted-foreground border-border hidden border-b px-4 py-2 text-xs md:grid",
+        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs md:grid",
         COLS,
       )}
     >
       <span>Person</span>
-      <span title="Completed as primary owner: on time · late (+ helped, not summed)">
-        Done · on time · late
-      </span>
-      <span>Own on time</span>
-      <span title="Open now (red = overdue)">Open now</span>
-      <span>Loops</span>
-      <span>First hand-in</span>
-      <span title="Noted in: working hours, 10 am to 6 pm on working days">Noted in</span>
+      <span>Completed as primary owner: on time · late (+ helped, not summed)</span>
+      <span className="text-right">Own on time</span>
+      <span>Open now (red = overdue)</span>
+      <span className="text-right">Loops</span>
+      <span className="text-right">First hand-in</span>
+      <span className="text-right">Noted in</span>
       <span />
     </div>
   );
@@ -227,7 +298,7 @@ export function SubtotalLine({
       <span className={total.overdueNow > 0 ? "text-danger" : "text-muted-foreground"}>
         {total.overdueNow} overdue
       </span>
-      {engagement === "permanent" ? <span>{loopsWords(total.revisionLoops)}</span> : null}
+      {engagement === "permanent" ? <span>{total.revisionLoops} revision loops</span> : null}
     </p>
   );
 }
@@ -239,8 +310,19 @@ function names(rows: readonly PersonTasks[]): string {
 }
 
 /** One block: its heading, the rows under the header, the subtotal, then the quiet line. */
-export function PeopleBlockView({ block }: { block: PeopleBlock }) {
-  const max = Math.max(1, ...block.rows.map((row) => row.ownedCompleted));
+export function PeopleBlockView({
+  block,
+  looks,
+}: {
+  block: PeopleBlock;
+  /** Job title and avatar by member id, from the directory read the page already makes. */
+  looks: ReadonlyMap<string, PersonLook>;
+}) {
+  const scale: RowScale = {
+    done: Math.max(1, ...block.rows.map((row) => row.ownedCompleted)),
+    handInDays: Math.max(0.1, ...block.rows.map((row) => days(row.handInHours) ?? 0)),
+    notedHours: Math.max(0.1, ...block.rows.map((row) => hours(row.notedInHours) ?? 0)),
+  };
   const title = ENGAGEMENT_LABELS[block.engagement];
   return (
     <div
@@ -248,13 +330,25 @@ export function PeopleBlockView({ block }: { block: PeopleBlock }) {
       data-slot="people-block"
       data-engagement={block.engagement}
     >
-      <ReportHeading id={`people-${block.engagement}`}>{title}</ReportHeading>
+      <div className="flex min-w-0 items-baseline justify-between gap-3">
+        <ReportHeading id={`people-${block.engagement}`}>{title}</ReportHeading>
+        {block.engagement === "freelance" ? (
+          <small className="text-muted-foreground text-xs">
+            listed apart · not in the landing&apos;s totals
+          </small>
+        ) : null}
+      </div>
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
         {block.rows.length > 0 ? (
           <>
             <Header />
             {block.rows.map((row) => (
-              <PersonRow key={row.memberId} row={row} max={max} />
+              <PersonRow
+                key={row.memberId}
+                row={row}
+                scale={scale}
+                look={looks.get(row.memberId)}
+              />
             ))}
           </>
         ) : (
@@ -274,8 +368,12 @@ export function PeopleBlockView({ block }: { block: PeopleBlock }) {
 function RowSkeleton() {
   return (
     <div className={ROW_CLASS} aria-hidden data-slot="person-row-skeleton">
-      <span className="flex h-5 items-center">
-        <Skeleton className="h-3.5 w-32" />
+      <span className="flex min-w-0 items-center gap-2.5">
+        <Skeleton className="size-7 shrink-0 rounded-full" />
+        <span className="flex flex-col gap-1">
+          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-3 w-16" />
+        </span>
       </span>
       <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
         <Skeleton className="h-2 w-full rounded-full" />
@@ -302,7 +400,7 @@ export function PeopleBlockSkeleton({ id }: { id: string }) {
     <div className="flex min-w-0 flex-col gap-2">
       <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
-        <div className={cn("border-border hidden border-b px-4 py-2 md:grid", COLS)}>
+        <div className={cn("border-border hidden border-b px-5 py-2 md:grid", COLS)}>
           <Skeleton className="h-3 w-16" />
         </div>
         {[0, 1, 2, 3].map((row) => (

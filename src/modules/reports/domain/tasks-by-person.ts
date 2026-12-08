@@ -1,4 +1,4 @@
-import { ENGAGEMENTS, type Engagement, hoursWords, type Split } from "./work-report";
+import { ENGAGEMENTS, type Engagement, type Split } from "./work-report";
 
 /**
  * Tasks by person (v3.11; the locked Reports design, 3 Dec 2026, page 6): one comparable row per
@@ -150,17 +150,6 @@ export function blockTotals(blocks: readonly PeopleBlock[]): Split<Subtotal> {
   const totals: Split<Subtotal> = { permanent: ZERO, freelance: ZERO };
   for (const block of blocks) totals[block.engagement] = block.total;
   return totals;
-}
-
-/** "2.5 days", "6 h", "—" (no data). */
-export function medianShort(hours: number | null): string {
-  return hours === null ? "—" : hoursWords(hours);
-}
-
-/** "1 revision loop", "3 revision loops", "No revision loops". */
-export function loopsWords(count: number): string {
-  if (count === 0) return "No revision loops";
-  return count === 1 ? "1 revision loop" : `${count} revision loops`;
 }
 
 /** A `report_people_v2` row as the domain reads it. */

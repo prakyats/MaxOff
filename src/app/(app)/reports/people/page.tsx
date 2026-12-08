@@ -21,6 +21,7 @@ import {
   PeopleBlockView,
   type PeopleSort,
   PeopleSortControl,
+  type PersonLook,
   type PersonTasks,
   ReportHeading,
   sortQuery,
@@ -83,7 +84,7 @@ export default async function PeopleReportPage({
         <section aria-label="Tasks by person" className="flex min-w-0 flex-col gap-2">
           <PeopleSortControl period={period} sort={sort} />
           <Suspense fallback={<PeopleSkeleton />}>
-            <PeopleSection facts={facts} sort={sort} />
+            <PeopleSection facts={facts} directory={directory} sort={sort} />
           </Suspense>
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
@@ -97,8 +98,22 @@ export default async function PeopleReportPage({
   );
 }
 
-async function PeopleSection({ facts, sort }: { facts: Promise<PersonTasks[]>; sort: PeopleSort }) {
-  const rows = await facts;
+async function PeopleSection({
+  facts,
+  directory,
+  sort,
+}: {
+  facts: Promise<PersonTasks[]>;
+  directory: Promise<TeamMember[]>;
+  sort: PeopleSort;
+}) {
+  const [rows, members] = await Promise.all([facts, directory]);
+  const looks = new Map<string, PersonLook>(
+    members.map((member) => [
+      member.id,
+      { jobTitle: member.jobTitle, avatarFileId: member.avatarFileId },
+    ]),
+  );
   if (rows.length === 0) {
     return (
       <p className="text-muted-foreground text-sm" data-slot="people-empty">
@@ -114,7 +129,7 @@ async function PeopleSection({ facts, sort }: { facts: Promise<PersonTasks[]>; s
           (block) => block.engagement === "permanent" || block.rows.length + block.quiet.length > 0,
         )
         .map((block) => (
-          <PeopleBlockView key={block.engagement} block={block} />
+          <PeopleBlockView key={block.engagement} block={block} looks={looks} />
         ))}
     </div>
   );
