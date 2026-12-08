@@ -49,3 +49,7 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 4. "See all n": right arrow (turns down when open), only when there is more than the rows shown.
 5. `#person-‹id›` is a zero-height marker above the row, so the row is never the target and keeps its border.
 6. Landing Tasks card: "Most open" right under the two cells (`LandingCard footerFollows`).
+
+## Owner's re-check (8 Dec): 2 and 5
+- 2: what differed was the scrollbar. The drawing's laptop frame is 1280 px with no scrollbar (its completed column measures 132.8 px in Chromium, 3 lines); a real 1280 px window loses ~15 px to the scrollbar, so the app's column was 121 px (4 lines). The person column is now 155 px (was 170) and gives those 15 px back: 136 px, 3 lines at 1265 px (measured in Chromium with the built CSS and Geist).
+- 5: the `#person-‹id›` marker's scroll margin clears the sticky top bar (md up: `--app-top-bar-h` + 1rem) and the safe area on a phone (`--app-safe-top` + 1rem).

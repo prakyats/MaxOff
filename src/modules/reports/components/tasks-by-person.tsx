@@ -25,9 +25,14 @@ import { ReportHeading } from "./owner-reports";
  * one header. Never money.
  */
 
-/** The row's columns from md up (as drawn): person, completed, own on time, open, loops, hand-in, noted. */
+/**
+ * The row's columns from md up, as drawn: person, completed, own on time, open, loops, hand-in,
+ * noted. The person column is 155 px, not the drawing's 170: a real 1280 px window loses ~15 px to
+ * the scrollbar (the drawing's frame has none), and the person column gives it back so "Completed as
+ * primary owner…" keeps the drawing's ~133 px and its three lines (owner's re-check, 8 Dec 2026).
+ */
 const COLS =
-  "md:grid md:grid-cols-[minmax(0,170px)_minmax(0,1fr)_90px_minmax(0,150px)_50px_110px_100px_16px] md:items-center md:gap-4";
+  "md:grid md:grid-cols-[minmax(0,155px)_minmax(0,1fr)_90px_minmax(0,150px)_50px_110px_100px_16px] md:items-center md:gap-4";
 const ROW_CLASS = cn(
   "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 md:px-5 md:py-2.5",
   COLS,
@@ -259,7 +264,8 @@ function PersonRow({
 /**
  * A row with its anchor (`#person-‹id›`, Month's "‹Name›'s tasks", v3.12): a zero-height marker just
  * above the row, so the row itself is never the scroll target and keeps its own border (owner's
- * walk, 8 Dec 2026: arriving left a white line under the row).
+ * walk, 8 Dec 2026: arriving left a white line under the row). It lands clear of the sticky top bar
+ * (md up) and the safe area, so the name and photo show.
  */
 function PersonRowAnchored(props: Parameters<typeof PersonRow>[0]) {
   return (
@@ -267,7 +273,7 @@ function PersonRowAnchored(props: Parameters<typeof PersonRow>[0]) {
       <span
         id={`person-${props.row.memberId}`}
         aria-hidden
-        className="block h-0 scroll-mt-4"
+        className="block h-0 scroll-mt-[calc(var(--app-safe-top)+1rem)] md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]"
         data-slot="person-anchor"
       />
       <PersonRow {...props} />
