@@ -1,6 +1,9 @@
 # phase-v40: v4.0 "Drive connected"
 
 ## State (8 Dec 2026)
+- **Paused by the owner, 8 Dec 2026** (via the advisor, after v3.13). Parked on `hold-v40-drive`
+  (`[skip ci]`); `phase-v40` on origin is untouched at cc06f05c. Wait for the advisor's RESUME, then
+  bring this head onto `phase-v40`, merge the latest `main`, `pnpm check`, and push once.
 - `origin/main` 17844fb (v3.4–v3.12) merged in. Conflicts: guide pictures and PROGRESS took main's;
   notification kinds 71 → 73 (main's `deliverable_not_priced`, `deliverables_no_date` + v4.0's two);
   preview jobs, working-hours specs and guide-shot imports unioned.
@@ -8,7 +11,6 @@
 - v4.0's three migrations keep their 18 Nov versions (older than main's newest). Production applies
   them with `--include-all` (out-of-order safe, `scripts/production-migrations.sh`); they only add
   the Drive tables, functions and two notification kinds, and touch nothing main added since.
-- Not pushed: wait for the advisor's GO (v3.13 merges first).
 
 ## Walk fixes done (owner walk, 26 Nov)
 1. Stale state after Google: the page re-reads its status when it comes back into view or is
