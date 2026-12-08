@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   claimMonth,
   earlierWords,
+  ownerClaimLine,
   paidOutcome,
   payGroups,
   unpaidSoFar,
@@ -245,5 +246,21 @@ describe("v3.12 Mark paid says exactly what was paid", () => {
     });
     expect(result.text).toBe("0 of 2 paid · Taxi 12 Nov failed: x · Food 2 Dec failed: y");
     expect(result.left).toHaveLength(2);
+  });
+});
+
+describe("v3.12 a claim's line on the person's month (locked design)", () => {
+  const base = {
+    expenseDate: "2026-12-09",
+    categoryName: "Travel",
+    decisionReason: null,
+    paidOn: null,
+  };
+  it("says the day, the category and where it stands, in the Owner's words", () => {
+    expect(ownerClaimLine({ ...base, state: "approved" })).toBe("9 Dec · Travel · Approved");
+    expect(ownerClaimLine({ ...base, state: "submitted" })).toBe(
+      "9 Dec · Travel · Waiting for your decision",
+    );
+    expect(ownerClaimLine({ ...base, state: "rejected" })).toBe("9 Dec · Travel · Rejected");
   });
 });

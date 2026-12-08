@@ -3,4 +3,4 @@
  * column on a phone, side by side (wider Team card) on a laptop. Shared with the loading screen.
  */
 export const MONTH_TOP =
-  "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]";
+  "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";

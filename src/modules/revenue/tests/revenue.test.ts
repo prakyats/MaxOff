@@ -764,14 +764,16 @@ describe("v3.12: by category and by client, each adding up to the ring", () => {
   const paise = (n: number) => Math.round(n * 100);
   const sum = (values: number[]) => values.reduce((total, n) => total + paise(n), 0);
 
-  it("lists the categories in the filter's order, leaving out one with no line", () => {
+  it("lists all three categories in the filter's order, ₹0 of ₹0 for one with no line", () => {
     expect(all.categories.map((row) => row.category)).toEqual([
       "retainer",
       "project",
       "additional_work",
     ]);
-    expect(categoryRows(read({ projects: [] }).lines).map((row) => row.category)).toEqual([
-      "retainer",
+    expect(categoryRows(read({ projects: [] }).lines)).toEqual([
+      { category: "retainer", potential: 42718, achieved: 13333.34 },
+      { category: "project", potential: 0, achieved: 0 },
+      { category: "additional_work", potential: 0, achieved: 0 },
     ]);
   });
 
@@ -805,7 +807,10 @@ describe("v3.12: by category and by client, each adding up to the ring", () => {
   it("notes what is on hold and what is not priced, quiet otherwise", () => {
     const acme = all.clients.find((client) => client.clientName === "acme Studio")!;
     const zeta = all.clients.find((client) => client.clientName === "Zeta Foods")!;
-    expect(clientNotes(acme)).toEqual([expect.stringMatching(/^On hold ₹/), "1 not priced"]);
+    expect(clientNotes(acme)).toEqual([
+      expect.stringMatching(/^₹[\d,.]+ on hold$/),
+      "1 not priced",
+    ]);
     expect(clientNotes(zeta)).toEqual(["1 not priced"]);
     expect(clientNotes({ ...zeta, lines: [], totals: { ...zeta.totals, onHold: 0 } })).toEqual([]);
   });

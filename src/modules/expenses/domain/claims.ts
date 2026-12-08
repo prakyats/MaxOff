@@ -246,3 +246,19 @@ export function paidOutcome<C extends Pick<ExpenseClaim, "id" | "categoryName" |
     left,
   };
 }
+
+/**
+ * v3.12 a claim's line on the Owner's view of a person's month (the locked design): "9 Dec ·
+ * Travel · Approved", "16 Dec · Food · Waiting for your decision", "· Paid on 12 Dec 2026".
+ */
+export function ownerClaimLine(
+  claim: Pick<ExpenseClaim, "expenseDate" | "categoryName" | "state" | "decisionReason" | "paidOn">,
+): string {
+  const state =
+    claim.state === "submitted"
+      ? "Waiting for your decision"
+      : claim.state === "approved"
+        ? "Approved"
+        : claimOutcome(claim).text;
+  return `${formatIST(istDayStart(claim.expenseDate), "d MMM")} · ${claim.categoryName} · ${state}`;
+}

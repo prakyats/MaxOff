@@ -2,23 +2,25 @@ import { RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
-  REVENUE_BAR,
   REVENUE_CARD,
-  REVENUE_CATEGORY_ROW,
-  REVENUE_CLIENT_HEAD,
+  REVENUE_HB,
+  REVENUE_COLUMNS,
   REVENUE_FILTER,
   REVENUE_GLANCE,
   REVENUE_GLANCE_BAND,
   REVENUE_GLANCE_FIGURES,
   REVENUE_FILTER_CELL,
   REVENUE_LINE,
-  REVENUE_LINE_FIGURE,
   REVENUE_LINE_TEXT,
   REVENUE_PAGE,
   REVENUE_PAGER,
   REVENUE_SECTION,
 } from "./revenue-layout";
-import { CATEGORY_CHIP_LABELS, CATEGORY_FILTERS } from "../domain/revenue";
+import { CATEGORY_CHIP_LABELS, CATEGORY_FILTER_LABELS, CATEGORY_FILTERS } from "../domain/revenue";
+
+/** The three category rows the summary card always draws (v3.12), in order. */
+const BILLING_ROWS = CATEGORY_FILTERS.slice(1);
+import { RevenueHbCells } from "./revenue-hb";
 import { RevenueMonthsSkeleton } from "./revenue-months";
 
 /**
@@ -62,89 +64,80 @@ export function RevenueSkeleton() {
           </span>
         ))}
       </div>
-      <div aria-hidden className={REVENUE_CARD} data-slot="loading-revenue-summary">
-        {/* v3.6 (locked design): the ring beside its four figures, then the bar and Potential. */}
-        <div className={REVENUE_GLANCE}>
-          <div className={REVENUE_GLANCE_BAND}>
-            <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
-            <div className={REVENUE_GLANCE_FIGURES}>
-              {[0, 1, 2, 3].map((cell) => (
-                <span key={cell} className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-36 max-w-full" />
+      <div className={REVENUE_COLUMNS}>
+        <div className={REVENUE_PAGE}>
+          <div aria-hidden className={REVENUE_CARD} data-slot="loading-revenue-summary">
+            {/* v3.6 (locked design): the ring beside its four figures, then the bar and Potential. */}
+            <div className={REVENUE_GLANCE}>
+              <div className={REVENUE_GLANCE_BAND}>
+                <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
+                <div className={REVENUE_GLANCE_FIGURES}>
+                  {[0, 1, 2, 3].map((cell) => (
+                    <span key={cell} className="flex h-5 items-center">
+                      <Skeleton className="h-3.5 w-36 max-w-full" />
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <Skeleton className="h-3 w-full rounded-full" />
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-3.5 w-40" />
+              </span>
+            </div>
+            {/* v3.12: the three category rows, each a line over its bar. */}
+            <ul className="divide-border divide-y" data-slot="loading-revenue-categories">
+              {/* The page's own list (ul, li, a row in each), so the rows and their borders
+                  measure the same. */}
+              {[0, 1, 2].map((row) => (
+                <li key={row}>
+                  <div className={REVENUE_HB}>
+                    <RevenueHbCells
+                      ghost
+                      name={CATEGORY_FILTER_LABELS[BILLING_ROWS[row]!]}
+                      achieved="0,00,000"
+                      potential="0,00,000"
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {/* v2.5: "Billing · N lines not billed yet" beside "Mark all N billed". */}
+            <div className={REVENUE_LINE} data-slot="loading-revenue-mark-all">
+              <span className={REVENUE_LINE_TEXT}>
+                <span className="flex h-4 items-center">
+                  <Skeleton className="h-3 w-12" />
                 </span>
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-36" />
+                </span>
+              </span>
+              <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-8" />
+            </div>
+          </div>
+          <div aria-hidden className={REVENUE_SECTION}>
+            <span className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-16" />
+            </span>
+            {/* v3.12: By client, one card of bar rows (two drawn). */}
+            <div className={REVENUE_CARD} data-slot="loading-revenue-client">
+              {[0, 1].map((row) => (
+                <div key={row} className={REVENUE_HB} data-row="">
+                  <RevenueHbCells
+                    ghost
+                    name={"Client name"}
+                    achieved="0,00,000"
+                    potential="0,00,000"
+                  />
+                </div>
               ))}
             </div>
           </div>
-          <Skeleton className="h-3 w-full rounded-full" />
-          <span className="flex h-5 items-center">
-            <Skeleton className="h-3.5 w-40" />
-          </span>
         </div>
-        {/* v3.12: the three category rows, each a line over its bar. */}
-        <div className="divide-border divide-y" data-slot="loading-revenue-categories">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className={REVENUE_CATEGORY_ROW}>
-              <span className="flex h-5 items-center justify-between gap-3">
-                <Skeleton className="h-3.5 w-20" />
-                <Skeleton className="h-3.5 w-32" />
-              </span>
-              <Skeleton className={REVENUE_BAR} />
-            </div>
-          ))}
-        </div>
-        {/* v2.5: "Billing · N lines not billed yet" beside "Mark all N billed". */}
-        <div className={REVENUE_LINE} data-slot="loading-revenue-mark-all">
-          <span className={REVENUE_LINE_TEXT}>
-            <span className="flex h-4 items-center">
-              <Skeleton className="h-3 w-12" />
-            </span>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-36" />
-            </span>
-          </span>
-          <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-8" />
+        {/* v3.6 (locked design): the six month rows, beside the month on a laptop (v3.12). */}
+        <div className={REVENUE_PAGE}>
+          <RevenueMonthsSkeleton />
         </div>
       </div>
-      <div aria-hidden className={REVENUE_SECTION}>
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-3.5 w-16" />
-        </span>
-        <div className={REVENUE_CARD} data-slot="loading-revenue-client">
-          <div className={REVENUE_CLIENT_HEAD}>
-            <span className="flex h-5 items-center justify-between gap-3">
-              <Skeleton className="h-3.5 w-32" />
-              <Skeleton className="h-3.5 w-28" />
-            </span>
-            <Skeleton className={REVENUE_BAR} />
-            <span className="flex h-4 items-center">
-              <Skeleton className="h-3 w-3/4" />
-            </span>
-          </div>
-          {[0, 1].map((row) => (
-            <div key={row} className={REVENUE_LINE} data-row="">
-              <span className={REVENUE_LINE_TEXT}>
-                <span className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-2/5" />
-                </span>
-                <span className="flex h-4 items-center">
-                  <Skeleton className="h-3 w-3/5" />
-                </span>
-                {/* v2.5: the line's "Billed 3 Dec" / "Not billed". */}
-                <span className="flex h-4 items-center">
-                  <Skeleton className="h-3 w-16" />
-                </span>
-              </span>
-              <span className={REVENUE_LINE_FIGURE}>
-                <span className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-16" />
-                </span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-      {/* v3.6 (locked design): the six month rows, at the page's end. */}
-      <RevenueMonthsSkeleton />
       <span className="sr-only">Loading revenue</span>
     </div>
   );

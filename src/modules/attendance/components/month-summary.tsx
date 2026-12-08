@@ -58,7 +58,7 @@ function PersonHead({ days }: { days: ReactNode }) {
       <span>{days}</span>
       <span className="text-right">Worked</span>
       <span>Also</span>
-      <span className="text-right">To pay this month</span>
+      <span className="text-right">To pay</span>
       <span />
     </div>
   );
@@ -201,7 +201,7 @@ export function TeamMonthList({
                       ) : null}
                       {pay ? (
                         <span className="text-muted-foreground">
-                          <b className="text-foreground font-semibold">{pay}</b> to pay this month
+                          <b className="text-foreground font-semibold">{pay}</b> to pay
                         </span>
                       ) : null}
                     </span>
@@ -418,7 +418,6 @@ export function TeamMonthGlance({
         <FactBox
           slot="team-month-unanswered"
           value={facts.leftUnanswered}
-          tone={facts.leftUnanswered > 0 ? "text-attention" : undefined}
           label="Left early, not answered"
         />
         <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Overtime notes" />
@@ -429,17 +428,25 @@ export function TeamMonthGlance({
         />
       </div>
       <div className="-mb-2 flex flex-col">
+        {/* The drawn footer: the words, then who (muted), then Approvals. One line that cuts
+            short on a narrow screen (its full words are the link's name), so the card keeps its
+            height and nothing reaches past the edge at large text. */}
         <LandingRow
           href="/approvals"
           slot="team-month-waiting"
           quiet={facts.waiting === 0}
-          page={
+          page="Approvals"
+          label={
             facts.waitingPeople.length > 0
-              ? `${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")} · Approvals`
-              : "Approvals"
+              ? `${waitingWords(facts.waiting)} · ${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")} · Approvals`
+              : `${waitingWords(facts.waiting)} · Approvals`
           }
         >
-          {waitingWords(facts.waiting)}
+          <span className="block truncate" data-slot="team-month-waiting-words">
+            {facts.waitingPeople.length > 0
+              ? `${waitingWords(facts.waiting)} · ${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}`
+              : waitingWords(facts.waiting)}
+          </span>
         </LandingRow>
       </div>
     </section>
@@ -508,13 +515,23 @@ export function TeamMonthGlanceSkeleton() {
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
       <div className={TEAM_FACTS} data-slot="team-month-facts-loading">
-        {[0, 1, 2, 3].map((box) => (
+        {/* The boxes' words drawn unseen, so they wrap as the real ones do at large text. */}
+        {["9", "1", "6", "3"].map((value, box) => (
           <div key={box} className={FACT_BOX}>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-4 w-6" />
-            </span>
-            <span className="flex h-4 items-center">
-              <Skeleton className="h-3 w-24 max-w-full" />
+            <b className="block text-base leading-tight font-semibold">
+              <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                {value}
+              </span>
+            </b>
+            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+              {
+                [
+                  "Late starts · 4 people",
+                  "Left early, not answered",
+                  "Overtime notes",
+                  "Comp leave earned · 0 used",
+                ][box]
+              }
             </span>
           </div>
         ))}

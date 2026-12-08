@@ -4,4 +4,4 @@
  * screen so it traces the page.
  */
 export const PERSON_MONTH_GRID =
-  "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]";
+  "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";

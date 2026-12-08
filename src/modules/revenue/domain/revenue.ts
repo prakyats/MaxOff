@@ -616,15 +616,15 @@ export type CategoryRow = { category: BillingCategory; potential: number; achiev
 
 /**
  * The summary card's category rows: achieved of potential for each category, in the filter's
- * order, from every line of the month (so the split is visible without tapping each chip). A
- * category with no line is left out. Their achieved add up to the month's Achieved under "All".
+ * order, from every line of the month (so the split is visible without tapping each chip). Their
+ * achieved add up to the month's Achieved under "All".
  */
 export function categoryRows(lines: readonly RevenueLine[]): CategoryRow[] {
-  return BILLING_CATEGORIES.flatMap((category) => {
-    const own = lines.filter((line) => line.category === category);
-    if (own.length === 0) return [];
-    const totals = totalsOf(own);
-    return [{ category, potential: totals.potential, achieved: totals.achieved }];
+  // All three, always (the locked design draws three rows; a fixed height, so the skeleton
+  // traces it): a category with no line reads "₹0 of ₹0".
+  return BILLING_CATEGORIES.map((category) => {
+    const totals = totalsOf(lines.filter((line) => line.category === category));
+    return { category, potential: totals.potential, achieved: totals.achieved };
   });
 }
 
@@ -642,14 +642,15 @@ export function clientScale(clients: readonly Pick<ClientGroup, "totals">[]): nu
   );
 }
 
-/** A client bar's quiet notes: "₹45,000 on hold", "1 not priced". */
+/** A client bar's quiet notes (the locked design): "₹45,000 on hold", "1 not priced". */
 export function clientNotes(client: Pick<ClientGroup, "totals" | "lines">): string[] {
   const notPriced = client.lines.reduce(
     (count, line) => count + (line.kind === "cycle" ? line.notPricedCount : 0),
     0,
   );
   return [
-    onHoldText(client.totals.onHold),
+    // The locked design's words: "₹45,000 on hold", "1 not priced".
+    client.totals.onHold > 0 ? `${formatRupees(client.totals.onHold)} on hold` : null,
     notPriced > 0 ? `${notPriced} not priced` : null,
   ].filter((note): note is string => note !== null);
 }

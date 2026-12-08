@@ -656,6 +656,11 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="team-month-glance-loading"]',
         settled: '[data-slot="team-month-glance"]',
       },
+      // v3.12 (locked design): Expenses to pay beside it, its people list a fixed four rows.
+      "expenses to pay": {
+        held: '[data-slot="loading-month-expenses"]',
+        settled: '[data-slot="month-expenses"]',
+      },
       "the first person": {
         held: '[data-slot="loading-team-month-rows"] > :first-child',
         settled: '[data-slot="team-month-row"]:first-child',

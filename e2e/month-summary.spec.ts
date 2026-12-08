@@ -11,6 +11,7 @@ import {
   resetAttendanceAndLeave,
   resetExpenseClaims,
   runInstalled,
+  serviceDelete,
   serviceInsert,
   serviceSelect,
   signIn,
@@ -115,9 +116,7 @@ test("the team's month, one person's month, and the month's claims marked paid",
   if (info.project.name === "desktop") {
     await expect(row.locator('[data-slot="team-month-unpaid"]')).toHaveText("₹420.50");
   } else {
-    await expect(row.locator('[data-slot="team-month-meta"]')).toContainText(
-      "₹420.50 to pay this month",
-    );
+    await expect(row.locator('[data-slot="team-month-meta"]')).toContainText("₹420.50 to pay");
   }
 
   // v3.12: Expenses to pay lists every approved, unpaid claim by person; Mark paid pays them all.
@@ -153,7 +152,7 @@ test("the team's month, one person's month, and the month's claims marked paid",
     1,
   );
   const claims = page.locator('[data-slot="month-claims"]');
-  await expect(claims.locator('[data-slot="unpaid-total"]')).toHaveText("₹420.502 claims");
+  await expect(claims.locator('[data-slot="unpaid-total"]')).toHaveText("₹420.50");
   await claims.getByRole("button", { name: "Mark paid" }).first().click();
   const confirm = page.getByRole("alertdialog", { name: "Mark 2 claims paid?" });
   await expect(confirm).toContainText("₹420.50");
@@ -163,7 +162,7 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await confirm.getByLabel("Paid on").fill(todayIST());
   await confirm.getByRole("button", { name: "Mark 2 paid" }).click();
   await expect(confirm).toBeHidden();
-  await expect(claims.locator('[data-slot="unpaid-total"]')).toContainText("nothing to pay");
+  await expect(claims.locator('[data-slot="unpaid-total"]')).toHaveText("₹0");
   await expect(claims.locator('[data-slot="month-claim"][data-state="paid"]')).toHaveCount(2);
 
   // The member sees their claims paid.
@@ -240,7 +239,9 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     ]);
   });
 
-  test("a calendar day switches to Attendance without adding history", async ({ page }, info) => {
+  test("a calendar day opens that day in Attendance; back closes it, then leaves", async ({
+    page,
+  }, info) => {
     const { memberId, month } = await arrange(info);
     await runInstalled(page);
     await signInOwner(page);
@@ -248,9 +249,62 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     await hydrated(page);
     await page.goto(`/people/${memberId}/month?month=${month}`);
     await hydrated(page);
-    await page.locator('[data-slot="day-calendar"] a').first().click();
+    // Owner, 8 Dec: the day itself (the 10th, worked), its sheet open in the Attendance tab.
+    await page.locator(`[data-slot="day-calendar"] [data-date="${month}-10"] a`).click();
+    const day = page.locator('[data-slot="history-sheet"]');
+    await expect(day).toBeVisible();
+    // The tab switch replaces the entry; the address drops `day`, so a reload never reopens it.
     await expect(page).toHaveURL(new RegExp(`/people/${memberId}/attendance\\?month=${month}$`));
-    await expectBackStack(page, [{ url: /\/people$/ }]);
+    await expectBackStack(page, [
+      { closes: day, url: new RegExp(`/people/${memberId}/attendance`) },
+      { url: /\/people$/ },
+    ]);
+  });
+
+  test("+ n more opens everyone to pay; back closes it only", async ({ page }, info) => {
+    await arrange(info);
+    // Five people with an approved claim, whatever other specs left (removed afterwards).
+    const staff = await serviceSelect<{ id: string }>(
+      "members?role=in.(admin,staff)&select=id&order=id&limit=5",
+    );
+    const [travel] = await serviceSelect<{ id: string }>(
+      "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+    );
+    const owner = await memberIdOf(USERS.owner.email);
+    for (const member of staff) {
+      await serviceInsert("expense_claims", {
+        member_id: member.id,
+        expense_date: lastMonth().day(9),
+        amount: 50,
+        category_id: travel?.id,
+        note: "v312-more",
+        state: "approved",
+        decided_by: owner,
+        decided_at: new Date(`${lastMonth().day(20)}T12:00:00Z`).toISOString(),
+      });
+    }
+    try {
+      await runInstalled(page);
+      await signInOwner(page);
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.locator('[data-slot="landing-team-open"]').click();
+      await expect(page).toHaveURL(/\/reports\/month$/);
+      const card = page.locator('[data-slot="month-expenses"]');
+      // The four drawn rows, then "+ n more".
+      await expect(card.locator('[data-slot="month-expenses-person"]')).toHaveCount(4);
+      const more = card.locator('[data-slot="month-expenses-more"]');
+      await expect(more).toHaveText(/^\+ \d+ more$/);
+      await more.click();
+      const sheet = page.getByRole("dialog", { name: "Expenses to pay" });
+      await expect(sheet.locator('[data-slot="month-expenses-person"]').nth(4)).toBeVisible();
+      await expectBackStack(page, [
+        { closes: sheet, url: /\/reports\/month$/ },
+        { url: /\/reports$/ },
+      ]);
+    } finally {
+      await serviceDelete("expense_claims?note=eq.v312-more");
+    }
   });
 
   test("back closes Mark all paid, then leaves the person's month", async ({ page }, info) => {

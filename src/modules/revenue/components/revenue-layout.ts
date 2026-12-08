@@ -24,14 +24,19 @@ export const REVENUE_GLANCE_BAND = "flex flex-wrap items-center gap-3 sm:gap-4";
 export const REVENUE_GLANCE_FIGURES = "grid min-w-0 flex-1 basis-48 grid-cols-1 gap-y-0.5";
 export const REVENUE_SECTION = "flex min-w-0 flex-col gap-2";
 /**
- * A client's own head (v3.12, locked design): name and achieved of potential, the bar with a mark
- * at potential, then Remaining and the notes.
+ * The locked design's bar row (`.hb`, v3.12): on a phone the name and the figure on one line and
+ * the bar under them; on a laptop name · bar · figure in one line (260 px · the rest · 110 px).
+ * By category's rows and each By client card's head.
  */
-export const REVENUE_CLIENT_HEAD = "flex min-h-24 flex-col justify-center gap-1.5 px-4 py-3";
-/** The thin achieved bar of a category row and a client head. */
+export const REVENUE_HB =
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_110px] lg:gap-x-4 lg:px-5";
+/** The bar's place in `REVENUE_HB`: its own line on a phone, the middle column on a laptop. */
+export const REVENUE_HB_BAR = "col-span-full lg:col-span-1 lg:col-start-2 lg:row-start-1";
+/** The thin achieved bar (8 px track, the potential mark 2 × 14 px). */
 export const REVENUE_BAR = "bg-neutral-soft relative block h-2 w-full rounded-full";
-/** A category row in the summary card (v3.12): name and achieved of potential over its bar. */
-export const REVENUE_CATEGORY_ROW = "flex min-h-14 flex-col justify-center gap-1.5 px-4 py-2";
+/** The page under the filter (v3.12, `.two13`): one column on a phone, 1.5 : 1 on a laptop. */
+export const REVENUE_COLUMNS =
+  "grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
 /** One line (a cycle or a one-time project): two lines of text beside its figure. */
 export const REVENUE_LINE = "flex min-h-16 items-center gap-3 px-4 py-2";
 export const REVENUE_LINE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";

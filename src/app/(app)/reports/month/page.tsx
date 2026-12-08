@@ -135,7 +135,12 @@ export default async function TeamMonthPage({
             />
           ) : null}
           {unpaidClaims ? (
-            <ExpensesToPayCard claims={unpaidClaims} monthFirst={`${current}-01`} today={today} />
+            <ExpensesToPayCard
+              claims={unpaidClaims}
+              monthFirst={`${current}-01`}
+              month={month}
+              today={today}
+            />
           ) : null}
         </div>
         <TeamMonthList

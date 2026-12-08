@@ -23,4 +23,11 @@ export {
 export type { ClaimSetup, ExpenseClaim } from "./domain/claims";
 export { claimsLabel, formatRupees, payGroups, unpaidTotal, unpaidSoFar } from "./domain/claims";
 export { ExpensesToPayRow } from "./components/expenses-to-pay-row";
-export { PAY_CARD, PAY_HEAD, PAY_ROW } from "./components/expenses-to-pay-layout";
+export {
+  PAY_CARD,
+  PAY_HEAD,
+  PAY_LIST,
+  PAY_MORE,
+  PAY_ROW,
+  PAY_WHO,
+} from "./components/expenses-to-pay-layout";

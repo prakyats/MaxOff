@@ -1,9 +1,11 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { cn } from "@/core/lib/utils";
+import { buttonVariants } from "@/core/ui/primitives/button-variants";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamMonthGlanceSkeleton, TeamMonthListSkeleton } from "@/modules/attendance";
 import { DayStripLegend } from "@/core/ui/composites/day-strip";
 
-import { PAY_CARD, PAY_HEAD, PAY_ROW } from "@/modules/expenses";
+import { PAY_CARD, PAY_HEAD, PAY_LIST, PAY_MORE, PAY_ROW, PAY_WHO } from "@/modules/expenses";
 
 import { MONTH_DESCRIPTION } from "../copy";
 import { MONTH_TOP } from "./month-layout";
@@ -36,25 +38,62 @@ export default function Loading() {
           {/* v3.6: the team's month at a glance (its header, the ring, its counts and the bar);
               v3.12 its four boxes and the waiting row. */}
           <TeamMonthGlanceSkeleton />
-          {/* v3.12: Expenses to pay (the page is the Owner's alone): the total, then two people. */}
+          {/* v3.12: Expenses to pay (the page is the Owner's alone): the total, then the four drawn rows and the "+ n more" line. */}
           <div aria-hidden className={PAY_CARD} data-slot="loading-month-expenses">
             <div className={PAY_HEAD}>
-              <span className="flex flex-col gap-1">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-6 w-28" />
-              </span>
-              <Skeleton className="h-3 w-32" />
-            </div>
-            {[0, 1].map((row) => (
-              <div key={row} className={PAY_ROW}>
-                <Skeleton className="size-7 shrink-0 rounded-full" />
-                <span className="flex flex-1 flex-col gap-1.5">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-3 w-32" />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs">
+                  <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                    Expenses to pay
+                  </span>
                 </span>
-                <Skeleton className="h-11 w-24 shrink-0 rounded-lg md:h-9" />
-              </div>
-            ))}
+                <span className="text-xl leading-tight font-semibold">
+                  <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                    0,000
+                  </span>
+                </span>
+              </span>
+              <span className="text-right text-xs">
+                <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                  7 claims · 2 from earlier months
+                </span>
+              </span>
+            </div>
+            <div className={PAY_LIST}>
+              {/* Each row's words drawn unseen, so it grows and wraps as a real row does. */}
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className={PAY_ROW}>
+                  <span className={PAY_WHO}>
+                    <Skeleton className="size-7 shrink-0 rounded-full" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="bg-muted block w-fit max-w-full truncate rounded-md font-medium text-transparent select-none motion-safe:animate-pulse">
+                        Someone Name
+                      </span>
+                      <span className="bg-muted block w-fit max-w-full truncate rounded-md text-xs text-transparent select-none motion-safe:animate-pulse">
+                        0,000 · 2 claims
+                      </span>
+                    </span>
+                  </span>
+                  {/* The real button's own size, its word unseen. */}
+                  <span
+                    className={cn(
+                      buttonVariants({ variant: "secondary" }),
+                      "bg-muted border-transparent text-transparent motion-safe:animate-pulse",
+                    )}
+                  >
+                    Mark paid
+                  </span>
+                </div>
+              ))}
+            </div>
+            {/* "+ n more", or its spacer: the same height either way. */}
+            <div className={PAY_MORE}>
+              <span className="font-medium">
+                <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                  + 3 more
+                </span>
+              </span>
+            </div>
           </div>
         </div>
         {/* By person: the heading, the laptop header, five rows and the strips' key. */}

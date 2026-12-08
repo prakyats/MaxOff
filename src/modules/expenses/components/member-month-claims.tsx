@@ -6,13 +6,7 @@ import { useId, useState } from "react";
 import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
-import {
-  CARD_ROW_MIN_H,
-  CARD_ROW_PADDING,
-  CARD_ROW_TITLE,
-  CARD_ROW_TRAILING,
-} from "@/core/ui/composites/row-metrics";
-import { StatusDot } from "@/core/ui/composites/status-badge";
+import { CARD_ROW_MIN_H, CARD_ROW_PADDING } from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
 import { Label } from "@/core/ui/primitives/label";
@@ -20,11 +14,9 @@ import { toast } from "sonner";
 
 import { markExpenseClaimsPaid } from "../actions/claims";
 import {
-  claimOutcome,
-  claimsLabel,
-  claimTitle,
   type ExpenseClaim,
   formatRupees,
+  ownerClaimLine,
   paidOutcome,
   unpaidTotal,
 } from "../domain/claims";
@@ -62,19 +54,17 @@ export function MemberMonthClaims({
     <section
       aria-labelledby={`${id}-heading`}
       data-slot="month-claims"
-      className="flex flex-col gap-3"
+      className="border-border bg-card shadow-raised divide-border flex flex-col divide-y overflow-hidden rounded-xl border text-sm"
     >
-      {/* v3.12 (locked design): what to pay first, big, with the page's one solid action. */}
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
+      {/* v3.12 (locked design): what to pay, big, with the page's one solid action, then the
+          month's claims in the same card. */}
+      <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-col">
           <h2 id={`${id}-heading`} className="text-muted-foreground text-xs font-normal">
             Approved, not paid
           </h2>
           <p className="text-xl leading-tight font-semibold tabular-nums" data-slot="unpaid-total">
             {formatRupees(unpaid.total)}
-            <span className="text-muted-foreground ml-2 text-xs font-normal">
-              {unpaid.count > 0 ? claimsLabel(unpaid.count) : "nothing to pay"}
-            </span>
           </p>
         </div>
         {approved.length > 0 ? (
@@ -84,42 +74,33 @@ export function MemberMonthClaims({
         ) : null}
       </div>
       {claims.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-3 text-sm">
+        <p className="text-muted-foreground px-4 py-3 sm:px-5" data-slot="month-claims-none">
           No claims dated this month.
         </p>
       ) : (
-        <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
-          {claims.map((claim) => {
-            const outcome = claimOutcome(claim);
-            return (
-              <li
-                key={claim.id}
-                data-slot="month-claim"
-                data-state={claim.state}
-                className={cn(
-                  "flex flex-wrap items-start gap-x-3 gap-y-1",
-                  CARD_ROW_MIN_H,
-                  CARD_ROW_PADDING,
-                )}
-              >
-                <div className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-                  <span className="font-medium">{claimTitle(claim)}</span>
-                  <span className="text-muted-foreground text-sm break-words">{claim.note}</span>
-                </div>
-                <div className={cn("flex flex-col items-end gap-0.5", CARD_ROW_TRAILING)}>
-                  <span className="font-medium tabular-nums">{formatRupees(claim.amount)}</span>
-                  <StatusDot status={outcome.status} label={outcome.text} className="text-sm" />
-                </div>
-                {claim.state === "approved" ? (
-                  <div className="flex w-full justify-end">
-                    <Button variant="secondary" size="sm" onClick={() => open([claim])}>
-                      Mark paid
-                    </Button>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
+        <ul className="divide-border divide-y">
+          {claims.map((claim) => (
+            <li
+              key={claim.id}
+              data-slot="month-claim"
+              data-state={claim.state}
+              className={cn("flex items-center gap-3 sm:px-5", CARD_ROW_MIN_H, CARD_ROW_PADDING)}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-medium break-words">{claim.note || claim.categoryName}</span>
+                <span
+                  className={cn(
+                    "text-xs",
+                    claim.state === "submitted" ? "text-attention" : "text-muted-foreground",
+                  )}
+                  data-slot="month-claim-meta"
+                >
+                  {ownerClaimLine(claim)}
+                </span>
+              </span>
+              <span className="shrink-0 tabular-nums">{formatRupees(claim.amount)}</span>
+            </li>
+          ))}
         </ul>
       )}
       <ConfirmDialog

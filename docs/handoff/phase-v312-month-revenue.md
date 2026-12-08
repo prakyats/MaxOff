@@ -21,3 +21,15 @@ Branch `phase-v312-month-revenue` from `main` fa75af2 (#211 merged). Builder ses
 
 ## State
 See PROGRESS row.
+
+## Owner's answers on the design audit (8 Dec, via the advisor; Owner rule: every Reports page identical to the locked file)
+- A, B: as drawn: "7 claims · 2 from earlier months"; By person "To pay" / "₹3,200 to pay" (the extra labels are withdrawn).
+- C, O: the Mark paid sheets stay as built (Month's lists each claim with its month; the person's month as before).
+- D: Revenue By client is ONE card of bar rows (name, one small note, "₹x of ₹y", bar + potential mark); a row opens the client's lines (Remaining + project lines) in a sheet (`RevenueClientRow`, `ReviewSheet`; lines are `OverlayLink`s).
+- E: Revenue two columns on a laptop (1.5 : 1; Last 6 months on the right).
+- F: keep "Billing · Mark all n billed"; no reserved slots. G: no reserved slots. H: person tabs unchanged (out of scope). I: "10:42 am" kept. J, N: kept.
+- K: a calendar day opens THAT DAY in the Attendance tab: `?day=YYYY-MM-DD` opens its day sheet on arrival (`AttendanceHistory focusDay`), the address then drops `day`.
+- L: "‹Name›'s tasks" → `/reports/people#person-<memberId>`; v3.11 puts `id="person-<memberId>"` on its rows (format agreed with the advisor).
+- M: no standalone Owner claim sheet exists (the only one is Approvals' decide sheet), so claim rows stay not tappable (advisor told).
+- P: Expenses to pay shows the 4 drawn rows, then "+ n more" (more than 4 only; a quiet spacer otherwise), which opens everyone in a sheet, each with Mark paid; the skeleton traces 4 + that line; back closes the sheet only (installed spec).
+- Design-parity fixes (plain): Left early not amber; the expenses row opens the person's month; 1.5 : 1 columns; calendar cells as `.cal7(.bleed)`; leave swatch 40 %; claims as one card (note, "9 Dec · Travel · Approved"); arrow on the tasks link; `.hb` bar rows; "₹45,000 on hold"; all three category rows always.

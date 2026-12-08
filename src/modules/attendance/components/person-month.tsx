@@ -32,7 +32,7 @@ export function PersonMonthGlance({
   const share = workingSoFar > 0 ? (summary.daysWorked / workingSoFar) * 100 : 0;
   const late = summary.hours?.lateDays ?? 0;
   const counts = [
-    { key: "leave", label: "Leave", value: summary.leaveDays, fill: "bg-neutral/55", tone: "" },
+    { key: "leave", label: "Leave", value: summary.leaveDays, fill: "bg-neutral/40", tone: "" },
     {
       key: "absent",
       label: "Absent",

@@ -38,7 +38,7 @@ export default async function PersonAttendancePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, { month: requested }] = await Promise.all([params, searchParams]);
+  const [{ id }, { month: requested, day }] = await Promise.all([params, searchParams]);
   const person = await loadHistoryPerson(id);
   const today = todayIST();
   // Attendance starts the IST day after joining (WORKFLOWS §1, 2.2).
@@ -69,6 +69,8 @@ export default async function PersonAttendancePage({
         monthName={monthLabel(month)}
         today={today}
         viewpoint={{ kind: "owner", name: person.fullName, compDays: balance.availableDays }}
+        // v3.12: a day opened from the person's month calendar (`?day=YYYY-MM-DD`).
+        focusDay={typeof day === "string" ? day : undefined}
       />
     </>
   );
