@@ -301,6 +301,8 @@ test.describe("v3.13 End of day: the month calendar", () => {
         "aria-label",
         /3 deliverables done, 6 tasks completed, 2 overdue at close$/,
       );
+      // Measured once it is shown (a box is null while the cell is not yet visible: run 48057384040).
+      await expect(cell).toBeVisible();
       const box = await cell.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       const size = await cell
