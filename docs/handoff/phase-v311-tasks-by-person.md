@@ -15,3 +15,8 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 
 ## Most open aligned (advisor, 7 Dec)
 - Migration `20261207150100_v311_tasks_month_open_by_owner.sql`: `report_tasks_month` create or replace, same shape; `open_top` counts open tasks by primary owner. pgTAP 177: Most open == the named person's row.
+
+## Walk fixes (advisor's walk, 8 Dec)
+- (b) Table header shortened ("Done · on time · late", "Open now", "Noted in"); the full meanings sit in each header cell's `title` and in the guide text.
+- (d) The guide step no longer shows the old People card picture (pictures paused; it showed the replaced design). Re-add `shot: "owner/report-people"` to the "Read a person's row" step when all pictures are retaken.
+- (a) `LandingCell` (core) words wrap in a two-line box instead of "…"; its skeleton's second line is 32 px to match. Affects the Tasks and Team cards alike.

@@ -179,12 +179,14 @@ function Header() {
       )}
     >
       <span>Person</span>
-      <span>Completed as primary owner: on time · late (+ helped, not summed)</span>
+      <span title="Completed as primary owner: on time · late (+ helped, not summed)">
+        Done · on time · late
+      </span>
       <span>Own on time</span>
-      <span>Open now (red = overdue)</span>
+      <span title="Open now (red = overdue)">Open now</span>
       <span>Loops</span>
       <span>First hand-in</span>
-      <span>Noted in (working h)</span>
+      <span title="Noted in: working hours, 10 am to 6 pm on working days">Noted in</span>
       <span />
     </div>
   );

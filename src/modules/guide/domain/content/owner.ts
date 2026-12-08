@@ -992,10 +992,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap Tasks by person at the top right of the Tasks card.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               "To change the order, tap Name, Open or Overdue next to Sort. Back still returns to Reports.",
-              {
-                text: 'Read a person\'s row (highlighted): the bar is what they completed as primary owner, green on time and amber late, with "+n helped" for tasks they helped on (never added up). Then how many of their own were on time, their open tasks as dots (red = overdue), revision loops, the typical time to the first hand-in, and "noted in": the typical working hours (10 am to 6 pm on working days) before they tapped Task Noted. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
-                shot: "owner/report-people",
-              },
+              'Read a person\'s row: the bar is what they completed as primary owner, green on time and amber late, with "+n helped" for tasks they helped on (never added up). Then how many of their own were on time, their open tasks as dots (red = overdue), revision loops, the typical time to the first hand-in, and "noted in": the typical working hours (10 am to 6 pm on working days) before they tapped Task Noted. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
               'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 revision loops") is the same as the Tasks card on Reports.',
               'Scroll to "Late and overdue tasks": the tasks due in the period that were handed in late or are still open, counted by person, by type and by client label, each with its late reason. Tap a task to open it.',
             ),
