@@ -165,11 +165,10 @@ function hours(value: number | null): number | null {
   return value === null ? null : Math.round(value * 10) / 10;
 }
 
-/** What the page knows of a person from the directory read: the role line and the avatar. */
+/** What the page knows of a person from the directory read: the role line. */
 export type PersonLook = {
   /** The line under the name, as drawn: "Admin", "Crew" or "Freelancer". */
   roleLine: string | null;
-  avatarFileId: string | null;
 };
 
 export type RowScale = { done: number; handInDays: number; notedHours: number };
@@ -188,8 +187,7 @@ function PersonRow({
   return (
     <DrillLink
       href={`/people/${row.memberId}`}
-      id={`person-${row.memberId}`}
-      className={cn(ROW_CLASS, "scroll-mt-4")}
+      className={ROW_CLASS}
       data-slot="person-row"
       data-member={row.memberId}
       aria-label={`${row.fullName}: ${row.ownedCompleted} done, ${row.openNow} open, ${row.overdueNow} overdue`}
@@ -200,7 +198,8 @@ function PersonRow({
             person={{
               id: row.memberId,
               name: row.fullName,
-              avatarFileId: look?.avatarFileId ?? null,
+              // As drawn: initials for everyone, never a photo (owner's walk, 8 Dec 2026).
+              avatarFileId: null,
             }}
             size={28}
           />
@@ -253,6 +252,25 @@ function PersonRow({
         </span>
       </span>
     </DrillLink>
+  );
+}
+
+/**
+ * A row with its anchor (`#person-‹id›`, Month's "‹Name›'s tasks", v3.12): a zero-height marker just
+ * above the row, so the row itself is never the scroll target and keeps its own border (owner's
+ * walk, 8 Dec 2026: arriving left a white line under the row).
+ */
+function PersonRowAnchored(props: Parameters<typeof PersonRow>[0]) {
+  return (
+    <>
+      <span
+        id={`person-${props.row.memberId}`}
+        aria-hidden
+        className="block h-0 scroll-mt-4"
+        data-slot="person-anchor"
+      />
+      <PersonRow {...props} />
+    </>
   );
 }
 
@@ -357,7 +375,7 @@ export function PeopleBlockView({
             {/* As drawn: the column header on the employees' card only. */}
             {block.engagement === "permanent" ? <Header /> : null}
             {block.rows.map((row) => (
-              <PersonRow
+              <PersonRowAnchored
                 key={row.memberId}
                 row={row}
                 scale={scale}

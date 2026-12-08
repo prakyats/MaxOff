@@ -28,6 +28,7 @@ export function LandingCard({
   link,
   busy = false,
   footer,
+  footerFollows = false,
   children,
 }: {
   /** The card's `data-slot` ("landing-work"); its title's id is `${slot}-title`. */
@@ -41,6 +42,11 @@ export function LandingCard({
   busy?: boolean;
   /** Up to two `LandingRow`s, under the body. */
   footer?: ReactNode;
+  /**
+   * The footer sits right under the body instead of at the card's bottom (the locked Tasks card,
+   * owner's walk 8 Dec 2026): a taller neighbour in the row leaves its space below, not above.
+   */
+  footerFollows?: boolean;
   children: ReactNode;
 }) {
   const id = `${slot}-title`;
@@ -78,7 +84,9 @@ export function LandingCard({
         </div>
       ) : null}
       {children}
-      {footer ? <div className="mt-auto flex flex-col">{footer}</div> : null}
+      {footer ? (
+        <div className={cn("flex flex-col", footerFollows ? undefined : "mt-auto")}>{footer}</div>
+      ) : null}
     </section>
   );
 }

@@ -44,6 +44,7 @@ export function TasksCard({
     <LandingCard
       slot="landing-tasks"
       title="Tasks"
+      footerFollows
       link={PEOPLE_LINK}
       footer={
         <LandingRow
@@ -92,6 +93,7 @@ export function TasksCardSkeleton() {
     <LandingCard
       slot="landing-tasks"
       title="Tasks"
+      footerFollows
       link={PEOPLE_LINK}
       busy
       footer={<LandingRowSkeleton width="w-48" />}

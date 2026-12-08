@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/core/lib/utils";
@@ -158,6 +158,7 @@ export function LateTasks({
         {first.map((fact) => (
           <LateRow key={fact.taskId} fact={fact} nameOf={nameOf} now={now} />
         ))}
+        {/* "See all n" only when there is more than the rows above (owner's walk, 8 Dec 2026). */}
         {rest.length > 0 || freelancers.length > 0 ? (
           <details className="group border-border border-t first:border-t-0">
             <summary
@@ -170,8 +171,8 @@ export function LateTasks({
                   {freelancersApartWords(apart)}
                 </span>
               </span>
-              <ChevronDownIcon
-                className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
+              <ArrowRightIcon
+                className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90"
                 aria-hidden
               />
             </summary>

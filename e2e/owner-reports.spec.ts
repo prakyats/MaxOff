@@ -122,7 +122,7 @@ test.describe("the Owner's reports", () => {
       await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
       // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
       const id = await rows.first().getAttribute("data-member");
-      await expect(rows.first()).toHaveAttribute("id", `person-${id}`);
+      await expect(page.locator(`#person-${id}`)).toHaveCount(1);
     }
   });
 
