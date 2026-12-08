@@ -106,7 +106,12 @@ export async function RevenueMonths({
                       >
                         {state.text}
                       </Badge>
-                    ) : null}
+                    ) : (
+                      // Every drawn row has its chip line: kept, unseen, so all rows are one height.
+                      <Badge aria-hidden className="invisible">
+                        So far
+                      </Badge>
+                    )}
                   </span>
                   <span className="text-right whitespace-nowrap tabular-nums">
                     {lakhs(row.totals.achieved)}{" "}

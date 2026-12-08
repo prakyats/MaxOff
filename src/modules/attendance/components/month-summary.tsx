@@ -448,7 +448,7 @@ export function TeamMonthGlance({
             "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
           )}
         >
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
             <span
               className={cn(
                 "max-w-full shrink-0 truncate",
@@ -459,7 +459,7 @@ export function TeamMonthGlance({
               {waitingWords(facts.waiting)}
             </span>
             <span
-              className="text-muted-foreground flex min-w-40 flex-1 basis-0 justify-end text-xs"
+              className="text-muted-foreground flex min-w-[min(10rem,100%)] flex-1 basis-0 justify-end text-xs"
               data-slot="team-month-waiting-page"
             >
               {facts.waitingPeople.length > 0 ? (
