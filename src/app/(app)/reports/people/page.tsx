@@ -115,6 +115,7 @@ async function PeopleSection({
       member.id,
       {
         roleLine: member.engagement === "freelance" ? "Freelancer" : ROLE_LABELS[member.role],
+        avatarFileId: member.avatarFileId,
       },
     ]),
   );

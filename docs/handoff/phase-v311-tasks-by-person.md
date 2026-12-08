@@ -43,8 +43,8 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 - (c) The late list counts only people with a row (`lateForRows`: never the Owner's own tasks), each under their block, so the heading's late/overdue == the employees' subtotal (unit test) and, per person, == the row (pgTAP 177).
 
 ## Owner's walk differences (8 Dec, after the walk passed)
-1. Initials for everyone (no photo), as drawn.
-2. Header wraps to 4 lines: no change; at a 1280 px window the app's geometry and font equal the drawing's (3 lines); 4 lines means a narrower window. Sent to the advisor.
+1. Dropped (owner rule, 8 Dec): the photo when the person has one, initials otherwise, everywhere.
+2. Header wraps to 4 lines: no change (advisor, 8 Dec): the walk window was 1132 px; at 1280 it is 3 lines, as drawn.
 3. Chart labels: in their own row under the bars, wrapping (2524ecb4).
 4. "See all n": right arrow (turns down when open), only when there is more than the rows shown.
 5. `#person-‹id›` is a zero-height marker above the row, so the row is never the target and keeps its border.

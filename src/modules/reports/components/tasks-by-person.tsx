@@ -165,10 +165,12 @@ function hours(value: number | null): number | null {
   return value === null ? null : Math.round(value * 10) / 10;
 }
 
-/** What the page knows of a person from the directory read: the role line. */
+/** What the page knows of a person from the directory read: the role line and the photo. */
 export type PersonLook = {
   /** The line under the name, as drawn: "Admin", "Crew" or "Freelancer". */
   roleLine: string | null;
+  /** The photo when they have one, initials otherwise (owner, 8 Dec 2026). */
+  avatarFileId: string | null;
 };
 
 export type RowScale = { done: number; handInDays: number; notedHours: number };
@@ -198,8 +200,7 @@ function PersonRow({
             person={{
               id: row.memberId,
               name: row.fullName,
-              // As drawn: initials for everyone, never a photo (owner's walk, 8 Dec 2026).
-              avatarFileId: null,
+              avatarFileId: look?.avatarFileId ?? null,
             }}
             size={28}
           />

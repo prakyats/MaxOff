@@ -13,6 +13,8 @@ The Owner's principle, quoted: "make the best use of all the data we have, so th
 
 **Owner 8 Dec 2026: every Reports page is identical to the locked sample; any deviation needs the Owner's approval before it is built.**
 
+Owner 8 Dec 2026: avatars show the person's photo when they have one, initials otherwise, everywhere (the drawing's initials are sample data).
+
 1. **Each fact once per depth.** The landing gives the total; the page it opens gives the split, never the same glance again. Reports never repeats Today.
 2. Every card has a **fixed height**. When a line has nothing to show, a quiet line stands in its place ("Nothing stuck over 3 days", "No open tasks", "Every active client has work planned").
 3. **Colour:** red is only for overdue or absent, amber for no date, late or not decided, and everything else is neutral.
