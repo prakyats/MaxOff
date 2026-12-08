@@ -80,13 +80,13 @@ export function MemberMonthClaims({
       </div>
       {claims.length === 0 ? (
         <p className="text-muted-foreground px-4 py-3 sm:px-5" data-slot="month-claims-none">
-          No claims dated this month.
+          Nothing to pay · Every approved claim is paid.
         </p>
       ) : (
         <ul className="divide-border divide-y">
           {groups.map((group) => [
-            // A month heading only when the claims span more than one month (as drawn otherwise).
-            groups.length > 1 ? (
+            // Each group under its month's name, one month too (as drawn).
+            groups.length > 0 ? (
               <li
                 key={`month-${group.month}`}
                 data-slot="month-claims-month"

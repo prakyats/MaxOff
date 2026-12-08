@@ -239,7 +239,7 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     ]);
   });
 
-  test("a calendar day opens that day in Attendance; back closes it, then leaves", async ({
+  test("a calendar day opens that day in Attendance; back closes it, then returns", async ({
     page,
   }, info) => {
     const { memberId, month } = await arrange(info);
@@ -253,10 +253,13 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     await page.locator(`[data-slot="day-calendar"] [data-date="${month}-10"] a`).click();
     const day = page.locator('[data-slot="history-sheet"]');
     await expect(day).toBeVisible();
-    // The tab switch replaces the entry; the address drops `day`, so a reload never reopens it.
+    // The address then drops `day`, so a reload never reopens it.
     await expect(page).toHaveURL(new RegExp(`/people/${memberId}/attendance\\?month=${month}$`));
+    // Owner walk, 8 Dec: opening a day is a drill-down (§14.2 b): back closes the day, back
+    // returns to the person's month, back leaves to People.
     await expectBackStack(page, [
       { closes: day, url: new RegExp(`/people/${memberId}/attendance`) },
+      { url: new RegExp(`/people/${memberId}/month\\?month=${month}$`) },
       { url: /\/people$/ },
     ]);
   });

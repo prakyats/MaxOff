@@ -1,3 +1,4 @@
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 
 import { REVENUE_BAR, REVENUE_HB_BAR } from "./revenue-layout";
@@ -37,7 +38,7 @@ export function RevenueHbCells({
   slots?: { figure?: string; achieved?: string; bar?: string; note?: string };
   ghost?: boolean;
 }) {
-  const word = (text: string) => (ghost ? <span className={GHOST}>{text}</span> : text);
+  const word = (text: string) => (ghost ? <span className={GHOST}>{ghostText(text)}</span> : text);
   return (
     <>
       <span className="min-w-0">

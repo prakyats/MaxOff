@@ -44,3 +44,9 @@ See PROGRESS row.
 Anchor: `#expenses-to-pay` on Month's card (v3.13's pay-day reminder), scrolled into view once on arrival, no history.
 2. "The legend's numbers are coloured": asked the advisor which legend (the drawing colours Absent / Not decided numbers on Month and the person's month itself).
 - Owner rule (8 Dec): a photo wherever a person has one, initials otherwise, on Month's By person rows and the Expenses rows (card and sheet): the request-cached directory read (`readDirectory`, as Tasks and Stages), in parallel; +1 read on /reports/month, declared. (2) the coloured numbers: kept as drawn (advisor).
+
+## Owner's walk (8 Dec): steps 1–7 passed; fixes in the next push
+1. Strip cells square (`rounded-none`: the design tokens allow no radius below 6 px). 2. The waiting row as drawn (words left; names · Approvals › right). 3. `#expenses-to-pay` clears the sticky bar (`scroll-mt`). 4/(a) below. 5. Claims card: "Nothing to pay · Every approved claim is paid."; claims always under their month's name. 6. A calendar day is a drill-down (`DrillLink`): back closes the day, back returns to the person's month. 7. Last 6 months: the chip on a line under the month. 8. Initials skip digits ("Rush test 01" → "RT", core `avatarInitials`).
+- Neutral skeleton text (advisor, after the Admin step): `ghostText()` ("x" per character, spaces kept); no sample facts or money-shaped text reach an Admin's streamed loading screen.
+- **Owner decision (a):** calendar words stay 12 px ("Not decided" kept), tight line height; cells 64 px tall at every width so a two-line word sits at the bottom.
+- **Owner decision (b):** Last 6 months: under ₹1 L in rupees ("₹3,000 of ₹10,000"), from ₹1 L up in lakhs ("₹6.55 L").

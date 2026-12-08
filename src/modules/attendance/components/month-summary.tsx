@@ -1,12 +1,13 @@
-import { ChevronRightIcon, ClockIcon } from "lucide-react";
+import { ArrowRightIcon, ChevronRightIcon, ClockIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ROLE_LABELS } from "@/core/lib/role-labels";
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
-import { LandingRow, LandingRowSkeleton } from "@/core/ui/composites/landing-card";
+import { LandingRowSkeleton } from "@/core/ui/composites/landing-card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { DayStripSkeleton } from "@/core/ui/composites/day-strip";
@@ -431,29 +432,47 @@ export function TeamMonthGlance({
         {/* The drawn footer: the words, then who (muted), then Approvals. One line that cuts
             short on a narrow screen (its full words are the link's name), so the card keeps its
             height and nothing reaches past the edge at large text. */}
-        <LandingRow
+        {/* The drawn footer (`foot`): the words on the left, who and "Approvals" on the right
+            beside the arrow. The words keep their line; the names are cut short first and take
+            a line of their own at large text, so nothing reaches past the edge. */}
+        <DrillLink
           href="/approvals"
-          slot="team-month-waiting"
-          quiet={facts.waiting === 0}
-          page="Approvals"
-          label={
+          data-slot="team-month-waiting"
+          aria-label={
             facts.waitingPeople.length > 0
               ? `${waitingWords(facts.waiting)} · ${facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")} · Approvals`
               : `${waitingWords(facts.waiting)} · Approvals`
           }
+          className={cn(
+            WAITING_ROW,
+            "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          )}
         >
-          {/* The drawn words on one line (they never wrap); the names after them are cut
-              short first on a narrow screen (the link's name has them all). */}
-          <span className="flex min-w-0 flex-wrap" data-slot="team-month-waiting-words">
-            <span className="max-w-full shrink-0 truncate">{waitingWords(facts.waiting)}</span>
-            {facts.waitingPeople.length > 0 ? (
-              <span className="text-muted-foreground max-w-full min-w-16 flex-1 basis-0 truncate font-normal">
-                &nbsp;·{" "}
-                {facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}
-              </span>
-            ) : null}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span
+              className={cn(
+                "max-w-full shrink-0 truncate",
+                facts.waiting === 0 ? "text-muted-foreground" : "font-medium",
+              )}
+              data-slot="team-month-waiting-words"
+            >
+              {waitingWords(facts.waiting)}
+            </span>
+            <span
+              className="text-muted-foreground flex min-w-40 flex-1 basis-0 justify-end text-xs"
+              data-slot="team-month-waiting-page"
+            >
+              {facts.waitingPeople.length > 0 ? (
+                <span className="min-w-0 truncate">
+                  {facts.waitingPeople.map((p) => `${p.fullName} ${dayFigure(p.days)}`).join(" · ")}
+                  &nbsp;·&nbsp;
+                </span>
+              ) : null}
+              <span className="shrink-0">Approvals</span>
+            </span>
           </span>
-        </LandingRow>
+          <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </DrillLink>
       </div>
     </section>
   );
@@ -487,6 +506,9 @@ function FactBox({
 }
 
 const TEAM_FACTS = "grid grid-cols-2 gap-2";
+/** The waiting row: the landing footer row's box (`LandingRow`), its words and page side by side. */
+const WAITING_ROW =
+  "border-border -mx-4 flex min-h-12 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
 const FACT_BOX =
   "bg-muted/60 text-muted-foreground min-h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs";
 
@@ -499,13 +521,13 @@ export function TeamMonthGlanceSkeleton() {
         // past month never flashes "so far" (owner, 3 Dec 2026: any past month looks the same).
         title={
           <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-            December so far
+            {ghostText("December so far")}
           </span>
         }
         sub={
           // This month's line, its words unseen, so it wraps where the page's does.
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            Working day 16 of 27 · 15 gone, 12 left including today · 9 people
+            {ghostText("Working day 16 of 27 · 15 gone, 12 left including today · 9 people")}
           </span>
         }
       />
@@ -522,7 +544,7 @@ export function TeamMonthGlanceSkeleton() {
       <Skeleton className="h-3 w-full rounded-full" />
       <div className={TEAM_FACTS} data-slot="team-month-facts-loading">
         {/* The boxes' words drawn unseen, so they wrap as the real ones do at large text. */}
-        {["9", "1", "6", "3"].map((value, box) => (
+        {["9", "1", "6", "3"].map(ghostText).map((value, box) => (
           <div key={box} className={FACT_BOX}>
             <b className="block text-base leading-tight font-semibold">
               <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
@@ -530,14 +552,14 @@ export function TeamMonthGlanceSkeleton() {
               </span>
             </b>
             <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-              {
+              {ghostText(
                 [
                   "Late starts · 4 people",
                   "Left early, not answered",
                   "Overtime notes",
                   "Comp leave earned · 0 used",
-                ][box]
-              }
+                ][box] ?? "",
+              )}
             </span>
           </div>
         ))}

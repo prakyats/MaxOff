@@ -85,7 +85,11 @@ export function ExpensesToPayCard({
     <section
       id="expenses-to-pay"
       aria-labelledby={`${id}-heading`}
-      className={PAY_CARD}
+      // Lands clear of the sticky title bar at every width (as v3.11's #person-…).
+      className={cn(
+        PAY_CARD,
+        "scroll-mt-[calc(var(--app-safe-top)+2.75rem+1px+1rem)] md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]",
+      )}
       data-slot="month-expenses"
     >
       <div className={PAY_HEAD}>

@@ -818,10 +818,13 @@ describe("v3.12: by category and by client, each adding up to the ring", () => {
 });
 
 describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
-  it("writes lakhs with two decimals, a trailing zero dropped", () => {
+  it("writes lakhs from ₹1 L up, rupees under it", () => {
     expect(lakhs(655000)).toBe("₹6.55 L");
     expect(lakhs(720000)).toBe("₹7.2 L");
-    expect(lakhs(30000)).toBe("₹0.3 L");
-    expect(lakhs(0)).toBe("₹0.0 L");
+    expect(lakhs(100000)).toBe("₹1.0 L");
+    // Owner, 8 Dec: under ₹1 L in rupees.
+    expect(lakhs(30000)).toBe("₹30,000");
+    expect(lakhs(3000)).toBe("₹3,000");
+    expect(lakhs(0)).toBe("₹0");
   });
 });

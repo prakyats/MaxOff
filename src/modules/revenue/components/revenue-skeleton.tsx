@@ -1,3 +1,4 @@
+import { ghostText } from "@/core/lib/ghost-text";
 import { RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -59,7 +60,7 @@ export function RevenueSkeleton() {
         {CATEGORY_FILTERS.map((option) => (
           <span key={option} className={REVENUE_FILTER_CELL}>
             <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-              {CATEGORY_CHIP_LABELS[option]}
+              {ghostText(CATEGORY_CHIP_LABELS[option])}
             </span>
           </span>
         ))}

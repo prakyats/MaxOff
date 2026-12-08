@@ -1,3 +1,4 @@
+import { ghostText } from "@/core/lib/ghost-text";
 import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
@@ -88,8 +89,11 @@ export async function RevenueMonths({
               >
                 {/* ViewLink wraps its words in one span: the row's grid is this inner one. */}
                 <span className={cn(ROW, current && "bg-muted/40")}>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className={cn("truncate", current && "font-medium")}>{name}</span>
+                  {/* The drawn row (`.hb .nm small`): the month, then its close state on a line under it. */}
+                  <span className="flex min-w-0 flex-col items-start gap-0.5">
+                    <span className={cn("max-w-full truncate", current && "font-medium")}>
+                      {name}
+                    </span>
                     {state ? (
                       <Badge
                         data-slot="revenue-month-state"
@@ -146,8 +150,14 @@ export function RevenueMonthsSkeleton() {
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <div key={row}>
             <div className={ROW}>
-              <span className="flex h-5 items-center">
-                <Skeleton className="h-3.5 w-28" />
+              <span className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="flex h-5 items-center">
+                  <Skeleton className="h-3.5 w-28" />
+                </span>
+                {/* The state chip's own box, its word unseen. */}
+                <Badge className="bg-muted text-transparent motion-safe:animate-pulse">
+                  {ghostText("Not closed")}
+                </Badge>
               </span>
               <span className="flex h-5 items-center justify-end">
                 <Skeleton className="h-3.5 w-24" />

@@ -1,4 +1,5 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { buttonVariants } from "@/core/ui/primitives/button-variants";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -44,18 +45,18 @@ export default function Loading() {
               <span className="flex min-w-0 flex-col">
                 <span className="text-xs">
                   <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                    Expenses to pay
+                    {ghostText("Expenses to pay")}
                   </span>
                 </span>
                 <span className="text-xl leading-tight font-semibold">
                   <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                    0,000
+                    {ghostText("0,000")}
                   </span>
                 </span>
               </span>
               <span className="text-right text-xs">
                 <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                  7 claims · 2 from earlier months
+                  {ghostText("7 claims · 2 from earlier months")}
                 </span>
               </span>
             </div>
@@ -67,10 +68,10 @@ export default function Loading() {
                     <Skeleton className="size-7 shrink-0 rounded-full" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="bg-muted block w-fit max-w-full truncate rounded-md font-medium text-transparent select-none motion-safe:animate-pulse">
-                        Someone Name
+                        {ghostText("Someone Name")}
                       </span>
                       <span className="bg-muted block w-fit max-w-full truncate rounded-md text-xs text-transparent select-none motion-safe:animate-pulse">
-                        0,000 · 2 claims
+                        {ghostText("0,000 · 2 claims")}
                       </span>
                     </span>
                   </span>
@@ -81,7 +82,7 @@ export default function Loading() {
                       "bg-muted border-transparent text-transparent motion-safe:animate-pulse",
                     )}
                   >
-                    Mark paid
+                    {ghostText("Mark paid")}
                   </span>
                 </div>
               ))}
@@ -90,7 +91,7 @@ export default function Loading() {
             <div className={PAY_MORE}>
               <span className="font-medium">
                 <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                  + 3 more
+                  {ghostText("+ 3 more")}
                 </span>
               </span>
             </div>

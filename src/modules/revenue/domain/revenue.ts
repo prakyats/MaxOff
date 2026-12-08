@@ -764,10 +764,12 @@ export function shortMonth(month: string, shown: string): string {
 }
 
 /**
- * v3.12 the locked design's Last 6 months figure (its `L()`): always in lakhs, two decimals with a
- * trailing zero dropped: "₹6.55 L", "₹7.2 L", "₹0.3 L". Owner only, like the page.
+ * v3.12 Last 6 months figure (the locked design's `L()`; owner, 8 Dec): from ₹1 L up in lakhs, two
+ * decimals with a trailing zero dropped ("₹6.55 L", "₹7.2 L"); under ₹1 L in rupees ("₹3,000").
+ * Owner only, like the page.
  */
 export function lakhs(amount: number): string {
+  if (Math.abs(amount) < 100000) return formatRupees(amount);
   const text = (Math.round((amount / 100000) * 100) / 100).toFixed(2).replace(/0$/, "");
   return `₹${text} L`;
 }
