@@ -95,3 +95,4 @@ Shipping order: v3.6 → v3.5 Month close → v3.7 landing → v3.8 → v3.13.
 ## Owner decisions on v3.12's walk (8 Dec 2026)
 - **(a)** A person's month calendar: words 12 px ("Not decided" kept), tight line height, cells tall enough (64 px) that a two-line word sits at the bottom under the number.
 - **(b)** Revenue · Last 6 months: amounts under ₹1 L in rupees ("₹3,000 of ₹10,000"), from ₹1 L up in lakhs ("₹6.55 L").
+- **Owner-approved exception to the 12 px minimum (8 Dec 2026):** calendar day-cell words are 10 px on phones (below `sm`), 12 px from `sm` up; words never break mid-word.

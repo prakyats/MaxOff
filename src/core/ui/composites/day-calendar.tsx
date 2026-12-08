@@ -43,7 +43,7 @@ const CALENDAR_BLEED = "-mx-3 flex flex-col gap-1";
 // Owner, 8 Dec: 12 px words with tight lines; 64 px cells at every width, so a two-line "Not
 // decided" sits at the bottom, clear of the number.
 export const CALENDAR_CELL =
-  "border-border flex min-h-16 min-w-0 flex-col items-start justify-between rounded-md border px-[3px] py-1 text-xs leading-none lg:px-2 lg:py-1.5";
+  "border-border flex min-h-16 min-w-0 flex-col items-start justify-between rounded-md border px-0.5 py-1 text-xs leading-none lg:px-2 lg:py-1.5";
 
 /** How many blank cells come before the 1st (Monday first). */
 export function leadingBlanks(firstDate: string): number {
@@ -92,7 +92,11 @@ export function DayCalendar({
               <span className="font-medium tabular-nums">{Number(day.date.slice(8))}</span>
               <span
                 className={cn(
-                  "max-w-full min-w-0 [overflow-wrap:anywhere]",
+                  // Owner-approved exception to the 12 px minimum (8 Dec 2026): a day cell's word
+                  // is 10 px on phones, so "Not decided" fits on two lines and "Absent" on one in
+                  // a 44 px cell; 12 px from `sm` up. Words never break mid-word.
+                  // eslint-disable-next-line maxoff/design-tokens -- owner-approved 10 px exception (8 Dec 2026)
+                  "max-w-full min-w-0 text-[10px] sm:text-xs",
                   day.status === "late" ? "tabular-nums" : "text-muted-foreground",
                 )}
               >
