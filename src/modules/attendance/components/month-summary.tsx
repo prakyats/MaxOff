@@ -433,8 +433,8 @@ export function TeamMonthGlance({
             short on a narrow screen (its full words are the link's name), so the card keeps its
             height and nothing reaches past the edge at large text. */}
         {/* The drawn footer (`foot`): the words on the left, who and "Approvals" on the right
-            beside the arrow. The words keep their line; the names are cut short first and take
-            a line of their own at large text, so nothing reaches past the edge. */}
+            beside the arrow. On a phone the two always stack (as `LandingRow` and its skeleton do),
+            so the row's height never depends on the names; the names are cut short first. */}
         <DrillLink
           href="/approvals"
           data-slot="team-month-waiting"
@@ -448,7 +448,7 @@ export function TeamMonthGlance({
             "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
           )}
         >
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
             <span
               className={cn(
                 "max-w-full shrink-0 truncate",
@@ -459,7 +459,7 @@ export function TeamMonthGlance({
               {waitingWords(facts.waiting)}
             </span>
             <span
-              className="text-muted-foreground flex min-w-[min(10rem,100%)] flex-1 basis-0 justify-end text-xs"
+              className="text-muted-foreground flex min-w-0 text-xs leading-4 sm:min-w-[min(10rem,100%)] sm:flex-1 sm:basis-0 sm:justify-end"
               data-slot="team-month-waiting-page"
             >
               {facts.waitingPeople.length > 0 ? (
