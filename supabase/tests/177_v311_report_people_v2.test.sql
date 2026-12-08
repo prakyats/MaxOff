@@ -99,15 +99,15 @@ insert into public.tasks (id, org_id, title, task_type_id, primary_owner_id, cre
 -- Notes: p1 on t1, assigned Sat 1 Mar 10:00, noted Mon 3 Mar 11:00: 8 h Saturday + Sunday off + 1 h
 -- Monday = 9 working hours (49 on the clock). p1 on t2, assigned Mon 3 Mar 19:00, noted Tue 4 Mar
 -- 09:00: 0 working hours. p2 on t3, assigned Sat 8 Mar 17:30, noted Mon 10 Mar 10:30: 1 working hour.
-insert into public.task_assignees (task_id, member_id, is_primary, assigned_at, acknowledged_at) values
-  (pg_temp.fx('t1'), pg_temp.fx('p1'), true, pg_temp.at('03-01 10:00'), pg_temp.at('03-03 11:00')),
-  (pg_temp.fx('t1'), pg_temp.fx('p2'), false, pg_temp.at('03-01 10:00'), null),
-  (pg_temp.fx('t2'), pg_temp.fx('p1'), true, pg_temp.at('03-03 19:00'), pg_temp.at('03-04 09:00')),
-  (pg_temp.fx('t3'), pg_temp.fx('p2'), true, pg_temp.at('03-08 17:30'), pg_temp.at('03-10 10:30')),
-  (pg_temp.fx('t4'), pg_temp.fx('p2'), true, pg_temp.at('03-01 10:00'), null),
-  (pg_temp.fx('t5'), pg_temp.fx('p1'), true, pg_temp.at('03-01 10:00'), null),
-  (pg_temp.fx('t6'), pg_temp.fx('free'), true, pg_temp.at('03-01 10:00'), null),
-  (pg_temp.fx('t7'), pg_temp.fx('p2'), true, pg_temp.at('02-01 10:00'), null);
+insert into public.task_assignees (task_id, member_id, is_primary, assigned_at, acknowledged_at, acknowledged_by) values
+  (pg_temp.fx('t1'), pg_temp.fx('p1'), true, pg_temp.at('03-01 10:00'), pg_temp.at('03-03 11:00'), pg_temp.fx('p1')),
+  (pg_temp.fx('t1'), pg_temp.fx('p2'), false, pg_temp.at('03-01 10:00'), null, null),
+  (pg_temp.fx('t2'), pg_temp.fx('p1'), true, pg_temp.at('03-03 19:00'), pg_temp.at('03-04 09:00'), pg_temp.fx('p1')),
+  (pg_temp.fx('t3'), pg_temp.fx('p2'), true, pg_temp.at('03-08 17:30'), pg_temp.at('03-10 10:30'), pg_temp.fx('p2')),
+  (pg_temp.fx('t4'), pg_temp.fx('p2'), true, pg_temp.at('03-01 10:00'), null, null),
+  (pg_temp.fx('t5'), pg_temp.fx('p1'), true, pg_temp.at('03-01 10:00'), null, null),
+  (pg_temp.fx('t6'), pg_temp.fx('free'), true, pg_temp.at('03-01 10:00'), null, null),
+  (pg_temp.fx('t7'), pg_temp.fx('p2'), true, pg_temp.at('02-01 10:00'), null, null);
 
 insert into public.task_submissions (task_id, submitted_by, at, version) values
   (pg_temp.fx('t1'), pg_temp.fx('p1'), pg_temp.at('03-08 10:00'), 1),
