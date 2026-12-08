@@ -24,3 +24,18 @@ Branch `phase-v313-end-of-day` from `main` fa75af2. Builder session: https://cla
 - Unit: `eod-calendar.test.ts` (the locked design's numbers: 28 ÷ 14 = 2.0, 30 ÷ 11 = 2.7).
 - e2e `eod-report.spec.ts`: the saved day as a calendar cell; a strip day's bars, 44 px cell, 12 px text, pace card, opens its day; installed month arrows add no history. `loading-screens.spec.ts`: pace card and calendar traced.
 - Local: typecheck, lint, format, unit (3138), build, budget green. No Docker in this container: pgTAP (unchanged) and Playwright run in CI.
+
+## Matched to the locked drawing (owner rule, 8 Dec)
+Every Reports page must be identical to `docs/design/reports-final-locked.html`; any deviation needs the Owner's yes first. Compared page 9 at 375 and 1280 px (commit e7ce27e): the header line, card surfaces, pace figure, chart, cells, bars, key and laptop pager fixed to the drawing.
+
+Owner's answers (8 Dec, via the advisor) on the remaining differences:
+- A. Today's cell shows "Live" with no bars (no saved strip; no live read): **keep**.
+- B. Future days faded, not tappable: **keep**.
+- C. Pace window counts only days with a strip until 14 exist ("last 5 closed working days"): **keep**.
+- D. Working days = weekly off days + holidays; a holiday reads "Off": **keep**.
+- E. Month arrows move the calendar only: **keep**.
+- F. Undrawn states' wording (no closed day yet, nothing left to finish, no working days left, Yesterday live before the cutoff, never-saved day, holiday): **keep**.
+- G. Radii use the DESIGN.md tokens (square cell bars, rounded-sm chart bars and swatches): **keep**.
+- H. Pager arrows: **match the drawing**, 44 px at every width (`EodPager`, its skeleton too).
+
+Next: hold until v3.11 and v3.12 merge (advisor says when) → merge `main` → `pnpm check` → ONE push (its PR run carries the speed A/B).

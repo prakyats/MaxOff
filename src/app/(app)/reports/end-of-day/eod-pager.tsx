@@ -7,7 +7,7 @@ import { EOD_PAGER_CLASS } from "./list-row";
 
 /**
  * v3.13 the month pager as the locked design draws it: ‹ month › across the column on a phone,
- * together on the left on a laptop. The arrows are `ViewLink`s: paging never adds history (§14.2).
+ * together on the left on a laptop. The arrows are 44 px at every width (owner, 8 Dec: as drawn). The arrows are `ViewLink`s: paging never adds history (§14.2).
  */
 export function EodPager({
   label,
@@ -49,14 +49,14 @@ function PagerLink({
         size="icon"
         disabled
         aria-label={label}
-        className="disabled:opacity-30"
+        className="size-11 disabled:opacity-30"
       >
         {children}
       </Button>
     );
   }
   return (
-    <Button variant="ghost" size="icon" asChild>
+    <Button variant="ghost" size="icon" className="size-11" asChild>
       <ViewLink href={href} aria-label={label} icon>
         {children}
       </ViewLink>

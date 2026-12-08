@@ -79,9 +79,9 @@ export default function Loading() {
           </div>
           <div className="min-w-0">
             <div data-slot="loading-eod-pager" className={EOD_PAGER_CLASS}>
-              <Skeleton className="size-11 rounded-md md:size-8" />
+              <Skeleton className="size-11 rounded-md" />
               <Skeleton className="h-4 w-28" />
-              <Skeleton className="size-11 rounded-md md:size-8" />
+              <Skeleton className="size-11 rounded-md" />
             </div>
             <div data-slot="loading-eod-calendar" className={EOD_CALENDAR_CLASS}>
               {EOD_WEEKDAYS.map((name) => (
