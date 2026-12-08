@@ -294,7 +294,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve a claim, or reject it with a reason.",
           blocks: [
             text(
-              'Expense claims sit under "Expenses" on Approvals. Categories, and when a claim needs a receipt photo, are set in Settings under "Expenses".',
+              'Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".',
             ),
             steps(
               "Open Approvals and find the claim under Expenses.",
@@ -302,12 +302,15 @@ export const OWNER_GUIDE: Guide = {
               'To refuse, tap Review, then "Reject…". A reason is required.',
             ),
             next("Approve gives a 6-second Undo."),
+            text(
+              `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8:00 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
+            ),
             note(
               "You see all claims. Each is visible to you and to the person who made it, and to nobody else.",
             ),
           ],
           link: { href: "/settings/expenses", label: "Expense settings" },
-          keywords: ["expense", "claim", "receipt", "reimburse"],
+          keywords: ["expense", "claim", "receipt", "reimburse", "pay day", "reminder"],
         },
         {
           id: "owner-person-leave",
@@ -2634,7 +2637,7 @@ export const OWNER_GUIDE: Guide = {
               "Days off & holidays: weekly off days and the holiday list.",
               "Thresholds: reminders, escalations, the logout nudge and the email cap.",
               "Notifications: who cannot be reached by push, and why.",
-              "Expenses: expense categories and when a claim needs a receipt photo.",
+              "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
               "Task types: the kinds of task, their order and what each asks for.",
               "Custom fields: extra fields on clients and contacts.",

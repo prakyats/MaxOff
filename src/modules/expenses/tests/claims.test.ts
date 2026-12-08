@@ -11,7 +11,12 @@ import {
   receiptRequired,
   unpaidTotal,
 } from "../domain/claims";
-import { markPaidSchema, receiptAboveSchema, submitClaimSchema } from "../domain/schemas";
+import {
+  markPaidSchema,
+  payDaySchema,
+  receiptAboveSchema,
+  submitClaimSchema,
+} from "../domain/schemas";
 
 describe("claimDetail: the Owner's Today row's first meta line (owner 2026-10-09)", () => {
   const claim = {
@@ -146,6 +151,13 @@ describe("the schemas", () => {
   it("the receipt amount may be zero, never negative", () => {
     expect(receiptAboveSchema.safeParse({ receiptAbove: 0 }).success).toBe(true);
     expect(receiptAboveSchema.safeParse({ receiptAbove: -1 }).success).toBe(false);
+  });
+
+  it("v3.13: the pay day is a whole day from 1 to 28", () => {
+    for (const day of [1, 15, 28])
+      expect(payDaySchema.safeParse({ payDay: day }).success).toBe(true);
+    for (const day of [0, 29, 31, 1.5])
+      expect(payDaySchema.safeParse({ payDay: day }).success).toBe(false);
   });
 });
 

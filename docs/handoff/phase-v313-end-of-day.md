@@ -39,3 +39,12 @@ Owner's answers (8 Dec, via the advisor) on the remaining differences:
 - H. Pager arrows: **match the drawing**, 44 px at every width (`EodPager`, its skeleton too).
 
 Next: hold until v3.11 and v3.12 merge (advisor says when) → merge `main` → `pnpm check` → ONE push (its PR run carries the speed A/B).
+
+## Addition: the pay-day reminder (owner 8 Dec, via the advisor; same PR)
+- **Migration** `20261208100000_v313_pay_day_reminder.sql` (expand-only): `org_settings.expense_pay_day` (1–28, default 1; column UPDATE grant under the existing `settings.manage` policy, audited by `audit_row_change`); kind `expense_pay_day` (in-app + push, never email); `app.expense_pay_day_due(org, month)` (the pay day moved past weekly off days and holidays, the org's own rules, read explicitly); `app.expense_pay_day_reminder(now)` (one notification to the active Owner on the due day when approved claims are unpaid; once a month by the payload month; never an amount); pg_cron `expense_pay_day` at 02:30 UTC (08:00 IST). Both functions are service_role only.
+- **pgTAP** 180 (the setting, each role, audit, kind, grants) and 181 (due day and shifts, pay day with claims, words singular/plural, link, payload, no amount, once, day before/after, Admin/Crew never, nothing unpaid, carried into the next month, no Owner). Both run with `app.is_working_day` revoked. **Not run locally** (no Docker here): CI's pgTAP job is the first run.
+- **Code**: `modules/expenses` (`payDaySchema`, `getPayDay`, `updatePayDay`, `updateExpensePayDay`, `components/pay-day-form.tsx`), Settings → Expenses "Pay day" section (secondary Save, so the receipt Save stays the page's one solid action), its loading skeleton, the header line; push group `reminders`. `database.types.ts` hand-edited for the new column (regenerate with `pnpm db:types` when Docker is available).
+- **Link** `/reports/month#expenses-to-pay`: v3.12's Expenses to pay card carries the id (the advisor tells v3.12).
+- **Defaults told to the advisor** (pending answers): the second part is dropped when k = 0; singular "1 person" / "1 claim"; "earlier months" = expense date before this IST month's 1st; no catch-up after a missed run.
+- **Docs**: DATA-MODEL (org_settings, kinds), WORKFLOWS §8 job row and §9 row, PERMISSIONS (screens line), guide (Owner: Decide an expense claim, Settings overview).
+- **Tests**: unit (`payDaySchema`, push groups), e2e `expenses.spec.ts` (desktop only: set 15, 30 refused, read back, restore 1).
