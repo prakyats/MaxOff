@@ -53,3 +53,4 @@ Scope (locked, owner 3 Dec 2026; `docs/design/reports-final-locked.html` page 6)
 ## Owner's re-check (8 Dec): 2 and 5
 - 2: what differed was the scrollbar. The drawing's laptop frame is 1280 px with no scrollbar (its completed column measures 132.8 px in Chromium, 3 lines); a real 1280 px window loses ~15 px to the scrollbar, so the app's column was 121 px (4 lines). The person column is now 155 px (was 170) and gives those 15 px back: 136 px, 3 lines at 1265 px (measured in Chromium with the built CSS and Geist).
 - 5: the `#person-‹id›` marker's scroll margin clears the sticky bar at every width: on a phone the page header bar (44 px + 1 px border + safe area, + 1rem), from md up the top bar (`--app-top-bar-h` + 1rem).
+- Owner-approved deviation (8 Dec 2026): name column 155 px, not 170, so the header fits 3 lines with a scrollbar.
