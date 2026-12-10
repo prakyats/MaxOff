@@ -225,18 +225,28 @@ test.describe("anyone with the link", () => {
     await rpcAs(admin.email, admin.password, "upload_link_stop", { p_link_id: row!.id });
 
     const random = "A".repeat(43);
-    for (const address of [link, "/upload#short", `/upload#${random}`, "/upload"]) {
+    const namesNothing = async (where: Page, slot: string) => {
+      await expect(where.locator(`[data-slot="${slot}"]`)).not.toContainText(
+        titleOf(info, "stopped"),
+      );
+      // A link that does not work names no company and no task (plan A6): MaxOff's header only.
+      await expect(where.locator('[data-slot="upload-brand"]')).toHaveText("MaxOff");
+      await expect(where.locator('[data-slot="upload-studio"]')).toHaveCount(0);
+    };
+    for (const address of [link, "/upload#short", `/upload#${random}`]) {
       // Each opened fresh, as from a message: not a change after "#" in the same page.
       await page.goto("about:blank");
       await page.goto(address);
       await expect(page.getByRole("heading", { name: BAD })).toBeVisible();
-      await expect(page.locator('[data-slot="upload-bad"]')).not.toContainText(
-        titleOf(info, "stopped"),
-      );
-      // A link that does not work names no company and no task (plan A6): MaxOff's header only.
-      await expect(page.locator('[data-slot="upload-brand"]')).toHaveText("MaxOff");
-      await expect(page.locator('[data-slot="upload-studio"]')).toHaveCount(0);
+      await namesNothing(page, "upload-bad");
     }
+    // An address with no link at all, in a new browser, asks for the link (review 1, S6).
+    const fresh = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const bare = await fresh.newPage();
+    await bare.goto("/upload");
+    await expect(bare.getByRole("heading", { name: "This page needs your link" })).toBeVisible();
+    await namesNothing(bare, "upload-no-link");
+    await fresh.close();
   });
 
   test("the company's name comes from Settings: renaming it renames the page (owner, 10 Dec)", async ({

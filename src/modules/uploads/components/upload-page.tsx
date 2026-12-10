@@ -188,8 +188,11 @@ export function UploadPage() {
 
   // ---- the link: resolve on arrival -------------------------------------------------------
   const resolve = useCallback(async (fresh = false) => {
+    // Something after "#" that is not a link is a link that doesn't work (plan A6); only an
+    // address with nothing there asks for the link (review 1, S6).
+    const typed = window.location.hash.length > 1;
     const found = readToken() ?? token.current;
-    if (!found) return setPhase({ kind: "no_link" });
+    if (!found) return setPhase({ kind: typed ? "bad" : "no_link" });
     token.current = found;
     key.current = await deviceKey(found, fresh);
     if (fresh) await forgetBatch(found);
