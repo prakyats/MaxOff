@@ -229,16 +229,22 @@ async function main() {
   const browser = await chromium.launch();
   try {
     // 2. Get upload link, on the app's own screen.
-    const member = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const member = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
     await member.addCookies(await cookiesFor(url, publishableKey, session, new URL(base).hostname));
     const app = await member.newPage();
     await app.goto(`${base}/tasks/${taskId}`, { waitUntil: "networkidle" });
     const card = app.locator('[data-slot="uploads-card"][data-live]');
     await card.waitFor({ timeout: 30_000 });
     await card.getByRole("button", { name: "Get upload link" }).click();
-    const field = card.getByRole("textbox", { name: "Upload link" });
-    await field.waitFor({ timeout: 30_000 });
-    const link = await field.inputValue();
+    // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
+    const copy = card.getByRole("button", { name: "Copy link" });
+    await copy.waitFor({ timeout: 30_000 });
+    await copy.click();
+    await card.getByRole("button", { name: "Copied" }).waitFor({ timeout: 10_000 });
+    const link = await app.evaluate(() => navigator.clipboard.readText());
     const token = new URL(link).hash.slice(1);
     mask(token);
     mask(link);
