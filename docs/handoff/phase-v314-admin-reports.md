@@ -19,3 +19,6 @@ Q1 scoped SQL reads: yes (+ pgTAP: the Admin's numbers == the Owner's By Admin c
 
 ## Next
 Advisor GO → merge `main` (after reports-parity lands) → `pnpm check` where Docker exists or rely on CI → ONE push → PR full run + speed A/B (Admin) → owner walk.
+
+## Merge note (advisor, 10 Dec)
+Queue: v4.0 → deploy-crash fix → reports parity → v3.14. pgTAP 182–183 are taken by v4.0 and 184 by v4.5: when merging `main`, rename `supabase/tests/182_v314_admin_reports.test.sql` to the next free number after `main`'s highest (`ls supabase/tests`), and update this file's references. Switch "same point" to parity's helper only if parity lands a shared one.
