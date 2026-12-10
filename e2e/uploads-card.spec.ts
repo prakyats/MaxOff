@@ -552,6 +552,8 @@ test.describe("the Owner, on their own task", () => {
 });
 
 test.describe("review 1 (10 Dec 2026)", () => {
+  test.use({ storageState: storageStateFor("admin") });
+
   test("S13: after Make a new link, All files received is there for the files already in", async ({
     page,
   }, info) => {
