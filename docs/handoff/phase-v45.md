@@ -18,6 +18,7 @@ Only this branch writes this file. The history below was moved here from this br
   + [admin] POST /rest/v1/rpc/upload_card
   ```
   `upload_card` is the task page's Uploads card, read beside the task's first wave (`startEarly`) for anyone with `uploads.manage` (Owner, Admin); Crew have no such read. `/upload` itself reads nothing on the server (the token is in the `#fragment`). v4.0's own reads (`drive_status` on Settings) come in through `main`.
+- **Owner priority change (10 Dec, via the advisor):** v5.0 (Hand in work) and v5.5 (Drive links) ship before v4.5; v4.5 goes to the end of the queue, local work kept. The shared pieces v5.0 can take (`core/drive/resumable.ts`, `upload-session.ts`, `endpoints.ts`, `core/upload/*`, `core/lib/size-words.ts`, `refreshDriveQuota`, the fake Google) were listed to the advisor; expect conflicts on them when v5.0 lands.
 - Still before READY: the same-machine A/B (scope in the handoff below), `/upload`'s standalone warm TTFB and last byte from a runner, the owner's written acceptance of the leftover risks (A9/E5, B3, D, B1, S7) at the walk.
 
 ## Earlier handoff (moved from PROGRESS, unchanged)
