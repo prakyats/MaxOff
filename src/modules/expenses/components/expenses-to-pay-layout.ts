@@ -12,6 +12,10 @@ export const PAY_WHO = "flex min-w-[min(10rem,100%)] flex-1 items-center gap-3";
  * The people list's fixed height (rule 2, every card a fixed height): the four drawn rows (Owner,
  * 8 Dec: never a scroll inside the card); more people are behind "+ n more" (`PAY_MORE`).
  */
-export const PAY_LIST = "divide-border min-h-64 divide-y";
+/**
+ * The people list: four rows' room on a laptop (beside the Team card); on a phone, where the card
+ * comes last, it is as tall as its rows (owner's phone walk, 10 Dec 2026).
+ */
+export const PAY_LIST = "divide-border divide-y lg:min-h-64";
 /** The "+ n more" line under the four rows, or a quiet spacer of its height. */
 export const PAY_MORE = "flex min-h-12 items-center gap-3 px-4 py-2 sm:px-5";

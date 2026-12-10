@@ -61,8 +61,13 @@ test.describe.configure({ mode: "parallel" });
  */
 const TRACE_TOLERANCE = 1;
 
-/** A point the skeleton must meet: its selector while held, and the page's once settled. */
-type Point = { held: string; settled: string };
+/**
+ * A point the skeleton must meet: its selector while held, and the page's once settled.
+ * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
+ * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
+ * is still traced on a phone.
+ */
+type Point = { held: string; settled: string; laptopOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -670,10 +675,12 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="team-month-glance-loading"]',
         settled: '[data-slot="team-month-glance"]',
       },
-      // v3.12 (locked design): Expenses to pay beside it, its people list a fixed four rows.
+      // v3.12 (locked design): Expenses to pay beside it on a laptop, its people list a fixed four
+      // rows; on a phone it follows By person and sizes to its content (owner, 10 Dec 2026).
       "expenses to pay": {
         held: '[data-slot="loading-month-expenses"]',
         settled: '[data-slot="month-expenses"]',
+        laptopOnly: true,
       },
       "the first person": {
         held: '[data-slot="loading-team-month-rows"] > :first-child',
@@ -1236,8 +1243,18 @@ async function topsOf(page: Page, selectors: Record<string, string>) {
   }, selectors);
 }
 
-function pick(trace: Readonly<Record<string, Point>>, side: keyof Point): Record<string, string> {
+function pick(
+  trace: Readonly<Record<string, Point>>,
+  side: "held" | "settled",
+): Record<string, string> {
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
+}
+
+/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
+  return Object.fromEntries(
+    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+  );
 }
 
 /** Every traced point that moved past `TRACE_TOLERANCE` (or is missing on either side). */
@@ -1296,7 +1313,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
           await screen.beforeMeasure?.(page);
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {
@@ -1316,11 +1334,10 @@ for (const role of ["owner", "admin", "staff"] as const) {
           // What the page settles to, hydrated: a control may still take its final size then.
           await hydrated(page);
           await screen.settle?.(page);
-          const settled = await topsOf(page, pick(screen.trace, "settled"));
-          expect(
-            movesOf(screen.trace, skeleton, settled),
-            "nothing moves when the data arrives",
-          ).toEqual([]);
+          const settled = await topsOf(page, pick(trace, "settled"));
+          expect(movesOf(trace, skeleton, settled), "nothing moves when the data arrives").toEqual(
+            [],
+          );
         } finally {
           held.release();
           await remove?.();
@@ -1464,7 +1481,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
           const loading = page.locator(`[${screen.marker}]`);
           await expect(loading).toBeVisible();
           await held.held;
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {
