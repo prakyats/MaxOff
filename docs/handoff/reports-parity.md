@@ -28,9 +28,8 @@ Owner rule (8 Dec 2026): every Reports page must be identical to `docs/design/re
 6. End of day · one day: rows open a SHEET (`eod-sheet-row.tsx`); back closes only the sheet.
 7. Working days: while the period runs, the tiles compare with the month before up to the same working day (`comparedPeriod`, unit-tested in `compared.test.ts`), and the By Admin clock and caption count working days (`workingShare`). The calendar (`getSettings` + `listHolidays`) is read only while the period runs, beside the permission check (`checkThenRead`), never in series with the board read. **Declare in the PR:** `+ owner GET /rest/v1/holidays` and `+ owner GET /rest/v1/org_settings` on `/reports/client-work`.
 
-## Still with the owner
-- The client header "Admin X · n active projects" (a new read in the shared client layout). Not built.
-- The five task boxes at 375 px ("Cancelled" hyphenates).
+8. The client header shows the state chip, then "Admin ‹name›" only: no project count and no read of its own (the names come from `loadPeople`, which the layout's ⋯ already reads, `cache()`d). A client the Owner runs, or one with no Admin, shows the chip alone.
+9. End of day Tasks: 3 + 2 boxes on a phone, five in one row from `md`, never hyphenated.
 
 ## Next
 Apply the answers → ONE push on GO → PR full CI + speed A/B (touched routes: /reports, /reports/client-work, /reports/stages, /reports/close/[month], /reports/end-of-day/[date], /clients/[id]) → owner walk.

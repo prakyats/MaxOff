@@ -115,6 +115,8 @@ test.describe("the Owner's client deliverable summary", () => {
       await hydrated(page);
       const section = summary(page);
       await expect(section.getByRole("heading", { name: "Deliverables summary" })).toBeVisible();
+      // Locked drawing (page 4; owner 10 Dec 2026): the header names the client's Admin.
+      await expect(page.locator('[data-slot="client-header-admin"]')).toHaveText(/^Admin \S/);
       await expect(section.getByRole("button", { name: "Custom range" })).toBeVisible();
       await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText(thisMonth());
       // One done, one due today (on track) and, past the 1st, one overdue (v3.4 at a glance): the

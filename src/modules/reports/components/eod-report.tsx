@@ -268,6 +268,16 @@ function AttendanceDots({ people }: { people: EodReport["attendance"]["people"] 
   );
 }
 
+/** The five task boxes: 3 + 2 on a phone (six columns), five across from `md`. */
+const TASK_BOXES_CLASS = "grid grid-cols-6 gap-2 md:grid-cols-5";
+const TASK_BOX_SPAN = [
+  "col-span-2 md:col-span-1",
+  "col-span-2 md:col-span-1",
+  "col-span-2 md:col-span-1",
+  "col-span-3 md:col-span-1",
+  "col-span-3 md:col-span-1",
+] as const;
+
 /**
  * The day's tasks (locked drawing): five boxes (Done, Handed in, Created, Overdue in red, Cancelled)
  * and "n waiting for you" under them; the lists open in a sheet (owner 10 Dec 2026).
@@ -280,17 +290,17 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
       title="Tasks"
       face={
         <span className="flex flex-col text-sm">
-          {/* Five across at every width, as drawn; at 375 px a long word hyphenates. */}
-          <span
-            className="grid grid-cols-5 gap-1.5 px-3 pt-3 pb-3 sm:gap-2 sm:px-4 sm:pt-4"
-            data-slot="eod-task-boxes"
-          >
-            {taskBoxes(tasks).map((box) => (
+          {/* Five across on a laptop; 3 + 2 on a phone (owner, 10 Dec 2026), never hyphenated. */}
+          <span className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")} data-slot="eod-task-boxes">
+            {taskBoxes(tasks).map((box, index) => (
               <span
                 key={box.key}
                 data-slot="eod-task-box"
                 data-box={box.key}
-                className="bg-muted/60 text-muted-foreground h-[4.25rem] min-w-0 rounded-lg px-1.5 py-2 text-xs sm:h-14 sm:px-2.5"
+                className={cn(
+                  "bg-muted/60 text-muted-foreground h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs md:px-1.5",
+                  TASK_BOX_SPAN[index],
+                )}
               >
                 <b
                   className={cn(
@@ -300,9 +310,7 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
                 >
                   {box.value}
                 </b>
-                <span className="block hyphens-auto" lang="en">
-                  {box.label}
-                </span>
+                <span className="block truncate">{box.label}</span>
               </span>
             ))}
           </span>
@@ -643,9 +651,9 @@ export function EodReportSkeleton() {
           <section className="flex min-w-0 flex-col gap-2">
             <DashSectionHeadingSkeleton width="w-14" />
             <div className="border-border bg-card shadow-raised min-w-0 rounded-lg border">
-              <div className="grid grid-cols-5 gap-1.5 px-3 pt-3 pb-3 sm:gap-2 sm:px-4 sm:pt-4">
-                {[0, 1, 2, 3, 4].map((box) => (
-                  <Skeleton key={box} className="h-[4.25rem] rounded-lg sm:h-14" />
+              <div className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")}>
+                {TASK_BOX_SPAN.map((span, box) => (
+                  <Skeleton key={box} className={cn("h-14 rounded-lg", span)} />
                 ))}
               </div>
               <div className="border-border flex min-h-12 items-center border-t px-4">
