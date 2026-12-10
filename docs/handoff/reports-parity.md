@@ -35,3 +35,11 @@ Owner rule (8 Dec 2026): every Reports page must be identical to `docs/design/re
 
 ## Next
 Apply the answers → ONE push on GO → PR full CI + speed A/B (touched routes: /reports, /reports/client-work, /reports/stages, /reports/close/[month], /reports/end-of-day/[date], /clients/[id]) → owner walk.
+
+## Owner's laptop walk (10 Dec 2026): bugs only
+The owner dropped strict parity; only real bugs are fixed here.
+- Kept: the dim › on the current period; By Admin's next action on its own line; Who to ask's even "·"; End of day · a day with bordered square arrows, the date-only title and "Saved …" without a full stop (the list never had one).
+- C4: the End of day calendar's spoken day label says "1 deliverable", "1 task".
+- Left as built: Key people, Active projects, Month close's dividers and width.
+- To the later "Reports polish" version: B6 (a person's month opened from Reports highlights People; the shell picks the active item by path, options in the advisor thread), the A2 wording, and the walker's A3, A4, B1–B5, B7, B8, C1–C3.
+- A1 (proposed absences counted as Absent): by code, both reads count absent only when decided. It waits on the walker's same-person/same-day check.
