@@ -1,9 +1,9 @@
 # phase-v40: v4.0 "Drive connected"
 
-## State (8 Dec 2026)
-- **Paused by the owner, 8 Dec 2026** (via the advisor, after v3.13). Parked on `hold-v40-drive`
-  (`[skip ci]`); `phase-v40` on origin is untouched at cc06f05c. Wait for the advisor's RESUME, then
-  bring this head onto `phase-v40`, merge the latest `main`, `pnpm check`, and push once.
+## State (10 Dec 2026)
+- Paused by the owner 8 Dec (parked on `hold-v40-drive`); **resumed 10 Dec** (advisor). `origin/main`
+  44e2b029 (v3.13) merged: notification kinds 72 → 74; v4.0 adds no internal `app` helper; pgTAP
+  v4.0 178/179, v3.13 180/181. `pnpm check` green on 38adebd.
 - `origin/main` 17844fb (v3.4–v3.12) merged in. Conflicts: guide pictures and PROGRESS took main's;
   notification kinds 71 → 73 (main's `deliverable_not_priced`, `deliverables_no_date` + v4.0's two);
   preview jobs, working-hours specs and guide-shot imports unioned.
