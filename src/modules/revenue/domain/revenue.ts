@@ -1,4 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
+import { formatIST, istDayStart, type ISODate } from "@/core/time";
 
 import {
   amountText,
@@ -770,4 +771,52 @@ export function lakhs(amount: number): string {
   if (Math.abs(amount) < 100000) return formatRupees(Math.round(amount));
   const text = (Math.round((amount / 100000) * 100) / 100).toFixed(2).replace(/0$/, "");
   return `₹${text} L`;
+}
+
+/**
+ * v3.15 V1 (owner, 10 Dec 2026): the last six months, newest first, with two or more months in a
+ * row at ₹0 of ₹0 folded into one line ("No revenue Jul–Sep"). The month the page shows always
+ * keeps its own row.
+ */
+export type MonthListEntry =
+  | { kind: "month"; row: MonthTotalsRow }
+  | { kind: "none"; from: string; to: string; months: number };
+
+export function foldEmptyMonths(
+  newestFirst: readonly MonthTotalsRow[],
+  shown: string,
+): MonthListEntry[] {
+  const out: MonthListEntry[] = [];
+  let run: MonthTotalsRow[] = [];
+  const flush = () => {
+    if (run.length >= 2) {
+      const newest = run[0];
+      const oldest = run[run.length - 1];
+      if (newest && oldest)
+        out.push({ kind: "none", from: oldest.month, to: newest.month, months: run.length });
+    } else {
+      for (const row of run) out.push({ kind: "month", row });
+    }
+    run = [];
+  };
+  for (const row of newestFirst) {
+    const empty = row.totals.potential === 0 && row.totals.achieved === 0;
+    if (empty && row.month.slice(0, 7) !== shown.slice(0, 7)) {
+      run.push(row);
+    } else {
+      flush();
+      out.push({ kind: "month", row });
+    }
+  }
+  flush();
+  return out;
+}
+
+/** "No revenue Jul–Sep" (one year), "No revenue Nov 2025–Jan 2026" (across a year's end). */
+export function noRevenueWords(from: string, to: string): string {
+  const name = (month: string, pattern: string) =>
+    formatIST(istDayStart(`${month.slice(0, 7)}-01` as ISODate), pattern);
+  return from.slice(0, 4) === to.slice(0, 4)
+    ? `No revenue ${name(from, "MMM")}–${name(to, "MMM")}`
+    : `No revenue ${name(from, "MMM yyyy")}–${name(to, "MMM yyyy")}`;
 }

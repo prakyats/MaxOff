@@ -78,6 +78,33 @@ export function ExpensesToPayCard({
     setTarget(group);
   }
 
+  // v3.15 M1 (owner, 10 Dec 2026): at ₹0 the card is one line, as tall as its content (no
+  // stretch beside the Team card, no reserved rows or footer).
+  if (groups.length === 0) {
+    return (
+      <section
+        id="expenses-to-pay"
+        aria-labelledby={`${id}-heading`}
+        className={cn(
+          PAY_CARD,
+          "scroll-mt-[calc(var(--app-safe-top)+2.75rem+1px+1rem)] self-start md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]",
+        )}
+        data-slot="month-expenses"
+        data-empty=""
+      >
+        <div className={PAY_HEAD}>
+          <h2 id={`${id}-heading`} className="text-sm" data-slot="month-expenses-none">
+            <span className="text-muted-foreground text-xs">Expenses to pay</span>{" "}
+            <span className="font-semibold tabular-nums" data-slot="month-expenses-total">
+              {formatRupees(0)}
+            </span>
+            <span className="text-muted-foreground"> · every approved claim is paid</span>
+          </h2>
+        </div>
+      </section>
+    );
+  }
+
   const name = target?.claims[0]?.memberName ?? "";
   const amount = target ? formatRupees(target.paise / 100) : "";
 
@@ -111,7 +138,7 @@ export function ExpensesToPayCard({
           className="text-muted-foreground min-w-0 text-right text-xs"
           data-slot="month-expenses-count"
         >
-          {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
+          {claimsLabel(claims.length)}
           {/* Kept together ("· 2 people" never splits; owner's phone walk): as one block it moves
               to its own line when the line is short, and wraps inside only when even a whole line
               is too narrow, so at large text it never sticks out past the card (v4.5.2; it was
@@ -119,25 +146,17 @@ export function ExpensesToPayCard({
           {earlier ? <span className="inline-block max-w-full">{` · ${earlier}`}</span> : null}
         </p>
       </div>
-      {groups.length === 0 ? (
-        <div className={PAY_LIST}>
-          <p className={cn(PAY_ROW, "text-muted-foreground")} data-slot="month-expenses-none">
-            Every approved claim is paid.
-          </p>
-        </div>
-      ) : (
-        <ul className={PAY_LIST} aria-label="People to pay">
-          {groups.slice(0, PAY_SHOWN).map((group) => (
-            <PersonRow
-              key={group.memberId}
-              group={group}
-              month={month}
-              onPay={open}
-              avatarFileId={avatars[group.memberId] ?? null}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className={PAY_LIST} aria-label="People to pay">
+        {groups.slice(0, PAY_SHOWN).map((group) => (
+          <PersonRow
+            key={group.memberId}
+            group={group}
+            month={month}
+            onPay={open}
+            avatarFileId={avatars[group.memberId] ?? null}
+          />
+        ))}
+      </ul>
       {/* Owner, 8 Dec: four rows as drawn, then "+ n more", which opens everyone in a sheet; a
           quiet spacer keeps the card's height when there are four or fewer. */}
       {groups.length > PAY_SHOWN ? (

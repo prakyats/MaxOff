@@ -189,7 +189,8 @@ export type WaitingStage = {
   buckets: [number, number, number, number, number];
 };
 
-export const AGE_LABELS = ["<1 d", "1–<2 d", "2–<3 d", "over 3–<5 d", "≥5 d"] as const;
+/** v3.15 W1 (owner, 10 Dec 2026): plain words ("3–5 days", not "over 3–<5 d"). */
+export const AGE_LABELS = ["<1 day", "1–2 days", "2–3 days", "3–5 days", "5+ days"] as const;
 
 /** Waiting by age: the five buckets over every stage (they add up to the open count). */
 export function ageBuckets(stages: readonly WaitingStage[]): {
@@ -217,7 +218,7 @@ export function tomorrowWords(buckets: readonly number[]): { text: string; quiet
   const next = buckets[2] ?? 0;
   if (next <= 0) return { text: "None reach 3 days tomorrow.", quiet: true };
   return {
-    text: `${next} ${next === 1 ? "reaches" : "reach"} 3 days tomorrow if nothing moves (the 2–<3 d bucket).`,
+    text: `${next} ${next === 1 ? "reaches" : "reach"} 3 days tomorrow if nothing moves (the 2–3 days bucket).`,
     quiet: false,
   };
 }
@@ -260,3 +261,7 @@ export function stuckByAdmin(
     (a, b) => b.count - a.count || a.label.localeCompare(b.label, "en-IN"),
   );
 }
+
+/** Stuck now's first rows: the 4 oldest on a phone, 8 on a laptop (v3.15 W1, owner 10 Dec 2026). */
+export const STUCK_PHONE_ROWS = 4;
+export const STUCK_LAPTOP_ROWS = 8;

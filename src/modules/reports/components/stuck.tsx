@@ -10,6 +10,8 @@ import { type StageFact, stageWords } from "../domain/owner-reports";
 import {
   AGE_LABELS,
   ageBuckets,
+  STUCK_LAPTOP_ROWS,
+  STUCK_PHONE_ROWS,
   barShare,
   otherWords,
   stageStuck,
@@ -142,9 +144,6 @@ function CardHeading({
 
 // Stuck now ---------------------------------------------------------------------------------------
 
-/** Stuck now's rows on a phone before "+ n more" (owner decision, 8 Dec 2026). */
-const PHONE_ROWS = 4;
-
 /**
  * A card's one quiet line in place of its rows (nothing waits, nothing was ticked): a row's height,
  * so the card is the size of its skeleton's (a heading and one row) and nothing moves on arrival.
@@ -195,7 +194,6 @@ export function StuckNow({
     );
   }
   const longest = items[0]?.waitingDays ?? 0;
-  const more = Math.max(0, items.length - PHONE_ROWS);
   // The edge takes the worst row's tone: red only when something has waited 5 days or more.
   const edge = stuckTone(longest) === "red" ? "border-l-danger" : "border-l-attention";
   return (
@@ -211,9 +209,9 @@ export function StuckNow({
         oneLine
         aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
       />
-      {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more", which shows the
-          rest in place (`StuckMore`, a button: no history); a laptop shows all. */}
-      <StuckMore more={more}>
+      {/* Owner decisions (8 and 10 Dec 2026): the 4 oldest on a phone, 8 on a laptop, then "+ n
+          more", which shows the rest in place, and "Show fewer" (`StuckMore`: buttons, no history). */}
+      <StuckMore total={items.length}>
         <ul className={LIST_CLASS}>
           {items.map((item, index) => {
             const tone = stuckTone(item.waitingDays);
@@ -222,12 +220,13 @@ export function StuckNow({
                 key={item.itemId}
                 data-slot="stuck-row"
                 data-tone={tone}
-                data-more-row={index >= PHONE_ROWS ? "" : undefined}
-                className={
-                  index >= PHONE_ROWS
-                    ? "max-md:hidden max-md:group-data-[open=true]/more:block"
-                    : undefined
-                }
+                data-more-row={index >= STUCK_PHONE_ROWS ? "" : undefined}
+                data-more-row-laptop={index >= STUCK_LAPTOP_ROWS ? "" : undefined}
+                className={cn(
+                  index >= STUCK_PHONE_ROWS &&
+                    "max-md:hidden max-md:group-data-[open=true]/more:block",
+                  index >= STUCK_LAPTOP_ROWS && "md:hidden md:group-data-[open=true]/more:block",
+                )}
               >
                 <DrillLink href={stuckHref(item)} className={LINK_ROW_CLASS}>
                   <Words
@@ -411,8 +410,15 @@ export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
                 <span
                   className={cn(VALUE_CELL, "text-sm font-medium whitespace-nowrap tabular-nums")}
                 >
-                  {stage.open}
-                  {stuck > 0 ? <span className="text-attention"> · {stuck} stuck</span> : null}
+                  {/* v3.15 W1: "9 stuck" when every one is, not "9 · 9 stuck". */}
+                  {stuck > 0 && stuck === stage.open ? (
+                    <span className="text-attention">{stuck} stuck</span>
+                  ) : (
+                    <>
+                      {stage.open}
+                      {stuck > 0 ? <span className="text-attention"> · {stuck} stuck</span> : null}
+                    </>
+                  )}
                 </span>
               </li>
             );

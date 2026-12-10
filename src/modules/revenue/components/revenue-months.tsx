@@ -9,7 +9,13 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { MonthCloseStates } from "../domain/month-close";
 import { monthRowState } from "../domain/month-close-view";
-import { lakhs, type MonthTotalsRow, revenueHref } from "../domain/revenue";
+import {
+  foldEmptyMonths,
+  lakhs,
+  type MonthTotalsRow,
+  noRevenueWords,
+  revenueHref,
+} from "../domain/revenue";
 
 import { REVENUE_CARD, REVENUE_SECTION } from "./revenue-layout";
 
@@ -74,7 +80,20 @@ export async function RevenueMonths({
         <span className="text-muted-foreground text-xs font-normal">opens the month</span>
       </h2>
       <ul className={REVENUE_CARD}>
-        {newest.map((row) => {
+        {foldEmptyMonths(newest, shown).map((entry) => {
+          // v3.15 V1: months in a row with nothing priced and nothing achieved, as one line.
+          if (entry.kind === "none") {
+            return (
+              <li
+                key={`none-${entry.from}`}
+                data-slot="revenue-months-none"
+                className="text-muted-foreground flex min-h-11 items-center px-4 py-2.5 text-sm"
+              >
+                {noRevenueWords(entry.from, entry.to)}
+              </li>
+            );
+          }
+          const row = entry.row;
           const current = row.month.slice(0, 7) === shown.slice(0, 7);
           const name = monthWords(row.month);
           const state = monthRowState(row.month, thisMonth, close);

@@ -26,6 +26,9 @@ import {
 /** The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 px, strip, Worked 80, Also up to 200, To pay 80, the chevron. */
 const PERSON_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_minmax(0,200px)_80px_16px] xl:gap-4";
+/** v3.15 M1 (owner, 10 Dec 2026): without "Also" when no row has anything for it. */
+const PERSON_GRID_NO_ALSO =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_80px_16px] xl:gap-4";
 const PERSON_ROW = "min-h-14 px-4 py-3 xl:px-5 xl:py-2.5";
 const PERSON_CARD = "border-border bg-card shadow-raised overflow-hidden rounded-lg border";
 
@@ -44,20 +47,20 @@ function AlsoWords({ also }: { also: ReturnType<typeof monthAlso> }) {
 }
 
 /** The laptop header over the rows: Person · the days · Worked · Also · To pay. */
-function PersonHead({ days }: { days: ReactNode }) {
+function PersonHead({ days, also }: { days: ReactNode; also: boolean }) {
   return (
     <div
       aria-hidden
       data-slot="team-month-head"
       className={cn(
-        PERSON_GRID,
+        also ? PERSON_GRID : PERSON_GRID_NO_ALSO,
         "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs xl:grid",
       )}
     >
       <span>Person</span>
       <span>{days}</span>
       <span className="text-right">Worked</span>
-      <span>Also</span>
+      {also ? <span>Also</span> : null}
       <span className="text-right">To pay</span>
       <span />
     </div>
@@ -118,11 +121,12 @@ export function TeamMonthList({
       />
     );
   }
+  const anyAlso = summaries.some((summary) => monthAlso(summary).length > 0);
   return (
     <section aria-label="By person" className="flex flex-col gap-2" data-slot="team-month-people">
       <PersonHeading />
       <div className={PERSON_CARD}>
-        <PersonHead days={days} />
+        <PersonHead days={days} also={anyAlso} />
         <ul data-slot="team-month" className="divide-border divide-y">
           {summaries.map((summary) => {
             const of = soFar?.get(summary.memberId) ?? summary.workingDays;
@@ -141,7 +145,7 @@ export function TeamMonthList({
                 <DrillLink
                   href={`/people/${summary.memberId}/month?month=${month}`}
                   className={cn(
-                    PERSON_GRID,
+                    anyAlso ? PERSON_GRID : PERSON_GRID_NO_ALSO,
                     PERSON_ROW,
                     "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
                   )}
@@ -177,9 +181,11 @@ export function TeamMonthList({
                   >
                     {worked}
                   </span>
-                  <span className="hidden min-w-0 text-xs xl:block" data-slot="team-month-also">
-                    <AlsoWords also={also} />
-                  </span>
+                  {anyAlso ? (
+                    <span className="hidden min-w-0 text-xs xl:block" data-slot="team-month-also">
+                      <AlsoWords also={also} />
+                    </span>
+                  ) : null}
                   <span
                     className={cn(
                       "hidden text-right text-sm whitespace-nowrap tabular-nums xl:block",
@@ -234,6 +240,7 @@ export function TeamMonthListSkeleton({ legend }: { legend: ReactNode }) {
       <PersonHeading />
       <div className={PERSON_CARD}>
         <PersonHead
+          also
           days={
             <span className="flex h-4 items-center">
               <Skeleton className="h-3 w-36" />

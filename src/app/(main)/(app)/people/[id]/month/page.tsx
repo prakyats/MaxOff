@@ -18,7 +18,13 @@ import {
   PersonMonthGlance,
   workingSoFar,
 } from "@/modules/attendance";
-import { calendarDays, listPeopleDays, stripsOf, stripTally } from "@/modules/reports";
+import {
+  calendarDays,
+  listPeopleDays,
+  listPeopleTasks,
+  stripsOf,
+  stripTally,
+} from "@/modules/reports";
 import { listMemberMonthClaims, listMemberUnpaidClaims, personClaims } from "@/modules/expenses";
 import { MemberMonthClaims } from "@/modules/expenses/components/member-month-claims";
 
@@ -69,12 +75,20 @@ export default async function PersonMonthPage({
   // v3.12 (locked design): the month calendar reads the day strips' words (the Month row's own
   // read, so the two always agree) and the late starts' clock times, beside the summary.
   // Claims (owner, 8 Dec): the month's, plus every approved claim still unpaid from other months.
-  const [summaries, monthClaims, unpaidClaims, peopleDays, lateStarts] = await Promise.all([
+  // v3.15 M2 (owner, 10 Dec 2026): "1 open · 1 overdue" on their tasks card, from Tasks by
+  // person's own read (`report_people_v2`, the Owner's), so the two always agree.
+  const seesTasks = can(viewer.role, "reports.all");
+  const [summaries, monthClaims, unpaidClaims, peopleDays, lateStarts, tasks] = await Promise.all([
     getMonthSummary(month, person.id, { hours: true }),
     seesExpenses ? listMemberMonthClaims(person.id, range) : Promise.resolve(null),
     seesExpenses ? listMemberUnpaidClaims(person.id) : Promise.resolve([]),
     listPeopleDays(range.first, range.last),
     listLateStarts(person.id, month),
+    seesTasks
+      ? listPeopleTasks(range.first, range.last).then(
+          (rows) => rows.find((row) => row.memberId === person.id) ?? null,
+        )
+      : Promise.resolve(null),
   ]);
   const summary = summaries[0] ?? null;
   const claims = monthClaims ? personClaims(monthClaims, unpaidClaims) : null;
@@ -128,7 +142,7 @@ export default async function PersonMonthPage({
           {claims ? (
             <MemberMonthClaims groups={claims} today={today} personName={person.fullName} />
           ) : null}
-          {/* v3.12 (locked design): their tasks are one tap away; no task number is repeated here. */}
+          {/* v3.12 (locked design): their tasks are one tap away; v3.15 M2: with their open and overdue now. */}
           <DrillLink
             href={`/reports/people#person-${person.id}`}
             data-slot="person-month-tasks"
@@ -136,8 +150,17 @@ export default async function PersonMonthPage({
           >
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium break-words">{name}&apos;s tasks</span>
-              <span className="text-muted-foreground text-xs">
-                Completed, open and overdue for the period
+              <span className="text-muted-foreground text-xs" data-slot="person-month-tasks-counts">
+                {tasks ? (
+                  <>
+                    {tasks.openNow} open ·{" "}
+                    <span className={tasks.overdueNow > 0 ? "text-danger font-medium" : undefined}>
+                      {tasks.overdueNow} overdue
+                    </span>
+                  </>
+                ) : (
+                  "Completed, open and overdue for the period"
+                )}
               </span>
             </span>
             <span className="text-muted-foreground shrink-0 text-xs">Tasks by person</span>

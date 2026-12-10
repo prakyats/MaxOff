@@ -4,7 +4,7 @@ import { cn } from "@/core/lib/utils";
 import { GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { additionalLeaveWords, dayFigure, type MonthSummary } from "../domain/summary";
+import { dayFigure, type MonthSummary } from "../domain/summary";
 
 const CARD =
   "border-border bg-card shadow-raised flex flex-col gap-4 rounded-xl border px-4 py-4 sm:px-5";
@@ -55,7 +55,6 @@ export function PersonMonthGlance({
       tone: "text-attention",
     },
   ] as const;
-  const leaveSum = additionalLeaveWords(summary);
   return (
     <section aria-label="Their month" data-slot="person-month" className={CARD}>
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
@@ -75,7 +74,8 @@ export function PersonMonthGlance({
           {counts.map((count) => (
             <div
               key={count.key}
-              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
+              // v3.15 M2: the number and its word on one line, never the number over the word.
+              className="flex min-w-0 items-baseline gap-x-2 whitespace-nowrap"
               data-part={count.key}
             >
               <span
@@ -100,12 +100,14 @@ export function PersonMonthGlance({
         <Box
           slot="person-month-additional"
           value={dayFigure(summary.additionalLeave)}
-          label={leaveSum ? `Additional leave = ${leaveSum}` : "Additional leave"}
+          // v3.15 M2 (owner, 10 Dec 2026): plain words, not "Additional leave = 8 absent".
+          label={`Absent (unpaid) · ${dayFigure(summary.additionalLeave)} ${summary.additionalLeave === 1 ? "day" : "days"}`}
         />
         <Box
           slot="person-month-comp"
           value={dayFigure(summary.compLeaveDays)}
-          label={`Comp leave · ${dayFigure(summary.creditsGranted)} ${summary.creditsGranted === 1 ? "credit" : "credits"}`}
+          // v3.15 M2: comp leave earned, in days.
+          label={`Comp leave · ${dayFigure(summary.creditsGranted)} ${summary.creditsGranted === 1 ? "day" : "days"}`}
         />
         <Box slot="person-month-overtime" value={summary.overtimeNotes} label="Overtime notes" />
       </div>
