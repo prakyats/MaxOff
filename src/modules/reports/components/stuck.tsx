@@ -29,6 +29,7 @@ import {
   waitingWords,
 } from "../domain/stuck";
 import { GhostWords } from "./glance";
+import { StuckMore } from "./stuck-more";
 import { CARD_CLASS } from "./owner-reports";
 
 /**
@@ -200,7 +201,7 @@ export function StuckNow({
   return (
     <section
       aria-labelledby="stuck-now-title"
-      className={cn(CARD_CLASS, "group/stuck border-l-4", edge)}
+      className={cn(CARD_CLASS, "border-l-4", edge)}
       data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
@@ -210,61 +211,45 @@ export function StuckNow({
         oneLine
         aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
       />
-      {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more ›", which shows the
-          rest in place (a checkbox: a view control, no history, no script); a laptop shows all. */}
-      {more > 0 ? (
-        <input
-          type="checkbox"
-          id="stuck-more"
-          data-more=""
-          className="peer sr-only md:hidden"
-          aria-label={`Show ${more} more`}
-        />
-      ) : null}
-      <ul className={LIST_CLASS}>
-        {items.map((item, index) => {
-          const tone = stuckTone(item.waitingDays);
-          return (
-            <li
-              key={item.itemId}
-              data-slot="stuck-row"
-              data-tone={tone}
-              className={
-                index >= PHONE_ROWS
-                  ? "max-md:hidden max-md:group-has-[input[data-more]:checked]/stuck:block"
-                  : undefined
-              }
-            >
-              <DrillLink href={stuckHref(item)} className={LINK_ROW_CLASS}>
-                <Words
-                  title={`${item.clientName} · ${item.itemTitle}`}
-                  line={stuckWhere(item, viewerId)}
-                />
-                <Bar share={barShare(item.waitingDays, longest)} tone={tone} />
-                <span
-                  className={cn(
-                    VALUE_CELL,
-                    "text-sm font-medium whitespace-nowrap tabular-nums",
-                    VALUE_TONE[tone],
-                  )}
-                >
-                  {waitingWords(item.waitingDays)}
-                </span>
-              </DrillLink>
-            </li>
-          );
-        })}
-      </ul>
-      {more > 0 ? (
-        <label
-          htmlFor="stuck-more"
-          data-slot="stuck-more"
-          className="pressable text-foreground border-border peer-focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-1 border-t px-1 text-sm font-medium group-has-[input[data-more]:checked]/stuck:hidden peer-focus-visible:ring-2 md:hidden"
-        >
-          + {more} more
-          <span aria-hidden>›</span>
-        </label>
-      ) : null}
+      {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more", which shows the
+          rest in place (`StuckMore`, a button: no history); a laptop shows all. */}
+      <StuckMore more={more}>
+        <ul className={LIST_CLASS}>
+          {items.map((item, index) => {
+            const tone = stuckTone(item.waitingDays);
+            return (
+              <li
+                key={item.itemId}
+                data-slot="stuck-row"
+                data-tone={tone}
+                data-more-row={index >= PHONE_ROWS ? "" : undefined}
+                className={
+                  index >= PHONE_ROWS
+                    ? "max-md:hidden max-md:group-data-[open=true]/more:block"
+                    : undefined
+                }
+              >
+                <DrillLink href={stuckHref(item)} className={LINK_ROW_CLASS}>
+                  <Words
+                    title={`${item.clientName} · ${item.itemTitle}`}
+                    line={stuckWhere(item, viewerId)}
+                  />
+                  <Bar share={barShare(item.waitingDays, longest)} tone={tone} />
+                  <span
+                    className={cn(
+                      VALUE_CELL,
+                      "text-sm font-medium whitespace-nowrap tabular-nums",
+                      VALUE_TONE[tone],
+                    )}
+                  >
+                    {waitingWords(item.waitingDays)}
+                  </span>
+                </DrillLink>
+              </li>
+            );
+          })}
+        </ul>
+      </StuckMore>
       <StuckSplit items={items} viewerId={viewerId} admins={admins} place="rows" />
       <p className={NOTE_CLASS}>
         Open deliverables whose next stage has waited more than 3 days. Amber over 3 days, red from

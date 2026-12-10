@@ -112,7 +112,8 @@ export function ExpensesToPayCard({
           data-slot="month-expenses-count"
         >
           {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
-          {earlier ? ` · ${earlier}` : null}
+          {/* Kept on one line ("· 2 people" never splits; owner's phone walk). */}
+          {earlier ? <span className="whitespace-nowrap">{` · ${earlier}`}</span> : null}
         </p>
       </div>
       {groups.length === 0 ? (

@@ -182,6 +182,11 @@ test.describe("Where work is stuck", () => {
       await expect(rows.filter({ visible: true })).toHaveCount(4);
       const more = stuckNow.locator('[data-slot="stuck-more"]');
       await expect(more).toHaveText(`+ ${all - 4} more›`);
+      // A real button (owner's phone walk, 10 Dec 2026), not a checkbox under a label.
+      await expect(stuckNow.getByRole("button", { name: /more/ })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
       expect((await more.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       const url = page.url();
       await more.click();

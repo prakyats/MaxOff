@@ -4,16 +4,17 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/core/ui/primitives/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/core/ui/primitives/dialog";
 
 /**
  * A row of one day's End of day report that opens its details in a sheet (locked drawing "End of
- * day · a day"; owner 10 Dec 2026: "A sheet with…"). The sheet is a layer: back closes it and
+ * day · a day"; owner 10 Dec 2026: "A sheet with…"): the shared Dialog, a bottom sheet on a phone
+ * (the mobile standard, owner's phone walk) and a dialog on a laptop. A layer: back closes it and
  * nothing else (§14.2 a). The row's face and the sheet's body are drawn by the server.
  */
 export function EodSheetRow({
@@ -32,8 +33,8 @@ export function EodSheetRow({
   children: ReactNode;
 }) {
   return (
-    <Sheet>
-      <SheetTrigger asChild>
+    <Dialog>
+      <DialogTrigger asChild>
         {/* pending: none — it opens a sheet over the day (a layer), saves nothing. */}
         <button
           type="button"
@@ -45,13 +46,17 @@ export function EodSheetRow({
         >
           {face}
         </button>
-      </SheetTrigger>
-      <SheetContent side="right" data-slot={`${slot}-sheet`} className="gap-4 overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        <div className="flex min-w-0 flex-col gap-3 px-4 pb-6">{children}</div>
-      </SheetContent>
-    </Sheet>
+      </DialogTrigger>
+      <DialogContent
+        data-slot={`${slot}-sheet`}
+        className="md:max-w-md"
+        aria-describedby={undefined}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <div className="flex min-w-0 flex-col gap-3">{children}</div>
+      </DialogContent>
+    </Dialog>
   );
 }
