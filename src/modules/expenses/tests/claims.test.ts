@@ -8,6 +8,7 @@ import {
   payGroups,
   personClaims,
   unpaidSoFar,
+  expensesRowHref,
   claimActions,
   claimDetail,
   claimOutcome,
@@ -180,6 +181,14 @@ describe("the Reports landing's expenses to pay (v3.7)", () => {
       ),
     ).toEqual({ paise: 120030, count: 3, earlier: 1 });
     expect(unpaidSoFar([], "2026-12-01")).toEqual({ paise: 0, count: 0, earlier: 0 });
+  });
+
+  it("the row opens the one person's month, or Month's card when several are owed", () => {
+    expect(expensesRowHref([{ memberId: "a" }, { memberId: "a" }])).toBe("/people/a/month");
+    expect(expensesRowHref([{ memberId: "a" }, { memberId: "b" }])).toBe(
+      "/reports/month#expenses-to-pay",
+    );
+    expect(expensesRowHref([])).toBe("/reports/month#expenses-to-pay");
   });
 });
 

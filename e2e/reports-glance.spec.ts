@@ -335,8 +335,21 @@ test.describe("Reports at a glance", () => {
       await expect(row.locator('[data-slot="team-expenses-page"]')).toHaveText(
         /^\d+ claims? · Month$/,
       );
+      // Owner, 10 Dec 2026: one person owed → their month; several → Month's card.
+      const owed = new Set(
+        (
+          await serviceSelect<{ member_id: string }>(
+            "expense_claims?state=eq.approved&select=member_id",
+          )
+        ).map((claim) => claim.member_id),
+      );
+      const [only] = owed;
       await row.click();
-      await expect(page).toHaveURL(/\/reports\/month$/);
+      await expect(page).toHaveURL(
+        owed.size === 1 && only
+          ? new RegExp(`/people/${only}/month$`)
+          : /\/reports\/month#expenses-to-pay$/,
+      );
     } finally {
       await serviceRest(`expense_claims?note=eq.${encodeURIComponent(note)}`, { method: "DELETE" });
     }

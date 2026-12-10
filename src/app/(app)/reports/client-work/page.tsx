@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { startEarly } from "@/core/lib/start-early";
+import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { requirePermission } from "@/core/permissions/server";
 import { istDayStart, todayIST, toISTDate } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
@@ -20,6 +20,9 @@ import {
   previousPeriod,
   previousWords,
   periodClockCaption,
+  comparedPeriod,
+  comparedWords,
+  workingShare,
   byNeed,
   ByClientRows,
   type ClientRow,
@@ -38,6 +41,7 @@ import {
 } from "@/modules/reports";
 
 import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
+import { getSettings, listHolidays } from "@/modules/settings";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
@@ -61,13 +65,31 @@ export default async function ClientWorkReportPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [me, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
+  const params = await searchParams;
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
+  // Owner, 10 Dec 2026: while the period runs, the tiles compare with the same working day of the
+  // month before and the By Admin clock counts working days, so the business calendar (weekly off
+  // and holidays: two small reads) is read beside the permission check, never after it.
+  const running = today >= period.from && today <= period.to;
+  const [me, calendar] = await checkThenRead(
+    requirePermission("reports.all"),
+    running
+      ? Promise.all([getSettings(), listHolidays()]).then(([settings, holidays]) => ({
+          weeklyOffDays: settings.weeklyOffDays,
+          holidays: holidays.map((holiday) => holiday.date),
+        }))
+      : Promise.resolve(null),
+  );
   // By client (the default) or By Admin (owner 29 Nov 2026): a view control, the period kept.
   const view = clientWorkView(params.view);
   const query = clientWorkQuery(view);
-  const before = previousPeriod(period);
+  const compared = calendar
+    ? comparedPeriod(period, today, calendar)
+    : { before: previousPeriod(period), workingDay: null };
+  const before = compared.before;
+  const share = calendar ? workingShare(period, today, calendar) : null;
+  const comparedLine = comparedWords(period, today, compared.workingDay);
   // By client (v3.9): one read, report_client_board_v3 (the rows, their stuck and nothing planned).
   const facts =
     view === "client" ? listClientRows(period.from, period.to, before.from, before.to) : null;
@@ -101,7 +123,12 @@ export default async function ClientWorkReportPage({
       ) : null}
       {facts ? (
         <Suspense fallback={<ClientWorkSkeleton />}>
-          <ClientWorkSection facts={facts} ownerId={me.id} prior={previousWords(period, today)} />
+          <ClientWorkSection
+            facts={facts}
+            ownerId={me.id}
+            prior={previousWords(period, today)}
+            compared={comparedLine}
+          />
         </Suspense>
       ) : null}
       {board && directory && adminFacts ? (
@@ -113,6 +140,8 @@ export default async function ClientWorkReportPage({
             ownerId={me.id}
             period={period}
             today={today}
+            share={share}
+            compared={comparedLine}
           />
         </Suspense>
       ) : null}
@@ -129,11 +158,14 @@ async function ClientWorkSection({
   facts,
   ownerId,
   prior,
+  compared,
 }: {
   facts: Promise<ClientRow[]>;
   ownerId: string;
   /** The period before, named ("Nov"): the tiles' words. */
   prior: string;
+  /** The line under the tiles ("Compared with the same point in November (working day 16)."). */
+  compared: string;
 }) {
   const rows = await facts;
   const runnerOf = (row: ClientRow) =>
@@ -144,7 +176,7 @@ async function ClientWorkSection({
         : "An Admin";
   return (
     <div className="flex min-w-0 flex-col gap-4" data-slot="client-work-report">
-      <TeamStrip totals={sumBoard(rows)} prior={prior} />
+      <TeamStrip totals={sumBoard(rows)} prior={prior} compared={compared} />
       <ByClientRows rows={byNeed(rows)} runnerOf={runnerOf} />
     </div>
   );
@@ -162,6 +194,8 @@ async function ByAdminSection({
   ownerId,
   period,
   today,
+  share,
+  compared,
 }: {
   rows: Promise<BoardClient[]>;
   directory: Promise<TeamMember[]>;
@@ -170,12 +204,14 @@ async function ByAdminSection({
   ownerId: string;
   period: Period;
   today: string;
+  /** Working days gone (0–100) while the period runs; null once it has ended. */
+  share: number | null;
+  compared: string;
 }) {
   const [clients, members, factRows] = await Promise.all([rows, directory, adminFacts]);
   const people = new Map(members.map((member) => [member.id, member]));
   const groups = boardByAdmin(clients, (id) => people.get(id)?.fullName ?? "An Admin", ownerId);
   const factsOf = new Map(factRows.map((row) => [row.adminId, row]));
-  const share = periodShare(period, today);
   const prior = previousWords(period, today);
   const daysAgo = (at: string) =>
     Math.round((istDayStart(today).getTime() - istDayStart(toISTDate(at)).getTime()) / 86_400_000);
@@ -187,7 +223,7 @@ async function ByAdminSection({
         </p>
       ) : (
         <>
-          <TeamStrip totals={sumBoard(clients)} prior={prior} />
+          <TeamStrip totals={sumBoard(clients)} prior={prior} compared={compared} />
           {/* v3.10: Where work is stuck's "Lata 3" lands on that Admin's card. */}
           <ScrollToHashCard />
           <AdminJumpList groups={groups} />
@@ -209,10 +245,10 @@ async function ByAdminSection({
                       : null
                   }
                   facts={facts}
-                  share={share}
+                  share={share ?? periodShare(period, today)}
                   daysLeft={daysLeftIn(period, today)}
                   clockWords={clockWords(period, today)}
-                  clockCaption={periodClockCaption(period, today, group.totals)}
+                  clockCaption={periodClockCaption(share, group.totals)}
                   periodWords={periodPhrase(period, today)}
                   prior={prior}
                   toldDays={facts?.toldAt ? daysAgo(facts.toldAt) : null}

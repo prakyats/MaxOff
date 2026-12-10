@@ -484,8 +484,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "client work",
     trace: {
       "team strip": {
-        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2) > div:first-child',
         settled: '[data-slot="team-strip"]',
+      },
+      // The jump list under the tiles and their compared line (locked drawing, page 3).
+      "jump list": {
+        held: '[data-slot="loading-admin-jump"]',
+        settled: '[data-slot="admin-jump-list"]',
       },
       "view switch": {
         held: '[data-slot="client-work-view"]',
@@ -969,8 +974,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): the deliverable summary and Key people under the two active projects, then the
-  // contacts under the tasks line.
+  // Owner; locked drawing, page 4): the deliverable summary first with Key people beside it, the
+  // two active projects under them, then the contacts.
   {
     role: "owner",
     path: "/clients/:client",
@@ -978,17 +983,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
-      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      // The Owner's deliverable summary, first (locked drawing, page 4).
       "deliverables summary": {
         held: '[data-slot="loading-client-deliverables"]',
         settled: '[data-slot="client-deliverables"]',
       },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
+        held: '[data-slot="loading-client-overview"] > div:first-child > div:last-child > div:first-child',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3) ul',
         settled: '[data-slot="contact-list"]',
       },
     },

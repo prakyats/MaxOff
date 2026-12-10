@@ -214,15 +214,25 @@ export function ByClientRowsSkeleton() {
   );
 }
 
-/** Client work · By client while it loads: the four tiles (`TeamStrip`'s shape), then the rows. */
-export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot?: string }) {
+/** The tiles' notes as drawn, traced unseen so a note that wraps on a phone wraps here too. */
+const TILE_NOTES = [
+  "4 fewer than Nov",
+  "+2 from before",
+  "6 pts better than Nov",
+  "28 of 31 done · 2 pts better",
+] as const;
+
+/**
+ * `TeamStrip` while it loads (both views): the four tiles (label, figure, note) and the line under
+ * them ("Compared with the same point in November (working day 16).").
+ */
+export function TeamStripSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
-      <span className="sr-only">Loading the client-work report</span>
+    <div className="flex min-w-0 flex-col gap-1.5" aria-hidden>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[0, 1, 2, 3].map((tile) => (
+        {TILE_NOTES.map((note) => (
           <div
-            key={tile}
+            key={note}
             className="border-border bg-card flex flex-col gap-0.5 rounded-lg border px-3 py-2"
           >
             <span className="flex h-4 items-center">
@@ -231,12 +241,25 @@ export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot
             <span className="flex h-[1.875rem] items-center">
               <Skeleton className="h-6 w-12 max-w-full" />
             </span>
-            <span className="flex h-4 items-center">
-              <Skeleton className="h-3 w-20 max-w-full" />
+            <span className="text-xs">
+              <GhostWords text={note} />
             </span>
           </div>
         ))}
       </div>
+      <p className="text-xs">
+        <GhostWords text="Compared with the same point in November (working day 16)." />
+      </p>
+    </div>
+  );
+}
+
+/** Client work · By client while it loads: the four tiles (`TeamStrip`'s shape), then the rows. */
+export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
+      <span className="sr-only">Loading the client-work report</span>
+      <TeamStripSkeleton />
       <ByClientRowsSkeleton />
     </div>
   );

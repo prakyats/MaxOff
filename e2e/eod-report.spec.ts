@@ -144,12 +144,20 @@ test.describe("Reports → End of day, as the Owner", () => {
       await expect(page.locator('[data-slot="eod-attendance-line"]')).toContainText(
         "1 present · 0 on leave · 0 absent · 1 end not recorded",
       );
-      const person = page.locator('[data-slot="eod-person"]').filter({ hasText: "Local Staff" });
+      // Owner, 10 Dec 2026: each row opens its details in a sheet; back closes the sheet only.
+      await hydrated(page);
+      await page.locator('[data-slot="eod-attendance-row"]').click();
+      const people = page.locator('[data-slot="eod-attendance-row-sheet"]');
+      const person = people.locator('[data-slot="eod-person"]').filter({ hasText: "Local Staff" });
       await expect(person).toContainText("Started 9:30 am");
       await expect(person).toContainText("End of day not recorded");
-      await expect(page.locator('[data-slot="eod-decision-lines"]')).toContainText(
-        "2 expense claims decided",
-      );
+      await page.goBack();
+      await expect(people).toHaveCount(0);
+      await page.locator('[data-slot="eod-decisions-row"]').click();
+      await expect(
+        page.locator('[data-slot="eod-decisions-row-sheet"] [data-slot="eod-decision-lines"]'),
+      ).toContainText("2 expense claims decided");
+      await page.goBack();
       expect(await page.locator("main").textContent()).not.toMatch(/₹|\d+\.\d{2}\b/);
 
       // A day that has not come.
@@ -195,7 +203,7 @@ test.describe("Reports → End of day, as the Owner", () => {
       await hydrated(page);
       const section = page.locator('[data-slot="eod-client-work"]');
       await expect(section).toBeVisible();
-      // v3.1: one row per Admin with the By Admin status; its deliverables fold under it.
+      // v3.1: one row per Admin with the By Admin status; its deliverables open in a sheet.
       const row = section
         .locator('[data-slot="eod-client-admin"]')
         .filter({ hasText: "Local Admin" });
@@ -203,9 +211,12 @@ test.describe("Reports → End of day, as the Owner", () => {
       await expect(row.locator('[data-slot="eod-client-admin-line"]')).toContainText(
         /\d+ done · \d+ overdue/,
       );
-      const item = section.locator('[data-slot="eod-client-item"]').filter({ hasText: title });
-      await expect(item).toBeHidden();
-      await row.locator("summary").click();
+      await expect(row.locator('[data-slot="eod-admin-bar"]')).toBeVisible();
+      const item = page
+        .locator('[data-slot="eod-client-admin-sheet"] [data-slot="eod-client-item"]')
+        .filter({ hasText: title });
+      await expect(item).toHaveCount(0);
+      await row.click();
       await expect(item).toBeVisible();
       expect(await section.textContent()).not.toMatch(/₹|\d+\.\d{2}\b/);
     } finally {
@@ -229,7 +240,7 @@ test.describe("Reports → End of day, as the Owner", () => {
     await expect(page.locator("main")).not.toContainText("Approved ·");
     // No accidental taps (spec rule 6): every row, tile and fold is at least 44 px tall.
     const targets = page.locator(
-      'main [data-slot^="eod-strip-"], main [data-slot="eod-report"] summary',
+      'main [data-slot^="eod-strip-"], main [data-slot="eod-report"] button[data-slot]',
     );
     const count = await targets.count();
     expect(count).toBeGreaterThan(0);
@@ -252,9 +263,16 @@ test.describe("Reports → End of day, as the Owner", () => {
     await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
     await hydrated(page);
-    // v3.1: a fold is a view control: opening one adds no history (§14.2), so back leaves the day.
-    const fold = page.locator('[data-slot="eod-report"] summary').first();
-    if ((await fold.count()) > 0) await fold.click();
+    // Owner, 10 Dec 2026: a row opens a sheet; back closes only the sheet, then leaves the day.
+    const row = page.locator('[data-slot="eod-report"] button[data-slot]').first();
+    if ((await row.count()) > 0) {
+      await row.click();
+      const sheet = page.locator('[data-slot$="-row-sheet"], [data-slot="eod-client-admin-sheet"]');
+      await expect(sheet).toBeVisible();
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    }
     await expectBackStack(page, [{ url: /\/reports\/end-of-day$/ }, { url: /\/reports$/ }]);
     // The on-screen back control (§14.2 k) goes back too, adding nothing: reached the same way
     // (a `goto` here would open the day with /reports beneath it, and the control rightly goes

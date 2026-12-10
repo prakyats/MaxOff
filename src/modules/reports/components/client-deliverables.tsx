@@ -351,7 +351,7 @@ function SummaryBody({
             )}
           >
             <span className="text-muted-foreground min-w-0 flex-1">{sent}</span>
-            <span className="text-muted-foreground hidden text-xs sm:inline">History</span>
+            <span className="text-muted-foreground hidden text-xs sm:inline">Sent back</span>
             <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
           </button>
         ) : (

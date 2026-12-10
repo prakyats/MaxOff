@@ -19,15 +19,18 @@ Owner rule (8 Dec 2026): every Reports page must be identical to `docs/design/re
 - e2e: client-deliverables (month name, Show adds no history, jump list), where-work-is-stuck (+ n more), eod-report (day arrows).
 - Guide text updated (owner.ts). Pictures are paused.
 
-## Waiting on the owner ([Q] sent to the advisor)
-- Team expenses: drop "· n from earlier"? Expenses row tap: which person's month?
-- Trend colours (better green / worse neutral, as built).
-- The "Compared with the same point in November (working day 16)." line: today the comparison covers the WHOLE previous period. Options A (same point) or B (truthful words). The line is not built yet.
-- The By Admin caption: working days (needs a read) or calendar days (built: "n% of the month gone").
-- Client header "Admin X · n active projects": needs a read in the shared client layout (rule: none). Not built.
-- Sent-back row label: "History" or "Sent back".
-- "Who to ask" in the header (laptop) or kept under the rows.
-- End of day rows: they fold in place; the drawing's table says sheets.
+## Owner answers (10 Dec 2026, through the advisor), all built
+1. Landing expenses row: one person owed → `/people/<id>/month`; several → `/reports/month#expenses-to-pay` (`expensesRowHref`). The Team card keeps "· n from earlier" (owner, 3 Dec).
+2. Trend words: "better" green, "worse" neutral (red only for overdue or absent).
+3. Compared line: this month "Compared with the same point in November (working day N)."; a past month "Compared with November."; a week "Compared with last week."; custom "Compared with the same number of days before." (`comparedWords`).
+4. The client page's sent-back row reads "Sent back".
+5. Who to ask: in Stuck now's header on a laptop (44 px links, no label, as drawn), under the rows on a phone (`StuckSplit place`).
+6. End of day · one day: rows open a SHEET (`eod-sheet-row.tsx`); back closes only the sheet.
+7. Working days: while the period runs, the tiles compare with the month before up to the same working day (`comparedPeriod`, unit-tested in `compared.test.ts`), and the By Admin clock and caption count working days (`workingShare`). The calendar (`getSettings` + `listHolidays`) is read only while the period runs, beside the permission check (`checkThenRead`), never in series with the board read. **Declare in the PR:** `+ owner GET /rest/v1/holidays` and `+ owner GET /rest/v1/org_settings` on `/reports/client-work`.
+
+## Still with the owner
+- The client header "Admin X · n active projects" (a new read in the shared client layout). Not built.
+- The five task boxes at 375 px ("Cancelled" hyphenates).
 
 ## Next
 Apply the answers → ONE push on GO → PR full CI + speed A/B (touched routes: /reports, /reports/client-work, /reports/stages, /reports/close/[month], /reports/end-of-day/[date], /clients/[id]) → owner walk.

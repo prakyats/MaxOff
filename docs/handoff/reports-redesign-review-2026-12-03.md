@@ -15,6 +15,15 @@ The Owner's principle, quoted: "make the best use of all the data we have, so th
 
 Owner 8 Dec 2026: avatars show the person's photo when they have one, initials otherwise, everywhere (the drawing's initials are sample data).
 
+Owner answers on the parity audit (10 Dec 2026; built on `reports-parity`):
+- Landing expenses row: one person owed opens their month; several open Month's "Expenses to pay". The Team card keeps "· n from earlier".
+- Trend words: "better" green, "worse" neutral.
+- Compared line: this month against the same working day of last month ("(working day N)"); a past month, a week and a custom range against the whole period before, each worded.
+- Working days for the same point and the By Admin clock caption (a light calendar read, declared for the speed A/B).
+- The client page's sent-back row reads "Sent back".
+- Where work is stuck: Who to ask in the header on a laptop, under the rows on a phone; on a phone the 4 oldest, then "+ n more".
+- End of day · one day: rows open a sheet.
+
 Owner-approved deviation (8 Dec 2026), Tasks by person: name column 155 px, not 170, so the header fits 3 lines with a scrollbar.
 
 1. **Each fact once per depth.** The landing gives the total; the page it opens gives the split, never the same glance again. Reports never repeats Today.

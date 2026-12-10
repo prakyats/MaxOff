@@ -109,7 +109,7 @@ function CardHeading({ id, title, aside }: { id: string; title: string; aside?: 
       <h2 id={id} className="flex h-5 items-center text-sm font-semibold">
         {title}
       </h2>
-      {aside ? <span className={NOTE_CLASS}>{aside}</span> : null}
+      {aside ? <div className={NOTE_CLASS}>{aside}</div> : null}
     </div>
   );
 }
@@ -157,9 +157,13 @@ export function StuckNow({
         data-tone="none"
         data-slot="stuck-now"
       >
-        <CardHeading id="stuck-now-title" title="Stuck now" />
+        <CardHeading
+          id="stuck-now-title"
+          title="Stuck now"
+          aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
+        />
         <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
-        <StuckSplit items={items} viewerId={viewerId} admins={admins} />
+        <StuckSplit items={items} viewerId={viewerId} admins={admins} place="rows" />
       </section>
     );
   }
@@ -174,7 +178,11 @@ export function StuckNow({
       data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
-      <CardHeading id="stuck-now-title" title={`Stuck now · ${stuckCount(items.length)}`} />
+      <CardHeading
+        id="stuck-now-title"
+        title={`Stuck now · ${stuckCount(items.length)}`}
+        aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
+      />
       {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more ›", which shows the
           rest in place (a checkbox: a view control, no history, no script); a laptop shows all. */}
       {more > 0 ? (
@@ -230,7 +238,7 @@ export function StuckNow({
           <span aria-hidden>›</span>
         </label>
       ) : null}
-      <StuckSplit items={items} viewerId={viewerId} admins={admins} />
+      <StuckSplit items={items} viewerId={viewerId} admins={admins} place="rows" />
       <p className={NOTE_CLASS}>
         Open deliverables whose next stage has waited more than 3 days. Amber over 3 days, red from
         5.
@@ -247,18 +255,32 @@ function StuckSplit({
   items,
   viewerId,
   admins,
+  place,
 }: {
   items: readonly StuckItem[];
   viewerId: string;
   admins: readonly { id: string; name: string }[];
+  /**
+   * Owner, 10 Dec 2026: in the card's header on a laptop (as drawn, no label), under the rows on a
+   * phone (the header has no room for 44 px targets there).
+   */
+  place: "header" | "rows";
 }) {
   const groups = stuckByAdmin(items, viewerId, admins);
   return (
     <p
-      className="text-muted-foreground border-border flex flex-wrap items-center gap-x-1 border-t pt-1 text-xs"
+      className={cn(
+        "text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs",
+        place === "rows"
+          ? "border-border border-t pt-1 md:hidden"
+          : "-my-3 hidden justify-end md:flex",
+      )}
       data-slot="stuck-by-admin"
+      data-place={place}
     >
-      <span className="text-foreground mr-1 font-medium">Who to ask</span>
+      {place === "rows" ? (
+        <span className="text-foreground mr-1 font-medium">Who to ask</span>
+      ) : null}
       {groups.map((group, index) => (
         <span key={group.key} className="inline-flex items-center">
           {index > 0 ? <span aria-hidden>·</span> : null}
@@ -649,7 +671,8 @@ export function StuckCardSkeleton({
         ))}
       </span>
       {tall ? (
-        <span className="border-border flex h-12 items-center gap-2 border-t pt-1">
+        // Who to ask: under the rows on a phone; in the header (its own line height) on a laptop.
+        <span className="border-border flex h-12 items-center gap-2 border-t pt-1 md:hidden">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-40 max-w-full" />
         </span>

@@ -1,6 +1,6 @@
 import { LandingRow } from "@/core/ui/composites/landing-card";
 
-import { claimsLabel, formatRupees, unpaidSoFar } from "../domain/claims";
+import { claimsLabel, expensesRowHref, formatRupees, unpaidSoFar } from "../domain/claims";
 
 /**
  * The Team card's footer row on the Owner's Reports landing (v3.7, owner-approved 3 Dec 2026):
@@ -13,7 +13,7 @@ export function ExpensesToPayRow({
   claims,
   monthFirst,
 }: {
-  claims: readonly { amount: number; expenseDate: string }[];
+  claims: readonly { memberId: string; amount: number; expenseDate: string }[];
   /** This IST month's first day: a claim dated before it is "from earlier". */
   monthFirst: string;
 }) {
@@ -27,7 +27,7 @@ export function ExpensesToPayRow({
   }
   return (
     <LandingRow
-      href="/reports/month"
+      href={expensesRowHref(claims)}
       slot="team-expenses"
       page={`${claimsLabel(unpaid.count)} · Month`}
     >

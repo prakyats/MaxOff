@@ -103,61 +103,75 @@ function Tile({
  * Done % and On time (of those done), each with its change against the period before in words
  * ("4 fewer than Nov", "6 pts better than Nov"); "better" in green, the rest neutral.
  */
-export function TeamStrip({ totals, prior }: { totals: BoardFacts; prior: string }) {
+export function TeamStrip({
+  totals,
+  prior,
+  compared,
+}: {
+  totals: BoardFacts;
+  prior: string;
+  /** The line under the tiles: what they compare with ("Compared with November."). */
+  compared: string;
+}) {
   const done = percentOf(totals.done, totals.planned);
   const prevDone = percentOf(totals.prevDone, totals.prevPlanned);
   const onTime = percentOf(totals.doneOnTime, totals.done);
   const prevOnTime = percentOf(totals.prevDoneOnTime, totals.prevDone);
   const open = openCount(totals);
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-slot="team-strip">
-      <Tile
-        label="Not done"
-        value={open}
-        big
-        note={<TrendWords trend={countTrend(open, totals.prevOpen, prior)} />}
-      />
-      <Tile
-        label="Overdue"
-        value={totals.overdue}
-        big
-        tone={totals.overdue > 0 ? "overdue" : "quiet"}
-        note={
-          totals.overdueOutside > 0
-            ? `+${totals.overdueOutside} from before`
-            : totals.oldestOverdueDays !== null
-              ? `oldest ${daysWord(totals.oldestOverdueDays)}`
-              : "none"
-        }
-      />
-      <Tile
-        label="Done"
-        value={done === null ? "—" : `${done}%`}
-        big
-        note={
-          done !== null && prevDone !== null ? (
-            <TrendWords trend={pointsTrend(done, prevDone, prior)} />
-          ) : (
-            `${totals.done} of ${totals.planned}`
-          )
-        }
-      />
-      <Tile
-        label="On time"
-        value={onTime === null ? "—" : `${onTime}%`}
-        big
-        note={
-          <>
-            {totals.doneOnTime} of {totals.done} done
-            {onTime !== null && prevOnTime !== null ? (
-              <>
-                {" · "}
-                <TrendWords trend={pointsTrend(onTime, prevOnTime, null)} />
-              </>
-            ) : null}
-          </>
-        }
-      />
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-slot="team-strip">
+        <Tile
+          label="Not done"
+          value={open}
+          big
+          note={<TrendWords trend={countTrend(open, totals.prevOpen, prior)} />}
+        />
+        <Tile
+          label="Overdue"
+          value={totals.overdue}
+          big
+          tone={totals.overdue > 0 ? "overdue" : "quiet"}
+          note={
+            totals.overdueOutside > 0
+              ? `+${totals.overdueOutside} from before`
+              : totals.oldestOverdueDays !== null
+                ? `oldest ${daysWord(totals.oldestOverdueDays)}`
+                : "none"
+          }
+        />
+        <Tile
+          label="Done"
+          value={done === null ? "—" : `${done}%`}
+          big
+          note={
+            done !== null && prevDone !== null ? (
+              <TrendWords trend={pointsTrend(done, prevDone, prior)} />
+            ) : (
+              `${totals.done} of ${totals.planned}`
+            )
+          }
+        />
+        <Tile
+          label="On time"
+          value={onTime === null ? "—" : `${onTime}%`}
+          big
+          note={
+            <>
+              {totals.doneOnTime} of {totals.done} done
+              {onTime !== null && prevOnTime !== null ? (
+                <>
+                  {" · "}
+                  <TrendWords trend={pointsTrend(onTime, prevOnTime, null)} />
+                </>
+              ) : null}
+            </>
+          }
+        />
+      </div>
+      <p className="text-muted-foreground text-xs" data-slot="team-strip-compared">
+        {compared}
+      </p>
     </div>
   );
 }

@@ -39,6 +39,7 @@ import {
   taskDetail,
   tasksRow,
 } from "../domain/eod";
+import { EodSheetRow } from "./eod-sheet-row";
 import { PartsBar } from "./glance";
 
 /** Reports → Client work, By Admin (v3.0): the home of "how is each Admin doing". */
@@ -169,12 +170,13 @@ function PaceChip({ status }: { status: EodPace }) {
 }
 
 /**
- * One row whose details fold under it (spec §C): a native `<details>` (a view control: no history,
- * no script; ARCHITECTURE §14.2), the summary at least 48 px tall.
+ * One row whose details open in a sheet (locked drawing "End of day · a day"; owner 10 Dec 2026):
+ * the row at least 48 px tall, the sheet a layer that back closes (§14.2 a).
  */
 function FoldRow({
   slot,
   title,
+  sheetTitle,
   line,
   chip,
   lineSlot,
@@ -184,6 +186,8 @@ function FoldRow({
 }: {
   slot: string;
   title: string;
+  /** The sheet's title, when it is not the row's ("Attendance" for "The team"). */
+  sheetTitle?: string;
   line: string;
   chip?: ReactNode;
   /** The line's own slot (the attendance line keeps `eod-attendance-line`). */
@@ -195,32 +199,31 @@ function FoldRow({
   children: ReactNode;
 }) {
   return (
-    <details
-      data-slot={slot}
-      className="group border-border bg-card shadow-raised min-w-0 rounded-lg border"
-    >
-      <summary className="pressable-row focus-visible:ring-ring flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-2.5 text-sm outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium break-words">{title}</span>
-            {chip}
+    <EodSheetRow
+      slot={slot}
+      title={sheetTitle ?? title}
+      face={
+        <span className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium break-words">{title}</span>
+              {chip}
+            </span>
+            {extra}
+            <span
+              data-slot={lineSlot ?? `${slot}-line`}
+              className="text-muted-foreground text-xs break-words"
+            >
+              {line}
+            </span>
           </span>
-          {extra}
-          <span
-            data-slot={lineSlot ?? `${slot}-line`}
-            className="text-muted-foreground text-xs break-words"
-          >
-            {line}
-          </span>
+          {trailing}
+          <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         </span>
-        {trailing}
-        <ChevronRightIcon
-          className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90"
-          aria-hidden
-        />
-      </summary>
-      <div className="border-border flex min-w-0 flex-col gap-3 border-t px-4 py-3">{children}</div>
-    </details>
+      }
+    >
+      {children}
+    </EodSheetRow>
   );
 }
 
@@ -267,54 +270,53 @@ function AttendanceDots({ people }: { people: EodReport["attendance"]["people"] 
 
 /**
  * The day's tasks (locked drawing): five boxes (Done, Handed in, Created, Overdue in red, Cancelled)
- * and "n waiting for you" under them; the lists fold under the card (a view control, no history).
+ * and "n waiting for you" under them; the lists open in a sheet (owner 10 Dec 2026).
  */
 function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: ReactNode }) {
   const waiting = tasks.handed_in.count;
   return (
-    <details
-      data-slot="eod-tasks-row"
-      className="group border-border bg-card shadow-raised min-w-0 rounded-lg border"
-    >
-      <summary className="pressable-row focus-visible:ring-ring flex cursor-pointer list-none flex-col rounded-lg text-sm outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-        {/* Five across at every width, as drawn; at 375 px a long word hyphenates ("Can-celled"). */}
-        <span
-          className="grid grid-cols-5 gap-1.5 px-3 pt-3 pb-3 sm:gap-2 sm:px-4 sm:pt-4"
-          data-slot="eod-task-boxes"
-        >
-          {taskBoxes(tasks).map((box) => (
-            <span
-              key={box.key}
-              data-slot="eod-task-box"
-              data-box={box.key}
-              className="bg-muted/60 text-muted-foreground h-[4.25rem] min-w-0 rounded-lg px-1.5 py-2 text-xs sm:h-14 sm:px-2.5"
-            >
-              <b
-                className={cn(
-                  "block text-base leading-tight font-semibold tabular-nums",
-                  box.tone === "danger" && box.value > 0 ? "text-danger" : "text-foreground",
-                )}
+    <EodSheetRow
+      slot="eod-tasks-row"
+      title="Tasks"
+      face={
+        <span className="flex flex-col text-sm">
+          {/* Five across at every width, as drawn; at 375 px a long word hyphenates. */}
+          <span
+            className="grid grid-cols-5 gap-1.5 px-3 pt-3 pb-3 sm:gap-2 sm:px-4 sm:pt-4"
+            data-slot="eod-task-boxes"
+          >
+            {taskBoxes(tasks).map((box) => (
+              <span
+                key={box.key}
+                data-slot="eod-task-box"
+                data-box={box.key}
+                className="bg-muted/60 text-muted-foreground h-[4.25rem] min-w-0 rounded-lg px-1.5 py-2 text-xs sm:h-14 sm:px-2.5"
               >
-                {box.value}
-              </b>
-              <span className="block hyphens-auto" lang="en">
-                {box.label}
+                <b
+                  className={cn(
+                    "block text-base leading-tight font-semibold tabular-nums",
+                    box.tone === "danger" && box.value > 0 ? "text-danger" : "text-foreground",
+                  )}
+                >
+                  {box.value}
+                </b>
+                <span className="block hyphens-auto" lang="en">
+                  {box.label}
+                </span>
               </span>
-            </span>
-          ))}
-        </span>
-        <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4">
-          <span className="min-w-0 flex-1" data-slot="eod-tasks-row-line">
-            {waiting} waiting for you
+            ))}
           </span>
-          <ChevronRightIcon
-            className="size-4 shrink-0 transition-transform group-open:rotate-90"
-            aria-hidden
-          />
+          <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4">
+            <span className="min-w-0 flex-1" data-slot="eod-tasks-row-line">
+              {waiting} waiting for you
+            </span>
+            <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
+          </span>
         </span>
-      </summary>
-      <div className="border-border flex min-w-0 flex-col gap-3 border-t px-4 py-3">{children}</div>
-    </details>
+      }
+    >
+      {children}
+    </EodSheetRow>
   );
 }
 
@@ -439,6 +441,7 @@ export function EodReportView({ report }: { report: EodReport }) {
                 <FoldRow
                   slot="eod-attendance-row"
                   title="The team"
+                  sheetTitle="Attendance"
                   lineSlot="eod-attendance-line"
                   line={attendanceRow(report.attendance.counts, report.attendance.people)}
                   extra={<AttendanceDots people={report.attendance.people} />}
@@ -492,6 +495,7 @@ export function EodReportView({ report }: { report: EodReport }) {
                   <FoldRow
                     slot="eod-decisions-row"
                     title="Decisions"
+                    sheetTitle="Decisions that day"
                     line={[
                       ...decisions,
                       ...report.approvals.map((row) => `${row.name}: ${approvalDetail(row)}`),

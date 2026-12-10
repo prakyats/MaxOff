@@ -5,8 +5,10 @@ import {
   isISODate,
   istDayStart,
   istWeekday,
+  isWorkingDay,
   toISTDate,
   type ISODate,
+  type WorkingDayRules,
 } from "@/core/time";
 
 /**
@@ -415,22 +417,84 @@ export function previousWords(period: Period, today: ISODate): string {
   return "the days before";
 }
 
+/** Working days from `from` to `to`, both counted (the business calendar: weekly off, holidays). */
+export function workingDaysBetween(from: ISODate, to: ISODate, rules: WorkingDayRules): number {
+  let count = 0;
+  for (let day = from; day <= to; day = addISTDays(day, 1))
+    if (isWorkingDay(day, rules)) count += 1;
+  return count;
+}
+
 /**
- * The By Admin clock's caption (locked drawing, page 3): how much of the period is gone and how
- * much is done, "56% of the month gone · 48% done"; null once the period has ended or before it
- * starts (the track is not drawn then).
+ * The share of the period's working days gone, today not counted (as the landing's clock), 0–100;
+ * null when today is outside the period (the clock is not drawn then).
+ */
+export function workingShare(
+  period: Pick<Period, "from" | "to">,
+  today: ISODate,
+  rules: WorkingDayRules,
+): number | null {
+  if (today < period.from || today > period.to) return null;
+  const all = workingDaysBetween(period.from, period.to, rules);
+  if (all === 0) return 100;
+  const gone =
+    today > period.from ? workingDaysBetween(period.from, addISTDays(today, -1), rules) : 0;
+  return (gone / all) * 100;
+}
+
+/**
+ * The By Admin clock's caption (locked drawing, page 3; owner 10 Dec 2026: working days): "56% of
+ * working days gone · 48% done"; null when the clock is not drawn.
  */
 export function periodClockCaption(
-  period: Period,
-  today: ISODate,
+  share: number | null,
   facts: { done: number; planned: number },
 ): string | null {
-  if (today < period.from || today > period.to) return null;
-  const gone = Math.round(periodShare(period, today));
+  if (share === null) return null;
   const done = facts.planned > 0 ? Math.round((facts.done / facts.planned) * 100) : 0;
-  const span =
-    period.kind === "month" ? "the month" : period.kind === "week" ? "the week" : "the period";
-  return `${gone}% of ${span} gone · ${done}% done`;
+  return `${Math.round(share)}% of working days gone · ${done}% done`;
+}
+
+/**
+ * The period the tiles compare against (owner, 10 Dec 2026). For the month running now, the same
+ * point of the month before: its first working days up to the same working day as today
+ * ("working day 16"; today counted, at least 1); a month shorter in working days ends at its end.
+ * Every other period compares with the whole period before.
+ */
+export function comparedPeriod(
+  period: Period,
+  today: ISODate,
+  rules: WorkingDayRules,
+): { before: Period; workingDay: number | null } {
+  const before = previousPeriod(period);
+  if (period.kind !== "month" || today < period.from || today > period.to) {
+    return { before, workingDay: null };
+  }
+  const workingDay = Math.max(1, workingDaysBetween(period.from, today, rules));
+  let count = 0;
+  let day = before.from;
+  for (; day < before.to; day = addISTDays(day, 1)) {
+    if (isWorkingDay(day, rules)) count += 1;
+    if (count === workingDay) break;
+  }
+  return { before: { ...before, to: day }, workingDay };
+}
+
+/**
+ * The line under the tiles (locked drawing; owner 10 Dec 2026): "Compared with the same point in
+ * November (working day 16).", "Compared with November.", "Compared with last week.", "Compared
+ * with the same number of days before."
+ */
+export function comparedWords(period: Period, today: ISODate, workingDay: number | null): string {
+  const before = previousPeriod(period);
+  if (period.kind === "month") {
+    const month = formatIST(istDayStart(before.from), "MMMM");
+    return workingDay === null
+      ? `Compared with ${month}.`
+      : `Compared with the same point in ${month} (working day ${workingDay}).`;
+  }
+  if (period.kind === "week") return `Compared with ${previousWords(period, today)}.`;
+  return "Compared with the same number of days before.";
 }
 
 /**

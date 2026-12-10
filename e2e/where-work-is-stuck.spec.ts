@@ -119,7 +119,7 @@ test.describe("Where work is stuck", () => {
       await expect(rows.filter({ hasText: `${name} · Stuck reel` })).toBeVisible();
       const stuckCount = await rows.count();
       // Who to ask: every stuck row counted once, the fixture's Admin among them.
-      const split = stuckNow.locator('[data-slot="stuck-admin"]');
+      const split = stuckNow.locator('[data-slot="stuck-admin"]:visible');
       const counts = await split.evaluateAll((links) =>
         links.map((link) => Number((link.textContent ?? "").trim().split(" ").at(-1))),
       );

@@ -11,6 +11,7 @@ import {
   SummaryMoreSkeleton,
   RANGE_LINK_CLASS,
 } from "./client-deliverables-view";
+import { TeamStripSkeleton } from "./by-client";
 import { ADMIN_COUNTS, JUMP_ROW_CLASS, RING_SIZE } from "./glance";
 
 import {
@@ -242,18 +243,7 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
   return (
     <div role="status" aria-busy="true" data-slot={slot} className="flex min-w-0 flex-col gap-3">
       <span className="sr-only">Loading the report</span>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[0, 1, 2, 3].map((tile) => (
-          <div
-            key={tile}
-            className="border-border bg-card flex flex-col gap-1 rounded-lg border px-3 py-2"
-          >
-            <Skeleton className="h-3 w-14 max-w-full" />
-            <Skeleton className="h-7 w-12 max-w-full" />
-            <Skeleton className="h-3 w-20 max-w-full" />
-          </div>
-        ))}
-      </div>
+      <TeamStripSkeleton />
       {/* The jump list: one 44 px line per Admin (dot, name, bar, done/planned). */}
       <div className="border-border bg-card rounded-lg border" data-slot="loading-admin-jump">
         {[0, 1, 2].map((line) => (
