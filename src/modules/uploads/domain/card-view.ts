@@ -67,16 +67,59 @@ export function whenWords(at: string, now: Date): string {
  * link, so "All files received" after a new link never reads "0 files · 0 bytes from 0 people".
  */
 export function closedSummary(card: UploadCard): string {
-  // v4.5.1 F2: a file removed in Drive is not received; it has its own words after the rest.
-  const sent = card.uploaders.filter((u) => u.filesDone > 0);
-  const files = sent.reduce((n, u) => n + u.filesDone, 0);
-  const bytes = sent.reduce((n, u) => n + u.bytesDone, 0);
-  const removed = removedWords(card.uploaders.reduce((n, u) => n + u.filesRemoved, 0));
-  if (files === 0) return removed ? `No files received · ${removed}` : "No files received";
-  const head = `${files} ${files === 1 ? "file" : "files"} · ${sizeWords(bytes)} from ${sent.length} ${
-    sent.length === 1 ? "person" : "people"
-  }`;
+  const t = receivedTotals(card);
+  const removed = removedWords(t.removed);
+  if (t.files === 0) return removed ? `No files received · ${removed}` : "No files received";
+  const head = `${t.files} ${t.files === 1 ? "file" : "files"} · ${sizeWords(t.bytes)} from ${
+    t.people.length
+  } ${t.people.length === 1 ? "person" : "people"}`;
   return removed ? `${head} · ${removed}` : head;
+}
+
+/**
+ * What the task received, on every link (owner's re-check, step 11; v4.5.1): files and bytes
+ * leave out the ones removed in Drive (F2), and one person who used two links is one person (F7).
+ * The card shows no device key, so people are told apart by their cleaned name (case and accents
+ * ignored) across links, while two rows on one link stay two people (two devices may type the
+ * same name, review M19): a name counts as often as it appears on its busiest link.
+ */
+export function receivedTotals(card: UploadCard): {
+  files: number;
+  bytes: number;
+  removed: number;
+  people: string[];
+} {
+  const sent = card.uploaders.filter((u) => u.filesDone > 0);
+  const perLink = new Map<string, Map<string, { name: string; n: number }>>();
+  for (const u of sent) {
+    const key = nameKey(u.name);
+    const link = perLink.get(key) ?? new Map<string, { name: string; n: number }>();
+    const seen = link.get(u.linkId) ?? { name: u.name, n: 0 };
+    seen.n += 1;
+    link.set(u.linkId, seen);
+    perLink.set(key, link);
+  }
+  const people: string[] = [];
+  for (const links of perLink.values()) {
+    const busiest = [...links.values()].reduce((a, b) => (b.n > a.n ? b : a));
+    for (let i = 0; i < busiest.n; i += 1) people.push(busiest.name);
+  }
+  return {
+    files: sent.reduce((n, u) => n + u.filesDone, 0),
+    bytes: sent.reduce((n, u) => n + u.bytesDone, 0),
+    removed: card.uploaders.reduce((n, u) => n + u.filesRemoved, 0),
+    people,
+  };
+}
+
+/** A typed name for telling people apart: no accents, any case, single spaces. */
+function nameKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** "118 removed in Drive", or null for none (v4.5.1 F2). */
@@ -367,9 +410,13 @@ export function receivedCopy(input: {
   completes?: boolean;
 }): { description: string; facts: string; stillUploading: string | null; confirm: string } {
   const current = input.card.uploaders.filter((u) => u.currentLink);
-  const facts = `${input.card.files} ${input.card.files === 1 ? "file" : "files"} · ${sizeWords(
-    input.card.bytes,
-  )} from ${peopleWords(current.filter((u) => u.filesDone > 0).map((u) => u.name))}`;
+  // v4.5.1 F8: the same totals as the closed card, on every link (the walk read "0 files · 0
+  // bytes from nobody yet" after Make a new link, while the card said 243 files).
+  const t = receivedTotals(input.card);
+  const removed = removedWords(t.removed);
+  const facts = `${t.files} ${t.files === 1 ? "file" : "files"} · ${sizeWords(t.bytes)} from ${peopleWords(
+    t.people,
+  )}${removed ? ` · ${removed}` : ""}`;
   const uploading = current.filter((u) => u.filesUploading > 0);
   const count = uploading.reduce((n, u) => n + u.filesUploading, 0);
   const stillUploading =
@@ -455,4 +502,23 @@ export function browserWords(userAgent: string): string {
   const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
   if (browser && system) return `${browser} on ${system}`;
   return browser ?? system ?? "Unknown browser";
+}
+
+/**
+ * The sheet's rows (v4.5.1 G3): the files Drive still has (or that are still coming) first, and
+ * the ones removed in Drive apart, behind "118 removed in Drive", so a folder sent again after a
+ * bin does not read as 236 rows for 118 files. Their history stays; only the order changes.
+ */
+export function sheetGroups<T extends { state: string }>(
+  files: readonly T[],
+): { current: T[]; removed: T[] } {
+  const current: T[] = [];
+  const removed: T[] = [];
+  for (const file of files) (file.state === "missing_in_drive" ? removed : current).push(file);
+  return { current, removed };
+}
+
+/** The removed group's toggle: "118 removed in Drive". */
+export function removedGroupWords(n: number): string {
+  return `${n} removed in Drive`;
 }

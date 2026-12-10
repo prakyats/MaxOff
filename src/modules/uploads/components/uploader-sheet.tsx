@@ -32,6 +32,8 @@ import {
   fileLine,
   fileNotes,
   fileTag,
+  removedGroupWords,
+  sheetGroups,
   uploaderLine,
 } from "../domain/card-view";
 import { FileName } from "./file-name";
@@ -60,6 +62,8 @@ export function UploaderSheetView({
   const [attempt, setAttempt] = useState(0);
   const [erase, setErase] = useState(false);
   const [rows, setRows] = useState(SHEET_ROWS);
+  // The removed group (G3): a view control, never a history entry.
+  const [removedOpen, setRemovedOpen] = useState(false);
 
   useEffect(() => {
     if (!uploaderId) return;
@@ -108,6 +112,7 @@ export function UploaderSheetView({
       gone = true;
       setSheet(null);
       setFailed(false);
+      setRemovedOpen(false);
     };
   }, [uploaderId, attempt]);
 
@@ -177,23 +182,48 @@ export function UploaderSheetView({
           <SheetSkeleton />
         ) : (
           <>
-            {/* At most SHEET_ROWS drawn (review 1, N3): a 757-file uploader never paints them all. */}
-            <ul className="pb-4" data-slot="uploader-files">
-              {shown.files.slice(0, rows).map((file) => (
-                <FileRow key={file.id} file={file} now={now} />
-              ))}
-            </ul>
-            {shown.files.length > rows ? (
-              <div className="px-4 pb-4">
-                <Button
-                  variant="secondary"
-                  onClick={() => setRows((n) => n + SHEET_ROWS)}
-                  data-slot="uploader-more"
-                >
-                  {showMoreWords(SHEET_ROWS, shown.files.length - rows)}
-                </Button>
-              </div>
-            ) : null}
+            {/* At most SHEET_ROWS drawn (review 1, N3): a 757-file uploader never paints them all.
+                The files removed in Drive come after, folded (v4.5.1 G3), open when nothing else
+                is left to show. */}
+            {(() => {
+              const { current, removed } = sheetGroups(shown.files);
+              const openRemoved = removedOpen || current.length === 0;
+              const list = openRemoved ? [...current, ...removed] : current;
+              return (
+                <>
+                  <ul className="pb-4" data-slot="uploader-files">
+                    {list.slice(0, rows).map((file) => (
+                      <FileRow key={file.id} file={file} now={now} />
+                    ))}
+                  </ul>
+                  {list.length > rows ? (
+                    <div className="px-4 pb-4">
+                      <Button
+                        variant="secondary"
+                        onClick={() => setRows((n) => n + SHEET_ROWS)}
+                        data-slot="uploader-more"
+                      >
+                        {showMoreWords(SHEET_ROWS, list.length - rows)}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {removed.length > 0 && current.length > 0 ? (
+                    <div className="px-4 pb-4">
+                      <Button
+                        variant="secondary"
+                        aria-expanded={openRemoved}
+                        onClick={() => setRemovedOpen((open) => !open)}
+                        data-slot="uploader-removed-toggle"
+                      >
+                        {openRemoved
+                          ? `Hide the ${removedGroupWords(removed.length)}`
+                          : `Show the ${removedGroupWords(removed.length)}`}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
           </>
         )}
 

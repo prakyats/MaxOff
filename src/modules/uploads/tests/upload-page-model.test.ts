@@ -20,6 +20,7 @@ import {
   type PageFile,
   progressWords,
   rowOf,
+  sentOf,
   rowOrder,
   secondsLeft,
   welcomeWords,
@@ -55,7 +56,8 @@ describe("a file's row (sample §2, §3)", () => {
   });
   it("Done only on the server's answer (F1); before it, still on its way", () => {
     const sent = file({ engine: { state: "done", driveFileId: "d1" } });
-    expect(rowOf(sent).label).toBe("Uploading");
+    // v4.5.1 G1: Google has every byte and MaxOff is checking: "Finishing…".
+    expect(rowOf(sent).label).toBe("Finishing…");
     expect(rowOf({ ...sent, verdict: { state: "done" } })).toMatchObject({
       label: "Done",
       tone: "success",
@@ -160,12 +162,17 @@ describe("the overall line", () => {
       failed: 0,
       unsendable: 0,
       sent: 0,
+      confirmed: 0,
       allFinished: true,
       moving: false,
       anyHeld: false,
     };
     const all = { ...base, done: 217, bytes: 717 * 1024 ** 2, skipped: 0, skippedBytes: 0 };
     expect(receivedTitle(all)).toBe("All 217 files received");
+    // v4.5.1 G2: one file is never "All 1 file".
+    const one = { ...all, total: 1, unsendable: 0, skipped: 0 };
+    expect(receivedTitle(one)).toBe("1 file received");
+    expect(receivedTitle({ ...one, skipped: 1 })).toBe("1 file already received earlier");
     expect(receivedSizes(all)).toBe("717 MB sent to the studio");
     const mostly = { ...all, skipped: 215, skippedBytes: 715 * 1024 ** 2 };
     expect(receivedTitle(mostly)).toBe("2 sent · 215 already received earlier");
@@ -196,6 +203,7 @@ describe("the overall line", () => {
       failed: 0,
       unsendable: 0,
       sent: 6_700_000,
+      confirmed: 6_700_000,
       bytes: 127_000_000,
     };
     expect(
@@ -228,6 +236,7 @@ describe("the overall line", () => {
       failed: 0,
       unsendable: 0,
       sent: 1_000_000_000,
+      confirmed: 1_000_000_000,
       bytes: 4_000_000_000,
     };
     expect(
@@ -303,7 +312,7 @@ describe("folders and the welcome back", () => {
       line: "1 of 2 files arrived from this device. Choose the same folder or files again: only the 1 not received is sent.",
       unfinished: [own[1]],
     });
-    expect(welcomeWords([own[0]!]).line).toBe("All 1 file arrived from this device.");
+    expect(welcomeWords([own[0]!]).line).toBe("1 file arrived from this device.");
   });
   it("counts the whole batch the device chose, files never started included (walk fix R1)", () => {
     const own = [
@@ -316,7 +325,7 @@ describe("folders and the welcome back", () => {
     expect(welcomeWords(own, batch).line).toBe(
       "1 of 4 files arrived from this device. Choose the same folder or files again: only the 3 not received are sent.",
     );
-    expect(welcomeWords([own[0]!], [batch[0]!]).line).toBe("All 1 file arrived from this device.");
+    expect(welcomeWords([own[0]!], [batch[0]!]).line).toBe("1 file arrived from this device.");
   });
 });
 
@@ -357,6 +366,7 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
     failed: 0,
     unsendable: 0,
     sent: done * 168_000,
+    confirmed: done * 168_000,
     bytes: 757 * 168_000,
     allFinished: false,
     moving: true,
@@ -444,5 +454,44 @@ describe("hidden and system files in a folder are left out (owner, 10 Dec 2026)"
     ["Thumbs.db", false],
   ])("%s → %s", (path, hidden) => {
     expect(hiddenInFolder(path)).toBe(hidden);
+  });
+});
+
+describe("the page's total and its rows count the same bytes (v4.5.1 G1)", () => {
+  // The owner's screenshot: one 75.7 MB file, the header at "24 of 75.7 MB", the row at 43.9 MB.
+  const MB = 1024 ** 2;
+  const one = (key: string, sent: number, inFlight: number) =>
+    file({
+      key,
+      size: 75.7 * MB,
+      engine: { state: "uploading", sent, inFlight, total: 75.7 * MB },
+    });
+  it("the total is the sum of the rows at every update; the time left keeps confirmed bytes", () => {
+    const updates = [
+      [one("a", 0, 8 * MB), one("b", 0, 0)],
+      [one("a", 24 * MB, 19.9 * MB), one("b", 8 * MB, 8 * MB)],
+      [one("a", 48 * MB, 27.7 * MB), one("b", 16 * MB, 16 * MB)],
+    ];
+    for (const files of updates) {
+      const overall = overallOf(files);
+      expect(overall.sent).toBe(files.reduce((n, f) => n + sentOf(f), 0));
+      for (const f of files) {
+        const going = Math.min(
+          f.size,
+          f.engine!.state === "uploading" ? f.engine!.sent + (f.engine!.inFlight ?? 0) : 0,
+        );
+        expect(sentOf(f)).toBe(going);
+      }
+      expect(overall.confirmed).toBe(
+        files.reduce((n, f) => n + (f.engine!.state === "uploading" ? f.engine!.sent : 0), 0),
+      );
+    }
+    const shot = overallOf([one("a", 24 * MB, 19.9 * MB)]);
+    expect(overallLine(shot, { offline: false, secondsLeft: null })).toMatch(/^43\.9 of 75\.7 MB/);
+    expect(rowOf(one("a", 24 * MB, 19.9 * MB)).line).toMatch(/^43\.9 of 75\.7 MB/);
+  });
+  it("every byte sent and Google not answered yet: Finishing…, not Uploading 100 %", () => {
+    expect(rowOf(one("a", 67.7 * MB, 8 * MB))).toMatchObject({ label: "Finishing…", tone: "info" });
+    expect(rowOf(one("a", 60 * MB, 8 * MB)).label).toBe("Uploading");
   });
 });

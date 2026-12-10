@@ -552,8 +552,8 @@ export function UploadPage() {
   /** The bytes Google has confirmed: for the speed sampler and the "Carrying on" check. */
   const sentNow = useRef(0);
   useEffect(() => {
-    sentNow.current = overall.sent;
-  }, [overall.sent]);
+    sentNow.current = overall.confirmed;
+  }, [overall.confirmed]);
   // M4 (review 1): a file Google has but MaxOff has checked for over 3 minutes says so.
   const checkingFrom = useRef(new Map<string, number>());
   const anyChecking = files.some((file) => file.engine?.state === "done" && !file.verdict);
@@ -671,7 +671,7 @@ export function UploadPage() {
       setEta((state) =>
         etaStep(from ? ETA_START : state, {
           at: performance.now(),
-          sent: now.sent,
+          sent: now.confirmed,
           done: now.done,
           overall: now,
         }),

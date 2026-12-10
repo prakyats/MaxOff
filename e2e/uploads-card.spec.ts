@@ -344,14 +344,17 @@ test.describe("the task's Admin", () => {
 
     const uploads = card(page);
     await expect(uploads.locator('[data-slot="uploads-summary"]')).toHaveText(
-      "3 people · 5 of 8 files · 7.3 GB",
+      // v4.5.1 F2: Alex's file removed in Drive is not received; it is named apart.
+      "3 people · 4 of 7 files · 5.6 GB · 1 removed in Drive",
     );
     const alex = uploads.locator('[data-uploader="Alex"]');
     await expect(alex).toContainText("Stuck 18 min");
     // Owner, 10 Dec 2026: a name not on the task is never highlighted.
     await expect(alex).not.toContainText("Not on this task");
     // Its uploading file has had no bytes for 18 minutes: "not finished" (walk N2).
-    await expect(alex).toContainText("3 of 5 done · 1 not finished · 1 failed");
+    await expect(alex).toContainText(
+      "2 of 4 done · 1 not finished · 1 failed · 1 removed in Drive",
+    );
     await expect(uploads.locator('[data-uploader="Sam"]')).toContainText("Uploading");
     await expect(uploads.locator('[data-uploader="Jordan"]')).toContainText('Said "I\'m done"');
     await expectNoHorizontalScroll(page);
@@ -365,6 +368,9 @@ test.describe("the task's Admin", () => {
     const removed = sheet.locator('[data-slot="uploader-file"]', {
       hasText: "VID_2026_1118_02.mp4",
     });
+    // v4.5.1 G3: the removed file waits behind its own button, after the others.
+    await expect(removed).toHaveCount(0);
+    await sheet.locator('[data-slot="uploader-removed-toggle"]').click();
     await expect(removed).toHaveAttribute("data-state", "missing_in_drive");
     await expect(removed).toContainText("Removed in Drive");
     await expect(

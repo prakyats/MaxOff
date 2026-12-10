@@ -126,7 +126,12 @@ export const PAGE_ACTIONS = "[data-slot=page-actions]";
  */
 const INTERACTIVE = "button,a,[role=button],input,select,textarea";
 
+// The Worker's bundler (OpenNext's esbuild, keepNames) wraps named inner functions in
+// `__name(fn, "fn")`, which `backSteps.toString()` and `startsNavigation.toString()` carry into
+// this inline script where no `__name` exists: "ReferenceError: __name is not defined" on every
+// page (v4.5.0 owner check). The script defines its own, which only hands the function back.
 export const PRE_HYDRATION_SCRIPT = `(function(){try{
+var __name=function(f){return f};
 var d=document,held=false;
 d.addEventListener("touchstart",function(){},{passive:true});
 var backSteps=${backSteps.toString()};
