@@ -4,6 +4,7 @@ import { addISTDays, systemClock, todayIST } from "../src/core/time";
 import {
   memberIdOf,
   openMoreOptions,
+  serviceDelete,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
@@ -1364,6 +1365,18 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.getByRole("link", { name: /^Thresholds/ }),
     crop: main,
     alt: "Settings with Thresholds highlighted.",
+  },
+  {
+    id: "owner/drive",
+    path: "/settings/drive",
+    // The first connect: the screen as the Owner meets it before any Google account is linked.
+    prepare: async (page) => {
+      await serviceDelete("drive_account?org_id=not.is.null");
+      await page.reload();
+    },
+    highlight: (page) => page.getByRole("link", { name: "Connect Google Drive" }),
+    crop: main,
+    alt: "Google Drive settings with Connect Google Drive highlighted.",
   },
   {
     id: "owner/thresholds",
