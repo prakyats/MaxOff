@@ -689,6 +689,17 @@ test.describe("a commit button shows it is working", () => {
     await expect(confirmation(page)).toBeHidden();
     await expect(notice).toBeVisible();
     await expect(page).toHaveURL(/\/me$/);
+    if (isMobile) {
+      // At the top, inside the safe area: it never covers the sticky bar's Save (advisor).
+      await animationsSettled(page);
+      const bar = await page.locator('[data-slot="sticky-actions"]').boundingBox();
+      const card = await notice.boundingBox();
+      expect(bar && card, "both on screen").toBeTruthy();
+      expect(card!.y + card!.height, "the notice ends above the sticky bar").toBeLessThanOrEqual(
+        bar!.y,
+      );
+      expect(card!.y, "below the safe area's top edge").toBeGreaterThanOrEqual(0);
+    }
 
     // One tap reloads the same address; the new page has no notice. The unsaved edit still gets
     // the browser's own "Leave site?" (`useLeaveGuard`), so a reload never drops it unasked.
