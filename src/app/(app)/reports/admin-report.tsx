@@ -27,7 +27,6 @@ import {
   type Period,
   previousPeriod,
   reworkShare,
-  samePointBefore,
   shortHours,
   sumBoard,
   TaskTiles,
@@ -58,7 +57,6 @@ import {
 export async function AdminReport({ period }: { viewer: CurrentMember; period: Period }) {
   const before = previousPeriod(period);
   const today = todayIST();
-  const same = samePointBefore(period, before, today);
   const [rows, facts, kpi, open, directory, current, openItems] = await Promise.all([
     listMyClientRows(period.from, period.to, before.from, before.to),
     getMyAdminFacts(period.from, period.to, before.from, before.to),
@@ -68,6 +66,8 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
     readClientProgress(today),
     listItemRows({ states: ["open"] }),
   ]);
+  // The same point last period, in working days (`report_my_admin_facts`).
+  const same = { from: before.from, to: facts.samePointTo };
   const now = systemClock();
   const people = new Map(directory.map((member) => [member.id, member]));
   const nameOf = (id: string) => people.get(id)?.fullName ?? "Someone";

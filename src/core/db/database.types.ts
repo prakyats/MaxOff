@@ -6593,6 +6593,7 @@ export type Database = {
           oldest_overdue_title: string;
           overdue_earlier: number;
           prev_approve_median_hours: number;
+          same_point_to: string;
           sent_back: number;
           working_days: number;
           working_days_gone: number;

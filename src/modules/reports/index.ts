@@ -62,7 +62,6 @@ export {
   overdueNamesWords,
   percentWords,
   reworkShare,
-  samePointBefore,
   shortHours,
 } from "./domain/admin-reports";
 export { getMyAdminFacts, getMyClientSummary, listMyClientRows } from "./data/admin-reports";

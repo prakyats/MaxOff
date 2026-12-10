@@ -10,7 +10,7 @@
 -- names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(28);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -106,6 +106,10 @@ insert into public.item_reviews (org_id, item_id, decision, reason, reviewer_id,
 select pg_temp.as_member('owner');
 create temporary table v3 as select * from public.report_client_board_v3(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'));
 grant select on v3 to authenticated;
+-- The Owner's By Admin card for the first Admin: its board rows and its facts row.
+create temporary table v2 as select * from public.report_client_board_v2(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'));
+create temporary table f2 as select * from public.report_admin_facts_v2(pg_temp.m('from'), pg_temp.m('to'));
+grant select on v2, f2 to authenticated;
 
 -- An Admin: only the clients they run.
 select pg_temp.as_member('admin');
@@ -135,6 +139,28 @@ select results_eq(
   $$ values (3, 1, 0, 2, 1, 1, 6::numeric, 'Edit'::text, 1) $$,
   'their client: 3 this month (1 done, 2 on track), 1 overdue from earlier, 1 stuck 6 days at Edit, sent back once');
 
+-- One truth with the Owner's By Admin card for this same Admin (advisor, 10 Dec 2026).
+select results_eq(
+  $$ select sum(planned)::integer, sum(done)::integer, sum(overdue)::integer, sum(no_date)::integer,
+       sum(held)::integer, sum(on_track)::integer, sum(done_on_time)::integer, sum(overdue_outside)::integer,
+       sum(prev_planned)::integer, sum(prev_done)::integer, sum(prev_done_on_time)::integer
+     from a1 where project_id is null $$,
+  $$ select sum(planned)::integer, sum(done)::integer, sum(overdue)::integer, sum(no_date)::integer,
+       sum(held)::integer, sum(on_track)::integer, sum(done_on_time)::integer, sum(overdue_outside)::integer,
+       sum(prev_planned)::integer, sum(prev_done)::integer, sum(prev_done_on_time)::integer
+     from v2 where admin_id = pg_temp.fx('admin') $$,
+  'one truth: the Admin''s card totals are the Owner''s By Admin card for that Admin');
+select pg_temp.as_member('admin');
+select results_eq(
+  $$ select sent_back, approve_median_hours, overdue_earlier, due_this_week, oldest_overdue_item_id,
+       oldest_overdue_days, next_due_item_id, next_due_date
+     from public.report_my_admin_facts(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto')) $$,
+  $$ select sent_back, approve_median_hours, overdue_earlier, due_this_week, oldest_overdue_item_id,
+       oldest_overdue_days, next_due_item_id, next_due_date
+     from f2 where admin_id = pg_temp.fx('admin') $$,
+  'one truth: the Admin''s facts are the Owner''s By Admin facts for that Admin');
+select pg_temp.as_system();
+
 -- By id: their own client with its projects; another Admin's client gives nothing.
 select pg_temp.as_member('admin');
 select is((select count(*)::integer from public.report_my_client_board(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'), pg_temp.fx('mine')) where project_id is not null), 1,
@@ -153,8 +179,20 @@ select is((select count(*)::integer from public.report_my_admin_facts(pg_temp.m(
   'Admin facts: always one row');
 select pg_temp.as_system();
 create temporary table wd as
-  select count(*)::integer as gone from generate_series(pg_temp.m('from'), app.today_ist() - 1, interval '1 day') g(d)
-  where app.is_working_day(g.d::date) is not false;
+  with n as (
+    select count(*)::integer as k from generate_series(pg_temp.m('from'), app.today_ist(), interval '1 day') g(d)
+    where app.is_working_day(g.d::date) is not false
+  ),
+  prev as (
+    select g.d::date as d, row_number() over (order by g.d) as k
+    from generate_series(pg_temp.m('pfrom'), pg_temp.m('pto'), interval '1 day') g(d)
+    where app.is_working_day(g.d::date) is not false
+  )
+  select (select count(*)::integer from generate_series(pg_temp.m('from'), app.today_ist() - 1, interval '1 day') g(d)
+            where app.is_working_day(g.d::date) is not false) as gone,
+    case when app.today_ist() >= pg_temp.m('to') then pg_temp.m('pto')
+      when (select k from n) = 0 then pg_temp.m('pfrom')
+      else coalesce((select prev.d from prev where prev.k = (select k from n)), pg_temp.m('pto')) end as sp;
 grant select on wd to authenticated;
 -- As staging since phase-v75: the caller may not execute app.is_working_day (rolled back at the end).
 revoke execute on function app.is_working_day(date) from authenticated;
@@ -162,6 +200,9 @@ select pg_temp.as_member('admin');
 select ok((select working_days > 0 and working_days_gone = (select gone from wd)
   from public.report_my_admin_facts(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'))),
   'Admin facts: the month''s working days, and those before today, with app.is_working_day revoked from the caller');
+select is((select same_point_to from public.report_my_admin_facts(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'))),
+  (select sp from wd),
+  'Admin facts: the same point last month is its working day N, N = this month''s working days so far');
 
 -- The second Admin: only theirs.
 select pg_temp.as_member('admin2');

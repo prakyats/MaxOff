@@ -1,5 +1,5 @@
 import { isTaskOverdue } from "@/core/lib/one-truth";
-import { addISTDays, formatIST, istDayStart, type ISODate, toISTDate } from "@/core/time";
+import { formatIST, istDayStart, type ISODate, toISTDate } from "@/core/time";
 
 import {
   type AdminFacts,
@@ -9,7 +9,7 @@ import {
   rowKey,
   type Tone,
 } from "./owner-reports";
-import type { Engagement, OpenTask, Period, ReportFacts } from "./work-report";
+import type { Engagement, OpenTask, ReportFacts } from "./work-report";
 
 /**
  * The Admin's Reports (v3.14, locked 3 Dec 2026, page 13): the words and figures of the page, from
@@ -33,6 +33,11 @@ export type MyAdminFacts = Pick<
   /** The period's working days, and those before today (IST). */
   workingDays: number;
   workingDaysGone: number;
+  /**
+   * The same point in the period before, in working days (owner, 10 Dec 2026): its working day N
+   * while this period runs on working day N; its last day once this period has ended.
+   */
+  samePointTo: ISODate;
 };
 
 /** "3 clients", "1 client". */
@@ -115,24 +120,6 @@ export function higherIsBetterWords(
   return lowerIsBetterWords(now === null ? null : -now, before === null ? null : -before, (value) =>
     say(-value),
   );
-}
-
-/**
- * The period before, up to the same point (the tasks' "vs the same point in November"): the
- * period before, cut to as many days as have gone in this one, today included. A period that has
- * ended compares with the whole period before.
- */
-export function samePointBefore(
-  period: Pick<Period, "from" | "to">,
-  before: Pick<Period, "from" | "to">,
-  today: ISODate,
-): { from: ISODate; to: ISODate } {
-  if (today < period.from || today >= period.to) return { from: before.from, to: before.to };
-  const gone = Math.round(
-    (istDayStart(today).getTime() - istDayStart(period.from).getTime()) / 86_400_000,
-  );
-  const to = addISTDays(before.from, gone);
-  return { from: before.from, to: to < before.to ? to : before.to };
 }
 
 function inRange(instant: string, range: { from: ISODate; to: ISODate }): boolean {

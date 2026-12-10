@@ -15,11 +15,10 @@ import {
   overdueByOwner,
   overdueNamesWords,
   reworkShare,
-  samePointBefore,
   shortHours,
 } from "../domain/admin-reports";
 import { EMPTY_BOARD, sumBoard } from "../domain/owner-reports";
-import { monthOf, previousPeriod } from "../domain/work-report";
+import { monthOf } from "../domain/work-report";
 
 const row = (over: Partial<MyClientRow>): MyClientRow => ({
   ...EMPTY_BOARD,
@@ -101,25 +100,7 @@ describe("the Admin's clients card", () => {
 });
 
 describe("the Admin's task tiles", () => {
-  const today = "2026-12-18";
-  const period = monthOf(today);
-  const before = previousPeriod(period);
-
-  it("compares with the same point last period while the period runs", () => {
-    expect(samePointBefore(period, before, today)).toEqual({
-      from: "2026-11-01",
-      to: "2026-11-18",
-    });
-    expect(
-      samePointBefore(monthOf("2026-11-10"), previousPeriod(monthOf("2026-11-10")), today),
-    ).toEqual({ from: "2026-10-01", to: "2026-10-31" });
-    // 31 March against February: cut at February's end.
-    const march = monthOf("2026-03-31");
-    expect(samePointBefore(march, previousPeriod(march), "2026-03-30")).toEqual({
-      from: "2026-02-01",
-      to: "2026-02-28",
-    });
-  });
+  const period = monthOf("2026-12-18");
 
   const facts = {
     submissions: [

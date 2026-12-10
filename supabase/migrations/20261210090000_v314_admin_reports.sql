@@ -12,7 +12,8 @@
 --   report_my_admin_facts      report_admin_facts_v2's card row for the caller: sent back, the
 --                              done-to-approved median now and in the period before, overdue from
 --                              earlier, due this week, the oldest overdue and the next due one,
---                              and the period's working days (all, and before today).
+--                              the period's working days (all, and before today) and the same
+--                              point in the period before, in working days.
 --
 -- SECURITY DEFINER with the guard first (report_admin_facts_v2's terms): RLS is bypassed, so every
 -- read is filtered by the caller's organization AND the caller's clients explicitly; search_path
@@ -341,7 +342,8 @@ returns table (
   next_due_client_name text,
   next_due_date date,
   working_days integer,
-  working_days_gone integer
+  working_days_gone integer,
+  same_point_to date
 )
 language plpgsql
 stable
@@ -372,6 +374,26 @@ begin
       count(*) filter (where g.d::date < v_today)::integer as gone
     from generate_series(p_from, p_to, interval '1 day') g(d)
     where app.is_working_day(g.d::date) is not false
+  ),
+  -- The same point in the period before, in working days (owner, 10 Dec 2026: "working days
+  -- everywhere"): while this period runs and today is its working day N, the period before's
+  -- working day N; otherwise its last day.
+  so_far as (
+    select count(*)::integer as n
+    from generate_series(p_from, least(v_today, p_to), interval '1 day') g(d)
+    where app.is_working_day(g.d::date) is not false
+  ),
+  prev_days as (
+    select g.d::date as d, row_number() over (order by g.d) as n
+    from generate_series(p_prev_from, p_prev_to, interval '1 day') g(d)
+    where app.is_working_day(g.d::date) is not false
+  ),
+  same_point as (
+    select case
+      when v_today < p_from or v_today >= p_to then p_prev_to
+      when (select n from so_far) = 0 then p_prev_from
+      else coalesce((select pd.d from prev_days pd where pd.n = (select n from so_far)), p_prev_to)
+    end as to_date
   ),
   sent as (
     select count(*)::integer as n
@@ -435,11 +457,12 @@ begin
   select s.n, a.hours, a.prev_hours, c.overdue_earlier, c.due_this_week,
     o.id, o.project_id, o.cycle_id, o.client_id, o.title, o.client_name, o.days,
     n.id, n.project_id, n.cycle_id, n.client_id, n.title, n.client_name, n.planned_date,
-    d.total, d.gone
+    d.total, d.gone, sp.to_date
   from sent s
   cross join approved a
   cross join counts c
   cross join period_days d
+  cross join same_point sp
   left join oldest o on true
   left join next_due n on true;
 end;
@@ -449,7 +472,8 @@ comment on function public.report_my_admin_facts(date, date, date, date) is
   'v3.14 The Admin''s Reports, the "Your clients" card: report_admin_facts_v2''s card row for the '
   'clients the caller runs (clients.admin_id = the caller): sent_back, the done-to-approved median '
   'in the period and the period before, overdue_earlier, due_this_week, the oldest overdue and the '
-  'next due deliverable, and the period''s working days (all, and those before today). Always one row. reports.scoped or reports.all (app.report_scoped_window, '
+  'next due deliverable, the period''s working days (all, and those before today) and the same point '
+  'in the period before (its working day N while this period runs on working day N). Always one row. reports.scoped or reports.all (app.report_scoped_window, '
   'first); security definer; own org and own clients only. Never money.';
 
 revoke all on function public.report_my_admin_facts(date, date, date, date)
