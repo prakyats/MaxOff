@@ -299,8 +299,9 @@ function StuckSplit({
           ? "border-border border-t pt-1 md:hidden"
           : // One line in the header whatever the number of Admins (it scrolls sideways when they
             // do not fit), so the rows under it never move: 44 px tall for the targets, the -my-3
-            // keeping the heading's own 20 px line.
-            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap justify-end overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex [&::-webkit-scrollbar]:hidden",
+            // keeping the heading's own 20 px line. Right-aligned by the first entry's auto margin,
+            // not justify-end, which would push an overflow off the left edge, out of reach.
+            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex [&::-webkit-scrollbar]:hidden",
       )}
       data-slot="stuck-by-admin"
       data-place={place}
@@ -309,7 +310,10 @@ function StuckSplit({
         <span className="text-foreground mr-1 font-medium">Who to ask</span>
       ) : null}
       {groups.map((group, index) => (
-        <span key={group.key} className="inline-flex items-center">
+        <span
+          key={group.key}
+          className={cn("inline-flex items-center", place === "header" && index === 0 && "ml-auto")}
+        >
           {index > 0 ? <span aria-hidden>·</span> : null}
           <Link
             href={group.href}
