@@ -308,6 +308,9 @@ function StuckSplit({
       )}
       data-slot="stuck-by-admin"
       data-place={place}
+      // The header line scrolls sideways when its names overflow: the app's sideways-scroll strip
+      // (ARCHITECTURE §14.1, the task page's views), which must fit and clip itself.
+      data-scroll-x={place === "header" ? "" : undefined}
     >
       {place === "rows" ? (
         <span className="text-foreground mr-1 font-medium">Who to ask</span>
