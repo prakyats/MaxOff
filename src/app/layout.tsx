@@ -6,6 +6,7 @@ import "./globals.css";
 import { cn } from "@/core/lib/utils";
 import { WARM_ZONE_SCRIPT } from "@/core/time/warm-zone";
 import { LAUNCH_INTRO_SCRIPT, LaunchIntro } from "@/core/ui/pwa/launch-intro";
+import { AppUpdatedNotice } from "@/core/ui/connection/app-updated-notice";
 import { OfflineBanner } from "@/core/ui/connection/offline-banner";
 import { NavProgress, NavProgressBar } from "@/core/ui/navigation/nav-progress";
 import { PRE_HYDRATION_SCRIPT } from "@/core/ui/navigation/pre-hydration";
@@ -97,6 +98,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NavProgress />
         {/* "You're offline…" above the bottom bar; commit buttons wait for the connection. */}
         <OfflineBanner />
+        {/* "MaxOff was updated · Reload" when this tab is older than the deployment. */}
+        <AppUpdatedNotice />
         {/*
           Toaster (sonner) and TooltipProvider (radix) live in the `(app)` layout, not here.
           Nothing outside the signed-in area raises a toast or a tooltip, and mounting them
