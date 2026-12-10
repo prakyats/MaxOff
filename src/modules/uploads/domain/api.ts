@@ -70,6 +70,14 @@ export const doneBodySchema = z.object({
 
 export const saidDoneBodySchema = z.object({ deviceKey });
 
+/** How many of this device's files have not reached the server yet (walk fix F2). */
+export const declareBodySchema = z.object({
+  deviceKey,
+  pending: z.number().int().min(0).max(100_000),
+  /** Hidden and system files the page left out of chosen folders (a count, never names). */
+  hiddenSkipped: z.number().int().min(0).max(100_000).default(0),
+});
+
 export type ResolveBody = z.infer<typeof resolveBodySchema>;
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type StartBody = z.input<typeof startBodySchema>;
@@ -77,6 +85,7 @@ export type ProgressBody = z.infer<typeof progressBodySchema>;
 export type FailedBody = z.infer<typeof failedBodySchema>;
 export type DoneBody = z.infer<typeof doneBodySchema>;
 export type SaidDoneBody = z.infer<typeof saidDoneBodySchema>;
+export type DeclareBody = z.infer<typeof declareBodySchema>;
 
 /** A file as its own uploader sees it ("Welcome back", Q4): never an id, never "Removed in Drive". */
 export type UploaderOwnFile = {
@@ -136,6 +145,9 @@ export type DoneAnswer =
 
 /** `POST /api/upload/said-done`: always thanks; the database decides whether anyone is told. */
 export type SaidDoneAnswer = { said: true };
+
+/** `POST /api/upload/declare`: the count is kept, and the uploader's "I'm done" cleared. */
+export type DeclareAnswer = { declared: true };
 
 /** What `finishedFileProblem` (core/drive) found, in the words a failed row keeps. */
 export function failedReasonOf(

@@ -26,7 +26,10 @@ vi.mock("next/headers", () => ({
 vi.mock("@/core/permissions/server", () => ({ assertPermission }));
 vi.mock("@/core/lib/revalidate-screens", () => ({ revalidateScreens }));
 vi.mock("@/core/notifications/push/dispatch", () => ({ dispatchPushSoon }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 vi.mock("../data/links", () => repo);
 vi.mock("../data/service", () => ({ uploadService: () => ({ seal }) }));
 

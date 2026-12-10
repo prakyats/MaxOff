@@ -46,6 +46,20 @@ export class Md5 {
     return this;
   }
 
+  /** An independent copy of this state, to go back to (the engine's chunk checkpoint). */
+  clone(): Md5 {
+    const copy = new Md5();
+    copy.a = this.a;
+    copy.b = this.b;
+    copy.c = this.c;
+    copy.d = this.d;
+    copy.buffer.set(this.buffer);
+    copy.buffered = this.buffered;
+    copy.length = this.length;
+    copy.finished = this.finished;
+    return copy;
+  }
+
   /** The 32 lower-case hex characters Drive's `md5Checksum` uses. */
   hex(): string {
     if (!this.finished) {

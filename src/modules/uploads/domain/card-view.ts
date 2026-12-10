@@ -72,22 +72,54 @@ export function cardSummary(card: UploadCard): string | null {
   return `${people} · ${files} · ${sizeWords(card.bytes)}`;
 }
 
-function filesOf(u: UploadCardUploader): number {
-  return u.filesDone + u.filesUploading + u.filesHeld + u.filesFailed + u.filesRemoved;
+/** The files the server knows of. */
+function knownOf(u: UploadCardUploader): number {
+  return (
+    u.filesDone +
+    u.filesUploading +
+    u.filesNotFinished +
+    u.filesHeld +
+    u.filesFailed +
+    u.filesRemoved
+  );
 }
 
-/** "8 of 12 done · 2 in progress · 1 failed" (a file removed in Drive counts as received). */
-export function uploaderFilesLine(u: UploadCardUploader): string {
+/** The uploader's whole batch: the files known, or more when the page declared more (F2). */
+function filesOf(u: UploadCardUploader): number {
+  return Math.max(knownOf(u), u.declaredFiles ?? 0);
+}
+
+/** Files the page declared that have not reached the server yet. */
+function notStartedOf(u: UploadCardUploader): number {
+  return Math.max(0, (u.declaredFiles ?? 0) - knownOf(u));
+}
+
+/**
+ * "8 of 12 done · 2 in progress · 1 failed" (a file removed in Drive counts as received). On a
+ * closed link nothing is "in progress": what has not arrived is "not finished" (walk K3).
+ */
+export function uploaderFilesLine(u: UploadCardUploader, linkOpen = true): string {
   const received = u.filesDone + u.filesRemoved;
   const parts = [`${received} of ${filesOf(u)} done`];
-  if (u.filesUploading > 0) parts.push(`${u.filesUploading} in progress`);
+  const notFinished = u.filesNotFinished + (linkOpen ? 0 : u.filesUploading);
+  if (linkOpen && u.filesUploading > 0) parts.push(`${u.filesUploading} in progress`);
+  if (notFinished > 0) parts.push(`${notFinished} not finished`);
+  // F2 (walk): the rest of a big batch, so it never looks nearly done.
+  const waiting = linkOpen ? notStartedOf(u) : 0;
+  if (waiting > 0) parts.push(`${waiting} still to send`);
   if (u.filesHeld > 0) parts.push(`${u.filesHeld} waiting for space`);
   if (u.filesFailed > 0) parts.push(`${u.filesFailed} failed`);
+  if (!linkOpen && u.saidDoneAt) parts.push('said "I\'m done"');
+  if (u.hiddenSkipped > 0) {
+    parts.push(`${u.hiddenSkipped} hidden ${u.hiddenSkipped === 1 ? "file" : "files"} skipped`);
+  }
   return parts.join(" · ");
 }
 
 /** The row's chips, in the sample's order: what is happening, who it is, what needs you. */
-export function uploaderChips(u: UploadCardUploader, now: Date): Chip[] {
+export function uploaderChips(u: UploadCardUploader, now: Date, linkOpen = true): Chip[] {
+  // A closed or earlier link is calm (walk K3, design 4): no chips; "said I'm done" is in its line.
+  if (!linkOpen) return [];
   const chips: Chip[] = [];
   if (u.stuckSince) {
     chips.push({
@@ -97,7 +129,6 @@ export function uploaderChips(u: UploadCardUploader, now: Date): Chip[] {
   } else if (u.filesUploading > 0) {
     chips.push({ label: "Uploading", tone: "info" });
   }
-  if (!u.onTask) chips.push({ label: "Not on this task · new name", tone: "neutral" });
   if (u.saidDoneAt) chips.push({ label: 'Said "I\'m done"', tone: "success" });
   else if (u.looksFinished) chips.push({ label: "Looks finished", tone: "attention" });
   return chips;
@@ -150,16 +181,25 @@ export function driveFileUrl(fileId: string): string {
 
 /** Plan D3 (Q13): programs and web pages, by their last extension. */
 const RISKY = new Set(
-  "exe msi bat cmd com scr ps1 vbs js jar apk dmg pkg lnk html htm svg xhtml hta".split(" "),
+  [
+    "exe msi bat cmd com scr ps1 vbs js jar apk dmg pkg lnk html htm svg xhtml hta",
+    // Archives can hide any of the above (owner walk, 10 Dec 2026).
+    "zip rar 7z tar gz tgz bz2 xz cab iso",
+  ]
+    .join(" ")
+    .split(" "),
 );
 /** Ordinary media and document endings: one of these before another ending is a double name. */
 const COMMON = new Set(
-  "mp4 mov m4v avi mkv mts mxf jpg jpeg png heic heif gif webp tif tiff raw cr2 cr3 nef arw dng wav mp3 aac m4a pdf doc docx xls xlsx ppt pptx txt zip".split(
+  "mp4 mov m4v avi mkv mts mxf jpg jpeg png heic heif gif webp tif tiff raw cr2 cr3 nef arw dng wav mp3 aac m4a pdf doc docx xls xlsx ppt pptx txt".split(
     " ",
   ),
 );
 
-/** "Check before opening" (grey): a program or web page, or a double name like `.mp4.exe`. */
+/**
+ * "Check before opening" (grey): a program, a web page or an archive, or a double name like
+ * `.mp4.exe`.
+ */
 export function checkBeforeOpening(name: string): boolean {
   const parts = name.toLowerCase().split(".");
   if (parts.length < 2) return false;
@@ -302,3 +342,55 @@ export function cardIsMoving(card: UploadCard): boolean {
 
 /** How often the card re-reads itself while something moves. */
 export const CARD_POLL_MS = 5000;
+
+/**
+ * A file name split for one line (walk, 10 Dec 2026: long names broke mid-word, "…25f / ps.mp4"):
+ * the start, which the screen cuts with "…" where it runs out of room, and the last `tail`
+ * characters, always shown, so the ending and the extension stay visible. Null for a short name
+ * and for one "Check before opening" flags, which is never cut (plan D2, D3) and wraps instead.
+ */
+export function nameParts(name: string, tail = 12): { head: string; tail: string } | null {
+  const chars = Array.from(name);
+  if (chars.length <= tail + 8 || checkBeforeOpening(name)) return null;
+  return { head: chars.slice(0, -tail).join(""), tail: chars.slice(-tail).join("") };
+}
+
+/**
+ * The link as the card shows it (walk, 10 Dec 2026): the host and path, the secret part masked
+ * ("app.maxoff.in/upload#…"). Copy still copies the whole link.
+ */
+export function maskedLink(origin: string | undefined): string {
+  let host = "";
+  try {
+    host = origin ? new URL(origin).host : "";
+  } catch {
+    host = "";
+  }
+  return `${host}/upload#…`;
+}
+
+const BROWSERS: ReadonlyArray<[RegExp, string]> = [
+  [/\bEdg(?:e|A|iOS)?\//, "Edge"],
+  [/\bOPR\/|\bOpera\b/, "Opera"],
+  [/\bSamsungBrowser\//, "Samsung Internet"],
+  [/\bFirefox\/|\bFxiOS\//, "Firefox"],
+  [/\bCriOS\/|\bChrome\//, "Chrome"],
+  [/\bSafari\//, "Safari"],
+];
+const SYSTEMS: ReadonlyArray<[RegExp, string]> = [
+  [/\biPhone\b/, "iPhone"],
+  [/\biPad\b/, "iPad"],
+  [/\bAndroid\b/, "Android"],
+  [/\bWindows\b/, "Windows"],
+  [/\bCrOS\b/, "ChromeOS"],
+  [/\bMac OS X\b|\bMacintosh\b/, "Mac"],
+  [/\bLinux\b/, "Linux"],
+];
+
+/** A browser's own description, in words (walk, 10 Dec 2026): "Chrome on Windows", "Safari on iPhone". */
+export function browserWords(userAgent: string): string {
+  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const system = SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  if (browser && system) return `${browser} on ${system}`;
+  return browser ?? system ?? "Unknown browser";
+}

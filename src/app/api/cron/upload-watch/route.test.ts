@@ -6,7 +6,10 @@ const { cronAuthorised, uploadWatchJob } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/core/http/cron-auth", () => ({ cronAuthorised }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 vi.mock("@/modules/uploads", () => ({ uploadWatchJob }));
 
 import { POST } from "./route";

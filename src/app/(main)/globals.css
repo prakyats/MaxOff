@@ -993,6 +993,21 @@ html[data-nav-slide="forward"] [data-slot="route"] {
   --app-toast-lift: 0px;
   --app-toast-bottom: calc(1.5rem + var(--app-bands-h, 0px) + var(--app-toast-lift));
 }
+/* The toast's ✕ sits inside it, on the right, a 44 px target (v4.5 walk, 10 Dec 2026): sonner hangs it
+ * off the top-left corner, where it covered the text just above the toast. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  left: auto;
+  right: 0.25rem;
+  top: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-close-button]) {
+  padding-right: 3.25rem;
+}
 html:has([data-slot="bulk-bar"]) {
   --app-toast-lift: calc(var(--app-bulk-bar-h, 3.75rem) + 0.75rem);
 }

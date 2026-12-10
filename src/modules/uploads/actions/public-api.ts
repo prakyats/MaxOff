@@ -3,7 +3,7 @@ import "server-only";
 import type { ServiceSupabase } from "@/core/db/service";
 import { DriveApiError, type Fetch } from "@/core/drive/google";
 import { UploadPolicyError } from "@/core/drive/resumable";
-import { refreshDriveQuota } from "@/core/drive/server";
+import { DriveBusyError, refreshDriveQuota } from "@/core/drive/server";
 import {
   DriveUnavailableError,
   openUploadSession,
@@ -33,8 +33,10 @@ import {
   registerBodySchema,
   type ResolveAnswer,
   resolveBodySchema,
+  type DeclareAnswer,
   type SaidDoneAnswer,
   saidDoneBodySchema,
+  declareBodySchema,
   secondsUntil,
   type StartAnswer,
   startBodySchema,
@@ -310,6 +312,10 @@ async function openSession(
     if (error instanceof DriveUnavailableError) {
       return { kind: "wait", refused: "limit", reason: "drive_unavailable", waitSeconds: 300 };
     }
+    // Another start is making this file's folder and took too long: this file asks again soon.
+    if (error instanceof DriveBusyError) {
+      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 10 };
+    }
     if (error instanceof UploadPolicyError) return { kind: "refused", refused: error.reason };
     if (error instanceof DriveApiError && isDailyUploadLimit(error.status, error.message)) {
       // §5B.6: the link pauses new files (15 min, then an hour at a time today).
@@ -397,6 +403,17 @@ async function saidDone(
   return { said: true };
 }
 
+async function declare(body: unknown, call: PublicCall, deps: PublicDeps): Promise<DeclareAnswer> {
+  const data = declareBodySchema.parse(body);
+  await deps.svc.declare(
+    call.token,
+    await device(data.deviceKey),
+    data.pending,
+    data.hiddenSkipped,
+  );
+  return { declared: true };
+}
+
 const HANDLERS = {
   resolve,
   register,
@@ -405,6 +422,7 @@ const HANDLERS = {
   failed,
   done,
   "said-done": saidDone,
+  declare,
 } as const;
 
 export type UploadEndpoint = keyof typeof HANDLERS;
@@ -487,8 +505,8 @@ export async function handleUploadApi(
 
     // Plan C1: a network that tried too many bad links is refused every link for 15 minutes.
     if (await deps.svc.rateBlocked("bad_link", network, now)) return badLink();
-    // Every public call per network (review pass 2): 1,200 a minute, far above a real bulk upload
-    // (a few hundred calls), so a loop of calls is stopped before it costs the database or Google.
+    // Every public call per network (review pass 2): 3,600 a minute (pacer option B, 10 Dec), above
+    // a page's own pace (25 a second), so a loop of calls is stopped before it costs the database or Google.
     const callsBlocked = await deps.svc.rateHit("call", network, now);
     if (callsBlocked) {
       return answer(

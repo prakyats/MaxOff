@@ -38,6 +38,9 @@ function uploader(over: Partial<UploadCardUploader> = {}): UploadCardUploader {
     filesHeld: 0,
     filesFailed: 0,
     filesRemoved: 0,
+    declaredFiles: null,
+    filesNotFinished: 0,
+    hiddenSkipped: 0,
     bytesDone: 0,
     bytesTotal: 0,
     lastActivityAt: ago(0),
@@ -155,16 +158,13 @@ describe("the card's words", () => {
     ).toBe("8 of 12 done · 2 in progress · 1 waiting for space · 1 failed");
     expect(uploaderFilesLine(uploader({ filesDone: 31 }))).toBe("31 of 31 done");
   });
-  it("a row's chips: Stuck (red) wins over Uploading; new name grey; said done or looks finished", () => {
+  it("a row's chips: Stuck (red) wins over Uploading; a name not on the task is never shown (owner, 10 Dec); said done or looks finished", () => {
     expect(uploaderChips(uploader({ filesUploading: 2 }), NOW)).toEqual([
       { label: "Uploading", tone: "info" },
     ]);
     expect(
       uploaderChips(uploader({ filesUploading: 1, stuckSince: ago(18), onTask: false }), NOW),
-    ).toEqual([
-      { label: "Stuck 18 min", tone: "danger" },
-      { label: "Not on this task · new name", tone: "neutral" },
-    ]);
+    ).toEqual([{ label: "Stuck 18 min", tone: "danger" }]);
     expect(uploaderChips(uploader({ saidDoneAt: ago(5), looksFinished: true }), NOW)).toEqual([
       { label: 'Said "I\'m done"', tone: "success" },
     ]);
@@ -217,6 +217,10 @@ describe("Check before opening (plan D3, Q13)", () => {
     ["logo.svg", true],
     ["app.apk", true],
     ["notes.pdf.zip", true],
+    ["footage.zip", true],
+    ["project.rar", true],
+    ["backup.7z", true],
+    ["rushes.tar.gz", true],
     ["IMG_0412.MOV", false],
     ["A001_C001.MP4", false],
     ["my.holiday.mp4", false],
@@ -337,5 +341,85 @@ describe("the card re-reads itself only while something moves", () => {
     expect(
       cardIsMoving(card({ uploaders: [uploader({ currentLink: false, filesUploading: 1 })] })),
     ).toBe(true);
+  });
+});
+
+describe("a big batch never looks nearly done (walk fix F2)", () => {
+  it("counts the files the page declared, with the rest still to send", () => {
+    const u = uploader({ filesDone: 40, filesUploading: 4, declaredFiles: 757 });
+    expect(uploaderFilesLine(u)).toBe("40 of 757 done · 4 in progress · 713 still to send");
+  });
+  it("without a declare (an older page), the files known", () => {
+    expect(uploaderFilesLine(uploader({ filesDone: 3, filesUploading: 1 }))).toBe(
+      "3 of 4 done · 1 in progress",
+    );
+  });
+  it("a declare smaller than what is known never lowers the count", () => {
+    expect(uploaderFilesLine(uploader({ filesDone: 10, declaredFiles: 4 }))).toBe("10 of 10 done");
+  });
+});
+
+describe("a sender who went away, and hidden files skipped (walk fixes N2, R3)", () => {
+  it("files stopped for 15 minutes read as not finished, never in progress for ever", () => {
+    expect(uploaderFilesLine(uploader({ filesDone: 372, filesNotFinished: 3 }))).toBe(
+      "372 of 375 done · 3 not finished",
+    );
+  });
+  it("says how many hidden files the page left out", () => {
+    expect(uploaderFilesLine(uploader({ filesDone: 345, hiddenSkipped: 412 }))).toBe(
+      "345 of 345 done · 412 hidden files skipped",
+    );
+  });
+});
+
+describe("a closed link's rows (walk K3)", () => {
+  it("no chips, and nothing in progress: not finished", () => {
+    const u = uploader({
+      filesDone: 372,
+      filesUploading: 3,
+      stuckSince: ago(23),
+      saidDoneAt: ago(30),
+    });
+    // Calm (design 4): no chip at all; "said I'm done" is plain words in the line.
+    expect(uploaderChips(u, NOW, false)).toEqual([]);
+    expect(uploaderFilesLine(u, false)).toBe('372 of 375 done · 3 not finished · said "I\'m done"');
+  });
+  it("an open link keeps its alarm", () => {
+    const u = uploader({ filesUploading: 3, stuckSince: ago(23) });
+    expect(uploaderChips(u, NOW)[0]?.tone).toBe("danger");
+  });
+});
+
+describe("walk fixes, 10 Dec 2026", async () => {
+  const { browserWords, maskedLink, nameParts } = await import("../domain/card-view");
+
+  it("cuts a long name in the middle, keeping its ending; never a name to check first", () => {
+    expect(nameParts("A001_C002_0101XY_001.mov")).toEqual({
+      head: "A001_C002_01",
+      tail: "01XY_001.mov",
+    });
+    expect(nameParts("short.mov")).toBeNull();
+    expect(nameParts("holiday_video_from_the_beach_trip.mp4.exe")).toBeNull();
+    // Emoji and other wide characters are never split in half.
+    expect(nameParts("🎬".repeat(30))?.tail).toBe("🎬".repeat(12));
+  });
+
+  it("masks the link's secret part", () => {
+    expect(maskedLink("https://app.example.in")).toBe("app.example.in/upload#…");
+    expect(maskedLink(undefined)).toBe("/upload#…");
+    expect(maskedLink("not a url")).toBe("/upload#…");
+  });
+
+  it("says a browser in words", () => {
+    const chromeWindows =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+    const safariPhone =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+    const edge = `${chromeWindows} Edg/131.0`;
+    expect(browserWords(chromeWindows)).toBe("Chrome on Windows");
+    expect(browserWords(safariPhone)).toBe("Safari on iPhone");
+    expect(browserWords(edge)).toBe("Edge on Windows");
+    expect(browserWords("Mozilla/5.0 (Linux; Android 14) Mobile")).toBe("Android");
+    expect(browserWords("curl/8.0")).toBe("Unknown browser");
   });
 });

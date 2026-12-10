@@ -39,6 +39,15 @@ export type UploadCardUploader = {
   filesHeld: number;
   filesFailed: number;
   filesRemoved: number;
+  /**
+   * The files this device said it is sending in all (walk fix F2), queued ones included; null
+   * before the page has said.
+   */
+  declaredFiles: number | null;
+  /** Files whose bytes stopped 15 minutes ago: the sender went away (walk fix N2). */
+  filesNotFinished: number;
+  /** Hidden and system files the page left out of this device's folders (walk fix R3). */
+  hiddenSkipped: number;
   bytesDone: number;
   bytesTotal: number;
   lastActivityAt: string;
@@ -147,27 +156,42 @@ export function toUploadCard(raw: unknown): UploadCard {
     bytes: count(card.bytes),
     people: count(card.people),
     uploading: count(card.uploading),
-    uploaders: list(card.uploaders).map((value) => {
-      const row = record(value);
-      return {
-        id: text(row.id),
-        linkId: text(row.link_id),
-        currentLink: row.current_link === true,
-        name: text(row.name),
-        onTask: row.on_task === true,
-        filesDone: count(row.files_done),
-        filesUploading: count(row.files_uploading),
-        filesHeld: count(row.files_held),
-        filesFailed: count(row.files_failed),
-        filesRemoved: count(row.files_removed),
-        bytesDone: count(row.bytes_done),
-        bytesTotal: count(row.bytes_total),
-        lastActivityAt: text(row.last_activity_at),
-        saidDoneAt: maybeText(row.said_done_at),
-        stuckSince: maybeText(row.stuck_since),
-        looksFinished: row.looks_finished === true,
-      };
-    }),
+    // F4 (walk): a name typed with nothing sent is not a person on the card.
+    uploaders: list(card.uploaders)
+      .map((value) => {
+        const row = record(value);
+        return {
+          id: text(row.id),
+          linkId: text(row.link_id),
+          currentLink: row.current_link === true,
+          name: text(row.name),
+          onTask: row.on_task === true,
+          filesDone: count(row.files_done),
+          filesUploading: count(row.files_uploading),
+          filesHeld: count(row.files_held),
+          filesFailed: count(row.files_failed),
+          filesRemoved: count(row.files_removed),
+          declaredFiles: row.declared_files == null ? null : count(row.declared_files),
+          filesNotFinished: count(row.files_not_finished),
+          hiddenSkipped: count(row.hidden_skipped),
+          bytesDone: count(row.bytes_done),
+          bytesTotal: count(row.bytes_total),
+          lastActivityAt: text(row.last_activity_at),
+          saidDoneAt: maybeText(row.said_done_at),
+          stuckSince: maybeText(row.stuck_since),
+          looksFinished: row.looks_finished === true,
+        };
+      })
+      .filter(
+        (u) =>
+          u.filesDone +
+            u.filesUploading +
+            u.filesNotFinished +
+            u.filesHeld +
+            u.filesFailed +
+            u.filesRemoved >
+            0 || (u.declaredFiles ?? 0) > 0,
+      ),
   };
 }
 

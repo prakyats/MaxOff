@@ -23,6 +23,7 @@ export function fakeService(
     fileFailed: vi.fn(async () => undefined),
     fileDone: vi.fn(async () => "done"),
     saidDone: vi.fn(async () => undefined),
+    declare: vi.fn(async () => undefined),
     rateHit: vi.fn(async () => null),
     quotaStale: vi.fn(async () => null),
     doneCheckClaim: vi.fn(async () => true),

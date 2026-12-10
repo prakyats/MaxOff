@@ -7,7 +7,7 @@
 -- deactivated member, no member, anon, service_role and another organisation; the public functions are
 -- service_role only; one active link per task; create, seal, copy, stop, renew; the token-hash lookup and
 -- its exact key set; register (cleaning, matching, folders, the device, the 20-name cap, the not-on-task
--- notices); file start (cleaning, already sent, the 6 / 600 / 5,000 limits, the space guard, the daily
+-- notices); file start (cleaning, already sent, the 6 / 3,000 / 10,000 limits (owner, 10 Dec 2026), the space guard, the daily
 -- pause, the Drive state, a retry on the same session); progress, failure and Google's answer (size,
 -- folder, checksum, idempotent, after a stop); I'm done; stuck and looks finished once each; All files
 -- received on every path; Done and Cancel stop the link; the Drive check ("Removed in Drive" and back);
@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(390);
+select plan(410);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -273,10 +273,11 @@ select is((select count(*) from unnest(array[
     'public.upload_watch_due(timestamptz)', 'public.upload_record_offset(uuid, bigint, timestamptz)',
     'public.upload_signals(timestamptz)', 'public.upload_daily_limit_hit(uuid, timestamptz)',
     'public.upload_rate_hit(text, bytea, timestamptz)', 'public.upload_drive_check_claim(uuid, uuid[], timestamptz)',
-    'public.upload_drive_check_daily(timestamptz, integer)', 'public.upload_drive_seen(uuid, text, timestamptz)']) f
+    'public.upload_drive_check_daily(timestamptz, integer)', 'public.upload_drive_seen(uuid, text, timestamptz)',
+    'public.upload_declare(bytea, bytea, integer, integer)']) f
   where has_function_privilege('service_role', f, 'execute') and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('authenticated', f, 'execute')),
-  21::bigint, 'the twenty-one public API and job functions: service_role only, never anon or authenticated');
+  22::bigint, 'the twenty-two public API and job functions: service_role only, never anon or authenticated');
 -- The space guard's test override (S7, 20261125191730): the old start is a thin wrapper of _v2 with the
 -- decided 10 GB / 10 GB, so the rule lives once, and _v2 is security definer with an empty search_path.
 select ok((select pg_get_functiondef(p.oid) like '%public.upload_file_start_v2(%, 10000000000, 10000000000)%'
@@ -504,15 +505,8 @@ select is((select array_agg(k order by k) from public.activity_log a, jsonb_obje
   array['name', 'on_task', 'task_id', 'uploader_id'], 'started: name and on_task, never an IP or device');
 select is((select actor_id from public.activity_log where entity = 'upload_uploaders' and entity_id = pg_temp.fx('u_sam')),
   null, 'an uploader''s action has no member actor');
-select is(pg_temp.notes('adm_c', 'upload_not_on_task'), 1::bigint, 'a new name not on the task tells the creator once');
-select is(pg_temp.notes('adm_a', 'upload_not_on_task'), 1::bigint, 'and the approving Admin');
-select is(pg_temp.notes('owner', 'upload_not_on_task') + pg_temp.notes('crew', 'upload_not_on_task')
-          + pg_temp.notes('adm_o', 'upload_not_on_task'), 0::bigint, 'nobody else (the Owner: the task has an approver)');
-select is((select title from public.notifications where recipient_id = pg_temp.fx('adm_c') and kind = 'upload_not_on_task'),
-  'Sam is uploading to Brand reel 146 (not on the task)', 'the wording names the uploader and the task');
-select ok((select link = '/tasks/' || pg_temp.fx('t1') and body not like '%http%' from public.notifications
-           where recipient_id = pg_temp.fx('adm_c') and kind = 'upload_not_on_task'),
-  'it opens the task and carries no link to the upload page or Drive');
+select is(pg_temp.notes('adm_c', 'upload_not_on_task'), 0::bigint,
+  'a name not on the task tells nobody on register (owner, 10 Dec 2026)');
 
 -- The 20-name cap and the not-on-task limit, on a link of its own ------------------------------------
 select pg_temp.as_member('adm_c');
@@ -533,9 +527,7 @@ select pg_temp.as_system();
 select is(pg_temp.notes('adm_c', 'upload_names_capped'), 1::bigint, 'the task''s Admin is told of the cap once');
 select is(pg_temp.notes('owner', 'upload_names_capped'), 1::bigint, 'and the Owner (no approving Admin), once');
 select is((select count(*) from public.notifications where recipient_id = pg_temp.fx('adm_c') and kind = 'upload_not_on_task'
-           and entity_id = pg_temp.fx('t9')), 6::bigint, 'twenty names not on the task: five notices, then one summary');
-select is((select count(*) from public.notifications where recipient_id = pg_temp.fx('adm_c') and kind = 'upload_not_on_task'
-           and entity_id = pg_temp.fx('t9') and payload ->> 'summary' = 'true'), 1::bigint, 'one of them the summary');
+           and entity_id = pg_temp.fx('t9')), 0::bigint, 'twenty names typed: no notice (owner, 10 Dec 2026)');
 select is((select count(*) from public.upload_uploaders where link_id = pg_temp.fx('l9')), 20::bigint, 'the refused names were not kept');
 
 -- =====================================================================================================
@@ -654,6 +646,13 @@ insert into r select 'f1', public.upload_file_start(pg_temp.h('tok-1'), pg_temp.
   '/Day 1//Cam A/', 1000000000, 'video/mp4', '198.51.100.7', 'Mozilla/5.0 (iPhone)');
 insert into fx select 'f1', (v ->> 'file_id')::uuid from r where key = 'f1';
 select is((select v ->> 'result' from r where key = 'f1'), 'start', 'a file starts');
+-- Owner, 10 Dec 2026: no "not on this task" notice at all, not even with a file (most uploaders are
+-- outside freelancers). The row keeps on_task for the sheet.
+select pg_temp.as_system();
+select is((select count(*) from public.notifications where kind = 'upload_not_on_task'), 0::bigint,
+  'a name not on the task sending a file tells nobody (owner, 10 Dec 2026)');
+select is((pg_temp.uploader('u_sam')).on_task, false, 'the uploader row still says the name is not on the task');
+select pg_temp.as_service();
 select is((pg_temp.file('f1')).name, 'clip1.mp4', 'the file name is cleaned (no slash, no bidi)');
 select is((pg_temp.file('f1')).relative_path, 'Day 1/Cam A', 'the path is cleaned');
 select is((select jsonb_path_query_array(v -> 'folders', '$[*].name') from r where key = 'f1'),
@@ -765,34 +764,44 @@ select is(pg_temp.code($$ select public.upload_file_done(pg_temp.fx('f2'), 'driv
   'INVALID_STATE', 'a received file cannot take another file''s Drive id');
 
 -- The limits that pause (plan C4-C5, C8, Q10-Q11) -------------------------------------------------------
--- Six at once per uploader.
+-- Twelve at once per uploader (owner, 10 Dec 2026; was six).
 select pg_temp.as_system();
 insert into public.upload_files (org_id, uploader_id, link_id, task_id, name, size_bytes, state, account_sub, session_uri_encrypted, session_opened_at)
 select pg_temp.fx('org'), pg_temp.fx('u_jo'), pg_temp.fx('l1'), pg_temp.fx('t1'), 'busy' || i || '.mp4', 10, 'uploading', 'sub-146', 'sealed-busy', now()
-from generate_series(1, 5) i;
+from generate_series(1, 11) i;
 select pg_temp.as_service();
-select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-jo'), 'seventh.mp4', '', 10, null, null, null),
-  jsonb_build_object('result', 'wait', 'seconds', 30, 'reason', 'busy'), 'a seventh file at once waits (6 per uploader)');
+select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-jo'), 'thirteenth.mp4', '', 10, null, null, null),
+  jsonb_build_object('result', 'wait', 'seconds', 30, 'reason', 'busy'), 'a thirteenth file at once waits (12 per uploader)');
 select pg_temp.as_system();
 update public.upload_files set state = 'failed', failed_reason = 'gave_up' where uploader_id = pg_temp.fx('u_jo') and name like 'busy%';
--- 600 new files an hour per link.
+-- F4 (walk): each of the twenty names sends a first file: five notices, then one summary (plan C10).
+select pg_temp.as_service();
+select is((select count(*) from generate_series(1, 20) i
+           where public.upload_file_start(pg_temp.h('tok-9'), pg_temp.h('dev-n' || i), 'first-' || i || '.jpg', '', 1,
+                                          null, null, null) ->> 'result' = 'start'),
+  20::bigint, 'each of the twenty names starts a first file');
+select pg_temp.as_system();
+select is((select count(*) from public.notifications where kind = 'upload_not_on_task' and entity_id = pg_temp.fx('t9')),
+  0::bigint, 'twenty names not on the task sending files: no notice, no summary (owner, 10 Dec 2026)');
+update public.upload_files set state = 'failed', failed_reason = 'gave_up' where link_id = pg_temp.fx('l9') and name like 'first-%';
+-- 3,000 new files an hour per link (owner, 10 Dec 2026; was 600).
 select pg_temp.as_system();
 insert into public.upload_files (org_id, uploader_id, link_id, task_id, name, size_bytes, state, failed_reason, account_sub)
 select pg_temp.fx('org'), u.id, pg_temp.fx('l9'), pg_temp.fx('t9'), 'n' || i || '.jpg', 1, 'failed', 'gave_up', 'sub-146'
-from generate_series(1, 600) i, (select id from public.upload_uploaders where link_id = pg_temp.fx('l9') and name = 'Name B') u;
+from generate_series(1, 3000) i, (select id from public.upload_uploaders where link_id = pg_temp.fx('l9') and name = 'Name B') u;
 select pg_temp.as_service();
 select is(public.upload_file_start(pg_temp.h('tok-9'), pg_temp.h('dev-n1'), 'one-more.jpg', '', 1, null, null, null),
-  jsonb_build_object('result', 'wait', 'seconds', 60, 'reason', 'too_many'), 'the 601st new file in an hour waits (plan C5)');
+  jsonb_build_object('result', 'wait', 'seconds', 60, 'reason', 'too_many'), 'the 3,001st new file in an hour waits (plan C5, owner 10 Dec 2026)');
 select pg_temp.as_system();
 update public.upload_files set created_at = greatest(app.today_ist()::timestamp at time zone 'Asia/Kolkata', now() - interval '61 minutes')
   where link_id = pg_temp.fx('l9');
 insert into public.upload_files (org_id, uploader_id, link_id, task_id, name, size_bytes, state, failed_reason, account_sub, created_at)
 select pg_temp.fx('org'), u.id, pg_temp.fx('l9'), pg_temp.fx('t9'), 'm' || i || '.jpg', 1, 'failed', 'gave_up', 'sub-146',
        greatest(app.today_ist()::timestamp at time zone 'Asia/Kolkata', now() - interval '61 minutes')
-from generate_series(1, 4400) i, (select id from public.upload_uploaders where link_id = pg_temp.fx('l9') and name = 'Name C') u;
+from generate_series(1, 7000) i, (select id from public.upload_uploaders where link_id = pg_temp.fx('l9') and name = 'Name C') u;
 select pg_temp.as_service();
 select is(public.upload_file_start(pg_temp.h('tok-9'), pg_temp.h('dev-n1'), 'one-more.jpg', '', 1, null, null, null) ->> 'reason',
-  'too_many', 'the 5,001st new file in an IST day waits');
+  'too_many', 'the 10,001st new file in an IST day waits (owner 10 Dec 2026)');
 -- The space guard: 15 GB free, a 10 GB reserve.
 select pg_temp.as_system();
 update public.drive_account set quota_used_bytes = quota_total_bytes - 15000000000 where org_id = pg_temp.fx('org');
@@ -857,13 +866,13 @@ select ok(public.upload_done_check_claim(
 select is(public.upload_file_failed(pg_temp.h('tok-1'), pg_temp.h('dev-fen'),
             (select id from public.upload_files where name = 'after.mov'), 'gave_up'),
   'failed', 'the C8 file set aside, so the rest runs as before');
--- Every public call per network: 1,200 a minute, then a wait to the next minute.
+-- Every public call per network: 6,000 a minute (owner, 10 Dec 2026), then a wait to the next minute.
 select pg_temp.as_system();
 insert into public.upload_rate_hits (bucket, key_hash, window_start, hits)
-values ('call', pg_temp.h('net-busy'), date_trunc('minute', now()), 1200);
+values ('call', pg_temp.h('net-busy'), date_trunc('minute', now()), 6000);
 select pg_temp.as_service();
 select ok(public.upload_rate_hit('call', pg_temp.h('net-busy'), now()) = date_trunc('minute', now()) + interval '1 minute',
-  'the 1,201st call in a minute waits for the next minute');
+  'the 6,001st call in a minute waits for the next minute');
 select is(public.upload_rate_hit('call', pg_temp.h('net-calm'), now()), null::timestamptz, 'a quiet network is not held');
 select pg_temp.as_system();
 select is(pg_temp.notes('owner', 'upload_space_held'), 1::bigint, 'the Owner is told once per link per IST day');
@@ -966,6 +975,52 @@ select ok((pg_temp.uploader('u_jo')).said_done_at is null
 select pg_temp.as_service();
 select is(pg_temp.code($$ select public.upload_said_done(pg_temp.h('tok-1'), pg_temp.h('dev-unknown')) $$), 'NOT_FOUND',
   'an unknown device: NOT_FOUND');
+
+-- The walk fixes (20261210092359): the page declares its batch (F2), which clears "I'm done" (F3).
+select is(pg_temp.code($$ select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 5) $$), 'ok',
+  'declare: Sam''s device says 5 more files are coming');
+select pg_temp.as_system();
+select ok((pg_temp.uploader('u_sam')).said_done_at is null
+          and (pg_temp.uploader('u_sam')).declared_files
+              = (select count(*) from public.upload_files f where f.uploader_id = pg_temp.fx('u_sam')) + 5
+          and (pg_temp.uploader('u_sam')).declared_at is not null,
+  'declare: the files known plus the 5 coming, and "I''m done" cleared (Sam is sending again)');
+select is((pg_temp.uploader('u_jo')).declared_files, null::integer, 'declare never touches another device''s uploader');
+select pg_temp.as_service();
+select is(pg_temp.code($$ select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), -1) $$), 'VALIDATION',
+  'declare: a negative count is VALIDATION');
+select is(pg_temp.code($$ select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-unknown'), 1) $$), 'NOT_FOUND',
+  'declare: an unknown device is NOT_FOUND');
+select pg_temp.as_member('adm_c');
+select ok((select (u ->> 'declared_files')::integer = (pg_temp.uploader('u_sam')).declared_files
+                  and (u ->> 'looks_finished')::boolean = false
+           from jsonb_array_elements(public.upload_card(pg_temp.fx('t1')) -> 'uploaders') u
+           where (u ->> 'id')::uuid = pg_temp.fx('u_sam')),
+  'the card shows Sam''s declared files, and an uploader with declared files still to come never looks finished');
+select pg_temp.as_service();
+select is(pg_temp.code($$ select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 0) $$), 'ok',
+  'declare 0 (a retry of known files) only clears "I''m done"');
+select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 0, 412);
+select pg_temp.as_member('adm_c');
+select is((select (u ->> 'hidden_skipped')::integer
+           from jsonb_array_elements(public.upload_card(pg_temp.fx('t1')) -> 'uploaders') u
+           where (u ->> 'id')::uuid = pg_temp.fx('u_sam')), 412,
+  'the card shows how many hidden files the page left out (walk fix R3; a count, never names)');
+-- N2 (walk): a file whose bytes stopped 15 minutes ago is "not finished", not "in progress".
+select pg_temp.as_system();
+savepoint not_finished;
+update public.upload_files
+set state = 'uploading', session_uri_encrypted = coalesce(session_uri_encrypted, 'sealed-n2'),
+    last_moved_at = now() - interval '16 minutes', session_opened_at = now() - interval '20 minutes'
+where id = pg_temp.fx('f1');
+select pg_temp.as_member('adm_c');
+select ok((select (u ->> 'files_not_finished')::integer >= 1
+           from jsonb_array_elements(public.upload_card(pg_temp.fx('t1')) -> 'uploaders') u
+           where (u ->> 'id')::uuid = pg_temp.fx('u_sam')),
+  'a file with no bytes for 15 minutes counts as not finished, not in progress (walk fix N2)');
+select pg_temp.as_system();
+rollback to savepoint not_finished;
+select pg_temp.as_service();
 
 -- The watch and the offsets.
 select pg_temp.as_member('adm_c');
@@ -1384,6 +1439,40 @@ select is((select count(*) from generate_series(1, 60) i where public.upload_rat
 select is(public.upload_rate_hit('open', pg_temp.h('net-2'), now()), date_trunc('minute', now()) + interval '1 minute',
   'the 61st waits for the next minute');
 select is(pg_temp.code($$ select public.upload_rate_hit('other', pg_temp.h('net-2'), now()) $$), 'VALIDATION', 'an unknown bucket: VALIDATION');
+
+-- One maker per Drive folder (walk, 10 Dec 2026; drive_folder_claims) -------------------------------
+select pg_temp.as_system();
+select ok(not has_table_privilege('authenticated', 'public.drive_folder_claims', 'select')
+          and not has_table_privilege('anon', 'public.drive_folder_claims', 'select')
+          and (select relrowsecurity from pg_class where oid = 'public.drive_folder_claims'::regclass),
+  'drive_folder_claims: RLS on, no API privilege');
+select ok(has_function_privilege('service_role', 'public.drive_folder_claim(uuid, text, text, timestamptz)', 'execute')
+          and not has_function_privilege('authenticated', 'public.drive_folder_claim(uuid, text, text, timestamptz)', 'execute')
+          and not has_function_privilege('anon', 'public.drive_folder_claim(uuid, text, text, timestamptz)', 'execute')
+          and has_function_privilege('service_role', 'public.drive_folder_claim_done(uuid, text, text, text, timestamptz)', 'execute')
+          and not has_function_privilege('authenticated', 'public.drive_folder_claim_done(uuid, text, text, text, timestamptz)', 'execute'),
+  'the claim functions: service_role only');
+select pg_temp.as_service();
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', now()) ->> 'state', 'yours',
+  'the first run on a folder makes it');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', now()) ->> 'state', 'wait',
+  'a second run at the same time waits (no second folder in Google)');
+select is(public.drive_folder_claim_done(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', 'drive-day1', now()),
+  'drive-day1', 'the maker records the folder it made');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', now()),
+  jsonb_build_object('state', 'made', 'drive_folder_id', 'drive-day1'), 'every later run reuses that folder');
+select is(public.drive_folder_claim_done(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', 'drive-day1-late', now()),
+  'drive-day1', 'a slow maker''s second folder is never recorded: the first one made is kept');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now()) ->> 'state', 'yours',
+  'another folder is claimed on its own');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now() + interval '61 seconds') ->> 'state',
+  'yours', 'a maker silent for 60 s is taken over');
+select is(pg_temp.code($$ select public.drive_folder_claim(pg_temp.fx('org_b'), 'sub-146', 'sub:parent:Sam/Day 1', now()) $$),
+  'FORBIDDEN', 'another organisation''s key is refused');
+select is(pg_temp.code($$ select public.drive_folder_claim_done(pg_temp.fx('org'), 'sub-146', 'no-such-key', 'x', now()) $$),
+  'NOT_FOUND', 'recording a folder with no claim: NOT_FOUND');
+select is(pg_temp.code($$ select public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', '', now()) $$),
+  'VALIDATION', 'an empty key: VALIDATION');
 
 select * from finish();
 rollback;

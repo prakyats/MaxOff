@@ -31,3 +31,18 @@ describe("the incremental MD5", () => {
     expect(md5.hex()).toBe(nodeMd5(bytes));
   });
 });
+
+describe("a checkpoint (the engine hashes a chunk while it travels)", () => {
+  it("a clone goes on from the same point, independently", () => {
+    const first = new TextEncoder().encode("the first part, ");
+    const rest = new TextEncoder().encode("and the rest of the file");
+    const md5 = new Md5().update(first);
+    const saved = md5.clone();
+    md5.update(new TextEncoder().encode("a chunk Google never kept"));
+    expect(saved.update(rest).hex()).toBe(
+      createHash("md5")
+        .update(Buffer.concat([first, rest]))
+        .digest("hex"),
+    );
+  });
+});

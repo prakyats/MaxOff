@@ -1,20 +1,15 @@
 "use client";
 
-import { ExternalLinkIcon, MoreHorizontalIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getInBackground, postInBackground } from "@/core/http/background";
 import { systemClock } from "@/core/time";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
+import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/core/ui/primitives/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -28,6 +23,7 @@ import { toastResult } from "@/core/ui/toast";
 import { eraseUploaderNetwork } from "../actions/links";
 import type { UploaderSheet, UploaderSheetFile } from "../domain/card";
 import {
+  browserWords,
   checkBeforeOpening,
   driveFileUrl,
   fileChip,
@@ -36,11 +32,12 @@ import {
   fileTag,
   uploaderLine,
 } from "../domain/card-view";
+import { FileName } from "./file-name";
 
 /**
  * One uploader's files (v4.5, WORKFLOWS §5B.3; sample §5 "One uploader's files"): each file's full
  * name, size and state, "Check before opening" on programs and web pages (Q13), Removed in Drive
- * (grey, Q7), ⋯ Open in Drive on a received file. Read when it opens (`/api/uploads/sheet`); once
+ * (grey, Q7), Open in Drive on a received file. Read when it opens (`/api/uploads/sheet`); once
  * on screen it asks Drive about its received files (`/api/uploads/drive-check`), never on the task
  * page's first render. The IP and browser for the Owner only (Q12).
  */
@@ -98,25 +95,41 @@ export function UploaderSheetView({
       <SheetContent
         side="bottom"
         data-slot="uploader-sheet"
-        className="max-h-[85dvh] gap-0 overflow-y-auto md:mx-auto md:max-w-2xl"
+        // The foot clears the home indicator and a short laptop window's edge (walk, 10 Dec 2026).
+        className="max-h-[85dvh] gap-0 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] md:mx-auto md:max-w-2xl"
       >
         <SheetHeader className="gap-1.5">
-          <SheetTitle>
-            {u
-              ? `${u.name} · ${shown.files.length} ${shown.files.length === 1 ? "file" : "files"}`
-              : "Files"}
+          <SheetTitle className="flex min-w-0 items-center gap-2">
+            {u ? (
+              <>
+                <PersonAvatar person={{ id: u.id, name: u.name, avatarFileId: null }} size={28} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {`${u.name} · ${shown.files.length} ${shown.files.length === 1 ? "file" : "files"}`}
+                </span>
+              </>
+            ) : (
+              "Files"
+            )}
           </SheetTitle>
           {u ? (
             <SheetDescription className="flex flex-col items-start gap-1.5">
-              {!u.onTask ? (
-                <StatusBadge status="uploader" label="Not on this task · new name" tone="neutral" />
-              ) : null}
               <span data-slot="uploader-line">{uploaderLine(shown, now)}</span>
               {network && (u.ip || u.userAgent) ? (
-                <span data-slot="uploader-network" className="text-xs break-all">
-                  {u.ip ? `IP ${u.ip}` : null}
-                  {u.ip && u.userAgent ? " · " : null}
-                  {u.userAgent}
+                // The browser in words; its full description behind Details (walk, 10 Dec 2026).
+                <span data-slot="uploader-network" className="flex flex-col gap-1 text-xs">
+                  <span>
+                    {u.ip ? `IP ${u.ip}` : null}
+                    {u.ip && u.userAgent ? " · " : null}
+                    {u.userAgent ? browserWords(u.userAgent) : null}
+                  </span>
+                  {u.userAgent ? (
+                    <details data-slot="uploader-agent">
+                      <summary className="pressable inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4 md:min-h-0">
+                        Details
+                      </summary>
+                      <span className="block break-all">{u.userAgent}</span>
+                    </details>
+                  ) : null}
                 </span>
               ) : null}
               {network && u.networkErasedAt ? (
@@ -147,7 +160,7 @@ export function UploaderSheetView({
 
         {network && u && !u.networkErasedAt ? (
           <div className="border-border border-t px-4 py-3">
-            <Button variant="ghost" onClick={() => setErase(true)} data-slot="uploader-erase">
+            <Button variant="secondary" onClick={() => setErase(true)} data-slot="uploader-erase">
               Erase IP and device details now
             </Button>
           </div>
@@ -156,7 +169,7 @@ export function UploaderSheetView({
           open={erase}
           onOpenChange={setErase}
           title="Erase this uploader's IP and device details?"
-          description="Their name and file list stay with the task. This can't be undone."
+          description="Removes the IP address, browser and device kept for this uploader. Their name and file list stay with the task. This can't be undone."
           confirmLabel="Erase details"
           destructive
           onConfirm={async () => {
@@ -192,10 +205,8 @@ function FileRow({ file, now }: { file: UploaderSheetFile; now: Date }) {
         {fileTag(file.name)}
       </span>
       <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-1">
-        {/* The full name, as text only (plan D2, D3): long names wrap, never cut. */}
-        <span className="font-medium [overflow-wrap:anywhere]" data-slot="uploader-file-name">
-          {file.name}
-        </span>
+        {/* As text only (plan D2, D3), cut in the middle on one line (walk, 10 Dec 2026). */}
+        <FileName name={file.name} slot="uploader-file-name" />
         {file.relativePath ? (
           <span className="text-faint text-xs [overflow-wrap:anywhere]">{file.relativePath}</span>
         ) : null}
@@ -213,30 +224,23 @@ function FileRow({ file, now }: { file: UploaderSheetFile; now: Date }) {
         ) : null}
       </span>
       {openable ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Actions for ${file.name}`}
-              className="col-start-3 row-span-2 row-start-1 size-11 shrink-0 md:col-start-4 md:row-span-1 md:size-8"
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" title={file.name}>
-            <DropdownMenuItem asChild>
-              <a
-                href={driveFileUrl(file.driveFileId ?? "")}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open in Drive
-                <ExternalLinkIcon aria-hidden />
-              </a>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        // One action, so a direct button rather than a ⋯ menu (walk, 10 Dec 2026).
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          className="col-start-3 row-span-2 row-start-1 size-11 shrink-0 md:col-start-4 md:row-span-1 md:size-8"
+        >
+          <a
+            href={driveFileUrl(file.driveFileId ?? "")}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${file.name} in Drive`}
+            data-slot="uploader-file-open"
+          >
+            <ExternalLinkIcon aria-hidden />
+          </a>
+        </Button>
       ) : (
         <span aria-hidden className="w-11 shrink-0 md:w-8" />
       )}

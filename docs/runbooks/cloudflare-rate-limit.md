@@ -75,7 +75,7 @@ app already limits it per network:
 
 - 10 bad links a minute refuse the network for 15 minutes;
 - 60 link opens a minute;
-- 1,200 calls a minute in all.
+- 6,000 calls a minute in all (owner, 10 Dec 2026; was 1,200).
 
 It counts in the database, keyed by an HMAC of the IP the Worker sees. A WAF rule stops a flood at the edge, before the Worker and the database spend anything.
 
@@ -84,7 +84,7 @@ It counts in the database, keyed by an HMAC of the IP the Worker sees. A WAF rul
 | Rule name | `MaxOff upload API: per-IP limit` |
 | Expression | `(http.host eq "app.maxoff.in" and http.request.method eq "POST" and starts_with(http.request.uri.path, "/api/upload/"))` |
 | Counted by | IP |
-| Rate | **600 requests per 1 minute**. A real upload of hundreds of files makes a few hundred calls spread over minutes; the app's own cap is 1,200. |
+| Rate | **600 requests per 1 minute**. A real upload of hundreds of files makes a few hundred calls spread over minutes; the app's own cap is 6,000 (was 1,200 until 10 Dec 2026). |
 | Action | **Block** |
 | Duration | **10 minutes** |
 

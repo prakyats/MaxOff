@@ -15,9 +15,12 @@
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
  * twice), `remove/:id`, `trash/:id`, `daily-limit/on|off` (the next session opens are refused as
- * Google's daily upload limit), `drop/:n` (the next n chunk PUTs fail mid-file), `reset`.
+ * Google's daily upload limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every
+ * Google call answers after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
+ * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
+ * `reset`. No copy of an upload's bytes is kept: each session's MD5 is fed as the bytes arrive.
  */
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, type Hash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 type Session = {
@@ -25,7 +28,8 @@ type Session = {
   name: string;
   parents: string[];
   size: number;
-  bytes: Buffer[];
+  /** The MD5 of the bytes received so far, fed in order (no copy of the bytes is kept). */
+  hash: Hash;
   received: number;
   twice: number;
   fileId: string | null;
@@ -48,6 +52,22 @@ let files = new Map<string, DriveFile>();
 let removed = new Set<string>();
 let dailyLimit = false;
 let drops = 0;
+/** Each chunk PUT's answer is held this long (`slow/:ms`). */
+let slowMs = 0;
+/** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
+let lineRate = 0;
+let lineFreeAt = 0;
+
+/** Waits as long as `bytes` take on the shared line after what is already on it. */
+async function throughLine(bytes: number): Promise<void> {
+  if (lineRate <= 0 || bytes === 0) return;
+  // A line busy until a moment ago (a timer fires a little late) carries on from where it was, so
+  // timer lateness never adds up; a line idle for longer starts again now.
+  const at = performance.now();
+  const start = at - lineFreeAt < 50 ? lineFreeAt : at;
+  lineFreeAt = start + (bytes / lineRate) * 1000;
+  await new Promise((resolve) => setTimeout(resolve, lineFreeAt - performance.now()));
+}
 
 function cors(req: IncomingMessage, res: ServerResponse): void {
   res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
@@ -76,12 +96,11 @@ async function body(req: IncomingMessage): Promise<Buffer> {
 }
 
 function finish(session: Session): DriveFile {
-  const all = Buffer.concat(session.bytes);
   const file: DriveFile = {
     id: `fake-${session.id.slice(0, 12)}`,
     name: session.name,
-    size: all.length,
-    md5: createHash("md5").update(all).digest("hex"),
+    size: session.received,
+    md5: session.hash.digest("hex"),
     parents: session.parents,
     trashed: false,
   };
@@ -104,6 +123,9 @@ const server = createServer(async (req, res) => {
     removed = new Set();
     dailyLimit = false;
     drops = 0;
+    slowMs = 0;
+    lineRate = 0;
+    lineFreeAt = 0;
     return json(res, 200, { ok: true });
   }
   if (path === "/__fake/state") {
@@ -120,10 +142,11 @@ const server = createServer(async (req, res) => {
         name: f.name,
         size: f.size,
         trashed: f.trashed,
+        parents: f.parents,
       })),
     });
   }
-  const control = /^\/__fake\/(remove|trash|daily-limit|drop)\/(.+)$/.exec(path);
+  const control = /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate)\/(.+)$/.exec(path);
   if (control) {
     const [, what, arg] = control;
     if (what === "remove") removed.add(arg!);
@@ -133,8 +156,13 @@ const server = createServer(async (req, res) => {
     }
     if (what === "daily-limit") dailyLimit = arg === "on";
     if (what === "drop") drops = Number(arg);
+    if (what === "slow") slowMs = Number(arg);
+    if (what === "rate") lineRate = Number(arg);
     return json(res, 200, { ok: true });
   }
+
+  // `slow/:ms`: every Google call answers that much later, as across a real network.
+  if (slowMs > 0) await new Promise((resolve) => setTimeout(resolve, slowMs));
 
   // --- OAuth -----------------------------------------------------------------------------------
   if (path === "/token" && req.method === "POST") {
@@ -208,7 +236,7 @@ const server = createServer(async (req, res) => {
       name: meta.name ?? "",
       parents: meta.parents ?? [],
       size: Number(req.headers["x-upload-content-length"] ?? 0),
-      bytes: [],
+      hash: createHash("md5"),
       received: 0,
       twice: 0,
       fileId: null,
@@ -223,7 +251,6 @@ const server = createServer(async (req, res) => {
     const session = sessions.get(url.searchParams.get("upload_id") ?? "");
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     const range = String(req.headers["content-range"] ?? "");
-    const chunk = await body(req);
     const answerStatus = () => {
       if (session.fileId) {
         const file = files.get(session.fileId)!;
@@ -233,19 +260,36 @@ const server = createServer(async (req, res) => {
       res.writeHead(308, { Range: `bytes=0-${session.received - 1}` });
       return void res.end();
     };
-    if (range.startsWith("bytes */")) return answerStatus();
+    if (range.startsWith("bytes */")) {
+      await body(req);
+      return answerStatus();
+    }
     const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(range);
-    if (!match) return json(res, 400, { error: { message: "bad Content-Range" } });
+    if (!match) {
+      await body(req);
+      return json(res, 400, { error: { message: "bad Content-Range" } });
+    }
     if (drops > 0) {
       drops -= 1;
       // A connection lost mid-file: the bytes never arrive.
       return void req.socket.destroy();
     }
     const start = Number(match[1]);
+    const appending = start === session.received;
     if (start < session.received) session.twice += session.received - start;
-    if (start === session.received) {
-      session.bytes.push(chunk);
-      session.received += chunk.length;
+    // The bytes cross the line as they arrive (`rate/:bytesPerSecond`), and Google keeps what
+    // arrived, as a real resumable session does when a PUT is cut off.
+    try {
+      for await (const piece of req) {
+        const bytes = piece as Buffer;
+        await throughLine(bytes.length);
+        if (appending) {
+          session.hash.update(bytes);
+          session.received += bytes.length;
+        }
+      }
+    } catch {
+      return; // The page went away mid-chunk: nobody to answer.
     }
     if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();

@@ -46,6 +46,8 @@ export type UploadsCardProps = {
   viewerName: string | null;
   /** The Owner (`uploads.network`): the sheet shows the IP and can erase it. */
   network: boolean;
+  /** The viewer manages Google Drive (the Owner): the Drive band links to its settings. */
+  driveSettings: boolean;
   /** The viewer may mark the task Done ("" for themself, a name for a freelancer), else null. */
   markDoneFor: string | null;
   /** The Owner's own task: Done completes it. */
@@ -60,14 +62,15 @@ export type UploadsCardProps = {
  * The Uploads card on a task's Work view (v4.5, WORKFLOWS §5B.1, §5B.3, §5B.5; sample §1, §5,
  * §6), for the Owner and the task's Admins only. It re-reads itself every few seconds while
  * something uploads and the card is on screen and the page visible, and stops when nothing moves
- * (the written exception to ARCHITECTURE §10a). The link's address is shown only here, only after
- * Get, Copy or Make a new link (the token is never stored, plan A3).
+ * (the written exception to ARCHITECTURE §10a). The link shows masked; Copy fetches it and copies
+ * it whole (the token is never stored, plan A3), and only a copy the browser refused shows it.
  */
 export function UploadsCard(props: UploadsCardProps) {
   const { taskId } = props;
   const [card, setCard] = useState<UploadCard | null>(props.initial);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "get" | "copy">(null);
+  const [copied, setCopied] = useState(false);
   const [dialog, setDialog] = useState<null | "stop" | "renew" | "received">(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -114,8 +117,8 @@ export function UploadsCard(props: UploadsCardProps) {
     setBusy("get");
     const result = await getUploadLink({ taskId });
     setBusy(null);
-    if (toastResult(result, { success: "Upload link ready" })) {
-      setUrl(result.ok ? result.data.url : null);
+    if (toastResult(result, { success: "Upload link ready. Tap Copy link to send it." })) {
+      setUrl(null);
       await reread();
     }
   }
@@ -132,7 +135,13 @@ export function UploadsCard(props: UploadsCardProps) {
       toastResult(result);
       return;
     }
-    setUrl(result.data.url);
+    // The field shows the whole link only when the browser refused the copy (walk, 10 Dec 2026).
+    setUrl(copied ? null : result.data.url);
+    if (copied) {
+      // S1 (walk): the button itself says "Copied" for two seconds.
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    }
     toastResult(result, {
       success: copied ? "Link copied" : "Copy the link from the card",
     });
@@ -147,6 +156,8 @@ export function UploadsCard(props: UploadsCardProps) {
         viewerName={props.viewerName}
         url={url}
         busy={busy}
+        copied={copied}
+        driveSettings={props.driveSettings}
         solid={props.solid}
         markDoneFor={props.markDoneFor}
         on={{
@@ -211,8 +222,10 @@ export function UploadsCard(props: UploadsCardProps) {
           confirmLabel="Make a new link"
           onConfirm={async () => {
             const result = await renewUploadLink({ taskId });
-            if (toastResult(result, { success: "New upload link ready" })) {
-              setUrl(result.ok ? result.data.url : null);
+            if (
+              toastResult(result, { success: "New upload link ready. Tap Copy link to send it." })
+            ) {
+              setUrl(null);
               await reread();
             }
           }}

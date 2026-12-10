@@ -8,7 +8,10 @@ const { unsealSession, driveFileFacts, captureException } = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => null }));
-vi.mock("@/core/observability/capture", () => ({ captureException }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException,
+  flushCaptured: async () => {},
+}));
 vi.mock("@/core/drive/upload-session", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   unsealSession,

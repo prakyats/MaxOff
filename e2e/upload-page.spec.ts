@@ -15,6 +15,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -98,13 +99,20 @@ async function linkFor(browser: Browser, info: TestInfo, what: string): Promise<
     approving_admin_id: null,
     stages: ["Shoot"],
   });
-  const context = await browser.newContext({ storageState: storageStateFor("admin") });
+  const context = await browser.newContext({
+    storageState: storageStateFor("admin"),
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   const page = await context.newPage();
   await page.goto(`/tasks/${taskId}`);
   await hydrated(page);
   const card = page.locator('[data-slot="uploads-card"][data-live]');
   await card.getByRole("button", { name: "Get upload link" }).click();
-  const url = new URL(await card.getByRole("textbox", { name: "Upload link" }).inputValue());
+  // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
+  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await card.getByRole("button", { name: "Copy link" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   await context.close();
   // The link names the configured app origin; the run's server is on its own port.
   return `${url.pathname}${url.hash}`;
@@ -147,13 +155,16 @@ test.describe("anyone with the link", () => {
     await page.goto(link);
 
     await expect(page.locator('[data-slot="upload-task"]')).toHaveText(titleOf(info, "flow"));
-    await expect(page.locator('[data-slot="upload-studio"]')).not.toBeEmpty();
+    // MaxOff's page: its mark and name in the header; the company's name (Settings) in the body.
+    await expect(page.locator('[data-slot="upload-brand"]')).toHaveText("MaxOff");
+    const [org] = await serviceSelect<{ name: string }>("organizations?select=name&limit=1");
+    await expect(page.locator('[data-slot="upload-studio"]')).toHaveText(org!.name);
     expect(new URL(page.url()).hash).toBe("");
     await expectNoHorizontalScroll(page);
 
     // Continue says what is missing, then takes the name.
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.locator("#upload-name-hint")).toHaveText("Type your name to continue");
+    await expect(page.locator("#upload-name-hint")).toHaveText("Type your name");
     await page.getByLabel("Your name").fill("Sam");
     await page.getByRole("button", { name: "Continue" }).click();
 
@@ -220,9 +231,28 @@ test.describe("anyone with the link", () => {
       await expect(page.locator('[data-slot="upload-bad"]')).not.toContainText(
         titleOf(info, "stopped"),
       );
-      // An outsider never sees MaxOff's name: no studio is known, so the header shows none.
+      // A link that does not work names no company and no task (plan A6): MaxOff's header only.
+      await expect(page.locator('[data-slot="upload-brand"]')).toHaveText("MaxOff");
       await expect(page.locator('[data-slot="upload-studio"]')).toHaveCount(0);
-      await expect(page.locator('[data-slot="upload-page"]')).not.toContainText("MaxOff");
+    }
+  });
+
+  test("the company's name comes from Settings: renaming it renames the page (owner, 10 Dec)", async ({
+    browser,
+    page,
+  }, info) => {
+    const link = await linkFor(browser, info, "company name");
+    const [org] = await serviceSelect<{ id: string; name: string }>(
+      "organizations?select=id,name&limit=1",
+    );
+    const renamed = `${org!.name} Studio`;
+    try {
+      await serviceUpdate(`organizations?id=eq.${org!.id}`, { name: renamed });
+      await page.goto(link);
+      await expect(page.locator('[data-slot="upload-studio"]')).toHaveText(renamed);
+      await expect(page.locator('[data-slot="upload-brand"]')).toHaveText("MaxOff");
+    } finally {
+      await serviceUpdate(`organizations?id=eq.${org!.id}`, { name: org!.name });
     }
   });
 

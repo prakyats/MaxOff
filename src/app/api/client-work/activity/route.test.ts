@@ -7,7 +7,10 @@ const reads = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember: reads.getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 // The read's own checks (zod, projects.manage, RLS) are the module's and pgTAP 73's.
 vi.mock("@/modules/client-work", () => ({ readProjectActivity: reads.readProjectActivity }));
 

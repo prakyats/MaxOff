@@ -246,35 +246,126 @@ export function overallTitle(overall: Overall): string {
 /** "3.1 GB of 5.4 GB · about 6 min left", "· paused" while offline. */
 export function overallLine(
   overall: Overall,
-  input: { offline: boolean; bytesPerSecond: number | null },
+  input: { offline: boolean; secondsLeft: number | null },
 ): string {
   const a = sizeWords(overall.sent);
   const b = sizeWords(overall.bytes);
   const both = a.split(" ")[1] === b.split(" ")[1] ? `${a.split(" ")[0]} of ${b}` : `${a} of ${b}`;
   if (input.offline) return `${both} · paused`;
   if (!overall.moving) return both;
-  return `${both}${etaWords(overall.bytes - overall.sent, input.bytesPerSecond)}`;
+  return `${both}${etaWords(input.secondsLeft)}`;
 }
 
-/** " · about 6 min left", or nothing while the speed isn't known yet. */
-export function etaWords(left: number, bytesPerSecond: number | null): string {
-  if (!bytesPerSecond || bytesPerSecond <= 0 || left <= 0) return "";
-  const seconds = left / bytesPerSecond;
+/** Files under this are "small": per-file overhead, not bytes, sets their pace (walk fix F1). */
+export const SMALL_FILE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Seconds left: from the bytes still to send at the recent bytes per second, or, when what is left
+ * is mostly small files, from the files still to send at the recent files per second (the owner's
+ * 757 small files read "about 2.1 h left" by bytes). Null while the pace isn't known yet.
+ */
+export function secondsLeft(
+  overall: Overall,
+  bytesPerSecond: number | null,
+  filesPerSecond: number | null,
+): number | null {
+  const bytesLeft = overall.bytes - overall.sent;
+  const filesLeft = overall.total - overall.done - overall.failed;
+  if (bytesLeft <= 0 || filesLeft <= 0) return null;
+  if (bytesLeft / filesLeft < SMALL_FILE_BYTES) {
+    return filesPerSecond && filesPerSecond > 0 ? filesLeft / filesPerSecond : null;
+  }
+  return bytesPerSecond && bytesPerSecond > 0 ? bytesLeft / bytesPerSecond : null;
+}
+
+/**
+ * " · about 6 min left", or nothing while the time isn't known yet. Coarse on purpose (owner walk,
+ * 10 Dec 2026): minutes under 10, then fives, then "about an hour", then whole hours.
+ */
+export function etaWords(seconds: number | null): string {
+  if (seconds === null || seconds <= 0) return "";
   if (seconds < 60) return " · less than a minute left";
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return ` · about ${minutes} min left`;
-  const hours = Math.round(minutes / 6) / 10;
-  return ` · about ${hours} h left`;
+  if (minutes < 10) return ` · about ${minutes} min left`;
+  if (minutes < 55) return ` · about ${Math.round(minutes / 5) * 5} min left`;
+  if (minutes < 90) return " · about an hour left";
+  return ` · about ${Math.round(minutes / 60)} h left`;
 }
 
-/** The speed over the last samples: bytes per second, or null with too little to go on. */
-export function speedOf(samples: readonly { at: number; sent: number }[]): number | null {
-  if (samples.length < 2) return null;
-  const first = samples[0]!;
-  const last = samples[samples.length - 1]!;
-  const seconds = (last.at - first.at) / 1000;
-  if (seconds < 3) return null;
-  return Math.max(0, (last.sent - first.sent) / seconds);
+/** The time-left estimate between samples (walk fix F1; see `etaStep`). */
+export type EtaState = {
+  firstAt: number | null;
+  lastAt: number | null;
+  lastSent: number;
+  lastDone: number;
+  /** Smoothed rates (an average over about a minute): bytes and files per second. */
+  bytesRate: number | null;
+  filesRate: number | null;
+  /** The seconds left on screen, or null (too early, or not known). */
+  shown: number | null;
+  /** Since when a far different estimate has held (ms), or null. */
+  offSince: number | null;
+};
+
+export const ETA_START: EtaState = {
+  firstAt: null,
+  lastAt: null,
+  lastSent: 0,
+  lastDone: 0,
+  bytesRate: null,
+  filesRate: null,
+  shown: null,
+  offSince: null,
+};
+
+/** No estimate before this much sampling; an average over about this long; a jump held this long. */
+export const ETA_WARMUP_MS = 15_000;
+export const ETA_SMOOTH_S = 60;
+export const ETA_HOLD_MS = 30_000;
+
+/**
+ * One sample (every 2 s) into the estimate (owner walk, 10 Dec 2026: it swung from 32 min to 6.9 h
+ * and back). The rates are exponentially weighted over about a minute; nothing is shown for the
+ * first 15 s; and an estimate more than twice or less than half the one on screen replaces it only
+ * once it has held for 30 s (meanwhile the one on screen counts down).
+ */
+export function etaStep(
+  state: EtaState,
+  sample: { at: number; sent: number; done: number; overall: Overall },
+): EtaState {
+  if (state.lastAt === null || state.firstAt === null) {
+    return {
+      ...state,
+      firstAt: sample.at,
+      lastAt: sample.at,
+      lastSent: sample.sent,
+      lastDone: sample.done,
+    };
+  }
+  const dt = (sample.at - state.lastAt) / 1000;
+  if (dt <= 0) return state;
+  const weight = 1 - Math.exp(-dt / ETA_SMOOTH_S);
+  const smooth = (old: number | null, now: number) =>
+    old === null ? now : old + weight * (now - old);
+  const bytesRate = smooth(state.bytesRate, Math.max(0, (sample.sent - state.lastSent) / dt));
+  const filesRate = smooth(state.filesRate, Math.max(0, (sample.done - state.lastDone) / dt));
+  const next: EtaState = {
+    ...state,
+    lastAt: sample.at,
+    lastSent: sample.sent,
+    lastDone: sample.done,
+    bytesRate,
+    filesRate,
+  };
+  const raw = secondsLeft(sample.overall, bytesRate, filesRate);
+  if (sample.at - state.firstAt < ETA_WARMUP_MS) return { ...next, shown: null, offSince: null };
+  if (raw === null || state.shown === null) return { ...next, shown: raw, offSince: null };
+  const aged = Math.max(1, state.shown - dt);
+  const ratio = raw / aged;
+  if (ratio >= 0.5 && ratio <= 2) return { ...next, shown: raw, offSince: null };
+  const offSince = state.offSince ?? sample.at;
+  if (sample.at - offSince >= ETA_HOLD_MS) return { ...next, shown: raw, offSince: null };
+  return { ...next, shown: aged, offSince };
 }
 
 /**
@@ -326,7 +417,7 @@ export function bannerOf(files: readonly PageFile[], stopped: boolean): Banner {
 export const BANNER_WORDS: Record<Exclude<Banner, null>, { title: string; text: string }> = {
   drive_unavailable: {
     title: "The studio's Drive can't take files right now.",
-    text: "Keep this page open and it tries again by itself every few minutes, or come back later. Files already received are safe.",
+    text: "You can still choose your files: they start by themselves as soon as it's back, while this page stays open. Files already received are safe.",
   },
   daily_limit: {
     title: "Paused by Google's daily upload limit.",
@@ -347,24 +438,40 @@ export const BANNER_WORDS: Record<Exclude<Banner, null>, { title: string; text: 
 };
 
 /** "Welcome back" (screen J): what this device sent before, and what didn't finish. */
-export function welcomeWords(files: readonly UploaderOwnFile[]): {
+export function welcomeWords(
+  files: readonly UploaderOwnFile[],
+  batch: readonly string[] | null = null,
+): {
   line: string;
   unfinished: UploaderOwnFile[];
 } {
   const arrived = files.filter((file) => file.state === "done").length;
   const unfinished = files.filter((file) => file.state !== "done");
-  if (files.length === 0) return { line: "Nothing has arrived from this device yet.", unfinished };
+  // R1 (walk): the batch this device chose, so files that never started still count.
+  const known = new Set(
+    files.map((file) => batchKey(file.relativePath, file.name, file.sizeBytes)),
+  );
+  const notStarted = (batch ?? []).filter((key) => !known.has(key)).length;
+  const total = files.length + notStarted;
   const device = "from this device";
-  if (unfinished.length === 0) {
+  if (total === 0) return { line: "Nothing has arrived from this device yet.", unfinished };
+  if (unfinished.length === 0 && notStarted === 0) {
     return {
       line: `All ${arrived} ${arrived === 1 ? "file" : "files"} arrived ${device}.`,
       unfinished,
     };
   }
+  const missing = total - arrived;
+  // Plain and specific (walk, 10 Dec 2026): what arrived, then the one thing to do.
   return {
-    line: `${arrived} of ${files.length} files arrived ${device}. The other ${unfinished.length} didn't finish. Choose them again: files already received are skipped, and the rest carry on.`,
+    line: `${arrived} of ${total} files arrived ${device}. Choose the same folder or files again: only the ${missing} not received ${missing === 1 ? "is" : "are"} sent.`,
     unfinished,
   };
+}
+
+/** One chosen file in the device's batch record: "Shoot/Day 1/A001.mov|52428800". */
+export function batchKey(relativePath: string, name: string, size: number): string {
+  return `${relativePath ? `${relativePath}/` : ""}${name}|${size}`;
 }
 
 /** The folder path of a file chosen inside a folder (`webkitRelativePath`), without its name. */
@@ -388,3 +495,50 @@ export function byFolder<T extends { relativePath: string }>(files: readonly T[]
 
 /** The short tag in a file's icon ("MOV", "HEIC"), as on the Admin's sheet. */
 export const tagOf = fileTag;
+
+/**
+ * Hidden this long with no byte confirmed counts as a stall. A chunk is up to 8 MiB and only a
+ * confirmed chunk moves the count, so a shorter wait would call a slow line a stall (8 MiB at
+ * 2 Mbit/s is about 32 s).
+ */
+export const HIDDEN_STALL_MS = 60_000;
+
+/**
+ * Whether "Carrying on" is true after the page comes back (owner walk, 10 Dec 2026): only after a
+ * real interruption while hidden. The browser froze the page (a locked phone; Page Lifecycle
+ * `freeze`, or a page restored from the back/forward cache), the connection dropped, or nothing
+ * was confirmed for HIDDEN_STALL_MS. A plain tab switch while bytes kept flowing is none of these:
+ * a desktop browser keeps uploading in a background tab.
+ */
+export function interruptedWhileHidden(input: {
+  hiddenMs: number;
+  sentAtHide: number;
+  sentAtShow: number;
+  froze: boolean;
+  wentOffline: boolean;
+}): boolean {
+  if (input.froze || input.wentOffline) return true;
+  return input.hiddenMs >= HIDDEN_STALL_MS && input.sentAtShow <= input.sentAtHide;
+}
+
+/** Folders a footage folder never needs (owner, 10 Dec 2026), in any letter case. */
+const SYSTEM_FOLDERS = new Set(["__macosx", "node_modules"]);
+/** Files a computer leaves in folders (owner, 10 Dec 2026), in any letter case. */
+const SYSTEM_FILES = new Set(["thumbs.db", "desktop.ini"]);
+
+/**
+ * Whether a file inside a chosen FOLDER is a hidden or system file the page leaves out by default
+ * (owner, 10 Dec 2026): any part of its path starting with "." (.git, .DS_Store, ._clip.mov,
+ * .Spotlight-V100…), __MACOSX, node_modules, Thumbs.db or desktop.ini. A file picked on its own
+ * (no folder in its path) is never left out. `path` is the folder path and name, "Shoot/.git/HEAD".
+ */
+export function hiddenInFolder(path: string): boolean {
+  const parts = path.split("/").filter((part) => part !== "");
+  if (parts.length < 2) return false;
+  return parts.some(
+    (part, index) =>
+      part.startsWith(".") ||
+      SYSTEM_FOLDERS.has(part.toLowerCase()) ||
+      (index === parts.length - 1 && SYSTEM_FILES.has(part.toLowerCase())),
+  );
+}

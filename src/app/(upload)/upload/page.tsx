@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 
-import { readEmailEnv } from "@/core/notifications/email-env";
-import { uploaderContact } from "@/modules/uploads";
 import { UploadPage } from "@/modules/uploads/components/upload-page";
 
 /**
@@ -13,11 +11,11 @@ import { UploadPage } from "@/modules/uploads/components/upload-page";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { absolute: "Send files" },
+  title: { absolute: "Send files · MaxOff" },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
 
 export default function UploadRoute() {
-  return <UploadPage contact={uploaderContact(readEmailEnv().from)} />;
+  return <UploadPage />;
 }

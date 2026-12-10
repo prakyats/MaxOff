@@ -16,7 +16,7 @@ import {
   type SubfolderStore,
   type UploadPolicy,
 } from "./resumable";
-import { type AccountRow, folderStore, withDrive } from "./server";
+import { type AccountRow, folderClaims, folderStore, withDrive } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
 
 /**
@@ -94,8 +94,10 @@ export async function openUploadSession(input: {
         connection.accountId,
       );
       if (!root) throw new DriveUnavailableError();
+      const claim = folderClaims(input.service, input.orgId, connection.accountId, () => input.now);
       const taskFolder = await ensureTaskFolder({
         store,
+        claim,
         make: (folder) => createFolder(input.fetchImpl, connection.accessToken, folder),
         rename: (folder) => renameFolder(input.fetchImpl, connection.accessToken, folder),
         accountId: connection.accountId,
@@ -107,6 +109,7 @@ export async function openUploadSession(input: {
         top: input.top,
         relativePath: input.relativePath,
         store: input.subfolders,
+        claim,
         make: (folder) => createFolder(input.fetchImpl, connection.accessToken, folder),
       });
       const { sessionUrl } = await openResumableSession(input.fetchImpl, connection.accessToken, {

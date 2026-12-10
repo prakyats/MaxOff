@@ -11,7 +11,10 @@ const { openUploadSession, unsealSession, driveFileFacts, captureException, disp
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => null }));
-vi.mock("@/core/observability/capture", () => ({ captureException }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException,
+  flushCaptured: async () => {},
+}));
 vi.mock("@/core/notifications/push/dispatch", () => ({ dispatchPushSoon }));
 vi.mock("@/core/drive/upload-session", async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -185,7 +188,7 @@ describe("the upload API: one answer for every bad link (plan A6, A8, C1)", () =
     expect(svc.resolve).not.toHaveBeenCalled();
   });
 
-  it("every call counts per network; past 1,200 a minute any endpoint waits (review pass 2)", async () => {
+  it("every call counts per network; past 3,600 a minute any endpoint waits (review pass 2)", async () => {
     const svc = fakeService({
       rateHit: vi.fn(async (bucket: string) =>
         bucket === "call" ? new Date("2026-11-25T10:01:00Z") : null,
@@ -751,5 +754,22 @@ describe("the upload API: progress, failed and I'm done", () => {
     );
     expect(await json(response)).toEqual({ ok: true, data: { said: true } });
     expect(svc.saidDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("declare passes the page's count of files the server hasn't heard of (walk fix F2)", async () => {
+    const svc = fakeService();
+    const response = await handleUploadApi(
+      "declare",
+      call("declare", { deviceKey: DEVICE_KEY, pending: 713, hiddenSkipped: 412 }),
+      deps(svc),
+    );
+    expect(await json(response)).toEqual({ ok: true, data: { declared: true } });
+    expect(svc.declare).toHaveBeenCalledWith(expect.anything(), expect.anything(), 713, 412);
+    const refused = await handleUploadApi(
+      "declare",
+      call("declare", { deviceKey: DEVICE_KEY, pending: -1 }),
+      deps(fakeService()),
+    );
+    expect((await json(refused)) as { ok: boolean }).toMatchObject({ ok: false });
   });
 });

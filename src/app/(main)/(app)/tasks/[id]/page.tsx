@@ -253,6 +253,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         initial={uploadsCard?.kind === "card" ? uploadsCard.card : null}
         viewerName={names[viewer.id] ?? null}
         network={can(viewer.role, "uploads.network")}
+        driveSettings={can(viewer.role, "drive.manage")}
         markDoneFor={markDoneFor}
         completes={actions.done?.completes ?? false}
         primaryName={name(task.primaryOwnerId)}
@@ -265,17 +266,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             taskState={task.state}
             now={systemClock()}
             viewerName={names[viewer.id] ?? null}
+            driveSettings={can(viewer.role, "drive.manage")}
             solid={next === null}
             markDoneFor={markDoneFor}
           />
         ) : null}
       </UploadsCardLazy>
     ) : null;
-  // While a link is open the card leads the Work view (the sample §5); closed, it follows.
-  const uploadsOpen =
-    uploadsCard?.kind === "card" &&
-    (uploadsCard.card.state === "active" || uploadsCard.card.state === "looks_finished");
-  const work = workPanel({ data, task, actions, pair, uploads, uploadsOpen });
+  const work = workPanel({ data, task, actions, pair, uploads });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });
   const activity = activityPanel({ data, names, viewerId: viewer.id });
   const details = detailsPanel({
@@ -513,7 +511,6 @@ function workPanel({
   actions,
   pair,
   uploads,
-  uploadsOpen,
 }: {
   data: TaskReads;
   task: LoadedTask;
@@ -521,7 +518,6 @@ function workPanel({
   pair: Pair;
   /** v4.5: the Uploads card (the Owner and the task's Admins only), or null. */
   uploads: ReactNode;
-  uploadsOpen: boolean;
 }): ReactNode {
   const latest = data.submissions[0] ?? null;
   const locked = isLocked(task.state);
@@ -640,7 +636,9 @@ function workPanel({
   ) : null;
 
   const ordered = handInFirst(task.state) ? [handIn, brief, stages] : [brief, stages, handIn];
-  const parts = uploadsOpen ? [uploads, ...ordered] : [...ordered, uploads];
+  // The card always leads the Work view, open or closed, so the order never shifts between visits
+  // (walk, 10 Dec 2026; was: first while open, last once closed).
+  const parts = [uploads, ...ordered];
   if (parts.every((part) => part === null)) {
     return (
       <p className="text-muted-foreground text-sm" data-slot="task-work-empty">

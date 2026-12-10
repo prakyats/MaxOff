@@ -1169,6 +1169,44 @@ export type Database = {
           },
         ];
       };
+      drive_folder_claims: {
+        Row: {
+          account_sub: string;
+          claim_key: string;
+          claimed_at: string;
+          drive_folder_id: string | null;
+          made_at: string | null;
+          org_id: string;
+          state: string;
+        };
+        Insert: {
+          account_sub: string;
+          claim_key: string;
+          claimed_at?: string;
+          drive_folder_id?: string | null;
+          made_at?: string | null;
+          org_id: string;
+          state: string;
+        };
+        Update: {
+          account_sub?: string;
+          claim_key?: string;
+          claimed_at?: string;
+          drive_folder_id?: string | null;
+          made_at?: string | null;
+          org_id?: string;
+          state?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_folder_claims_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       drive_folders: {
         Row: {
           account_sub: string;
@@ -5445,10 +5483,13 @@ export type Database = {
       upload_uploaders: {
         Row: {
           created_at: string;
+          declared_at: string | null;
+          declared_files: number | null;
           device_key_hash: string | null;
           device_label: string | null;
           first_file_at: string | null;
           folder_name: string;
+          hidden_skipped: number | null;
           id: string;
           ip: unknown;
           last_activity_at: string;
@@ -5465,10 +5506,13 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          declared_at?: string | null;
+          declared_files?: number | null;
           device_key_hash?: string | null;
           device_label?: string | null;
           first_file_at?: string | null;
           folder_name: string;
+          hidden_skipped?: number | null;
           id?: string;
           ip?: unknown;
           last_activity_at?: string;
@@ -5485,10 +5529,13 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          declared_at?: string | null;
+          declared_files?: number | null;
           device_key_hash?: string | null;
           device_label?: string | null;
           first_file_at?: string | null;
           folder_name?: string;
+          hidden_skipped?: number | null;
           id?: string;
           ip?: unknown;
           last_activity_at?: string;
@@ -6231,6 +6278,25 @@ export type Database = {
         Returns: string;
       };
       drive_disconnect: { Args: never; Returns: undefined };
+      drive_folder_claim: {
+        Args: {
+          p_account_sub: string;
+          p_key: string;
+          p_now: string;
+          p_org: string;
+        };
+        Returns: Json;
+      };
+      drive_folder_claim_done: {
+        Args: {
+          p_account_sub: string;
+          p_drive_folder_id: string;
+          p_key: string;
+          p_now: string;
+          p_org: string;
+        };
+        Returns: string;
+      };
       drive_folder_find: {
         Args: {
           p_account_sub: string;
@@ -7742,6 +7808,15 @@ export type Database = {
       upload_daily_limit_hit: {
         Args: { p_at: string; p_link_id: string };
         Returns: string;
+      };
+      upload_declare: {
+        Args: {
+          p_device_key_hash: string;
+          p_hidden_skipped?: number;
+          p_pending: number;
+          p_token_hash: string;
+        };
+        Returns: undefined;
       };
       upload_done_check_claim: {
         Args: { p_file_id: string; p_now: string };

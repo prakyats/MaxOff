@@ -84,10 +84,31 @@ export type EngineOptions = {
   report: Report;
   /** Called on every change, for the screen; never awaited. */
   onChange: (key: string, state: ItemState) => void;
-  /** Bytes per chunk; rounded down to a multiple of 256 KiB. Default 8 MiB. */
+  /** Bytes per chunk to start with; rounded down to a multiple of 256 KiB. Default 8 MiB. */
   chunkBytes?: number;
-  /** Files sent at once. Default 2. */
+  /**
+   * The largest chunk a file grows to on a fast, clean line (owner, 10 Dec 2026: the line must be
+   * the only bottleneck; each chunk waits for Google's answer before the next, so a bigger chunk
+   * wastes less of the line). A chunk Google takes in under 8 s doubles, one over 20 s or one that
+   * fails halves (never below 1 MiB). Default `chunkBytes`: fixed.
+   */
+  maxChunkBytes?: number;
+  /** Large files (more than one chunk) sent at once. Default 2. */
   concurrency?: number;
+  /**
+   * Files open at once in all: sending, or done and still being reported to the server. Small
+   * files (one chunk) fill the slots large ones leave, so a folder of many small files is not held
+   * to two at a time by per-file overhead (v4.5 walk, F1). Default 6, the server's limit per
+   * uploader (plan C4).
+   */
+  maxOpen?: number;
+  /**
+   * The most files open at once when more help (owner, 10 Dec 2026): every 4 s, while files wait,
+   * the engine compares the bytes Google confirmed with the 4 s before and opens one more slot
+   * while that holds or rises, one fewer when it falls by 15 %, never below `maxOpen`. Default
+   * `maxOpen`: fixed.
+   */
+  openCap?: number;
   /** How often to `report` progress for one file, at most, in ms. Default 5000. */
   reportEveryMs?: number;
   /** Injected for tests: the network, the clock, the online state. */

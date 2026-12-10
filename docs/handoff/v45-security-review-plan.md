@@ -97,8 +97,9 @@ The decision is "any type, any size" (6879421505), so the limits are **safety li
 | C1 | Bad-link attempts per IP | 10 per minute, then 15 minutes refused (same page as A6) | Cloudflare Workers rate-limit binding (confirm it's on the plan) + a database counter |
 | C2 | Link opens per IP | 60 per minute | same |
 | C3 | New uploader names per link | 20 a day; the 21st is refused and the Admin is told once | DB function |
-| C4 | Parallel file sessions per device | 6 (the page uses 2–3) | DB function |
-| C5 | New file sessions per link | 600 an hour, 5,000 a day | DB function |
+| C4 | Parallel file sessions per device | 12 (**owner, 10 Dec 2026**; was 6): the page opens 6–10 small files, 3 large | DB function (migration `20261210092359`) |
+| C5 | New file sessions per link | 3,000 an hour, 10,000 a day (**owner, 10 Dec 2026**, after the walk: a 757-file folder could not finish inside an hour at 600; was 600 / 5,000) | DB function (migration `20261210092359`) |
+| C2b | Public calls per network | 6,000 a minute, then a wait to the next minute (**owner, 10 Dec 2026: "speed can't be compromised"**; was 1,200). A flood guard two or three heavy uploaders on one network never meet; the page waits only after it answers | DB function (migration `20261210092359`) |
 | C6 | Progress reports | 1 per file per 5 s; extra ones are dropped | Worker |
 | C7 | Request body size on the public API | 64 KB (metadata only; bytes go to Google) | Worker |
 | C8 | Space guard **[Q11]** | No session for a file larger than (free space − 10 GB reserve). It is "held", and the Owner is told once per link per day. The free space comes from the v4.0 storage read, cached for 5 minutes, and is never shown to the uploader. | DB function + `core/drive` |

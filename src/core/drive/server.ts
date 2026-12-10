@@ -3,7 +3,7 @@ import "server-only";
 import { createServiceSupabase, type ServiceSupabase } from "@/core/db/service";
 import type { Clock } from "@/core/time";
 
-import { type CachedFolder, type FolderStore } from "./ensure";
+import { type CachedFolder, type FolderClaim, type FolderStore } from "./ensure";
 import { readDriveEnv } from "./env";
 import type { FolderStep } from "./folders";
 import { about, DriveAuthError, type Fetch, refreshAccess } from "./google";
@@ -385,4 +385,72 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
       return cached;
     },
   };
+}
+
+/** Another run kept making the same folder for too long: the caller answers "try again soon". */
+export class DriveBusyError extends Error {
+  constructor() {
+    super("Another upload is making this Drive folder.");
+    this.name = "DriveBusyError";
+  }
+}
+
+/** How long a run waits for another to make a folder, and how often it asks. */
+const CLAIM_WAIT_MS = 15_000;
+const CLAIM_POLL_MS = 300;
+
+/** Claims this Worker is already settling: a second ask for the same folder shares the first's answer. */
+const inFlight = new Map<string, Promise<{ id: string }>>();
+
+/**
+ * One maker per Drive folder across Workers, pages and devices (walk, 10 Dec 2026; the claims in
+ * `drive_folder_claims`): the run that claims a key makes the folder and records it; a run that
+ * finds the key being made waits for its id (DriveBusyError after 15 s); a made key is reused.
+ */
+export function folderClaims(
+  service: ServiceSupabase,
+  orgId: string,
+  accountSub: string,
+  clock: Clock,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): FolderClaim {
+  return (key, make) => {
+    const slot = `${orgId}|${accountSub}|${key}`;
+    const running = inFlight.get(slot);
+    if (running) return running;
+    const settled = settleClaim(key, make).finally(() => inFlight.delete(slot));
+    inFlight.set(slot, settled);
+    return settled;
+  };
+
+  async function settleClaim(
+    key: string,
+    make: () => Promise<{ id: string }>,
+  ): Promise<{ id: string }> {
+    for (let waited = 0; waited <= CLAIM_WAIT_MS; waited += CLAIM_POLL_MS) {
+      const { data, error } = await service.rpc("drive_folder_claim", {
+        p_org: orgId,
+        p_account_sub: accountSub,
+        p_key: key,
+        p_now: clock().toISOString(),
+      });
+      if (error) throw new Error(`drive_folder_claim: ${error.message}`);
+      const claim = data as { state: "yours" | "made" | "wait"; drive_folder_id?: string } | null;
+      if (claim?.state === "made" && claim.drive_folder_id) return { id: claim.drive_folder_id };
+      if (claim?.state === "yours") {
+        const made = await make();
+        const { data: kept, error: doneError } = await service.rpc("drive_folder_claim_done", {
+          p_org: orgId,
+          p_account_sub: accountSub,
+          p_key: key,
+          p_drive_folder_id: made.id,
+          p_now: clock().toISOString(),
+        });
+        if (doneError) throw new Error(`drive_folder_claim_done: ${doneError.message}`);
+        return { id: kept ?? made.id };
+      }
+      await sleep(CLAIM_POLL_MS);
+    }
+    throw new DriveBusyError();
+  }
 }

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Fetch } from "@/core/drive/google";
 import { driveFilesSeen } from "@/core/drive/upload-session";
+import { captureException, flushCaptured } from "@/core/observability/capture";
 import { assertPermission } from "@/core/permissions/server";
 import { type Clock, systemClock } from "@/core/time";
 
@@ -56,29 +57,66 @@ export async function checkUploaderFilesInDrive(
   const svc = uploadService(service);
   const claimed = await svc.driveCheckClaim(data.uploaderId, fileIds, now);
   if (claimed.length === 0) return sheet;
-  const orgId = await svc.uploaderOrg(data.uploaderId);
-  if (!orgId) return sheet;
-
-  let seen: Awaited<ReturnType<typeof driveFilesSeen>>;
+  // Past the claim the sheet is already on screen and right as it stands: a failure here is
+  // reported (with its step) and the sheet answered as it was, never a 500 (walk, 10 Dec 2026).
   try {
-    seen = await driveFilesSeen({
-      service,
-      orgId,
-      driveFileIds: claimed.map((file) => file.drive_file_id),
-      fetchImpl: deps.fetchImpl ?? fetch,
-      now,
-    });
-  } catch {
-    // The Drive needs reconnecting or Google is down: nothing is marked (DATA-MODEL §8a).
+    const orgId = await step("org", () => svc.uploaderOrg(data.uploaderId));
+    if (!orgId) return sheet;
+
+    let seen: Awaited<ReturnType<typeof driveFilesSeen>>;
+    try {
+      seen = await driveFilesSeen({
+        service,
+        orgId,
+        driveFileIds: claimed.map((file) => file.drive_file_id),
+        fetchImpl: deps.fetchImpl ?? fetch,
+        now,
+      });
+    } catch {
+      // The Drive needs reconnecting or Google is down: nothing is marked (DATA-MODEL §8a).
+      return sheet;
+    }
+    let changed = false;
+    for (const file of claimed) {
+      const outcome = seen.get(file.drive_file_id);
+      // The sheet's check reads received files only: a file there stays as it is.
+      if (!outcome || outcome === "present") continue;
+      await step("seen", () => svc.driveSeen(file.file_id, outcome, now));
+      changed = true;
+    }
+    return changed ? await step("reread", () => repo.readUploaderSheet(data.uploaderId)) : sheet;
+  } catch (error) {
+    const eventId = captureException(error);
+    console.error(`[drive-check] kept the sheet (sentry event ${eventId}) [${stepLine(error)}]`);
+    await flushCaptured();
     return sheet;
   }
-  let changed = false;
-  for (const file of claimed) {
-    const outcome = seen.get(file.drive_file_id);
-    // The sheet's check reads received files only: a file there stays as it is.
-    if (!outcome || outcome === "present") continue;
-    await svc.driveSeen(file.file_id, outcome, now);
-    changed = true;
+}
+
+/** A step of the Drive check that failed: its name and the database's error code, nothing else. */
+class DriveCheckStepError extends Error {
+  constructor(
+    readonly step: string,
+    readonly code: string | undefined,
+    cause: unknown,
+  ) {
+    super(`${step}: failed${code ? ` (${code})` : ""}`, { cause });
+    this.name = "DriveCheckStepError";
   }
-  return changed ? repo.readUploaderSheet(data.uploaderId) : sheet;
+}
+
+async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof DriveCheckStepError) throw error;
+    const code = (error as { code?: unknown } | null)?.code;
+    throw new DriveCheckStepError(name, typeof code === "string" ? code : undefined, error);
+  }
+}
+
+function stepLine(error: unknown): string {
+  return error instanceof DriveCheckStepError
+    ? `step ${error.step}${error.code ? `, pg ${error.code}` : ""}`
+    : "step unknown";
 }

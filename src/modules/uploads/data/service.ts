@@ -245,6 +245,17 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
       return data as "done" | "failed" | "missing_in_drive";
     },
 
+    /** The page's own count of this device's files (walk fix F2); clears "I'm done" (F3). */
+    async declare(token: Hash, device: Hash, pending: number, hiddenSkipped = 0): Promise<void> {
+      const { error } = await client.rpc("upload_declare", {
+        p_token_hash: toBytea(token),
+        p_device_key_hash: toBytea(device),
+        p_pending: pending,
+        p_hidden_skipped: hiddenSkipped,
+      });
+      if (error) throw error;
+    },
+
     async saidDone(token: Hash, device: Hash): Promise<void> {
       const { error } = await client.rpc("upload_said_done", {
         p_token_hash: toBytea(token),

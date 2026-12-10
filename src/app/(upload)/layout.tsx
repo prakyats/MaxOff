@@ -11,7 +11,7 @@ import { THEME_COLORS } from "@/core/ui/theme/theme-color";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: { default: "Send files", template: "%s" },
+  title: { default: "Send files · MaxOff", template: "%s" },
   robots: { index: false, follow: false },
 };
 

@@ -20,32 +20,68 @@ import type {
   ProgressAnswer,
   RegisterAnswer,
   ResolveAnswer,
+  DeclareAnswer,
   SaidDoneAnswer,
   StartAnswer,
 } from "../domain/api";
 import { NAME_MAX } from "../domain/names";
-import { callUpload, deviceKey, readToken } from "./upload-client";
+import { FileName } from "./file-name";
+import {
+  callUpload,
+  deviceKey,
+  forgetBatch,
+  readBatch,
+  readToken,
+  rememberBatch,
+} from "./upload-client";
 import {
   BANNER_WORDS,
   bannerOf,
   byFolder,
   engineOpening,
+  ETA_START,
+  type EtaState,
+  etaStep,
   folderOf,
+  hiddenInFolder,
+  batchKey,
+  interruptedWhileHidden,
   overallLine,
   overallOf,
   overallTitle,
   type PageFile,
   rowOf,
   rowOrder,
-  speedOf,
   tagOf,
   welcomeWords,
 } from "./upload-page-model";
 
-/** Files sent at once (WORKFLOWS §5B.2: "two or three"); the server allows six per uploader. */
+/**
+ * How the page sends (owner, 10 Dec 2026: "speed can't be compromised", the line is the only
+ * bottleneck): three large files at once; small ones from six open up to ten while that keeps the
+ * line busier (the server allows twelve per uploader); chunks from 8 MiB up to 64 MiB on a fast,
+ * clean line (`chunkCap`). Files are sent as they are, never re-encoded.
+ */
 const AT_ONCE = 3;
+const OPEN_START = 6;
+const OPEN_CAP = 10;
+const CHUNK_START = 8 * 1024 * 1024;
+
+/**
+ * The largest chunk for this device: 64 MiB on a computer (a 2 GB file then uses 97 % of a
+ * 100 Mbit/s line; 128 MiB gained 1 % for twice the memory), 32 MiB on a phone. A chunk grows only
+ * while it takes under 8 s, so only a file with the line to itself on a fast line gets there.
+ */
+function chunkCap(): number {
+  const MiB = 1024 * 1024;
+  return window.matchMedia?.("(pointer: coarse)").matches ? 32 * MiB : 64 * MiB;
+}
 /** Rows shown before "+ N more" (the sample's lists). */
 const FIRST_ROWS = 4;
+/** The most rows "Show all" draws (walk fix F1). */
+const ALL_ROWS = 200;
+/** Row changes are applied together, at most this often (walk fix F1). */
+const ROW_UPDATE_MS = 250;
 
 type Phase =
   | { kind: "loading" }
@@ -61,15 +97,29 @@ type Phase =
  * whole folders and takes a drop anywhere on the page. Bytes go from this browser to Google
  * through `core/upload`; MaxOff's API only opens sessions and records what happened.
  */
-export function UploadPage({ contact }: { contact: string | null }) {
+export function UploadPage() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [info, setInfo] = useState<ResolveAnswer | null>(null);
+  /** The latest `info`, for callbacks made once. */
+  const infoRef = useRef<ResolveAnswer | null>(null);
+  useEffect(() => {
+    infoRef.current = info;
+  }, [info]);
   const [name, setName] = useState<string | null>(null);
   const [files, setFiles] = useState<PageFile[]>([]);
   const [stopped, setStopped] = useState(false);
   const [carryingOn, setCarryingOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [privacy, setPrivacy] = useState(false);
+  /** Hidden and system files left out of chosen folders (owner, 10 Dec 2026), and their sheet. */
+  const [hidden, setHidden] = useState<File[]>([]);
+  const [hiddenOpen, setHiddenOpen] = useState(false);
+  const hiddenCount = useRef(0);
+  useEffect(() => {
+    hiddenCount.current = hidden.length;
+  }, [hidden]);
+  /** The batch this device chose before, from its own storage (walk fix R1). */
+  const [batch, setBatch] = useState<string[] | null>(null);
 
   const token = useRef<string | null>(null);
   const key = useRef<string | null>(null);
@@ -79,11 +129,43 @@ export function UploadPage({ contact }: { contact: string | null }) {
   const engineToPage = useRef(new Map<string, string>());
   const attempts = useRef(new Map<string, number>());
   const fileIds = useRef(new Map<string, string>());
-  const samples = useRef<{ at: number; sent: number }[]>([]);
+  /** The other way round: a server file id to its page key (a done report finds its row at once). */
+  const pageOfFileId = useRef(new Map<string, string>());
 
-  const patch = useCallback((pageKey: string, change: (file: PageFile) => PageFile) => {
-    setFiles((list) => list.map((file) => (file.key === pageKey ? change(file) : file)));
+  /**
+   * Changes to rows, applied together at most four times a second in one pass over the list (walk
+   * fix F1): applying each engine event on its own rebuilt and re-rendered the whole list several
+   * times per file, which slowed a 757-file folder more and more as it went.
+   */
+  const pending = useRef(new Map<string, Array<(file: PageFile) => PageFile>>());
+  const flushing = useRef<number | null>(null);
+  const flush = useCallback(() => {
+    flushing.current = null;
+    const changes = pending.current;
+    if (changes.size === 0) return;
+    pending.current = new Map();
+    setFiles((list) =>
+      list.map((file) => {
+        const mine = changes.get(file.key);
+        return mine ? mine.reduce((next, change) => change(next), file) : file;
+      }),
+    );
   }, []);
+  const patch = useCallback(
+    (pageKey: string, change: (file: PageFile) => PageFile) => {
+      const mine = pending.current.get(pageKey);
+      if (mine) mine.push(change);
+      else pending.current.set(pageKey, [change]);
+      flushing.current ??= window.setTimeout(flush, ROW_UPDATE_MS);
+    },
+    [flush],
+  );
+  useEffect(
+    () => () => {
+      if (flushing.current !== null) window.clearTimeout(flushing.current);
+    },
+    [],
+  );
 
   // ---- the link: resolve on arrival -------------------------------------------------------
   const resolve = useCallback(async (fresh = false) => {
@@ -91,6 +173,8 @@ export function UploadPage({ contact }: { contact: string | null }) {
     if (!found) return setPhase({ kind: "bad" });
     token.current = found;
     key.current = await deviceKey(found, fresh);
+    if (fresh) await forgetBatch(found);
+    setBatch((await readBatch(found))?.files ?? null);
     const answer = await callUpload<ResolveAnswer>("resolve", found, { deviceKey: key.current });
     if (!answer.ok) {
       if (answer.error.code === "RATE_LIMITED") return setPhase({ kind: "busy", seconds: 60 });
@@ -141,12 +225,13 @@ export function UploadPage({ contact }: { contact: string | null }) {
   const startEngine = useCallback(() => {
     if (engine.current) return engine.current;
     const pageOf = (engineKey: string) => engineToPage.current.get(engineKey) ?? engineKey;
-    const pageOfFile = (fileId: string) => {
-      for (const [pageKey, id] of fileIds.current) if (id === fileId) return pageKey;
-      return null;
-    };
+    const pageOfFile = (fileId: string) => pageOfFileId.current.get(fileId) ?? null;
     engine.current = createUploadEngine({
       concurrency: AT_ONCE,
+      maxOpen: OPEN_START,
+      openCap: OPEN_CAP,
+      chunkBytes: CHUNK_START,
+      maxChunkBytes: chunkCap(),
       onChange: (engineKey, state: ItemState) => {
         const pageKey = pageOf(engineKey);
         // An older attempt's news is not this file's any more.
@@ -179,6 +264,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
         const opened = engineOpening(answer.data);
         if ("session" in opened) {
           fileIds.current.set(pageKey, opened.session.fileId);
+          pageOfFileId.current.set(opened.session.fileId, pageKey);
           patch(pageKey, (file) => ({ ...file, waiting: null, verdict: null }));
           return opened.session;
         }
@@ -228,9 +314,14 @@ export function UploadPage({ contact }: { contact: string | null }) {
   useEffect(() => () => engine.current?.dispose(), []);
 
   // ---- choosing and sending ------------------------------------------------------------------
-  const choose = useCallback((chosen: readonly File[]) => {
+  const choose = useCallback((chosen: readonly File[], all = false) => {
     const fresh: PageFile[] = [];
+    // Hidden and system files inside a chosen folder wait in their own list (owner, 10 Dec 2026),
+    // unless the person asked for them ("Send these too").
+    const left = all ? [] : chosen.filter((blob) => hiddenInFolder(fullPathOf(blob)));
+    if (left.length > 0) setHidden((list) => [...list, ...left]);
     for (const blob of chosen) {
+      if (left.includes(blob)) continue;
       const pageKey = crypto.randomUUID();
       blobs.current.set(pageKey, blob);
       fresh.push({
@@ -246,17 +337,64 @@ export function UploadPage({ contact }: { contact: string | null }) {
       });
     }
     if (fresh.length > 0) setFiles((list) => [...list, ...fresh]);
+    // R1 (walk): the whole batch, kept on this device for the screen after a close or a reload.
+    const tok = token.current;
+    if (tok && fresh.length > 0) {
+      void rememberBatch(
+        tok,
+        fresh.map((file) => batchKey(file.relativePath, file.name, file.size)),
+      );
+    }
   }, []);
 
-  const upload = useCallback(() => {
+  /** "Send these too": the hidden files join the batch. */
+  const sendHidden = useCallback(() => {
+    const list = hidden;
+    setHidden([]);
+    setHiddenOpen(false);
+    choose(list, true);
+  }, [choose, hidden]);
+
+  /**
+   * Tells the server how many of this device's files it has not heard of yet (walk fix F2: the
+   * Admin's card shows the whole batch, "40 of 757"), which also clears "I'm done" (F3). Awaited
+   * before the files start, so a file is never counted twice; a failure only costs the count.
+   */
+  const declare = useCallback(async (list: readonly PageFile[]) => {
+    const tok = token.current;
+    const dev = key.current;
+    if (!tok || !dev) return;
+    // The server counts its own rows of this uploader already; a file chosen again after a reload
+    // that matches one of them (by folder, name and size) is not counted twice (walk journey).
+    const known = new Set(
+      (infoRef.current?.uploader?.files ?? []).map((own) =>
+        batchKey(own.relativePath, own.name, own.sizeBytes),
+      ),
+    );
+    const pending = list.filter(
+      (file) =>
+        !fileIds.current.has(file.key) &&
+        !rowOf(file).finished &&
+        !known.has(batchKey(file.relativePath, file.name, file.size)),
+    ).length;
+    await callUpload<DeclareAnswer>("declare", tok, {
+      deviceKey: dev,
+      pending,
+      hiddenSkipped: hiddenCount.current,
+    }).catch(() => undefined);
+  }, []);
+
+  const upload = useCallback(async () => {
     startEngine();
     const queued = files.filter((file) => file.queued).map((file) => file.key);
     setFiles((list) => list.map((file) => (file.queued ? { ...file, queued: false } : file)));
+    await declare(files);
     addToEngine(queued);
-  }, [addToEngine, files, startEngine]);
+  }, [addToEngine, declare, files, startEngine]);
 
   const retry = useCallback(
     (file: PageFile) => {
+      void declare(files);
       const pageKey = file.key;
       const current = `${pageKey}#${attempts.current.get(pageKey) ?? 0}`;
       if (file.verdict === null && file.engine?.state === "failed" && file.engine.canRetry) {
@@ -266,7 +404,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
       patch(pageKey, (one) => ({ ...one, verdict: null, engine: null }));
       addToEngine([pageKey]);
     },
-    [addToEngine, patch],
+    [addToEngine, declare, files, patch],
   );
 
   // ---- the page's surroundings: offline, screen lock, leaving --------------------------------
@@ -274,6 +412,20 @@ export function UploadPage({ contact }: { contact: string | null }) {
   const moving = overall.moving && !stopped;
 
   const offline = useSyncExternalStore(subscribeOnline, isOffline, () => false);
+  /** The bytes Google has confirmed: for the speed sampler and the "Carrying on" check. */
+  const sentNow = useRef(0);
+  useEffect(() => {
+    sentNow.current = overall.sent;
+  }, [overall.sent]);
+  // R1 (walk): the batch kept on this device is forgotten once all of it has arrived.
+  const allIn =
+    overall.total > 0 &&
+    overall.allFinished &&
+    overall.failed === 0 &&
+    files.every((file) => !file.queued);
+  useEffect(() => {
+    if (allIn && token.current) void forgetBatch(token.current);
+  }, [allIn]);
 
   useEffect(() => {
     if (!moving) return;
@@ -294,44 +446,75 @@ export function UploadPage({ contact }: { contact: string | null }) {
         lock = null;
       }
     };
-    let hidden = false;
+    // F: "Carrying on" only after a real interruption while hidden (interruptedWhileHidden): a
+    // desktop browser keeps uploading in a background tab, so a tab switch alone says nothing.
+    let away: { at: number; sent: number; froze: boolean; wentOffline: boolean } | null = null;
     const visibility = () => {
       if (document.visibilityState === "hidden") {
-        hidden = true;
+        away = { at: performance.now(), sent: sentNow.current, froze: false, wentOffline: false };
         return;
       }
       void wake();
-      if (hidden) {
-        hidden = false;
-        // F: "Carrying on", hidden again after a few seconds.
+      if (!away) return;
+      const interrupted = interruptedWhileHidden({
+        hiddenMs: performance.now() - away.at,
+        sentAtHide: away.sent,
+        sentAtShow: sentNow.current,
+        froze: away.froze,
+        wentOffline: away.wentOffline,
+      });
+      away = null;
+      if (interrupted) {
         setCarryingOn(true);
         window.setTimeout(() => setCarryingOn(false), 6000);
       }
     };
+    const froze = () => {
+      if (away) away.froze = true;
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted && away) away.froze = true;
+    };
+    const dropped = () => {
+      if (away) away.wentOffline = true;
+    };
     void wake();
     document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("freeze", froze);
+    window.addEventListener("pageshow", restored);
+    window.addEventListener("offline", dropped);
     return () => {
       window.removeEventListener("beforeunload", ask);
       document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("freeze", froze);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("offline", dropped);
       void lock?.release().catch(() => undefined);
     };
   }, [moving]);
 
-  // The speed for "about 6 min left": the last 30 seconds of bytes sent, sampled every 2 s.
-  const [speed, setSpeed] = useState<number | null>(null);
-  const sentNow = useRef(0);
+  // "About 6 min left" (etaStep): sampled every 2 s, smoothed over about a minute, held steady.
+  const [eta, setEta] = useState<EtaState>(ETA_START);
+  const overallNow = useRef(overall);
   useEffect(() => {
-    sentNow.current = overall.sent;
-  }, [overall.sent]);
+    overallNow.current = overall;
+  }, [overall]);
   useEffect(() => {
     if (!moving) return;
+    // A new run starts its estimate afresh (on its first tick, not in the effect itself).
+    let fresh = true;
     const timer = window.setInterval(() => {
-      const now = performance.now();
-      samples.current = [
-        ...samples.current.filter((sample) => now - sample.at < 30_000),
-        { at: now, sent: sentNow.current },
-      ];
-      setSpeed(speedOf(samples.current));
+      const now = overallNow.current;
+      const from = fresh;
+      fresh = false;
+      setEta((state) =>
+        etaStep(from ? ETA_START : state, {
+          at: performance.now(),
+          sent: now.sent,
+          done: now.done,
+          overall: now,
+        }),
+      );
     }, 2000);
     return () => window.clearInterval(timer);
   }, [moving]);
@@ -354,10 +537,10 @@ export function UploadPage({ contact }: { contact: string | null }) {
   }
 
   // ---- screens -----------------------------------------------------------------------------
-  if (phase.kind === "loading") return <Shell studio={null} name={null} />;
+  if (phase.kind === "loading") return <Shell name={null} />;
   if (phase.kind === "bad") {
     return (
-      <Shell studio={false} name={null}>
+      <Shell name={null}>
         <Centre mark="stop" title="This upload link doesn't work any more" slot="upload-bad">
           The job may be finished, or the studio stopped the link. Ask the person who sent it to you
           for a new one.
@@ -367,21 +550,22 @@ export function UploadPage({ contact }: { contact: string | null }) {
   }
   if (phase.kind === "busy") {
     return (
-      <Shell studio={false} name={null}>
+      <Shell name={null}>
         <Centre mark="stop" title="Slow down a moment" slot="upload-busy">
           Too many tries from this network in a short time. Reload this page in about a minute.
         </Centre>
       </Shell>
     );
   }
-  if (!info) return <Shell studio={null} name={null} />;
+  if (!info) return <Shell name={null} />;
 
   if (phase.kind === "name") {
     return (
-      <Shell studio={info.studioName} name={null}>
+      <Shell name={null}>
         <NameStep
+          company={info.studioName}
           title={info.taskTitle}
-          contact={contact}
+          driveDown={info.canStart === "drive_unavailable"}
           onPrivacy={() => setPrivacy(true)}
           onRegister={async (typed) => {
             const tok = token.current;
@@ -406,7 +590,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
             return null;
           }}
         />
-        <Privacy open={privacy} onOpenChange={setPrivacy} contact={contact} />
+        <Privacy open={privacy} onOpenChange={setPrivacy} />
       </Shell>
     );
   }
@@ -414,9 +598,9 @@ export function UploadPage({ contact }: { contact: string | null }) {
   const shownName = name ?? "";
   if (phase.kind === "thanks") {
     return (
-      <Shell studio={info.studioName} name={shownName}>
+      <Shell name={shownName}>
         <Centre mark="tick" title={`Thanks, ${shownName}`} slot="upload-thanks">
-          The studio has been told you&apos;ve finished: {overall.done}{" "}
+          {info.studioName} has been told you&apos;ve finished: {overall.done}{" "}
           {overall.done === 1 ? "file" : "files"}, {sizeWords(overall.bytes)}.
         </Centre>
         <p className="text-muted-foreground text-center text-sm">
@@ -435,12 +619,12 @@ export function UploadPage({ contact }: { contact: string | null }) {
   const started = files.filter((file) => !file.queued);
   const received = started.length > 0 && overall.allFinished && overall.failed === 0 && !stopped;
   const banner = bannerOf(started, stopped) ?? startBanner(info, started.length > 0);
-  const returning = info.uploader && files.length === 0 ? welcomeWords(info.uploader.files) : null;
+  const returning =
+    info.uploader && files.length === 0 ? welcomeWords(info.uploader.files, batch) : null;
   const sorted = [...started].sort((a, b) => rowOrder(a) - rowOrder(b));
 
   return (
     <Shell
-      studio={info.studioName}
       name={shownName}
       onDrop={stopped ? undefined : choose}
       onChangeName={
@@ -452,12 +636,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
             }
       }
     >
-      <div className="flex flex-col gap-0.5">
-        <span className="text-muted-foreground text-sm">Send files for</span>
-        <h1 className="text-xl font-semibold tracking-tight break-words" data-slot="upload-task">
-          {info.taskTitle}
-        </h1>
-      </div>
+      <TaskHeading company={info.studioName} title={info.taskTitle} />
 
       {moving ? (
         <Band tone="attention" slot="upload-keep-open">
@@ -517,8 +696,9 @@ export function UploadPage({ contact }: { contact: string | null }) {
           title={`All ${overall.total} ${overall.total === 1 ? "file" : "files"} received`}
           slot="upload-received"
         >
+          {/* "I'm done" waits just below, so the page doesn't say only "close" (walk, 10 Dec). */}
           {sizeWords(overall.bytes)} sent to the studio for {info.taskTitle}. You can close this
-          page.
+          page, or tell the studio you&apos;ve finished below.
         </Centre>
       ) : null}
 
@@ -533,7 +713,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
                 className="text-muted-foreground text-sm tabular-nums"
                 data-slot="upload-overall-line"
               >
-                {overallLine(overall, { offline, bytesPerSecond: speed })}
+                {overallLine(overall, { offline, secondsLeft: eta.shown })}
               </span>
               <Meter done={overall.sent} total={overall.bytes} />
             </div>
@@ -546,6 +726,29 @@ export function UploadPage({ contact }: { contact: string | null }) {
           />
         </section>
       ) : null}
+
+      {hidden.length > 0 ? (
+        <Band tone="neutral" slot="upload-hidden">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>
+              {hidden.length} hidden system {hidden.length === 1 ? "file" : "files"} skipped
+            </span>
+            <button
+              type="button"
+              className="pressable min-h-11 underline underline-offset-4 md:min-h-0"
+              onClick={() => setHiddenOpen(true)}
+            >
+              See list
+            </button>
+          </span>
+        </Band>
+      ) : null}
+      <HiddenList
+        open={hiddenOpen}
+        onOpenChange={setHiddenOpen}
+        files={hidden}
+        onSend={stopped ? undefined : sendHidden}
+      />
 
       {queued.length > 0 ? (
         <section className="flex flex-col gap-2" data-slot="upload-ready">
@@ -587,7 +790,7 @@ export function UploadPage({ contact }: { contact: string | null }) {
           <Button
             variant="primary"
             className="w-full md:w-auto"
-            onClick={upload}
+            onClick={() => void upload()}
             data-slot="upload-send"
           >
             Upload {queued.length} {queued.length === 1 ? "file" : "files"}
@@ -640,8 +843,13 @@ const isOffline = () => !navigator.onLine;
 
 /** The folder path the browser gives a file chosen in a folder or dropped with one. */
 function relativeOf(file: File): string {
+  return folderOf(fullPathOf(file));
+}
+
+/** "Shoot/Day 1/A001.mov" for a file in a chosen folder, its name alone otherwise. */
+function fullPathOf(file: File): string {
   const path = file as File & { webkitRelativePath?: string; maxoffPath?: string };
-  return folderOf(path.maxoffPath ?? path.webkitRelativePath ?? "");
+  return path.maxoffPath || path.webkitRelativePath || file.name;
 }
 
 /** What `resolve` said before any file starts: the Drive is out (R), or Google paused (O). */
@@ -658,14 +866,11 @@ function startBanner(
 // ---- pieces ------------------------------------------------------------------------------------
 
 function Shell({
-  studio,
   name,
   children,
   onDrop,
   onChangeName,
 }: {
-  /** The studio's name; null while loading (a placeholder); false: no studio is known, show none. */
-  studio: string | null | false;
   name: string | null;
   children?: React.ReactNode;
   onDrop?: ((files: File[]) => void) | undefined;
@@ -697,22 +902,12 @@ function Shell({
       }
     >
       <header className="border-border bg-background flex h-13 items-center gap-2.5 border-b px-4 pt-[env(safe-area-inset-top)] md:px-6">
-        {/* An outsider never sees "MaxOff": with no studio known, the header stays empty. */}
-        {studio === false ? (
-          <span className="flex-1" />
-        ) : (
-          <>
-            <span
-              aria-hidden
-              className="bg-logo text-logo-foreground grid size-7 place-items-center rounded-md text-sm font-semibold"
-            >
-              {studio ? studio.slice(0, 1).toUpperCase() : null}
-            </span>
-            <span className="flex-1 truncate font-semibold" data-slot="upload-studio">
-              {studio ?? <span className="bg-muted inline-block h-4 w-28 animate-pulse rounded" />}
-            </span>
-          </>
-        )}
+        {/* MaxOff's page (owner, 10 Dec 2026): its mark and name, never the company's; the
+            company's name is in the body, from Settings. */}
+        <span className="flex flex-1 items-center gap-2" data-slot="upload-brand">
+          <MaxOffMark />
+          <span className="text-sm font-semibold tracking-tight">MaxOff</span>
+        </span>
         {name ? (
           <span className="text-muted-foreground flex items-center gap-2 text-sm">
             <span className="hidden md:inline">Sending as</span>
@@ -723,7 +918,7 @@ function Shell({
               <button
                 type="button"
                 aria-label={`Not ${name}? Use another name`}
-                className="pressable min-h-11 underline underline-offset-4 md:min-h-0"
+                className="pressable inline-flex min-h-11 items-center px-1 underline underline-offset-4"
                 onClick={onChangeName}
               >
                 <span className="md:hidden">Not {name}?</span>
@@ -873,13 +1068,7 @@ function FileRow({
         {tagOf(name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {/* Wrapped, never cut: a long camera file name keeps its extension (release review). */}
-        <span
-          className="line-clamp-2 font-medium [overflow-wrap:anywhere]"
-          data-slot="upload-file-name"
-        >
-          {name}
-        </span>
+        <FileName name={name} slot="upload-file-name" />
         {path ? <span className="text-faint text-xs [overflow-wrap:anywhere]">{path}</span> : null}
         <span className="text-muted-foreground text-xs tabular-nums">{line}</span>
       </span>
@@ -921,7 +1110,9 @@ function FileList({
 }) {
   const groups = byFolder(files);
   const folders = groups.length > 1 || (groups[0] !== undefined && groups[0][0] !== "");
-  const shown = showAll ? files.length : FIRST_ROWS;
+  // "Show all" draws at most ALL_ROWS (walk fix F1): a 757-file folder never paints 757 rows on
+  // every update; the rest are counted, and still sent.
+  const shown = showAll ? Math.min(files.length, ALL_ROWS) : FIRST_ROWS;
   const visible = shownGroups(groups, shown);
   return (
     <div className="flex flex-col gap-3" data-slot="upload-files">
@@ -954,7 +1145,7 @@ function FileList({
           </div>
         );
       })}
-      {files.length > shown ? (
+      {files.length > shown && !showAll ? (
         <button
           type="button"
           className="pressable min-h-11 text-left text-sm underline underline-offset-4"
@@ -962,6 +1153,11 @@ function FileList({
         >
           + {files.length - shown} more
         </button>
+      ) : null}
+      {files.length > shown && showAll ? (
+        <p className="text-muted-foreground text-sm" data-slot="upload-files-rest">
+          and {files.length - shown} more, counted above
+        </p>
       ) : null}
     </div>
   );
@@ -1062,19 +1258,24 @@ function Chooser({ empty, onChoose }: { empty: boolean; onChoose: (files: File[]
 }
 
 function NameStep({
+  company,
   title,
-  contact,
+  driveDown,
   onPrivacy,
   onRegister,
 }: {
+  /** The company's name from the Owner's Settings (`organizations.name`). */
+  company: string;
   title: string;
-  contact: string | null;
+  /** The studio's Drive can't take files now: said before the name, not after (walk, 10 Dec 2026). */
+  driveDown: boolean;
   onPrivacy: () => void;
   onRegister: (name: string) => Promise<string | null>;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   return (
     <form
       noValidate
@@ -1083,7 +1284,9 @@ function NameStep({
       onSubmit={async (event) => {
         event.preventDefault();
         if (value.trim() === "") {
-          setError("Type your name to continue");
+          // Continue stays enabled; an empty name says why and puts the cursor there (walk, 10 Dec).
+          setError("Type your name");
+          input.current?.focus();
           return;
         }
         setPending(true);
@@ -1092,17 +1295,20 @@ function NameStep({
         setError(refused);
       }}
     >
-      <div className="flex flex-col gap-0.5">
-        <span className="text-muted-foreground text-sm">Send files for</span>
-        <h1 className="text-xl font-semibold tracking-tight break-words" data-slot="upload-task">
-          {title}
-        </h1>
-      </div>
+      <TaskHeading company={company} title={title} />
+      {driveDown ? (
+        <p className="bg-attention-soft rounded-lg px-3 py-2 text-sm" data-slot="upload-drive-down">
+          The studio&apos;s Drive can&apos;t take files right now. You can still add your name and
+          choose your files: they start by themselves as soon as it&apos;s back, while this page
+          stays open.
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="upload-name" className="text-sm font-semibold">
           Your name
         </label>
         <input
+          ref={input}
           id="upload-name"
           name="name"
           autoComplete="name"
@@ -1126,13 +1332,8 @@ function NameStep({
       </div>
       <p className="text-muted-foreground text-sm">
         Your name, the files you send, and your IP address and device are kept so the studio knows
-        who sent what. IP and device are erased after 90 days.
-        {contact ? (
-          <>
-            {" "}
-            Questions: <span className="text-foreground break-all">{contact}</span>.
-          </>
-        ) : null}{" "}
+        who sent what. IP and device are erased after 90 days. Questions? Ask the person who sent
+        you this link.{" "}
         <button
           type="button"
           className="pressable min-h-11 underline underline-offset-4 md:min-h-0"
@@ -1157,15 +1358,52 @@ function NameStep({
   );
 }
 
-function Privacy({
+/**
+ * The hidden and system files left out of the chosen folders (owner, 10 Dec 2026): their paths, and
+ * a neutral "Send these too" that adds them to the batch. Back closes it, as every sheet.
+ */
+function HiddenList({
   open,
   onOpenChange,
-  contact,
+  files,
+  onSend,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  contact: string | null;
+  files: readonly File[];
+  onSend?: (() => void) | undefined;
 }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent data-slot="upload-hidden-list">
+        <DialogHeader>
+          <DialogTitle>Hidden system files</DialogTitle>
+          <DialogDescription>
+            Computers leave these in folders (Git, Mac and Windows files). They aren&apos;t sent
+            unless you choose to.
+          </DialogDescription>
+        </DialogHeader>
+        <ul className="border-border max-h-[50dvh] overflow-y-auto rounded-lg border text-sm">
+          {files.map((file, index) => (
+            <li
+              key={`${fullPathOf(file)}-${index}`}
+              className="border-border border-b px-3 py-2 break-all last:border-b-0"
+            >
+              {fullPathOf(file)}
+            </li>
+          ))}
+        </ul>
+        {onSend ? (
+          <Button variant="secondary" className="w-full md:w-auto" onClick={onSend}>
+            Send these too
+          </Button>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Privacy({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-slot="upload-privacy">
@@ -1183,13 +1421,15 @@ function Privacy({
           <li>The studio sees the name you typed next to your files. It isn&apos;t checked.</li>
           <li>
             Your IP address and the kind of device you used are kept for 90 days so the studio can
-            tell who sent what, then erased. The name and the list of files stay with the job.
+            tell who sent what, then erased. The studio can erase them sooner if you ask. The name
+            and the list of files stay with the job.
           </li>
           <li>
             This page never shows you anyone else&apos;s files, and coming back on this device shows
             only your own.
           </li>
-          {contact ? <li>Questions, corrections or erasure: {contact}.</li> : null}
+          {/* Owner, 10 Dec 2026: no inbox on this page (the sender's address read like no-reply). */}
+          <li>Questions, corrections or erasure: ask the person who sent you this link.</li>
         </ul>
       </DialogContent>
     </Dialog>
@@ -1230,4 +1470,46 @@ async function droppedFiles(data: DataTransfer): Promise<File[]> {
   };
   for (const entry of entries) await walk(entry, "");
   return out;
+}
+
+/** MaxOff's mark: the app icon's logo tile with its geometric M (`public/icons/icon.svg`). */
+function MaxOffMark() {
+  return (
+    <span
+      aria-hidden
+      className="bg-logo text-logo-foreground grid size-7 place-items-center rounded-md"
+    >
+      <svg viewBox="0 0 512 512" className="size-5" fill="none">
+        <path
+          d="M132 372V152l124 128 124-128v220"
+          stroke="currentColor"
+          strokeWidth="52"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * "Sending files to ‹company› for" over the task's title. The company's name is the Owner's
+ * Settings → Company name (`organizations.name`), never typed into the code (owner, 10 Dec 2026);
+ * a link that does not work shows neither (plan A6).
+ */
+function TaskHeading({ company, title }: { company: string; title: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-muted-foreground text-sm">
+        Sending files to{" "}
+        <span className="text-foreground font-medium" data-slot="upload-studio">
+          {company}
+        </span>{" "}
+        for
+      </span>
+      <h1 className="text-xl font-semibold tracking-tight break-words" data-slot="upload-task">
+        {title}
+      </h1>
+    </div>
+  );
 }

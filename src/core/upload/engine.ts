@@ -37,6 +37,8 @@ import type {
 const CHUNK_QUANTUM = 256 * 1024;
 const DEFAULT_CHUNK_BYTES = 8 * 1024 * 1024;
 const DEFAULT_CONCURRENCY = 2;
+/** Files open at once in all: the server's limit per uploader (plan C4). */
+const DEFAULT_MAX_OPEN = 6;
 const DEFAULT_REPORT_EVERY_MS = 5000;
 /** Tries per chunk before the file is `failed` (it can then be retried by hand). */
 const MAX_CHUNK_TRIES = 6;
@@ -45,6 +47,12 @@ const MAX_SESSION_RESTARTS = 3;
 /** Tries per `report` call before the engine lets that event go. */
 const MAX_REPORT_TRIES = 6;
 const BACKOFF_BASE_MS = 1000;
+/** A chunk Google took faster than this grows; one slower than SLOW_CHUNK_MS shrinks. */
+const FAST_CHUNK_MS = 8000;
+const SLOW_CHUNK_MS = 20_000;
+const MIN_CHUNK_BYTES = 4 * CHUNK_QUANTUM;
+/** How often the number of open files is reconsidered. */
+const OPEN_WINDOW_MS = 4000;
 const BACKOFF_CAP_MS = 32_000;
 
 type ReportEvent = Parameters<Report>[0];
@@ -80,6 +88,8 @@ type Entry = {
   /** The MD5 of bytes [0, hashed) of the file; null once the file could not be read back. */
   hash: Md5 | null;
   hashed: number;
+  /** This file's chunk size now (adaptive, `maxChunkBytes`). */
+  chunk: number;
 };
 
 /** Google's `Range: bytes=0-N` means N + 1 bytes arrived; no header means none. */
@@ -168,6 +178,18 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
     Math.floor((options.chunkBytes ?? DEFAULT_CHUNK_BYTES) / CHUNK_QUANTUM) * CHUNK_QUANTUM,
   );
   const concurrency = Math.max(1, Math.floor(options.concurrency ?? DEFAULT_CONCURRENCY));
+  const maxOpen = Math.max(concurrency, Math.floor(options.maxOpen ?? DEFAULT_MAX_OPEN));
+  const maxChunkBytes = Math.max(
+    chunkBytes,
+    Math.floor((options.maxChunkBytes ?? chunkBytes) / CHUNK_QUANTUM) * CHUNK_QUANTUM,
+  );
+  const openCap = Math.max(maxOpen, Math.floor(options.openCap ?? maxOpen));
+  /** Files open at once now: from `maxOpen`, up to `openCap` while that keeps the line busier. */
+  let openNow = maxOpen;
+  /** Bytes Google confirmed in the current window, and the window before's rate. */
+  let windowStart: number | null = null;
+  let windowBytes = 0;
+  let lastRate: number | null = null;
   const reportEveryMs = options.reportEveryMs ?? DEFAULT_REPORT_EVERY_MS;
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const now = options.now ?? (() => systemClock().getTime());
@@ -178,6 +200,8 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
   const queue: string[] = [];
   /** Keys holding a slot. */
   const active = new Set<string>();
+  /** Files Google finished whose "done" report has not been answered yet: they still count. */
+  let reportingDone = 0;
   /** Files stopped mid-way (offline or by the person), in the order they were running. */
   const paused: Entry[] = [];
   /** Ends report retries on dispose. */
@@ -198,6 +222,32 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
 
   function uploading(entry: Entry): void {
     setState(entry, { state: "uploading", sent: entry.sent, total: entry.item.file.size });
+  }
+
+  /**
+   * Counts bytes Google confirmed and, once a window has passed, moves the number of open files one
+   * step while files are waiting: up while the rate holds or rises, down when it falls by 15 %.
+   */
+  function confirmed(bytes: number): void {
+    if (openCap === maxOpen) return;
+    const at = now();
+    if (windowStart === null) windowStart = at;
+    windowBytes += bytes;
+    const span = at - windowStart;
+    if (span < OPEN_WINDOW_MS) return;
+    const rate = windowBytes / span;
+    if (lastRate !== null && queue.length > 0) {
+      // Probe up while more open files do not make the line slower; step back when they do.
+      if (rate < lastRate * 0.85) {
+        if (openNow > maxOpen) openNow -= 1;
+      } else if (rate >= lastRate * 0.97 && openNow < openCap) {
+        openNow += 1;
+      }
+    }
+    lastRate = rate;
+    windowStart = at;
+    windowBytes = 0;
+    pump();
   }
 
   /** Sends one report, retried with backoff; never throws, never blocks the upload. */
@@ -355,26 +405,52 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       let answer: Answer;
       /** The chunk's bytes, read once: sent to Google and fed to the hash. */
       let chunk: SentChunk | null = null;
+      /** How long Google took over this chunk; null for a status question. */
+      let took: number | null = null;
       if (statusOnly || start >= total) {
         answer = await put(sessionUrl, `bytes */${total}`, null, controller.signal);
       } else {
-        const end = Math.min(start + chunkBytes, total);
+        const end = Math.min(start + entry.chunk, total);
         const blob = entry.item.file.slice(start, end);
-        if (entry.hash) {
-          try {
-            chunk = { start, bytes: new Uint8Array(await blob.arrayBuffer()) };
-          } catch {
-            // Unreadable here: no MD5 for this file, and the browser streams the slice itself.
-            entry.hash = null;
-          }
-          if (!live()) return;
-        }
-        answer = await put(
+        const began = now();
+        // The slice goes as it is: the browser streams it from the file, with no copy in this page
+        // and nothing read before it leaves (owner, 10 Dec 2026: the line is the only bottleneck).
+        const sending = put(
           sessionUrl,
           `bytes ${start}-${end - 1}/${total}`,
-          chunk?.bytes ?? blob,
+          blob,
           controller.signal,
         );
+        // Meanwhile the same bytes are read and hashed, so the line never waits on the MD5. If
+        // Google keeps less than the whole chunk, the hash goes back to the chunk's start.
+        let checkpoint: { hash: Md5; hashed: number } | null = null;
+        if (entry.hash && entry.hashed === start) {
+          checkpoint = { hash: entry.hash.clone(), hashed: start };
+          try {
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            if (entry.gen === gen && entry.hash && entry.hashed === start) {
+              if (bytes.length === end - start) {
+                entry.hash.update(bytes);
+                entry.hashed = end;
+                chunk = { start, bytes };
+              } else {
+                entry.hash = null;
+              }
+            }
+          } catch {
+            // Unreadable here: no MD5 for this file; the upload itself carries on.
+            if (entry.gen === gen) entry.hash = null;
+            checkpoint = null;
+          }
+        }
+        answer = await sending;
+        took = now() - began;
+        const keptAll =
+          answer.kind === "done" || (answer.kind === "incomplete" && answer.received >= end);
+        if (checkpoint && !keptAll && entry.hash && entry.hashed === end) {
+          entry.hash = checkpoint.hash;
+          entry.hashed = checkpoint.hashed;
+        }
       }
       if (!live()) return;
       ask = false;
@@ -387,6 +463,13 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           if (!live()) return;
           if (answer.received > start) {
             tries = 0;
+            if (!statusOnly) confirmed(answer.received - start);
+            if (took !== null && answer.received - start >= entry.chunk) {
+              // The whole chunk in: a fast line gets bigger chunks, a slow one smaller.
+              if (took < FAST_CHUNK_MS) entry.chunk = Math.min(maxChunkBytes, entry.chunk * 2);
+              else if (took > SLOW_CHUNK_MS)
+                entry.chunk = Math.max(MIN_CHUNK_BYTES, entry.chunk / 2);
+            }
             uploading(entry);
             reportProgress(entry);
           } else if (statusOnly) {
@@ -401,6 +484,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           continue;
         }
         case "done": {
+          if (!statusOnly) confirmed(total - start);
           entry.sent = total;
           const { fileId } = entry.session;
           await advanceHash(entry, gen, total, chunk);
@@ -414,6 +498,12 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
             driveFileId: answer.driveFileId,
             md5Checksum: answer.md5Checksum,
             localMd5,
+          });
+          // Until the server has heard, it still counts this file as uploading (plan C4).
+          reportingDone += 1;
+          void entry.reporting.finally(() => {
+            reportingDone -= 1;
+            pump();
           });
           return;
         }
@@ -432,6 +522,13 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           // A failed status question is not a try: the chunk itself is sent next.
           if (statusOnly) continue;
           tries += 1;
+          // A chunk that failed: smaller ones from here, so a shaky line loses less each time.
+          if (maxChunkBytes > chunkBytes) {
+            entry.chunk = Math.max(
+              MIN_CHUNK_BYTES,
+              Math.floor(entry.chunk / 2 / CHUNK_QUANTUM) * CHUNK_QUANTUM,
+            );
+          }
           if (tries >= MAX_CHUNK_TRIES) return fail(entry, answer.reason, true);
           await sleep(backoffMs(tries), controller.signal);
           ask = true;
@@ -468,16 +565,37 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       });
   }
 
+  /** A file that needs more than one chunk: these keep to `concurrency`. */
+  function isLarge(entry: Entry): boolean {
+    return entry.item.file.size > chunkBytes;
+  }
+
+  /**
+   * Starts waiting files, first in first out, while slots are free: at most `openNow` open in all
+   * (sending, or done and still being reported) and at most `concurrency` large ones. A large file
+   * at the head that must wait lets the small files behind it go first.
+   */
   function pump(): void {
-    while (
-      !disposed &&
-      !pausedByPerson &&
-      isOnline &&
-      active.size < concurrency &&
-      queue.length > 0
-    ) {
-      const entry = entries.get(queue.shift() as string);
-      if (entry) start(entry);
+    if (disposed || pausedByPerson || !isOnline) return;
+    let large = 0;
+    for (const key of active) {
+      const entry = entries.get(key);
+      if (entry && isLarge(entry)) large += 1;
+    }
+    let index = 0;
+    while (index < queue.length && active.size + reportingDone < openNow) {
+      const entry = entries.get(queue[index] as string);
+      if (!entry) {
+        queue.splice(index, 1);
+        continue;
+      }
+      if (isLarge(entry) && large >= concurrency) {
+        index += 1;
+        continue;
+      }
+      queue.splice(index, 1);
+      if (isLarge(entry)) large += 1;
+      start(entry);
     }
   }
 
@@ -544,6 +662,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           reporting: Promise.resolve(),
           hash: new Md5(),
           hashed: 0,
+          chunk: chunkBytes,
         };
         entries.set(item.key, entry);
         queue.push(item.key);

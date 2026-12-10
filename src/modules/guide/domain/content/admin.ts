@@ -548,7 +548,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "On tasks you created, approve, or whose freelancer you coordinate, the Work view has an Uploads card. Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff.",
+              text: "On tasks you created, approve, or whose freelancer you coordinate, the Work view has an Uploads card. Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name the Owner set in Settings. On a laptop the upload carries on in another tab; on a phone, the screen must stay on.",
             },
             {
               kind: "steps",
@@ -557,9 +557,9 @@ export const ADMIN_GUIDE: Guide = {
                   text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
                   shot: "admin/upload-get",
                 },
-                "Tap Copy link and send it to whoever has the files.",
+                "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
                 {
-                  text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files.",
+                  text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files. A received file has its own Open in Drive button.",
                   shot: "admin/upload-card",
                 },
                 {
@@ -570,19 +570,19 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "All files received stops the link. If you coordinate the task's freelancer, it also marks the task Done for them and it goes for approval as usual; otherwise the task's primary owner is told \"Files received: mark it done\".",
+              text: "All files received appears once something has arrived, and stops the link. If you coordinate the task's freelancer, it also marks the task Done for them and it goes for approval as usual; otherwise the task's primary owner is told \"Files received: mark it done\".",
             },
             {
               kind: "text",
-              text: 'Chips on a row: Uploading; "Not on this task · new name" (the name matches nobody on the task: it is only information); Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked.',
+              text: 'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked. A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too.',
             },
             {
               kind: "note",
-              text: 'MaxOff never deletes a file. To remove one, delete it in the studio\'s Google Drive: its row then says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs and web pages).',
+              text: 'MaxOff never deletes a file. To remove one, delete it in the studio\'s Google Drive: its row then says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip).',
             },
             {
               kind: "text",
-              text: `The ⋯ on the card has Make a new link (the old one stops working at once) and Stop link. The link also stops when the task is marked Done or cancelled. Only you, the task's other Admins and the Owner see the card; the ${CREW} never see the link.`,
+              text: `The ⋯ on the card has Make a new link (the old one stops working at once; its people move under "From the previous link") and Stop link. The link also stops when the task is marked Done or cancelled. Only you, the task's other Admins and the Owner see the card; the ${CREW} never see the link.`,
             },
           ],
           keywords: [

@@ -637,16 +637,16 @@ export const OWNER_GUIDE: Guide = {
             "A private link that lets anyone send files straight into the task's Drive folder.",
           blocks: [
             text(
-              "Every task's Work view has an Uploads card for you (and for the task's Admins). Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. The studio's Drive must be connected first (Settings, then Google Drive).",
+              "Every task's Work view has an Uploads card for you (and for the task's Admins). Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
             ),
             steps(
               {
                 text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
                 shot: "owner/upload-get",
               },
-              "Tap Copy link and send it to whoever has the files.",
+              "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
               {
-                text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files, their device, and the IP address they sent from (only you see the IP).",
+                text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files, their device, and the IP address and browser they sent from (only you see these; the browser's full description is under Details). A received file has its own Open in Drive button.",
                 shot: "owner/upload-card",
               },
               {
@@ -655,13 +655,13 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             next(
-              "All files received stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received: mark it done\".",
+              "All files received appears once something has arrived, and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received: mark it done\".",
             ),
             text(
-              'Chips on a row: Uploading; "Not on this task · new name" (only information); Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive.',
+              'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive.',
             ),
             note(
-              'MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs and web pages). An uploader\'s IP and device are erased after 90 days, or now with "Erase IP and device details now" on their sheet.',
+              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details).',
             ),
           ],
           keywords: [

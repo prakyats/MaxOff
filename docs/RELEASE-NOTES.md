@@ -12,21 +12,32 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.
   - **Get upload link** makes a private link; **Copy link** sends it to a freelancer or camera operator.
   - They open it on a phone or laptop, type their name and send files, or whole folders, straight into the task's folder in the studio's Google Drive. There is no login, and the files never pass through MaxOff.
-- **The card shows who is sending and how far they have got.** Tap a person to see their files: done, still uploading, "Removed in Drive" if someone deleted it there, and "Check before opening" on programs and web pages.
+  - Their page shows MaxOff and your company name from Settings → Company. Files go as fast as the person's line allows (owner, 10 Dec 2026): small files from six up to ten at a time while that helps, large ones three at a time in chunks that grow on a fast line; the page slows down only if MaxOff's flood guard answers, and the time left counts files when they are small.
+  - Folders: hidden and system files (.git, .DS_Store, Thumbs.db, __MACOSX, node_modules…) are left out and counted ("4 hidden system files skipped · See list"), with **Send these too**. After a close or a reload the page counts the whole batch ("369 of 757 arrived") and asks for the same files or folder again; what arrived is skipped.
+  - A link takes up to 3,000 new files an hour and 10,000 a day (owner, 10 Dec 2026).
+- **The card shows who is sending and how far they have got**, counting the whole batch they chose ("40 of 757 done · 713 still to send"). Tap a person to see their files: done, still uploading, "Removed in Drive" if someone deleted it there, and "Check before opening" on programs, web pages and archives (.zip, .rar, .7z…). A name typed with nothing sent is not shown. Whether a name matches someone on the task is never highlighted or notified (owner, 10 Dec 2026: most uploaders are outside freelancers); the person's list says "Name typed by the uploader, not checked". Files whose sender went away read "not finished", not "in progress". **Copy link** says "Copied".
 - **All files received** stops the link. On your own task it also completes the task. Otherwise the task's primary owner is told "Files received: mark it done".
   - **Stop link** is in the card's ⋯ menu; a stopped card offers **Make a new link**.
-- **New notices:** someone not on the task sending files (at most five a day per link, then one summary); a file waiting for room in the studio's Drive; Google's daily upload limit reached.
+- **New notices:** a file waiting for room in the studio's Drive; Google's daily upload limit reached.
+- **The card, after the walk (10 Dec 2026):** the link shows masked ("app.maxoff.in/upload#…"); **Copy link** copies it whole. Uploaders show their initials. The header is two lines (Uploads and ⋯, then the chip and the totals). **All files received** appears once something has arrived. After **Make a new link**, people from the earlier link sit under "From the previous link", so the new link starts clean. The card always leads the Work view.
+- **A person's files:** long names are cut in the middle so the ending shows ("VID_2026_…_01.mp4"); a received file has its own **Open in Drive** button. For the Owner: the browser in words ("Chrome on Windows", the full text under Details) and **Erase IP and device details now** as a button, confirmed in red.
+- **Every screen: a toast's ✕ sits inside the toast**, a full-size tap target, instead of hanging over the text above it.
 
 ### What the Crew will notice
 - Nothing on their own screens. A Crew primary owner gets one new notice: "Files received for ‹task›: mark it done".
 
 ### What happens on its own
+- **Error reports from the server now always arrive (every screen).** An unexpected error in an action or a background call was reported but often lost before it was sent, on the Worker; it is now sent before the answer. Nothing changes on screen.
+- **The studio's staging copy of the upload functions is brought up to date** (staging had an early form; production is unaffected).
 - A link stops by itself when the task is Done or cancelled.
 - MaxOff checks a file in Drive only when someone opens that uploader's list (at most once every 10 minutes).
 - Old rate-limit counters are cleared daily.
 
 ### Before the tag (the Owner)
-- No Cloudflare rule for `/api/upload/*`: the zone is on the Free plan, whose one rate-limit rule guards sign-in, so the upload API relies on the app's own limits (10 bad links a minute block a network for 15 minutes; 60 opens and 1,200 calls a minute), proved by the staging pen test (`docs/runbooks/cloudflare-rate-limit.md`).
+- **Owner decisions (10 Dec 2026):** links stay on `app.maxoff.in/upload` (J9); a link has no time limit, it stops when the task is done or cancelled or someone stops it (A10); "Link active" stays blue.
+- **Owner decision (10 Dec 2026):** the MaxOff Drive folder stays "Anyone with the link can view", by the owner's choice. The risk, accepted: any file link that gets out can be opened without signing in. MaxOff itself never changes sharing.
+- **Duplicate folders from the walk (staging test Drive):** before this fix, files sent at the same moment could each make the same folder, so a level can appear two or three times (e.g. "Brand reel shoot" ×3). MaxOff never deletes, and from now on it keeps using one folder per level. To tidy the test Drive by hand: in each set of same-named folders, keep the one with the most files, move the files from the others into it, then delete the empty copies.
+- No Cloudflare rule for `/api/upload/*`: the zone is on the Free plan, whose one rate-limit rule guards sign-in, so the upload API relies on the app's own limits (10 bad links a minute block a network for 15 minutes; 60 opens and 6,000 calls a minute, raised from 1,200 on 10 Dec so the line is the only limit), proved by the staging pen test (`docs/runbooks/cloudflare-rate-limit.md`).
 - The leftover risks A9/E5, B3, D, B1 and S7: **accepted by the Owner in writing, 10 Dec 2026** (in chat, relayed by the advisor).
 - `UPLOAD_LINK_KEY`: **set in the production environment by the Owner, 10 Dec 2026.**
 - To confirm at the walk: J9 (keep `app.maxoff.in/upload`, the advisor's recommendation) and A10 (no time limit on a link).

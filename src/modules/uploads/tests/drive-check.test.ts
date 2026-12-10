@@ -14,6 +14,11 @@ const { readUploaderSheet, svc, driveFilesSeen, assertPermission } = vi.hoisted(
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/permissions/server", () => ({ assertPermission }));
 vi.mock("@/core/drive/upload-session", () => ({ driveFilesSeen }));
+const { captureException, flushCaptured } = vi.hoisted(() => ({
+  captureException: vi.fn(() => "event-1"),
+  flushCaptured: vi.fn(async () => {}),
+}));
+vi.mock("@/core/observability/capture", () => ({ captureException, flushCaptured }));
 vi.mock("../data/links", () => ({ readUploaderSheet, readUploadCard: vi.fn() }));
 vi.mock("../data/service", () => ({ serviceClient: () => ({}), uploadService: () => svc }));
 
@@ -88,5 +93,23 @@ describe("the sheet's Drive check", () => {
     const result = await checkUploaderFilesInDrive({ uploaderId: UPLOADER, fileIds: [F1] });
     expect(svc.driveSeen).not.toHaveBeenCalled();
     expect(result.files[0]?.state).toBe("done");
+  });
+
+  it("a failure past the claim is reported with its step and answers the sheet as it was", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    readUploaderSheet.mockResolvedValueOnce(sheet());
+    svc.driveCheckClaim.mockResolvedValue([{ file_id: F1, drive_file_id: "d1" }]);
+    driveFilesSeen.mockResolvedValue(new Map([["d1", "missing"]]));
+    svc.driveSeen.mockRejectedValueOnce(
+      Object.assign(new Error("permission denied for owner@pixora.example"), { code: "42501" }),
+    );
+    const result = await checkUploaderFilesInDrive({ uploaderId: UPLOADER, fileIds: [F1] });
+    expect(result).toEqual(sheet());
+    expect(captureException).toHaveBeenCalledOnce();
+    expect(flushCaptured).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "[drive-check] kept the sheet (sentry event event-1) [step seen, pg 42501]",
+    );
+    log.mockRestore();
   });
 });

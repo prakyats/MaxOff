@@ -102,12 +102,60 @@ const UNREACHABLE: Result<never> = {
   error: { code: "INTERNAL", message: "Couldn't reach the studio. Check the connection." },
 };
 
+/**
+ * Until when every call waits: set only when the server answered RATE_LIMITED (owner, 10 Dec 2026:
+ * "speed can't be compromised", so the page never slows itself on a guess; it backs off only when
+ * the server's flood guard actually answers, for the time the answer names).
+ */
+let holdUntil = 0;
+
+async function afterAnyHold(): Promise<void> {
+  const wait = holdUntil - performance.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+}
+
 /** One call to `/api/upload/<endpoint>`. Never rejects: a network failure is `INTERNAL`. */
 export async function callUpload<T>(
   endpoint: UploadEndpoint,
   token: string,
   body: Record<string, unknown>,
 ): Promise<Result<T>> {
+  // Our own limiter's answer (RATE_LIMITED) is waited out and asked again, a few times: a report
+  // is never lost to it and no file is failed by it (walk); every call waits out the same hold. `start` and the link's own
+  // calls let the page decide (a file waits, or the page says "Slow down").
+  for (let attempt = 1; ; attempt += 1) {
+    const answer = await callOnce<T>(endpoint, token, body);
+    if (!answer.ok && answer.error.code === "RATE_LIMITED") {
+      holdUntil = Math.max(holdUntil, performance.now() + limitedWaitMs(answer.error.message));
+    }
+    if (
+      answer.ok ||
+      answer.error.code !== "RATE_LIMITED" ||
+      PAGE_DECIDES.has(endpoint) ||
+      attempt >= LIMITED_TRIES
+    ) {
+      return answer;
+    }
+    await new Promise((resolve) => setTimeout(resolve, limitedWaitMs(answer.error.message)));
+  }
+}
+
+/** Calls whose RATE_LIMITED answer the page handles itself. */
+const PAGE_DECIDES = new Set<UploadEndpoint>(["resolve", "register", "start"]);
+const LIMITED_TRIES = 4;
+
+/** "Too many tries. Carrying on in 12 s." → 12 s (and a little), else 15 s. */
+function limitedWaitMs(message: string): number {
+  const seconds = Number(/(\d+)\s*s\b/.exec(message)?.[1] ?? "15");
+  return (Math.min(Math.max(seconds, 1), 60) + 1) * 1000;
+}
+
+async function callOnce<T>(
+  endpoint: UploadEndpoint,
+  token: string,
+  body: Record<string, unknown>,
+): Promise<Result<T>> {
+  await afterAnyHold();
   try {
     const response = await fetch(`/api/upload/${endpoint}`, {
       method: "POST",
@@ -121,5 +169,60 @@ export async function callUpload<T>(
     return typeof answer === "object" && answer !== null && "ok" in answer ? answer : UNREACHABLE;
   } catch {
     return UNREACHABLE;
+  }
+}
+
+/** "path/name|size" for each file of the batch this device chose (walk fix R1). */
+export type BatchRecord = { files: string[] };
+
+/** The batch's own slot: the device key's slot with "batch:" before it, per link. */
+async function batchSlot(token: string): Promise<string> {
+  return `batch:${await slotFor(token)}`;
+}
+
+/**
+ * Keeps the whole batch this device chose (paths and sizes only, never the bytes), so the page
+ * after a close or a reload knows the full count ("369 of 757 arrived"). Added to as more files are
+ * chosen; cleared when everything has arrived. Without storage it is simply not kept.
+ */
+export async function rememberBatch(token: string, keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const slot = await batchSlot(token);
+  try {
+    const kept = readBatchFrom(local()?.getItem(slot) ?? null);
+    const all = new Set([...(kept?.files ?? []), ...keys]);
+    local()?.setItem(slot, JSON.stringify({ files: [...all] }));
+  } catch {
+    // No storage, or full: the resume screen then counts what the server knows.
+  }
+}
+
+/** The batch kept for this link, or null. */
+export async function readBatch(token: string): Promise<BatchRecord | null> {
+  try {
+    return readBatchFrom(local()?.getItem(await batchSlot(token)) ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/** Forgets the batch (everything arrived). */
+export async function forgetBatch(token: string): Promise<void> {
+  try {
+    local()?.removeItem(await batchSlot(token));
+  } catch {
+    // Nothing kept.
+  }
+}
+
+function readBatchFrom(raw: string | null): BatchRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { files?: unknown };
+    return Array.isArray(parsed.files)
+      ? { files: parsed.files.filter((key): key is string => typeof key === "string") }
+      : null;
+  } catch {
+    return null;
   }
 }

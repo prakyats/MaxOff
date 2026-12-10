@@ -35,10 +35,26 @@ export type FolderMaker = (input: {
 
 export type FolderRenamer = (input: { folderId: string; name: string }) => Promise<void>;
 
+/**
+ * One maker per folder (walk, 10 Dec 2026): runs `make` only if this run holds the folder's claim,
+ * else waits for the run that does and answers its folder (`drive_folder_claims`).
+ */
+export type FolderClaim = (
+  key: string,
+  make: () => Promise<{ id: string }>,
+) => Promise<{ id: string }>;
+
+/** A task-level folder's claim key: its place, as the cache keys it. */
+export function taskFolderKey(step: FolderStep): string {
+  return ["task", step.kind, step.clientId ?? "", step.month ?? "", step.taskId ?? ""].join(":");
+}
+
 export async function ensureTaskFolder(input: {
   store: FolderStore;
   make: FolderMaker;
   rename: FolderRenamer;
+  /** One maker per folder across runs (`drive_folder_claims`); without it, `make` is called. */
+  claim?: FolderClaim;
   accountId: string;
   /** MaxOff's top folder in that Drive (`drive_folders` kind `root`); Clients and Internal sit in it. */
   root: CachedFolder;
@@ -66,7 +82,10 @@ export async function ensureTaskFolder(input: {
       parent = cached;
       continue;
     }
-    const made = await input.make({ name: step.name, parentId: parent.driveFolderId });
+    const ask = { name: step.name, parentId: parent.driveFolderId };
+    const made = input.claim
+      ? await input.claim(taskFolderKey(step), () => input.make(ask))
+      : await input.make(ask);
     // `put` returns the row that won, so a race with another run reuses its folder.
     parent = await input.store.put(step, input.accountId, parent, made.id);
   }

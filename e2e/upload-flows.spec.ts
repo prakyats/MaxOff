@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import type { Browser, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
@@ -7,10 +11,12 @@ import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time"
 
 import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 import {
+  expectBackStack,
   hydrated,
   memberIdOf,
   removeTasksTitled,
   rpcAs,
+  runInstalled,
   serviceDelete,
   serviceInsert,
   serviceSelect,
@@ -41,7 +47,7 @@ async function fake(path: string): Promise<unknown> {
 
 type FakeState = {
   sessions: { name: string; size: number; received: number; twice: number; done: boolean }[];
-  files: { id: string; name: string; size: number }[];
+  files: { id: string; name: string; size: number; parents?: string[] }[];
 };
 
 /** The studio's Drive, connected to the fake: a sealed refresh token, the root folder, a fresh quota. */
@@ -111,13 +117,20 @@ async function linkFor(
     approving_admin_id: null,
     stages: ["Shoot"],
   });
-  const context = await browser.newContext({ storageState: storageStateFor("admin") });
+  const context = await browser.newContext({
+    storageState: storageStateFor("admin"),
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   const page = await context.newPage();
   await page.goto(`/tasks/${taskId}`);
   await hydrated(page);
   const card = page.locator('[data-slot="uploads-card"][data-live]');
   await card.getByRole("button", { name: "Get upload link" }).click();
-  const url = new URL(await card.getByRole("textbox", { name: "Upload link" }).inputValue());
+  // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
+  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await card.getByRole("button", { name: "Copy link" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   await context.close();
   return { taskId, link: `${url.pathname}${url.hash}` };
 }
@@ -271,4 +284,474 @@ test("a file deleted in Drive shows Removed in Drive on the uploader's sheet (Q7
   );
   expect(((await fake("state")) as FakeState).files.length).toBe(before);
   await context.close();
+});
+
+/** The tab hidden or shown, as a switch to another tab and back does it. */
+async function setHidden(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((isHidden) => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (isHidden ? "hidden" : "visible"),
+    });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+}
+
+/** Bytes the fake Google has taken for the file `name`. */
+async function receivedOf(name: string): Promise<number> {
+  const state = (await fake("state")) as FakeState;
+  return state.sessions.find((s) => s.name === name)?.received ?? 0;
+}
+
+const MiB = 1024 * 1024;
+
+test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 2026)", () => {
+  test("a tab switch while bytes keep flowing shows no 'Carrying on'", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "tab switch");
+    await asUploader(page, link, "Tab");
+    // Each chunk answers after 1.5 s: the file is still going when the tab comes back.
+    await fake("slow/1500");
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([
+        { name: "tab.mov", mimeType: "video/quicktime", buffer: bytes(33 * MiB, 8) },
+      ]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await setHidden(page, true);
+    // A chunk is confirmed while the tab is in the background: the upload never paused.
+    await expect.poll(() => receivedOf("tab.mov"), { timeout: 20_000 }).toBeGreaterThan(8 * MiB);
+    await setHidden(page, false);
+    await expect(page.locator('[data-slot="upload-keep-open"]')).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await expect(page.locator('[data-slot="upload-carrying-on"]')).toHaveCount(0);
+    await fake("slow/0");
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+      { timeout: 60_000 },
+    );
+  });
+
+  test("the page frozen while hidden (a locked phone) shows 'Carrying on'", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "freeze");
+    await asUploader(page, link, "Freeze");
+    await fake("slow/1500");
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([
+        { name: "freeze.mov", mimeType: "video/quicktime", buffer: bytes(25 * MiB, 9) },
+      ]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await setHidden(page, true);
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event("freeze"));
+      document.dispatchEvent(new Event("resume"));
+    });
+    await setHidden(page, false);
+    await expect(page.locator('[data-slot="upload-carrying-on"]')).toBeVisible();
+    await fake("slow/0");
+  });
+
+  test("the connection dropped while hidden shows 'Carrying on', and the file still finishes", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "offline hidden");
+    await asUploader(page, link, "Offline");
+    await fake("slow/1500");
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([
+        { name: "offline.mov", mimeType: "video/quicktime", buffer: bytes(25 * MiB, 10) },
+      ]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await setHidden(page, true);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await setHidden(page, false);
+    await expect(page.locator('[data-slot="upload-carrying-on"]')).toBeVisible();
+    await fake("slow/0");
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+      { timeout: 60_000 },
+    );
+  });
+
+  test("a queued file starts while the tab is hidden (no wait for the tab to come back)", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "hidden start");
+    await asUploader(page, link, "Queue");
+    await fake("slow/300");
+    // Two at a time: the third file waits for a free slot, which comes while hidden.
+    await page.locator('input[aria-label="Choose files"]').setInputFiles([
+      { name: "q-one.mov", mimeType: "video/quicktime", buffer: bytes(9 * MiB, 11) },
+      { name: "q-two.mov", mimeType: "video/quicktime", buffer: bytes(9 * MiB, 12) },
+      { name: "q-three.jpg", mimeType: "image/jpeg", buffer: bytes(100_000, 13) },
+    ]);
+    await page.getByRole("button", { name: "Upload 3 files" }).click();
+    await setHidden(page, true);
+    await expect
+      .poll(
+        async () =>
+          ((await fake("state")) as FakeState).sessions.find((s) => s.name === "q-three.jpg")
+            ?.done ?? false,
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await setHidden(page, false);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+      { timeout: 30_000 },
+    );
+  });
+});
+
+/** A shoot folder on disk: two real files and four hidden or system ones (owner, 10 Dec 2026). */
+function shootFolder(): { root: string; shoot: string } {
+  const root = mkdtempSync(join(tmpdir(), "maxoff-folder-"));
+  const shoot = join(root, "Shoot");
+  for (const dir of ["Day 1", ".git/objects/ab", "__MACOSX"]) {
+    mkdirSync(join(shoot, dir), { recursive: true });
+  }
+  writeFileSync(join(shoot, "Day 1", "A001.jpg"), bytes(10_000, 1));
+  writeFileSync(join(shoot, "A002.jpg"), bytes(10_000, 2));
+  writeFileSync(join(shoot, ".DS_Store"), bytes(100, 3));
+  writeFileSync(join(shoot, ".git", "objects", "ab", "cdef"), bytes(100, 4));
+  writeFileSync(join(shoot, "__MACOSX", "._A001.jpg"), bytes(100, 5));
+  writeFileSync(join(shoot, "Thumbs.db"), bytes(100, 6));
+  return { root, shoot };
+}
+
+test.describe("big batches and folders (owner walk, 10 Dec 2026)", () => {
+  test("the card counts the whole batch: files still to send show (walk fix F2)", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { taskId, link } = await linkFor(browser, info, "batch count");
+    await asUploader(page, link, "Batch");
+    // Each chunk answers after 4 s: six files open, the other four still to send.
+    await fake("slow/4000");
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(
+      Array.from({ length: 10 }, (_, i) => ({
+        name: `b${i}.jpg`,
+        mimeType: "image/jpeg",
+        buffer: bytes(20_000, 40 + i),
+      })),
+    );
+    await page.getByRole("button", { name: "Upload 10 files" }).click();
+    const context = await browser.newContext({ storageState: storageStateFor("admin") });
+    const adminPage = await context.newPage();
+    await adminPage.goto(`/tasks/${taskId}`);
+    await hydrated(adminPage);
+    await expect(
+      adminPage.locator('[data-slot="uploads-card"] [data-uploader="Batch"]'),
+    ).toContainText(/of 10 done.*still to send/);
+    await context.close();
+    await fake("slow/0");
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 10 files received",
+      { timeout: 60_000 },
+    );
+  });
+
+  test("hidden and system files in a folder wait: See list, Back, Send these too", async ({
+    browser,
+    page,
+  }, info) => {
+    const { link } = await linkFor(browser, info, "hidden files");
+    await asUploader(page, link, "Folder");
+    const { root, shoot } = shootFolder();
+    await page.locator('input[aria-label="Choose a folder"]').setInputFiles(shoot);
+
+    const band = page.locator('[data-slot="upload-hidden"]');
+    await expect(band).toContainText("4 hidden system files skipped");
+    await expect(page.getByRole("button", { name: "Upload 2 files" })).toBeVisible();
+    await band.getByRole("button", { name: "See list" }).click();
+    const list = page.locator('[data-slot="upload-hidden-list"]');
+    await expect(list).toContainText("Shoot/.git/objects/ab/cdef");
+    await expect(list).toContainText("Shoot/Thumbs.db");
+    await list.getByRole("button", { name: "Send these too" }).click();
+    await expect(band).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Upload 6 files" })).toBeVisible();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("the hidden files' list: back closes it, at a phone's size installed", async ({
+    browser,
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const { link } = await linkFor(browser, info, "hidden back");
+    await runInstalled(page);
+    await asUploader(page, link, "Back");
+    const { root, shoot } = shootFolder();
+    await page.locator('input[aria-label="Choose a folder"]').setInputFiles(shoot);
+    await page
+      .locator('[data-slot="upload-hidden"]')
+      .getByRole("button", { name: "See list" })
+      .click();
+    const list = page.locator('[data-slot="upload-hidden-list"]');
+    await expect(list).toContainText("Shoot/.DS_Store");
+    await expectBackStack(page, [{ closes: list, url: /\/upload$/ }]);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("parallel files into a new folder tree make each Drive folder once (walk, duplicate folders)", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "one folder each");
+    await asUploader(page, link, "Tree");
+    // Slow Google: the six files open at once, all into folders that do not exist yet.
+    await fake("slow/400");
+    const root = mkdtempSync(join(tmpdir(), "maxoff-tree-"));
+    const shoot = join(root, "Portfolio");
+    for (const dir of ["src/a", "src/b", "public"])
+      mkdirSync(join(shoot, dir), { recursive: true });
+    [
+      "src/a/1.jpg",
+      "src/a/2.jpg",
+      "src/b/3.jpg",
+      "src/b/4.jpg",
+      "public/5.jpg",
+      "public/6.jpg",
+    ].forEach((file, i) => writeFileSync(join(shoot, file), bytes(5_000, 80 + i)));
+    await page.locator('input[aria-label="Choose a folder"]').setInputFiles(shoot);
+    await page.getByRole("button", { name: "Upload 6 files" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 6 files received",
+      {
+        timeout: 60_000,
+      },
+    );
+    await fake("slow/0");
+    const folders = ((await fake("state")) as FakeState).files.filter((f) =>
+      f.id.startsWith("folder-"),
+    );
+    const places = folders.map((f) => `${f.parents?.[0] ?? ""}|${f.name}`);
+    // Every level once: no "Portfolio" ×3, no task or month folder twice.
+    expect(places.length).toBe(new Set(places).size);
+    for (const name of ["Tree", "Portfolio", "src", "a", "b", "public"]) {
+      expect(folders.filter((f) => f.name === name)).toHaveLength(1);
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("after a reload: the whole batch is counted, and the same files again skip what arrived (R1)", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { link } = await linkFor(browser, info, "resume batch");
+    await asUploader(page, link, "Resume");
+    const chosen = Array.from({ length: 9 }, (_, i) => ({
+      name: `r${i}.jpg`,
+      mimeType: "image/jpeg",
+      buffer: bytes(20_000, 60 + i),
+    }));
+    await fake("slow/2500");
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(chosen);
+    await page.getByRole("button", { name: "Upload 9 files" }).click();
+    // The first six arrive; the other three never start before the reload.
+    await expect
+      .poll(
+        async () => ((await fake("state")) as FakeState).sessions.filter((s) => s.done).length,
+        {
+          timeout: 30_000,
+        },
+      )
+      .toBeGreaterThanOrEqual(1);
+    await fake("slow/0");
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.reload();
+    const welcome = page.locator('[data-slot="upload-welcome"]');
+    await expect(welcome).toContainText(/of 9 files arrived from this device/);
+    await expect(welcome).toContainText("Choose the same folder or files again");
+    const before = ((await fake("state")) as FakeState).sessions.filter((s) => s.done).length;
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(chosen);
+    await page.getByRole("button", { name: "Upload 9 files" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 9 files received",
+      {
+        timeout: 60_000,
+      },
+    );
+    const state = (await fake("state")) as FakeState;
+    // Every file arrived once; nothing that had arrived was sent again.
+    expect(new Set(state.sessions.filter((s) => s.done).map((s) => s.name)).size).toBe(9);
+    expect(state.sessions.filter((s) => s.done).length).toBe(9);
+    expect(before).toBeGreaterThanOrEqual(1);
+  });
+});
+
+/**
+ * The whole journey in one run (owner, 10 Dec 2026: "make sure everything related to the upload
+ * link works seamlessly"): the Owner's link, a folder with hidden files, six at once, a reload
+ * mid-way, the same folder again, I'm done, the card's totals, Removed in Drive, All files
+ * received, the stopped link, and a new link that works.
+ */
+test("the whole journey: link, folder, reload, I'm done, Removed in Drive, received, new link", async ({
+  browser,
+  page,
+}, info) => {
+  test.setTimeout(180_000);
+  const title = titleOf(info, "journey");
+  await removeUploadTasks(title);
+  const staffId = await memberIdOf(staff.email);
+  const taskId = await rpcAs<string>(admin.email, admin.password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+    assignee_ids: [staffId],
+    primary_owner_id: staffId,
+    approving_admin_id: null,
+    stages: ["Shoot"],
+  });
+
+  // 1. The Owner gets the link and copies it.
+  const ownerContext = await browser.newContext({
+    storageState: storageStateFor("owner"),
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.goto(`/tasks/${taskId}`);
+  await hydrated(ownerPage);
+  const card = ownerPage.locator('[data-slot="uploads-card"][data-live]');
+  await card.getByRole("button", { name: "Get upload link" }).click();
+  await expect(card.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
+  // Nothing has arrived: no "All files received" yet.
+  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
+  await card.getByRole("button", { name: "Copy link" }).click();
+  // The clipboard holds the link once the button says so (the write finishes after the tap).
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  const first = new URL(await ownerPage.evaluate(() => navigator.clipboard.readText()));
+
+  // 2. The freelancer names themself and picks a folder with hidden files.
+  await asUploader(page, `${first.pathname}${first.hash}`, "Journey");
+  const root = mkdtempSync(join(tmpdir(), "maxoff-journey-"));
+  const shoot = join(root, "Shoot");
+  mkdirSync(join(shoot, "Day 1"), { recursive: true });
+  for (let i = 0; i < 10; i += 1) {
+    writeFileSync(
+      join(shoot, "Day 1", `J${String(i).padStart(3, "0")}.jpg`),
+      bytes(20_000, 90 + i),
+    );
+  }
+  writeFileSync(join(shoot, ".DS_Store"), bytes(100, 3));
+  writeFileSync(join(shoot, "Thumbs.db"), bytes(100, 6));
+  const chooseFolder = async () => {
+    await page.locator('input[aria-label="Choose a folder"]').setInputFiles(shoot);
+    const band = page.locator('[data-slot="upload-hidden"]');
+    await expect(band).toContainText("2 hidden system files skipped");
+    await band.getByRole("button", { name: "See list" }).click();
+    const list = page.locator('[data-slot="upload-hidden-list"]');
+    await expect(list).toContainText("Shoot/Thumbs.db");
+    await list.getByRole("button", { name: "Send these too" }).click();
+    await page.getByRole("button", { name: "Upload 12 files" }).click();
+  };
+
+  // 3. Six at once against a slow Google.
+  await fake("slow/1500");
+  await chooseFolder();
+  await expect
+    .poll(async () => ((await fake("state")) as FakeState).sessions.filter((s) => !s.done).length, {
+      timeout: 30_000,
+    })
+    .toBe(6);
+
+  // 4. A reload mid-way, then the same folder again: only the rest is sent.
+  await expect
+    .poll(async () => ((await fake("state")) as FakeState).sessions.filter((s) => s.done).length, {
+      timeout: 30_000,
+    })
+    .toBeGreaterThanOrEqual(1);
+  await fake("slow/0");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(page.locator('[data-slot="upload-welcome"]')).toContainText(
+    /of 12 files arrived from this device/,
+  );
+  await chooseFolder();
+  await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+    "All 12 files received",
+    { timeout: 60_000 },
+  );
+  const sent = ((await fake("state")) as FakeState).sessions.filter((s) => s.done);
+  expect(new Set(sent.map((s) => s.name)).size).toBe(12);
+  expect(sent).toHaveLength(12);
+
+  // 5. I'm done.
+  await page.getByRole("button", { name: "I'm done" }).click();
+  await expect(page.locator('[data-slot="upload-thanks"]')).toContainText("Thanks, Journey");
+
+  // 6. The card's totals, then Removed in Drive on the sheet.
+  await ownerPage.reload();
+  await hydrated(ownerPage);
+  await expect(card.locator('[data-slot="uploads-summary"]')).toContainText(
+    "1 person · 12 of 12 files",
+  );
+  const row = card.locator('[data-uploader="Journey"]');
+  await expect(row).toContainText("12 of 12 done");
+  await expect(row).toContainText('Said "I\'m done"');
+  const [gone] = await serviceSelect<{ drive_file_id: string }>(
+    `upload_files?task_id=eq.${taskId}&name=eq.J000.jpg&select=drive_file_id`,
+  );
+  await fake(`remove/${encodeURIComponent(gone!.drive_file_id)}`);
+  await row.click();
+  const sheet = ownerPage.locator('[data-slot="uploader-sheet"]');
+  await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "J000.jpg" })).toContainText(
+    "Removed in Drive",
+  );
+  await ownerPage.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+
+  // 7. All files received stops the link.
+  await card.locator('[data-slot="uploads-received"]').click();
+  const confirm = ownerPage.getByRole("alertdialog");
+  await confirm.getByRole("button", { name: /Files received|Received, mark Done/ }).click();
+  await expect(card).toHaveAttribute("data-state", "stopped");
+  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
+
+  // 8. The old link no longer works; a new link does, and starts clean.
+  const old = await browser.newContext();
+  const oldPage = await old.newPage();
+  await oldPage.goto(`${first.pathname}${first.hash}`);
+  await expect(oldPage.locator('[data-slot="upload-bad"]')).toBeVisible();
+  await old.close();
+  await card.getByRole("button", { name: "Make a new link" }).click();
+  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
+  await expect(card).toHaveAttribute("data-state", "active");
+  await expect(card.locator('[data-slot="uploads-earlier"]')).toContainText("Journey");
+  await expect(card.locator('[data-slot="uploads-uploaders"]')).toHaveCount(0);
+  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await card.getByRole("button", { name: "Copy link" }).click();
+  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+  const second = new URL(await ownerPage.evaluate(() => navigator.clipboard.readText()));
+  expect(second.hash).not.toBe(first.hash);
+  const fresh = await browser.newContext();
+  const freshPage = await fresh.newPage();
+  await freshPage.goto(`${second.pathname}${second.hash}`);
+  await expect(freshPage.getByLabel("Your name")).toBeVisible();
+  await fresh.close();
+  await ownerContext.close();
+  rmSync(root, { recursive: true, force: true });
 });

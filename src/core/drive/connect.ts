@@ -22,7 +22,7 @@ import {
   type Fetch,
   folderUsable,
 } from "./google";
-import { folderStore } from "./server";
+import { folderClaims, folderStore } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
 import { googleOrigins } from "./endpoints";
 
@@ -207,11 +207,16 @@ async function prepareRoot(
   } as const;
   const cached = await store.find(step, accountId);
   if (cached && (await drive.usable(cached.driveFolderId))) return cached.driveFolderId;
-  const made = await drive.make({
-    name: ROOT_FOLDER,
-    parentId: null,
-    description: "Made by MaxOff for the studio's client work, by client and month.",
-  });
+  // One maker per top folder (walk, 10 Dec 2026): a double callback makes it once. The key names
+  // the folder it replaces, so a reconnect after the old one went to the bin makes a fresh one.
+  const claim = folderClaims(createServiceSupabase(), orgId, accountId, systemClock);
+  const made = await claim(`root:${cached?.driveFolderId ?? "new"}`, () =>
+    drive.make({
+      name: ROOT_FOLDER,
+      parentId: null,
+      description: "Made by MaxOff for the studio's client work, by client and month.",
+    }),
+  );
   if (cached) return (await store.replace(cached, made.id)).driveFolderId;
   return (await store.put(step, accountId, null, made.id)).driveFolderId;
 }

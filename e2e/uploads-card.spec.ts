@@ -251,13 +251,15 @@ test.describe("the task's Admin", () => {
     await expect(uploads.locator('[data-slot="status-badge-label"]').first()).toHaveText(
       "Link active",
     );
-    await expect(uploads.getByRole("textbox", { name: "Upload link" })).toHaveValue(LINK);
+    // Masked on screen (walk, 10 Dec 2026); Copy link copies it whole (below).
+    await expect(uploads.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
     await expect(uploads.locator('[data-slot="uploads-empty"]')).toContainText(
       "Send the link to whoever has the files.",
     );
 
     await uploads.getByRole("button", { name: "Copy link" }).click();
-    await expect(page.getByText("Link copied")).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Link copied" })).toBeVisible();
+    await expect(uploads.getByRole("button", { name: "Copied" })).toBeVisible();
     // sonner's styles come from its stylesheet, not injected from JS (v4.5, patches/sonner):
     // the toast still looks the same, in light and in dark.
     const toastLook = () =>
@@ -275,6 +277,22 @@ test.describe("the task's Admin", () => {
           };
         });
     const light = await toastLook();
+    // The ✕ sits inside the toast, a 44 px target, never over the text above (walk, 10 Dec 2026).
+    const closeInside = await page
+      .locator("[data-sonner-toast]")
+      .first()
+      .evaluate((toast) => {
+        const close = toast.querySelector("[data-close-button]")?.getBoundingClientRect();
+        const box = toast.getBoundingClientRect();
+        return (
+          close !== undefined &&
+          close.top >= box.top &&
+          close.bottom <= box.bottom &&
+          close.right <= box.right &&
+          close.width >= 44
+        );
+      });
+    expect(closeInside).toBe(true);
     expect(light).toMatchObject({ position: "fixed", padding: "16px", theme: "light" });
     expect(light.background).not.toBe("rgba(0, 0, 0, 0)");
     expect(
@@ -300,7 +318,7 @@ test.describe("the task's Admin", () => {
     expect(dark.background).not.toBe(light.background);
     await page.emulateMedia({ colorScheme: "light" });
     // A copy leaves a history row (who copied it, to trace a leak); the link itself never does.
-    const link = await uploads.getByRole("textbox", { name: "Upload link" }).inputValue();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
     const token = link.split("#")[1]!;
     const [row] = await serviceSelect<{ id: string }>(
       `upload_links?task_id=eq.${taskId}&select=id`,
@@ -329,8 +347,10 @@ test.describe("the task's Admin", () => {
     );
     const alex = uploads.locator('[data-uploader="Alex"]');
     await expect(alex).toContainText("Stuck 18 min");
-    await expect(alex).toContainText("Not on this task · new name");
-    await expect(alex).toContainText("3 of 5 done · 1 in progress · 1 failed");
+    // Owner, 10 Dec 2026: a name not on the task is never highlighted.
+    await expect(alex).not.toContainText("Not on this task");
+    // Its uploading file has had no bytes for 18 minutes: "not finished" (walk N2).
+    await expect(alex).toContainText("3 of 5 done · 1 not finished · 1 failed");
     await expect(uploads.locator('[data-uploader="Sam"]')).toContainText("Uploading");
     await expect(uploads.locator('[data-uploader="Jordan"]')).toContainText('Said "I\'m done"');
     await expectNoHorizontalScroll(page);
@@ -355,21 +375,23 @@ test.describe("the task's Admin", () => {
     // An Admin sees no IP: that is the Owner's (Q12).
     await expect(sheet.locator('[data-slot="uploader-network"]')).toHaveCount(0);
     // MaxOff has no Remove (Q7): a received file's ⋯ only opens it in Drive.
-    await sheet
+    // One action, so a direct button, not a ⋯ menu (walk, 10 Dec 2026).
+    const open = sheet
       .locator('[data-slot="uploader-file"]', { hasText: "VID_2026_1118_01.mp4" })
-      .getByRole("button", { name: /Actions for/ })
-      .click();
-    const open = page.getByRole("menuitem", { name: "Open in Drive" });
+      .getByRole("link", { name: "Open VID_2026_1118_01.mp4 in Drive" });
     await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\//);
-    await expect(page.getByRole("menuitem")).toHaveCount(1);
+    // A full target: 44 px on a phone, 32 px with a mouse.
+    expect((await open.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(32);
   });
 
   test("Stop link: a named red confirm; the closed card offers Make a new link", async ({
     page,
+    context,
   }, info) => {
     const title = titleOf(info, "stop");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await rpcAs(admin.email, admin.password, "upload_link_create", { p_task_id: taskId });
     await openTask(page, taskId);
     await cardLive(page);
@@ -386,7 +408,10 @@ test.describe("the task's Admin", () => {
     await uploads.getByRole("button", { name: "Make a new link" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
     await expect(uploads).toHaveAttribute("data-state", "active");
-    await expect(uploads.getByRole("textbox", { name: "Upload link" })).toHaveValue(LINK);
+    await expect(uploads.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
+    await uploads.getByRole("button", { name: "Copy link" }).click();
+    await expect(uploads.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
   });
 
   test("All files received with a Crew primary: the link stops and the primary is told", async ({
@@ -409,7 +434,8 @@ test.describe("the task's Admin", () => {
     await expect(sheet).toContainText(
       `(the task's primary owner) gets "Files received for ${title}: mark it done".`,
     );
-    await expect(sheet).toContainText("2 files are still uploading from Sam and Alex.");
+    // Alex's file has had no bytes for 18 minutes: not finished, so only Sam's counts (walk N2).
+    await expect(sheet).toContainText("1 file is still uploading from Sam.");
     await sheet.getByRole("button", { name: "Files received" }).click();
 
     await expect(uploads).toHaveAttribute("data-state", "stopped");
@@ -452,6 +478,31 @@ test.describe("the task's Admin", () => {
       { closes: confirm, url: new RegExp(`/tasks/${taskId}$`) },
       { url: /\/tasks$/ },
     ]);
+  });
+
+  test("installed: ⋯, Stop link, Keep it: one back leaves the task (walk B1)", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const title = titleOf(info, "keep it");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await seedUploaders(taskId, await linkOn(taskId));
+    await runInstalled(page);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await cardLive(page);
+
+    await card(page).getByRole("button", { name: "Upload link actions" }).click();
+    await page.getByRole("menuitem", { name: "Stop link" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: "Keep it" }).click();
+    await expect(confirm).toHaveCount(0);
+    // The menu's and the confirm's entries are gone with them: the next back leaves the task.
+    await expectBackStack(page, [{ url: /\/tasks$/ }]);
   });
 });
 
@@ -522,7 +573,22 @@ test.describe("who sees the card", () => {
     await openTask(page, taskId);
     await cardLive(page);
     await card(page).locator('[data-uploader="Sam"]').click();
-    await expect(page.locator('[data-slot="uploader-network"]')).toContainText("IP 203.0.113.7");
+    // The browser in words, its full description behind Details (walk, 10 Dec 2026).
+    const network = page.locator('[data-slot="uploader-network"]');
+    await expect(network).toContainText("IP 203.0.113.7 · Android");
+    await expect(network.locator("summary")).toHaveText("Details");
+    // Erase is a real button, confirmed by a named red one that says what it removes (ADR-0015).
+    const erase = page.locator('[data-slot="uploader-erase"]');
+    await expect(erase).toHaveAttribute("data-variant", "secondary");
+    await erase.click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("Removes the IP address, browser and device");
+    await expect(confirm.getByRole("button", { name: "Erase details" })).toHaveAttribute(
+      "data-variant",
+      "danger",
+    );
+    await confirm.getByRole("button", { name: "Keep it" }).click();
+    await expect(confirm).toBeHidden();
     expect(u).toBeTruthy();
     await context.close();
   });

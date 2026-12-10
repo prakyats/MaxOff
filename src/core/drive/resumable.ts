@@ -332,6 +332,11 @@ export async function ensureSubfolders(input: {
   relativePath: string;
   store: SubfolderStore;
   make: (folder: { name: string; parentId: string }) => Promise<{ id: string }>;
+  /**
+   * One maker per folder across runs (walk, 10 Dec 2026), keyed by the parent's Drive id, the top
+   * folder's name (each uploader's own) and the path: parallel starts make each folder once.
+   */
+  claim?: (key: string, make: () => Promise<{ id: string }>) => Promise<{ id: string }>;
 }): Promise<string> {
   const clean = cleanRelativePath(input.relativePath);
   const parts = clean === "" ? [] : clean.split("/");
@@ -344,7 +349,12 @@ export async function ensureSubfolders(input: {
       parent = cached;
       continue;
     }
-    const made = await input.make({ name: names[i] ?? "", parentId: parent });
+    const ask = { name: names[i] ?? "", parentId: parent };
+    const made = input.claim
+      ? await input.claim(`sub:${input.parentDriveId}:${names[0] ?? ""}/${key}`, () =>
+          input.make(ask),
+        )
+      : await input.make(ask);
     parent = await input.store.put(key, made.id);
   }
   return parent;

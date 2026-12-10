@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 
-import { captureException } from "@/core/observability/capture";
+import { captureException, flushCaptured } from "@/core/observability/capture";
 
 import { AppError, type FieldErrors } from "./app-error";
 import { isAuthError, mapAuthError } from "./auth";
@@ -40,6 +40,23 @@ export function toAppError(error: unknown): AppError {
   return new AppError("INTERNAL", undefined, { cause: error });
 }
 
+/**
+ * The failing step and the database's error code, for the INTERNAL log line: an error a data
+ * layer threw as `new Error("<step>: <message>")`, or a Postgres error's `code`. Never the
+ * message itself past the step name: a PostgREST message can quote the failing row (§18.2).
+ */
+function stepOf(cause: unknown): string {
+  if (!cause || typeof cause !== "object") return "";
+  const parts: string[] = [];
+  const message = (cause as { message?: unknown }).message;
+  const step =
+    typeof message === "string" ? /^([a-z_][a-z0-9_.]{1,60}):/i.exec(message)?.[1] : undefined;
+  if (step) parts.push(`step ${step}`);
+  const code = (cause as { code?: unknown }).code;
+  if (typeof code === "string" && /^[A-Z0-9]{5}$/.test(code)) parts.push(`pg ${code}`);
+  return parts.length > 0 ? ` [${parts.join(", ")}]` : "";
+}
+
 export type ActionFn<Args extends unknown[], T> = (...args: Args) => Promise<Result<T>>;
 
 /**
@@ -61,7 +78,8 @@ export function action<Args extends unknown[], T>(fn: ActionFn<Args, T>): Action
       const appError = toAppError(error);
       if (appError.code === "INTERNAL") {
         const eventId = captureException(appError.cause ?? appError);
-        console.error(`[action] INTERNAL (sentry event ${eventId})`);
+        console.error(`[action] INTERNAL (sentry event ${eventId})${stepOf(appError.cause)}`);
+        await flushCaptured();
         if (process.env.NODE_ENV === "development") console.error(appError.cause ?? appError);
       }
       return failFrom(appError);

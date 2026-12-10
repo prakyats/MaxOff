@@ -1,7 +1,15 @@
-import { ChevronRightIcon, CopyIcon, ExternalLinkIcon, MoreHorizontalIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  MoreHorizontalIcon,
+} from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
 import { Button } from "@/core/ui/primitives/button";
@@ -15,6 +23,7 @@ import {
   cardChip,
   cardSummary,
   driveFolderUrl,
+  maskedLink,
   sizeOf,
   stoppedLine,
   uploaderChips,
@@ -43,6 +52,8 @@ export function UploadsCardBody({
   viewerName,
   url = null,
   busy = null,
+  copied = false,
+  driveSettings = false,
   solid,
   markDoneFor,
   menu,
@@ -53,8 +64,13 @@ export function UploadsCardBody({
   taskState: string;
   now: Date;
   viewerName: string | null;
+  /** The whole link, only after a copy the browser refused (to copy by hand); else masked. */
   url?: string | null;
   busy?: "get" | "copy" | null;
+  /** The link was just copied: the button says so for a moment (walk fix S1). */
+  copied?: boolean;
+  /** The viewer manages Google Drive (the Owner): the Drive band links to its settings (walk D1). */
+  driveSettings?: boolean;
   solid: boolean;
   markDoneFor: string | null;
   /** The live ⋯ menu; a stand-in until then. */
@@ -119,26 +135,34 @@ export function UploadsCardBody({
       {usable ? (
         <div className="flex flex-col gap-2 px-4 pb-3" data-slot="uploads-link">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {url ? (
-              <input
-                readOnly
-                aria-label="Upload link"
-                data-slot="uploads-link-url"
-                value={url}
-                onFocus={(event) => event.currentTarget.select()}
-                className="border-border bg-muted/40 text-muted-foreground min-h-11 min-w-0 flex-1 rounded-md border px-3 text-base md:min-h-9 md:text-sm"
-              />
-            ) : null}
+            {/* Always there, the secret part masked (walk, 10 Dec 2026): Copy copies the whole link,
+                which is never stored (plan A3). After a failed copy the field holds it in full, to
+                copy by hand. */}
+            <input
+              readOnly
+              aria-label={url ? "Upload link" : "Upload link, hidden until copied"}
+              data-slot="uploads-link-url"
+              data-masked={url ? undefined : ""}
+              value={url ?? maskedLink(process.env.NEXT_PUBLIC_APP_URL)}
+              // Only the whole link (client-side, after a refused copy) is selected on focus: the
+              // server draws the masked field, which takes no handler.
+              onFocus={url ? (event) => event.currentTarget.select() : undefined}
+              className="border-border bg-muted/40 text-muted-foreground min-h-11 min-w-0 flex-1 basis-48 rounded-md border px-3 text-base md:min-h-9 md:text-sm"
+            />
             <Button
               variant="secondary"
               pending={busy === "copy"}
               pendingLabel="Copying…"
               onClick={on?.copy}
               data-slot="uploads-copy"
+              data-copied={copied ? "" : undefined}
             >
-              <CopyIcon aria-hidden />
-              Copy link
+              {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+              {copied ? "Copied" : "Copy link"}
             </Button>
+            <span className="sr-only" aria-live="polite">
+              {copied ? "Link copied" : ""}
+            </span>
           </div>
           <p className="text-muted-foreground text-xs">
             Works until the task is done or cancelled, or until you stop it. Anyone who has it can
@@ -147,7 +171,7 @@ export function UploadsCardBody({
         </div>
       ) : null}
 
-      {open ? <Bands card={card} /> : null}
+      {open ? <Bands card={card} driveSettings={driveSettings} /> : null}
 
       {card.state === "stopped" ? (
         <div className="flex flex-col gap-1 px-4 pb-3" data-slot="uploads-closed">
@@ -160,16 +184,7 @@ export function UploadsCardBody({
       ) : null}
 
       {card.uploaders.length > 0 ? (
-        <ul className="border-border border-t" data-slot="uploads-uploaders">
-          {card.uploaders.map((uploader) => (
-            <UploaderRow
-              key={uploader.id}
-              uploader={uploader}
-              now={now}
-              onOpen={on ? () => on.open(uploader.id) : undefined}
-            />
-          ))}
-        </ul>
+        <UploaderGroups card={card} now={now} open={open} onOpen={on?.open} />
       ) : open && usable ? (
         <p
           className="text-muted-foreground border-border border-t px-4 py-3 text-sm"
@@ -195,7 +210,7 @@ export function UploadsCardBody({
             </a>
           ) : null}
           <span className="text-muted-foreground text-xs">
-            Files go straight to the studio Drive.
+            Files go straight to the studio&apos;s Drive.
           </span>
           {card.state === "stopped" && live ? (
             <Button variant="secondary" className="md:ml-auto" onClick={on?.renew}>
@@ -205,7 +220,8 @@ export function UploadsCardBody({
         </div>
       ) : null}
 
-      {open && card.link ? (
+      {/* Only once something has arrived on this link (walk, 10 Dec 2026). */}
+      {open && card.link && card.files > 0 ? (
         <ReceivedAction solid={solid} markDoneFor={markDoneFor} onOpen={on?.received} />
       ) : null}
       {children}
@@ -242,23 +258,94 @@ export function CardHead({
   summary?: string | null;
   menu?: React.ReactNode;
 }) {
+  // Two lines (walk, 10 Dec 2026: at 430 px the facts crowded the chip and ⋯ wrapped): the title
+  // and ⋯, then the chip and the facts.
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-3 pb-3">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {chip}
-      {summary ? (
-        <span className="text-muted-foreground text-sm" data-slot="uploads-summary">
-          {summary}
-        </span>
+    <div className="flex min-w-0 flex-col gap-1 px-4 pt-3 pb-3" data-slot="uploads-head">
+      <div className="flex min-h-11 min-w-0 items-center gap-2 md:min-h-8">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {menu ? <span className="ml-auto">{menu}</span> : null}
+      </div>
+      {chip || summary ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {chip}
+          {summary ? (
+            <span className="text-muted-foreground text-sm" data-slot="uploads-summary">
+              {summary}
+            </span>
+          ) : null}
+        </div>
       ) : null}
-      {menu ? <span className="ml-auto">{menu}</span> : null}
     </div>
   );
 }
 
+/**
+ * The uploaders: the shown link's first, then those of earlier links under a muted heading, so a
+ * new link starts clean (walk, 10 Dec 2026).
+ */
+function UploaderGroups({
+  card,
+  now,
+  open,
+  onOpen,
+}: {
+  card: UploadCard;
+  now: Date;
+  open: boolean;
+  onOpen: ((uploaderId: string) => void) | undefined;
+}) {
+  const current = card.uploaders.filter((u) => u.currentLink);
+  const earlier = card.uploaders.filter((u) => !u.currentLink);
+  const rows = (list: UploadCardUploader[], linkOpen: boolean) =>
+    list.map((uploader) => (
+      <UploaderRow
+        key={uploader.id}
+        uploader={uploader}
+        now={now}
+        linkOpen={linkOpen}
+        onOpen={onOpen ? () => onOpen(uploader.id) : undefined}
+      />
+    ));
+  return (
+    <>
+      {current.length > 0 ? (
+        <ul className="border-border border-t" data-slot="uploads-uploaders">
+          {rows(current, open)}
+        </ul>
+      ) : open && card.link?.sealed ? (
+        <p
+          className="text-muted-foreground border-border border-t px-4 py-3 text-sm"
+          data-slot="uploads-empty"
+        >
+          Nothing yet. Send the link to whoever has the files. You&apos;ll see each person here as
+          soon as they start.
+        </p>
+      ) : null}
+      {earlier.length > 0 ? (
+        <div className="border-border border-t" data-slot="uploads-earlier">
+          <h3 className="text-muted-foreground px-4 pt-3 text-xs font-medium">
+            From the previous link
+          </h3>
+          <ul data-slot="uploads-uploaders-earlier" className="opacity-80">
+            {rows(earlier, false)}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /** What holds new files back, said once on the card (WORKFLOWS §5B.6). */
-function Bands({ card }: { card: UploadCard }) {
+function Bands({ card, driveSettings }: { card: UploadCard; driveSettings: boolean }) {
   const bands: string[] = [];
+  // D1 (walk): a Drive that is not connected holds every upload, so the card says so.
+  const driveDown = card.driveState === "disconnected" || card.driveState === "needs_reconnect";
+  if (card.driveState === "disconnected") {
+    bands.push(
+      "The studio's Drive isn't connected, so uploads are paused. Files sent with the link start once it is.",
+    );
+  }
   if (card.driveState === "needs_reconnect") {
     bands.push(
       "The studio's Drive needs reconnecting: uploads wait until the Owner reconnects it.",
@@ -291,6 +378,15 @@ function Bands({ card }: { card: UploadCard }) {
           {band}
         </p>
       ))}
+      {driveDown && driveSettings ? (
+        <Link
+          href="/settings/drive"
+          className="pressable min-h-11 self-start text-sm underline underline-offset-4 md:min-h-0"
+          data-slot="uploads-drive-settings"
+        >
+          Open Settings, Google Drive
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -298,13 +394,16 @@ function Bands({ card }: { card: UploadCard }) {
 function UploaderRow({
   uploader,
   now,
+  linkOpen,
   onOpen,
 }: {
   uploader: UploadCardUploader;
   now: Date;
+  /** The row's link still takes files (walk K3: no Stuck alarm on a closed link). */
+  linkOpen: boolean;
   onOpen: (() => void) | undefined;
 }) {
-  const chips = uploaderChips(uploader, now);
+  const chips = uploaderChips(uploader, now, linkOpen);
   const received = uploader.bytesDone;
   return (
     <li className="border-border border-t first:border-t-0">
@@ -315,6 +414,12 @@ function UploaderRow({
         data-uploader={uploader.name}
         className="pressable-row flex min-h-11 w-full min-w-0 items-center gap-3 px-4 py-3 text-left"
       >
+        {/* Uploaders have no photo: their initials (owner: a photo, else initials, everywhere). */}
+        <PersonAvatar
+          person={{ id: uploader.id, name: uploader.name, avatarFileId: null }}
+          size={28}
+          className="self-start"
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="truncate font-semibold">{uploader.name}</span>
@@ -322,7 +427,9 @@ function UploaderRow({
               <StatusBadge key={chip.label} status="uploader" label={chip.label} tone={chip.tone} />
             ))}
           </span>
-          <span className="text-muted-foreground text-sm">{uploaderFilesLine(uploader)}</span>
+          <span className="text-muted-foreground text-sm">
+            {uploaderFilesLine(uploader, linkOpen)}
+          </span>
           <ProgressBar
             counts={{ done: received, next: 0, total: Math.max(uploader.bytesTotal, 1) }}
             label={null}

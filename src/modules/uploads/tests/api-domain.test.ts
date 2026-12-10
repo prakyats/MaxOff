@@ -184,6 +184,29 @@ describe("the card and the sheet in the app's words", () => {
     });
   });
 
+  it("hides a name with nothing sent and nothing declared (walk fix F4)", () => {
+    const row = (id: string, more: Record<string, unknown>) => ({
+      id,
+      link_id: "l1",
+      current_link: true,
+      name: id,
+      last_activity_at: "2026-11-25T09:00:00Z",
+      ...more,
+    });
+    const card = toUploadCard({
+      task_id: "t1",
+      state: "active",
+      uploaders: [
+        row("typed-only", {}),
+        row("declared", { declared_files: 757 }),
+        row("sent", { files_done: 1 }),
+      ],
+    });
+    expect(card.uploaders.map((u) => u.name)).toEqual(["declared", "sent"]);
+    expect(card.uploaders[0]?.declaredFiles).toBe(757);
+    expect(card.uploaders[1]?.declaredFiles).toBeNull();
+  });
+
   it("keeps the IP and browser out of the sheet unless the database sent them (Q12)", () => {
     const base = {
       uploader: { id: "u1", link_id: "l1", name: "Sam", folder_name: "Sam" },

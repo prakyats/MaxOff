@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   bannerOf,
+  batchKey,
   byFolder,
   engineOpening,
+  ETA_START,
+  etaStep,
   etaWords,
   folderOf,
+  hiddenInFolder,
+  HIDDEN_STALL_MS,
+  interruptedWhileHidden,
   overallLine,
   overallOf,
   overallTitle,
@@ -13,7 +19,7 @@ import {
   progressWords,
   rowOf,
   rowOrder,
-  speedOf,
+  secondsLeft,
   welcomeWords,
 } from "../components/upload-page-model";
 
@@ -124,12 +130,10 @@ describe("the overall line", () => {
       bytes: 4_000_000_000,
     });
     expect(overallTitle(overall)).toBe("1 of 3 done · 1 failed");
-    expect(overallLine(overall, { offline: false, bytesPerSecond: 5_000_000 })).toBe(
+    expect(overallLine(overall, { offline: false, secondsLeft: 500 })).toBe(
       "1.5 of 4 GB · about 8 min left",
     );
-    expect(overallLine(overall, { offline: true, bytesPerSecond: 5_000_000 })).toBe(
-      "1.5 of 4 GB · paused",
-    );
+    expect(overallLine(overall, { offline: true, secondsLeft: 500 })).toBe("1.5 of 4 GB · paused");
   });
   it("all finished once every handed-over file is done or not sendable", () => {
     expect(overallOf([file({ verdict: { state: "done" } })]).allFinished).toBe(true);
@@ -137,25 +141,24 @@ describe("the overall line", () => {
     expect(overallOf([]).allFinished).toBe(false);
   });
   it("the time left, as people say it", () => {
-    expect(etaWords(10_000_000, 1_000_000)).toBe(" · less than a minute left");
-    expect(etaWords(600_000_000, 1_000_000)).toBe(" · about 10 min left");
-    expect(etaWords(9_000_000_000, 1_000_000)).toBe(" · about 2.5 h left");
-    expect(etaWords(100, null)).toBe("");
+    expect(etaWords(10)).toBe(" · less than a minute left");
+    expect(etaWords(600)).toBe(" · about 10 min left");
+    expect(etaWords(1_330)).toBe(" · about 20 min left");
+    expect(etaWords(4_000)).toBe(" · about an hour left");
+    expect(etaWords(9_000)).toBe(" · about 3 h left");
+    expect(etaWords(null)).toBe("");
   });
-  it("the speed needs a few seconds of samples", () => {
-    expect(speedOf([{ at: 0, sent: 0 }])).toBeNull();
-    expect(
-      speedOf([
-        { at: 0, sent: 0 },
-        { at: 1000, sent: 10 },
-      ]),
-    ).toBeNull();
-    expect(
-      speedOf([
-        { at: 0, sent: 0 },
-        { at: 10_000, sent: 50_000_000 },
-      ]),
-    ).toBe(5_000_000);
+  it("many small files: the time left from files per second, not bytes (walk fix F1)", () => {
+    // The owner's folder: 757 files, 127 MB; 97 done, 6.7 MB sent, 1.5 files and 16 KB a second.
+    const many = { done: 97, total: 757, failed: 0, sent: 6_700_000, bytes: 127_000_000 };
+    expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5)).toBe(440);
+    expect(etaWords(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5))).toBe(
+      " · about 7 min left",
+    );
+    // Large files: bytes decide.
+    const big = { done: 1, total: 3, failed: 0, sent: 1_000_000_000, bytes: 4_000_000_000 };
+    expect(secondsLeft({ ...big, allFinished: false, moving: true }, 5_000_000, 0.01)).toBe(600);
+    expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, null)).toBeNull();
   });
   it("progress words share a unit where they can", () => {
     expect(progressWords(120_000_000, 1_100_000_000)).toBe("120 MB of 1.1 GB · 10%");
@@ -212,9 +215,132 @@ describe("folders and the welcome back", () => {
       { name: "b.mov", relativePath: "", sizeBytes: 1, state: "uploading" as const },
     ];
     expect(welcomeWords(own)).toEqual({
-      line: "1 of 2 files arrived from this device. The other 1 didn't finish. Choose them again: files already received are skipped, and the rest carry on.",
+      line: "1 of 2 files arrived from this device. Choose the same folder or files again: only the 1 not received is sent.",
       unfinished: [own[1]],
     });
     expect(welcomeWords([own[0]!]).line).toBe("All 1 file arrived from this device.");
+  });
+  it("counts the whole batch the device chose, files never started included (walk fix R1)", () => {
+    const own = [
+      { name: "a.mov", relativePath: "Shoot", sizeBytes: 5, state: "done" as const },
+      { name: "b.mov", relativePath: "Shoot", sizeBytes: 6, state: "uploading" as const },
+    ];
+    const batch = ["a.mov", "b.mov", "c.mov", "d.mov"].map((name, i) =>
+      batchKey("Shoot", name, i + 5),
+    );
+    expect(welcomeWords(own, batch).line).toBe(
+      "1 of 4 files arrived from this device. Choose the same folder or files again: only the 3 not received are sent.",
+    );
+    expect(welcomeWords([own[0]!], [batch[0]!]).line).toBe("All 1 file arrived from this device.");
+  });
+});
+
+describe("interruptedWhileHidden: 'Carrying on' only after a real interruption (owner walk, 10 Dec)", () => {
+  const base = {
+    hiddenMs: 5_000,
+    sentAtHide: 10,
+    sentAtShow: 10,
+    froze: false,
+    wentOffline: false,
+  };
+
+  it("a tab switch while bytes kept flowing: no", () => {
+    expect(interruptedWhileHidden({ ...base, hiddenMs: 120_000, sentAtShow: 50 })).toBe(false);
+  });
+
+  it("a short look away with no chunk confirmed yet: no (a chunk can take half a minute)", () => {
+    expect(interruptedWhileHidden({ ...base, hiddenMs: HIDDEN_STALL_MS - 1 })).toBe(false);
+  });
+
+  it("hidden a minute or more with nothing confirmed: yes", () => {
+    expect(interruptedWhileHidden({ ...base, hiddenMs: HIDDEN_STALL_MS })).toBe(true);
+  });
+
+  it("the browser froze the page (a locked phone): yes, however short", () => {
+    expect(interruptedWhileHidden({ ...base, froze: true, sentAtShow: 50 })).toBe(true);
+  });
+
+  it("the connection dropped while hidden: yes, however short", () => {
+    expect(interruptedWhileHidden({ ...base, wentOffline: true, sentAtShow: 50 })).toBe(true);
+  });
+});
+
+describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec 2026)", () => {
+  const overallAt = (done: number) => ({
+    done,
+    total: 757,
+    failed: 0,
+    sent: done * 168_000,
+    bytes: 757 * 168_000,
+    allFinished: false,
+    moving: true,
+  });
+  /** A run sampled every 2 s, the files done at each sample given by `doneAt`. */
+  function run(doneAt: (sample: number) => number, samples: number) {
+    let state = ETA_START;
+    const shown: Array<number | null> = [];
+    for (let i = 0; i <= samples; i += 1) {
+      const done = doneAt(i);
+      state = etaStep(state, {
+        at: i * 2_000,
+        sent: done * 168_000,
+        done,
+        overall: overallAt(done),
+      });
+      shown.push(state.shown);
+    }
+    return shown;
+  }
+
+  it("shows nothing for the first 15 seconds", () => {
+    const shown = run((i) => i * 4, 10);
+    expect(shown.slice(0, 8).every((value) => value === null)).toBe(true);
+    expect(shown[8]).not.toBeNull();
+  });
+
+  it("a jumpy pace (bursts of 0 and 12 files) stays within 2x between updates", () => {
+    // Bursts: 12 files in one 2 s window, none in the next; 3 files a second on average.
+    const shown = run((i) => Math.floor(i / 2) * 12, 120).filter((v): v is number => v !== null);
+    for (let i = 1; i < shown.length; i += 1) {
+      const ratio = shown[i]! / shown[i - 1]!;
+      expect(ratio).toBeGreaterThan(0.45);
+      expect(ratio).toBeLessThan(2.2);
+    }
+    // At 3 files a second, 757 files take about 4 min: the estimate lands near what is left.
+    const at60s = shown[30 - 8]!;
+    expect(at60s).toBeGreaterThan(100);
+    expect(at60s).toBeLessThan(300);
+  });
+
+  it("a real slowdown shows gradually, never as a sudden jump", () => {
+    // 5 files a second for 60 s, then 0.5 a second.
+    const doneAt = (i: number) => (i <= 30 ? i * 10 : 300 + (i - 30));
+    const shown = run(doneAt, 60);
+    const before = shown[30]!;
+    // Within 20 s of the change it moves, but never by a jump of 2x or more.
+    expect(shown[40]!).toBeLessThan(before * 2);
+    // Later the slower pace shows.
+    expect(shown[60]!).toBeGreaterThan(before * 2);
+  });
+});
+
+describe("hidden and system files in a folder are left out (owner, 10 Dec 2026)", () => {
+  it.each([
+    ["Portfolio/.git/objects/ab/cdef12", true],
+    ["Shoot/.DS_Store", true],
+    ["Shoot/._A001.mov", true],
+    ["Shoot/.Spotlight-V100/Store-V2/x", true],
+    ["Shoot/__MACOSX/A001.mov", true],
+    ["Site/node_modules/react/index.js", true],
+    ["Shoot/Thumbs.db", true],
+    ["Shoot/DESKTOP.INI", true],
+    ["Shoot/Day 1/A001.mov", false],
+    ["Shoot/thumbs.db.mov", false],
+    ["Shoot/notes.txt", false],
+    // Picked on its own: always sent.
+    [".DS_Store", false],
+    ["Thumbs.db", false],
+  ])("%s → %s", (path, hidden) => {
+    expect(hiddenInFolder(path)).toBe(hidden);
   });
 });

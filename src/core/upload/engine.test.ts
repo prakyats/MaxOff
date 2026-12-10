@@ -278,10 +278,11 @@ describe("the upload engine", () => {
     ]);
   });
 
-  it("sends two files at once and keeps the third waiting, first in first out", async () => {
+  it("sends two large files at once and keeps the third waiting, first in first out", async () => {
     const h = harness();
+    const big = 2 * KIB256;
     h.google.overrides.push(() => ({ hold: true }));
-    h.engine.add([itemOf("a", 100), itemOf("b", 100), itemOf("c", 100)]);
+    h.engine.add([itemOf("a", big), itemOf("b", big), itemOf("c", big)]);
     await until(() => h.google.holding === 2);
 
     expect(h.last("a")?.state).toBe("uploading");
@@ -293,6 +294,51 @@ describe("the upload engine", () => {
     h.google.release();
     await until(() => ["a", "b", "c"].every((key) => h.last(key)?.state === "done"));
     expect(h.openSession.mock.calls.map(([item]) => item.key)).toEqual(["a", "b", "c"]);
+  });
+
+  it("small files fill up to six slots, and a large file waiting lets them pass (walk F1)", async () => {
+    const h = harness();
+    h.google.overrides.push(() => ({ hold: true }));
+    const big = 2 * KIB256;
+    h.engine.add([
+      itemOf("big1", big),
+      itemOf("big2", big),
+      itemOf("big3", big),
+      ...["s1", "s2", "s3", "s4", "s5"].map((key) => itemOf(key, 100)),
+    ]);
+    // Two large, then four small: six open; the third large and the fifth small wait.
+    await until(() => h.google.holding === 6);
+    expect(h.last("big3")).toEqual({ state: "waiting" });
+    expect(h.last("s5")).toEqual({ state: "waiting" });
+    expect(["s1", "s2", "s3", "s4"].every((key) => h.last(key)?.state === "uploading")).toBe(true);
+
+    h.google.overrides.length = 0;
+    h.google.release();
+    await until(() =>
+      ["big1", "big2", "big3", "s1", "s2", "s3", "s4", "s5"].every(
+        (key) => h.last(key)?.state === "done",
+      ),
+    );
+  });
+
+  it("a file whose done report is still on its way keeps its slot (plan C4, walk F1)", async () => {
+    let answer: (() => void) | null = null;
+    const h = harness({
+      concurrency: 1,
+      maxOpen: 1,
+      report: (event) =>
+        event.kind === "done" && answer === null
+          ? new Promise<void>((resolve) => {
+              answer = resolve;
+            })
+          : Promise.resolve(),
+    });
+    h.engine.add([itemOf("a", 100), itemOf("b", 100)]);
+    // Google has a, but the server has not heard yet: b waits for that report.
+    await until(() => h.last("a")?.state === "done" && answer !== null);
+    expect(h.last("b")).toEqual({ state: "waiting" });
+    answer!();
+    await until(() => h.last("b")?.state === "done");
   });
 
   it("resends from Range + 1 after a partial 308", async () => {
@@ -655,7 +701,7 @@ describe("the upload engine", () => {
           reject(new DOMException("aborted", "AbortError"));
         });
       });
-    const h = harness({ fetchImpl: held });
+    const h = harness({ fetchImpl: held, maxOpen: 2 });
     h.engine.add([itemOf("a", 100), itemOf("b", 100), itemOf("c", 100)]);
     await until(() => calls === 2);
     const changes = [...h.states.values()].flat().length;
@@ -725,5 +771,70 @@ describe("the upload engine", () => {
     const h = harness({}, ["online"]);
     h.engine.add([itemOf("a", 100)]);
     await until(() => h.last("a")?.state === "done");
+  });
+});
+
+describe("as fast as the line (owner, 10 Dec 2026)", () => {
+  const sizes = (google: FakeGoogle) =>
+    google.requests
+      .map((request) => /^bytes (\d+)-(\d+)\//.exec(request.range))
+      .filter((match): match is RegExpExecArray => match !== null)
+      .map((match) => (Number(match[2]) - Number(match[1]) + 1) / KIB256);
+
+  it("a chunk Google takes quickly doubles, up to the largest allowed", async () => {
+    const h = harness({ maxChunkBytes: 4 * KIB256 });
+    const size = 11 * KIB256;
+    h.engine.add([itemOf("a", size)]);
+    await until(() => h.last("a")?.state === "done");
+    expect(sizes(h.google)).toEqual([1, 2, 4, 4]);
+    expect(holdsFile(h.sessionOf(), size)).toBe(true);
+    expect(h.reports.find((r) => r.kind === "done")).toMatchObject({ localMd5: md5Of(size) });
+  });
+
+  it("a chunk that fails halves the next (never below 1 MiB); without a larger cap it stays fixed", async () => {
+    const h = harness({ chunkBytes: 8 * KIB256, maxChunkBytes: 16 * KIB256 });
+    let failed = false;
+    h.google.overrides.push((request) => {
+      if (!failed && request.range.startsWith("bytes 0-")) {
+        failed = true;
+        return { status: 503 };
+      }
+      return undefined;
+    });
+    const size = 14 * KIB256;
+    h.engine.add([itemOf("b", size)]);
+    await until(() => h.last("b")?.state === "done", 1000);
+    // 8 fails, then 4 (halved), then quick chunks grow again: 8, then the last 2.
+    expect(sizes(h.google)).toEqual([8, 4, 8, 2]);
+    expect(holdsFile(h.sessionOf(), size)).toBe(true);
+
+    const fixed = harness();
+    fixed.engine.add([itemOf("c", 3 * KIB256)]);
+    await until(() => fixed.last("c")?.state === "done");
+    expect(sizes(fixed.google)).toEqual([1, 1, 1]);
+  });
+
+  it("opens more files while the line keeps getting busier, never past the cap", async () => {
+    const h = harness({ maxOpen: 2, openCap: 4 });
+    // Each answer held, so the test sees how many are open at once.
+    let most = 0;
+    h.google.overrides.push(() => {
+      most = Math.max(most, h.google.holding + 1);
+      return { hold: true };
+    });
+    h.engine.add(Array.from({ length: 12 }, (_, i) => itemOf(`s${i}`, KIB256, i + 1)));
+    await until(() => h.google.holding === 2);
+    const open = () => h.google.holding;
+    // Every 4 s all open files finish: the rate never falls, so one more slot each window.
+    for (let step = 0; step < 5; step += 1) {
+      h.tick(4000);
+      h.google.release();
+      await until(() => open() > 0);
+    }
+    expect(most).toBeGreaterThan(2);
+    expect(most).toBeLessThanOrEqual(4);
+    h.google.overrides.length = 0;
+    h.google.release();
+    await until(() => [...h.engine.snapshot().values()].every((s) => s.state === "done"));
   });
 });

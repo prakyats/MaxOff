@@ -21,6 +21,7 @@ Only this branch writes this file. The history below was moved here from this br
 - **Owner priority change (10 Dec, via the advisor):** v5.0 (Hand in work) and v5.5 (Drive links) ship before v4.5; v4.5 goes to the end of the queue, local work kept. The shared pieces v5.0 can take (`core/drive/resumable.ts`, `upload-session.ts`, `endpoints.ts`, `core/upload/*`, `core/lib/size-words.ts`, `refreshDriveQuota`, the fake Google) were listed to the advisor; expect conflicts on them when v5.0 lands.
 - **10 Dec, later:** the owner corrected the queue: v4.5 is next, after Reports parity. `main` fcd3003 (v4.0 merged, #216) merged locally: v4.0's pgTAP is 178/179 on main, so v4.5's is now **182** (main's highest + 1). Owner walk items sent to the advisor for batching.
 - **Owner, 10 Dec (via the advisor):** "accept" on all five leftover risks (A9/E5, B3, D, B1, S7), in writing in chat; `UPLOAD_LINK_KEY` added to the production environment. Still at the walk: J9 (advisor recommends keeping `app.maxoff.in/upload`) and A10 (no expiry). Pushed head 047caf2, PR #219 (runs: CI PR 48490857861, CI push 48490890031, Preview 48490890034). This note is local until a walk-fix push.
+- **Walk, 10 Dec (owner + Chrome walker):** see the advisor thread; fixed in the one push: branding, the Carrying-on banner, F1 speed (6 open / 2 large, pacing, smoothed ETA, batched row updates, capped full list), F2 declared totals, F3, F4 (+ notice on the first file), F5 archives, F6 privacy line, S1 Copied, N2 not finished, R1 batch record + resume wording, R3 hidden files (owner), C5 3,000/h and 10,000/day (owner), K3 closed-link rows, D1 Drive band, D2 notice, B2 wording, duplicate Drive folders (drive_folder_claims), "Test (2)". **Owner decisions (10 Dec):** the MaxOff folder stays shared "anyone with the link" (accepted risk: a leaked file link opens without sign-in); J9 keep app.maxoff.in/upload; A10 no time limit; "Link active" blue; NO "not on this task" chip or notice at all (kind left unused); acceptance bar for READY: the owner's 757-file / 127 MB folder in ≤5 min with a steady time left, a large video near line speed, zero duplicate folders, zero false "done", "Removed in Drive" works. Drive-check 500 on staging: no Sentry event ever arrived because `action()` never flushed on the Worker (fixed: `flushCaptured` on the INTERNAL path, the log line names the step and Postgres code); the check now reports a failure past its claim and answers the sheet as it was. Its real cause is still to be read from the first event after the push. **Speed (owner, 10 Dec: "speed can't be compromised", the line the only bottleneck):** 6,000 public calls a minute per network (a flood guard), C4 12 files at once per uploader, no fixed pacer (the page waits only after a RATE_LIMITED answer), small files 6 → 10 open while the confirmed-bytes rate holds, large files 3 at once, chunks 8 → 64 MiB (32 on a phone) while a chunk takes under 8 s, halved after one over 20 s or a failure; each slice is sent as a Blob and hashed while it travels (an Md5 checkpoint rewinds a partly kept chunk). Measured locally (fake Google with a shared-line throttle): 757 × 50 KB with +200 ms per call 95.9 s (was 131.9); 2 GB at 100 Mbit/s with 100 ms per call 97 % of the line at 64 MiB (98 % at 128; was 78.5 %). Originals are sent as they are. **Owner's own call (10 Dec, superseding 19 Nov):** the upload page names no inbox: "Questions? Ask the person who sent you this link." **Staging convergence (10 Dec):** staging got `20261125122607`/`…122610` in their 1c0438b form before 13:16 on 25 Nov (runs 45621941580 and 45633370962 failed on "upload_manager already exists"), then both were marked applied, so staging ran the old bodies (the old 2-argument `upload_drive_check_claim`: the drive-check 500). Section 99 of the walk-fixes migration re-creates all 42 functions of those two files with their final bodies and grants, the name_key check and the activity_log policy; proved on a local DB holding the 1c0438b bodies (pgTAP 182 410/410). **Walker round 2 (10 Dec):** masked link + Copy, initials, two-line header, "From the previous link", All files received only after a file, direct Open in Drive, browser in words + Details, Erase as a button with a red confirm, sheet foot padding, toast ✕ inside the toast (core CSS), middle-cut file names (a "Check before opening" name is never cut), Drive notice before the name, "Type your name" + focus, 44 px "Not ‹name›?", no inbox on the page (owner via advisor), the card always leads Work, plain resume line; the People panel duplicate is pre-existing on main (IDEAS). Timings, 757 × 50 KB local: before 131.9 s / full list 133.6 s / raw 109.6 s; B 121.6 / 122.6 / 59.5 s.
 - Still before READY: the same-machine A/B (scope in the handoff below), `/upload`'s standalone warm TTFB and last byte from a runner, the owner's written acceptance of the leftover risks (A9/E5, B3, D, B1, S7) at the walk.
 
 ## Earlier handoff (moved from PROGRESS, unchanged)
@@ -370,3 +371,40 @@ Only this branch writes this file. The history below was moved here from this br
        - the Google Cloud steps (#89 6985168606, redirect URIs corrected in 6985390913);
        - the release notes.
   - **The owner's to do:** the Google Cloud setup, and a test Gmail connected on staging. That also unblocks v4.5's CORS step 2.
+
+## Reviewer brief (independent review of v4.5, owner 10 Dec 2026)
+
+Scope: the whole upload link, from the Owner's "Get upload link" to "All files received". Look for bugs, likely bugs, speed, efficiency, stability and refinements.
+
+- **Where the code is:**
+  - **Browser engine:** `src/core/upload/` (`engine.ts`, `types.ts`, `md5.ts`). It handles resumable PUTs, adaptive chunks and open slots, the hash while a chunk travels, and the checkpoint.
+  - **Drive server side:** `src/core/drive/`, mainly `upload-session.ts` (session open, folder steps, `driveFilesSeen`); `ensure.ts` and `resumable.ts` (folder making through claims); `server.ts` (`folderClaims`, `DriveBusyError`); `connect.ts` (the top folder through the claim).
+  - **The module:** `src/modules/uploads/`.
+    - `domain/`: API shapes, card, card-view, names, space.
+    - `data/`: `service.ts` (every service-role RPC), `links.ts`.
+    - `actions/`:
+      - `public-api.ts`: the public `/api/upload/*`, including the call and rate limits;
+      - `background.ts`: the card, the sheet, and the drive check with its step-named safety net;
+      - `links.ts`, `verify.ts`, `watch.ts`.
+    - `components/`: `upload-page.tsx` (the uploader's page), `upload-page-model.ts`, `upload-client.ts` (calls, the 429 hold, the batch record), the card (`uploads-card*.tsx`), `uploader-sheet.tsx`, `file-name.tsx`.
+  - **Routes:** `src/app/api/upload/*`, `src/app/api/uploads/*`, `src/app/(upload)/`, `src/app/api/cron/upload-watch/`, and the task page's card wiring `src/app/(main)/(app)/tasks/[id]/page.tsx`.
+  - **Database:** migrations `supabase/migrations/20261125122607_upload_links.sql`, `…122610_upload_links_public.sql`, `…191730_upload_space_override.sql`, `…203748_upload_review_fixes.sql`, `20261210092359_upload_walk_fixes.sql`. In the last one, section 99 re-creates every function of the first two, for staging. pgTAP: `supabase/tests/182_v45_upload_links.test.sql`.
+  - **Tests:**
+    - e2e: `e2e/upload-flows.spec.ts` (fake Google, including the whole-journey test), `e2e/upload-page.spec.ts`, `e2e/uploads-card.spec.ts`, `e2e/drive-settings.spec.ts`;
+    - the fake: `e2e/fake-google.ts`;
+    - the staging scripts: `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs`.
+- **Specs:** `docs/handoff/v45-security-review-plan.md` (the security plan, limits C1–C11), DATA-MODEL §8 and §8a, WORKFLOWS §5B, ADR-0010 (originals never re-encoded; a local copy is deleted only after Drive confirms), and the approved sample `docs/design/v45-upload-link-sample.html`.
+- **Decisions to respect** (owner unless noted):
+  - links stay on `app.maxoff.in/upload` (J9);
+  - no time limit (A10);
+  - "Link active" is blue;
+  - no "not on this task" chip or notice;
+  - hidden and system files are skipped, with See list and Send these too;
+  - C5 is 3,000 an hour and 10,000 a day;
+  - C4 is 12 at once per uploader;
+  - 6,000 public calls a minute per network, and the page waits only after a RATE_LIMITED answer;
+  - the MaxOff Drive folder stays "anyone with the link" (accepted risk);
+  - the page names no inbox;
+  - the phone's way out in dialogs stays quiet text (PP-forms-3, advisor);
+  - the Owner listed twice in People is pre-existing (IDEAS).
+- **Measured** (local fake Google, shared-line throttle): 757 × 50 KB with +200 ms per call takes 95.9 s; 2 GB at 100 Mbit/s with 100 ms per call reaches 97 % of the line.
