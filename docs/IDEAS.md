@@ -223,6 +223,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **v3.0 unused report functions (30 Nov 2026):** `report_client_deliverables`, `report_client_work_by_admin` and `report_client_pace` (migrations `20261130111159`, `20261130121253`, `20261130130256`) were superseded the same day by `report_client_board` (the owner's display rules: four parts that add up). They stay in the database unused (expand-only); a later cleanup can revoke and drop them once a release has shipped without them.
 ## Flaky on main
 
+- **`phone-inp.spec.ts:91` [mobile] owner "/approvals → /tasks INP": 256 ms against ≤ 200 (10 Dec 2026, #218's run 48466829234 shard 7; one advisor re-run (attempt 2) under the standing OK; parity merged at 907da88 without this entry, added by `phase-v45`).** The second red of this spec on the list (2 Dec: `/tasks` → `/clients`, 216 ms). **Fix:** catch the next red with the INP trace (long tasks around the tap), then fix at the cause; never a raised threshold.
 - **pgTAP `81_session_bundle` test 21 (8 Dec 2026): "have 4, want 3"** on main's push run 48010089061; the same commit passed on its PR run. **Fix:** find which row the count picks up from a neighbouring fixture (likely a time- or order-dependent read), never loosen the count.
 - **`auth.spec.ts:80` [desktop] (8 Dec 2026)** failed once on #212's run 48059952231 and passed on the owner-approved re-run. **Fix:** capture a trace on the next red; never a longer timeout.
 - **`instant-skeleton.spec.ts:635` [mobile] (8 Dec 2026)** failed once on #212's run 48059952231 and passed on the owner-approved re-run. **Fix:** capture a trace on the next red; never a longer timeout.
@@ -245,7 +246,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   | `phase-v32-today` while in progress (`mobile.spec:329` large-text names at 50 px ×3, `extra-work:476`, `where-work-is-stuck:97` + `owner-assignee:60` 44 px targets) | 6 | the branch's own deterministic reds, fixed before it merged; `mobile.spec` large text green on main now (82/82 locally, 3 repeats) |
   | `task-page.spec:720` Jump to latest | 2 | fixed in #197 (the IST-midnight seed order) |
   | `instant-skeleton.spec:529` bar tab → Tasks | 3 | watched: a red now attaches its RSC timeline and kept keys (tooling PR) |
-  | `phone-inp.spec` | 1 | watched |
+  | `phone-inp.spec` | 2 | watched (2nd red 10 Dec 2026, #218 run 48466829234) |
   | `tasks.spec:1000` (main push 46833691502) | 1 | fixed (`fix-tasks-spec-hydrated`, e5f30470: wait for hydration before the first write) |
   | `client-work.spec:220` | 1 | a slow server-side create; diagnostics added (tooling PR) |
   | infra only (aggregate / port clash) | 2 | not a spec |
