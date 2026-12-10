@@ -301,6 +301,7 @@ function UploaderGroups({
 }) {
   const current = card.uploaders.filter((u) => u.currentLink);
   const earlier = card.uploaders.filter((u) => !u.currentLink);
+  const earlierFiles = earlier.reduce((n, u) => n + u.filesDone + u.filesRemoved, 0);
   const rows = (list: UploadCardUploader[], linkOpen: boolean) =>
     list.map((uploader) => (
       <UploaderRow
@@ -322,8 +323,19 @@ function UploaderGroups({
           className="text-muted-foreground border-border border-t px-4 py-3 text-sm"
           data-slot="uploads-empty"
         >
-          Nothing yet. Send the link to whoever has the files. You&apos;ll see each person here as
-          soon as they start.
+          {earlierFiles > 0 ? (
+            // S13 (owner's re-check): All files received shows for the files already in, so the
+            // empty new link says where those files came from.
+            <>
+              Nothing on this link yet · {earlierFiles} {earlierFiles === 1 ? "file" : "files"} from
+              the previous link. Send the new link to whoever has more.
+            </>
+          ) : (
+            <>
+              Nothing yet. Send the link to whoever has the files. You&apos;ll see each person here
+              as soon as they start.
+            </>
+          )}
         </p>
       ) : null}
       {earlier.length > 0 ? (

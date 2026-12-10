@@ -101,7 +101,7 @@ export function rowOf(file: PageFile): Row {
     return {
       label: "Held",
       tone: "neutral",
-      line: `${size} · doesn't fit right now`,
+      line: `${size} · doesn't fit right now, tried again every minute`,
       retry: false,
       finished: false,
     };
@@ -247,6 +247,8 @@ export type Overall = {
   allFinished: boolean;
   /** Anything is still moving (uploading, waiting, held). */
   moving: boolean;
+  /** A file is held for space (H2, owner's walk): no time left can be told while it waits. */
+  anyHeld: boolean;
 };
 
 export function overallOf(files: readonly PageFile[]): Overall {
@@ -255,12 +257,16 @@ export function overallOf(files: readonly PageFile[]): Overall {
   let failed = 0;
   let unsendable = 0;
   let moving = false;
+  let held = 0;
   for (const file of started) {
     const row = rowOf(file);
     if (row.label === "Done" || row.label === "Already sent") done += 1;
     else if (row.dead) unsendable += 1;
     else if (row.tone === "danger") failed += 1;
-    if (!row.finished && !(row.tone === "danger")) moving = true;
+    if (!row.finished && !(row.tone === "danger")) {
+      moving = true;
+      if (file.waiting === "no_space") held += 1;
+    }
   }
   return {
     done,
@@ -271,6 +277,7 @@ export function overallOf(files: readonly PageFile[]): Overall {
     bytes: started.reduce((n, file) => n + file.size, 0),
     allFinished: started.length > 0 && started.every((file) => rowOf(file).finished),
     moving,
+    anyHeld: held > 0,
   };
 }
 
@@ -291,6 +298,9 @@ export function overallLine(
   const both = a.split(" ")[1] === b.split(" ")[1] ? `${a.split(" ")[0]} of ${b}` : `${a} of ${b}`;
   if (input.offline) return `${both} · paused`;
   if (!overall.moving) return both;
+  // H2 (owner's re-check walk: it grew from 2 h to 14 h): while a file waits for room in the Drive,
+  // no time can be told.
+  if (overall.anyHeld) return `${both} · waiting for space`;
   return `${both}${etaWords(input.secondsLeft)}`;
 }
 
@@ -463,7 +473,7 @@ export function engineOpening(
 }
 
 /** A held file asks again after this long, while the page is open (screen N). */
-export const HELD_RETRY_SECONDS = 120;
+export const HELD_RETRY_SECONDS = 60;
 
 /** The banner a waiting file puts at the top (one at a time, the most important first). */
 export type Banner =

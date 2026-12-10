@@ -122,8 +122,8 @@ describe("the card is drawn", () => {
 
 describe("the card's words", () => {
   it("bytes share a unit where they can", () => {
-    expect(bytesOf(3_100_000_000, 5_400_000_000)).toBe("3.1 of 5.4 GB");
-    expect(bytesOf(640_000_000, 1_200_000_000)).toBe("640 MB of 1.2 GB");
+    expect(bytesOf(3_100_000_000, 5_400_000_000)).toBe("2.9 of 5 GB");
+    expect(bytesOf(640_000_000, 1_200_000_000)).toBe("610 MB of 1.1 GB");
   });
   it("last activity: just now, minutes ago, the time today, the day before", () => {
     expect(activityWords(ago(0.5), NOW)).toBe("just now");
@@ -142,7 +142,7 @@ describe("the card's words", () => {
         uploader({ id: "old", currentLink: false, filesDone: 9 }),
       ],
     });
-    expect(cardSummary(c)).toBe("3 people · 43 of 52 files · 51.9 GB");
+    expect(cardSummary(c)).toBe("3 people · 43 of 52 files · 48.3 GB");
     expect(cardSummary(card())).toBeNull();
   });
   it("a row's bytes while files are still to send say what arrived, the bar by files (W3)", () => {
@@ -154,7 +154,7 @@ describe("the card's words", () => {
       bytesDone: 769_000,
       bytesTotal: 2_100_000,
     });
-    expect(uploaderProgress(midway)).toEqual({ line: "769 KB so far", done: 3, total: 41 });
+    expect(uploaderProgress(midway)).toEqual({ line: "751 KB so far", done: 3, total: 41 });
     // Everything started: bytes of bytes, the bar by bytes.
     const started = uploader({
       filesDone: 3,
@@ -163,12 +163,12 @@ describe("the card's words", () => {
       bytesTotal: 2_100_000,
     });
     expect(uploaderProgress(started)).toEqual({
-      line: "1.8 of 2.1 MB",
+      line: "1.7 of 2 MB",
       done: 1_800_000,
       total: 2_100_000,
     });
     // A closed link: nothing is still to send.
-    expect(uploaderProgress(midway, false).line).toBe("769 KB of 2.1 MB");
+    expect(uploaderProgress(midway, false).line).toBe("751 KB of 2 MB");
   });
 
   it("a row's files line: removed in Drive counts as received", () => {
@@ -277,18 +277,18 @@ describe("a file on the uploader's sheet", () => {
   });
   it("lines: size and time, how far it got, why it failed", () => {
     // The time never splits across lines: a no-break space before am/pm (release review).
-    expect(fileLine(file(), NOW)).toBe(`1.2 GB · 1:20${NBSP}pm`);
+    expect(fileLine(file(), NOW)).toBe(`1.1 GB · 1:20${NBSP}pm`);
     expect(fileLine(file({ doneAt: "2026-11-17T07:50:00.000Z" }), NOW)).toBe(
-      `1.2 GB · 17 Nov, 1:20${NBSP}pm`,
+      `1.1 GB · 17 Nov, 1:20${NBSP}pm`,
     );
     expect(
       fileLine(
         file({ state: "uploading", sizeBytes: 1_400_000_000, bytesAtGoogle: 500_000_000 }),
         NOW,
       ),
-    ).toBe("500 MB of 1.4 GB");
+    ).toBe("477 MB of 1.3 GB");
     expect(fileLine(file({ state: "failed", bytesReported: 40_000_000 }), NOW)).toBe(
-      "Failed at 40 MB",
+      "Failed at 38.1 MB",
     );
     expect(fileLine(file({ state: "failed", failedReason: "damaged" }), NOW)).toBe(
       "Damaged on the way",
@@ -328,7 +328,7 @@ describe("All files received", () => {
     ).toEqual({
       description:
         "This stops the upload link and marks Brand reel Done for Jordan. It then goes for approval as usual.",
-      facts: "52 files · 55.7 GB from Sam, Alex and Jordan",
+      facts: "52 files · 51.9 GB from Sam, Alex and Jordan",
       stillUploading:
         '1 file is still uploading from Alex. If it finishes, it\'s kept and marked "arrived after the link stopped".',
       confirm: "Received, mark Done",

@@ -1098,6 +1098,7 @@ export type Database = {
           org_id: string;
           quota_alert_level: number;
           quota_checked_at: string | null;
+          quota_claimed_at: string | null;
           quota_total_bytes: number | null;
           quota_used_bytes: number | null;
           refresh_token_encrypted: string | null;
@@ -1117,6 +1118,7 @@ export type Database = {
           org_id: string;
           quota_alert_level?: number;
           quota_checked_at?: string | null;
+          quota_claimed_at?: string | null;
           quota_total_bytes?: number | null;
           quota_used_bytes?: number | null;
           refresh_token_encrypted?: string | null;
@@ -1136,6 +1138,7 @@ export type Database = {
           org_id?: string;
           quota_alert_level?: number;
           quota_checked_at?: string | null;
+          quota_claimed_at?: string | null;
           quota_total_bytes?: number | null;
           quota_used_bytes?: number | null;
           refresh_token_encrypted?: string | null;

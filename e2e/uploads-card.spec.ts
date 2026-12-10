@@ -344,7 +344,7 @@ test.describe("the task's Admin", () => {
 
     const uploads = card(page);
     await expect(uploads.locator('[data-slot="uploads-summary"]')).toHaveText(
-      "3 people · 5 of 8 files · 7.8 GB",
+      "3 people · 5 of 8 files · 7.3 GB",
     );
     const alex = uploads.locator('[data-uploader="Alex"]');
     await expect(alex).toContainText("Stuck 18 min");
@@ -372,7 +372,7 @@ test.describe("the task's Admin", () => {
     ).toContainText("Check before opening");
     await expect(
       sheet.locator('[data-slot="uploader-file"]', { hasText: "VID_2026_1118_06.mp4" }),
-    ).toContainText("Failed at 40 MB");
+    ).toContainText("Failed at 38.1 MB");
     // An Admin sees no IP: that is the Owner's (Q12).
     await expect(sheet.locator('[data-slot="uploader-network"]')).toHaveCount(0);
     // MaxOff has no Remove (Q7): a received file's ⋯ only opens it in Drive.
@@ -591,6 +591,53 @@ test.describe("review 1 (10 Dec 2026)", () => {
       { url: /\/tasks$/ },
     ]);
   });
+});
+
+test.describe("re-check walk step 9 (10 Dec 2026): the card's menu, its confirm, its way out", () => {
+  test.use({ storageState: storageStateFor("admin") });
+
+  for (const [item, out] of [
+    ["Stop link", "Keep it"],
+    ["Make a new link", "Cancel"],
+  ] as const) {
+    test(`⋯, ${item}, ${out} by a script's click: one back leaves the task`, async ({
+      page,
+      isMobile,
+    }, info) => {
+      test.skip(!isMobile, "the bottom menu and its back are a phone's (375 and 430 px)");
+      const title = titleOf(info, `step 9 ${item}`);
+      await removeUploadTasks(title);
+      const taskId = await adminTask(title);
+      await seedUploaders(taskId, await linkOn(taskId));
+      // Arrived from the tasks list inside the app, as the walker did.
+      await page.goto("/tasks");
+      await hydrated(page);
+      await page.evaluate(
+        (path) =>
+          (
+            window as unknown as { next: { router: { push: (to: string) => void } } }
+          ).next.router.push(path),
+        `/tasks/${taskId}`,
+      );
+      await page.waitForURL(`**/tasks/${taskId}`);
+      await hydrated(page);
+      await cardLive(page);
+      await card(page).getByRole("button", { name: "Upload link actions" }).click();
+      await page.getByRole("menuitem", { name: item }).click();
+      const confirm = page.getByRole("alertdialog");
+      await expect(confirm).toBeVisible();
+      // A click a script sends (as an automation tool does): React closes the confirm just after
+      // the click's dispatch, and its entry must still be backed out.
+      await page.evaluate((label) => {
+        const button = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+          (one) => one.textContent?.trim() === label,
+        );
+        (button as HTMLElement | undefined)?.click();
+      }, out);
+      await expect(confirm).toHaveCount(0);
+      await expectBackStack(page, [{ url: /\/tasks$/ }]);
+    });
+  }
 });
 
 test.describe("review 1, the Owner (10 Dec 2026)", () => {

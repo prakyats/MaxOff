@@ -570,11 +570,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "All files received appears once something has arrived, and stops the link. On a task where you mark Done (you are its primary owner, or you coordinate its freelancer), it also marks the task Done and it goes for approval as usual; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". Before a link is made, the card shows only while the studio's Drive is connected.",
+              text: "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On a task where you mark Done (you are its primary owner, or you coordinate its freelancer), it also marks the task Done and it goes for approval as usual; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". Before a link is made, the card shows only while the studio's Drive is connected.",
             },
             {
               kind: "text",
-              text: 'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked. A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too.',
+              text: 'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked. A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received: the same photo chosen on its own, outside its folder, is sent again.',
             },
             {
               kind: "note",

@@ -43,13 +43,13 @@ describe("a file's row (sample §2, §3)", () => {
     const row = rowOf(
       file({ engine: { state: "uploading", sent: 410_000_000, total: 980_000_000 } }),
     );
-    expect(row).toMatchObject({ label: "Uploading", tone: "info", line: "410 of 980 MB · 41%" });
+    expect(row).toMatchObject({ label: "Uploading", tone: "info", line: "391 of 935 MB · 41%" });
   });
   it("offline is Paused, waiting for connection", () => {
     const row = rowOf(
       file({ engine: { state: "paused", sent: 410_000_000, total: 980_000_000, why: "offline" } }),
     );
-    expect(row).toMatchObject({ label: "Paused", line: "410 of 980 MB · waiting for connection" });
+    expect(row).toMatchObject({ label: "Paused", line: "391 of 935 MB · waiting for connection" });
   });
   it("Done only on the server's answer (F1); before it, still on its way", () => {
     const sent = file({ engine: { state: "done", driveFileId: "d1" } });
@@ -86,7 +86,7 @@ describe("a file's row (sample §2, §3)", () => {
     expect(rowOf(file({ notSent: true })).label).toBe("Not sent");
     expect(rowOf(file({ waiting: "no_space" }))).toMatchObject({
       label: "Held",
-      line: "980 MB · doesn't fit right now",
+      line: "935 MB · doesn't fit right now, tried again every minute",
       finished: false,
     });
     expect(rowOf(file({ waiting: "daily_limit" })).label).toBe("Waiting");
@@ -131,9 +131,26 @@ describe("the overall line", () => {
     });
     expect(overallTitle(overall)).toBe("1 of 3 done · 1 failed");
     expect(overallLine(overall, { offline: false, secondsLeft: 500 })).toBe(
-      "1.5 of 4 GB · about 8 min left",
+      "1.4 of 3.7 GB · about 8 min left",
     );
-    expect(overallLine(overall, { offline: true, secondsLeft: 500 })).toBe("1.5 of 4 GB · paused");
+    expect(overallLine(overall, { offline: true, secondsLeft: 500 })).toBe(
+      "1.4 of 3.7 GB · paused",
+    );
+  });
+  it("while a file is held for space, no time is told (H2)", () => {
+    const held = [
+      file({ key: "a", size: 2_000_000, verdict: { state: "done" } }),
+      file({ key: "b", size: 3_000_000, waiting: "no_space" }),
+      file({ key: "c", size: 4_000_000, waiting: "no_space" }),
+    ];
+    const overall = overallOf(held);
+    expect(overall.anyHeld).toBe(true);
+    expect(overallLine(overall, { offline: false, secondsLeft: 300 })).toBe(
+      "1.9 of 8.6 MB · waiting for space",
+    );
+    // One still sending beside them: still no time while any file waits for room.
+    expect(overallOf([...held, ...files.slice(1, 2)]).anyHeld).toBe(true);
+    expect(overallOf(files).anyHeld).toBe(false);
   });
   it("all finished once every handed-over file is done or not sendable", () => {
     expect(overallOf([file({ verdict: { state: "done" } })]).allFinished).toBe(true);
@@ -158,10 +175,14 @@ describe("the overall line", () => {
       sent: 6_700_000,
       bytes: 127_000_000,
     };
-    expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5)).toBe(440);
-    expect(etaWords(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5))).toBe(
-      " · about 7 min left",
-    );
+    expect(
+      secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, 1.5),
+    ).toBe(440);
+    expect(
+      etaWords(
+        secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, 1.5),
+      ),
+    ).toBe(" · about 7 min left");
     // Large files: bytes decide.
     const big = {
       done: 1,
@@ -171,11 +192,15 @@ describe("the overall line", () => {
       sent: 1_000_000_000,
       bytes: 4_000_000_000,
     };
-    expect(secondsLeft({ ...big, allFinished: false, moving: true }, 5_000_000, 0.01)).toBe(600);
-    expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, null)).toBeNull();
+    expect(
+      secondsLeft({ ...big, allFinished: false, moving: true, anyHeld: false }, 5_000_000, 0.01),
+    ).toBe(600);
+    expect(
+      secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, null),
+    ).toBeNull();
   });
   it("progress words share a unit where they can", () => {
-    expect(progressWords(120_000_000, 1_100_000_000)).toBe("120 MB of 1.1 GB · 10%");
+    expect(progressWords(120_000_000, 1_100_000_000)).toBe("114 MB of 1 GB · 10%");
   });
 });
 
@@ -289,6 +314,7 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
     bytes: 757 * 168_000,
     allFinished: false,
     moving: true,
+    anyHeld: false,
   });
   /** A run sampled every 2 s, the files done at each sample given by `doneAt`. */
   function run(doneAt: (sample: number) => number, samples: number) {

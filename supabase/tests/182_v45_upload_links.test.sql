@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(437);
+select plan(441);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -866,6 +866,21 @@ select is(public.upload_quota_stale(pg_temp.h('no-such-token'), '5 minutes'), nu
 select is(public.upload_file_start_v2(pg_temp.h('tok-1'), pg_temp.h('dev-fen'), 'after.mov', '', 6000000000,
             null, null, null, 1000000000, 0) ->> 'result',
   'held', 'C8: 20 GB at the reading, 15 GB received since: a 6 GB file is held');
+-- H1 (owner re-check walk): the claim stamps only its own time; the reading's time moves only when
+-- Google's answer is recorded, so "taken since" never loses the files after the last reading.
+select is(public.upload_quota_claim(pg_temp.h('tok-1'), '5 minutes'), pg_temp.fx('org'),
+  'H1: a reading 10 minutes old is claimed for a refresh');
+select pg_temp.as_system();
+select ok((select quota_claimed_at > now() - interval '1 minute'
+                  and quota_checked_at < now() - interval '9 minutes'
+           from public.drive_account where org_id = pg_temp.fx('org')),
+  'H1: the claim stamps quota_claimed_at; the reading keeps its own time');
+select pg_temp.as_service();
+select is(public.upload_quota_claim(pg_temp.h('tok-1'), '5 minutes'), null::uuid,
+  'H1: claimed within 5 minutes: no second refresh, even with the reading still old');
+select is(public.upload_file_start_v2(pg_temp.h('tok-1'), pg_temp.h('dev-fen'), 'after.mov', '', 6000000000,
+            null, null, null, 1000000000, 0) ->> 'result',
+  'held', 'H1: after a claim whose refresh never landed, what was received since still counts');
 select pg_temp.as_system();
 update public.drive_account set quota_used_bytes = quota_total_bytes - 40000000000, quota_checked_at = now()
   where org_id = pg_temp.fx('org');

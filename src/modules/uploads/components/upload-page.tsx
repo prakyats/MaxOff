@@ -19,6 +19,7 @@ import type {
   StartAnswer,
 } from "../domain/api";
 import { NAME_MAX } from "../domain/names";
+import { showMoreWords } from "../domain/show-more";
 import { FileName } from "./file-name";
 import {
   callUpload,
@@ -417,9 +418,17 @@ export function UploadPage() {
     // Hidden and system files inside a chosen folder wait in their own list (owner, 10 Dec 2026),
     // unless the person asked for them ("Send these too").
     const left = all ? [] : chosen.filter((blob) => hiddenInFolder(fullPathOf(blob)));
-    if (left.length > 0) setHidden((list) => [...list, ...left]);
     const empty = chosen.filter((blob) => blob.size === 0 && !left.includes(blob));
-    if (empty.length > 0) setEmptySkipped((n) => n + empty.length);
+    // A new batch (everything before it has finished) starts its own notes (owner's walk W5: "716
+    // hidden system files skipped" stayed on a later batch); added to while a batch is going.
+    const newBatch = !all && filesRef.current.every((file) => rowOf(file).finished);
+    if (newBatch) {
+      setHidden(left);
+      setEmptySkipped(empty.length);
+    } else {
+      if (left.length > 0) setHidden((list) => [...list, ...left]);
+      if (empty.length > 0) setEmptySkipped((n) => n + empty.length);
+    }
     // The same file chosen again while it is still on its way (a double drop, "Add more" over the
     // same folder): left out, so one file never has two uploads (review 3, B3).
     const onTheirWay = new Set(
@@ -999,8 +1008,7 @@ export function UploadPage() {
               onClick={() => setReadyRows((n) => n + READY_ROWS)}
               data-slot="upload-ready-more"
             >
-              Show {Math.min(READY_ROWS, queued.length - readyRows)} more of{" "}
-              {queued.length - readyRows}
+              {showMoreWords(READY_ROWS, queued.length - readyRows)}
             </Button>
           ) : null}
         </section>

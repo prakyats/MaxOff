@@ -760,8 +760,12 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await expect(card).toHaveAttribute("data-state", "active");
   await expect(card.locator('[data-slot="uploads-earlier"]')).toContainText("Journey");
   await expect(card.locator('[data-slot="uploads-uploaders"]')).toHaveCount(0);
-  // Review 1, S13: the files already in still count, so All files received stays offered.
+  // Review 1, S13: the files already in still count, so All files received stays offered, and
+  // the empty new link says where those files came from (owner's re-check).
   await expect(card.locator('[data-slot="uploads-received"]')).toBeVisible();
+  await expect(card.locator('[data-slot="uploads-empty"]')).toContainText(
+    /Nothing on this link yet · \d+ files? from the previous link/,
+  );
   await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
   await card.getByRole("button", { name: "Copy link" }).click();
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -809,6 +813,12 @@ test.describe("review 1 (10 Dec 2026)", () => {
       p_link_id: await linkIdOf(taskId),
     });
     await fake("slow/0");
+    // The list shows its first rows; the files left after the stop may be below them.
+    await expect(page.getByText("The studio has stopped this link")).toBeVisible({
+      timeout: 60_000,
+    });
+    const rest = page.getByRole("button", { name: /^\+ \d+ more$/ });
+    if (await rest.isVisible()) await rest.click();
     await expect(
       page.locator('[data-slot="upload-file"][data-state="Not sent"]').first(),
     ).toBeVisible({

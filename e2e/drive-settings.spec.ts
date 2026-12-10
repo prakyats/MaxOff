@@ -25,7 +25,7 @@ test.describe.configure({ mode: "serial" });
 
 const CRON = { authorization: "Bearer e2e-only-cron-secret-not-used-anywhere-else" };
 const ACCOUNT = "studio-drive-test@example.com";
-const TB2 = 2_000_000_000_000;
+const TB2 = 2 * 1024 ** 4; // Google's "2 TB" plan, in bytes
 
 async function orgId(): Promise<string> {
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
@@ -97,12 +97,12 @@ test.describe("the Owner", () => {
     page,
   }) => {
     // 85% used: the warning level.
-    await connectedDrive("connected", 1_700_000_000_000);
+    await connectedDrive("connected", Math.round(TB2 * 0.85));
     await page.goto("/settings/drive");
     await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
     await expect(page.locator('[data-slot="drive-email"]')).toHaveText(ACCOUNT);
     const space = page.locator('[data-slot="drive-space"]');
-    await expect(space).toContainText("300 GB free of 2 TB");
+    await expect(space).toContainText("307 GB free of 2 TB");
     await expect(space.getByRole("meter")).toHaveAttribute("aria-valuenow", "85");
     await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
     // Reconnect is only for "Needs reconnecting" (v4.0 walk check 3).

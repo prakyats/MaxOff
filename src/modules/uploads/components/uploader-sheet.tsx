@@ -23,6 +23,7 @@ import { toastResult } from "@/core/ui/toast";
 import { eraseUploaderNetwork } from "../actions/links";
 import type { UploaderSheet, UploaderSheetFile } from "../domain/card";
 import { DRIVE_CHECK_BATCH } from "../domain/schemas";
+import { showMoreWords } from "../domain/show-more";
 import {
   browserWords,
   checkBeforeOpening,
@@ -175,8 +176,7 @@ export function UploaderSheetView({
                   onClick={() => setRows((n) => n + SHEET_ROWS)}
                   data-slot="uploader-more"
                 >
-                  Show {Math.min(SHEET_ROWS, shown.files.length - rows)} more of{" "}
-                  {shown.files.length - rows}
+                  {showMoreWords(SHEET_ROWS, shown.files.length - rows)}
                 </Button>
               </div>
             ) : null}
