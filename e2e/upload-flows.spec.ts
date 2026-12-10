@@ -335,6 +335,8 @@ test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 
         { name: "tab.mov", mimeType: "video/quicktime", buffer: bytes(33 * MiB, 8) },
       ]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
+    // The engine loads after the page: the interruption is tested once the file is on its way.
+    await expect(page.locator('[data-slot="upload-file"][data-state="Uploading"]')).toBeVisible();
     await setHidden(page, true);
     // A chunk is confirmed while the tab is in the background: the upload never paused.
     await expect.poll(() => receivedOf("tab.mov"), { timeout: 20_000 }).toBeGreaterThan(8 * MiB);
@@ -363,6 +365,8 @@ test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 
         { name: "freeze.mov", mimeType: "video/quicktime", buffer: bytes(25 * MiB, 9) },
       ]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
+    // The engine loads after the page: the interruption is tested once the file is on its way.
+    await expect(page.locator('[data-slot="upload-file"][data-state="Uploading"]')).toBeVisible();
     await setHidden(page, true);
     await page.evaluate(() => {
       document.dispatchEvent(new Event("freeze"));
@@ -387,6 +391,8 @@ test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 
         { name: "offline.mov", mimeType: "video/quicktime", buffer: bytes(25 * MiB, 10) },
       ]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
+    // The engine loads after the page: the interruption is tested once the file is on its way.
+    await expect(page.locator('[data-slot="upload-file"][data-state="Uploading"]')).toBeVisible();
     await setHidden(page, true);
     await page.context().setOffline(true);
     await page.context().setOffline(false);
