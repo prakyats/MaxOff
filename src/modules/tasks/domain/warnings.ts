@@ -12,8 +12,9 @@ import { formatIST, type ISODate } from "@/core/time";
  * - `overlap`: one of their event tasks overlaps this task's event window (no end = one hour).
  *   Since v6.0 (owner 13 Nov 2026) a date-only event is busy all day: it clashes with every
  *   event that day, and a new date-only event clashes with anything the person has that day.
- *   Said as the picker says the booking: "Clashes: Shoot 2:00 pm – 4:00 pm · booked by Nikhil
- *   Rao", "Clashes: Meeting all day · booked by you".
+ *   Said as the picker says the booking, after the person's name (owner, 10 Dec 2026): "Ravi
+ *   clashes with Shoot 2:00 pm – 4:00 pm · booked by Nikhil Rao", "… clashes with Meeting all
+ *   day · booked by you". The other kinds read "‹name›: ‹text›".
  * - `on_leave`: approved leave, a half day or comp leave on the deadline's date or the event's,
  *   or a pending request ("Leave requested"). Never for a freelancer: their `leave` is always null.
  */
@@ -215,7 +216,7 @@ export function assignmentWarnings(input: WarningInput): AssignmentWarning[] {
             details: window
               ? { date: input.eventDate, start_at: window.startAt, end_at: window.endAt }
               : { date: input.eventDate },
-            text: `Clashes: ${bookingLine(clash, input.viewerId ?? "", input.ownerId ?? null)}`,
+            text: `clashes with ${bookingLine(clash, input.viewerId ?? "", input.ownerId ?? null)}`,
           });
         }
       }

@@ -344,7 +344,7 @@ test.describe("New task, type first: the flows", () => {
       await expect(chip(awayId as string)).toContainText("Clashes");
       await expect(
         dialog.locator(`[data-slot="task-warning"][data-member="${awayId}"][data-kind="overlap"]`),
-      ).toHaveText(`${away.name}: Clashes: Meeting all day · booked by ${LOCAL_ADMIN.name}`);
+      ).toHaveText(`${away.name} clashes with Meeting all day · booked by ${LOCAL_ADMIN.name}`);
       await expect(dialog.locator('[data-slot="task-warning"]')).toHaveCount(2);
 
       await create.click();

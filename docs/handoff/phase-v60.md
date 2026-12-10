@@ -24,10 +24,12 @@ Branch `phase-v60`, PR #154. The calendar says, for every day, who is busy, who 
    - `/calendar` and `/tasks` as Owner, Admin and Crew, plus a task;
    - no India check: Today, My Day and the shared layout are unchanged.
 4. READY on #89, with the probe table and the walk script.
-5. The Owner's phone walk (about 20 minutes). The 25 choices below can be answered before it.
+5. The Owner's walk on this branch's preview (in Chrome, per the advisor). The 25 choices are answered (below).
 
-## Owner questions: 25 yes / no, for the advisor to batch
-Each is built as described. "Yes" keeps it. A "no" is a small change: say what you'd like instead. Numbers are the walk script's.
+## Owner questions: 25 yes / no (ANSWERED 10 Dec 2026)
+**The owner's answer: "v6.0 all as recommended."** Yes on 1–17 and 19–25; #18 changed. The change is built locally: the warning, its unit and e2e tests, both guide texts, the release notes and walk 51b. Also recorded in `docs/handoff/v2.1-plan.md` §7. Where a choice depends on how today's staging pages look, pick what fits the current app best.
+
+The list as asked (numbers are the walk script's):
 
 **The calendar**
 1. (36) The day's button reads "New task on Sat 14 Nov", with the month. **Recommend: yes.**

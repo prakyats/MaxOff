@@ -47,7 +47,8 @@ task it is first, then shows who is free at that time.
     that day" with an amber **On leave** chip.
   - For a deadline only, one list with each person's day: their bookings, "2 tasks already due" or
     "Nothing that day".
-  - It never stops you. Anyone can still be picked; the warning is recorded as today.
+  - It never stops you. Anyone can still be picked; the warning reads "Ravi clashes with Shoot 2:00 pm – 4:00 pm ·
+    booked by Asha" and is recorded as today.
 - **The people chosen are chips** with what the list said of them ("Free", "Clashes", "On leave"…). From two
   people, a **Primary owner** list says who marks it done (it replaces the round buttons).
 - **Edit task uses the same form**, and "+ New task on ‹day›" from the calendar opens it on that day.

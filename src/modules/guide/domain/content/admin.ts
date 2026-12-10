@@ -358,7 +358,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Clashes: Shoot 2:00 pm – 4:00 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
+              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2:00 pm – 4:00 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },

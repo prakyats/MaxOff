@@ -1142,7 +1142,12 @@ function TaskForm({
                     >
                       <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden />
                       <span>
-                        <span className="font-medium">{nameOf(warning.memberId)}:</span>{" "}
+                        {/* An overlap reads as one sentence ("Ravi clashes with Shoot …"; owner,
+                            10 Dec 2026); the others as "Ravi: On leave on Mon 14 Dec". */}
+                        <span className="font-medium">
+                          {nameOf(warning.memberId)}
+                          {warning.kind === "overlap" ? "" : ":"}
+                        </span>{" "}
                         {warning.text}
                       </span>
                     </li>

@@ -332,7 +332,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(warning(helperId, "workload")).toContainText(helper.name);
       // A clash says the booking as the picker does: the type, the time and who booked it.
       await expect(warning(staffId, "overlap")).toHaveText(
-        `${staff.name}: Clashes: Shoot / Site Visit 10:00 am – 12:00 pm · booked by you`,
+        `${staff.name} clashes with Shoot / Site Visit 10:00 am – 12:00 pm · booked by you`,
       );
       await expect(warning(awayId, "on_leave")).toContainText("Leave requested");
       await expect(dialog.locator('[data-slot="task-warning"]')).toHaveCount(3);
