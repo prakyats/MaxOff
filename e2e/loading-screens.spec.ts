@@ -589,7 +589,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   // state: a line not billed yet) and the first section below it (its heading and first card:
   // "By client", or "Needs a look" when another spec's line needs one, which sits in the same
   // boxes), held by the page's one read (started only after its permission check). The fixture is
-  // a priced retainer in "Additional Work", shown alone through the filter; nothing in it is held,
+  // a priced retainer in "Extra work", shown alone through the filter; nothing in it is held,
   // advanced or closed (the On hold, Advances and Closed lines show only then: not drawn).
   {
     role: "owner",
@@ -1197,7 +1197,7 @@ async function makeFixture(
     };
   }
   if (fixture === "revenue") {
-    // One priced retainer in "Additional Work": its line is not billed yet, so the summary card
+    // One priced retainer in "Extra work": its line is not billed yet, so the summary card
     // has its "Mark all" row, and no "Needs a look" of its own.
     const name = `Rv${shortTag(prefix)}`;
     await removeClientFixture(name);

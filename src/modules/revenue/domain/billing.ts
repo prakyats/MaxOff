@@ -14,7 +14,8 @@ export type BillingCategory = (typeof BILLING_CATEGORIES)[number];
 export const BILLING_CATEGORY_LABELS: Record<BillingCategory, string> = {
   retainer: "Retainer",
   project: "Project",
-  additional_work: "Additional Work",
+  // v3.15 V2 (owner, 10 Dec 2026): one name everywhere, in sentence case.
+  additional_work: "Extra work",
 };
 
 export function isBillingCategory(value: unknown): value is BillingCategory {

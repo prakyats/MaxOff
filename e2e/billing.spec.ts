@@ -224,10 +224,10 @@ test.describe("the Owner's Billing section", () => {
     await category.getByRole("button", { name: "Change the category" }).click();
     const categories = sheet(page, "Change the category");
     await expect(categories.getByRole("radio", { name: /^Retainer/ })).toBeChecked();
-    await categories.getByRole("radio", { name: /^Additional Work/ }).check();
+    await categories.getByRole("radio", { name: /^Extra work/ }).check();
     await categories.getByRole("button", { name: "Save category" }).click();
     await expect(categories).toBeHidden();
-    await expect(valueOf(category)).toHaveText("Additional Work");
+    await expect(valueOf(category)).toHaveText("Extra work");
 
     // The client's Admin adds a deliverable: the Owner sees it "Not priced", outside the amount.
     await rpcAs(admin.email, admin.password, "item_add", {

@@ -275,13 +275,10 @@ export const CATEGORY_FILTER_LABELS: Record<CategoryFilter, string> = {
 };
 
 /**
- * The filter's chips (corrected locked design, 3 Dec 2026): "Extra work" is the short label of
- * Additional Work, so the four fit one line; the full name stays the chip's accessible name.
+ * The filter's chips: since v3.15 V2 (owner, 10 Dec 2026) every category has one name, so the
+ * chip says what the rows and sheets say ("Extra work").
  */
-export const CATEGORY_CHIP_LABELS: Record<CategoryFilter, string> = {
-  ...CATEGORY_FILTER_LABELS,
-  additional_work: "Extra work",
-};
+export const CATEGORY_CHIP_LABELS: Record<CategoryFilter, string> = CATEGORY_FILTER_LABELS;
 
 /** `?category=`: anything that is not a category is "all". */
 export function parseCategory(value: unknown): CategoryFilter {

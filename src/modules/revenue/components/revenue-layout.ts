@@ -10,9 +10,15 @@ export const REVENUE_PAGER =
  * The category filter (corrected locked design, 3 Dec 2026, page 11): one row of chips that never
  * wraps (it scrolls sideways if the text is very large), 44 px on a phone, 36 px on a laptop.
  */
-export const REVENUE_FILTER = "flex gap-2 overflow-x-auto [scrollbar-width:none]";
+/**
+ * v3.15 V2 (owner, 10 Dec 2026): the category chips are the app's segmented control (Reports'
+ * Week · Month · Custom): a muted track, the chosen cell raised. Still one line; at large text it
+ * scrolls sideways inside itself, never the page.
+ */
+export const REVENUE_FILTER =
+  "bg-muted flex gap-1 overflow-x-auto rounded-lg p-1 [scrollbar-width:none] md:w-fit md:self-start";
 export const REVENUE_FILTER_CELL =
-  "rounded-control border-border flex min-h-11 shrink-0 items-center justify-center border px-3.5 text-sm font-medium whitespace-nowrap md:min-h-9";
+  "flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap md:min-h-9 md:px-[22px]";
 export const REVENUE_CARD =
   "border-border bg-card shadow-raised divide-border divide-y overflow-hidden rounded-lg border text-sm";
 export const REVENUE_FIGURES = "grid grid-cols-3 gap-3 px-4 py-3";

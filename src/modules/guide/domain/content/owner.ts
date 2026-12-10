@@ -1003,7 +1003,7 @@ export const OWNER_GUIDE: Guide = {
               "Under More reports, tap Exports.",
               'Choose Full or Since my last export. Full is chosen for you on Mondays and on the first and last working day of the month; otherwise Since my last export. "What changed" then starts at your last export instead of 7 days back.',
               {
-                text: "Tap Export everything (.md) · as of now (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
+                text: "Tap Export everything (.md) (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
                 shot: "owner/exports",
               },
             ),
@@ -1874,7 +1874,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/billing-amount",
               },
               'Type the amount in whole rupees, such as 40000, and tap "Save amount".',
-              'To change the category, tap "Change" beside Category, pick Retainer, Project or Additional Work, and tap "Save category".',
+              'To change the category, tap "Change" beside Category, pick Retainer, Project or Extra work, and tap "Save category".',
             ),
             text(
               'A month or week that began before you entered the first amount stays "No amount set". To give one of them its own amount:',
@@ -1964,7 +1964,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap Revenue at the top right of the Money card (its amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet, then one row per category (Retainer, Project, Additional Work): its achieved of its potential and a bar. The categories add up to the month, whichever chip is on.',
+              text: 'Tap Revenue at the top right of the Money card (its amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet, then one row per category (Retainer, Project, Extra work): its achieved of its potential and a bar. The categories add up to the month, whichever chip is on.',
               shot: "owner/revenue",
             }),
             text(
@@ -2006,7 +2006,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "To see another month, tap the arrows beside the month's name.",
-              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work (Additional Work), or tap a category's row under the bar. The figures and the lists then count only that category.",
+              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work, or tap a category's row under the bar. The figures and the lists then count only that category.",
             ),
             note(
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',

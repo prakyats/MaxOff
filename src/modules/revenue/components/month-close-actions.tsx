@@ -87,7 +87,9 @@ export function CorrectMonthButton({
       {/* pending: none — it opens the correction, whose own button saves the new version. */}
       <Button
         type="button"
-        variant="primary"
+        // v3.15 M4 (owner, 10 Dec 2026): with nothing moved since the close, Correct is not the
+        // page's call to action, so it is an outline (secondary); solid once something has moved.
+        variant={changes.length === 0 ? "secondary" : "primary"}
         opens
         data-slot="month-correct-button"
         onClick={() => setOpen(true)}
