@@ -41,7 +41,7 @@ export default async function ExtraWorkPage() {
           icon={ClockIcon}
           title="No extra work noted yet"
           description="Worked late, or on a day off? Add a note and the Owner decides whether it earns comp leave."
-          action={<AddNoteButton days={noteDays} variant="strong" />}
+          action={<AddNoteButton days={noteDays} variant="strong" place="empty" />}
         />
       ) : (
         <>
@@ -49,7 +49,7 @@ export default async function ExtraWorkPage() {
             <h2 className="text-muted-foreground text-sm font-medium">
               Extra work <span className="tabular-nums">{notes.length}</span>
             </h2>
-            <AddNoteButton days={noteDays} />
+            <AddNoteButton days={noteDays} place="list" />
           </div>
           <ExtraWorkNotesList notes={notes} />
         </>

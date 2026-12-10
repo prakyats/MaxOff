@@ -20,6 +20,7 @@ const DB_ALLOWED_CORE_AREAS = [
   "custom-fields",
   "notifications",
   "storage",
+  "drive",
 ];
 
 /** The only `core/` areas a module's `domain/` may import: pure helpers with no platform tie (ADR-0011). */
@@ -37,6 +38,8 @@ const MONEY_NAMES = [
   "cycle_billing",
   "revenue_overrides",
   "project_advances",
+  // the month close's frozen snapshot (v3.5; ADR-0007 amendment 2026-11-25)
+  "month_snapshots",
   // views
   "item_values_v",
   "revenue_by_client_month_v",
@@ -54,10 +57,30 @@ const MONEY_NAMES = [
   "billing_mark",
   "revenue_override_set",
   "revenue_override_clear",
+  // v2.5: the Billing history and the Today line's totals, and "Mark all"'s not-billed-only mark
+  "project_billing_history",
+  "revenue_month_totals",
+  "billing_mark_unbilled",
+  // v3.6: the Revenue page's six month rows
+  "revenue_months_summary",
   // the views' own functions and the over-amount check (schema app; migration money_reads_scoped)
   "item_values",
   "revenue_cycles",
   "cycle_explicit_total",
+  // the month close (v3.5 U2; migration v35_month_close): the Owner's close and its internal builder
+  "month_close",
+  "month_snapshot_build",
+  // the correction, the close screen's read and their internal helpers (v3.5 U3; migration v35_month_correct)
+  "month_correct",
+  "month_close_read",
+  "month_snapshot_figures",
+  "month_revenue_changes",
+  "month_waiting",
+  // the reminder's read and its internal helpers (v3.5 U6; migration v35_month_reminder)
+  "month_close_reminder",
+  "month_close_reminder_line",
+  // the Revenue page's light read of an ended month (v3.5; migration v35_revenue_read_after_v25)
+  "month_snapshots_read",
 ];
 const MONEY_RELATIONS = MONEY_NAMES.join("|");
 
@@ -199,6 +222,7 @@ const DESIGN_TOKEN_EXCEPTIONS = [
   "core/notifications/email-content.ts",
   "core/notifications/digest-content.ts",
   "core/notifications/weekly-digest-content.ts",
+  "core/notifications/morning-message-content.ts",
   "modules/team/domain/invite.ts",
   "core/ui/theme/theme-color.ts",
   "app/global-error.tsx",

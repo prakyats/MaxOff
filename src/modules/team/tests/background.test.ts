@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as Clients from "@/modules/clients";
+
 const { assertPermission, listMembers, listCurrentCoordinators, listClientsRunBy, countOpen } =
   vi.hoisted(() => ({
     assertPermission: vi.fn(),
@@ -11,7 +13,15 @@ const { assertPermission, listMembers, listCurrentCoordinators, listClientsRunBy
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/permissions/server", () => ({ assertPermission }));
-vi.mock("@/modules/clients", () => ({ listClientsRunBy }));
+// The pure helpers are the real ones (who may run a client, v3.0.1); only the read is mocked.
+vi.mock("@/modules/clients", async () => {
+  const actual = await vi.importActual<typeof Clients>("@/modules/clients");
+  return {
+    listClientsRunBy,
+    clientAssignees: actual.clientAssignees,
+    assigneeLabel: actual.assigneeLabel,
+  };
+});
 vi.mock("@/modules/tasks", () => ({ countOpenAssignments: countOpen }));
 vi.mock("../data/members", () => ({ listMembers, listCurrentCoordinators }));
 
@@ -23,6 +33,7 @@ import {
 } from "../actions/background";
 
 const ID = {
+  owner: "00000000-0000-4000-8000-000000000009",
   admin: "00000000-0000-4000-8000-000000000001",
   other: "00000000-0000-4000-8000-000000000002",
   staff: "00000000-0000-4000-8000-000000000003",
@@ -41,6 +52,7 @@ describe("team background reads", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listMembers.mockResolvedValue([
+      member(ID.owner, "Prishit", "owner"),
       member(ID.admin, "Ravi", "admin"),
       member(ID.other, "Asha", "admin"),
       member(ID.staff, "Meera", "staff"),
@@ -51,10 +63,13 @@ describe("team background reads", () => {
     countOpen.mockResolvedValue(3);
   });
 
-  it("the client handover: the Admin's clients and every other active Admin", async () => {
+  it("the client handover: the Admin's clients, the Owner, then every other active Admin", async () => {
     expect(await readClientHandover({ memberId: ID.admin })).toEqual({
       clients: [{ id: "c1", name: "Studio" }],
-      admins: [{ id: ID.other, name: "Asha" }],
+      admins: [
+        { id: ID.owner, name: "Prishit (Owner)" },
+        { id: ID.other, name: "Asha" },
+      ],
     });
     expect(assertPermission).toHaveBeenCalledWith("team.manage");
     expect(listClientsRunBy).toHaveBeenCalledWith(ID.admin);

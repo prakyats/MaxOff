@@ -4,10 +4,12 @@ import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Card, CardContent } from "@/core/ui/primitives/card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { PROJECT_STATE_LABELS } from "@/modules/client-work";
+import { ClientDeliverablesSkeleton } from "@/modules/reports";
 
 /**
  * A client's Overview (3.4) under the layout's header and tabs (which stay painted), traced:
- * for client work the active projects (L6), "Key people" (Admin and the primary contact side by
+ * for client work the active projects (L6), for the Owner the deliverable summary
+ * (`ClientDeliverablesSkeleton`), "Key people" (Admin and the primary contact side by
  * side, then Call and the Drive folder; PP-client-3), the line to the
  * client's open tasks (7.3), the Contacts
  * heading with its button and three contact rows, then the Details record (heading with Edit,
@@ -18,6 +20,8 @@ export default async function Loading() {
   const member = await getCurrentMember();
   const ownerNotes = member !== null && can(member.role, "clients.private_notes");
   const projects = member !== null && can(member.role, "projects.manage");
+  // The Owner's deliverable summary (owner 30 Nov 2026): the same check as the page.
+  const summary = member !== null && can(member.role, "reports.all");
   return (
     <div
       role="status"
@@ -75,6 +79,8 @@ export default async function Loading() {
           </ul>
         </div>
       ) : null}
+      {/* The Owner's deliverable summary, under the active projects as on the page. */}
+      {summary ? <ClientDeliverablesSkeleton /> : null}
       {/* "Key people" (PP-client-3): the heading, Admin and Primary contact side by side, then
           the Call and Drive buttons (most clients have a phone or a folder). */}
       <div

@@ -2,15 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { cycleAmountLabel, cycleAmountNote } from "../domain/billing";
 import {
+  barShare,
+  lakhs,
+  categoryRows,
+  clientNotes,
+  clientScale,
   advanceTotals,
   exceptionsOf,
   filterLines,
   groupByClient,
+  lineBilling,
   lineFigure,
   lineHref,
   lineNotes,
   lineStatus,
+  hasSomethingToBill,
+  markAllLabel,
   monthSwitcher,
+  onHoldOf,
+  onHoldText,
   parseCategory,
   parseMonth,
   revenueHref,
@@ -18,6 +28,13 @@ import {
   shiftMonth,
   toRevenueMonth,
   totalsOf,
+  unbilledCycleIds,
+  moneyGlance,
+  moneyParts,
+  remainingOpen,
+  revenueParts,
+  shortMonth,
+  toMonthTotalsRows,
 } from "../domain/revenue";
 import { setCycleAmountSchema } from "../domain/schemas";
 
@@ -230,6 +247,7 @@ describe("totals: summed in paise", () => {
       potential: 102718,
       achieved: 13333.34,
       remaining: 89384.66,
+      onHold: 0,
       closedNotAchieved: 0,
     });
   });
@@ -249,7 +267,13 @@ describe("totals: summed in paise", () => {
   });
 
   it("is all zero for no lines", () => {
-    expect(totalsOf([])).toEqual({ potential: 0, achieved: 0, remaining: 0, closedNotAchieved: 0 });
+    expect(totalsOf([])).toEqual({
+      potential: 0,
+      achieved: 0,
+      remaining: 0,
+      onHold: 0,
+      closedNotAchieved: 0,
+    });
   });
 
   it("counts a cancelled one-time project as closed, not achieved", () => {
@@ -468,5 +492,340 @@ describe("set this month's amount", () => {
     }
     expect(setCycleAmountSchema.safeParse({ cycleId: "x", amount: 1 }).success).toBe(false);
     expect(setCycleAmountSchema.safeParse({ amount: 1 }).success).toBe(false);
+  });
+});
+
+describe("v2.5: On hold inside Remaining (R3)", () => {
+  it("a held cycle keeps its Remaining waiting; a held one-time line its Potential less Achieved", () => {
+    const lines = read({
+      cycles: [
+        cycle({ held: true, remaining: 29384.66 }),
+        cycle({ cycle_id: Y2, remaining: 1000 }),
+      ],
+      projects: [
+        project({ held: true, potential: 60000, achieved: 0 }),
+        project({
+          project_id: P3,
+          held: true,
+          state: "completed",
+          potential: 50000,
+          achieved: 55000,
+        }),
+      ],
+    }).lines;
+    expect(lines.map(onHoldOf)).toEqual([29384.66, 0, 60000, 0]);
+    const totals = totalsOf(lines);
+    expect(totals.onHold).toBe(89384.66);
+    // Neither earned nor lost: still inside Remaining, never in Achieved or Closed.
+    expect(totals.remaining).toBeGreaterThanOrEqual(totals.onHold);
+    expect(onHoldText(totals.onHold)).toBe("On hold ₹89,384.66");
+    expect(onHoldText(0)).toBe(null);
+  });
+
+  it("each client's card has its own On hold", () => {
+    const view = revenueView(
+      read({ cycles: [cycle({ held: true })], projects: [project({ held: false })] }),
+      "all",
+    );
+    const byClient = Object.fromEntries(view.clients.map((group) => [group.clientId, group]));
+    expect(byClient[C1]?.totals.onHold).toBe(29384.66);
+    expect(byClient[C2]?.totals.onHold).toBe(0);
+    expect(view.totals.onHold).toBe(29384.66);
+  });
+});
+
+describe("v2.5: Billed on every line, and Mark all billed", () => {
+  it("reads each line's mark and adjustment", () => {
+    const [first, second] = read({
+      cycles: [cycle({ billing_status: "billed", billed_on: "2026-12-03", adjusted: true })],
+      projects: [project({ cycle_id: A1, billing_status: "not_billed", billed_on: null })],
+    }).lines;
+    expect(first).toMatchObject({ billed: true, billedOn: "2026-12-03", adjusted: true });
+    expect(second).toMatchObject({ billed: false, billedOn: null, adjusted: false, cycleId: A1 });
+    expect(lineBilling(first!)).toBe("Billed 3 Dec");
+    expect(lineBilling(second!)).toBe("Not billed");
+  });
+
+  it("marks the lines shown that are not billed yet, each cycle once, one-time ones by their cycle", () => {
+    const lines = read({
+      cycles: [cycle(), cycle({ cycle_id: Y2, billing_status: "billed", billed_on: "2026-11-30" })],
+      projects: [
+        project({ cycle_id: A1 }),
+        // A one-time project without its cycle cannot be marked.
+        project({ project_id: P3, cycle_id: null }),
+      ],
+    }).lines;
+    expect(unbilledCycleIds(lines)).toEqual([Y1, A1]);
+    expect(revenueView(read({ cycles: [cycle()], projects: [] }), "all").unbilled).toEqual([Y1]);
+    // Under a category filter, only the lines it shows.
+    expect(
+      revenueView(read({ cycles: [cycle()], projects: [project({ cycle_id: A1 })] }), "project")
+        .unbilled,
+    ).toEqual([A1]);
+    expect(markAllLabel(3)).toBe("Mark all 3 billed");
+    expect(markAllLabel(1)).toBe("Mark 1 billed");
+  });
+
+  it("leaves out the lines with nothing to bill (No amount set, ₹0 Not billable), keeps held ones", () => {
+    const nothing = {
+      added_value: 0,
+      added_count: 0,
+      not_priced_count: 0,
+      achieved: 0,
+      remaining: 0,
+    };
+    const lines = read({
+      cycles: [
+        cycle(),
+        // No amount set, nothing on top.
+        cycle({ cycle_id: Y2, amount: null, potential: 0, ...nothing }),
+        // ₹0 "Not billable", nothing on top.
+        cycle({ project_id: P3, cycle_id: A2, amount: 0, potential: 0, ...nothing }),
+      ],
+      projects: [
+        // On hold: its work so far can still be billed.
+        project({ cycle_id: A1, held: true }),
+        // A one-time project with no amount set.
+        project({
+          project_id: P4,
+          cycle_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          amount: null,
+          potential: 0,
+        }),
+      ],
+    }).lines;
+    expect(lines.map(hasSomethingToBill)).toEqual([true, false, false, true, false]);
+    expect(unbilledCycleIds(lines)).toEqual([Y1, A1]);
+    expect(markAllLabel(unbilledCycleIds(lines).length)).toBe("Mark all 2 billed");
+  });
+
+  it("a line with no amount of its own but priced work on top has something to bill", () => {
+    const [line] = read({
+      cycles: [cycle({ amount: null, potential: 2718, added_value: 2718 })],
+      projects: [],
+    }).lines;
+    expect(hasSomethingToBill(line!)).toBe(true);
+    expect(unbilledCycleIds([line!])).toEqual([Y1]);
+    const [zero] = read({ cycles: [cycle({ amount: 0, potential: 500 })], projects: [] }).lines;
+    expect(unbilledCycleIds([zero!])).toEqual([Y1]);
+  });
+});
+
+describe("the month at a glance (v3.4 part 2)", () => {
+  const totals = (over: Partial<Parameters<typeof moneyGlance>[0]>) => ({
+    potential: 0,
+    achieved: 0,
+    remaining: 0,
+    onHold: 0,
+    closedNotAchieved: 0,
+    ...over,
+  });
+
+  it("splits Potential into achieved, still open, on hold and not achieved, adding up", () => {
+    const glance = moneyGlance(
+      totals({
+        potential: 460_000,
+        achieved: 310_000,
+        remaining: 150_000,
+        onHold: 40_000,
+        closedNotAchieved: 20_000,
+      }),
+    );
+    expect(glance.percent).toBe(67);
+    expect(glance.parts.map((part) => part.part)).toEqual([
+      "achieved",
+      "remaining",
+      "onHold",
+      "notAchieved",
+    ]);
+    expect(glance.parts.reduce((sum, part) => sum + part.share, 0)).toBeCloseTo(100);
+  });
+
+  it("Remaining is only what is still open: the four add up to Potential (owner, 3 Dec 2026)", () => {
+    const month = totals({
+      potential: 7_60_000.5,
+      achieved: 4_10_000.25,
+      remaining: 3_50_000.25,
+      onHold: 45_000,
+      closedNotAchieved: 15_000,
+    });
+    expect(remainingOpen(month)).toBe(2_90_000.25);
+    const parts = moneyParts(month);
+    expect(parts.open).toBe(2_90_000.25);
+    const paise = (rupees: number) => Math.round(rupees * 100);
+    expect(
+      paise(parts.achieved) +
+        paise(parts.open) +
+        paise(parts.onHold) +
+        paise(parts.closedNotAchieved),
+    ).toBe(paise(month.potential));
+    // Never below zero: an override above Potential leaves nothing open.
+    expect(remainingOpen(totals({ potential: 100, achieved: 120, onHold: 10 }))).toBe(0);
+  });
+
+  it("an override above Potential fills the bar with Achieved; nothing, nothing drawn", () => {
+    expect(moneyGlance(totals({ potential: 100, achieved: 120 }))).toEqual({
+      percent: 100,
+      parts: [{ part: "achieved", share: 100 }],
+    });
+    expect(moneyGlance(totals({}))).toEqual({ percent: 0, parts: [] });
+  });
+});
+
+// The SAME rows as supabase/tests/171_v36_revenue_parts.test.sql: the SQL and this mirror agree.
+describe("the one split (app.revenue_parts / app.revenue_open, owner 3 Dec 2026)", () => {
+  const PARTS: [number, number, boolean, number, number, number][] = [
+    [1000, 400, false, 100, 0, 500],
+    [1000, 400, true, 100, 500, 0],
+    [1000, 1200, false, 0, 0, 0],
+    [1000, 1200, true, 0, 0, 0],
+    [0, 0, false, 0, 0, 0],
+    [1000.5, 0.25, true, 0, 1000.25, 0],
+    [500, 100, false, 500, 0, 0],
+    [500, 100, true, 450, 0, 0],
+  ];
+  const OPEN: [number, number, number, number, number][] = [
+    [760000.5, 410000.25, 45000, 15000, 290000.25],
+    [100, 120, 10, 0, 0],
+    [0, 0, 0, 0, 0],
+  ];
+
+  it.each(PARTS)(
+    "a line %d, %d, held %s, closed %d: on hold %d, open %d",
+    (p, a, held, c, h, o) => {
+      expect(revenueParts({ potential: p, achieved: a, held, closedNotAchieved: c })).toEqual({
+        onHold: h,
+        closedNotAchieved: c,
+        open: o,
+      });
+    },
+  );
+
+  it.each(OPEN)("a set of lines %d, %d, %d, %d: open %d", (p, a, h, c, o) => {
+    expect(remainingOpen({ potential: p, achieved: a, onHold: h, closedNotAchieved: c })).toBe(o);
+  });
+});
+
+describe("the six month rows (v3.6)", () => {
+  it("reads the rows oldest first, amounts in rupees", () => {
+    const rows = toMonthTotalsRows([
+      {
+        month: "2026-12-01",
+        potential: "450000.00",
+        achieved: "103000",
+        remaining: "347000",
+        on_hold: "80000",
+        closed_not_achieved: null,
+      },
+      {
+        month: "2026-11-01",
+        potential: 0,
+        achieved: 0,
+        remaining: 0,
+        on_hold: 0,
+        closed_not_achieved: 0,
+      },
+    ]);
+    expect(rows.map((row) => row.month)).toEqual(["2026-11-01", "2026-12-01"]);
+    expect(rows[1]?.totals).toEqual({
+      potential: 450000,
+      achieved: 103000,
+      remaining: 347000,
+      onHold: 80000,
+      closedNotAchieved: 0,
+    });
+  });
+
+  it("labels a month short, with its year when it is not the shown month's", () => {
+    expect(shortMonth("2026-07-01", "2026-12-01")).toBe("Jul");
+    expect(shortMonth("2025-12-01", "2026-03-01")).toBe("Dec 2025");
+  });
+});
+
+describe("v3.12: by category and by client, each adding up to the ring", () => {
+  const month = read({
+    cycles: [
+      cycle(),
+      cycle({
+        cycle_id: Y2,
+        client_id: C2,
+        client_name: "acme Studio",
+        project_id: P4,
+        category: "additional_work",
+        achieved: 1000.33,
+        held: true,
+      }),
+    ],
+    projects: [
+      project({ achieved: 20000.17, achieved_calculated: 20000.17 }),
+      project({ project_id: P3, category: "additional_work", amount: 5000, potential: 5000 }),
+    ],
+  });
+  const all = revenueView(month, "all");
+  const paise = (n: number) => Math.round(n * 100);
+  const sum = (values: number[]) => values.reduce((total, n) => total + paise(n), 0);
+
+  it("lists all three categories in the filter's order, ₹0 of ₹0 for one with no line", () => {
+    expect(all.categories.map((row) => row.category)).toEqual([
+      "retainer",
+      "project",
+      "additional_work",
+    ]);
+    expect(categoryRows(read({ projects: [] }).lines)).toEqual([
+      { category: "retainer", potential: 42718, achieved: 13333.34 },
+      { category: "project", potential: 0, achieved: 0 },
+      { category: "additional_work", potential: 0, achieved: 0 },
+    ]);
+  });
+
+  it("Σ category achieved and potential == the ring's Achieved and Potential (in paise)", () => {
+    expect(sum(all.categories.map((row) => row.achieved))).toBe(paise(all.totals.achieved));
+    expect(sum(all.categories.map((row) => row.potential))).toBe(paise(all.totals.potential));
+  });
+
+  it("Σ client achieved and potential == the ring's Achieved and Potential (in paise)", () => {
+    expect(sum(all.clients.map((client) => client.totals.achieved))).toBe(
+      paise(all.totals.achieved),
+    );
+    expect(sum(all.clients.map((client) => client.totals.potential))).toBe(
+      paise(all.totals.potential),
+    );
+  });
+
+  it("keeps every category row under a filter, so the split is visible without tapping", () => {
+    expect(revenueView(month, "project").categories).toEqual(all.categories);
+  });
+
+  it("draws every client against one scale, with a mark at potential", () => {
+    const scale = clientScale(all.clients);
+    expect(scale).toBe(Math.max(...all.clients.map((client) => client.totals.potential)));
+    expect(barShare(scale, scale)).toBe(100);
+    expect(barShare(0, scale)).toBe(0);
+    expect(barShare(5, 0)).toBe(0);
+    expect(barShare(200, 100)).toBe(100);
+  });
+
+  it("notes what is on hold and what is not priced, quiet otherwise", () => {
+    const acme = all.clients.find((client) => client.clientName === "acme Studio")!;
+    const zeta = all.clients.find((client) => client.clientName === "Zeta Foods")!;
+    expect(clientNotes(acme)).toEqual([
+      expect.stringMatching(/^₹[\d,.]+ on hold$/),
+      "1 not priced",
+    ]);
+    expect(clientNotes(zeta)).toEqual(["1 not priced"]);
+    expect(clientNotes({ ...zeta, lines: [], totals: { ...zeta.totals, onHold: 0 } })).toEqual([]);
+  });
+});
+
+describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
+  it("writes lakhs from ₹1 L up, rupees under it", () => {
+    expect(lakhs(655000)).toBe("₹6.55 L");
+    expect(lakhs(720000)).toBe("₹7.2 L");
+    expect(lakhs(100000)).toBe("₹1.0 L");
+    // Owner, 8 Dec: under ₹1 L in rupees.
+    expect(lakhs(30000)).toBe("₹30,000");
+    expect(lakhs(3000)).toBe("₹3,000");
+    expect(lakhs(3333.34)).toBe("₹3,333");
+    expect(lakhs(0)).toBe("₹0");
   });
 });

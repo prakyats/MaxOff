@@ -83,7 +83,7 @@ export function MoreSheet({
 
   /**
    * A drill-down from here (Help): not a tab root, so it is pushed over the page, as the laptop's
-   * account menu opens it; the sheet's own history entry is backed out first, so back from it
+   * sidebar opens it; the sheet's own history entry is backed out first, so back from it
    * lands on the page the sheet was over.
    */
   const drill = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -163,7 +163,7 @@ export function MoreSheet({
           </Link>
           {/* PP-phone-1 / PP-admin-7 (V5b): Help, the guide for the reader's role, under Me, so it
               is two taps away on a phone too (FINAL 6). A drill-down over the page, as the
-              laptop's account menu opens it. */}
+              laptop's sidebar opens it. */}
           <Link
             href="/me/guide"
             data-slot="more-help"

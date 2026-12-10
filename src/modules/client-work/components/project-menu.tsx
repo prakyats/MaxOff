@@ -22,7 +22,7 @@ import { ProjectMenuTrigger } from "./project-menu-trigger";
 /**
  * The dropdown itself (the Radix menu) loads **after the page** (ARCHITECTURE §19): until it
  * arrives the same ⋯ button stands in, and a tap on it opens the menu as soon as the code is
- * there (`menuStandInPress`, the pattern of `UserMenu` and `ThemeToggle`).
+ * there (`menuStandInPress`, the pattern of `ThemeToggle`).
  */
 const loadDropdown = () =>
   import("./project-menu-dropdown").then((module) => module.ProjectMenuDropdown);

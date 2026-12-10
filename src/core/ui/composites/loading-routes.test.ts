@@ -92,8 +92,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("my-day")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("my-day")).toContain("TaskRowsSkeleton");
     expect(sourceOf("my-day")).not.toContain(standIn);
-    // 6.2 / 6.3 Today: the Owner's approvals as compact rows, then the attendance card (the Today
-    // refresh, owner 2026-10-09); an Admin's strip and Needs you. The full board moved to its own
+    // 6.2 / 6.3 Today: the Owner's approvals as one-line rows, then the attendance card (v3.2,
+    // advisor review of #190, M4); an Admin's strip and Needs you. The full board moved to its own
     // drill-down (`today/people`), traced there.
     expect(sourceOf("today")).toContain("TodayCardSkeleton");
     expect(sourceOf("today")).toContain("ApprovalRowsSkeleton");
@@ -128,18 +128,35 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("notifications")).toContain("NotificationListSkeleton");
     expect(sourceOf("notifications")).not.toContain(standIn);
     expect(shapeOf("notifications"), "its own skeleton, not a generic shape").toBeUndefined();
-    // Reports (3b.4): the Owner's list of reports, traced in the page's own row geometry
-    // (`list-row.ts`: a label over the description's wrapped lines), not a one-line shape; the
-    // Admin's work report (6.3): the period control and the KPI cards.
+    // Reports (v3.7 landing): each card's own skeleton in the page's own grid, then More reports
+    // traced in the page's row geometry (`list-row.tsx`: a label over the description's wrapped
+    // lines), not a one-line shape; the Admin's work report (6.3): the period control and the KPI
+    // cards.
     expect(shapeOf("reports"), "reports traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("reports")).toContain("REPORT_ROW_CLASS");
-    expect(sourceOf("reports")).toContain("OWNER_REPORTS");
+    expect(sourceOf("reports")).toContain("MORE_REPORTS");
+    expect(sourceOf("reports")).toContain("LANDING_GRID_CLASS");
+    for (const card of [
+      "WorkCardSkeleton",
+      "TasksCardSkeleton",
+      "TeamCardSkeleton",
+      "MoneyCardSkeleton",
+    ]) {
+      expect(sourceOf("reports")).toContain(card);
+    }
     expect(sourceOf("reports")).toContain("KpiCardSkeleton");
     expect(sourceOf("reports")).not.toContain(standIn);
     // Reports → Revenue (9.2): the month row, the filter, the three figures and a client's card,
     // in the page's own boxes; no word of the month (the screen is drawn before the role check).
     expect(sourceOf("reports/revenue")).toContain("RevenueSkeleton");
     expect(shapeOf("reports/revenue"), "its own skeleton, not a generic shape").toBeUndefined();
+    // Revenue → a month's close screen (v3.5 U4): the month's line and a section of two-line rows
+    // with the action's bar, in the screen's own boxes; no word of the month's state.
+    expect(sourceOf("reports/close/[month]")).toContain("MonthCloseSkeleton");
+    expect(
+      shapeOf("reports/close/[month]"),
+      "its own skeleton, not a generic shape",
+    ).toBeUndefined();
     // Approvals is a grouped list (2.4: the groups are traced by ApprovalGroupSkeleton); since 4.5
     // an Admin's is too (the tasks they check), so no branch shows the stand-in.
     expect(sourceOf("approvals")).toContain("ApprovalGroupSkeleton");
@@ -151,9 +168,12 @@ describe("loading.tsx coverage", () => {
     for (const route of ["today", "my-day", "calendar", "reports/end-of-day"]) {
       expect(shapeOf(route), `${route} traces its own screen, not a shape`).toBeUndefined();
     }
-    // The team's month traces its own rows (3b review), under the month switcher.
+    // The team's month traces its own rows (3b review), under the month switcher; since v3.6's
+    // declutter they are drawn by `TeamMonthListSkeleton` (its `loading-team-month` slot, traced
+    // point by point in loading-screens.spec), beside the team card's own skeleton.
     const teamMonth = sourceOf("reports/month");
-    expect(teamMonth).toContain("loading-team-month");
+    expect(teamMonth).toContain("TeamMonthListSkeleton");
+    expect(teamMonth).toContain("TeamMonthGlanceSkeleton");
     expect(teamMonth).toContain("loading-leave-pager");
     // The list sits in a route group so its skeleton never wraps a person (2.9).
     expect(shapeOf("people/(list)")).toBe("cards");
@@ -181,8 +201,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("people/[id]")).toContain("loading-profile");
     expect(shapeOf("people/[id]/leave")).toBe("cards");
     expect(shapeOf("people/[id]/attendance")).toBe("cards");
-    // A person's month (3b.4): the pager and the summary's lines.
-    expect(sourceOf("people/[id]/month")).toContain("MonthSummarySkeleton");
+    // A person's month (3b.4; v3.12): the pager and the month card with its calendar.
+    expect(sourceOf("people/[id]/month")).toContain("PersonMonthGlanceSkeleton");
     expect(sourceOf("people/[id]/attendance")).toContain("loading-leave-pager");
   });
 

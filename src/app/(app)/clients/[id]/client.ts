@@ -4,7 +4,7 @@ import { cache } from "react";
 import { startEarly } from "@/core/lib/start-early";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
-import { getClient } from "@/modules/clients";
+import { clientAssignees, getClient } from "@/modules/clients";
 import { listDirectory } from "@/modules/team";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -53,7 +53,8 @@ export const loadClientWork = cache(async (id: string) => {
 
 /**
  * The people a client screen names: every member's name (an actor in the history, a client's
- * Admin, a `member` custom field), and the active Admins the Owner may assign. Names, roles and
+ * Admin, a `member` custom field), and who the Owner may give a client to (the Owner himself,
+ * then the active Admins; v3.0.1). Names, roles and
  * statuses only, so everyone reads the directory (PERMISSIONS §2: no email is needed here), and
  * the read does not wait for the viewer's role: a client screen starts it with the session read
  * (ARCHITECTURE §19).
@@ -68,14 +69,16 @@ export const loadPeople = cache(async () => {
       { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId },
     ]),
   );
-  const admins = members
-    .filter((member) => member.role === "admin" && member.status === "active")
-    .map((member) => ({ id: member.id, name: member.fullName }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  // Only the Owner is ever shown these (`clients.manage`): a page passes them on for him alone.
+  const assignees = clientAssignees(members);
   const options = members
     .filter((member) => member.status === "active")
     .map((member) => ({ id: member.id, name: member.fullName }));
   // The Owner's id: his send-back of a done item reads "Sent back", an Admin's "Reopened" (D3).
   const ownerId = members.find((member) => member.role === "owner")?.id ?? null;
-  return { names, faces, admins, options, ownerId };
+  // How a client's runner reads on the Owner's own screens: his name with "(yours)" (v3.0.1).
+  const runnerNames = ownerId
+    ? { ...names, [ownerId]: `${names[ownerId] ?? "You"} (yours)` }
+    : names;
+  return { names, faces, assignees, runnerNames, options, ownerId };
 });

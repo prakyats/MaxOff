@@ -68,6 +68,7 @@ export default async function ClientItemsPage({
           )}
           grouped={owner}
           adminNames={people.names}
+          ownerId={people.ownerId}
           initial={{
             filter: FILTERS.find((value) => value === filter) ?? "live",
             client: first(params.client) ?? "all",

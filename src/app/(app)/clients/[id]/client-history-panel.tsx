@@ -34,10 +34,16 @@ export function ClientHistoryPanel({
   clientId,
   open,
   onOpenChange,
+  sentBack,
 }: {
   clientId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * v3.9: only the deliverables sent back in this IST period (the Deliverables summary's "Sent back
+   * n times ‹phrase›" opens it), the same rows the line counts.
+   */
+  sentBack?: { from: string; to: string; phrase: string };
 }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   // An answer to an earlier read is dropped.
@@ -45,7 +51,10 @@ export function ClientHistoryPanel({
 
   const load = useCallback(() => {
     const id = ++request.current;
-    void getInBackground<ClientHistoryData>(HISTORY_URL, { client: clientId }).then(
+    const query = sentBack
+      ? { client: clientId, from: sentBack.from, to: sentBack.to }
+      : { client: clientId };
+    void getInBackground<ClientHistoryData>(HISTORY_URL, query).then(
       (result: Result<ClientHistoryData>) => {
         if (id !== request.current) return;
         if (!result.ok) {
@@ -56,7 +65,7 @@ export function ClientHistoryPanel({
         setState({ kind: "ready", data: result.data });
       },
     );
-  }, [clientId]);
+  }, [clientId, sentBack]);
 
   // Mounted for one opening: it reads once; Try again reads again.
   useEffect(() => {
@@ -67,8 +76,10 @@ export function ClientHistoryPanel({
     <ReviewSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="History"
-      description="Changes to this client"
+      title={sentBack ? "Sent back" : "History"}
+      description={
+        sentBack ? `Deliverables sent back ${sentBack.phrase}` : "Changes to this client"
+      }
     >
       <div data-slot="history-sheet">
         {state.kind === "loading" ? (
@@ -87,14 +98,29 @@ export function ClientHistoryPanel({
             </Button>
           </div>
         ) : (
-          <ClientHistoryLines data={state.data} />
+          <ClientHistoryLines data={state.data} sentBack={sentBack?.phrase ?? null} />
         )}
       </div>
     </ReviewSheet>
   );
 }
 
-function ClientHistoryLines({ data }: { data: ClientHistoryData }) {
+function ClientHistoryLines({
+  data,
+  sentBack,
+}: {
+  data: ClientHistoryData;
+  sentBack: string | null;
+}) {
+  if (data.lines.length === 0 && sentBack !== null) {
+    return (
+      <EmptyState
+        icon={ICONS.history}
+        title={`Nothing sent back ${sentBack}`}
+        description="A deliverable sent back for changes shows here, with the reason."
+      />
+    );
+  }
   if (data.lines.length === 0) {
     return (
       <EmptyState

@@ -3,17 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { bulkSummary } from "@/core/errors/bulk";
 import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
-import {
-  CARD_ROW_MIN_H,
-  CARD_ROW_PADDING,
-  CARD_ROW_TITLE,
-  CARD_ROW_TRAILING,
-} from "@/core/ui/composites/row-metrics";
-import { StatusDot } from "@/core/ui/composites/status-badge";
+import { CARD_ROW_MIN_H, CARD_ROW_PADDING } from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
 import { Label } from "@/core/ui/primitives/label";
@@ -21,11 +14,10 @@ import { toast } from "sonner";
 
 import { markExpenseClaimsPaid } from "../actions/claims";
 import {
-  claimOutcome,
-  claimsLabel,
-  claimTitle,
   type ExpenseClaim,
   formatRupees,
+  ownerClaimLine,
+  paidOutcome,
   unpaidTotal,
 } from "../domain/claims";
 
@@ -36,11 +28,15 @@ import {
  * approved claims at once, on a date (default today). Decisions themselves are made in Approvals.
  */
 export function MemberMonthClaims({
-  claims,
+  groups,
   today,
   personName,
 }: {
-  claims: ExpenseClaim[];
+  /**
+   * The month's claims and every approved, unpaid one from other months (`personClaims`), by the
+   * month they are dated in (owner, 8 Dec): the total and Mark paid cover every approved claim.
+   */
+  groups: { month: string; claims: ExpenseClaim[] }[];
   today: string;
   personName: string;
 }) {
@@ -49,6 +45,7 @@ export function MemberMonthClaims({
   const [target, setTarget] = useState<ExpenseClaim[] | null>(null);
   const [paidOn, setPaidOn] = useState(today);
   const [error, setError] = useState<string | null>(null);
+  const claims = groups.flatMap((group) => group.claims);
   const unpaid = unpaidTotal(claims);
   const approved = claims.filter((claim) => claim.state === "approved");
 
@@ -62,62 +59,67 @@ export function MemberMonthClaims({
     <section
       aria-labelledby={`${id}-heading`}
       data-slot="month-claims"
-      className="flex flex-col gap-3"
+      className="border-border bg-card shadow-raised divide-border flex flex-col divide-y overflow-hidden rounded-xl border text-sm"
     >
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col">
-          <h2 id={`${id}-heading`} className="text-sm font-medium">
-            Expenses
+      {/* v3.12 (locked design): what to pay, big, with the page's one solid action, then the
+          month's claims in the same card. */}
+      <div className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-col">
+          <h2 id={`${id}-heading`} className="text-muted-foreground text-xs font-normal">
+            Approved, not paid
           </h2>
-          <p className="text-muted-foreground text-sm tabular-nums" data-slot="unpaid-total">
-            {unpaid.count > 0
-              ? `Approved, not paid: ${formatRupees(unpaid.total)} · ${claimsLabel(unpaid.count)}`
-              : "Nothing approved and unpaid"}
+          <p className="text-xl leading-tight font-semibold tabular-nums" data-slot="unpaid-total">
+            {formatRupees(unpaid.total)}
           </p>
         </div>
-        {approved.length > 1 ? (
-          <Button variant="secondary" onClick={() => open(approved)}>
-            Mark all paid
+        {approved.length > 0 ? (
+          <Button onClick={() => open(approved)} data-slot="month-claims-mark-paid">
+            Mark paid
           </Button>
         ) : null}
       </div>
       {claims.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-3 text-sm">
-          No claims dated this month.
+        <p className="text-muted-foreground px-4 py-3 sm:px-5" data-slot="month-claims-none">
+          Nothing to pay · Every approved claim is paid.
         </p>
       ) : (
-        <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
-          {claims.map((claim) => {
-            const outcome = claimOutcome(claim);
-            return (
+        <ul className="divide-border divide-y">
+          {groups.map((group) => [
+            // Each group under its month's name, one month too (as drawn).
+            groups.length > 0 ? (
+              <li
+                key={`month-${group.month}`}
+                data-slot="month-claims-month"
+                className="text-muted-foreground bg-muted/40 px-4 py-1.5 text-xs font-medium sm:px-5"
+              >
+                {group.month}
+              </li>
+            ) : null,
+            ...group.claims.map((claim) => (
               <li
                 key={claim.id}
                 data-slot="month-claim"
                 data-state={claim.state}
-                className={cn(
-                  "flex flex-wrap items-start gap-x-3 gap-y-1",
-                  CARD_ROW_MIN_H,
-                  CARD_ROW_PADDING,
-                )}
+                className={cn("flex items-center gap-3 sm:px-5", CARD_ROW_MIN_H, CARD_ROW_PADDING)}
               >
-                <div className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-                  <span className="font-medium">{claimTitle(claim)}</span>
-                  <span className="text-muted-foreground text-sm break-words">{claim.note}</span>
-                </div>
-                <div className={cn("flex flex-col items-end gap-0.5", CARD_ROW_TRAILING)}>
-                  <span className="font-medium tabular-nums">{formatRupees(claim.amount)}</span>
-                  <StatusDot status={outcome.status} label={outcome.text} className="text-sm" />
-                </div>
-                {claim.state === "approved" ? (
-                  <div className="flex w-full justify-end">
-                    <Button variant="secondary" size="sm" onClick={() => open([claim])}>
-                      Mark paid
-                    </Button>
-                  </div>
-                ) : null}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium break-words">
+                    {claim.note || claim.categoryName}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      claim.state === "submitted" ? "text-attention" : "text-muted-foreground",
+                    )}
+                    data-slot="month-claim-meta"
+                  >
+                    {ownerClaimLine(claim)}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums">{formatRupees(claim.amount)}</span>
               </li>
-            );
-          })}
+            )),
+          ])}
         </ul>
       )}
       <ConfirmDialog
@@ -148,14 +150,16 @@ export function MemberMonthClaims({
             setError(result.error.message);
             return false;
           }
-          const failed = result.data.failed[0];
-          if (failed) {
-            setError(failed.message);
-            router.refresh();
+          // Each claim is its own transition: say exactly which were paid (advisor, 7 Dec 2026),
+          // and keep the sheet on the claims still unpaid.
+          const paid = paidOutcome(target, result.data);
+          router.refresh();
+          if (!paid.complete) {
+            setError(paid.text);
+            setTarget(paid.left);
             return false;
           }
-          toast.success(bulkSummary(result.data, "marked paid"));
-          router.refresh();
+          toast.success(paid.text);
           return true;
         }}
       >

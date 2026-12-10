@@ -236,6 +236,8 @@ test.describe("push and email dispatch (cron)", () => {
  * one email is recorded `not_configured` after being claimed and rendered (attempts 1): nothing
  * leaves the machine, and the claim is the proof it went out once.
  */
+// v3.1 "One truth" (owner-approved 30 Nov 2026): digest_daily writes the morning message: its title is the
+// decisions waiting, and it also goes as a push (tapping it opens Today); still once a day, never in Alerts.
 test.describe("the Owner's morning summary (digest_daily)", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ storageState: storageStateFor("owner") });
@@ -262,7 +264,7 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
     await ownTheDispatchQueue();
   });
 
-  test("one email to the Owner, never in the bell or Alerts, and once a day", async ({
+  test("one email and one push to the Owner, never in the bell or Alerts, and once a day", async ({
     page,
     request,
   }) => {
@@ -274,17 +276,21 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
       read_at: string | null;
     }>("notifications?kind=eq.owner_digest&select=recipient_id,title,read_at");
     expect(row?.recipient_id).toBe(ownerId);
-    expect(row?.title).toMatch(/^Your morning summary · \w{3} \d{1,2} \w{3}$/);
+    expect(row?.title).toMatch(
+      /^(Nothing waits for you|1 decision waits for you|\d+ decisions wait for you)$/,
+    );
     expect(row?.read_at).toBeTruthy();
-    // No push row: the digest is email only.
-    expect(await deliveries()).toEqual([]);
+    // One push row is queued with the message (v3.1); the email is the dispatcher's.
+    expect((await deliveries()).map((d) => d.channel)).toEqual(["push"]);
 
     await runDispatch(request);
     const sent = await deliveries();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ channel: "email", attempts: 1 });
-    expect(["sent", "failed"]).toContain(sent[0]!.state);
-    if (sent[0]!.state === "failed") expect(sent[0]!.last_error).toBe("not_configured");
+    const email = sent.filter((d) => d.channel === "email");
+    expect(email).toHaveLength(1);
+    expect(email[0]).toMatchObject({ channel: "email", attempts: 1 });
+    expect(["sent", "failed"]).toContain(email[0]!.state);
+    if (email[0]!.state === "failed") expect(email[0]!.last_error).toBe("not_configured");
+    expect(sent.filter((d) => d.channel === "push")).toHaveLength(1);
 
     // Never in the Owner's Alerts, read or unread, and never counted.
     for (const unreadOnly of [false, true]) {
@@ -298,11 +304,13 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
     }
     await page.goto("/notifications");
     await expect(pageHeader(page)).toBeVisible();
-    await expect(page.locator("main")).not.toContainText("morning summary");
+    await expect(page.locator("main")).not.toContainText(
+      /morning summary|wait for you|waits for you/,
+    );
 
     // A second call the same IST day writes nothing, and the next run sends nothing more.
     expect(await runDigest()).toBe(0);
     await runDispatch(request);
-    expect(await deliveries()).toHaveLength(1);
+    expect(await deliveries()).toHaveLength(2);
   });
 });

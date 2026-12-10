@@ -13,11 +13,12 @@ export type AvatarTone = (typeof AVATAR_TONES)[number];
  * name's first two letters ("Prakyat" → "PR"); punctuation is skipped; "?" for an empty name.
  */
 export function avatarInitials(name: string): string {
-  // Words of letters only: "Asha (freelancer)" reads "AF", never "A(".
+  // Words of letters only: "Asha (freelancer)" reads "AF", never "A(", and "Rush test 01" reads
+  // "RT", never "R0" (owner, 8 Dec: digits are skipped).
   const parts = name
     .trim()
     .split(/\s+/)
-    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""))
+    .map((word) => word.replace(/[^\p{L}]/gu, ""))
     .filter(Boolean);
   const first = parts[0] ?? "";
   if (parts.length === 1) return Array.from(first).slice(0, 2).join("").toUpperCase() || "?";

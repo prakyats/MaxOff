@@ -1087,6 +1087,166 @@ export type Database = {
           },
         ];
       };
+      drive_account: {
+        Row: {
+          access_token_encrypted: string | null;
+          connected_at: string;
+          connected_by: string;
+          google_email: string;
+          google_sub: string;
+          last_error: string | null;
+          org_id: string;
+          quota_alert_level: number;
+          quota_checked_at: string | null;
+          quota_total_bytes: number | null;
+          quota_used_bytes: number | null;
+          refresh_token_encrypted: string | null;
+          root_folder_id: string | null;
+          scopes: string[];
+          state: string;
+          token_expires_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          access_token_encrypted?: string | null;
+          connected_at: string;
+          connected_by: string;
+          google_email: string;
+          google_sub: string;
+          last_error?: string | null;
+          org_id: string;
+          quota_alert_level?: number;
+          quota_checked_at?: string | null;
+          quota_total_bytes?: number | null;
+          quota_used_bytes?: number | null;
+          refresh_token_encrypted?: string | null;
+          root_folder_id?: string | null;
+          scopes?: string[];
+          state: string;
+          token_expires_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          access_token_encrypted?: string | null;
+          connected_at?: string;
+          connected_by?: string;
+          google_email?: string;
+          google_sub?: string;
+          last_error?: string | null;
+          org_id?: string;
+          quota_alert_level?: number;
+          quota_checked_at?: string | null;
+          quota_total_bytes?: number | null;
+          quota_used_bytes?: number | null;
+          refresh_token_encrypted?: string | null;
+          root_folder_id?: string | null;
+          scopes?: string[];
+          state?: string;
+          token_expires_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_account_connected_by_fkey";
+            columns: ["connected_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_account_connected_by_fkey";
+            columns: ["connected_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_account_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      drive_folders: {
+        Row: {
+          account_sub: string;
+          client_id: string | null;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          kind: string;
+          month: string | null;
+          name: string;
+          org_id: string;
+          parent_id: string | null;
+          task_id: string | null;
+        };
+        Insert: {
+          account_sub: string;
+          client_id?: string | null;
+          created_at?: string;
+          drive_folder_id: string;
+          id?: string;
+          kind: string;
+          month?: string | null;
+          name: string;
+          org_id: string;
+          parent_id?: string | null;
+          task_id?: string | null;
+        };
+        Update: {
+          account_sub?: string;
+          client_id?: string | null;
+          created_at?: string;
+          drive_folder_id?: string;
+          id?: string;
+          kind?: string;
+          month?: string | null;
+          name?: string;
+          org_id?: string;
+          parent_id?: string | null;
+          task_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_folders_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "client_labels";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_folders_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_folders_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_folders_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_folders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_folders_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       early_leave_requests: {
         Row: {
           created_at: string;
@@ -2160,6 +2320,78 @@ export type Database = {
           },
         ];
       };
+      month_snapshots: {
+        Row: {
+          closed_at: string;
+          closed_by: string;
+          correction_note: string | null;
+          corrects_id: string | null;
+          data: Json;
+          id: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Insert: {
+          closed_at?: string;
+          closed_by: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data: Json;
+          id?: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Update: {
+          closed_at?: string;
+          closed_by?: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data?: Json;
+          id?: string;
+          month?: string;
+          org_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_id_fkey";
+            columns: ["corrects_id"];
+            isOneToOne: true;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_same_month_fkey";
+            columns: ["org_id", "month", "corrects_id"];
+            isOneToOne: false;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["org_id", "month", "id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_deliveries: {
         Row: {
           attempts: number;
@@ -2343,6 +2575,7 @@ export type Database = {
           email_daily_cap_org: number;
           email_daily_cap_per_member: number;
           end_day_cutoff_time: string;
+          expense_pay_day: number;
           expense_receipt_above: number;
           item_overdue_escalate_hours: number;
           late_grace_minutes: number;
@@ -2374,6 +2607,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;
@@ -2405,6 +2639,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;
@@ -5322,6 +5557,10 @@ export type Database = {
         };
         Returns: number;
       };
+      billing_mark_unbilled: {
+        Args: { billed_on: string; cycle_ids: string[] };
+        Returns: number;
+      };
       billing_set_cycle_amount: {
         Args: { amount: number; cycle_id: string };
         Returns: boolean;
@@ -5463,8 +5702,170 @@ export type Database = {
           state: string;
         }[];
       };
+      deliverables_behind: {
+        Args: never;
+        Returns: {
+          admin_id: string;
+          name: string;
+          overdue: number;
+          status: string;
+        }[];
+      };
       digest_daily: { Args: { p_now?: string }; Returns: number };
       digest_weekly: { Args: { p_now?: string }; Returns: number };
+      drive_connect_complete: {
+        Args: {
+          p_access_enc: string;
+          p_email: string;
+          p_expires_at: string;
+          p_refresh_enc: string;
+          p_root_folder_id: string;
+          p_scopes: string[];
+          p_sub: string;
+        };
+        Returns: string;
+      };
+      drive_disconnect: { Args: never; Returns: undefined };
+      drive_folder_find: {
+        Args: {
+          p_account_sub: string;
+          p_client: string;
+          p_kind: string;
+          p_month: string;
+          p_org: string;
+          p_task: string;
+        };
+        Returns: {
+          account_sub: string;
+          client_id: string | null;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          kind: string;
+          month: string | null;
+          name: string;
+          org_id: string;
+          parent_id: string | null;
+          task_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      drive_folder_put: {
+        Args: {
+          p_account_sub: string;
+          p_client: string;
+          p_drive_folder_id: string;
+          p_kind: string;
+          p_month: string;
+          p_name: string;
+          p_org: string;
+          p_parent: string;
+          p_task: string;
+        };
+        Returns: {
+          account_sub: string;
+          client_id: string | null;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          kind: string;
+          month: string | null;
+          name: string;
+          org_id: string;
+          parent_id: string | null;
+          task_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      drive_folder_rename: {
+        Args: { p_id: string; p_name: string; p_org: string };
+        Returns: {
+          account_sub: string;
+          client_id: string | null;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          kind: string;
+          month: string | null;
+          name: string;
+          org_id: string;
+          parent_id: string | null;
+          task_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      drive_folder_replace: {
+        Args: { p_drive_folder_id: string; p_id: string; p_org: string };
+        Returns: {
+          account_sub: string;
+          client_id: string | null;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          kind: string;
+          month: string | null;
+          name: string;
+          org_id: string;
+          parent_id: string | null;
+          task_id: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "drive_folders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      drive_mark_needs_reconnect:
+        | { Args: { p_error: string; p_org: string }; Returns: boolean }
+        | {
+            Args: { p_error: string; p_org: string; p_read_refresh_enc: string };
+            Returns: boolean;
+          };
+      drive_record_quota:
+        | {
+            Args: {
+              p_org: string;
+              p_read_refresh_enc: string;
+              p_total: number;
+              p_used: number;
+            };
+            Returns: number;
+          }
+        | {
+            Args: { p_org: string; p_total: number; p_used: number };
+            Returns: number;
+          };
+      drive_status: { Args: never; Returns: Json };
+      drive_store_access_token:
+        | {
+            Args: { p_access_enc: string; p_expires_at: string; p_org: string };
+            Returns: undefined;
+          }
+        | {
+            Args: {
+              p_access_enc: string;
+              p_expires_at: string;
+              p_org: string;
+              p_read_refresh_enc: string;
+            };
+            Returns: boolean;
+          };
       early_leave_decide: {
         Args: {
           decision: string;
@@ -5527,6 +5928,33 @@ export type Database = {
         Returns: string;
       };
       expense_claim_withdraw: { Args: { claim_id: string }; Returns: string };
+      export_record:
+        | {
+            Args: {
+              p_action: string;
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          };
+      export_state: {
+        Args: { p_kind: string };
+        Returns: {
+          last_at: string;
+          suggest_full: boolean;
+        }[];
+      };
       extra_work_note_decide: {
         Args: {
           days?: number;
@@ -5873,6 +6301,13 @@ export type Database = {
         Args: { coordinator_id: string; member_id: string; reason?: string };
         Returns: string;
       };
+      month_close: { Args: { month: string }; Returns: number };
+      month_close_line: { Args: never; Returns: Json };
+      month_close_read: { Args: { month: string }; Returns: Json };
+      month_close_reminder: { Args: never; Returns: Json };
+      month_close_states: { Args: { last_month?: string }; Returns: Json };
+      month_correct: { Args: { month: string; note: string }; Returns: number };
+      month_snapshots_read: { Args: { month: string }; Returns: Json };
       month_summary: {
         Args: { member_id?: string; month: string };
         Returns: {
@@ -5910,6 +6345,31 @@ export type Database = {
           left_unanswered: number;
         }[];
       };
+      month_summary_v2: {
+        Args: { member_id?: string; month: string };
+        Returns: {
+          absent_days: number;
+          additional_leave: number;
+          comp_leave_days: number;
+          credits_expired: number;
+          credits_granted: number;
+          credits_used: number;
+          days_off_worked: number;
+          days_worked: number;
+          full_name: string;
+          half_days: number;
+          id: string;
+          leave_days: number;
+          overtime_granted: number;
+          overtime_notes: number;
+          pending_days: number;
+          present_days: number;
+          role: Database["public"]["Enums"]["member_role"];
+          status: Database["public"]["Enums"]["member_status"];
+          working_days: number;
+        }[];
+      };
+      morning_message_preview: { Args: never; Returns: Json };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {
@@ -5983,6 +6443,10 @@ export type Database = {
           id: number;
           meta: Json;
         }[];
+      };
+      project_billing_history: {
+        Args: { limit_count?: number; project_id: string };
+        Returns: Json;
       };
       project_billing_read: {
         Args: { cycle_id?: string; project_id: string };
@@ -6194,7 +6658,385 @@ export type Database = {
           state: string;
         }[];
       };
+      report_admin_facts: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          escalated: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_admin_facts_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          due_this_week: number;
+          escalated: number;
+          next_due_client_id: string;
+          next_due_client_name: string;
+          next_due_cycle_id: string;
+          next_due_date: string;
+          next_due_item_id: string;
+          next_due_project_id: string;
+          next_due_title: string;
+          oldest_overdue_client_id: string;
+          oldest_overdue_client_name: string;
+          oldest_overdue_cycle_id: string;
+          oldest_overdue_days: number;
+          oldest_overdue_item_id: string;
+          oldest_overdue_project_id: string;
+          oldest_overdue_title: string;
+          overdue_earlier: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_board_v2: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_board_v3: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          active: boolean;
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          delivery_date: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          project_id: string;
+          project_name: string;
+          projects_completed: number;
+          recurrence: string;
+          sent_back: number;
+          stuck: number;
+          stuck_oldest_days: number;
+          stuck_oldest_stage: string;
+        }[];
+      };
+      report_client_deliverables: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: {
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_pace: {
+        Args: {
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          client_id: string;
+          due_next_3_days: number;
+          due_so_far: number;
+          oldest_overdue_days: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_pending: number;
+          prev_planned: number;
+        }[];
+      };
+      report_client_work: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_by_admin: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          no_date: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_landing_work: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+          unplanned_clients: number;
+          working_days: number;
+          working_days_gone: number;
+          working_days_so_far: number;
+        }[];
+      };
+      report_people: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          ack_lag_hours: number;
+          completed: number;
+          hand_in_hours: number;
+          member_id: string;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_people_days: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          status: string;
+          work_date: string;
+        }[];
+      };
+      report_people_days_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          statuses: string[];
+        }[];
+      };
+      report_people_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          engagement: string;
+          full_name: string;
+          hand_in_hours: number;
+          helped: number;
+          member_id: string;
+          noted_in_hours: number;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+          status: string;
+        }[];
+      };
+      report_stage_durations: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+        }[];
+      };
+      report_task_delays: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_task_delays_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_tasks_month: {
+        Args: { p_month: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          on_time: number;
+          open_top: Json;
+          owned_completed: number;
+          prev_on_time: number;
+          prev_owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_work_stuck: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          cycle_id: string;
+          item_id: string;
+          item_title: string;
+          kind: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+          waiting_days: number;
+        }[];
+      };
+      report_work_stuck_count: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+        }[];
+      };
+      report_work_waiting: {
+        Args: never;
+        Returns: {
+          b_1_2: number;
+          b_2_3: number;
+          b_3_5: number;
+          b_ge5: number;
+          b_lt1: number;
+          open: number;
+          stage_name: string;
+        }[];
+      };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
+      revenue_month_totals: { Args: never; Returns: Json };
+      revenue_months_summary: {
+        Args: { last_month?: string };
+        Returns: {
+          achieved: number;
+          closed_not_achieved: number;
+          month: string;
+          on_hold: number;
+          potential: number;
+          remaining: number;
+        }[];
+      };
       revenue_override_clear: {
         Args: { note: string; ref_id: string; scope: string };
         Returns: boolean;

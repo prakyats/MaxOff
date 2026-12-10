@@ -112,6 +112,12 @@ const weeklyDigestSchema = z.object({
     )
     .max(200)
     .default([]),
+  // v3.5 U6 (WORKFLOWS §7.3): the oldest month not closed yet, from the 6th of the month after it,
+  // and how many more; the month only, never an amount; null or absent when none (before v3.5).
+  month_close: z
+    .object({ month: z.string().regex(/^\d{4}-\d{2}-01$/), more: count })
+    .nullable()
+    .default(null),
 });
 
 export type WeeklyDigestPayload = z.infer<typeof weeklyDigestSchema>;
@@ -138,16 +144,65 @@ export type DigestSection = { heading: string; lines: DigestLine[] };
 
 const LEAVE_WORDS = { leave: "leave", half_day: "a half day", comp_leave: "comp leave" } as const;
 
+/**
+ * "September isn't closed yet", "September and 1 more month aren't closed yet" (v3.5 U6): the year
+ * only when it is not the digest day's. The same words as `app.month_close_reminder_line` (the
+ * row's text) and the Owner's Reports line. Opens the month's close screen.
+ */
+export function monthCloseLine(
+  reminder: { month: string; more: number },
+  today: string,
+): DigestLine {
+  const start = istDayStart(reminder.month);
+  const name = formatIST(
+    start,
+    reminder.month.slice(0, 4) === today.slice(0, 4) ? "MMMM" : "MMMM yyyy",
+  );
+  const text =
+    reminder.more <= 0
+      ? `${name} isn't closed yet`
+      : `${name} and ${reminder.more} more ${reminder.more === 1 ? "month" : "months"} aren't closed yet`;
+  return { text, link: `/reports/close/${reminder.month.slice(0, 7)}` };
+}
+
 function span(from: string, to: string): string {
   return from === to ? day(from) : `${day(from)} – ${day(to)}`;
+}
+
+type DigestClientWork = WeeklyDigestPayload["client_work"][number];
+
+/**
+ * v3.0.1 one truth: the Owner's own client work is ONE row, "Yours": the clients with no Admin
+ * (`admin_id` null) and the clients he runs himself (his id, which the overdue count carries) are
+ * added together, never shown twice. The digest goes to the Owner only, so `ownerId` is its
+ * recipient. The row keeps the payload's order (the Admins by name, his own last).
+ */
+export function mergeOwnClientWork(
+  rows: readonly DigestClientWork[],
+  ownerId: string | null,
+): DigestClientWork[] {
+  const own = rows.filter((row) => row.admin_id === null || row.admin_id === ownerId);
+  if (own.length === 0) return [...rows];
+  const yours: DigestClientWork = {
+    admin_id: null,
+    name: null,
+    done: own.reduce((sum, row) => sum + row.done, 0),
+    overdue: own.reduce((sum, row) => sum + row.overdue, 0),
+    projects_completed: own.reduce((sum, row) => sum + row.projects_completed, 0),
+  };
+  return [...rows.filter((row) => !own.includes(row)), yours];
 }
 
 /**
  * The digest's sections and lines, in order: the week (one line per day with its counts,
  * opening its saved report; then the totals), now (each opening its screen), the week ahead
- * (opening the calendar on that day).
+ * (opening the calendar on that day). `ownerId` (the recipient) folds his own clients into
+ * "Yours" (v3.0.1).
  */
-export function weeklyDigestSections(payload: WeeklyDigestPayload): DigestSection[] {
+export function weeklyDigestSections(
+  payload: WeeklyDigestPayload,
+  ownerId: string | null = null,
+): DigestSection[] {
   const line = (label: string, value: number, link: string | null, text = `${value}`) =>
     value > 0 ? [{ text: `${label}: ${text}`, link }] : [];
   const dayLines: DigestLine[] = payload.days.flatMap((entry): DigestLine[] => {
@@ -206,13 +261,14 @@ export function weeklyDigestSections(payload: WeeklyDigestPayload): DigestSectio
               })`
             : `${payload.now.unreachable.count}`,
         ),
+        ...(payload.month_close ? [monthCloseLine(payload.month_close, payload.date)] : []),
       ],
     },
     {
       // Kickoff 7 amendment C E4: per Admin, items done and projects completed that week (from
       // the saved reports) and items overdue now; counts only.
       heading: "Client work",
-      lines: payload.client_work.flatMap((admin) => {
+      lines: mergeOwnClientWork(payload.client_work, ownerId).flatMap((admin) => {
         const parts: string[] = [];
         if (admin.done > 0)
           parts.push(`${admin.done} ${admin.done === 1 ? "deliverable" : "deliverables"} done`);
@@ -223,7 +279,7 @@ export function weeklyDigestSections(payload: WeeklyDigestPayload): DigestSectio
           );
         }
         if (parts.length === 0) return [];
-        const who = admin.admin_id === null ? "No Admin (yours)" : (admin.name ?? "An Admin");
+        const who = admin.admin_id === null ? "Yours" : (admin.name ?? "An Admin");
         return [
           {
             text: `${who}: ${parts.join(", ")}`,
@@ -259,10 +315,11 @@ const FOOTER =
 export function renderWeeklyDigestEmail(
   payload: WeeklyDigestPayload,
   origin: string,
+  ownerId: string | null = null,
 ): NotificationEmail {
   const title = weeklyDigestSubject(payload.week);
   const subject = headerSafe(title);
-  const sections = weeklyDigestSections(payload);
+  const sections = weeklyDigestSections(payload, ownerId);
 
   const text = [
     title,

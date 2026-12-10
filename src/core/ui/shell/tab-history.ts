@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "r
 
 import { lessDataNow, useLessData } from "@/core/ui/navigation/less-data";
 import { tabMove } from "@/core/ui/navigation/moves";
+import { expectTabPrefetch, openAllTabPrefetchGates } from "@/core/ui/navigation/tab-prefetch-gate";
 
 import { holdScroll, saveTabScroll, takeTabScroll } from "./tab-scroll";
 
@@ -120,7 +121,11 @@ export function usePrefetchTabs(hrefs: readonly string[], pathname: string): voi
   // bar's own links still prefetch as every `Link` does, the rest are fetched on the tap.
   const lessData = useLessData();
   useEffect(() => {
-    if (lessData || lessDataNow()) return;
+    // Nothing is expected then, so no row waits for one (`tab-prefetch-gate.ts`).
+    if (lessData || lessDataNow()) {
+      openAllTabPrefetchGates("less-data");
+      return;
+    }
     let live = true;
     const prefetch = (href: string) => {
       router.prefetch(href, {
@@ -130,7 +135,11 @@ export function usePrefetchTabs(hrefs: readonly string[], pathname: string): voi
         },
       });
     };
-    for (const href of hrefs) if (href !== pathname) prefetch(href);
+    // Expected first, all of them, so Today's task rows wait until the bar's prefetches left
+    // (`tab-prefetch-gate.ts`: the bar's `/tasks` keeps the form a cold reopen asks for).
+    const ahead = hrefs.filter((href) => href !== pathname);
+    for (const href of ahead) expectTabPrefetch(href);
+    for (const href of ahead) prefetch(href);
     return () => {
       live = false;
     };

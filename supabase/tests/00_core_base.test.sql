@@ -197,10 +197,22 @@ insert into app_internal values
   ('on_hold_guard'), ('project_resume_items'),
   -- 9.1: the money triggers and the Owner functions' own checks (migration money_tables, pgTAP 144)
   ('item_billing_mark_added'), ('cycle_billing_copy_amount'), ('money_check'), ('cycle_explicit_total'),
+  -- v3.5 U2: the month snapshot's builder and the first priced month, called only inside month_close (and
+  -- U3's functions), never by authenticated (migration v35_month_close, pgTAP 161)
+  ('month_snapshot_build'), ('first_priced_month'),
+  -- v3.5 U3: a document without its names, "Changed since close" and the waiting list, called only inside
+  -- month_correct and month_close_read (migration v35_month_correct, pgTAP 162-163)
+  ('month_snapshot_figures'), ('month_revenue_changes'), ('month_waiting'),
+  -- v3.5 U6: the reminder's months and words, called only inside month_close_reminder() and the weekly
+  -- digest (migration v35_month_reminder, pgTAP 167)
+  ('month_close_reminder'), ('month_close_reminder_line'),
   -- v2.0.1: per-half leave conflicts, their message and label, the two halves of a date and the
   -- day settled from them (migration split_leave_days, pgTAP 150)
   ('leave_conflict'), ('leave_conflict_message'), ('leave_label'), ('leave_halves'),
-  ('attendance_settle_halves');
+  ('attendance_settle_halves'),
+  -- v3.13: the pay-day reminder's due day and the 08:00 job itself, service_role only (pg_cron)
+  -- (migration v313_pay_day_reminder, pgTAP 180-181)
+  ('expense_pay_day_due'), ('expense_pay_day_reminder');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -221,7 +233,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 147::bigint,
+             and p.proname in (select name from app_internal)), 156::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

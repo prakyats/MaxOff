@@ -25,7 +25,8 @@ function clientCount(count: number): string {
 
 /**
  * "Move Ravi's 3 clients to: [Admin ▾]" inside the Owner's demotion or deactivation (phase 3
- * review, owner: no client is ever left without an Admin). One pick for all, or one per client.
+ * review, owner: no client is ever left without an Admin). The Owner himself is a choice too
+ * (v3.0.1, "‹Name› (Owner)"). One pick for all, or one per client.
  * Reports the moves through `onChange`: `[]` when the person runs no client, `null` while the
  * list loads or any client has no new Admin yet, so the dialog's commit waits.
  */
@@ -97,7 +98,7 @@ export function ClientHandover({
   if (data.admins.length === 0) {
     return (
       <ErrorText>
-        {member.fullName} runs {count} and there is no other active Admin to take{" "}
+        {member.fullName} runs {count} and there is no one else to take{" "}
         {data.clients.length === 1 ? "it" : "them"}. Make someone an Admin first.
       </ErrorText>
     );
@@ -117,7 +118,7 @@ export function ClientHandover({
         </Label>
         <Select value={all} onValueChange={setAll}>
           <SelectTrigger id={allId} className="w-full">
-            <SelectValue placeholder="Choose an Admin" />
+            <SelectValue placeholder="Choose who runs them" />
           </SelectTrigger>
           <SelectContent>{adminItems}</SelectContent>
         </Select>
@@ -130,7 +131,7 @@ export function ClientHandover({
           onClick={() => setPerClient((open) => !open)}
           aria-expanded={perClient}
         >
-          {perClient ? "One Admin for all" : "Choose per client"}
+          {perClient ? "One choice for all" : "Choose per client"}
         </Button>
       ) : null}
       {perClient ? (
@@ -143,7 +144,7 @@ export function ClientHandover({
                 onValueChange={(next) => setPicks((current) => ({ ...current, [client.id]: next }))}
               >
                 <SelectTrigger id={`${allId}-${client.id}`} className="w-full">
-                  <SelectValue placeholder="Choose an Admin" />
+                  <SelectValue placeholder="Choose who runs this client" />
                 </SelectTrigger>
                 <SelectContent>{adminItems}</SelectContent>
               </Select>

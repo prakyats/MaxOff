@@ -77,7 +77,7 @@ export function ClientMenu({
           <DropdownMenuItem onSelect={edit}>Edit details</DropdownMenuItem>
           {canManage ? (
             <DropdownMenuItem onSelect={() => act("admin", client)}>
-              {client.adminId ? "Change Admin" : "Assign Admin"}
+              {client.adminId ? "Change who runs it" : "Choose who runs it"}
             </DropdownMenuItem>
           ) : null}
           {moves

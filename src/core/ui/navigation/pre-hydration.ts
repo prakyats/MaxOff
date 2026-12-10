@@ -111,7 +111,14 @@ const HELD_TAP_POLL_MS = 50;
  * submit button, or a button in a form or in a commit footer, is never held, marked or not.
  */
 export const NEVER_HELD =
-  "form,[data-slot=sticky-actions],[data-slot=dialog-footer],[data-slot=sheet-footer],[data-slot=alert-dialog-footer],[data-slot=detail-sheet-actions],[data-slot=review-sheet-actions],[data-slot=page-actions]";
+  "form,[data-slot=sticky-actions],[data-slot=dialog-footer],[data-slot=sheet-footer],[data-slot=alert-dialog-footer],[data-slot=detail-sheet-actions],[data-slot=review-sheet-actions]";
+
+/**
+ * The page header's actions (2 Dec 2026, the advisor's narrow exception): never held, except a
+ * marked layer opener there (`data-hold-tap` and `type="button"`: Request leave, New task), whose
+ * tap before hydration was lost (`split-leave.spec:78`). Its commit happens in the layer it opens.
+ */
+export const PAGE_ACTIONS = "[data-slot=page-actions]";
 
 /**
  * A tap is held only when its own control is the marked one (X6 review batch 1): a button or link
@@ -130,7 +137,7 @@ function tabMove(href,path,home,top,standalone,pushed){if(!standalone||top.index
 function sameLink(a,kind,href){if(a.isConnected!==false)return a;var all=d.querySelectorAll(kind),k;for(k=0;k<all.length;k++){if(all[k].href===href)return all[k]}return null}
 function perform(move,href,steps){if(move==="back")history.go(-steps);else if(move==="replace")location.replace(href);else location.assign(href)}
 function sameButton(b,key){if(b.isConnected!==false)return b;var all=d.querySelectorAll('[${HOLD_TAP_ATTRIBUTE}="'+key+'"]'),k;for(k=0;k<all.length;k++){if(all[k].getClientRects&&all[k].getClientRects().length)return all[k]}return null}
-function neverHeld(b){return b.type==="submit"||!!(b.closest&&b.closest("${NEVER_HELD}"))}
+function neverHeld(b){if(b.type==="submit")return true;if(!b.closest)return false;if(b.closest("${NEVER_HELD}"))return true;return !!b.closest("${PAGE_ACTIONS}")&&!(b.type==="button"&&b.hasAttribute("${HOLD_TAP_ATTRIBUTE}"))}
 var tapTimer=null;
 function dropTap(){if(tapTimer!==null){clearInterval(tapTimer);tapTimer=null}}
 if(window.addEventListener)window.addEventListener("pagehide",dropTap);

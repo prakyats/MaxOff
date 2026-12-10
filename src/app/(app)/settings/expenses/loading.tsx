@@ -6,7 +6,8 @@ import { SETTINGS_HEADERS } from "../headers";
 
 /**
  * Settings → Expenses: the Categories heading with "Add expense category" (C4), four category
- * rows, then the Receipts heading and its one amount field, as the page draws them.
+ * rows, then the Receipts heading and its one amount field, then (v3.13) the Pay day heading, its
+ * field and its Save, as the page draws them.
  */
 export default function Loading() {
   return (
@@ -29,6 +30,13 @@ export default function Loading() {
           <Skeleton className="h-4 w-20" />
           <Skeleton className="h-3.5 w-56" />
           <Skeleton className="h-11 w-40" />
+        </div>
+        {/* v3.13: the Pay day heading, its field and the Save pay day button. */}
+        <div className="flex flex-col gap-3" data-slot="loading-pay-day">
+          <Skeleton className="h-4 w-16" />
+          <Skeleton className="h-3.5 w-56" />
+          <Skeleton className="h-11 w-24" />
+          <Skeleton className="h-11 w-32" />
         </div>
       </div>
       <span className="sr-only">Loading the expense settings</span>

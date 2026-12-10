@@ -45,7 +45,13 @@ describe("the period (week, month, custom; the last period beside it)", () => {
       from: "2026-10-01",
       to: TODAY,
     });
-    expect(parsePeriod({ from: "2026-01-01", to: "2026-10-01" }, TODAY).to).toBe("2026-04-02");
+    // Too long: the latest 92 days, ending at To (owner walk, v3.0 step 6).
+    expect(parsePeriod({ from: "2026-01-01", to: "2026-10-01" }, TODAY)).toEqual({
+      kind: "custom",
+      from: "2026-07-02",
+      to: "2026-10-01",
+      clipped: true,
+    });
     expect(parsePeriod({ from: "2026-10-05", to: "2026-10-01" }, TODAY)).toEqual(weekOf(TODAY));
   });
 
@@ -206,7 +212,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
     const open = [
       {
         id: "a",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-06T00:00:00.000Z",
         primaryOwnerId: "asha",
         assigneeIds: ["asha", "farah"],
@@ -220,7 +226,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
       },
       {
         id: "c",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-20T00:00:00.000Z",
         primaryOwnerId: "ravi",
         assigneeIds: ["ravi"],
@@ -234,7 +240,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
       },
       {
         id: "e",
-        state: "assigned",
+        state: "todo",
         dueAt: "2026-10-01T00:00:00.000Z",
         primaryOwnerId: "farah",
         assigneeIds: ["farah"],

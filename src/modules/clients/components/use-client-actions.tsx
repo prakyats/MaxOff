@@ -23,7 +23,9 @@ import {
   reactivateClient,
 } from "../actions/clients";
 import {
+  assigneeLabel,
   CLIENT_STATE_NOTES,
+  type ClientAssignee,
   type ClientLifecycleAction,
   type ClientState,
 } from "../domain/clients";
@@ -32,7 +34,8 @@ import { CLIENT_CLOSE_REASON_MAX } from "../domain/limits";
 /** What the Owner's client actions need to know about the client. */
 export type ClientRef = { id: string; name: string; state: ClientState; adminId: string | null };
 
-export type AdminOption = { id: string; name: string };
+/** Who the Owner may give a client to: an active Admin, or himself (v3.0.1). */
+export type AdminOption = ClientAssignee;
 
 type Kind = ClientLifecycleAction | "admin";
 
@@ -54,8 +57,9 @@ const COPY: Record<ClientLifecycleAction, { title: string; description: string; 
 /**
  * The Owner's client actions (WORKFLOWS §4, `clients.manage`), shared by the list's ⋯ and the
  * client page's ⋯ (3.4): the lifecycle moves through their transition functions, each behind a
- * confirmation whose red button names it ("Pause Sharma Weddings"), and the Admin assignment,
- * whose button names the person ("Make Ravi the Admin"). A move the state does not allow is never
+ * confirmation whose red button names it ("Pause Sharma Weddings"), and who runs it, whose button
+ * names the person ("Make Ravi the Admin", or "Run Sharma Weddings yourself" when the Owner picks
+ * himself, v3.0.1). A move the state does not allow is never
  * offered (`clientLifecycleActions`); the functions refuse it anyway.
  */
 export function useClientActions(admins: readonly AdminOption[]) {
@@ -155,27 +159,39 @@ function AdminDialog({
     <ConfirmDialog
       open
       onOpenChange={(next) => (next ? undefined : onClose())}
-      title={client.adminId ? `Change ${client.name}'s Admin` : `Assign an Admin to ${client.name}`}
+      title={client.adminId ? `Change who runs ${client.name}` : `Choose who runs ${client.name}`}
       description={
         current
-          ? `${current.name} runs it now. The new Admin sees it at once and ${current.name} no longer does.`
-          : "The Admin runs this client: its details, contacts, brand and work."
+          ? current.owner
+            ? "You run it now. The Admin you choose sees it at once."
+            : `${current.name} runs it now. Whoever you choose sees it at once and ${current.name} no longer does.`
+          : "Whoever runs this client looks after its details, contacts, brand and work."
       }
-      confirmLabel={chosen ? `Make ${chosen.name} the Admin` : "Assign Admin"}
+      confirmLabel={
+        chosen
+          ? chosen.owner
+            ? `Run ${client.name} yourself`
+            : `Make ${chosen.name} the Admin`
+          : "Assign"
+      }
       onConfirm={async () => {
         if (!chosen) {
-          setProblem("Choose an Admin.");
+          setProblem("Choose who runs this client.");
           return false;
         }
         const result = await assignClientAdmin({ clientId: client.id, adminId: chosen.id });
-        toastResult(result, { success: `${chosen.name} runs ${client.name} now` });
+        toastResult(result, {
+          success: chosen.owner
+            ? `You run ${client.name} now`
+            : `${chosen.name} runs ${client.name} now`,
+        });
       }}
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={id}>Admin</Label>
+        <Label htmlFor={id}>Runs this client</Label>
         {offered.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            There is no other active Admin. Invite one from People first.
+            There is no one else to choose. Invite an Admin from People first.
           </p>
         ) : (
           <Select
@@ -186,12 +202,12 @@ function AdminDialog({
             }}
           >
             <SelectTrigger id={id} className="w-full" aria-invalid={problem ? true : undefined}>
-              <SelectValue placeholder="Choose an Admin" />
+              <SelectValue placeholder="Choose who runs this client" />
             </SelectTrigger>
             <SelectContent>
               {offered.map((admin) => (
                 <SelectItem key={admin.id} value={admin.id}>
-                  {admin.name}
+                  {assigneeLabel(admin)}
                 </SelectItem>
               ))}
             </SelectContent>

@@ -65,7 +65,11 @@ export default async function ClientsPage() {
         help={description}
         actions={
           canCreate ? (
-            <NewClientDialog admins={people.admins} definitions={definitions} own={!canManage} />
+            <NewClientDialog
+              admins={canManage ? people.assignees : []}
+              definitions={definitions}
+              own={!canManage}
+            />
           ) : undefined
         }
       />
@@ -81,8 +85,8 @@ export default async function ClientsPage() {
       </DrillLink>
       <ClientList
         clients={clients}
-        admins={people.admins}
-        adminNames={people.names}
+        admins={canManage ? people.assignees : []}
+        adminNames={canManage ? people.runnerNames : people.names}
         canManage={canManage}
         work={work}
         due={due}

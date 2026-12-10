@@ -55,6 +55,7 @@ import {
   BillingSection,
   BillingSkeleton,
   oneTimeStatusExpected,
+  readClosedMonths,
   readProjectBilling,
 } from "@/modules/revenue";
 import { stagePresetsFrom } from "@/modules/settings";
@@ -151,7 +152,10 @@ export default async function ProjectPage({
   const billing = can(viewer.role, "finance.view")
     ? readProjectBilling(project.id, chosen?.id ?? null)
     : null;
-  if (billing) startEarly(billing);
+  // v3.5 U5: the closed months (their first days only, never a snapshot) for the money sheets'
+  // "September is closed." line, beside the Billing read and under the same check.
+  const closedMonths = billing ? readClosedMonths() : null;
+  if (billing && closedMonths) startEarly(billing, closedMonths);
 
   const working = project.state === "open" || project.state === "in_progress";
   // v1.9 W8 (ADR-0016): a held project keeps its state; its deliverables read On hold and wait.
@@ -172,7 +176,14 @@ export default async function ProjectPage({
     ...asking.map((cycle) =>
       cycle.id === chosen?.id ? Promise.resolve(null) : listItems(cycle.id),
     ),
-  ]);
+  ]); // v3.6 (owner, 3 Dec 2026): a retainer's cycle says its On hold and Closed, not achieved apart from
+  // Remaining when the project is held or the cycle has a cancelled deliverable; known here without
+  // the money read, so the Billing skeleton draws the same line.
+  const billingParts =
+    project.recurrence !== "one_time" &&
+    chosen !== null &&
+    (project.heldAt !== null || items.some((item) => item.state === "cancelled"));
+
   const listTitles = blueprints.filter((line) => !line.archived).map((line) => line.title);
   const extrasOf = asking
     .map((cycle, index) => ({
@@ -568,7 +579,11 @@ export default async function ProjectPage({
             fallback={
               <BillingSkeleton
                 retainer={project.recurrence !== "one_time"}
-                cycle={chosen !== null}
+                // A one-time project's Billed row needs its one cycle (v2.5); a retainer's figures,
+                // Billed, Adjust and planned list need a cycle in view.
+                cycle={project.recurrence === "one_time" ? ordered.length > 0 : chosen !== null}
+                completed={project.recurrence === "one_time" && project.state === "completed"}
+                parts={billingParts}
                 status={
                   project.recurrence === "one_time" &&
                   oneTimeStatusExpected({
@@ -581,7 +596,13 @@ export default async function ProjectPage({
               />
             }
           >
-            <BillingSection read={billing} today={today} />
+            <BillingSection
+              read={billing}
+              today={today}
+              closedMonths={closedMonths}
+              held={project.heldAt !== null}
+              parts={billingParts}
+            />
           </Suspense>
         ) : null}
       </div>

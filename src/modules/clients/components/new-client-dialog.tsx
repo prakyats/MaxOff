@@ -38,6 +38,7 @@ import {
 import { describeError } from "@/core/ui/toast";
 
 import { createClient, createOwnClient } from "../actions/clients";
+import { assigneeLabel } from "../domain/clients";
 import { CLIENT_NAME_MAX } from "../domain/limits";
 
 import type { AdminOption } from "./use-client-actions";
@@ -45,8 +46,8 @@ import type { AdminOption } from "./use-client-actions";
 const NONE = "__none__";
 
 /**
- * "New client" for the Owner (`clients.manage`, 3.4): the name (the only required detail), an
- * optional Admin, and the company-wide client custom fields (a required one is checked here, the
+ * "New client" for the Owner (`clients.manage`, 3.4): the name (the only required detail), who
+ * runs it (optional: an active Admin, or the Owner himself since v3.0.1), and the company-wide client custom fields (a required one is checked here, the
  * form that saves it, WORKFLOWS §4a). The client starts as a Draft; the rest is filled in on its
  * page with the edit pattern. On success the sheet's entry is backed out and the new client's page
  * is pushed (§14.2 b, e: back returns to the list, never to the form).
@@ -123,7 +124,7 @@ export function NewClientDialog({
             <DialogDescription>
               {own
                 ? "It starts Active, and you run it. Add the rest on its page."
-                : "It starts as a draft. Add the rest on its page, then activate it once it has an Admin."}
+                : "It starts as a draft. Add the rest on its page, then activate it once someone runs it."}
             </DialogDescription>
           </DialogHeader>
           {summary ? (
@@ -145,8 +146,8 @@ export function NewClientDialog({
           </FormField>
           {own ? null : (
             <FormField
-              label="Admin"
-              hint="Optional now; a client is activated once it has one."
+              label="Runs this client"
+              hint="Choose who runs this client. Optional now; it can be activated once someone does."
               error={fieldErrors.adminId}
             >
               {(control) => (
@@ -166,7 +167,7 @@ export function NewClientDialog({
                     <SelectItem value={NONE}>No Admin yet</SelectItem>
                     {admins.map((admin) => (
                       <SelectItem key={admin.id} value={admin.id}>
-                        {admin.name}
+                        {assigneeLabel(admin)}
                       </SelectItem>
                     ))}
                   </SelectContent>

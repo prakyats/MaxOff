@@ -3,6 +3,7 @@ import "server-only";
 import { createServerSupabase } from "@/core/db/server";
 
 import { type DigestPayload, parseDigestPayload } from "./digest-content";
+import { type MorningPayload, parseMorningPayload } from "./morning-message-content";
 import { parseWeeklyDigestPayload, type WeeklyDigestPayload } from "./weekly-digest-content";
 
 /**
@@ -37,5 +38,22 @@ export async function readDigestPreview(): Promise<DigestPayload | null> {
   }
   const payload = parseDigestPayload(data);
   if (!payload) throw new Error("owner_digest_preview: the payload is not a digest");
+  return payload;
+}
+
+/**
+ * v3.1: the morning message's payload for now, as the signed-in Owner (`morning_message_preview()`):
+ * a read only, nothing is written or sent. Null when the database refuses the caller, so
+ * `/diagnostics/morning` answers 404.
+ */
+export async function readMorningPreview(): Promise<MorningPayload | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("morning_message_preview");
+  if (error) {
+    if (error.message === "FORBIDDEN" || error.code === "42501") return null;
+    throw error;
+  }
+  const payload = parseMorningPayload(data);
+  if (!payload) throw new Error("morning_message_preview: the payload is not a morning message");
   return payload;
 }

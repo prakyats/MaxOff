@@ -7,7 +7,8 @@ import { EOD_REPORT_DESCRIPTION } from "../copy";
 /**
  * One day's end-of-day report (6.5), traced: the header with its back, the day line, the note's
  * line (live for today and yesterday until the cutoff, "Saved …" for a saved day), then
- * the Attendance section: its heading, its counts line and two person rows (`EodReportSkeleton`).
+ * v3.1's layout: the four-tile strip, "Deliverables by Admin" with two rows and Attendance's one row
+ * (`EodReportSkeleton`).
  */
 export default function Loading() {
   return (

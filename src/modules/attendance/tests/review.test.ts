@@ -11,6 +11,8 @@ import {
   pendingLabel,
   pendingOutcome,
   sortPending,
+  isRoutineDay,
+  routineDaysLabel,
   summariseToday,
   TODAY_CARD_COUNTS,
   TODAY_CARD_LABELS,
@@ -654,5 +656,57 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
       pending({ id: "2", submittedChoice: null }),
     ]);
     expect(mixed[0]?.kind === "person" && mixed[0].person.label).toBe("2 days to review");
+  });
+});
+
+describe("v3.2 Today: the routine days and the In count", () => {
+  const STARTED = "2026-09-24T04:00:00Z";
+  it("folds only a day the person chose Present on and started on time, with nothing to look at", () => {
+    expect(isRoutineDay(pending({ startedAt: STARTED }), true)).toBe(true);
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: 12 }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: null }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, note: "Worked from home" }), true)).toBe(
+      false,
+    );
+    expect(isRoutineDay(pending({ startedAt: STARTED, proposedBySystem: true }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, submittedChoice: "half_day" }), true)).toBe(
+      false,
+    );
+    expect(isRoutineDay(pending({ startedAt: STARTED, isDayOff: true }), true)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, onApprovedLeave: true }), true)).toBe(false);
+  });
+
+  it("a day with no set hours is never routine: no late minutes does not mean on time (M5)", () => {
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: null }), false)).toBe(false);
+    expect(isRoutineDay(pending({ startedAt: STARTED, lateMinutes: null }), true)).toBe(true);
+    expect(routineDaysLabel(3)).toBe("3 days, all on time");
+    expect(routineDaysLabel(1)).toBe("1 day, all on time");
+  });
+
+  it("counts a started day waiting for the Owner as In (never Present), and how many await the OK", () => {
+    const summary = summariseToday(
+      [
+        person({
+          memberId: "a",
+          dayId: "d1",
+          state: "pending_review",
+          submittedChoice: "present",
+          startedAt: STARTED,
+        }),
+        person({
+          memberId: "b",
+          dayId: "d2",
+          state: "approved",
+          finalStatus: "present",
+          startedAt: STARTED,
+        }),
+        person({ memberId: "c", dayId: "d3", state: "pending_review", submittedChoice: "leave" }),
+        person({ memberId: "d" }),
+      ],
+      false,
+    );
+    expect(summary.in).toEqual({ count: 2, awaiting: 1 });
+    expect(summary.counts.present).toBe(1);
+    expect(summary.counts.not_chosen).toBe(1);
   });
 });

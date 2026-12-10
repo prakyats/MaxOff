@@ -10,7 +10,9 @@
  *   and applies only what staging lacks (scripts/staging-migrations.sh).
  * - A manual run: `staging-migrations` always; `preview` when the branch adds a migration, so a
  *   preview never builds against a schema it was not written for.
- * - `main` never: its migrations go out with the staging deploy (deploy.yml).
+ * - `main` never: its migrations go out with the staging deploy (deploy.yml), after CI. Every
+ *   push to `main` builds its own preview (`main-maxoff-staging`, owner 3 Dec 2026), and that
+ *   build never applies a migration.
  * @param {{ event: string, ref: string, job?: string, added: number }} run
  * @returns {boolean}
  */

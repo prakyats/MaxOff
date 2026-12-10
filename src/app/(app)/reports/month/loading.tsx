@@ -1,71 +1,104 @@
-import { cn } from "@/core/lib/utils";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import {
-  CARD_ROW_MIN_H,
-  CARD_ROW_PADDING,
-  CARD_ROW_TITLE,
-  CARD_ROW_TRAILING,
-} from "@/core/ui/composites/row-metrics";
+import { ghostText } from "@/core/lib/ghost-text";
+import { cn } from "@/core/lib/utils";
+import { buttonVariants } from "@/core/ui/primitives/button-variants";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { TeamMonthGlanceSkeleton, TeamMonthListSkeleton } from "@/modules/attendance";
+import { DayStripLegend } from "@/core/ui/composites/day-strip";
+
+import { PAY_CARD, PAY_HEAD, PAY_LIST, PAY_MORE, PAY_ROW, PAY_WHO } from "@/modules/expenses";
+
+import { MONTH_DESCRIPTION } from "../copy";
+import { MONTH_TOP } from "./month-layout";
 
 /**
- * The team's month (3b.4): the header with its back, the month switcher row, then one row per
- * person traced as `TeamMonthList` draws it (3b review): the name over the days line on the
- * left, the four month counts (v1.9 W4), the unpaid figure and the chevron on the right. A row
- * with days waiting adds one line.
+ * The team's month (3b.4): the header with its back, the month switcher row, the team's month at a
+ * glance (v3.6), then By person traced as `TeamMonthList` draws it (the locked design with the
+ * owner's declutter, 3 Dec 2026): avatar and name, the worked figure, the strip, the laptop columns.
  */
 export default function Loading() {
   return (
     <>
-      <PageHeader back={{ href: "/reports", label: "Reports" }} title="Month" />
+      <PageHeader
+        back={{ href: "/reports", label: "Reports" }}
+        title="Month"
+        description={MONTH_DESCRIPTION}
+        help={MONTH_DESCRIPTION}
+      />
       <div
         data-slot="loading-leave-pager"
         aria-hidden
-        className="mb-3 flex min-h-11 items-center justify-between gap-2"
+        className="mb-3 flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1"
       >
         <Skeleton className="size-11 rounded-md md:size-8" />
         <Skeleton className="h-4 w-28" />
         <Skeleton className="size-11 rounded-md md:size-8" />
       </div>
-      <div>
-        <ul
-          aria-hidden
-          data-slot="loading-team-month"
-          className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
-        >
-          {[0, 1, 2, 3, 4].map((i) => (
-            <li
-              key={i}
-              className={cn(
-                "flex flex-wrap items-center gap-x-3 gap-y-1",
-                CARD_ROW_MIN_H,
-                CARD_ROW_PADDING,
-              )}
-            >
-              <span className={cn("flex flex-col gap-1.5", CARD_ROW_TITLE)}>
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="h-3.5 w-3/4" />
-              </span>
-              {/* v1.9 W4: the four month counts, two rows of two on a phone, four labelled
-                  columns on a laptop (`MonthHoursFigures`). */}
-              <span className="order-last grid basis-full grid-cols-2 gap-x-4 gap-y-1 md:order-none md:basis-auto md:grid-cols-4 md:gap-x-3">
-                {[0, 1, 2, 3].map((cell) => (
-                  <span
-                    key={cell}
-                    className="flex h-5 items-center justify-between gap-2 md:h-auto md:w-28 md:flex-col md:items-end md:gap-1"
-                  >
-                    <Skeleton className="h-3 w-16" />
-                    <Skeleton className="h-3.5 w-4" />
+      <div className="flex flex-col gap-4">
+        <div className={MONTH_TOP}>
+          {/* v3.6: the team's month at a glance (its header, the ring, its counts and the bar);
+              v3.12 its four boxes and the waiting row. */}
+          <TeamMonthGlanceSkeleton />
+          {/* v3.12: Expenses to pay (the page is the Owner's alone): the total, then the four drawn rows and the "+ n more" line. */}
+          <div aria-hidden className={PAY_CARD} data-slot="loading-month-expenses">
+            <div className={PAY_HEAD}>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs">
+                  <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                    {ghostText("Expenses to pay")}
                   </span>
-                ))}
+                </span>
+                <span className="text-xl leading-tight font-semibold">
+                  <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                    {ghostText("0,000")}
+                  </span>
+                </span>
               </span>
-              <span className={cn("flex items-center gap-2", CARD_ROW_TRAILING)}>
-                <Skeleton className="h-3.5 w-32" />
-                <Skeleton className="size-4" />
+              <span className="text-right text-xs">
+                <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                  {ghostText("7 claims · 2 from earlier months")}
+                </span>
               </span>
-            </li>
-          ))}
-        </ul>
+            </div>
+            <div className={PAY_LIST}>
+              {/* Each row's words drawn unseen, so it grows and wraps as a real row does. */}
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className={PAY_ROW}>
+                  <span className={PAY_WHO}>
+                    <Skeleton className="size-7 shrink-0 rounded-full" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="bg-muted block w-fit max-w-full truncate rounded-md font-medium text-transparent select-none motion-safe:animate-pulse">
+                        {ghostText("Someone Name")}
+                      </span>
+                      <span className="bg-muted block w-fit max-w-full truncate rounded-md text-xs text-transparent select-none motion-safe:animate-pulse">
+                        {ghostText("0,000 · 2 claims")}
+                      </span>
+                    </span>
+                  </span>
+                  {/* The real button's own size, its word unseen. */}
+                  <span
+                    className={cn(
+                      buttonVariants({ variant: "secondary" }),
+                      "bg-muted border-transparent text-transparent motion-safe:animate-pulse",
+                    )}
+                  >
+                    {ghostText("Mark paid")}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {/* "+ n more", or its spacer: the same height either way. */}
+            <div className={PAY_MORE}>
+              <span className="font-medium">
+                <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
+                  {ghostText("+ 3 more")}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        {/* By person: the heading, the laptop header, five rows and the strips' key. */}
+        <TeamMonthListSkeleton legend={<DayStripLegend slot="loading-day-strip-key" />} />
         <span className="sr-only">Loading the team&apos;s month</span>
       </div>
     </>

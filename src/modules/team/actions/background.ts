@@ -1,7 +1,7 @@
 import "server-only";
 
 import { assertPermission } from "@/core/permissions/server";
-import { listClientsRunBy } from "@/modules/clients";
+import { assigneeLabel, clientAssignees, listClientsRunBy } from "@/modules/clients";
 import { countOpenAssignments } from "@/modules/tasks";
 
 import * as repo from "../data/members";
@@ -18,7 +18,10 @@ import { memberIdSchema } from "../domain/schemas";
 
 export type ClientHandoverData = {
   clients: { id: string; name: string }[];
-  /** Every other active Admin, by name: who may take the clients. */
+  /**
+   * Who may take the clients: the Owner first, "‹Name› (Owner)" (v3.0.1), then every other active
+   * Admin by name. `name` is the label the picker shows.
+   */
   admins: { id: string; name: string }[];
 };
 
@@ -30,11 +33,10 @@ export async function readClientHandover(input: unknown): Promise<ClientHandover
   const { memberId } = memberIdSchema.parse(input);
   await assertPermission("team.manage");
   const [clients, members] = await Promise.all([listClientsRunBy(memberId), repo.listMembers()]);
-  const admins = members
-    .filter((member) => member.role === "admin" && member.status === "active")
-    .filter((member) => member.id !== memberId)
-    .map((member) => ({ id: member.id, name: member.fullName }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const admins = clientAssignees(members, memberId).map((assignee) => ({
+    id: assignee.id,
+    name: assigneeLabel(assignee),
+  }));
   return { clients, admins };
 }
 

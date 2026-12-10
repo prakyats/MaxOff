@@ -103,7 +103,7 @@ async function ClientState({ id }: { id: string }) {
 
 /** ⋯, only for whoever edits the client; the Admins it offers are read after the access check. */
 async function ClientMenuFor({ id }: { id: string }) {
-  const [{ viewer, client, canManage, canEdit }, { admins }] = await checkThenRead(
+  const [{ viewer, client, canManage, canEdit }, { assignees }] = await checkThenRead(
     loadClient(id),
     loadPeople(),
   );
@@ -113,7 +113,7 @@ async function ClientMenuFor({ id }: { id: string }) {
       client={{ id: client.id, name: client.name, state: client.state, adminId: client.adminId }}
       canManage={canManage}
       canDelete={viewer.role === "owner"}
-      admins={admins}
+      admins={canManage ? assignees : []}
     />
   );
 }

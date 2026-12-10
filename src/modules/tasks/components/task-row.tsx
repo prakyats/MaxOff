@@ -29,6 +29,7 @@ export function TaskRow({
   unread = 0,
   person,
   onHold = false,
+  waitForTab,
 }: {
   id: string;
   title: string;
@@ -48,12 +49,15 @@ export function TaskRow({
   person?: AvatarPerson | undefined;
   /** On hold (v1.9 W8): the amber "On hold" chip stands for the state, and no flag shows. */
   onHold?: boolean;
+  /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
+  waitForTab?: string;
 }) {
   return (
     <ListRow
       slot="task-row"
       data={{ "data-task": id }}
       href={`/tasks/${id}`}
+      {...(waitForTab ? { waitForTab } : {})}
       // Block and cut themselves: an inline span would run on past its cut parent's box, reaching
       // past the screen's edge at large text (the `expectNoHorizontalScroll` sweep).
       title={

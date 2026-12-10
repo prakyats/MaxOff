@@ -45,6 +45,8 @@ export type ListRowProps = {
   actions?: ReactNode;
   /** A drill-down: the row is a `DrillLink` to here (§14.2 b). */
   href?: string;
+  /** Its prefetch waits for this tab's (`DrillLink`'s `waitForTab`; Today's task rows only). */
+  waitForTab?: string;
   /** Opens a sheet or dialog instead (a client caller). */
   onOpen?: () => void;
   /** The opener's accessible name when the title alone is not enough. */
@@ -93,6 +95,7 @@ export function ListRow({
   chips,
   actions,
   href,
+  waitForTab,
   onOpen,
   openLabel,
   className,
@@ -139,6 +142,7 @@ export function ListRow({
         {href !== undefined ? (
           <DrillLink
             href={href}
+            {...(waitForTab ? { waitForTab } : {})}
             data-slot="list-row-opener"
             className={cn(opener, span)}
             aria-label={openLabel}

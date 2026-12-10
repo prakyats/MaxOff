@@ -83,11 +83,10 @@ test.describe("signed in", () => {
     await signIn(page, USERS.admin.email, USERS.admin.password);
     await expect(page).toHaveURL(/\/today$/);
 
-    // The account menu offers the profile, not a sign-out (kickoff 3b decision 1).
-    await page.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByRole("menuitem", { name: "Me", exact: true })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: /Log out|Sign out/ })).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    // The header offers Me, not a sign-out (kickoff 3b decision 1; v3.4: the avatar is a link).
+    await expect(
+      page.locator('[data-slot="top-bar"]:visible').getByText(/Log out|Sign out/),
+    ).toHaveCount(0);
 
     await page.goto("/me");
     await page.getByRole("button", { name: "Sign out" }).click();

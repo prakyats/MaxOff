@@ -89,3 +89,17 @@ export async function listLeaveDays(
     return data.map((row) => ({ memberId: row.member_id, day: row.day, leave: row.leave }));
   });
 }
+
+/**
+ * v3.2 Today's Attention: each client Admin behind on deliverables now (`deliverables_behind()`, v3.1's
+ * `app.deliverables_by_admin`, the By Admin rule; `adminId` null: the Owner's own, "Yours"). The Owner's
+ * only (reports.all); anyone else reads no row.
+ */
+export async function listDeliverablesBehind(): Promise<
+  { adminId: string | null; name: string | null; overdue: number }[]
+> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("deliverables_behind");
+  if (error) throw error;
+  return data.map((row) => ({ adminId: row.admin_id, name: row.name, overdue: row.overdue }));
+}

@@ -8,7 +8,9 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  hydrated,
   memberIdOf,
+  openMoreOptions,
   pageHeader,
   removeClientFixture,
   removeFieldDefinitions,
@@ -23,7 +25,6 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
-  openMoreOptions,
   addTaskPeople,
   chooseTaskType,
   closePeoplePicker,
@@ -390,6 +391,7 @@ test.describe("staff tasks, the flows", () => {
       try {
         // Settings → Custom fields → Tasks (4B): company-wide task fields.
         await page.goto("/settings/custom-fields?entity=task");
+        await hydrated(page);
         await page.getByRole("button", { name: "Add field" }).first().click();
         const add = page.getByRole("dialog", { name: "Add a field" });
         await add.getByLabel("Label").fill(label);
@@ -480,6 +482,7 @@ test.describe("staff tasks, the flows", () => {
       });
 
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await page.getByRole("button", { name: "Task actions" }).click();
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
@@ -582,6 +585,7 @@ test.describe("staff tasks, the flows", () => {
       });
 
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await page.getByRole("button", { name: "Add stage" }).click();
       const add = page.locator('[data-slot="task-stage-dialog"]');
       await add.getByLabel("Stage").fill("Captions");
@@ -648,6 +652,7 @@ test.describe("staff tasks, the flows", () => {
         );
 
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await page.getByRole("button", { name: "Task actions" }).click();
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
@@ -803,6 +808,7 @@ test.describe("staff tasks, the flows", () => {
       await page.context().clearCookies();
       await signIn(page, coord.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       const card = summary(page);
       await step(page)
         .getByRole("button", { name: `Noted for ${asha.name}` })
@@ -888,6 +894,7 @@ test.describe("staff tasks, the flows", () => {
       await page.context().clearCookies();
       await signIn(page, admin.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await expect(page.locator('[data-slot="task-hand-in-note"] a')).toHaveAttribute(
         "href",
         "https://example.com/carousel",
@@ -899,6 +906,7 @@ test.describe("staff tasks, the flows", () => {
       await page.context().clearCookies();
       await signIn(page, USERS.owner.email, USERS.owner.password);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await step(page).getByRole("button", { name: "Approve" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Approve task" }).click();
       await expect(summary(page)).toContainText("Completed");
@@ -927,6 +935,7 @@ test.describe("staff tasks, the flows", () => {
       await page.context().clearCookies();
       await signIn(page, USERS.owner.email, USERS.owner.password);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       await step(page).getByRole("button", { name: "Request changes" }).click();
       const reject = page.getByRole("dialog", { name: "Request changes" });
       await reject.getByLabel("What needs to change?").fill("Use the new logo colours");
@@ -1065,6 +1074,7 @@ test.describe("staff tasks, the flows", () => {
       await page.context().clearCookies();
       await signIn(page, staff.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       const stage = page.locator('[data-slot="task-stage"]', { hasText: "Script" });
       await page.getByRole("checkbox", { name: "Script" }).click();
       await expect(stage).toHaveAttribute("data-done", "true");
@@ -1281,6 +1291,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await runInstalled(page);
       // Opened directly (a deep link): the header's back replaces it with Tasks.
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       const url = new RegExp(`/tasks/${taskId}$`);
 
       await page.getByRole("button", { name: "Task actions" }).click();
@@ -1337,6 +1348,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId });
       await runInstalled(page);
       await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
       const url = new RegExp(`/tasks/${taskId}$`);
 
       await step(page).getByRole("button", { name: "Approve" }).click();
@@ -1392,6 +1404,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
 
       // A completed task's ⋯ → Reopen task: back closes the reason, the task stays complete.
       await page.goto(`/tasks/${completed}`);
+      await hydrated(page);
       await page.getByRole("button", { name: "Task actions" }).click();
       await page.getByRole("menuitem", { name: "Reopen task" }).click();
       const reopen = page.getByRole("dialog", { name: "Reopen this task?" });

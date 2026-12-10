@@ -310,7 +310,19 @@ describe("the cross-client list", () => {
     expect(groups.map((group) => [group.name, group.rows.length])).toEqual([
       ["Asha", 1],
       ["Ravi", 2],
-      ["No Admin (yours)", 1],
+      ["Yours", 1],
+    ]);
+  });
+
+  it("puts the clients the Owner runs into the same Yours group, never a group of his (v3.0.1)", () => {
+    const groups = groupByAdmin(
+      [{ adminId: null }, { adminId: "o" }, { adminId: "r" }],
+      { r: "Ravi", o: "Prishit" },
+      "o",
+    );
+    expect(groups.map((group) => [group.adminId, group.name, group.rows.length])).toEqual([
+      ["r", "Ravi", 1],
+      [null, "Yours", 2],
     ]);
   });
 });
@@ -621,6 +633,23 @@ describe("the item KPIs (7.4, PRODUCT §4.13)", () => {
     expect(sitWords({ stage: "Edit", count: 8, medianDays: 3 })).toBe(
       "8 waiting at Edit · median 3 days",
     );
+  });
+
+  it("where items sit longest: one row per stage name, ignoring case (v3.0, R7)", () => {
+    const now = new Date("2026-10-08T06:30:00Z");
+    const rows = sitLongest({
+      items: [
+        { id: "a", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
+        { id: "b", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
+      ],
+      stages: [
+        stage({ id: "a1", itemId: "a", name: "Edit", position: "a0" }),
+        stage({ id: "b1", itemId: "b", name: "edit", position: "a0" }),
+      ],
+      cycles: [{ id: "c", periodStart: "2026-10-01" }],
+      now,
+    });
+    expect(rows.map((row) => [row.stage, row.count])).toEqual([["Edit", 2]]);
   });
 });
 

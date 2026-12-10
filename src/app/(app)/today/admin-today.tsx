@@ -86,6 +86,12 @@ import {
 import { TodayClientWorkLazy } from "./client-work-lazy";
 import { ClientWorkRowsSkeleton } from "./client-work-skeleton";
 
+/**
+ * The bar's Tasks tab: Today's task rows prefetch only once its own loading prefetch has left, so
+ * that prefetch keeps the form a cold reopen asks for (`core/ui/navigation/tab-prefetch-gate.ts`).
+ */
+const TASKS_TAB = "/tasks";
+
 /** How many client items the Client work section lists before "See all N" (decision 19). */
 const CLIENT_WORK_SHOWN = 5;
 
@@ -272,7 +278,7 @@ export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
       <TodayAttendanceStrip endDayFollowUp={<EndDayClaims today={today} setup={claimSetup} />} />
       <DayColumns
         slot="admin-today"
-        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} />}
+        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} waitForTab={TASKS_TAB} />}
         main={
           <>
             {/* FINAL 1: with nothing waiting, one quiet line and no heading. */}
@@ -354,6 +360,7 @@ export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
                           note={needsNote(item, context.nameOf)}
                           unread={unread[item.row.id] ?? 0}
                           person={faceOf(item.row.primaryOwnerId)}
+                          waitForTab={TASKS_TAB}
                         />
                       ))}
                     </TaskRowList>
@@ -417,6 +424,7 @@ export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
                             : rowFlag(row, now)
                       }
                       unread={unread[row.id] ?? 0}
+                      waitForTab={TASKS_TAB}
                     />
                   ))}
                 </TaskRowList>
@@ -476,6 +484,7 @@ export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
                   faceOf={faceOf}
                   today={today}
                   now={now}
+                  waitForTab={TASKS_TAB}
                 />
               </DashSection>
             ) : null}
