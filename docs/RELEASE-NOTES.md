@@ -12,6 +12,18 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **A folder binned or deleted in the studio's Drive reads "Removed in Drive" for every file at once** on the uploader's sheet. Before, files looked at in the last 10 minutes could still say "Done" beside the ones already marked removed.
 - **The Uploads card counts only what Drive still has.** Files removed in Drive are left out of the totals and named apart: "1 person · 118 of 118 files · 363 MB · 118 removed in Drive" and, on the person's row, "118 of 118 done · 118 removed in Drive" (before: "236 of 236 files · 725 MB"). A stopped card's summary does the same.
 - A file sent again right after its folder was found binned goes into a folder made again, not into the bin.
+- **Totals across links count each person once** (one person who used two links was "2 people"), and the **All files received** box shows the same totals as the card, on every link (it read "0 files · 0 bytes from nobody yet" after Make a new link).
+- **A person's file list** shows the files Drive has first; the ones removed in Drive wait behind "Show the 118 removed in Drive".
+
+### What uploaders will notice (the upload page)
+- The total at the top moves with the file rows (it lagged them by about 20 MB on a big file); a file whose bytes have all gone says "Finishing…" while the studio checks it, instead of "Uploading 100%".
+- "1 file received", not "All 1 file received".
+
+### Every screen
+- **A script error on every page is gone** ("__name is not defined", seen in the browser console on the live app): the page's first script carried a helper the Cloudflare build adds. Nothing visible changed.
+
+### For the studio's tests
+- The staging round trip and pen test cancel the test tasks they make (with a reason), so they no longer sit in the Owner's Needs you. They run on staging only.
 
 ### What the Crew will notice
 - Nothing.

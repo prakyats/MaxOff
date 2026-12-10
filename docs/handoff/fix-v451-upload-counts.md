@@ -8,6 +8,8 @@ Only this branch writes this file. Builder session reports to the advisor (`sess
 - **F4 (not reproduced):** typed `/tasks` → typed task → Back, 80 runs (desktop, 375; Back early, on load, late) on the branch: all on `/tasks`. v4.5's dismissal rule can't fire without a dialog. Waiting on the walker's exact steps (IDEAS).
 - **F5 (pre-existing since v2.0 a5839db):** tab title lag; IDEAS.
 
+- **Walk items (advisor, 10 Dec, later), commit 6491e9b:** F7 people across links by cleaned name (busiest-link count keeps two same-named devices on one link apart); F8 + F2 `receivedTotals` for the confirm facts and the closed headline; G1 `Overall.sent` = the rows' bytes (sent + in flight), `Overall.confirmed` for the time left and Carrying-on, "Finishing…" at 100 %; G2 plurals; G3 `sheetGroups` + "Show the N removed in Drive" toggle; G4 archives deliberate (owner walk F5), WORKFLOWS fixed; G5 the two staging scripts cancel their own tasks (`task_cancel`, reason "CI … run <id>"); `__name`: PRE_HYDRATION_SCRIPT defines its own (OpenNext keepNames put `__name(k2,"k2")` in staging's /login head script).
+
 ## Tests
 - pgTAP 182: plan 448 (+4: F1 lease freed; F2 bytes, removed count, card files).
 - Unit: `card-view.test.ts` (rows, headline, closed summary, progress), `drive-check.test.ts` (forgetFolderChecks on a gone file).
