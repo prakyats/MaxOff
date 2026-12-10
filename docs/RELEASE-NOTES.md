@@ -26,7 +26,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - Old rate-limit counters are cleared daily.
 
 ### Before the tag (the Owner)
-- The Cloudflare rate-limit rule on `/api/upload/*` (`docs/runbooks/cloudflare-rate-limit.md`, a second rule; on the Free plan the app's own limits stand alone).
+- No Cloudflare rule for `/api/upload/*`: the zone is on the Free plan, whose one rate-limit rule guards sign-in, so the upload API relies on the app's own limits (10 bad links a minute block a network for 15 minutes; 60 opens and 1,200 calls a minute), proved by the staging pen test (`docs/runbooks/cloudflare-rate-limit.md`).
 - Accept the leftover risks on #89 (A9/E5, B3, D, B1, S7).
 - Staging uses a test override of the space guard (S7); production ignores it.
 - **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
