@@ -103,13 +103,35 @@ function Words({ title, line }: { title: string; line: string }) {
   );
 }
 
-function CardHeading({ id, title, aside }: { id: string; title: string; aside?: ReactNode }) {
+function CardHeading({
+  id,
+  title,
+  aside,
+  oneLine = false,
+}: {
+  id: string;
+  title: string;
+  aside?: ReactNode;
+  /** Stuck now: from `md` the aside (Who to ask) shares the title's line and never wraps below it. */
+  oneLine?: boolean;
+}) {
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id={id} className="flex h-5 items-center text-sm font-semibold">
+    <div
+      className={cn(
+        "flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1",
+        oneLine && "md:flex-nowrap",
+      )}
+    >
+      <h2 id={id} className="flex h-5 shrink-0 items-center text-sm font-semibold">
         {title}
       </h2>
-      {aside ? <div className={NOTE_CLASS}>{aside}</div> : null}
+      {aside ? (
+        <div
+          className={cn(NOTE_CLASS, oneLine && "hidden min-w-0 md:flex md:flex-1 md:justify-end")}
+        >
+          {aside}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -160,6 +182,7 @@ export function StuckNow({
         <CardHeading
           id="stuck-now-title"
           title="Stuck now"
+          oneLine
           aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
         />
         <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
@@ -181,6 +204,7 @@ export function StuckNow({
       <CardHeading
         id="stuck-now-title"
         title={`Stuck now · ${stuckCount(items.length)}`}
+        oneLine
         aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
       />
       {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more ›", which shows the
@@ -273,7 +297,10 @@ function StuckSplit({
         "text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs",
         place === "rows"
           ? "border-border border-t pt-1 md:hidden"
-          : "-my-3 hidden justify-end md:flex",
+          : // One line in the header whatever the number of Admins (it scrolls sideways when they
+            // do not fit), so the rows under it never move: 44 px tall for the targets, the -my-3
+            // keeping the heading's own 20 px line.
+            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap justify-end overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex",
       )}
       data-slot="stuck-by-admin"
       data-place={place}
