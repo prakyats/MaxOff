@@ -36,3 +36,46 @@ comment on function public.upload_quota_claim(bytea, interval) is
   'organisation, else null.';
 revoke all on function public.upload_quota_claim(bytea, interval) from public, anon, authenticated;
 grant execute on function public.upload_quota_claim(bytea, interval) to service_role;
+
+-- Owner re-check walk (10 Dec 2026, data loss): "Already sent" was decided from MaxOff's records
+-- alone, so a folder binned in Drive was skipped as received. The Worker now asks Drive about the
+-- received copy before it answers "already sent"; this names that copy. Same match as
+-- upload_file_start_v2's (this uploader, by link and device key; a received file with the same
+-- cleaned folder, name and size). Null when nothing matches.
+create function public.upload_already_sent_file(
+  p_token_hash bytea, p_device_key_hash bytea, p_name text, p_relative_path text, p_size_bytes bigint)
+returns table(file_id uuid, drive_file_id text, org_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_link public.upload_links;
+  v_up public.upload_uploaders;
+  v_name text := app.upload_clean(replace(replace(coalesce(p_name, ''), '/', ''), '\', ''));
+begin
+  v_link := app.upload_public_link(p_token_hash, true);
+  if v_link.id is null then
+    return;
+  end if;
+  select u.* into v_up from public.upload_uploaders u
+  where u.link_id = v_link.id and u.device_key_hash = p_device_key_hash and p_device_key_hash is not null;
+  if v_up.id is null then
+    return;
+  end if;
+  return query
+    select f.id, f.drive_file_id, f.org_id from public.upload_files f
+    where f.uploader_id = v_up.id and f.state = 'done'
+      and f.relative_path = app.upload_clean_path(p_relative_path)
+      and f.name = v_name and f.size_bytes = p_size_bytes
+    order by f.done_at desc nulls last
+    limit 1;
+end;
+$$;
+comment on function public.upload_already_sent_file(bytea, bytea, text, text, bigint) is
+  'v4.5 owner re-check walk, service_role only: the received file "already sent" matched (the same '
+  'match as upload_file_start_v2), so the Worker can ask Drive that it is still there and not binned '
+  'before skipping the upload. No rows when nothing matches.';
+revoke all on function public.upload_already_sent_file(bytea, bytea, text, text, bigint) from public, anon, authenticated;
+grant execute on function public.upload_already_sent_file(bytea, bytea, text, text, bigint) to service_role;

@@ -97,7 +97,7 @@ test.describe("the Owner", () => {
     page,
   }) => {
     // 85% used: the warning level.
-    await connectedDrive("connected", Math.round(TB2 * 0.85));
+    await connectedDrive("connected", Math.ceil(TB2 * 0.85));
     await page.goto("/settings/drive");
     await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
     await expect(page.locator('[data-slot="drive-email"]')).toHaveText(ACCOUNT);

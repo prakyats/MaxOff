@@ -43,6 +43,8 @@ import {
   batchKey,
   interruptedWhileHidden,
   overallLine,
+  receivedSizes,
+  receivedTitle,
   overallOf,
   overallTitle,
   type PageFile,
@@ -127,7 +129,7 @@ export function UploadPage() {
   const gone = useRef(false);
   const [carryingOn, setCarryingOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [readyRows, setReadyRows] = useState(READY_ROWS);
+  const [readyRows, setReadyRows] = useState(FIRST_ROWS);
   const [privacy, setPrivacy] = useState(false);
   /** Hidden and system files left out of chosen folders (owner, 10 Dec 2026), and their sheet. */
   const [hidden, setHidden] = useState<File[]>([]);
@@ -893,13 +895,7 @@ export function UploadPage() {
       ) : null}
 
       {received ? (
-        <Centre
-          mark="tick"
-          title={`All ${overall.total - overall.unsendable} ${
-            overall.total - overall.unsendable === 1 ? "file" : "files"
-          } received`}
-          slot="upload-received"
-        >
+        <Centre mark="tick" title={receivedTitle(overall)} slot="upload-received">
           {overall.unsendable > 0 ? (
             <>
               {overall.unsendable} {overall.unsendable === 1 ? "file" : "files"} couldn&apos;t be
@@ -907,9 +903,15 @@ export function UploadPage() {
             </>
           ) : null}
           {/* "I'm done" waits just below, so the page doesn't say only "close" (walk, 10 Dec). */}
-          {sizeWords(overall.bytes)} sent to the studio for {info.taskTitle}. You can close this
-          page, or tell the studio you&apos;ve finished below.
+          {receivedSizes(overall)} for {info.taskTitle}. You can close this page, or tell the studio
+          you&apos;ve finished below.
         </Centre>
+      ) : null}
+
+      {/* Owner's walk: with hundreds of files, "Add more" sat below the whole list. Once files are
+          chosen it stays at the top, beside what is chosen; Upload is in the sticky dock. */}
+      {!stopped && !received && files.length > 0 ? (
+        <Chooser compact empty={false} onChoose={choose} />
       ) : null}
 
       {started.length > 0 ? (
@@ -923,7 +925,7 @@ export function UploadPage() {
                 className="text-muted-foreground text-sm tabular-nums"
                 data-slot="upload-overall-line"
               >
-                {overallLine(overall, { offline, secondsLeft: eta.shown })}
+                {overallLine(overall, { offline, secondsLeft: stopped ? null : eta.shown })}
               </span>
               <Meter done={overall.sent} total={overall.bytes} />
             </div>
@@ -1002,19 +1004,32 @@ export function UploadPage() {
             ))}
           </ul>
           {queued.length > readyRows ? (
-            <Button
-              variant="secondary"
-              className="self-start"
-              onClick={() => setReadyRows((n) => n + READY_ROWS)}
-              data-slot="upload-ready-more"
-            >
-              {showMoreWords(READY_ROWS, queued.length - readyRows)}
-            </Button>
+            // A view control (§14.2): no history entry. First the list's own "+ N more", then
+            // READY_ROWS at a time, so a 2,000-file choice never paints every row.
+            readyRows === FIRST_ROWS ? (
+              <button
+                type="button"
+                className="pressable min-h-11 self-start text-left text-sm underline underline-offset-4"
+                onClick={() => setReadyRows(READY_ROWS)}
+                data-slot="upload-ready-more"
+              >
+                + {queued.length - readyRows} more
+              </button>
+            ) : (
+              <Button
+                variant="secondary"
+                className="self-start"
+                onClick={() => setReadyRows((n) => n + READY_ROWS)}
+                data-slot="upload-ready-more"
+              >
+                {showMoreWords(READY_ROWS, queued.length - readyRows)}
+              </Button>
+            )
           ) : null}
         </section>
       ) : null}
 
-      {!stopped && !received ? <Chooser empty={files.length === 0} onChoose={choose} /> : null}
+      {!stopped && !received && files.length === 0 ? <Chooser empty onChoose={choose} /> : null}
 
       {offline && started.length > 0 ? (
         <Band tone="neutral" slot="upload-offline">
@@ -1215,7 +1230,7 @@ function Dock({ children }: { children: React.ReactNode }) {
   if (!children) return null;
   return (
     <div
-      className="border-border bg-card sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-0 md:bg-transparent md:px-0"
+      className="border-border bg-card sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6"
       data-slot="upload-dock"
     >
       {children}
@@ -1448,7 +1463,16 @@ function shownGroups(
   return out;
 }
 
-function Chooser({ empty, onChoose }: { empty: boolean; onChoose: (files: File[]) => void }) {
+function Chooser({
+  empty,
+  compact = false,
+  onChoose,
+}: {
+  empty: boolean;
+  /** Files are chosen: the two buttons only, on one line at the top (owner's walk). */
+  compact?: boolean;
+  onChoose: (files: File[]) => void;
+}) {
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const take = (input: HTMLInputElement | null) => {
@@ -1459,8 +1483,9 @@ function Chooser({ empty, onChoose }: { empty: boolean; onChoose: (files: File[]
   return (
     <section
       className={cn(
-        "border-control-border flex flex-col items-center gap-2.5 rounded-lg border-[1.5px] border-dashed px-4 py-5 text-center",
-        !empty && "py-3",
+        compact
+          ? "flex flex-col items-start"
+          : "border-control-border flex flex-col items-center gap-2.5 rounded-lg border-[1.5px] border-dashed px-4 py-5 text-center",
       )}
       data-slot="upload-choose"
     >
@@ -1484,7 +1509,7 @@ function Chooser({ empty, onChoose }: { empty: boolean; onChoose: (files: File[]
           </span>
         </>
       ) : null}
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className={cn("flex flex-wrap gap-2", !compact && "justify-center")}>
         <Button
           variant="secondary"
           onClick={() => filesInput.current?.click()}

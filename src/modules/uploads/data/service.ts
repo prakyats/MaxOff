@@ -520,6 +520,28 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
       return data ?? [];
     },
 
+    /** The received file "already sent" matched, to be confirmed in Drive (owner's re-check). */
+    async alreadySentFile(input: {
+      token: Hash;
+      device: Uint8Array;
+      name: string;
+      relativePath: string;
+      sizeBytes: number;
+    }): Promise<{ fileId: string; driveFileId: string | null; orgId: string } | null> {
+      const { data, error } = await client.rpc("upload_already_sent_file", {
+        p_token_hash: toBytea(input.token),
+        p_device_key_hash: toBytea(input.device),
+        p_name: input.name,
+        p_relative_path: input.relativePath,
+        p_size_bytes: input.sizeBytes,
+      });
+      if (error) throw error;
+      const row = data?.[0];
+      return row
+        ? { fileId: row.file_id, driveFileId: row.drive_file_id, orgId: row.org_id }
+        : null;
+    },
+
     async driveSeen(
       fileId: string,
       outcome: "not_found" | "trashed" | "present",

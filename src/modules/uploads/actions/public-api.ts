@@ -2,10 +2,12 @@ import "server-only";
 
 import type { ServiceSupabase } from "@/core/db/service";
 import { DriveApiError, type Fetch } from "@/core/drive/google";
-import { UploadPolicyError } from "@/core/drive/resumable";
+import { type FileSeen, UploadPolicyError } from "@/core/drive/resumable";
 import { DriveBusyError, refreshDriveQuota } from "@/core/drive/server";
 import {
+  driveFilesSeen,
   DriveUnavailableError,
+  forgetFolderChecks,
   openUploadSession,
   unsealSession,
 } from "@/core/drive/upload-session";
@@ -135,6 +137,8 @@ export type PublicDeps = {
   clock: Clock;
   /** C8: one organisation's Drive quota read again (`core/drive`). */
   refreshQuota: typeof refreshDriveQuota;
+  /** What Drive says of received files (`core/drive`): "already sent" is confirmed with it. */
+  filesSeen: typeof driveFilesSeen;
 };
 
 function defaultDeps(): PublicDeps {
@@ -145,6 +149,7 @@ function defaultDeps(): PublicDeps {
     fetchImpl: fetch,
     clock: systemClock,
     refreshQuota: refreshDriveQuota,
+    filesSeen: driveFilesSeen,
   };
 }
 
@@ -218,16 +223,39 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
       })
       .catch(() => undefined);
   }
-  const row = await deps.svc.fileStart({
-    token: call.token,
-    device: await device(data.deviceKey),
-    name: data.name,
-    relativePath: data.relativePath,
-    sizeBytes: data.sizeBytes,
-    mimeType: data.mimeType ?? null,
-    ip: call.ip,
-    userAgent: call.userAgent,
-  });
+  const deviceHash = await device(data.deviceKey);
+  const ask = () =>
+    deps.svc.fileStart({
+      token: call.token,
+      device: deviceHash,
+      name: data.name,
+      relativePath: data.relativePath,
+      sizeBytes: data.sizeBytes,
+      mimeType: data.mimeType ?? null,
+      ip: call.ip,
+      userAgent: call.userAgent,
+    });
+  let row = await ask();
+  if (row.result === "already_sent") {
+    // Owner's re-check walk (data loss): a received file counts as already sent only once Drive
+    // confirms its copy is there and not in the bin (a binned folder bins what is in it). A copy
+    // gone is recorded "Removed in Drive" and the file is started again (its folders are made
+    // again, R3); a copy Drive cannot answer for is never skipped: the file asks again soon.
+    const confirmed = await confirmReceived(
+      {
+        token: call.token,
+        device: deviceHash,
+        name: data.name,
+        relativePath: data.relativePath,
+        sizeBytes: data.sizeBytes,
+      },
+      deps,
+    );
+    if (confirmed === "unknown") {
+      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
+    }
+    if (confirmed === "gone") row = await ask();
+  }
   switch (row.result) {
     case "already_sent":
       return { kind: "already_sent", refused: "already_sent" };
@@ -240,6 +268,42 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
     case "start":
       return openSession(row, call, deps, data.sessionGone);
   }
+}
+
+/**
+ * Whether the received copy "already sent" matched is still in Drive: "there", "gone" (not found or
+ * in the bin; recorded as Removed in Drive), or "unknown" (Drive could not be asked).
+ */
+async function confirmReceived(
+  match: {
+    token: Uint8Array;
+    device: Uint8Array;
+    name: string;
+    relativePath: string;
+    sizeBytes: number;
+  },
+  deps: PublicDeps,
+): Promise<"there" | "gone" | "unknown"> {
+  const found = await deps.svc.alreadySentFile(match);
+  if (!found) return "gone";
+  if (!found.driveFileId) return "unknown";
+  const now = deps.clock();
+  const seen = await deps
+    .filesSeen({
+      service: deps.service,
+      orgId: found.orgId,
+      driveFileIds: [found.driveFileId],
+      fetchImpl: deps.fetchImpl,
+      now,
+    })
+    .catch(() => new Map<string, FileSeen>());
+  const outcome = seen.get(found.driveFileId);
+  if (outcome === undefined) return "unknown";
+  if (outcome === "present") return "there";
+  await deps.svc.driveSeen(found.fileId, outcome, now);
+  // Its folder may have been binned with it: the next session asks Drive about its folder again.
+  forgetFolderChecks();
+  return "gone";
 }
 
 /**

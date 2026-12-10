@@ -7822,6 +7822,20 @@ export type Database = {
         Returns: undefined;
       };
       unused_usage: { Args: { kind: string; target_id: string }; Returns: Json };
+      upload_already_sent_file: {
+        Args: {
+          p_device_key_hash: string;
+          p_name: string;
+          p_relative_path: string;
+          p_size_bytes: number;
+          p_token_hash: string;
+        };
+        Returns: {
+          drive_file_id: string;
+          file_id: string;
+          org_id: string;
+        }[];
+      };
       upload_card: { Args: { p_task_id: string }; Returns: Json };
       upload_daily_limit_hit: {
         Args: { p_at: string; p_link_id: string };

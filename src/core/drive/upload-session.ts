@@ -16,6 +16,8 @@ import {
   shareWithLink,
 } from "./google";
 import { markChecked, recentlyChecked, repairIfGone } from "./repair";
+
+export { forgetChecks as forgetFolderChecks } from "./repair";
 import {
   ensureSubfolderChain,
   type FileFacts,

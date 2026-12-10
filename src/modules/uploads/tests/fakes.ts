@@ -42,6 +42,11 @@ export function fakeService(
     dailyLimitHit: vi.fn(async () => new Date("2026-11-25T10:15:00Z")),
     driveCheckClaim: vi.fn(async () => []),
     driveSeen: vi.fn(async () => "missing_in_drive"),
+    alreadySentFile: vi.fn(async () => ({
+      fileId: "file-sent",
+      driveFileId: "drive-sent",
+      orgId: "org-1",
+    })),
     ...overrides,
   };
   return svc as unknown as FakeService;

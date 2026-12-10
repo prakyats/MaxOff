@@ -15,6 +15,8 @@ import {
   overallLine,
   overallOf,
   overallTitle,
+  receivedSizes,
+  receivedTitle,
   type PageFile,
   progressWords,
   rowOf,
@@ -152,6 +154,27 @@ describe("the overall line", () => {
     expect(overallOf([...held, ...files.slice(1, 2)]).anyHeld).toBe(true);
     expect(overallOf(files).anyHeld).toBe(false);
   });
+  it("the finished screen splits what was sent now from what was already there", () => {
+    const base = {
+      total: 217,
+      failed: 0,
+      unsendable: 0,
+      sent: 0,
+      allFinished: true,
+      moving: false,
+      anyHeld: false,
+    };
+    const all = { ...base, done: 217, bytes: 717 * 1024 ** 2, skipped: 0, skippedBytes: 0 };
+    expect(receivedTitle(all)).toBe("All 217 files received");
+    expect(receivedSizes(all)).toBe("717 MB sent to the studio");
+    const mostly = { ...all, skipped: 215, skippedBytes: 715 * 1024 ** 2 };
+    expect(receivedTitle(mostly)).toBe("2 sent · 215 already received earlier");
+    expect(receivedSizes(mostly)).toBe("2 MB sent now · 715 MB already with the studio");
+    expect(receivedTitle({ ...all, skipped: 217, skippedBytes: all.bytes })).toBe(
+      "All 217 files already received earlier",
+    );
+  });
+
   it("all finished once every handed-over file is done or not sendable", () => {
     expect(overallOf([file({ verdict: { state: "done" } })]).allFinished).toBe(true);
     expect(overallOf(files).allFinished).toBe(false);
@@ -176,11 +199,26 @@ describe("the overall line", () => {
       bytes: 127_000_000,
     };
     expect(
-      secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, 1.5),
+      secondsLeft(
+        { ...many, allFinished: false, moving: true, anyHeld: false, skipped: 0, skippedBytes: 0 },
+        16_000,
+        1.5,
+      ),
     ).toBe(440);
     expect(
       etaWords(
-        secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, 1.5),
+        secondsLeft(
+          {
+            ...many,
+            allFinished: false,
+            moving: true,
+            anyHeld: false,
+            skipped: 0,
+            skippedBytes: 0,
+          },
+          16_000,
+          1.5,
+        ),
       ),
     ).toBe(" · about 7 min left");
     // Large files: bytes decide.
@@ -193,10 +231,18 @@ describe("the overall line", () => {
       bytes: 4_000_000_000,
     };
     expect(
-      secondsLeft({ ...big, allFinished: false, moving: true, anyHeld: false }, 5_000_000, 0.01),
+      secondsLeft(
+        { ...big, allFinished: false, moving: true, anyHeld: false, skipped: 0, skippedBytes: 0 },
+        5_000_000,
+        0.01,
+      ),
     ).toBe(600);
     expect(
-      secondsLeft({ ...many, allFinished: false, moving: true, anyHeld: false }, 16_000, null),
+      secondsLeft(
+        { ...many, allFinished: false, moving: true, anyHeld: false, skipped: 0, skippedBytes: 0 },
+        16_000,
+        null,
+      ),
     ).toBeNull();
   });
   it("progress words share a unit where they can", () => {
@@ -315,6 +361,8 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
     allFinished: false,
     moving: true,
     anyHeld: false,
+    skipped: 0,
+    skippedBytes: 0,
   });
   /** A run sampled every 2 s, the files done at each sample given by `doneAt`. */
   function run(doneAt: (sample: number) => number, samples: number) {

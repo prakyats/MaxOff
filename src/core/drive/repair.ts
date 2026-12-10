@@ -11,8 +11,12 @@
 import type { CachedFolder, FolderClaim } from "./ensure";
 import type { SubfolderChain } from "./resumable";
 
-/** How long a folder found usable is not asked about again, in this Worker. */
-export const FOLDER_CHECK_MS = 10 * 60_000;
+/**
+ * How long a folder found usable is not asked about again, in this Worker: a minute (owner's
+ * re-check walk: a folder binned minutes after its last check took new files into the bin). One
+ * metadata call per folder per minute.
+ */
+export const FOLDER_CHECK_MS = 60_000;
 /** Folders remembered at most (a Worker lives for many uploads, never this many folders). */
 const CHECKED_MAX = 5_000;
 
@@ -29,7 +33,10 @@ export function markChecked(folderId: string, now: number): void {
   checked.set(folderId, now);
 }
 
-/** For tests: forget every check. */
+/**
+ * Forgets every check: a received copy was just found gone (a folder may have been binned), so the
+ * next session asks Drive about its folder again.
+ */
 export function forgetChecks(): void {
   checked.clear();
 }

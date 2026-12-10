@@ -396,3 +396,65 @@ test.describe("the page and its API (plan B5, J)", () => {
     expect(get.status()).toBe(405);
   });
 });
+
+test.describe("hundreds of files chosen (owner's re-check walk)", () => {
+  test("Upload and Add more are on screen without scrolling, the list collapsed", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const link = await linkFor(browser, info, "many");
+    await page.goto(link);
+    await page.getByLabel("Your name").fill("Many");
+    await page.getByRole("button", { name: "Continue" }).click();
+    const files = Array.from({ length: 600 }, (_, i) => ({
+      name: `still-${String(i).padStart(4, "0")}.jpg`,
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(`file ${i}`),
+    }));
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(files);
+    const send = page.getByRole("button", { name: "Upload 600 files" });
+    await expect(send).toBeVisible();
+    await expect(send).toBeInViewport();
+    await expect(page.locator('[data-slot="upload-choose-files"]')).toBeInViewport();
+    // The list shows its first rows; the rest are one tap away, with no history entry.
+    const ready = page.locator('[data-slot="upload-ready"]');
+    await expect(ready.locator("li")).toHaveCount(4);
+    const before = await page.evaluate(() => history.length);
+    await page.locator('[data-slot="upload-ready-more"]').click();
+    await expect(ready.locator("li")).toHaveCount(100);
+    expect(await page.evaluate(() => history.length)).toBe(before);
+    await expect(send).toBeInViewport();
+  });
+
+  test("2,000 files chosen paint quickly (the list is never drawn whole)", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const link = await linkFor(browser, info, "two thousand");
+    await page.goto(link);
+    await page.getByLabel("Your name").fill("Thousands");
+    await page.getByRole("button", { name: "Continue" }).click();
+    const files = Array.from({ length: 2000 }, (_, i) => ({
+      name: `f-${i}.jpg`,
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(`${i}`),
+    }));
+    // Long tasks on the page's thread while the choice is handled (a frame drop is one over 50 ms).
+    await page.evaluate(() => {
+      (window as unknown as { longest: number }).longest = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const w = window as unknown as { longest: number };
+          w.longest = Math.max(w.longest, entry.duration);
+        }
+      }).observe({ type: "longtask", buffered: false });
+    });
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(files);
+    await expect(page.getByRole("button", { name: "Upload 2000 files" })).toBeInViewport();
+    await expect(page.locator('[data-slot="upload-ready"] li')).toHaveCount(4);
+    const longest = await page.evaluate(() => (window as unknown as { longest: number }).longest);
+    expect(longest, "no single task blocks the page for long").toBeLessThan(500);
+  });
+});

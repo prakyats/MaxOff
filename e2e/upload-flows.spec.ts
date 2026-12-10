@@ -604,8 +604,10 @@ test.describe("big batches and folders (owner walk, 10 Dec 2026)", () => {
     const before = ((await fake("state")) as FakeState).sessions.filter((s) => s.done).length;
     await page.locator('input[aria-label="Choose files"]').setInputFiles(chosen);
     await page.getByRole("button", { name: "Upload 9 files" }).click();
+    // The files whose arrival the server had recorded are skipped (and said so); a file whose done
+    // report had not landed resumes its own session instead.
     await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 9 files received",
+      /All 9 files received|\d+ sent · \d+ already received earlier/,
       {
         timeout: 60_000,
       },
@@ -709,8 +711,9 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
     /of 12 files arrived from this device/,
   );
   await chooseFolder();
+  // The files that had arrived are skipped (Drive confirms them), and the screen says so.
   await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-    "All 12 files received",
+    /^\d+ sent · \d+ already received earlier/,
     { timeout: 60_000 },
   );
   const sent = ((await fake("state")) as FakeState).sessions.filter((s) => s.done);
@@ -1112,5 +1115,84 @@ test.describe("review 3, R3: a folder binned or deleted in Drive is made again",
     expect(gone.id).not.toBe(uploaderFolder);
     expect(gone.name).toBe("Gone");
     expect(gone.parents![0]).toBe(taskFolder);
+  });
+});
+
+test.describe("already sent only while Drive has the copy (owner's re-check walk, data loss)", () => {
+  /** A folder "Me" with three photos, on disk. */
+  function meFolder(): string {
+    const root = mkdtempSync(join(tmpdir(), "maxoff-me-"));
+    mkdirSync(join(root, "Me"));
+    for (const n of [1, 2, 3])
+      writeFileSync(join(root, "Me", `photo-${n}.jpg`), bytes(15_000, 80 + n));
+    return join(root, "Me");
+  }
+
+  async function sendMe(page: Page, folder: string): Promise<void> {
+    await page.locator('input[aria-label="Choose a folder"]').setInputFiles(folder);
+    await page.getByRole("button", { name: "Upload 3 files" }).click();
+  }
+
+  test("a folder binned in Drive and chosen again: every file is sent again", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { taskId, link } = await linkFor(browser, info, "binned me");
+    await asUploader(page, link, "Binned");
+    const folder = meFolder();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+    );
+    // The owner bins the folder the files went into, in Drive.
+    const first = (await fake("state")) as FakeState;
+    const photo = first.files.find((f) => f.name === "photo-1.jpg")!;
+    await fake(`trash/${photo.parents![0]}`);
+    await page.getByRole("button", { name: "Send more files" }).click();
+    await sendMe(page, folder);
+    // Nothing is skipped: Drive no longer has them; all three go again, into a fresh folder.
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+      { timeout: 60_000 },
+    );
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    // Three new copies, in a folder made again (the binned one keeps the old copies, in the bin).
+    const binned = photo.parents![0];
+    expect(
+      state.files.filter((f) => f.name.startsWith("photo-") && f.parents?.[0] !== binned),
+    ).toHaveLength(3);
+    const rows = await serviceSelect<{ state: string }>(
+      `upload_files?task_id=eq.${taskId}&select=state`,
+    );
+    // Three recorded Removed in Drive (history kept), three received again.
+    expect(rows.filter((r) => r.state === "missing_in_drive")).toHaveLength(3);
+    expect(rows.filter((r) => r.state === "done")).toHaveLength(3);
+  });
+
+  test("a file deleted in Drive is sent again; the others are already received", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "deleted one");
+    await asUploader(page, link, "Deleted");
+    const folder = meFolder();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+    );
+    const first = (await fake("state")) as FakeState;
+    await fake(`remove/${first.files.find((f) => f.name === "photo-2.jpg")!.id}`);
+    await page.getByRole("button", { name: "Send more files" }).click();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "1 sent · 2 already received earlier",
+      { timeout: 60_000 },
+    );
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    expect(state.sessions.filter((s) => s.name === "photo-2.jpg" && s.done)).toHaveLength(2);
   });
 });

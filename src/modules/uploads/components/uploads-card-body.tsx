@@ -21,9 +21,9 @@ import {
   canMakeLink,
   cardChip,
   cardSummary,
+  closedSummary,
   driveFolderUrl,
   maskedLink,
-  sizeOf,
   stoppedLine,
   uploaderChips,
   uploaderFilesLine,
@@ -175,10 +175,7 @@ export function UploadsCardBody({
 
       {card.state === "stopped" ? (
         <div className="flex flex-col gap-1 px-4 pb-3" data-slot="uploads-closed">
-          <p className="text-sm font-medium">
-            {card.files} {card.files === 1 ? "file" : "files"} · {sizeOf(card.bytes)} from{" "}
-            {card.people} {card.people === 1 ? "person" : "people"}
-          </p>
+          <p className="text-sm font-medium">{closedSummary(card)}</p>
           <p className="text-muted-foreground text-sm">{stoppedLine(card, viewerName)}</p>
         </div>
       ) : null}

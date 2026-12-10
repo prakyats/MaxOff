@@ -21,6 +21,7 @@ import {
   uploaderChips,
   uploaderFilesLine,
   uploaderProgress,
+  closedSummary,
 } from "../domain/card-view";
 
 // 18 Nov 2026, 2:30 pm IST.
@@ -167,8 +168,38 @@ describe("the card's words", () => {
       done: 1_800_000,
       total: 2_100_000,
     });
-    // A closed link: nothing is still to send.
-    expect(uploaderProgress(midway, false).line).toBe("751 KB of 2 MB");
+    // A closed link: the rest was never sent; the bytes say what arrived.
+    expect(uploaderProgress(midway, false)).toEqual({
+      line: "751 KB received",
+      done: 3,
+      total: 41,
+    });
+  });
+
+  it("a closed link counts its never-sent files on their own line (re-check, step 10/11)", () => {
+    const stopped = uploader({ filesDone: 286, declaredFiles: 379, bytesDone: 822 * 1024 ** 2 });
+    expect(uploaderFilesLine(stopped, false)).toBe("286 of 379 done · 93 not sent");
+    expect(uploaderFilesLine(stopped, true)).toBe("286 of 379 done · 93 still to send");
+  });
+
+  it("a closed card's headline counts every link's files (re-check, step 11)", () => {
+    const c = card({
+      state: "stopped",
+      files: 0,
+      bytes: 0,
+      people: 0,
+      uploaders: [
+        uploader({
+          id: "old",
+          currentLink: false,
+          filesDone: 285,
+          filesRemoved: 1,
+          bytesDone: 822 * 1024 ** 2,
+        }),
+      ],
+    });
+    expect(closedSummary(c)).toBe("286 files · 822 MB from 1 person");
+    expect(closedSummary(card({ state: "stopped", uploaders: [] }))).toBe("No files received");
   });
 
   it("a row's files line: removed in Drive counts as received", () => {

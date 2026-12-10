@@ -62,6 +62,20 @@ export function whenWords(at: string, now: Date): string {
   return dayKeyWords(when) === dayKeyWords(now) ? clockWords(when) : dayClockWords(when);
 }
 
+/**
+ * A closed card's headline (owner's re-check, step 11): everything the task received, on every
+ * link, so "All files received" after a new link never reads "0 files · 0 bytes from 0 people".
+ */
+export function closedSummary(card: UploadCard): string {
+  const sent = card.uploaders.filter((u) => u.filesDone + u.filesRemoved > 0);
+  const files = sent.reduce((n, u) => n + u.filesDone + u.filesRemoved, 0);
+  const bytes = sent.reduce((n, u) => n + u.bytesDone, 0);
+  if (files === 0) return "No files received";
+  return `${files} ${files === 1 ? "file" : "files"} · ${sizeWords(bytes)} from ${sent.length} ${
+    sent.length === 1 ? "person" : "people"
+  }`;
+}
+
 /** People, files and data on the link the card shows: "3 people · 43 of 52 files · 51.9 GB". */
 export function cardSummary(card: UploadCard): string | null {
   const current = card.uploaders.filter((u) => u.currentLink);
@@ -104,9 +118,11 @@ export function uploaderFilesLine(u: UploadCardUploader, linkOpen = true): strin
   const notFinished = u.filesNotFinished + (linkOpen ? 0 : u.filesUploading);
   if (linkOpen && u.filesUploading > 0) parts.push(`${u.filesUploading} in progress`);
   if (notFinished > 0) parts.push(`${notFinished} not finished`);
-  // F2 (walk): the rest of a big batch, so it never looks nearly done.
-  const waiting = linkOpen ? notStartedOf(u) : 0;
-  if (waiting > 0) parts.push(`${waiting} still to send`);
+  // F2 (walk): the rest of a big batch, so it never looks nearly done. On a closed link they were
+  // never sent (owner's re-check: "93 not sent" sat inside "of 379" with no line of its own).
+  const notStarted = notStartedOf(u);
+  if (notStarted > 0)
+    parts.push(linkOpen ? `${notStarted} still to send` : `${notStarted} not sent`);
   if (u.filesHeld > 0) parts.push(`${u.filesHeld} waiting for space`);
   if (u.filesFailed > 0) parts.push(`${u.filesFailed} failed`);
   if (!linkOpen && u.saidDoneAt) parts.push('said "I\'m done"');
@@ -126,10 +142,11 @@ export function uploaderProgress(
   u: UploadCardUploader,
   linkOpen = true,
 ): { line: string; done: number; total: number } {
-  const waiting = linkOpen ? notStartedOf(u) : 0;
-  if (waiting > 0) {
+  // Some of the batch never reached the server (still to send, or never sent on a closed link):
+  // its sizes are unknown, so bytes say what arrived and the bar follows the files (W3).
+  if (notStartedOf(u) > 0) {
     return {
-      line: `${sizeWords(u.bytesDone)} so far`,
+      line: `${sizeWords(u.bytesDone)} ${linkOpen ? "so far" : "received"}`,
       done: u.filesDone + u.filesRemoved,
       total: Math.max(filesOf(u), 1),
     };

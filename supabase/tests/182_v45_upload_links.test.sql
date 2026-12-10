@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(441);
+select plan(444);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -277,10 +277,11 @@ select is((select count(*) from unnest(array[
     'public.upload_declare(bytea, bytea, integer, integer)', 'public.upload_token_known(bytea)',
     'public.upload_session_put(uuid, text, text, text, boolean)', 'public.drive_folder_mark_shared(uuid, uuid)',
     'public.drive_folder_claim_release(uuid, text, text)', 'public.upload_rate_gate(bytea, timestamptz, boolean)',
-    'public.upload_quota_claim(bytea, interval)', 'public.upload_folder_replace(uuid, text, text, text)']) f
+    'public.upload_quota_claim(bytea, interval)', 'public.upload_folder_replace(uuid, text, text, text)',
+    'public.upload_already_sent_file(bytea, bytea, text, text, bigint)']) f
   where has_function_privilege('service_role', f, 'execute') and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('authenticated', f, 'execute')),
-  29::bigint, 'the twenty-nine public API and job functions: service_role only, never anon or authenticated');
+  30::bigint, 'the thirty public API and job functions: service_role only, never anon or authenticated');
 -- The space guard's test override (S7, 20261125191730): the old start is a thin wrapper of _v2 with the
 -- decided 10 GB / 10 GB, so the rule lives once, and _v2 is security definer with an empty search_path.
 select ok((select pg_get_functiondef(p.oid) like '%public.upload_file_start_v2(%, 10000000000, 10000000000)%'
@@ -755,6 +756,16 @@ select ok((pg_temp.uploader('u_sam')).first_file_at is not null, 'the uploader''
 select pg_temp.as_service();
 select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 'clip1.mp4', 'Day 1/Cam A', 1000000000, null, null, null),
   jsonb_build_object('result', 'already_sent'), 'the same file from the same uploader: already sent (plan B4)');
+-- Owner's re-check walk (data loss): the received copy "already sent" matched, for the Worker to
+-- confirm in Drive before it skips the file.
+select is((select drive_file_id from public.upload_already_sent_file(pg_temp.h('tok-1'), pg_temp.h('dev-sam'),
+            'clip1.mp4', 'Day 1/Cam A', 1000000000)),
+  (select drive_file_id from public.upload_files where id = pg_temp.fx('f1')),
+  'already sent names the received copy (its Drive id) for the Worker to confirm');
+select is((select count(*) from public.upload_already_sent_file(pg_temp.h('tok-1'), pg_temp.h('dev-sam'),
+            'clip1.mp4', 'Day 1/Cam A', 999)), 0::bigint, 'a different size matches nothing');
+select is((select count(*) from public.upload_already_sent_file(pg_temp.h('tok-1'), pg_temp.h('dev-jo'),
+            'clip1.mp4', 'Day 1/Cam A', 1000000000)), 0::bigint, 'another uploader''s copy is never named');
 select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-jo'), 'clip1.mp4', 'Day 1/Cam A', 1000000000, null, null, null) ->> 'result',
   'start', 'another uploader''s identical file is not "already sent" (no probing)');
 select is(pg_temp.code(format('select public.upload_file_done(%L, %L, 1000000000, null, null, null)',

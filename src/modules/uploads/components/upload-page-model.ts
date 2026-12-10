@@ -249,6 +249,9 @@ export type Overall = {
   moving: boolean;
   /** A file is held for space (H2, owner's walk): no time left can be told while it waits. */
   anyHeld: boolean;
+  /** Files skipped as already received (Drive confirmed the copy), and their bytes. */
+  skipped: number;
+  skippedBytes: number;
 };
 
 export function overallOf(files: readonly PageFile[]): Overall {
@@ -258,10 +261,15 @@ export function overallOf(files: readonly PageFile[]): Overall {
   let unsendable = 0;
   let moving = false;
   let held = 0;
+  let skipped = 0;
+  let skippedBytes = 0;
   for (const file of started) {
     const row = rowOf(file);
     if (row.label === "Done" || row.label === "Already sent") done += 1;
-    else if (row.dead) unsendable += 1;
+    if (row.label === "Already sent") {
+      skipped += 1;
+      skippedBytes += file.size;
+    } else if (row.dead) unsendable += 1;
     else if (row.tone === "danger") failed += 1;
     if (!row.finished && !(row.tone === "danger")) {
       moving = true;
@@ -278,7 +286,30 @@ export function overallOf(files: readonly PageFile[]): Overall {
     allFinished: started.length > 0 && started.every((file) => rowOf(file).finished),
     moving,
     anyHeld: held > 0,
+    skipped,
+    skippedBytes,
   };
+}
+
+/**
+ * The finished screen's title, honest about skips (owner's re-check walk: 215 skipped files read
+ * "All 217 files received · 717 MB sent"): "All 9 files received" when every file was sent now,
+ * else "2 sent · 215 already received earlier".
+ */
+export function receivedTitle(overall: Overall): string {
+  const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+  const handled = overall.total - overall.unsendable;
+  if (overall.skipped === 0) return `All ${files(handled)} received`;
+  const sent = handled - overall.skipped;
+  if (sent === 0) return `All ${files(overall.skipped)} already received earlier`;
+  return `${sent} sent · ${overall.skipped} already received earlier`;
+}
+
+/** "717 MB sent to the studio", or "2.1 MB sent now · 715 MB already there". */
+export function receivedSizes(overall: Overall): string {
+  if (overall.skipped === 0) return `${sizeWords(overall.bytes)} sent to the studio`;
+  const sentBytes = overall.bytes - overall.skippedBytes;
+  return `${sizeWords(sentBytes)} sent now · ${sizeWords(overall.skippedBytes)} already with the studio`;
 }
 
 /** "8 of 12 done · 1 failed" */

@@ -67,6 +67,11 @@ function deps(svc = fakeService(), fetchImpl: typeof fetch = fetch): PublicDeps 
     fetchImpl,
     clock: () => NOW,
     refreshQuota: vi.fn(async () => undefined),
+    // Drive has every received copy (the "already sent" check), unless a test says otherwise.
+    filesSeen: vi.fn<PublicDeps["filesSeen"]>(
+      async ({ driveFileIds }) =>
+        new Map(driveFileIds.map((id): [string, "present"] => [id, "present"])),
+    ),
   };
 }
 
@@ -629,6 +634,65 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       );
       expect(await json(response)).toEqual({ ok: true, data });
     }
+  });
+
+  describe("already sent only when Drive still has the copy (owner's re-check walk)", () => {
+    it("a copy Drive has is already sent", async () => {
+      const svc = fakeService({ fileStart: vi.fn(async () => ({ result: "already_sent" })) });
+      const d = deps(svc);
+      const response = await handleUploadApi(
+        "start",
+        call("start", { deviceKey: DEVICE_KEY, name: "a", sizeBytes: 3 }),
+        d,
+      );
+      expect(await json(response)).toEqual({
+        ok: true,
+        data: { kind: "already_sent", refused: "already_sent" },
+      });
+      expect(d.filesSeen).toHaveBeenCalledWith(
+        expect.objectContaining({ orgId: "org-1", driveFileIds: ["drive-sent"] }),
+      );
+    });
+
+    it.each(["trashed", "not_found"] as const)(
+      "a copy %s in Drive is recorded Removed and the file starts again",
+      async (outcome) => {
+        const fileStart = vi
+          .fn()
+          .mockResolvedValueOnce({ result: "already_sent" })
+          .mockResolvedValueOnce({ result: "wait", seconds: 5, reason: "busy" });
+        const svc = fakeService({ fileStart });
+        const d = deps(svc);
+        d.filesSeen = vi.fn<PublicDeps["filesSeen"]>(
+          async () => new Map([["drive-sent", outcome]]),
+        );
+        const response = await handleUploadApi(
+          "start",
+          call("start", { deviceKey: DEVICE_KEY, name: "a", sizeBytes: 3 }),
+          d,
+        );
+        expect(svc.driveSeen).toHaveBeenCalledWith("file-sent", outcome, NOW);
+        // Asked again: the database no longer finds it received, so the file goes ahead.
+        expect(fileStart).toHaveBeenCalledTimes(2);
+        expect(await json(response)).toMatchObject({ ok: true, data: { kind: "wait" } });
+      },
+    );
+
+    it("Drive that cannot answer never makes a file already sent", async () => {
+      const svc = fakeService({ fileStart: vi.fn(async () => ({ result: "already_sent" })) });
+      const d = deps(svc);
+      d.filesSeen = vi.fn<PublicDeps["filesSeen"]>(async () => new Map());
+      const response = await handleUploadApi(
+        "start",
+        call("start", { deviceKey: DEVICE_KEY, name: "a", sizeBytes: 3 }),
+        d,
+      );
+      expect(await json(response)).toEqual({
+        ok: true,
+        data: { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 },
+      });
+      expect(svc.driveSeen).not.toHaveBeenCalled();
+    });
   });
 
   it("an empty file is refused before a row is made", async () => {
