@@ -11,6 +11,13 @@ Only this branch writes this file. The history below was moved here from this br
   - pgTAP renumbered above main's highest (181): v4.0 `144`→`182`, `145`→`183`; v4.5 `146`→`184`. Follow v4.0's numbers if they differ when it lands.
   - `00_core_base`: internal helpers 138 + main 18 + v4.5 13 = 169. `40_notifications_core`: kinds 69 + main 3 + v4.0/v4.5 10 = 82.
   - RELEASE-NOTES: "ships in the combined release" removed (each version ships on its own tag).
+- **Speed gate (advisor, 10 Dec):** the CI `speed-ab` job (Owner, Admin, Crew, same machine) is the gate; no separate local A/B. Plus ONE Preview `perf-probe` of `/upload` against staging for the 600 ms TTFB cap only: dispatch with `also=/upload` (main answers 404 there, so it is judged on the cap alone).
+- **PR body's declared reads** (paste under "### Speed"; confirm against the run's read-log diff):
+  ```speed-ab-reads
+  + [owner] POST /rest/v1/rpc/upload_card
+  + [admin] POST /rest/v1/rpc/upload_card
+  ```
+  `upload_card` is the task page's Uploads card, read beside the task's first wave (`startEarly`) for anyone with `uploads.manage` (Owner, Admin); Crew have no such read. `/upload` itself reads nothing on the server (the token is in the `#fragment`). v4.0's own reads (`drive_status` on Settings) come in through `main`.
 - Still before READY: the same-machine A/B (scope in the handoff below), `/upload`'s standalone warm TTFB and last byte from a runner, the owner's written acceptance of the leftover risks (A9/E5, B3, D, B1, S7) at the walk.
 
 ## Earlier handoff (moved from PROGRESS, unchanged)
