@@ -173,6 +173,10 @@ test.describe("Where work is stuck", () => {
       await hydrated(page);
       const stuckNow = page.locator('[data-slot="stages-report"]:visible [data-slot="stuck-now"]');
       const rows = stuckNow.locator('[data-slot="stuck-row"]');
+      // The card streams in after the page: count once the fixtures' rows are there.
+      for (const name of names) {
+        await expect(rows.filter({ hasText: `${name} · Stuck reel` })).toHaveCount(1);
+      }
       const all = await rows.count();
       expect(all).toBeGreaterThanOrEqual(5);
       await expect(rows.filter({ visible: true })).toHaveCount(4);
