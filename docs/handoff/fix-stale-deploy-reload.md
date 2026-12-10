@@ -16,8 +16,9 @@
 - IDEAS "Flaky on main": pgTAP 81 test 21, auth.spec:80 [desktop], instant-skeleton:635 [mobile].
 
 ## State
-- Local: typecheck, lint, format, unit, build, budget (see PR). No Docker here: pgTAP and Playwright run in CI.
-- Waits for the advisor's GO (v4.0 first), then ONE push and the PR.
+- PR #217. **Owner walk passed (10 Dec 2026)** on the branch preview.
+- First PR run 48454576035: the new test failed at all three widths on the reload guard (the Reload's load of `/me` was not declared); fixed with `reloadGuard.allow(/\/me$/)`. Shard 1 was a runner port clash (port held by GitHub's `hosted-compute-` agent), and shard 5 was the listed `eod-report` flake; neither is this PR's.
+- Next: the new head's full PR run → merge (advisor).
 
 ## Walk (owner, phone)
 1. Open MaxOff on the release preview; Me → Edit profile; type a phone; leave the tab open.

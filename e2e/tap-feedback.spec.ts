@@ -649,6 +649,7 @@ test.describe("a commit button shows it is working", () => {
   test("a tab older than the deployment: the notice, the typed value kept, and Reload", async ({
     page,
     isMobile,
+    reloadGuard,
   }, info) => {
     await openProfileEdit(page, info, isMobile);
     await page.getByLabel("Phone").fill("+91 90000 00059");
@@ -704,6 +705,8 @@ test.describe("a commit button shows it is working", () => {
     // One tap reloads the same address; the new page has no notice. The unsaved edit still gets
     // the browser's own "Leave site?" (`useLeaveGuard`), so a reload never drops it unasked.
     page.once("dialog", (dialog) => void dialog.accept());
+    // The one document load this test asks for: the notice's Reload, a full load of /me.
+    reloadGuard.allow(/\/me$/);
     await Promise.all([
       page.waitForEvent("load"),
       page.locator('[data-slot="app-updated-reload"]').click(),
