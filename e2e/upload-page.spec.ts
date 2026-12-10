@@ -226,6 +226,8 @@ test.describe("anyone with the link", () => {
 
     const random = "A".repeat(43);
     for (const address of [link, "/upload#short", `/upload#${random}`, "/upload"]) {
+      // Each opened fresh, as from a message: not a change after "#" in the same page.
+      await page.goto("about:blank");
       await page.goto(address);
       await expect(page.getByRole("heading", { name: BAD })).toBeVisible();
       await expect(page.locator('[data-slot="upload-bad"]')).not.toContainText(
