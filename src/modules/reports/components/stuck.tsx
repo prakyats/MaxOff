@@ -300,7 +300,7 @@ function StuckSplit({
           : // One line in the header whatever the number of Admins (it scrolls sideways when they
             // do not fit), so the rows under it never move: 44 px tall for the targets, the -my-3
             // keeping the heading's own 20 px line.
-            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap justify-end overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex",
+            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap justify-end overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex [&::-webkit-scrollbar]:hidden",
       )}
       data-slot="stuck-by-admin"
       data-place={place}
