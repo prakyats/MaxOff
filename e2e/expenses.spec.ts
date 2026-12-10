@@ -6,6 +6,7 @@ import { addISTDays, todayIST } from "../src/core/time";
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
   resetAttendanceAndLeave,
   resetExpenseClaims,
@@ -219,6 +220,7 @@ test("Settings → Expenses: the Owner's categories and receipt amount", async (
   test.skip(info.project.name !== "desktop", "one organization: the desktop project owns it");
   await signInOwner(page);
   await page.goto("/settings");
+  await hydrated(page);
   await page.getByRole("link", { name: "Expenses" }).click();
   await expect(page).toHaveURL(/\/settings\/expenses$/);
   const list = page.locator('[data-slot="list-items"]');
@@ -325,9 +327,8 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     await dialog.getByLabel("What was it for?").fill("Lunch at the shoot");
     await dialog.getByRole("button", { name: "Add claim" }).click();
     await expect(dialog).toBeHidden();
-    // A dialog closed by its button leaves its entry spent (3.4 mechanics 5): start clean.
-    await page.goto("/my-day");
-    await page.goto("/leave/expenses");
+    // The form's commit backed its entry out, and the category select's (overlay-history, the
+    // v3.5 walk): nothing is left behind, so the stack below is My Day, then Expenses.
     await claimRows(page).first().getByRole("button", { name: "Withdraw" }).click();
     const withdraw = page.getByRole("alertdialog", { name: "Withdraw this claim?" });
     await expect(withdraw).toBeVisible();
@@ -381,6 +382,7 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     await runInstalled(page);
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: "Expenses" }).click();
     await expect(page).toHaveURL(/\/settings\/expenses$/);
     const actions = page.locator('[data-slot="list-item-actions"]');
@@ -427,4 +429,43 @@ test.describe("installed: the back order of the claim form and the Owner's revie
       { url: /\/today$/ },
     ]);
   });
+});
+
+// v3.13 (owner 8 Dec 2026): Settings → Expenses → Pay day, the Owner's (one project: the organisation's
+// setting is shared, so the parallel projects never race on it). A day outside 1–28 is refused with
+// its message; a saved day reads back after a reload; the default is restored after.
+test("v3.13: the Owner sets the pay day; a day outside 1 to 28 is refused", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "one project changes the shared setting");
+  await signInOwner(page);
+  await page.goto("/settings/expenses");
+  const form = page.locator('[data-slot="pay-day-form"]');
+  const field = form.getByLabel("Pay day: day of the month");
+  const save = form.getByRole("button", { name: "Save pay day" });
+  try {
+    await field.fill("30");
+    await save.click();
+    await expect(form).toContainText("Pick a day from 1 to 28.");
+    // The refused value stays to be corrected (owner walk, 8 Dec).
+    await expect(field).toHaveValue("30");
+    await field.fill("15");
+    await save.click();
+    await expect(page.getByText("Pay day saved")).toBeVisible();
+    await page.reload();
+    await expect(
+      page.locator('[data-slot="pay-day-form"]').getByLabel("Pay day: day of the month"),
+    ).toHaveValue("15");
+  } finally {
+    await page.goto("/settings/expenses");
+    await page
+      .locator('[data-slot="pay-day-form"]')
+      .getByLabel("Pay day: day of the month")
+      .fill("1");
+    await page
+      .locator('[data-slot="pay-day-form"]')
+      .getByRole("button", { name: "Save pay day" })
+      .click();
+    await expect(page.getByText("Pay day saved")).toBeVisible();
+  }
 });

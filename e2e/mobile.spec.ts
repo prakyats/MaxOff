@@ -138,6 +138,12 @@ const SCREENS = [
   // 6.5: the end-of-day reports, the list and today's live report.
   { path: "/reports/end-of-day", role: "owner" },
   { path: `/reports/end-of-day/${todayIST()}`, role: "owner" },
+  // v3.0: the Owner's People (week and month, the month with attendance), Where work is stuck
+  // (v3.3, was Stage durations) and Client work.
+  { path: "/reports/people", role: "owner" },
+  { path: "/reports/people?period=month", role: "owner" },
+  { path: "/reports/stages", role: "owner" },
+  { path: "/reports/client-work", role: "owner" },
   // 6.4: the calendar, every role.
   { path: "/calendar", role: "owner" },
   { path: "/calendar", role: "admin" },
@@ -235,6 +241,10 @@ const LARGE_TEXT_SCREENS = {
     // 7B: client work.
     "/clients/items",
     "/clients/items/decide",
+    // v3.0: the Owner's reports.
+    "/reports/people?period=month",
+    "/reports/stages",
+    "/reports/client-work",
   ],
   admin: [
     "/today",
@@ -1043,5 +1053,32 @@ test.describe("the MaxOff mark on a top-level tab (owner 2026-10-21)", () => {
     await expect(
       page.locator('[data-slot="page-header"] [data-slot="page-back"]:visible'),
     ).toHaveCount(1);
+  });
+});
+
+test.describe("a toast fits the phone", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  // sonner's phone CSS gave its toast list both side offsets and `width: 100%`, so the list
+  // reached 16px past the right edge whenever a toast was up (v3.5, CI: month-close.spec at
+  // 375 and 430). `globals.css` lets the offsets set the width; the toast keeps its place.
+  test("with a toast up, nothing reaches past the right edge, and the toast sits 16px in from each side", async ({
+    page,
+  }) => {
+    await page.goto("/settings/company");
+    await expectSettled(page);
+    // Saving the name as it stands changes nothing but still says so.
+    await page.getByRole("button", { name: "Save company" }).click();
+    const toast = page.locator("[data-sonner-toast]", { hasText: "Company profile saved" });
+    await expect(toast).toBeVisible();
+    await animationsSettled(page);
+
+    await expectNoHorizontalScroll(page);
+    const width = page.viewportSize()?.width ?? 0;
+    const box = await toast.boundingBox();
+    expect(Math.round(box?.x ?? 0), "16px from the left edge").toBe(16);
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0)), "16px from the right edge").toBe(
+      width - 16,
+    );
   });
 });

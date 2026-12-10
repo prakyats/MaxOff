@@ -195,9 +195,27 @@ insert into app_internal values
   -- v1.9 W7: On hold's guard trigger and the deliverables a project's resume settles (migration on_hold,
   -- pgTAP 127)
   ('on_hold_guard'), ('project_resume_items'),
+  -- 9.1: the money triggers and the Owner functions' own checks (migration money_tables, pgTAP 144)
+  ('item_billing_mark_added'), ('cycle_billing_copy_amount'), ('money_check'), ('cycle_explicit_total'),
+  -- v3.5 U2: the month snapshot's builder and the first priced month, called only inside month_close (and
+  -- U3's functions), never by authenticated (migration v35_month_close, pgTAP 161)
+  ('month_snapshot_build'), ('first_priced_month'),
+  -- v3.5 U3: a document without its names, "Changed since close" and the waiting list, called only inside
+  -- month_correct and month_close_read (migration v35_month_correct, pgTAP 162-163)
+  ('month_snapshot_figures'), ('month_revenue_changes'), ('month_waiting'),
+  -- v3.5 U6: the reminder's months and words, called only inside month_close_reminder() and the weekly
+  -- digest (migration v35_month_reminder, pgTAP 167)
+  ('month_close_reminder'), ('month_close_reminder_line'),
+  -- v2.0.1: per-half leave conflicts, their message and label, the two halves of a date and the
+  -- day settled from them (migration split_leave_days, pgTAP 150)
+  ('leave_conflict'), ('leave_conflict_message'), ('leave_label'), ('leave_halves'),
+  ('attendance_settle_halves'),
+  -- v3.13: the pay-day reminder's due day and the 08:00 job itself, service_role only (pg_cron)
+  -- (migration v313_pay_day_reminder, pgTAP 180-181)
+  ('expense_pay_day_due'), ('expense_pay_day_reminder'),
   -- v4.5: the upload link's internal helpers (who is told, the member guards, the link stop the task
   -- functions share, the text cleaning, the token's link, the uploader's own file) and its daily
-  -- housekeeping job (migrations upload_links and upload_links_public, pgTAP 146); app.upload_manager
+  -- housekeeping job (migrations upload_links and upload_links_public, pgTAP 184); app.upload_manager
   -- keeps the API grant (the activity_log policy reads it)
   ('upload_recipients'), ('upload_guard'), ('upload_link_guard'), ('upload_stop_link'),
   ('upload_can_make_link'), ('upload_clean'), ('upload_fold'), ('upload_clean_path'), ('upload_size_text'),
@@ -222,7 +240,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 151::bigint,
+             and p.proname in (select name from app_internal)), 169::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

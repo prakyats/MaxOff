@@ -1,5 +1,6 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
+import { cn } from "@/core/lib/utils";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -14,7 +15,13 @@ export function LeavePager({
   next,
   previousLabel,
   nextLabel,
+  compact = false,
 }: {
+  /**
+   * v3.12 (the locked Reports design: `.laptop .pager`): from `md` up, "‹ December 2026 ›" sits
+   * together at the left instead of spread across the width. A phone is unchanged.
+   */
+  compact?: boolean;
   label: string;
   previous: string | null;
   next: string | null;
@@ -22,7 +29,13 @@ export function LeavePager({
   nextLabel: string;
 }) {
   return (
-    <div data-slot="leave-pager" className="mb-3 flex min-h-11 items-center justify-between gap-2">
+    <div
+      data-slot="leave-pager"
+      className={cn(
+        "mb-3 flex min-h-11 items-center justify-between gap-2",
+        compact && "md:justify-start md:gap-1",
+      )}
+    >
       <PagerLink href={previous} label={previousLabel}>
         <ChevronLeftIcon aria-hidden />
       </PagerLink>

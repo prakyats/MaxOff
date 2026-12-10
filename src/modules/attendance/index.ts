@@ -12,7 +12,7 @@ export {
   TodayAttendanceStripSkeleton,
 } from "./components/today-attendance-strip";
 export { dayLabel, promptDue } from "./domain/today";
-export { getOwnToday, listDays } from "./data/attendance";
+export { getOwnToday, listDays, listLateStarts } from "./data/attendance";
 /** Working hours (v1.9 W4): the reads behind the strip, Approvals, Today, the board and the month. */
 export {
   getEarlyLeaveWait,
@@ -55,6 +55,8 @@ export { ExtraWorkNotesList } from "./components/extra-work-notes-list";
 export type { NoteDay } from "./domain/notes";
 export {
   pendingDayRows,
+  isRoutineDay,
+  routineDaysLabel,
   type PendingDayRow,
   type PendingPersonDays,
   summariseToday,
@@ -67,8 +69,16 @@ export {
 export { approveDay } from "./actions/review";
 /** The month summary (3b.4): one person's IST month or the team's, for the Owner. */
 export { getMonthSummary } from "./data/summary";
-export type { MonthSummary } from "./domain/summary";
-export { MonthSummaryCard, MonthSummarySkeleton, TeamMonthList } from "./components/month-summary";
+export { TeamCard, TeamCardSkeleton } from "./components/team-card";
+export type { MonthCalendar, MonthSummary } from "./domain/summary";
+export { monthAlso, monthDaysWords, teamMonthWords, workingSoFar } from "./domain/summary";
+export {
+  TeamMonthGlance,
+  TeamMonthGlanceSkeleton,
+  TeamMonthList,
+  TeamMonthListSkeleton,
+} from "./components/month-summary";
+export { PersonMonthGlance, PersonMonthGlanceSkeleton } from "./components/person-month";
 /** The Review panel's context (B4): the person's week, behind `GET /api/attendance/review-context`. */
 export { readLateRule, readReviewWeek } from "./actions/background";
 export type { ReviewContext, WeekDay } from "./domain/review-context";

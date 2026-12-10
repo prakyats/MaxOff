@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-import { storageStateFor } from "./helpers";
+import { hydrated, storageStateFor } from "./helpers";
 
 /**
  * The 0.3 shell, seen through the real sessions `auth.setup.ts` saved for each seeded role
@@ -60,21 +60,30 @@ test.describe("Owner on desktop", () => {
     await expect(html).not.toHaveClass(/\bdark\b/);
   });
 
-  test("the account menu names the member and opens the profile; sign-out lives on Me", async ({
+  test("v3.4: the avatar opens Me in one click, which names the member; back returns", async ({
     page,
   }) => {
     await page.goto("/today");
-    await page.getByRole("button", { name: "Account menu" }).click();
-    await expect(page.getByRole("menu")).toContainText("Prishit Shetty");
-    await expect(page.getByRole("menuitem", { name: "Me", exact: true })).toBeVisible();
-    // N2: Help (the guide) in the menu, and at the sidebar's foot.
-    await expect(page.getByRole("menuitem", { name: "Help", exact: true })).toHaveAttribute(
-      "href",
-      "/me/guide",
-    );
-    await expect(page.getByRole("menuitem", { name: /Log out|Sign out/ })).toHaveCount(0);
-    await page.keyboard.press("Escape");
+    await hydrated(page);
+    // Owner 2 Dec 2026: no account menu; the avatar is a plain link to Me, a 44 px target.
+    await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
+    const me = page.locator('[data-slot="top-bar"]').getByRole("link", { name: "Me", exact: true });
+    await expect(me).toHaveAttribute("href", "/me");
+    const box = await me.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await me.click();
+    await expect(page).toHaveURL(/\/me$/);
+    // Me carries the name and role the menu used to.
+    await expect(page.locator("main")).toContainText("Prishit Shetty");
+    await expect(page.locator("main")).toContainText("Owner");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today$/);
+    // N2: Help (the guide) at the sidebar's foot; sign-out lives on Me, never in the header.
     await expect(page.locator('[data-slot="sidebar-help"]')).toHaveAttribute("href", "/me/guide");
+    await expect(page.locator('[data-slot="top-bar"]').getByText(/Log out|Sign out/)).toHaveCount(
+      0,
+    );
   });
 });
 

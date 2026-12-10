@@ -50,6 +50,20 @@ const EXPECTED: Record<string, readonly string[]> = {
   "modules/tasks/components/denied-money-embedded.ts": [SYNTAX],
   "modules/tasks/components/denied-money-advances.ts": [SYNTAX],
   "modules/tasks/components/denied-money-item-values.ts": [SYNTAX],
+  // ...the two later views and every money function too (9.2 review)
+  "modules/tasks/components/denied-money-project-lines.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-advances-view.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-function-read.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-function-path.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-functions.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-app-functions.ts": [SYNTAX],
+  // ...and the month close's snapshot (v3.5; ADR-0007 amendment 2026-11-25)
+  "modules/tasks/components/denied-money-month-snapshots.ts": [SYNTAX],
+  "modules/reports/data/denied-money-month-snapshots.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-close.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-correct.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-month-reminder.ts": [SYNTAX],
+  "modules/tasks/components/denied-money-v25-functions.ts": [SYNTAX],
   // expense claims are named only inside modules/expenses (ADR-0007 amendment)
   "modules/tasks/components/denied-expense.ts": [SYNTAX],
   // domain is platform-free (ADR-0011)
@@ -92,6 +106,16 @@ function walk(dir: string): string[] {
   });
 }
 
+/** Fixtures that name several money functions: the number of errors each must raise (one per name). */
+const EXPECTED_COUNTS: Record<string, number> = {
+  "modules/tasks/components/denied-money-functions.ts": 8,
+  "modules/tasks/components/denied-money-app-functions.ts": 3,
+  "modules/tasks/components/denied-money-month-close.ts": 3,
+  "modules/tasks/components/denied-money-month-correct.ts": 5,
+  "modules/tasks/components/denied-money-month-reminder.ts": 2,
+  "modules/tasks/components/denied-money-v25-functions.ts": 3,
+};
+
 const toPosix = (path: string) => path.replaceAll("\\", "/");
 const isDenied = (file: string) => basename(file).startsWith("denied-");
 
@@ -121,6 +145,14 @@ describe("architecture lint rules", async () => {
   for (const [file, rules] of Object.entries(EXPECTED)) {
     it(`${file} trips ${rules.join(" + ")}`, () => {
       expect([...new Set(byFile.get(file))].sort()).toEqual([...rules].sort());
+    });
+  }
+
+  // A fixture that lists several names must be caught once per name: the Set above would pass with
+  // only one of them in the list.
+  for (const [file, count] of Object.entries(EXPECTED_COUNTS)) {
+    it(`${file} is caught ${count} times, once per name`, () => {
+      expect(byFile.get(file)).toHaveLength(count);
     });
   }
 

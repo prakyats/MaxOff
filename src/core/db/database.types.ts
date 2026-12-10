@@ -158,6 +158,7 @@ export type Database = {
           overtime_flag: boolean;
           overtime_reason: string | null;
           proposed_by_system: boolean;
+          second_leave_request_id: string | null;
           started_at: string | null;
           state: Database["public"]["Enums"]["attendance_state"];
           stay_until: string | null;
@@ -185,6 +186,7 @@ export type Database = {
           overtime_flag?: boolean;
           overtime_reason?: string | null;
           proposed_by_system?: boolean;
+          second_leave_request_id?: string | null;
           started_at?: string | null;
           state?: Database["public"]["Enums"]["attendance_state"];
           stay_until?: string | null;
@@ -212,6 +214,7 @@ export type Database = {
           overtime_flag?: boolean;
           overtime_reason?: string | null;
           proposed_by_system?: boolean;
+          second_leave_request_id?: string | null;
           started_at?: string | null;
           state?: Database["public"]["Enums"]["attendance_state"];
           stay_until?: string | null;
@@ -256,6 +259,13 @@ export type Database = {
             columns: ["member_id"];
             isOneToOne: false;
             referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendance_days_second_leave_request_id_fkey";
+            columns: ["second_leave_request_id"];
+            isOneToOne: false;
+            referencedRelation: "leave_requests";
             referencedColumns: ["id"];
           },
           {
@@ -931,6 +941,71 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "members";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      cycle_billing: {
+        Row: {
+          billed_on: string | null;
+          billing_status: Database["public"]["Enums"]["billing_status"];
+          created_at: string;
+          cycle_amount: number | null;
+          cycle_id: string;
+          note: string | null;
+          org_id: string;
+          project_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          billed_on?: string | null;
+          billing_status?: Database["public"]["Enums"]["billing_status"];
+          created_at?: string;
+          cycle_amount?: number | null;
+          cycle_id: string;
+          note?: string | null;
+          org_id: string;
+          project_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          billed_on?: string | null;
+          billing_status?: Database["public"]["Enums"]["billing_status"];
+          created_at?: string;
+          cycle_amount?: number | null;
+          cycle_id?: string;
+          note?: string | null;
+          org_id?: string;
+          project_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cycle_billing_cycle_id_fkey";
+            columns: ["cycle_id"];
+            isOneToOne: true;
+            referencedRelation: "project_cycles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cycle_billing_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cycle_billing_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "cycle_billing_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
           },
         ];
       };
@@ -1693,6 +1768,48 @@ export type Database = {
           },
         ];
       };
+      item_billing: {
+        Row: {
+          added: boolean;
+          created_at: string;
+          item_id: string;
+          org_id: string;
+          updated_at: string;
+          value: number | null;
+        };
+        Insert: {
+          added?: boolean;
+          created_at?: string;
+          item_id: string;
+          org_id: string;
+          updated_at?: string;
+          value?: number | null;
+        };
+        Update: {
+          added?: boolean;
+          created_at?: string;
+          item_id?: string;
+          org_id?: string;
+          updated_at?: string;
+          value?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_billing_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: true;
+            referencedRelation: "project_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "item_billing_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       item_reviews: {
         Row: {
           at: string;
@@ -1763,6 +1880,7 @@ export type Database = {
           half: string | null;
           id: string;
           member_id: string;
+          pair_id: string | null;
           reason: string | null;
           requests_cancellation: boolean;
           source: string;
@@ -1782,6 +1900,7 @@ export type Database = {
           half?: string | null;
           id?: string;
           member_id: string;
+          pair_id?: string | null;
           reason?: string | null;
           requests_cancellation?: boolean;
           source: string;
@@ -1801,6 +1920,7 @@ export type Database = {
           half?: string | null;
           id?: string;
           member_id?: string;
+          pair_id?: string | null;
           reason?: string | null;
           requests_cancellation?: boolean;
           source?: string;
@@ -2200,6 +2320,78 @@ export type Database = {
           },
         ];
       };
+      month_snapshots: {
+        Row: {
+          closed_at: string;
+          closed_by: string;
+          correction_note: string | null;
+          corrects_id: string | null;
+          data: Json;
+          id: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Insert: {
+          closed_at?: string;
+          closed_by: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data: Json;
+          id?: string;
+          month: string;
+          org_id: string;
+          version: number;
+        };
+        Update: {
+          closed_at?: string;
+          closed_by?: string;
+          correction_note?: string | null;
+          corrects_id?: string | null;
+          data?: Json;
+          id?: string;
+          month?: string;
+          org_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_id_fkey";
+            columns: ["corrects_id"];
+            isOneToOne: true;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_corrects_same_month_fkey";
+            columns: ["org_id", "month", "corrects_id"];
+            isOneToOne: false;
+            referencedRelation: "month_snapshots";
+            referencedColumns: ["org_id", "month", "id"];
+          },
+          {
+            foreignKeyName: "month_snapshots_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_deliveries: {
         Row: {
           attempts: number;
@@ -2383,6 +2575,7 @@ export type Database = {
           email_daily_cap_org: number;
           email_daily_cap_per_member: number;
           end_day_cutoff_time: string;
+          expense_pay_day: number;
           expense_receipt_above: number;
           item_overdue_escalate_hours: number;
           late_grace_minutes: number;
@@ -2414,6 +2607,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;
@@ -2445,6 +2639,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;
@@ -2504,6 +2699,153 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "files";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_advances: {
+        Row: {
+          amount: number;
+          id: string;
+          note: string | null;
+          org_id: string;
+          project_id: string;
+          received_on: string;
+          recorded_at: string;
+          recorded_by: string;
+          return_note: string | null;
+          returned_by: string | null;
+          returned_on: string | null;
+        };
+        Insert: {
+          amount: number;
+          id?: string;
+          note?: string | null;
+          org_id: string;
+          project_id: string;
+          received_on: string;
+          recorded_at?: string;
+          recorded_by: string;
+          return_note?: string | null;
+          returned_by?: string | null;
+          returned_on?: string | null;
+        };
+        Update: {
+          amount?: number;
+          id?: string;
+          note?: string | null;
+          org_id?: string;
+          project_id?: string;
+          received_on?: string;
+          recorded_at?: string;
+          recorded_by?: string;
+          return_note?: string | null;
+          returned_by?: string | null;
+          returned_on?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_advances_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_advances_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_advances_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
+          },
+          {
+            foreignKeyName: "project_advances_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_advances_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_advances_returned_by_fkey";
+            columns: ["returned_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_advances_returned_by_fkey";
+            columns: ["returned_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_billing: {
+        Row: {
+          billing_category: Database["public"]["Enums"]["billing_category"] | null;
+          created_at: string;
+          cycle_amount: number | null;
+          fixed_amount: number | null;
+          org_id: string;
+          priced_from: string | null;
+          project_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          billing_category?: Database["public"]["Enums"]["billing_category"] | null;
+          created_at?: string;
+          cycle_amount?: number | null;
+          fixed_amount?: number | null;
+          org_id: string;
+          priced_from?: string | null;
+          project_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          billing_category?: Database["public"]["Enums"]["billing_category"] | null;
+          created_at?: string;
+          cycle_amount?: number | null;
+          fixed_amount?: number | null;
+          org_id?: string;
+          priced_from?: string | null;
+          project_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_billing_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_billing_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_billing_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
           },
         ];
       };
@@ -2608,6 +2950,13 @@ export type Database = {
             referencedRelation: "projects";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "project_cycles_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
+          },
         ];
       };
       project_item_blueprints: {
@@ -2661,6 +3010,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "projects";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_item_blueprints_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
           },
         ];
       };
@@ -2745,6 +3101,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "projects";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_item_stage_list_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
           },
         ];
       };
@@ -3014,6 +3377,13 @@ export type Database = {
             referencedRelation: "projects";
             referencedColumns: ["id"];
           },
+          {
+            foreignKeyName: "project_items_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
+          },
         ];
       };
       project_stages: {
@@ -3067,6 +3437,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "projects";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_stages_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "revenue_project_lines_v";
+            referencedColumns: ["project_id"];
           },
         ];
       };
@@ -3403,6 +3780,70 @@ export type Database = {
             columns: ["member_id"];
             isOneToOne: false;
             referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      revenue_overrides: {
+        Row: {
+          adjusted_value: number;
+          at: string;
+          by_id: string;
+          calculated_value: number;
+          id: string;
+          note: string;
+          org_id: string;
+          ref_id: string;
+          scope: string;
+          superseded_at: string | null;
+          superseded_note: string | null;
+        };
+        Insert: {
+          adjusted_value: number;
+          at?: string;
+          by_id: string;
+          calculated_value: number;
+          id?: string;
+          note: string;
+          org_id: string;
+          ref_id: string;
+          scope: string;
+          superseded_at?: string | null;
+          superseded_note?: string | null;
+        };
+        Update: {
+          adjusted_value?: number;
+          at?: string;
+          by_id?: string;
+          calculated_value?: number;
+          id?: string;
+          note?: string;
+          org_id?: string;
+          ref_id?: string;
+          scope?: string;
+          superseded_at?: string | null;
+          superseded_note?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "revenue_overrides_by_id_fkey";
+            columns: ["by_id"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "revenue_overrides_by_id_fkey";
+            columns: ["by_id"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "revenue_overrides_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
             referencedColumns: ["id"];
           },
         ];
@@ -5233,6 +5674,28 @@ export type Database = {
           },
         ];
       };
+      item_values_v: {
+        Row: {
+          achieved: boolean | null;
+          client_id: string | null;
+          closed_not_achieved: boolean | null;
+          cycle_id: string | null;
+          in_potential: boolean | null;
+          item_id: string | null;
+          kind: string | null;
+          leaf_approved_at: string | null;
+          leaf_item_id: string | null;
+          leaf_state: Database["public"]["Enums"]["item_state"] | null;
+          method: string | null;
+          month: string | null;
+          org_id: string | null;
+          position: string | null;
+          project_id: string | null;
+          title: string | null;
+          value: number | null;
+        };
+        Relationships: [];
+      };
       member_directory: {
         Row: {
           avatar_file_id: string | null;
@@ -5294,8 +5757,133 @@ export type Database = {
           },
         ];
       };
+      revenue_advances_v: {
+        Row: {
+          advance_id: string | null;
+          amount: number | null;
+          client_id: string | null;
+          event: string | null;
+          month: string | null;
+          note: string | null;
+          on_date: string | null;
+          org_id: string | null;
+          project_id: string | null;
+          returned: boolean | null;
+        };
+        Relationships: [];
+      };
+      revenue_by_client_month_v: {
+        Row: {
+          achieved: number | null;
+          achieved_calculated: number | null;
+          billing_category: Database["public"]["Enums"]["billing_category"] | null;
+          client_id: string | null;
+          closed_not_achieved: number | null;
+          line_count: number | null;
+          month: string | null;
+          no_amount_count: number | null;
+          not_priced_count: number | null;
+          org_id: string | null;
+          potential: number | null;
+          remaining: number | null;
+        };
+        Relationships: [];
+      };
+      revenue_by_cycle_v: {
+        Row: {
+          achieved: number | null;
+          achieved_calculated: number | null;
+          added_count: number | null;
+          added_value: number | null;
+          amount: number | null;
+          billed_on: string | null;
+          billing_category: Database["public"]["Enums"]["billing_category"] | null;
+          billing_note: string | null;
+          billing_status: Database["public"]["Enums"]["billing_status"] | null;
+          client_id: string | null;
+          closed_not_achieved: number | null;
+          cycle_id: string | null;
+          done_count: number | null;
+          held: boolean | null;
+          label: string | null;
+          month: string | null;
+          not_priced_count: number | null;
+          org_id: string | null;
+          override_id: string | null;
+          period_end: string | null;
+          period_start: string | null;
+          plan_count: number | null;
+          potential: number | null;
+          project_id: string | null;
+          remaining: number | null;
+        };
+        Relationships: [];
+      };
+      revenue_project_lines_v: {
+        Row: {
+          achieved: number | null;
+          achieved_calculated: number | null;
+          advances_kept: number | null;
+          advances_returned: number | null;
+          amount: number | null;
+          billed_on: string | null;
+          billing_category: Database["public"]["Enums"]["billing_category"] | null;
+          billing_note: string | null;
+          billing_status: Database["public"]["Enums"]["billing_status"] | null;
+          client_id: string | null;
+          closed_not_achieved: number | null;
+          cycle_id: string | null;
+          delivery_date: string | null;
+          held: boolean | null;
+          month: string | null;
+          name: string | null;
+          org_id: string | null;
+          override_id: string | null;
+          potential: number | null;
+          project_id: string | null;
+          ready_to_complete: boolean | null;
+          state: Database["public"]["Enums"]["project_state"] | null;
+          was_due: boolean | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "projects_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "client_labels";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "projects_client_id_fkey";
+            columns: ["client_id"];
+            isOneToOne: false;
+            referencedRelation: "clients";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "projects_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Functions: {
+      advance_record: {
+        Args: {
+          amount: number;
+          note: string;
+          project_id: string;
+          received_on: string;
+        };
+        Returns: string;
+      };
+      advance_return: {
+        Args: { advance_id: string; note: string; returned_on: string };
+        Returns: boolean;
+      };
       app_open_report: {
         Args: { is_standalone: boolean; platform: string };
         Returns: boolean;
@@ -5312,8 +5900,10 @@ export type Database = {
       };
       attendance_decide: {
         Args: {
+          comp_half?: string;
           day_id: string;
           decision: string;
+          half?: string;
           reason?: string;
           status?: Database["public"]["Enums"]["day_status"];
         };
@@ -5463,6 +6053,32 @@ export type Database = {
           submitted_choice: Database["public"]["Enums"]["attendance_choice"];
         }[];
       };
+      billing_mark: {
+        Args: {
+          billed: boolean;
+          billed_on: string;
+          cycle_ids: string[];
+          note: string;
+        };
+        Returns: number;
+      };
+      billing_mark_unbilled: {
+        Args: { billed_on: string; cycle_ids: string[] };
+        Returns: number;
+      };
+      billing_set_cycle_amount: {
+        Args: { amount: number; cycle_id: string };
+        Returns: boolean;
+      };
+      billing_set_project: {
+        Args: {
+          amount: number;
+          category: Database["public"]["Enums"]["billing_category"];
+          project_id: string;
+          set_amount: boolean;
+        };
+        Returns: boolean;
+      };
       bootstrap_owner: {
         Args: {
           email: string;
@@ -5589,6 +6205,15 @@ export type Database = {
           open_tasks: number;
           since: string;
           state: string;
+        }[];
+      };
+      deliverables_behind: {
+        Args: never;
+        Returns: {
+          admin_id: string;
+          name: string;
+          overdue: number;
+          status: string;
         }[];
       };
       digest_daily: { Args: { p_now?: string }; Returns: number };
@@ -5808,6 +6433,33 @@ export type Database = {
         Returns: string;
       };
       expense_claim_withdraw: { Args: { claim_id: string }; Returns: string };
+      export_record:
+        | {
+            Args: {
+              p_action: string;
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              p_bytes: number;
+              p_kind: string;
+              p_mode: string;
+              p_sections: string[];
+            };
+            Returns: string;
+          };
+      export_state: {
+        Args: { p_kind: string };
+        Returns: {
+          last_at: string;
+          suggest_full: boolean;
+        }[];
+      };
       extra_work_note_decide: {
         Args: {
           days?: number;
@@ -5943,6 +6595,10 @@ export type Database = {
         Args: { item_id: string };
         Returns: Database["public"]["Enums"]["item_state"];
       };
+      item_mark_done_and_complete: {
+        Args: { item_id: string };
+        Returns: Database["public"]["Enums"]["project_state"];
+      };
       item_reject: {
         Args: { item_id: string; reason: string };
         Returns: Database["public"]["Enums"]["item_state"];
@@ -6002,6 +6658,10 @@ export type Database = {
         Args: { changes: Json; item_id: string };
         Returns: string[];
       };
+      item_value_set: {
+        Args: { item_id: string; value: number };
+        Returns: boolean;
+      };
       items_add_stage_groups: {
         Args: { item_ids: string[]; stage_groups: Json };
         Returns: number;
@@ -6036,7 +6696,9 @@ export type Database = {
       };
       leave_owner_edit: {
         Args: {
+          comp?: boolean;
           end_date: string;
+          half?: string;
           reason?: string;
           request_id: string;
           start_date: string;
@@ -6051,6 +6713,7 @@ export type Database = {
         Args: {
           cancel?: boolean;
           end_date?: string;
+          half?: string;
           reason?: string;
           request_id: string;
           start_date?: string;
@@ -6075,6 +6738,10 @@ export type Database = {
           reason?: string;
           start_date: string;
         };
+        Returns: string;
+      };
+      leave_submit_split: {
+        Args: { comp_half: string; reason?: string; work_date: string };
         Returns: string;
       };
       leave_withdraw: {
@@ -6139,6 +6806,13 @@ export type Database = {
         Args: { coordinator_id: string; member_id: string; reason?: string };
         Returns: string;
       };
+      month_close: { Args: { month: string }; Returns: number };
+      month_close_line: { Args: never; Returns: Json };
+      month_close_read: { Args: { month: string }; Returns: Json };
+      month_close_reminder: { Args: never; Returns: Json };
+      month_close_states: { Args: { last_month?: string }; Returns: Json };
+      month_correct: { Args: { month: string; note: string }; Returns: number };
+      month_snapshots_read: { Args: { month: string }; Returns: Json };
       month_summary: {
         Args: { member_id?: string; month: string };
         Returns: {
@@ -6176,6 +6850,31 @@ export type Database = {
           left_unanswered: number;
         }[];
       };
+      month_summary_v2: {
+        Args: { member_id?: string; month: string };
+        Returns: {
+          absent_days: number;
+          additional_leave: number;
+          comp_leave_days: number;
+          credits_expired: number;
+          credits_granted: number;
+          credits_used: number;
+          days_off_worked: number;
+          days_worked: number;
+          full_name: string;
+          half_days: number;
+          id: string;
+          leave_days: number;
+          overtime_granted: number;
+          overtime_notes: number;
+          pending_days: number;
+          present_days: number;
+          role: Database["public"]["Enums"]["member_role"];
+          status: Database["public"]["Enums"]["member_status"];
+          working_days: number;
+        }[];
+      };
+      morning_message_preview: { Args: never; Returns: Json };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {
@@ -6249,6 +6948,14 @@ export type Database = {
           id: number;
           meta: Json;
         }[];
+      };
+      project_billing_history: {
+        Args: { limit_count?: number; project_id: string };
+        Returns: Json;
+      };
+      project_billing_read: {
+        Args: { cycle_id?: string; project_id: string };
+        Returns: Json;
       };
       project_blueprint_add: {
         Args: { project_id: string; title: string };
@@ -6455,6 +7162,398 @@ export type Database = {
           since: string;
           state: string;
         }[];
+      };
+      report_admin_facts: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          escalated: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_admin_facts_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          approve_median_hours: number;
+          due_this_week: number;
+          escalated: number;
+          next_due_client_id: string;
+          next_due_client_name: string;
+          next_due_cycle_id: string;
+          next_due_date: string;
+          next_due_item_id: string;
+          next_due_project_id: string;
+          next_due_title: string;
+          oldest_overdue_client_id: string;
+          oldest_overdue_client_name: string;
+          oldest_overdue_cycle_id: string;
+          oldest_overdue_days: number;
+          oldest_overdue_item_id: string;
+          oldest_overdue_project_id: string;
+          oldest_overdue_title: string;
+          overdue_earlier: number;
+          sent_back: number;
+          told_at: string;
+        }[];
+      };
+      report_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_board_v2: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_board_v3: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          active: boolean;
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          delivery_date: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          project_id: string;
+          project_name: string;
+          projects_completed: number;
+          recurrence: string;
+          sent_back: number;
+          stuck: number;
+          stuck_oldest_days: number;
+          stuck_oldest_stage: string;
+        }[];
+      };
+      report_client_deliverables: {
+        Args: { p_client_id: string; p_from: string; p_to: string };
+        Returns: {
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_pace: {
+        Args: {
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          client_id: string;
+          due_next_3_days: number;
+          due_so_far: number;
+          oldest_overdue_days: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_pending: number;
+          prev_planned: number;
+        }[];
+      };
+      report_client_work: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_by_admin: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_on_time: number;
+          on_hold: number;
+          overdue_now: number;
+          pending: number;
+          pending_overdue: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_client_work_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_id: string;
+          client_name: string;
+          done: number;
+          done_in_period: number;
+          done_on_time: number;
+          no_date: number;
+          on_hold: number;
+          overdue_now: number;
+          planned: number;
+          projects_completed: number;
+        }[];
+      };
+      report_landing_work: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+          unplanned_clients: number;
+          working_days: number;
+          working_days_gone: number;
+          working_days_so_far: number;
+        }[];
+      };
+      report_people: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          ack_lag_hours: number;
+          completed: number;
+          hand_in_hours: number;
+          member_id: string;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_people_days: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          status: string;
+          work_date: string;
+        }[];
+      };
+      report_people_days_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          member_id: string;
+          statuses: string[];
+        }[];
+      };
+      report_people_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          engagement: string;
+          full_name: string;
+          hand_in_hours: number;
+          helped: number;
+          member_id: string;
+          noted_in_hours: number;
+          on_time: number;
+          open_now: number;
+          overdue_now: number;
+          owned_completed: number;
+          revision_loops: number;
+          status: string;
+        }[];
+      };
+      report_stage_durations: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+        }[];
+      };
+      report_task_delays: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_task_delays_v2: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          client_name: string;
+          due_at: string;
+          handed_in_at: string;
+          late_reason: string;
+          open: boolean;
+          primary_owner_id: string;
+          task_id: string;
+          title: string;
+          type_name: string;
+        }[];
+      };
+      report_tasks_month: {
+        Args: { p_month: string };
+        Returns: {
+          completed_late: number;
+          due: number;
+          due_done: number;
+          on_time: number;
+          open_top: Json;
+          owned_completed: number;
+          prev_on_time: number;
+          prev_owned_completed: number;
+          revision_loops: number;
+        }[];
+      };
+      report_work_stuck: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          cycle_id: string;
+          item_id: string;
+          item_title: string;
+          kind: string;
+          longest_days: number;
+          median_days: number;
+          project_id: string;
+          project_name: string;
+          stage_key: string;
+          stage_name: string;
+          ticks: number;
+          waiting_days: number;
+        }[];
+      };
+      report_work_stuck_count: {
+        Args: never;
+        Returns: {
+          red: number;
+          total: number;
+        }[];
+      };
+      report_work_waiting: {
+        Args: never;
+        Returns: {
+          b_1_2: number;
+          b_2_3: number;
+          b_3_5: number;
+          b_ge5: number;
+          b_lt1: number;
+          open: number;
+          stage_name: string;
+        }[];
+      };
+      revenue_month_read: { Args: { month?: string }; Returns: Json };
+      revenue_month_totals: { Args: never; Returns: Json };
+      revenue_months_summary: {
+        Args: { last_month?: string };
+        Returns: {
+          achieved: number;
+          closed_not_achieved: number;
+          month: string;
+          on_hold: number;
+          potential: number;
+          remaining: number;
+        }[];
+      };
+      revenue_override_clear: {
+        Args: { note: string; ref_id: string; scope: string };
+        Returns: boolean;
+      };
+      revenue_override_set: {
+        Args: {
+          adjusted_value: number;
+          note: string;
+          ref_id: string;
+          scope: string;
+        };
+        Returns: string;
       };
       session_bundle: {
         Args: never;
@@ -6831,6 +7930,8 @@ export type Database = {
       admin_step: "required" | "none" | "skipped";
       attendance_choice: "present" | "leave" | "half_day" | "comp_leave";
       attendance_state: "awaiting_choice" | "pending_review" | "approved" | "corrected";
+      billing_category: "retainer" | "project" | "additional_work";
+      billing_status: "not_billed" | "billed";
       carry_decision: "carry_forward" | "close" | "leave_pending";
       client_state: "draft" | "active" | "paused" | "inactive";
       cycle_state: "open" | "settled";
@@ -6994,6 +8095,8 @@ export const Constants = {
       admin_step: ["required", "none", "skipped"],
       attendance_choice: ["present", "leave", "half_day", "comp_leave"],
       attendance_state: ["awaiting_choice", "pending_review", "approved", "corrected"],
+      billing_category: ["retainer", "project", "additional_work"],
+      billing_status: ["not_billed", "billed"],
       carry_decision: ["carry_forward", "close", "leave_pending"],
       client_state: ["draft", "active", "paused", "inactive"],
       cycle_state: ["open", "settled"],

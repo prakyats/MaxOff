@@ -591,7 +591,9 @@ test.describe("the task lists, installed: back and large text", () => {
     await removeTasksTitled(prefix);
     const who = people(info);
     const staffId = await memberIdOf(who.staff.email);
-    const title = `${prefix}handed in late, with a title long enough to be cut on a phone`;
+    // v3.1 one truth: a task handed in waits for a decision and is never late, so the two long chips
+    // come from a task sent back past its deadline: "Changes requested" and its lateness.
+    const title = `${prefix}sent back late, with a title long enough to be cut on a phone`;
     const late = await adminCreates(who.admin.email, {
       title,
       assignees: [staffId],
@@ -606,6 +608,11 @@ test.describe("the task lists, installed: back and large text", () => {
       task_id: late,
       note: "Done",
       late_reason: "Waited for the files",
+    });
+    await rpcAs(who.admin.email, PASSWORD, "task_review", {
+      task_id: late,
+      decision: "rejected",
+      reason: "Brighter colours, please",
     });
     await signIn(page, who.admin.email, PASSWORD);
     await page.goto("/tasks");

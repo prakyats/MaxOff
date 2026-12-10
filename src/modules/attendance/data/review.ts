@@ -28,7 +28,7 @@ import {
 const PENDING_LIMIT = 200;
 
 const PENDING_COLUMNS =
-  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)";
+  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, late_minutes, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)";
 
 /** Every day waiting for the Owner, oldest first (PRODUCT "Approvals"). */
 export async function listPendingDays(): Promise<PendingDay[]> {
@@ -56,6 +56,7 @@ export async function listPendingDays(): Promise<PendingDay[]> {
         onApprovedLeave: row.leave_request?.state === "approved",
         isDayOff: row.is_day_off,
         startedAt: row.started_at,
+        lateMinutes: row.late_minutes ?? null,
         note: submitted?.reason ?? null,
         submittedAt: row.submitted_at,
         updatedAt: row.updated_at,
@@ -118,6 +119,14 @@ export async function rpcCorrectDay(
   dayId: string,
   status: DayStatus,
   reason: string,
+  /**
+   * v2.0.1: which half was off (a half day) and which half is comp leave (a ½ comp day: the same
+   * half; a split day: status `leave`); `attendance_decide` refuses any other combination.
+   */
+  halves: { half: "morning" | "afternoon" | null; compHalf: "morning" | "afternoon" | null } = {
+    half: null,
+    compHalf: null,
+  },
 ): Promise<void> {
   const supabase = await createServerSupabase();
   await withDeadlockRetry(async () => {
@@ -126,6 +135,8 @@ export async function rpcCorrectDay(
       decision: "correct",
       status,
       reason,
+      ...(halves.half ? { half: halves.half } : {}),
+      ...(halves.compHalf ? { comp_half: halves.compHalf } : {}),
     });
     if (error) throw error;
   });

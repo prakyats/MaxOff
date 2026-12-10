@@ -37,8 +37,9 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * v4.0: Settings → Google Drive joins them for the same reason: the connection is one row per
  * organisation (`drive_account`), which its spec sets and clears.
  */
+// v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts).
 const WORKING_HOURS_SPECS =
-  /(working-hours|drive-settings|uploads-card|upload-page|upload-flows)\.spec\.ts$/;
+  /(working-hours|today-routine|drive-settings|uploads-card|upload-page|upload-flows)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
@@ -46,13 +47,19 @@ const PUSH_CRON_SPECS = /push-(cron|quiet)\.spec\.ts$/;
 const LAUNCH_SPECS = /launch\.spec\.ts$/;
 const MOTION_SPECS = /motion\.spec\.ts$/;
 const REFRESH_SPECS = /refresh\.spec\.ts$/;
-const PRE_HYDRATION_SPECS = /pre-hydration\.spec\.ts$/;
+// The back control persisting across its header streaming in (fix-stable-back) is a pre-hydration
+// tap too: the same two phone widths.
+const PRE_HYDRATION_SPECS = /(pre-hydration|stable-back)\.spec\.ts$/;
 const EDIT_PATTERN_SPECS = /edit-pattern\.spec\.ts$/;
 const CUSTOM_FIELDS_SPECS = /custom-fields\.spec\.ts$/;
 const STORAGE_SPECS = /storage\.spec\.ts$/;
 const CLIENTS_SPECS = /clients\.spec\.ts$/;
+// v3.0.1: the Owner as a client's assignee (pickers, 44 px targets at 375 and 430 px).
+const OWNER_ASSIGNEE_SPECS = /owner-assignee\.spec\.ts$/;
 const SELECT_SPECS = /select\.spec\.ts$/;
 const EXTRA_WORK_SPECS = /extra-work\.spec\.ts$/;
+/** v2.0.1: flexible comp leave, the split day (one seeded Crew member per project). */
+const SPLIT_LEAVE_SPECS = /split-leave\.spec\.ts$/;
 const EXPENSES_SPECS = /expenses\.spec\.ts$/;
 const MONTH_SUMMARY_SPECS = /month-summary\.spec\.ts$/;
 const TAP_FEEDBACK_SPECS = /tap-feedback\.spec\.ts$/;
@@ -84,8 +91,23 @@ const GUIDE_SPECS = /guide\.spec\.ts$/;
 // v1.9 W8: On hold's sheets and chips, installed back at both phone widths.
 const ON_HOLD_SPECS = /on-hold\.spec\.ts$/;
 const VIEW_SCROLL_SPECS = /view-scroll\.spec\.ts$/;
+// v2.1 (9.2): the Owner's Billing section and its sheets, and the Admin's page without it.
+const BILLING_SPECS = /billing\.spec\.ts$/;
+// v2.1 (9.2): the Owner's Revenue page, and an Admin kept away from it.
+const REVENUE_SPECS = /revenue\.spec\.ts$/;
+// v2.5 "Revenue every day": Billed, Adjust, planned values, Billing history, the Revenue page's
+// On hold and Mark all billed, the Owner's Today line, and an Admin kept away from all of it.
+const REVENUE_DAILY_SPECS = /revenue-daily\.spec\.ts$/;
+// v2.1 (kickoff 9 R1): a one-time project's last deliverable, "Mark done and complete project".
+const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
+// v3.5 U4: the Owner's close screen (close, correct, Changed since close), Admin and Crew kept away.
+const MONTH_CLOSE_SPECS = /month-close\.spec\.ts$/;
 // Fresh data on back and reload (6b.17a): both phone widths, as every navigation spec.
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
+// v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
+const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
+/** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
+const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -229,6 +251,10 @@ export default defineConfig({
       // And the instant skeleton (P2, ADR-0014): a tap on a cold Worker, installed, at both widths.
       // And the likely-next prefetch (P2 item 6): rows prefetched near the top, at both widths.
       // And a view switch then a live refresh keeps the scroll (v1.9, the Next patch): both widths.
+      // And the Owner's Billing section (v2.1, 9.2): its rows, sheets and skeleton at both widths.
+      // And the Owner's Revenue page (v2.1, 9.2): its figures, controls and the Admin kept away.
+      // And the Owner's close screen (v3.5 U4): close, correct, its sheets and back at both widths.
+      // And v2.5's billing rows, sheets, Revenue additions and Today line, installed at both widths.
       name: "mobile-lg",
       dependencies: ["setup"],
       testMatch: [
@@ -246,8 +272,10 @@ export default defineConfig({
         CUSTOM_FIELDS_SPECS,
         STORAGE_SPECS,
         CLIENTS_SPECS,
+        OWNER_ASSIGNEE_SPECS,
         SELECT_SPECS,
         EXTRA_WORK_SPECS,
+        SPLIT_LEAVE_SPECS,
         EXPENSES_SPECS,
         MONTH_SUMMARY_SPECS,
         TAP_FEEDBACK_SPECS,
@@ -280,6 +308,13 @@ export default defineConfig({
         GUIDE_SPECS,
         ON_HOLD_SPECS,
         VIEW_SCROLL_SPECS,
+        BILLING_SPECS,
+        REVENUE_SPECS,
+        WORK_STUCK_SPECS,
+        REPORTS_GLANCE_SPECS,
+        COMPLETE_PROMPT_SPECS,
+        MONTH_CLOSE_SPECS,
+        REVENUE_DAILY_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },

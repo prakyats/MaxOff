@@ -2,12 +2,14 @@
  * modules/reports: the public API (ARCHITECTURE §3.1). The Admin's work report (6.3, PRODUCT §4.13;
  * Kickoff 6 decision 11): the task KPIs over a period, split by engagement, computed live from the
  * tasks the Admin sees (RLS). Never money, attendance or leave (PERMISSIONS `reports.scoped`). The
- * Owner's end-of-day report (6.5) is below; the Owner's reports (9.3) join here later.
+ * Owner's end-of-day report (6.5) is below, then the Owner's reports (v3.0, 9.3).
  */
 export {
   acknowledgementLag,
+  clippedWords,
   countWords,
   CUSTOM_MAX_DAYS,
+  OWNER_CUSTOM_MAX_DAYS,
   ENGAGEMENT_LABELS,
   ENGAGEMENTS,
   hoursWords,
@@ -19,6 +21,11 @@ export {
   overdueNow,
   parsePeriod,
   periodHref,
+  clockWords,
+  daysLeftIn,
+  periodPhrase,
+  periodShare,
+  previousWords,
   periodLabel,
   previousPeriod,
   rework,
@@ -35,7 +42,31 @@ export {
 } from "./domain/work-report";
 export { ItemKpiCard, KpiCard, KpiCardSkeleton, LoadList } from "./components/work-report";
 /** The end-of-day report (6.5; PRODUCT §4.7, WORKFLOWS §8a): the Owner's, live and saved. */
-export { getEodReport, listEodReports, previewEodReport, type SavedEodReport } from "./data/eod";
+export {
+  firstEodDate,
+  getEodReport,
+  listEodDays,
+  listEodReports,
+  previewEodReport,
+  type SavedEodReport,
+} from "./data/eod";
+/** v3.13 End of day: the month calendar and the pace card. */
+export {
+  EOD_BAR_FULL,
+  eodBarHeight,
+  eodCalendar,
+  eodPaceAverage,
+  eodPaceNeeded,
+  neededWords,
+  paceNote,
+  paceWindowWords,
+  rateWords,
+  workingDaysAfter,
+  type EodBars,
+  type EodCalendarCell,
+  type EodPaceAverage,
+  type EodSavedDay,
+} from "./domain/eod-calendar";
 export {
   cutoffWords,
   EOD_PAGE_SIZE,
@@ -53,3 +84,179 @@ export {
   type EodReport,
 } from "./domain/eod";
 export { EodReportSkeleton, EodReportView } from "./components/eod-report";
+/**
+ * The Owner's reports (v3.0, 9.3; PRODUCT §4.13): People (with the delays), Stage durations and
+ * Client work, counted by the database's `report_*` functions (`reports.all` only). Never money:
+ * the client-work card's `revenue` slot is filled only by the page through `modules/revenue`.
+ */
+export {
+  getClientBoard,
+  getClientSummary,
+  getLandingWork,
+  type LandingWork,
+  getTasksMonth,
+  listPeopleDays,
+  listPeopleTasks,
+  listAdminFacts,
+  listClientWork,
+  listClientBoard,
+  listClientRows,
+  listDelays,
+  listStageDurations,
+  listWorkStuck,
+  listWorkWaiting,
+} from "./data/owner-reports";
+/** Where work is stuck (v3.3; replaces Stage durations): one read, `report_work_stuck`. */
+export {
+  ageBuckets,
+  AGE_LABELS,
+  barShare,
+  otherWords,
+  stageStuck,
+  stuckByAdmin,
+  type StuckByAdmin,
+  tomorrowWords,
+  type WaitingStage,
+  projectRows,
+  projectWords,
+  quickWords,
+  shortDays,
+  sortStuck,
+  splitSteps,
+  STUCK_LIMIT,
+  stuckCount,
+  stepWords,
+  STUCK_AMBER_DAYS,
+  STUCK_RED_DAYS,
+  stuckHref,
+  stuckTone,
+  stuckWhere,
+  waitingWords,
+  type ProjectRow,
+  type StepSplit,
+  type StuckItem,
+  type StuckTone,
+} from "./domain/stuck";
+export { ByClientRows, ByClientSkeleton } from "./components/by-client";
+export {
+  NoTicksCards,
+  OpenByStage,
+  ProjectStages,
+  WaitingByAge,
+  WaitingCardsSkeleton,
+  WAITING_GRID_CLASS,
+  SlowestSteps,
+  StuckCardSkeleton,
+  StuckNow,
+} from "./components/stuck";
+export {
+  type AdminFacts,
+  boardBar,
+  boardByAdmin,
+  type BoardClient,
+  type BoardFacts,
+  type BoardGroup,
+  byNeed,
+  type ClientRow,
+  type ClientSummary,
+  isNothingPlanned,
+  nothingPlannedCount,
+  projectKindWords,
+  type ProjectPart,
+  type ProjectRecurrence,
+  rowKey,
+  sentBackWords,
+  stuckHereWords,
+  summaryExtras,
+  isSettled,
+  onTimeWords,
+  openCount,
+  outsideWords,
+  overdueAll,
+  paceStatus,
+  percentOf,
+  sumBoard,
+  trendArrow,
+  clientLines,
+  clientTotals,
+  daysWords,
+  delayPatterns,
+  stageReport,
+  stageWords,
+  type ClientWorkFacts,
+  type DelayFact,
+  type DelayGroup,
+  type FactLine,
+  type StageFact,
+  type StageProject,
+} from "./domain/owner-reports";
+export {
+  AdminWorkSkeleton,
+  CARD_GRID_CLASS,
+  ClientDeliverablesSkeleton,
+  ClientWorkCard,
+  ClientWorkCardSkeleton,
+  ReportHeading,
+  ReportHeadingSkeleton,
+  StageCardSkeleton,
+  StageOverall,
+  StageProjectCard,
+} from "./components/owner-reports";
+export { PeriodControls } from "./components/period-controls";
+export {
+  clientWorkQuery,
+  clientWorkView,
+  type ClientWorkView,
+  ClientWorkViewSwitch,
+} from "./components/client-work-view";
+export { AdminCard, TeamStrip } from "./components/by-admin";
+/** The Reports landing (v3.7): the Work and Tasks cards (Team and Money are their modules'). */
+export { WorkCard, WorkCardSkeleton } from "./components/brief";
+export { TasksCard, TasksCardSkeleton } from "./components/tasks-card";
+export {
+  briefStuckWords,
+  clockCaption,
+  daysLeftWords,
+  unplannedWords,
+  workingDaysLeftWords,
+} from "./domain/brief";
+/** The Month report's day strips (v3.6, `report_people_days_v2`: one row per person). */
+export { calendarDays, stripLabel, stripsOf, stripTally } from "./domain/people-days";
+/** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
+export {
+  blockTotals,
+  parsePeopleSort,
+  peopleBlocks,
+  type PeopleBlock,
+  type PeopleSort,
+  PEOPLE_SORTS,
+  PEOPLE_SORT_LABELS,
+  type PersonTasks,
+  sortPeople,
+  sortQuery,
+  subtotal,
+  type Subtotal,
+} from "./domain/tasks-by-person";
+export {
+  PeopleBlockSkeleton,
+  PeopleBlockView,
+  PeopleSortControl,
+  type PersonLook,
+  SubtotalLine,
+} from "./components/tasks-by-person";
+/** Tasks by person's "Late and overdue tasks" (v3.11, as drawn; `report_task_delays`). */
+export { LateTasks, LateTasksSkeleton } from "./components/late-tasks";
+export {
+  chartBars,
+  daysPast,
+  freelancersApartWords,
+  isOverdue,
+  lateCharts,
+  lateCounts,
+  lateForRows,
+  lateHeadingWords,
+  lateRowWords,
+  type LateSplit,
+  sortLate,
+  splitLate,
+} from "./domain/late-tasks";

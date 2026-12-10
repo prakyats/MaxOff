@@ -6,7 +6,9 @@ import { addISTDays, istWeekday, systemClock, todayIST } from "../src/core/time"
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
+  openMoreOptions,
   pageHeader,
   removeClientFixture,
   removeRequestsTitled,
@@ -18,9 +20,8 @@ import {
   serviceInsert,
   serviceSelect,
   signIn,
-  USERS,
-  openMoreOptions,
   templatesTab,
+  USERS,
 } from "./helpers";
 
 /**
@@ -344,6 +345,7 @@ test.describe("task requests and templates, the flows", () => {
 
     await signInAs(page, admin);
     await page.goto("/settings");
+    await hydrated(page);
     await page.locator('[data-slot="settings-section"]').filter({ hasText: "Templates" }).click();
     await expect(page).toHaveURL(/\/settings\/templates$/);
     // A template needs a name (the form says so before anything is sent).
@@ -594,6 +596,7 @@ test.describe("task requests and templates, installed: back and large text", () 
     await runInstalled(page);
     await signInAs(page, admin);
     await page.goto("/settings");
+    await hydrated(page);
     await page.locator('[data-slot="settings-section"]').filter({ hasText: "Templates" }).click();
     const url = /\/settings\/templates$/;
     await expect(page).toHaveURL(url);

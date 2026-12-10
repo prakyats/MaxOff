@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { ConfirmDialogLazy } from "@/core/ui/composites/confirm-dialog-lazy";
 import { toastResult } from "@/core/ui/toast";
 import { Button } from "@/core/ui/primitives/button";
@@ -25,6 +26,9 @@ export function WorkingTodayButton({ size = "default" }: { size?: "default" | "s
         variant="secondary"
         size={size}
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap="working-today"
         className={size === "sm" ? undefined : "w-full md:w-auto"}
       >
         {label}

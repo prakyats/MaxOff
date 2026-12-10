@@ -13,11 +13,13 @@ export function isShellRole(value: unknown): value is ShellRole {
 }
 
 export type ShellViewer = {
+  /** The member's id: the avatar's stable colour (v3.4, the top bar's link to Me). */
+  id: string;
   role: ShellRole;
   name: string;
   /** Job titles are data (PRODUCT §3), shown for context only. */
   jobTitle: string | null;
-  /** The member's photo (3.3); the menu shows initials without one. */
+  /** The member's photo (3.3); initials without one. */
   avatarFileId?: string | null;
 };
 

@@ -5,6 +5,8 @@ import { AVATAR_TONES, avatarInitials, avatarStack, avatarTone, avatarVariant } 
 describe("avatarInitials", () => {
   it("takes the first and last word's first letters", () => {
     expect(avatarInitials("Prishit Shetty")).toBe("PS");
+    // Owner, 8 Dec: digits are skipped, letters only.
+    expect(avatarInitials("Rush test 01")).toBe("RT");
     expect(avatarInitials("Anna Maria Kurian")).toBe("AK");
     expect(avatarInitials("  ravi   kumar ")).toBe("RK");
     expect(avatarInitials("Test Gate Staff (desktop)")).toBe("TD");

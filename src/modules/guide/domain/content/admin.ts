@@ -55,13 +55,13 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance & leave and Extra work & expenses are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance & leave, Extra work & expenses), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone, in the account menu (your name, top right) and at the foot of the sidebar. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance & leave and Extra work & expenses are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance & leave, Extra work & expenses), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell to open Alerts.",
-                "Tap Me (in the More sheet on a phone).",
+                "Tap Me (in the More sheet on a phone; on a laptop, your photo at the top right).",
                 "Under My work, pick the row you need, for example Attendance & leave.",
               ],
             },
@@ -225,7 +225,7 @@ export const ADMIN_GUIDE: Guide = {
               steps: [
                 "Open Me, then Attendance & leave.",
                 "On the Leave requests tab, tap Request leave.",
-                "Choose the Kind of leave: Leave, Half day or Comp leave.",
+                "Choose the Kind of leave: Leave, Half day or Comp leave. With half a day of comp leave you can also choose “Full day: ½ comp + ½ leave” and pick which half is comp.",
                 "If you have comp leave, the line above the dates says how much is left. Pick the Date, or the First day and Last day (an empty one reads “Choose a date”; tap it to open the calendar); MaxOff shows how long it is under them, such as “2 days”.",
                 "Add a reason if you like (it is optional) and send it.",
               ],
@@ -236,7 +236,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Comp leave appears in the list only when you have credit to use.",
+              text: "Comp leave appears in the list only when you have credit to use. One day can have its morning and its afternoon off as two half days of different kinds; MaxOff says which half is already taken.",
             },
           ],
           link: { href: "/leave", label: "Open Attendance & leave" },
@@ -855,9 +855,9 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Reports (under More on a phone).",
-                "Choose Week, Month or Custom.",
+                "Choose Week, Month or Custom. A Custom range can be up to 92 days; a longer one shows its latest 92 days, and the line under the dates says which.",
                 "Read the four cards.",
-                "Scroll to Deliverables for your clients’ deliverables. A card with nothing to show yet (On time, Cycle progress, where deliverables wait) folds into one quiet line under the others.",
+                "Scroll to Deliverables for your clients’ deliverables. A card with nothing to show yet (On time, Cycle progress, where deliverables wait) folds into one quiet line under the others. Where deliverables wait counts stages with the same name together, whatever their capitals; a stage in a named group shows its group in brackets, as “Collect info (Edit stage)”.",
                 "Scroll to Who is loaded this week to see who has the most due.",
               ],
             },
@@ -867,7 +867,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Month and End of day reports are the Owner’s. You will not see them.",
+              text: "Month, End of day, People, Where work is stuck and Client work are the Owner’s reports. You will not see them.",
             },
           ],
           link: { href: "/reports", label: "Open Reports" },
@@ -1460,8 +1460,14 @@ export const ADMIN_GUIDE: Guide = {
               kind: "note",
               text: "Edit N counts only the open deliverables you selected. An edit is all or nothing: if one of them cannot change, nothing changes and the message names it.",
             },
+            {
+              kind: "note",
+              text: "Deliverables with no planned date: once per cycle, at 8:00 am, you get “3 deliverables in ‹client› have no date”. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. Select them and use Set planned date… to give them one.",
+            },
           ],
           keywords: [
+            "no date",
+            "undated",
             "bulk edit",
             "rename",
             "planned date",
@@ -1517,11 +1523,38 @@ export const ADMIN_GUIDE: Guide = {
               text: "A banner reads “Completed: read-only.” Every change is refused until you reopen the project.",
             },
             {
+              kind: "text",
+              text: "A one-time project can be finished with its last deliverable. A monthly or weekly project never asks.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "On the project page, tap Mark done on the last open deliverable.",
+                {
+                  text: "It asks “Complete the project too?”. Tap Mark done and complete project (highlighted) to do both at once; it has no Undo.",
+                  shot: "admin/complete-prompt",
+                },
+                "Or tap Mark done only: the deliverable is marked as usual, with its Undo, and the project stays open.",
+              ],
+            },
+            {
+              kind: "text",
+              text: "If the last deliverable is marked done another way (from Today, with Mark N done, or with Mark done only), nothing is lost: a message says “All deliverables done” with a Complete project button, and the project reads “Ready to complete” on its page and in the client’s project list until you complete it.",
+            },
+            {
               kind: "note",
               text: "A completed or cancelled project is read-only. Reopen project… brings it back.",
             },
           ],
-          keywords: ["complete", "cancel", "read-only", "reopen project"],
+          keywords: [
+            "complete",
+            "cancel",
+            "read-only",
+            "reopen project",
+            "last deliverable",
+            "ready to complete",
+            "mark done and complete",
+          ],
         },
         {
           id: "admin-project-hold",

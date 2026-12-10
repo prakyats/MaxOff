@@ -41,7 +41,7 @@ export const SLOWER_PCT_FLOOR_MS = 50;
 export const NOT_GATED = new Set(["/api/warm", "static (no Worker)", "404 (Worker, no data)"]);
 
 /** @typedef {"owner" | "admin" | "staff"} Role */
-/** @typedef {"task" | "client" | "project" | "projectClient" | "person"} IdKey */
+/** @typedef {"task" | "client" | "project" | "projectClient" | "person" | "endedMonth"} IdKey */
 /** @typedef {Partial<Record<IdKey, string | null>>} Ids */
 /**
  * @typedef {{
@@ -50,6 +50,7 @@ export const NOT_GATED = new Set(["/api/warm", "static (no Worker)", "404 (Worke
  *   roles: readonly Role[],
  *   needs?: readonly IdKey[],
  *   what?: string,
+ *   landmark?: readonly string[],
  * }} MemberRoute
  */
 
@@ -68,34 +69,168 @@ const ROLE_NAMES = { owner: "the Owner", admin: "an Admin", staff: "the Crew" };
  * @type {readonly MemberRoute[]}
  */
 export const MEMBER_ROUTES = [
-  { name: "/today", path: "/today", roles: LEADS },
-  { name: "/my-day", path: "/my-day", roles: ["staff"] },
-  { name: "/approvals", path: "/approvals", roles: LEADS },
-  { name: "/tasks", path: "/tasks", roles: ALL },
-  { name: "/calendar", path: "/calendar", roles: ALL },
-  { name: "/clients", path: "/clients", roles: LEADS },
-  { name: "/people", path: "/people", roles: LEADS },
-  { name: "/reports", path: "/reports", roles: LEADS },
-  { name: "/leave", path: "/leave", roles: ["admin", "staff"] },
-  { name: "/leave/attendance", path: "/leave/attendance", roles: ["admin", "staff"] },
-  { name: "/leave/extra-work", path: "/leave/extra-work", roles: ["admin", "staff"] },
-  { name: "/leave/expenses", path: "/leave/expenses", roles: ["admin", "staff"] },
-  { name: "/settings", path: "/settings", roles: LEADS },
-  { name: "/settings/templates", path: "/settings/templates", roles: LEADS },
-  { name: "/me", path: "/me", roles: ALL },
-  { name: "/notifications", path: "/notifications", roles: ALL },
-  { name: "a task", path: "/tasks/:task", roles: ALL, needs: ["task"], what: "task" },
-  { name: "a client", path: "/clients/:client", roles: LEADS, needs: ["client"], what: "client" },
+  { name: "/today", path: "/today", roles: LEADS, landmark: ["day-columns"] },
+  { name: "/my-day", path: "/my-day", roles: ["staff"], landmark: ["my-day"] },
+  {
+    name: "/approvals",
+    path: "/approvals",
+    roles: LEADS,
+    landmark: ["approval-group", "empty-state"],
+  },
+  { name: "/tasks", path: "/tasks", roles: ALL, landmark: ["tasks-see-all"] },
+  { name: "/calendar", path: "/calendar", roles: ALL, landmark: ["calendar-area"] },
+  { name: "/clients", path: "/clients", roles: LEADS, landmark: ["client-items-link"] },
+  { name: "/people", path: "/people", roles: LEADS, landmark: ["data-table"] },
+  { name: "/reports", path: "/reports", roles: LEADS, landmark: ["reports-list", "work-report"] },
+  // v3.0: the Owner's reports (new: a baseline without them answers 404, so they are judged by
+  // the caps alone until the release is live).
+  {
+    name: "/reports/people",
+    path: "/reports/people",
+    roles: ["owner"],
+    landmark: ["people-report"],
+  },
+  {
+    name: "/reports/stages",
+    path: "/reports/stages",
+    roles: ["owner"],
+    landmark: ["stages-report"],
+  },
+  {
+    name: "/reports/client-work",
+    path: "/reports/client-work",
+    roles: ["owner"],
+    landmark: ["client-work-report"],
+  },
+  // v2.1: the Owner's Revenue page (finance.view). A release older than v2.1 answers 404 for it, which
+  // makes that baseline unusable, so the route is then judged on its own cap alone.
+  {
+    name: "/reports/revenue",
+    path: "/reports/revenue",
+    roles: ["owner"],
+    landmark: ["revenue-summary", "revenue-error"],
+  },
+  // v3.5: last IST month on Revenue (an ended month: its header's close link and, once closed, the
+  // saved figures) and its close screen. `:endedMonth` is `lastMonthIST()`, never a fixed month.
+  // A release older than v3.5 answers 404 for the close screen, which makes that baseline
+  // unusable, so the route is then judged on its own cap alone. A closed month needs a staging
+  // write (a close), so it is measured locally instead (v3.5 U5). The close screen's landmark is
+  // one of its states' own parts (open, nothing waiting, cannot close, closed), never the error.
+  {
+    name: "/reports/revenue (last month)",
+    path: "/reports/revenue?month=:endedMonth",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: ["revenue-summary", "revenue-error"],
+  },
+  {
+    name: "/reports/close (last month)",
+    path: "/reports/close/:endedMonth",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: [
+      "month-close-waiting",
+      "month-close-nothing-waiting",
+      "month-close-reason",
+      "month-close-versions",
+    ],
+  },
+  // v3.6 (advisor 3 Dec 2026): the Owner's Month report, so a release that changes its reads (v3.6:
+  // the day strips, the directory's photos) is measured head against base like every route.
+  {
+    name: "/reports/month",
+    path: "/reports/month",
+    roles: ["owner"],
+    landmark: ["team-month", "empty-state"],
+  },
+  {
+    // Master export: the page reads one row (export_state); the text is built only on a tap.
+    name: "/reports/exports",
+    path: "/reports/exports",
+    roles: ["owner"],
+    landmark: ["everything-card"],
+  },
+  { name: "/leave", path: "/leave", roles: ["admin", "staff"], landmark: ["leave-balance"] },
+  {
+    name: "/leave/attendance",
+    path: "/leave/attendance",
+    roles: ["admin", "staff"],
+    landmark: ["leave-pager"],
+  },
+  {
+    name: "/leave/extra-work",
+    path: "/leave/extra-work",
+    roles: ["admin", "staff"],
+    landmark: ["comp-leave-card"],
+  },
+  {
+    name: "/leave/expenses",
+    path: "/leave/expenses",
+    roles: ["admin", "staff"],
+    landmark: ["add-expense"],
+  },
+  { name: "/settings", path: "/settings", roles: LEADS, landmark: ["settings-list"] },
+  {
+    name: "/settings/templates",
+    path: "/settings/templates",
+    roles: LEADS,
+    landmark: ["template-search"],
+  },
+  { name: "/me", path: "/me", roles: ALL, landmark: ["me-devices"] },
+  { name: "/notifications", path: "/notifications", roles: ALL, landmark: ["alerts-filter"] },
+  {
+    name: "a task",
+    path: "/tasks/:task",
+    roles: ALL,
+    needs: ["task"],
+    what: "task",
+    landmark: ["task-facts"],
+  },
+  {
+    name: "a client",
+    path: "/clients/:client",
+    roles: LEADS,
+    needs: ["client"],
+    what: "client",
+    landmark: ["client-overview"],
+  },
   {
     name: "a project",
     path: "/clients/:projectClient/projects/:project",
     roles: LEADS,
     needs: ["project", "projectClient"],
     what: "project",
+    landmark: ["project-page"],
   },
-  { name: "a person", path: "/people/:person", roles: LEADS, needs: ["person"], what: "person" },
+  {
+    name: "a person",
+    path: "/people/:person",
+    roles: LEADS,
+    needs: ["person"],
+    what: "person",
+    landmark: ["person-profile"],
+  },
   { name: "/diagnostics/timing", path: "/diagnostics/timing", roles: ALL },
 ];
+
+/** IST is UTC+5:30, with no daylight saving. */
+const IST_OFFSET_MS = (5 * 60 + 30) * 60_000;
+
+/**
+ * The IST month before the one `now` falls in, as `YYYY-MM` (the Revenue page's `?month=` and the
+ * close screen's slug): the last month that has ended in IST. `now` is an instant; the business
+ * month is read in IST, never in the runner's zone (invariant 8).
+ * @param {Date} now
+ * @returns {string}
+ */
+export function lastMonthIST(now) {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const index = ist.getUTCFullYear() * 12 + ist.getUTCMonth() - 1;
+  const year = Math.floor(index / 12);
+  return `${String(year).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
 
 /**
  * The member routes for one role: the ones to probe with their real path, and the ones skipped
@@ -116,8 +251,69 @@ export function planMemberRoutes(role, ids) {
     const path = route.path.replace(/:([A-Za-z]+)/g, (_, key) =>
       String(ids[/** @type {IdKey} */ (key)]),
     );
-    return { name: route.name, path };
+    return { name: route.name, path, ...(route.landmark ? { landmark: route.landmark } : {}) };
   });
+}
+
+/**
+ * `--also "/people/:person/leave,/people/:person/attendance"` (v2.0.1, observation): extra
+ * signed-in paths for one run, outside the gate's route list, with the same `:id` placeholders.
+ * A placeholder this member has no record for is a skipped row; a path must start with "/".
+ * @param {string | null | undefined} list comma-separated paths
+ * @param {Ids} ids
+ * @returns {{ name: string, path?: string, skip?: string }[]}
+ */
+export function planExtraRoutes(list, ids) {
+  if (!list) return [];
+  return list
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .map((entry) => {
+      if (!entry.startsWith("/"))
+        throw new Error(`--also takes paths that start with "/": ${entry}`);
+      const missing = [...entry.matchAll(/:([A-Za-z]+)/g)]
+        .map((match) => match[1])
+        .filter((key) => !ids[/** @type {IdKey} */ (key)]);
+      if (missing.length > 0) return { name: entry, skip: `no ${missing[0]} this member can see` };
+      const path = entry.replace(/:([A-Za-z]+)/g, (_, key) =>
+        String(ids[/** @type {IdKey} */ (key)]),
+      );
+      return { name: entry, path };
+    });
+}
+
+/**
+ * Whether a page's HTML is the page at all (advisor 2026-11-26: v2.0.1's Owner /today answered
+ * with its error screen on staging, and the probe read it as **faster**; timing alone is not a
+ * pass). A problem when the body holds the error screen (`data-slot="error-state"`, the shell's
+ * `error.tsx`), when React streamed a boundary as failed (`data-dgst`, `$RX(`; Next's own
+ * redirect and client-only digests aside), or when none of the route's `landmark` slots is there: a part of the
+ * settled page its loading screen never draws (`MEMBER_ROUTES`). Null when the page is there.
+ * @param {string} html the whole decompressed body
+ * @param {readonly string[]} [landmark]
+ * @returns {string | null}
+ */
+/**
+ * Digests React writes on healthy pages: Next's own redirect, and the marker of a part that only
+ * renders in the browser (`next/dynamic` with `ssr: false`, e.g. the push band). A 404 inside a
+ * page (`NEXT_HTTP_ERROR_FALLBACK`) and any error's hash still fail.
+ */
+const BENIGN_DIGEST = /^(NEXT_REDIRECT|BAILOUT_TO_CLIENT_SIDE_RENDERING$)/;
+
+export function pageProblem(html, landmark = []) {
+  if (html.includes('data-slot="error-state"')) return "the error screen";
+  const digests = [
+    ...html.matchAll(/data-dgst="([^"]*)"/g),
+    ...html.matchAll(/\$RX\("[^"]*","([^"]*)"/g),
+  ].map((match) => match[1] ?? "");
+  if (/\$RX\("[^"]*"\)/.test(html) || digests.some((digest) => !BENIGN_DIGEST.test(digest))) {
+    return "a part of the page failed (React error boundary)";
+  }
+  if (landmark.length > 0 && !landmark.some((slot) => html.includes(`data-slot="${slot}"`))) {
+    return `no ${landmark.map((slot) => `[data-slot="${slot}"]`).join(" or ")}`;
+  }
+  return null;
 }
 
 /**
@@ -153,6 +349,8 @@ export function slowerThanStaging(candidate, baseline) {
  *   skip?: string,
  *   statusOk?: boolean,
  *   statuses?: string,
+ *   contentOk?: boolean,
+ *   content?: string,
  *   warmP50?: number,
  *   warmTotalP50?: number,
  * }} RouteSummary
@@ -186,11 +384,16 @@ export function judgeRoute(route, baseline) {
   /** @type {string[]} */
   const warnings = [];
   if (route.statusOk === false) reasons.push(`status ${route.statuses ?? "?"}`);
+  // Not the page (the error screen, a failed part, no landmark): never a pass, whatever the time.
+  if (route.contentOk === false) reasons.push(`page: ${route.content ?? "not the page"}`);
   if (warm > WARM_TTFB_P50_LIMIT_MS) {
     reasons.push(`warm p50 ${Math.round(warm)} > ${WARM_TTFB_P50_LIMIT_MS} ms`);
   }
   const usable =
-    baseline !== undefined && baseline.skip === undefined && baseline.statusOk !== false;
+    baseline !== undefined &&
+    baseline.skip === undefined &&
+    baseline.statusOk !== false &&
+    baseline.contentOk !== false;
   const compared = usable ? baseline.warmP50 : undefined;
   const total = route.warmTotalP50;
   const comparedTotal = usable ? baseline.warmTotalP50 : undefined;
@@ -213,8 +416,9 @@ export function judgeRoute(route, baseline) {
   const timingOnly = NOT_GATED.has(route.name);
   if (timingOnly) {
     // Only the status counts: the timing reasons move to the shown, unjudged ones.
-    const status = reasons.filter((r) => r.startsWith("status "));
-    warnings.unshift(...reasons.filter((r) => !r.startsWith("status ")));
+    const kept = (/** @type {string} */ r) => r.startsWith("status ") || r.startsWith("page: ");
+    const status = reasons.filter(kept);
+    warnings.unshift(...reasons.filter((r) => !kept(r)));
     reasons.length = 0;
     reasons.push(...status);
   }

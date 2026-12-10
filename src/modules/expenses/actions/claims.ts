@@ -11,6 +11,8 @@ import {
   claimIdSchema,
   type MarkPaidInput,
   markPaidSchema,
+  type PayDayInput,
+  payDaySchema,
   type ReceiptAboveInput,
   receiptAboveSchema,
   type RejectClaimInput,
@@ -93,3 +95,12 @@ export const updateExpenseReceiptAbove = action(
     return ok(null);
   },
 );
+
+/** v3.13 Settings → Expenses: the pay day the Owner is reminded on (settings.manage, the Owner). */
+export const updateExpensePayDay = action(async (input: PayDayInput): Promise<Result<null>> => {
+  const data = payDaySchema.parse(input);
+  await assertPermission("settings.manage");
+  await repo.updatePayDay(data.payDay);
+  revalidateScreens();
+  return ok(null);
+});

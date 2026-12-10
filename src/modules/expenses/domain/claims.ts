@@ -161,3 +161,128 @@ export function unpaidTotal(claims: readonly Pick<ExpenseClaim, "state" | "amoun
 export function claimsLabel(count: number): string {
   return `${count} ${count === 1 ? "claim" : "claims"}`;
 }
+
+/**
+ * v3.7 the Reports landing's expenses row: the approved claims not yet paid, in paise (so the sum
+ * adds up exactly), how many, and how many of them are dated before this month.
+ */
+export function unpaidSoFar(
+  claims: readonly { amount: number; expenseDate: string }[],
+  monthFirst: string,
+): { paise: number; count: number; earlier: number } {
+  let paise = 0;
+  let earlier = 0;
+  for (const claim of claims) {
+    paise += Math.round(claim.amount * 100);
+    if (claim.expenseDate < monthFirst) earlier += 1;
+  }
+  return { paise, count: claims.length, earlier };
+}
+
+/**
+ * v3.12 Month's "Expenses to pay" card (the locked Reports design; owner 3 Dec 2026: Mark paid
+ * pays all of that person's approved, unpaid claims): every approved claim not yet paid, whatever
+ * month it is dated in, grouped by person, most to pay first. Each group's claims are oldest
+ * first. In paise, so the groups add up exactly to the card's total (and the landing's row).
+ */
+export type PayGroup<C extends PayClaim = PayClaim> = {
+  memberId: string;
+  paise: number;
+  claims: C[];
+};
+type PayClaim = Pick<ExpenseClaim, "id" | "memberId" | "amount" | "expenseDate">;
+
+export function payGroups<C extends PayClaim>(claims: readonly C[]): PayGroup<C>[] {
+  const groups = new Map<string, PayGroup<C>>();
+  for (const claim of claims) {
+    const group = groups.get(claim.memberId) ?? { memberId: claim.memberId, paise: 0, claims: [] };
+    group.paise += Math.round(claim.amount * 100);
+    group.claims.push(claim);
+    groups.set(claim.memberId, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({
+      ...group,
+      claims: [...group.claims].sort(
+        (a, b) => a.expenseDate.localeCompare(b.expenseDate) || a.id.localeCompare(b.id),
+      ),
+    }))
+    .sort((a, b) => b.paise - a.paise || a.memberId.localeCompare(b.memberId));
+}
+
+/** "December 2026": the month a claim is dated in, on the confirm sheet. */
+export function claimMonth(date: string): string {
+  return formatIST(istDayStart(date), "MMMM yyyy");
+}
+
+/** "2 from earlier months": how many claims are dated before this IST month, or null for none. */
+export function earlierWords(earlier: number): string | null {
+  if (earlier <= 0) return null;
+  return `${earlier} from earlier ${earlier === 1 ? "month" : "months"}`;
+}
+
+/**
+ * v3.12 what Mark paid did, said exactly (advisor, 7 Dec 2026): each claim is its own transition,
+ * so some can be paid while others fail. All paid: "2 claims marked paid". Otherwise which were
+ * paid and which were not, "2 of 3 paid · Taxi 12 Nov failed: …", never "all paid"; `left` is the
+ * claims still unpaid, so the sheet can offer only those again.
+ */
+export function paidOutcome<C extends Pick<ExpenseClaim, "id" | "categoryName" | "expenseDate">>(
+  claims: readonly C[],
+  outcome: { done: readonly string[]; failed: readonly { id: string; message: string }[] },
+): { complete: boolean; text: string; left: C[] } {
+  const failed = new Map(outcome.failed.map((failure) => [failure.id, failure.message]));
+  const left = claims.filter((claim) => failed.has(claim.id) || !outcome.done.includes(claim.id));
+  if (left.length === 0) {
+    return { complete: true, text: `${claimsLabel(claims.length)} marked paid`, left };
+  }
+  const reasons = left.map((claim) => {
+    const day = formatIST(istDayStart(claim.expenseDate), "d MMM");
+    return `${claim.categoryName} ${day} failed: ${failed.get(claim.id) ?? "not marked paid"}`;
+  });
+  return {
+    complete: false,
+    text: [`${outcome.done.length} of ${claims.length} paid`, ...reasons].join(" · "),
+    left,
+  };
+}
+
+/**
+ * v3.12 a claim's line on the Owner's view of a person's month (the locked design): "9 Dec ·
+ * Travel · Approved", "16 Dec · Food · Waiting for your decision", "· Paid on 12 Dec 2026".
+ */
+export function ownerClaimLine(
+  claim: Pick<ExpenseClaim, "expenseDate" | "categoryName" | "state" | "decisionReason" | "paidOn">,
+): string {
+  const state =
+    claim.state === "submitted"
+      ? "Waiting for your decision"
+      : claim.state === "approved"
+        ? "Approved"
+        : claimOutcome(claim).text;
+  return `${formatIST(istDayStart(claim.expenseDate), "d MMM")} · ${claim.categoryName} · ${state}`;
+}
+
+/**
+ * v3.12 the person's month claims (owner, 8 Dec): the month's claims plus every approved, unpaid
+ * claim from other months, each once, oldest first, grouped by the month they are dated in. One
+ * group means no month headings (as drawn); more than one, each group is headed by its month.
+ */
+export function personClaims<C extends Pick<ExpenseClaim, "id" | "expenseDate" | "createdAt">>(
+  month: readonly C[],
+  unpaid: readonly C[],
+): { month: string; claims: C[] }[] {
+  const byId = new Map<string, C>();
+  for (const claim of [...unpaid, ...month]) byId.set(claim.id, claim);
+  const all = [...byId.values()].sort(
+    (a, b) => a.expenseDate.localeCompare(b.expenseDate) || a.createdAt.localeCompare(b.createdAt),
+  );
+  const groups: { month: string; claims: C[] }[] = [];
+  for (const claim of all) {
+    const label = claimMonth(claim.expenseDate);
+    const last = groups[groups.length - 1];
+    if (last && last.month === label) last.claims.push(claim);
+    else groups.push({ month: label, claims: [claim] });
+  }
+  return groups;
+}

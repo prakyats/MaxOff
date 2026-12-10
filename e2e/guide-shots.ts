@@ -9,6 +9,7 @@ import {
   serviceInsert,
   serviceRest,
   serviceSelect,
+  serviceUpdate,
   USERS,
 } from "./helpers";
 
@@ -31,6 +32,13 @@ export type GuideRole = "owner" | "admin" | "staff";
 export type DemoIds = {
   clientId: string;
   projectId: string;
+  /** "Launch video": a one-time project with its amount set and one advance received (v2.1). */
+  oneTimeProjectId: string;
+  /**
+   * "Monthly posts": a monthly project with its amount set and one deliverable added and not
+   * priced (v2.1). Its own project, so the other pictures' deliverable counts stay as they are.
+   */
+  pricedProjectId: string;
   /** "Festive campaign": a monthly project On hold, one deliverable's date passed, one from last month. */
   heldProjectId: string;
   staffId: string;
@@ -49,6 +57,98 @@ export type DemoIds = {
     held: string;
   };
 };
+
+/** The last day of a date's month ("2026-11-30"): when a credit granted that day expires. */
+function lastDayOfMonth(date: string): string {
+  const [y, m] = date.split("-").map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
+}
+
+/** The first day of last month (IST). */
+function lastMonth(): string {
+  const today = todayIST();
+  const [y, m] = today.split("-").map(Number) as [number, number];
+  const year = m === 1 ? y - 1 : y;
+  const month = m === 1 ? 12 : m - 1;
+  return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+/**
+ * v3.6: Sample Member's last month, decided by the Owner, for the People day strip and the Month
+ * row's bar: mostly in, two late starts, a leave day, a half day and one absence, on the working
+ * days only (the org's weekly days off and holidays skipped). Days already there are kept, so a
+ * second run adds nothing.
+ */
+async function decidedLastMonth(): Promise<void> {
+  const memberId = await memberIdOf(USERS.staff.email);
+  const ownerId = await memberIdOf(USERS.owner.email);
+  const from = lastMonth();
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const off = new Set(settings?.weekly_off_days ?? [0]);
+  const holidays = new Set(
+    (await serviceSelect<{ date: string }>(`holidays?date=gte.${from}&select=date`)).map(
+      (row) => row.date,
+    ),
+  );
+  const kept = new Set(
+    (
+      await serviceSelect<{ work_date: string }>(
+        `attendance_days?member_id=eq.${memberId}&work_date=gte.${from}&work_date=lt.${todayIST().slice(0, 7)}-01&select=work_date`,
+      )
+    ).map((row) => row.work_date),
+  );
+  const days: string[] = [];
+  for (let date = from; date.slice(0, 7) === from.slice(0, 7); date = addISTDays(date, 1)) {
+    const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (!off.has(dow) && !holidays.has(date)) days.push(date);
+  }
+  const SHAPE: Record<number, { final_status: string; late_minutes?: number }> = {
+    3: { final_status: "present", late_minutes: 18 },
+    6: { final_status: "leave" },
+    9: { final_status: "present", late_minutes: 25 },
+    12: { final_status: "half_day" },
+    15: { final_status: "absent" },
+  };
+  for (const [index, date] of days.entries()) {
+    if (kept.has(date)) continue;
+    const shape = SHAPE[index] ?? { final_status: "present" };
+    await serviceInsert("attendance_days", {
+      member_id: memberId,
+      work_date: date,
+      state: "approved",
+      final_status: shape.final_status,
+      late_minutes: shape.late_minutes ?? null,
+      decided_by: ownerId,
+      decided_at: systemClock().toISOString(),
+      submitted_at: systemClock().toISOString(),
+    });
+  }
+  // One early leave not answered, so the row's "Also" has its word (the owner's declutter, 3 Dec).
+  const early = days[18];
+  if (!early) return;
+  const [day] = await serviceSelect<{ id: string; org_id: string }>(
+    `attendance_days?member_id=eq.${memberId}&work_date=eq.${early}&select=id,org_id`,
+  );
+  if (!day) return;
+  const asked = await serviceSelect<{ id: string }>(
+    `early_leave_requests?day_id=eq.${day.id}&select=id`,
+  );
+  if (asked.length > 0) return;
+  const at = (time: string) => new Date(`${early}T${time}+05:30`).toISOString();
+  await serviceInsert("early_leave_requests", {
+    org_id: day.org_id,
+    member_id: memberId,
+    day_id: day.id,
+    requested_at: at("16:00:00"),
+    reason: "Doctor's appointment",
+    end_at: at("18:00:00"),
+    state: "left_unanswered",
+    left_at: at("16:30:00"),
+  });
+}
 
 export type GuideShot = {
   /** "<role>/<name>": the picture is `public/guide/<role>/<name>.webp`. */
@@ -420,6 +520,36 @@ function holdShots(role: "owner" | "admin"): GuideShot[] {
       alt: "The Resume sheet of a task whose deadline passed, with the New deadline field highlighted.",
     },
     {
+      // v2.1 (kickoff 9 R1): the demo's one-time project has one deliverable, so it is its last:
+      // Mark done (in its ⋯ while stages are left, which asks first) opens "Complete the project
+      // too?". Nothing is tapped in it: the demo stays as it is for the pictures after.
+      id: `${role}/complete-prompt`,
+      path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
+      prepare: async (page) => {
+        await tap(page, "More for Launch film");
+        await page.getByRole("menuitem", { name: "Mark done…" }).click();
+        await page
+          .getByRole("alertdialog", { name: "Mark Launch film done?" })
+          .getByRole("button", { name: "Mark done", exact: true })
+          .click();
+        const ask = page.getByRole("dialog", { name: "Complete the project too?" });
+        await ask.waitFor();
+        // The confirmation before it has gone and the question has finished opening, so the
+        // crop is measured where the question rests.
+        await page.getByRole("alertdialog").waitFor({ state: "detached" });
+        await ask.evaluate((element) =>
+          Promise.all(
+            element.getAnimations({ subtree: true }).map((animation) => animation.finished),
+          ),
+        );
+      },
+      highlight: (page) =>
+        layer(page).getByRole("button", { name: "Mark done and complete project" }),
+      crop: layer,
+      badge: 2,
+      alt: "The question Complete the project too? on a one-time project's last deliverable, with Mark done and complete project highlighted and Mark done only beside it.",
+    },
+    {
       id: `${role}/project-hold-menu`,
       path: project,
       prepare: (page) => tap(page, "Actions for Monthly retainer"),
@@ -615,6 +745,43 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     crop: layer,
     badge: 3,
     alt: "The Request leave form for a half day, with Which half? and its Morning off and Afternoon off cards highlighted.",
+  },
+  {
+    // v2.0.1: "Full day: ½ comp + ½ leave" needs half a day of comp leave; the demo has none, so
+    // this picture grants it first (once: a second run finds it).
+    id: "staff/request-split",
+    path: "/leave",
+    prepare: async (page) => {
+      const memberId = await memberIdOf(USERS.staff.email);
+      const credits = await serviceSelect<{ id: string }>(
+        `comp_leave_credits?member_id=eq.${memberId}&revoked_at=is.null&select=id`,
+      );
+      if (credits.length === 0) {
+        const [owner] = await serviceSelect<{ id: string }>(
+          `members?email=eq.${encodeURIComponent(USERS.owner.email)}&select=id`,
+        );
+        const today = todayIST();
+        await serviceInsert("comp_leave_credits", {
+          member_id: memberId,
+          days: 0.5,
+          granted_by: owner?.id,
+          granted_on: today,
+          expires_on: lastDayOfMonth(today),
+          note: "Worked late on the shoot",
+        });
+        await page.reload();
+      }
+      await tap(page, "Request leave");
+      await layer(page).getByLabel("Kind of leave").click();
+      await page.getByRole("option", { name: "Full day: ½ comp + ½ leave" }).click();
+      await layer(page).getByLabel("Date").click();
+      await page.getByRole("option").first().click();
+      await layer(page).getByLabel("Comp in the morning").check();
+    },
+    highlight: (page) => layer(page).getByRole("group", { name: "Comp half" }),
+    crop: layer,
+    badge: 2,
+    alt: "The Request leave form for a full day of ½ comp + ½ leave, with Comp half and its Comp in the morning and Comp in the afternoon cards highlighted.",
   },
   {
     id: "staff/leave-list",
@@ -954,7 +1121,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/today",
     highlight: (page) => slot(page, "today-approvals"),
     crop: main,
-    alt: "Today with the Needs you card highlighted, listing what waits for a decision.",
+    alt: "Today with Needs you highlighted: two lines per decision, the name over what it is, the routine days folded into Approve all.",
   },
   {
     id: "owner/attendance-board",
@@ -962,7 +1129,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "today-strip"),
     crop: main,
     badge: 2,
-    alt: "Today with the attendance counts highlighted.",
+    alt: "Today with the Attendance card's three counts highlighted.",
   },
   {
     id: "owner/today-late-line",
@@ -970,7 +1137,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.locator('[data-slot="today-hours-line"][data-line="late"]:visible'),
     crop: (page) => slot(page, "today-attendance-card"),
     badge: 3,
-    alt: "Today's Attendance card with the amber 1 started late today line highlighted.",
+    alt: "Today's Attendance card with its amber 1 started late row highlighted.",
   },
   {
     id: "owner/everyone-today",
@@ -1109,7 +1276,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/clients",
     highlight: (page) => button(page, "Actions for Sample Client"),
     crop: main,
-    alt: "Clients with a row's actions button highlighted, where Change Admin is.",
+    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
   },
   {
     id: "owner/client-states",
@@ -1118,6 +1285,18 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => page.getByRole("menuitem", { name: "Pause" }),
     crop: main,
     alt: "A client's menu open with Pause highlighted.",
+  },
+  {
+    // v3.0.1: the Owner can run a client himself; the picker offers him first, "‹Name› (Owner)".
+    id: "owner/client-runner",
+    path: (demo) => `/clients/${demo.clientId}`,
+    prepare: async (page) => {
+      await openMenu(page, "Actions for Sample Client", "Change who runs it");
+      await layer(page).getByRole("combobox").click();
+    },
+    highlight: (page) => page.getByRole("option", { name: /\(Owner\)$/ }),
+    crop: main,
+    alt: "Change who runs Sample Client, its list open with the Owner's own name, marked (Owner), highlighted.",
   },
   {
     id: "owner/new-project",
@@ -1185,6 +1364,126 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   ...holdShots("owner"),
   ...uploadShots("owner"),
+  // v2.1 (9.2): the Owner's Billing section, the project page's last. Owner pictures only.
+  {
+    id: "owner/billing-amount",
+    path: project,
+    highlight: (page) => slot(page, "billing-amount-set"),
+    badge: 2,
+    crop: (page) => slot(page, "project-billing"),
+    alt: "A monthly project's Billing section with the Set amount button highlighted.",
+  },
+  {
+    id: "owner/billing-advance",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
+    // The section is the page's last: the page scrolled to its end, so the advance's row is in
+    // and clear of the band at the bottom edge.
+    prepare: (page) =>
+      page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      ),
+    highlight: (page) => slot(page, "billing-advance-record"),
+    crop: (page) => slot(page, "project-billing"),
+    alt: "A one-time project's Billing section with one advance received and the Record advance button highlighted.",
+  },
+  {
+    id: "owner/billing-price",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
+    prepare: (page) =>
+      page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      ),
+    highlight: (page) => slot(page, "billing-price-set"),
+    badge: 2,
+    crop: (page) => slot(page, "project-billing"),
+    alt: "A monthly project's Billing section: under Added this month, Extra poster says Not priced and its Set price button is highlighted.",
+  },
+  // v2.5 "Revenue every day": Billed, Adjust, the planned values, Billing history, Mark all
+  // billed and the Today line. Owner pictures only; the demo's own projects.
+  {
+    id: "owner/billing-billed",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
+    prepare: (page) =>
+      page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      ),
+    highlight: (page) => slot(page, "billing-mark-billed"),
+    crop: (page) => slot(page, "project-billing"),
+    alt: "A one-time project's Billing section: the Billing row says Not billed and its Mark billed button is highlighted.",
+  },
+  {
+    id: "owner/billing-adjust",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
+    prepare: (page) =>
+      page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      ),
+    highlight: (page) => slot(page, "billing-adjust-set"),
+    crop: (page) => slot(page, "project-billing"),
+    alt: "A monthly project's Billing section: the Achieved row, as calculated from approved work, with its Adjust button highlighted.",
+  },
+  {
+    id: "owner/billing-planned",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
+    prepare: async (page) => {
+      await slot(page, "billing-planned-toggle").click();
+      await page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      );
+    },
+    highlight: (page) => slot(page, "billing-planned-set").nth(1),
+    crop: (page) => slot(page, "billing-planned"),
+    alt: "Planned deliverables · 4 opened: Post A has its own value of ₹12,000, the others share the rest, and Post B's Set value button is highlighted.",
+  },
+  {
+    id: "owner/billing-history",
+    path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
+    prepare: async (page) => {
+      await slot(page, "billing-history-toggle").click();
+      await slot(page, "billing-history-rows").waitFor();
+      await page.evaluate(() =>
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
+      );
+    },
+    highlight: (page) => slot(page, "billing-history-rows"),
+    crop: (page) => slot(page, "billing-history"),
+    alt: "Billing history opened: the project's changes newest first, each with its day and time and who made it, highlighted.",
+  },
+  {
+    id: "owner/revenue-mark-all",
+    path: "/reports/revenue",
+    highlight: (page) => slot(page, "revenue-mark-all-billed"),
+    crop: (page) => slot(page, "revenue-summary"),
+    alt: "The Revenue page's figures for this month with the Mark all billed button highlighted under them.",
+  },
+  {
+    id: "owner/today-revenue",
+    path: "/today",
+    // The main column's last row (above This week on a phone): masked, before the tap.
+    prepare: (page) => slot(page, "today-revenue").scrollIntoViewIfNeeded(),
+    highlight: (page) => slot(page, "today-revenue-toggle"),
+    crop: (page) => slot(page, "today-revenue"),
+    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
+  },
+  // v2.1 (9.2): Reports → Revenue, the month in rupees. The Owner's alone.
+  {
+    id: "owner/revenue",
+    path: "/reports/revenue",
+    highlight: (page) => slot(page, "revenue-summary"),
+    crop: main,
+    alt: "The Revenue page for this month: the ring of Achieved out of Potential, the three figures and the bar that adds up highlighted at the top.",
+  },
+  // v3.5 U4: Revenue → an ended month's close screen (the demo prices last month's cycle).
+  {
+    id: "owner/month-close",
+    path: () => {
+      const lastMonthEnd = addISTDays(`${todayIST().slice(0, 8)}01`, -1);
+      return `/reports/close/${lastMonthEnd.slice(0, 7)}`;
+    },
+    highlight: (page) => slot(page, "month-close-button"),
+    crop: main,
+    alt: "Last month's close screen: what is still waiting, each with a count, and the Close button highlighted with how many things are still waiting.",
+  },
   {
     id: "owner/send-back",
     path: project,
@@ -1259,29 +1558,154 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/reports",
     path: "/reports",
-    highlight: (page) => page.getByRole("link", { name: /^Month/ }),
+    // v3.7: the landing; the Work card first.
+    highlight: (page) => slot(page, "landing-work"),
     crop: main,
     badge: 2,
-    alt: "Reports with the Month report highlighted.",
+    alt: "The Reports landing with the Work card highlighted: this month's deliverables as a ring and four numbers, the working days left, the bar that adds up, the share of working days gone against done and what is not done, then how many are stuck over 3 days and how many clients have nothing planned.",
+  },
+  {
+    id: "owner/reports-tasks",
+    path: "/reports",
+    highlight: (page) => slot(page, "tasks-most-open"),
+    crop: (page) => slot(page, "landing-tasks"),
+    badge: 3,
+    alt: "The Tasks card: the tasks due this month that are done, those completed late, on time against last month at the same point and revision loops, with the most open tasks highlighted at the bottom.",
+  },
+  {
+    id: "owner/reports-team",
+    path: "/reports",
+    highlight: (page) => slot(page, "team-expenses"),
+    crop: (page) => slot(page, "landing-team"),
+    badge: 4,
+    alt: "The Team card: days worked of the working days so far, leave, absence and days not decided yet, late starts and overtime notes, with the expenses to pay highlighted at the bottom.",
+  },
+  {
+    id: "owner/reports-money",
+    path: "/reports",
+    highlight: (page) => slot(page, "money-toggle"),
+    crop: (page) => slot(page, "landing-money"),
+    badge: 5,
+    alt: "The Money card with its amounts hidden and the Show button highlighted.",
+  },
+  {
+    id: "owner/exports",
+    path: "/reports/exports",
+    highlight: (page) => slot(page, "everything-build"),
+    crop: (page) => slot(page, "everything-card"),
+    alt: "Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.",
   },
   {
     id: "owner/report-month-counts",
-    path: "/reports/month",
+    // v3.6: last month, with Sample Member's month decided, so the row's small bar has days in it.
+    path: () => `/reports/month?month=${lastMonth().slice(0, 7)}`,
+    // The days are written after the page opened: read it again so the row shows them.
+    prepare: async (page) => {
+      await decidedLastMonth();
+      await page.reload();
+    },
+    // The owner's declutter (3 Dec): "Also" on a laptop, the line under the strip on a phone.
     highlight: (page) =>
       page
         .locator('[data-slot="team-month-row"]', { hasText: "Sample Member" })
-        .locator('[data-slot="team-month-counts"]'),
+        .locator('[data-slot="team-month-also"]:visible, [data-slot="team-month-meta"]:visible'),
     // The person's row alone: the month also lists people who have left (the flow tests' fixtures).
     crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
-    badge: 3,
-    alt: "The Month report with a person's four counts highlighted: Late, Left early, Early approved and Half days.",
+    badge: 4,
+    alt: 'The Month report, last month: a person\'s row with their days worked, their day strip, and "Also" highlighted (left early not answered, overtime, comp leave earned), then what is to pay.',
   },
   {
     id: "owner/report-eod",
     path: () => `/reports/end-of-day/${todayIST()}`,
-    highlight: (page) => slot(page, "eod-attendance"),
+    highlight: (page) => slot(page, "eod-client-work"),
     crop: main,
     badge: 3,
-    alt: "Today's End of day report with the Attendance section highlighted: the count line and each person's row with Late and Left early.",
+    alt: "Today's End of day report: the four numbers, then Deliverables by Admin highlighted, one row per Admin with its status.",
+  },
+  // v3.0: the Owner's reports.
+  // v3.6: People's day strips, one row per person.
+  {
+    id: "owner/report-people-days",
+    // The locked design (3 Dec): the day strips are on Month, across each person's row.
+    path: () => `/reports/month?month=${lastMonth().slice(0, 7)}`,
+    prepare: async (page) => {
+      await decidedLastMonth();
+      await page.reload();
+    },
+    highlight: (page) =>
+      page
+        .locator('[data-slot="team-month-row"]', { hasText: "Sample Member" })
+        .locator('[data-slot="team-month-strip"]'),
+    crop: (page) => page.locator('[data-slot="team-month-row"]', { hasText: "Sample Member" }),
+    badge: 5,
+    alt: "A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).",
+  },
+  {
+    id: "owner/report-people",
+    path: "/reports/people?period=month",
+    highlight: (page) => page.locator('[data-slot="person-row"]').first(),
+    crop: main,
+    badge: 4,
+    alt: "Tasks by person in the Month view with the first person's row highlighted: completed on time and late, open tasks as dots (red = overdue), revision loops, first hand-in and noted in.",
+  },
+  {
+    id: "owner/report-stages",
+    path: "/reports/stages?period=month",
+    // v3.3: two demo deliverables wait at their next stage, so Stuck now has rows: Reel 3's Script
+    // ticked 6 days ago (red) and Launch film's 4 days ago (amber). Only count pictures follow.
+    prepare: async (page) => {
+      await tickDaysAgo("Monthly retainer", "Reel 3", "Script", 6);
+      await tickDaysAgo("Launch video", "Launch film", "Script", 4);
+      await page.reload();
+      await slot(page, "stuck-now").waitFor();
+    },
+    highlight: (page) => slot(page, "stages-report").locator("section").first(),
+    crop: main,
+    badge: 3,
+    alt: "Where work is stuck with Stuck now highlighted: each deliverable waiting more than 3 days, with its client, stage, who runs the client and the days, oldest first, and who to ask under them; below it, Waiting by age and Open work by stage.",
+  },
+  {
+    id: "owner/report-client-work",
+    path: "/reports/client-work?period=month",
+    highlight: (page) => page.locator('[data-slot="by-client-rows"]'),
+    crop: main,
+    badge: 2,
+    alt: "Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.",
+  },
+  {
+    id: "owner/report-client-work-admin",
+    path: "/reports/client-work?period=month&view=admin",
+    highlight: (page) => page.locator('[data-slot="admin-work-card"]').first(),
+    crop: main,
+    badge: 2,
+    alt: "Client work By Admin with an Admin's card highlighted: the done ring and status, Overdue with the ones from earlier, No date, On track and On hold, the bar that adds up, the month line with the next thing to do, the facts row, and each client on one line with its own bar.",
+  },
+  {
+    id: "owner/client-summary",
+    path: (demo) => `/clients/${demo.clientId}`,
+    // v3.4: the ring makes the section taller; it is centred so it is whole in the picture.
+    prepare: (page) =>
+      page
+        .locator('[data-slot="client-deliverables"]')
+        .evaluate((section) => section.scrollIntoView({ block: "center" })),
+    highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
+    // The section alone: the Overview above it is taller than the picture.
+    crop: (page) => page.locator('[data-slot="client-deliverables"]'),
+    badge: 2,
+    alt: "A client's Deliverables summary: Custom range at the top, the month with its arrows, the ring of done of planned with Overdue, No date, On track and On hold beside it, the bar that adds up, one row per project, and the stuck and sent-back lines.",
   },
 ];
+
+/** Ticks a demo deliverable's stage some days ago (the guide's local stack only). */
+async function tickDaysAgo(project: string, item: string, stage: string, days: number) {
+  const [row] = await serviceSelect<{ id: string }>(
+    `project_items?select=id,projects!inner(name)&title=eq.${encodeURIComponent(item)}&projects.name=eq.${encodeURIComponent(project)}&limit=1`,
+  );
+  await serviceUpdate(
+    `project_item_stage_list?item_id=eq.${row?.id}&name=eq.${encodeURIComponent(stage)}`,
+    {
+      done_at: new Date(systemClock().getTime() - days * 86_400_000).toISOString(),
+      done_by: await memberIdOf(USERS.admin.email),
+    },
+  );
+}

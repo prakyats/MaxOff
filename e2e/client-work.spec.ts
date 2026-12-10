@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { createClient } from "@supabase/supabase-js";
 import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
@@ -29,6 +31,7 @@ import {
   answerStartPrompt,
   ownSession,
   controlHits,
+  watchReads,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
 import { NETWORK_ERROR_CREATE_MESSAGE } from "../src/core/ui/action/network-error";
@@ -217,19 +220,72 @@ async function lastMonthCycle(projectId: string): Promise<string> {
 
 test.use({ storageState: storageStateFor("admin") });
 
+/** The browser session's id from its auth cookie (the access token's `session_id`), for a watch. */
+async function cookieSession(page: Page): Promise<string | null> {
+  const parts = (await page.context().cookies())
+    .filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))
+    .map((cookie) => cookie.value)
+    .join("");
+  try {
+    const json = Buffer.from(parts.replace(/^base64-/, ""), "base64").toString("utf8");
+    const token = (JSON.parse(json) as { access_token?: string }).access_token ?? "";
+    const payload = token.split(".")[1] ?? "";
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      session_id?: string;
+    };
+    return claims.session_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 test("an Admin adds their own client: Active and theirs (amendment B)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one run is enough");
-  const name = nameOf(info, "own client");
+  // A name of this run's own (3 Dec 2026): a create that answered after an earlier run had given up
+  // committed after that run's cleanup, and the next run's create met it ("Another client already
+  // has this name"). The checks below read this name, so they check the same thing.
+  const name = `${nameOf(info, "own client")} ${randomUUID().slice(0, 8)}`;
   await removeClientFixture(name);
-  await page.goto("/clients");
-  await hydrated(page);
-  await page.getByRole("button", { name: "New client" }).click();
-  const dialog = page.getByRole("dialog", { name: "New client" });
-  await expect(dialog.getByText("It starts Active, and you run it.")).toBeVisible();
-  await expect(dialog.getByLabel("Admin")).toHaveCount(0);
-  await dialog.getByLabel("Client name").fill(name);
-  await dialog.getByRole("button", { name: "Create client" }).click();
-  await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  // A red's evidence (client-work:220 went red on CI with the create still pending after 5 s, the
+  // cause on the server unseen): the browser's requests and the server's PostgREST calls for this
+  // session, attached only when the test fails. Nothing the test does depends on them.
+  const requests: string[] = [];
+  let t0 = performance.now();
+  page.on("request", (request) => {
+    if (request.resourceType() !== "fetch" && request.resourceType() !== "document") return;
+    const at = () => Math.round(performance.now() - t0);
+    const label = `${request.method()} ${new URL(request.url()).pathname}`;
+    requests.push(`${at()} sent ${label}`);
+    request
+      .response()
+      .then((response) => requests.push(`${at()} done ${label} ${response?.status() ?? "-"}`))
+      .catch(() => requests.push(`${at()} failed ${label}`));
+  });
+  const session = await cookieSession(page);
+  const watch = session ? await watchReads(session).catch(() => null) : null;
+  try {
+    await page.goto("/clients");
+    await hydrated(page);
+    await page.getByRole("button", { name: "New client" }).click();
+    const dialog = page.getByRole("dialog", { name: "New client" });
+    await expect(dialog.getByText("It starts Active, and you run it.")).toBeVisible();
+    await expect(dialog.getByLabel("Admin")).toHaveCount(0);
+    await dialog.getByLabel("Client name").fill(name);
+    t0 = performance.now();
+    requests.push("0 Create client tapped");
+    await dialog.getByRole("button", { name: "Create client" }).click();
+    await expect(page).toHaveURL(/\/clients\/[0-9a-f-]{36}$/);
+  } catch (error) {
+    await info.attach("browser requests", { body: requests.join("\n"), contentType: "text/plain" });
+    await info.attach("server PostgREST calls (this session)", {
+      body: watch ? watch.server().join("\n") : "no watch (session not read)",
+      contentType: "text/plain",
+    });
+    throw error;
+  } finally {
+    watch?.stop();
+  }
   const [row] = await serviceSelect<{ state: string; admin_id: string }>(
     `clients?name=eq.${encodeURIComponent(name)}&select=state,admin_id`,
   );
@@ -505,7 +561,7 @@ test("⋯ Deliverables list: a new line starts next month; this month's delivera
   await removeClientFixture(client);
 });
 
-test("the Owner's Today: N deliverables overdue, the list grouped by Admin", async ({
+test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.2)", async ({
   browser,
 }, info) => {
   const client = nameOf(info, "overdue");
@@ -521,22 +577,23 @@ test("the Owner's Today: N deliverables overdue, the list grouped by Admin", asy
   const context = await browser.newContext({ storageState: storageStateFor("owner") });
   const page = await context.newPage();
   await page.goto("/today");
-  const line = page.locator('[data-slot="today-items-overdue"]');
-  await expect(line).toContainText(/deliverables? overdue/);
-  // Red for overdue with its dot, the line's one status signal (the Today refresh, 2026-10-09).
-  await expect(line.locator('[data-slot="today-items-overdue-signal"]')).toHaveAttribute(
-    "data-tone",
-    "danger",
-  );
-  await line.click();
-  await expect(page).toHaveURL(/\/clients\/items\?filter=overdue$/);
-  const group = page.locator('[data-slot="item-group"]', {
-    has: page.locator('[data-slot="item-list-row"]', { hasText: nameOf(info, "late") }),
-  });
   const [named] = await serviceSelect<{ full_name: string }>(
     `members?email=eq.${encodeURIComponent(admin.email)}&select=full_name`,
   );
-  await expect(group.locator("h2")).toContainText(named?.full_name ?? "admin");
+  // v3.2 (one truth spec §A): Attention names each Admin behind on deliverables, in red, by v3.1's
+  // one By Admin rule ("Ravi's clients · 2 overdue"), opening the By Admin view.
+  const line = page
+    .locator('[data-slot="today-attention"]:visible [data-slot="today-behind-row"]')
+    .filter({ hasText: `${named?.full_name ?? "admin"}'s clients` });
+  await expect(line).toHaveCount(1);
+  // v3.2.1: the risk rows' two-line shape, the count as the row's one red chip.
+  await expect(line.locator('[data-slot="badge"][data-tone="danger"]')).toHaveText(
+    /^[1-9]\d* overdue$/,
+  );
+  await expect(line.getByRole("link")).toHaveAttribute("href", "/reports/client-work?view=admin");
+  await line.getByRole("link").click();
+  await expect(page).toHaveURL(/\/reports\/client-work\?view=admin$/);
+  await expect(page.locator("main")).toContainText(named?.full_name ?? "admin");
   await context.close();
   await removeClientFixture(client);
 });
@@ -754,6 +811,14 @@ test("the carry screen: carry forward in bulk, close one with a reason", async (
   await expect
     .poll(async () => itemState(await itemId(projectId, nameOf(info, "drop"))))
     .toBe("cancelled");
+  // The dialog closes on the action's answer and backs its history entry out (overlay-history):
+  // reload once that has landed, not while the traversal is still under way.
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (history.state as Record<string, unknown> | null)?.maxoffOverlay ?? null),
+    )
+    .toBeNull();
   await page.reload();
   await hydrated(page);
   await page.getByRole("button", { name: "Carry 1 forward" }).click();
@@ -772,6 +837,7 @@ test("Settings → Templates → Stage presets: an Admin adds, edits and deletes
   const name = nameOf(info, "preset");
   await serviceRest(`stage_presets?name=eq.${encodeURIComponent(name)}`, { method: "DELETE" });
   await page.goto("/settings");
+  await hydrated(page);
   // The Stage presets card left the Settings grid: they are the Templates page's first section
   // (6b.6 owner note).
   await page.getByRole("link", { name: "Templates", exact: true }).click();

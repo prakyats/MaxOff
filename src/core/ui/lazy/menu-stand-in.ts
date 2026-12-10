@@ -1,7 +1,7 @@
 import type { PointerEvent } from "react";
 
 /**
- * The press handlers of a lazily loaded menu's stand-in button (6.0: `UserMenu`, `ThemeToggle`),
+ * The press handlers of a lazily loaded menu's stand-in button (6.0: `ThemeToggle`; the account menu until v3.4),
  * taken from Radix's own trigger so a tap lands the same whichever of the two buttons it hits:
  *
  * - **pointerdown opens** (the primary button, no Ctrl), as Radix does: a press that goes down

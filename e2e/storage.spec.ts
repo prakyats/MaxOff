@@ -145,6 +145,7 @@ test.describe("Owner: the company logo", () => {
   }) => {
     if (isMobile) await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await expect(pageHeader(page)).toBeVisible();
     await page.getByRole("link", { name: "Company", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/company$/);

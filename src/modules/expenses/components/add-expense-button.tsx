@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { ClaimSetup } from "../domain/claims";
@@ -25,11 +26,16 @@ export function AddExpenseButton({
   primary?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // The neutral solid trigger (it opens the form, never commits: ADR-0015) or the plain one.
+  const tone = primary ? "strong" : "secondary";
   return (
     <>
       <Button
-        variant={primary ? "strong" : "secondary"}
+        variant={tone}
         onClick={() => setOpen(true)}
+        type="button"
+        ref={markLive}
+        data-hold-tap="add-expense"
         data-slot="add-expense"
       >
         Add expense

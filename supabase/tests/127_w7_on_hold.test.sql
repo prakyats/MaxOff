@@ -16,6 +16,11 @@ delete from public.deliverable_templates;
 delete from public.item_reviews;
 delete from public.project_item_stage_list;
 delete from public.project_item_stages;
+delete from public.revenue_overrides;
+delete from public.project_advances;
+delete from public.item_billing;
+delete from public.cycle_billing;
+delete from public.project_billing;
 delete from public.project_items;
 delete from public.project_cycles;
 delete from public.project_item_blueprints;
@@ -59,6 +64,8 @@ delete from public.notification_deliveries;
 delete from public.notifications;
 delete from public.push_subscriptions;
 delete from public.member_reachability;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 
@@ -331,9 +338,10 @@ select ok((select bool_and(e ->> 'id' <> pg_temp.fx('ta')::text)
                                        #> '{tasks,overdue,items}') e where e ->> 'id' = pg_temp.fx('tb')::text),
   'the end-of-day report''s overdue now: the open task, never the held one');
 select is((app.owner_digest_payload(pg_temp.fx('org'), now() + interval '5 days') #>> '{tasks,overdue}')::integer,
-  (select count(*)::integer from public.tasks t where t.state not in ('completed', 'cancelled') and t.held_at is null
-     and t.due_at < now() + interval '5 days'),
-  'the digest''s overdue count leaves the held tasks out');
+  -- v3.1 one truth: still with its people (a handed-in task, 'ts', waits for a decision: never overdue).
+  (select count(*)::integer from public.tasks t where t.state in ('todo', 'in_progress', 'changes_requested')
+     and t.held_at is null and t.archived_at is null and t.due_at < now() + interval '5 days'),
+  'the digest''s overdue count leaves the held tasks out (and the handed-in one)');
 select pg_temp.as_member('staff');
 select is((select not_noted from public.task_counts()),
   (select count(distinct t.id)::integer from public.tasks t join public.task_assignees a on a.task_id = t.id

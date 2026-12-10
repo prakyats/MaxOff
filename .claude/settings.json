@@ -1,29 +1,27 @@
 {
   "permissions": {
     "allow": [
-      "Bash(pnpm typecheck)",
-      "Bash(pnpm lint)",
-      "Bash(pnpm test)",
-      "Bash(pnpm test:*)",
-      "Bash(pnpm db:test)",
-      "Bash(pnpm db:types)",
-      "Bash(pnpm db:new:*)",
-      "Bash(pnpm build)",
-      "Bash(pnpm check)",
-      "Bash(git status)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git branch:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git switch:*)",
-      "Bash(git merge --no-ff:*)",
-      "Bash(git tag:*)",
-      "Bash(git push)",
-      "Bash(git push -u origin:*)",
-      "Bash(git push --follow-tags)",
-      "Bash(claude plugin marketplace add:*)",
-      "Bash(claude plugin install:*)"
+      "Bash",
+      "Edit",
+      "Write",
+      "Read",
+      "Glob",
+      "Grep",
+      "NotebookEdit",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Skill",
+      "TaskStop",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__send_later",
+      "mcp__claude-code-remote__list_triggers",
+      "mcp__claude-code-remote__create_trigger",
+      "mcp__claude-code-remote__update_trigger",
+      "mcp__claude-code-remote__get_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__list_sessions",
+      "Bash(gh api -X POST repos/prakyats/maxoff/actions/runs/*/rerun-failed-jobs)"
     ],
     "deny": [
       "Read(./.env)",
@@ -34,7 +32,15 @@
       "Bash(git push -f:*)",
       "Bash(git reset --hard:*)",
       "Bash(supabase db push:*)",
-      "Bash(pnpm supabase db push:*)"
+      "Bash(pnpm supabase db push:*)",
+      "Bash(git tag v*)",
+      "Bash(git tag -a v*)",
+      "Bash(git push origin v*)",
+      "Bash(git push --tags:*)",
+      "Bash(git push --delete:*)",
+      "Bash(gh api -X DELETE:*)",
+      "Bash(supabase migration repair:*)",
+      "Bash(pnpm supabase migration repair:*)"
     ]
   }
 }
