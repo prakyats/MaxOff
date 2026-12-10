@@ -404,8 +404,9 @@ test.describe("the page and its API (plan B5, J)", () => {
  * owner's walk could not check this on a real iPhone (step 13, 10 Dec 2026), so this is the guard.
  */
 async function expectNoFormatAsked(page: Page) {
+  await expect(page.locator('input[aria-label="Choose files"]')).toHaveCount(1);
+  await expect(page.locator('input[aria-label="Choose a folder"]')).toHaveCount(1);
   const inputs = page.locator('input[type="file"]');
-  expect(await inputs.count()).toBeGreaterThanOrEqual(2);
   const attrs = await inputs.evaluateAll((all) =>
     all.map((el) => ({ accept: el.getAttribute("accept"), capture: el.getAttribute("capture") })),
   );
