@@ -221,13 +221,13 @@ describe("the Month report's declutter (owner, 3 Dec 2026)", () => {
   it("writes the team card's line and the By person header's days", () => {
     const calendar = { working: 27, gone: 15, soFarDays: 16, todayWorking: true, current: true };
     expect(teamMonthWords(calendar, 9)).toBe(
-      "Working day 16 of 27 · 15 gone, 12 left including today · 9\u00a0people",
+      "Working day 16 of 27 · 15 gone, 12 left including today ·\u00a09\u00a0people",
     );
     expect(teamMonthWords({ ...calendar, todayWorking: false, soFarDays: 15 }, 1)).toBe(
-      "15 gone, 12 left · 1\u00a0person",
+      "15 gone, 12 left ·\u00a01\u00a0person",
     );
     expect(teamMonthWords({ ...calendar, current: false }, 9)).toBe(
-      "27 working days · 9\u00a0people",
+      "27 working days ·\u00a09\u00a0people",
     );
     expect(monthDaysWords("2026-12-01", "2026-12-18", 16)).toBe("1–18 Dec · 16 working days");
     expect(monthDaysWords("2026-11-01", "2026-11-30", 1)).toBe("1–30 Nov · 1 working day");
