@@ -198,11 +198,12 @@ describe("the card's words", () => {
         }),
       ],
     });
-    expect(closedSummary(c)).toBe("286 files · 822 MB from 1 person");
+    // v4.5.1 F2: the removed file is not received; it has its own words.
+    expect(closedSummary(c)).toBe("285 files · 822 MB from 1 person · 1 removed in Drive");
     expect(closedSummary(card({ state: "stopped", uploaders: [] }))).toBe("No files received");
   });
 
-  it("a row's files line: removed in Drive counts as received", () => {
+  it("a row's files line: removed in Drive is not received, it has its own words (v4.5.1 F2)", () => {
     expect(
       uploaderFilesLine(
         uploader({
@@ -213,8 +214,36 @@ describe("the card's words", () => {
           filesFailed: 1,
         }),
       ),
-    ).toBe("8 of 12 done · 2 in progress · 1 waiting for space · 1 failed");
+    ).toBe("7 of 11 done · 2 in progress · 1 waiting for space · 1 failed · 1 removed in Drive");
     expect(uploaderFilesLine(uploader({ filesDone: 31 }))).toBe("31 of 31 done");
+    // The owner's staging check: a binned folder's 118, then the same 118 again.
+    expect(uploaderFilesLine(uploader({ filesDone: 118, filesRemoved: 118 }))).toBe(
+      "118 of 118 done · 118 removed in Drive",
+    );
+    // Everything removed and nothing sent again: no "0 of 0 done".
+    expect(uploaderFilesLine(uploader({ filesRemoved: 3 }))).toBe("3 removed in Drive");
+  });
+
+  it("the headline leaves removed files out and names them (v4.5.1 F2)", () => {
+    const c = card({
+      files: 118,
+      bytes: 363 * 1024 ** 2,
+      uploaders: [
+        uploader({
+          filesDone: 118,
+          filesRemoved: 118,
+          bytesDone: 363 * 1024 ** 2,
+          bytesTotal: 363 * 1024 ** 2,
+        }),
+      ],
+    });
+    expect(cardSummary(c)).toBe("1 person · 118 of 118 files · 363 MB · 118 removed in Drive");
+    expect(
+      uploaderProgress(uploader({ filesDone: 118, filesRemoved: 118, declaredFiles: 300 })),
+    ).toMatchObject({
+      done: 118,
+      total: 182,
+    });
   });
   it("a row's chips: Stuck (red) wins over Uploading; a name not on the task is never shown (owner, 10 Dec); said done or looks finished", () => {
     expect(uploaderChips(uploader({ filesUploading: 2 }), NOW)).toEqual([

@@ -20,6 +20,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -1180,6 +1181,64 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     // Three recorded Removed in Drive (history kept), three received again.
     expect(rows.filter((r) => r.state === "missing_in_drive")).toHaveLength(3);
     expect(rows.filter((r) => r.state === "done")).toHaveLength(3);
+  });
+
+  test("v4.5.1: a binned folder reads Removed in Drive for every file at once, and the card leaves them out", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { taskId, link } = await linkFor(browser, info, "binned sheet");
+    await asUploader(page, link, "Sheet");
+    const folder = meFolder();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+    );
+    // Two of the three were checked five minutes ago (an earlier look at the sheet): within the
+    // 10-minute wait, so without v4.5.1 F1 they stayed "Done" beside the third's Removed.
+    const files = await serviceSelect<{ id: string; name: string }>(
+      `upload_files?task_id=eq.${taskId}&select=id,name&order=name`,
+    );
+    const fiveAgo = new Date(systemClock().getTime() - 5 * 60_000).toISOString();
+    for (const file of files.slice(0, 2)) {
+      await serviceUpdate(`upload_files?id=eq.${file.id}`, { drive_checked_at: fiveAgo });
+    }
+    const photo = ((await fake("state")) as FakeState).files.find((f) => f.name === "photo-1.jpg")!;
+    await fake(`trash/${photo.parents![0]}`);
+
+    const context = await browser.newContext({ storageState: storageStateFor("admin") });
+    const adminPage = await context.newPage();
+    await adminPage.goto(`/tasks/${taskId}`);
+    await hydrated(adminPage);
+    const card = adminPage.locator('[data-slot="uploads-card"][data-live]');
+    await card.locator('[data-uploader="Sheet"]').click();
+    const sheet = adminPage.locator('[data-slot="uploader-sheet"]');
+    for (const name of ["photo-1.jpg", "photo-2.jpg", "photo-3.jpg"]) {
+      await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: name })).toContainText(
+        "Removed in Drive",
+      );
+    }
+    await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "Done" })).toHaveCount(0);
+    await adminPage.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
+    // Sent again: the card counts the three received, not six, and names the removed ones apart.
+    await page.getByRole("button", { name: "Send more files" }).click();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+      { timeout: 60_000 },
+    );
+    await adminPage.reload();
+    await hydrated(adminPage);
+    await expect(card.locator('[data-slot="uploads-summary"]')).toContainText(
+      /^1 person · 3 of 3 files · [\d.]+ KB · 3 removed in Drive$/,
+    );
+    await expect(card.locator('[data-uploader="Sheet"]')).toContainText(
+      "3 of 3 done · 3 removed in Drive",
+    );
+    await context.close();
   });
 
   test("a file deleted in Drive is sent again; the others are already received", async ({

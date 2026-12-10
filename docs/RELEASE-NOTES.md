@@ -4,9 +4,25 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.5.1: Upload counts
+
+**Not released yet.** Release candidate: `fix-v451-upload-counts`, on top of v4.5.0.
+
+### What the Owner and Admins will notice
+- **A folder binned or deleted in the studio's Drive reads "Removed in Drive" for every file at once** on the uploader's sheet. Before, files looked at in the last 10 minutes could still say "Done" beside the ones already marked removed.
+- **The Uploads card counts only what Drive still has.** Files removed in Drive are left out of the totals and named apart: "1 person · 118 of 118 files · 363 MB · 118 removed in Drive" and, on the person's row, "118 of 118 done · 118 removed in Drive" (before: "236 of 236 files · 725 MB"). A stopped card's summary does the same.
+- A file sent again right after its folder was found binned goes into a folder made again, not into the bin.
+
+### What the Crew will notice
+- Nothing.
+
+### Checked, not changed
+- Back after typing `/tasks` and then a task's address: not reproduced in 80 runs, and not caused by v4.5's dialog change (that rule needs a dialog closed with ✕, Escape, a swipe or a tap outside). Waiting on the walker's exact steps.
+- The tab keeps the previous task's title for a moment after a tap: as before v4.5 (the title arrives with the page's data); listed in IDEAS.
+
 ## v4.5: Upload link
 
-**Not released yet.** Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
+**Released 10 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
 
 ### What the Owner and Admins will notice
 - **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.

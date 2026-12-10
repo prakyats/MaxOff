@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(444);
+select plan(448);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -1355,7 +1355,32 @@ select is((select count(*) from public.upload_drive_check_claim(pg_temp.fx('u_sa
   'after 10 minutes it may');
 select ok(exists (select 1 from public.upload_drive_check_daily(now() + interval '30 minutes', 500) d where d.file_id = pg_temp.fx('f2')),
   'the daily pass takes the received files of active links');
+select pg_temp.as_system();
+update public.upload_files set drive_checked_at = now() - interval '5 minutes' where id = pg_temp.fx('f2');
+select pg_temp.as_service();
 select is(public.upload_drive_seen(pg_temp.fx('f1'), 'trashed', now()), 'missing_in_drive', 'a file in the Drive bin is removed in Drive');
+-- v4.5.1 F1 (owner's staging check): a file gone frees the 10-minute wait of the task's other files.
+select pg_temp.as_system();
+select is((select drive_checked_at from public.upload_files where id = pg_temp.fx('f2')), null,
+  'v4.5.1 F1: a file found gone frees the wait of the task''s other received files checked over two minutes ago');
+-- v4.5.1 F2: a file removed in Drive is not received, on the card.
+grant insert on r to authenticated;
+select pg_temp.as_member('adm_c');
+insert into r select 'card451', public.upload_card(pg_temp.fx('t1'));
+select pg_temp.as_system();
+select is((select (u ->> 'bytes_done')::bigint from r, jsonb_array_elements(r.v -> 'uploaders') u
+           where r.key = 'card451' and u ->> 'id' = pg_temp.fx('u_sam')::text),
+  (select coalesce(sum(f.size_bytes), 0)::bigint from public.upload_files f
+   where f.uploader_id = pg_temp.fx('u_sam') and f.state = 'done'),
+  'v4.5.1 F2: a person''s bytes done leave out a file removed in Drive');
+select ok((select (u ->> 'files_removed')::integer >= 1 from r, jsonb_array_elements(r.v -> 'uploaders') u
+           where r.key = 'card451' and u ->> 'id' = pg_temp.fx('u_sam')::text),
+  'v4.5.1 F2: the removed file is still counted, on its own');
+select is((select (r.v ->> 'files')::bigint from r where r.key = 'card451'),
+  (select coalesce(sum((u ->> 'files_done')::bigint), 0)::bigint from r, jsonb_array_elements(r.v -> 'uploaders') u
+   where r.key = 'card451' and (u ->> 'current_link')::boolean),
+  'v4.5.1 F2: the card''s files are the received ones only');
+select pg_temp.as_service();
 select ok((select state = 'missing_in_drive' and missing_seen_at = now() and drive_file_id = 'drive-f1' from public.upload_files where id = pg_temp.fx('f1')),
   'the row stays, with missing_seen_at');
 select is(public.upload_drive_seen(pg_temp.fx('f1'), 'not_found', now()), 'missing_in_drive', 'seen again: unchanged');

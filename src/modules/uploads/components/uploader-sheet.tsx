@@ -79,15 +79,29 @@ export function UploaderSheetView({
         .filter((file) => file.driveFileId && file.inCurrentAccount)
         .map((file) => file.id);
       // In turns of DRIVE_CHECK_BATCH (review 1, M3: a 757-file sheet was refused whole), the
-      // sheet updating after each.
-      for (let at = 0; at < received.length && !gone; at += DRIVE_CHECK_BATCH) {
-        const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
-          uploaderId,
-          fileIds: received.slice(at, at + DRIVE_CHECK_BATCH),
-        });
-        if (gone) return;
-        if (!checked.ok) break;
-        setSheet(checked.data);
+      // sheet updating after each. A file found removed frees the 10-minute wait of the task's
+      // other files (v4.5.1 F1, `upload_drive_seen`), so one more pass asks about the turns
+      // before it: a binned folder never shows "Done" beside "Removed in Drive".
+      const removedIn = (data: UploaderSheet) =>
+        data.files.filter((file) => file.state === "missing_in_drive").length;
+      let removed = removedIn(read.data);
+      for (let pass = 0; pass < 2 && !gone; pass += 1) {
+        let more = false;
+        for (let at = 0; at < received.length && !gone; at += DRIVE_CHECK_BATCH) {
+          const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
+            uploaderId,
+            fileIds: received.slice(at, at + DRIVE_CHECK_BATCH),
+          });
+          if (gone) return;
+          if (!checked.ok) return;
+          setSheet(checked.data);
+          // A newly removed file freed the wait of files this pass may already have passed (in an
+          // earlier turn, or this one): the next pass claims only those.
+          const now = removedIn(checked.data);
+          if (now > removed) more = true;
+          removed = now;
+        }
+        if (!more) break;
       }
     })();
     return () => {

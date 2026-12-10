@@ -67,23 +67,32 @@ export function whenWords(at: string, now: Date): string {
  * link, so "All files received" after a new link never reads "0 files · 0 bytes from 0 people".
  */
 export function closedSummary(card: UploadCard): string {
-  const sent = card.uploaders.filter((u) => u.filesDone + u.filesRemoved > 0);
-  const files = sent.reduce((n, u) => n + u.filesDone + u.filesRemoved, 0);
+  // v4.5.1 F2: a file removed in Drive is not received; it has its own words after the rest.
+  const sent = card.uploaders.filter((u) => u.filesDone > 0);
+  const files = sent.reduce((n, u) => n + u.filesDone, 0);
   const bytes = sent.reduce((n, u) => n + u.bytesDone, 0);
-  if (files === 0) return "No files received";
-  return `${files} ${files === 1 ? "file" : "files"} · ${sizeWords(bytes)} from ${sent.length} ${
+  const removed = removedWords(card.uploaders.reduce((n, u) => n + u.filesRemoved, 0));
+  if (files === 0) return removed ? `No files received · ${removed}` : "No files received";
+  const head = `${files} ${files === 1 ? "file" : "files"} · ${sizeWords(bytes)} from ${sent.length} ${
     sent.length === 1 ? "person" : "people"
   }`;
+  return removed ? `${head} · ${removed}` : head;
+}
+
+/** "118 removed in Drive", or null for none (v4.5.1 F2). */
+function removedWords(n: number): string | null {
+  return n > 0 ? `${n} removed in Drive` : null;
 }
 
 /** People, files and data on the link the card shows: "3 people · 43 of 52 files · 51.9 GB". */
 export function cardSummary(card: UploadCard): string | null {
   const current = card.uploaders.filter((u) => u.currentLink);
   if (current.length === 0) return null;
-  const total = current.reduce((n, u) => n + filesOf(u), 0);
+  const total = current.reduce((n, u) => n + receivableOf(u), 0);
   const people = `${current.length} ${current.length === 1 ? "person" : "people"}`;
   const files = `${card.files} of ${total} ${total === 1 ? "file" : "files"}`;
-  return `${people} · ${files} · ${sizeWords(card.bytes)}`;
+  const removed = removedWords(current.reduce((n, u) => n + u.filesRemoved, 0));
+  return [people, files, sizeWords(card.bytes), removed].filter(Boolean).join(" · ");
 }
 
 /** The files the server knows of. */
@@ -103,18 +112,27 @@ function filesOf(u: UploadCardUploader): number {
   return Math.max(knownOf(u), u.declaredFiles ?? 0);
 }
 
+/**
+ * The batch without the files removed in Drive (v4.5.1 F2): those are not received and not to
+ * come, so "118 of 118 done · 118 removed in Drive", never "236 of 236".
+ */
+function receivableOf(u: UploadCardUploader): number {
+  return Math.max(filesOf(u) - u.filesRemoved, 0);
+}
+
 /** Files the page declared that have not reached the server yet. */
 function notStartedOf(u: UploadCardUploader): number {
   return Math.max(0, (u.declaredFiles ?? 0) - knownOf(u));
 }
 
 /**
- * "8 of 12 done · 2 in progress · 1 failed" (a file removed in Drive counts as received). On a
- * closed link nothing is "in progress": what has not arrived is "not finished" (walk K3).
+ * "8 of 12 done · 2 in progress · 1 failed · 3 removed in Drive" (a file removed in Drive is not
+ * received, v4.5.1 F2). On a closed link nothing is "in progress": what has not arrived is "not
+ * finished" (walk K3).
  */
 export function uploaderFilesLine(u: UploadCardUploader, linkOpen = true): string {
-  const received = u.filesDone + u.filesRemoved;
-  const parts = [`${received} of ${filesOf(u)} done`];
+  const total = receivableOf(u);
+  const parts = total > 0 || u.filesRemoved === 0 ? [`${u.filesDone} of ${total} done`] : [];
   const notFinished = u.filesNotFinished + (linkOpen ? 0 : u.filesUploading);
   if (linkOpen && u.filesUploading > 0) parts.push(`${u.filesUploading} in progress`);
   if (notFinished > 0) parts.push(`${notFinished} not finished`);
@@ -125,6 +143,8 @@ export function uploaderFilesLine(u: UploadCardUploader, linkOpen = true): strin
     parts.push(linkOpen ? `${notStarted} still to send` : `${notStarted} not sent`);
   if (u.filesHeld > 0) parts.push(`${u.filesHeld} waiting for space`);
   if (u.filesFailed > 0) parts.push(`${u.filesFailed} failed`);
+  const removed = removedWords(u.filesRemoved);
+  if (removed) parts.push(removed);
   if (!linkOpen && u.saidDoneAt) parts.push('said "I\'m done"');
   if (u.hiddenSkipped > 0) {
     parts.push(`${u.hiddenSkipped} hidden ${u.hiddenSkipped === 1 ? "file" : "files"} skipped`);
@@ -147,8 +167,8 @@ export function uploaderProgress(
   if (notStartedOf(u) > 0) {
     return {
       line: `${sizeWords(u.bytesDone)} ${linkOpen ? "so far" : "received"}`,
-      done: u.filesDone + u.filesRemoved,
-      total: Math.max(filesOf(u), 1),
+      done: u.filesDone,
+      total: Math.max(receivableOf(u), 1),
     };
   }
   return {
@@ -349,7 +369,7 @@ export function receivedCopy(input: {
   const current = input.card.uploaders.filter((u) => u.currentLink);
   const facts = `${input.card.files} ${input.card.files === 1 ? "file" : "files"} · ${sizeWords(
     input.card.bytes,
-  )} from ${peopleWords(current.filter((u) => u.filesDone + u.filesRemoved > 0).map((u) => u.name))}`;
+  )} from ${peopleWords(current.filter((u) => u.filesDone > 0).map((u) => u.name))}`;
   const uploading = current.filter((u) => u.filesUploading > 0);
   const count = uploading.reduce((n, u) => n + u.filesUploading, 0);
   const stillUploading =
