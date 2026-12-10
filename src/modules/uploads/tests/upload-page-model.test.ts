@@ -307,10 +307,23 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
     return shown;
   }
 
-  it("shows nothing for the first 15 seconds", () => {
-    const shown = run((i) => i * 4, 10);
-    expect(shown.slice(0, 8).every((value) => value === null)).toBe(true);
-    expect(shown[8]).not.toBeNull();
+  it("shows nothing until a file has finished, then until 3 more have (or 15 s)", () => {
+    // Folders being made: no file done for 20 s, then 4 files every 2 s.
+    const shown = run((i) => (i < 10 ? 0 : (i - 9) * 4), 14);
+    expect(shown.slice(0, 11).every((value) => value === null)).toBe(true);
+    expect(shown[11]).not.toBeNull();
+    // A slow pace: one file every 8 s (first at 8 s) shows 15 s after the first file.
+    const slow = run((i) => Math.floor(i / 4), 14);
+    expect(slow.slice(0, 12).every((value) => value === null)).toBe(true);
+    expect(slow[12]).not.toBeNull();
+  });
+
+  it("a slow start never inflates the estimate (owner's walk W2: 9 min for a 53 s job)", () => {
+    // 20 s before the first file, then 2 files a second: 757 files take about 6 min more.
+    const shown = run((i) => (i < 10 ? 0 : Math.min(757, (i - 9) * 4)), 20);
+    const first = shown.find((value) => value !== null)!;
+    expect(first).toBeGreaterThan(300);
+    expect(first).toBeLessThan(420);
   });
 
   it("a jumpy pace (bursts of 0 and 12 files) stays within 2x between updates", () => {
@@ -322,7 +335,7 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
       expect(ratio).toBeLessThan(2.2);
     }
     // At 3 files a second, 757 files take about 4 min: the estimate lands near what is left.
-    const at60s = shown[30 - 8]!;
+    const at60s = run((i) => Math.floor(i / 2) * 12, 120)[30]!;
     expect(at60s).toBeGreaterThan(100);
     expect(at60s).toBeLessThan(300);
   });

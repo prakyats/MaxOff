@@ -442,6 +442,27 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
     },
 
     /** The client's name, for the task folder's path (`Clients/<client>/…`). */
+    /** What a task's Drive folder is named after: its organisation, title and client (W1). */
+    async taskFolderFacts(taskId: string): Promise<{
+      orgId: string;
+      title: string;
+      client: { id: string; name: string } | null;
+    } | null> {
+      const { data, error } = await client
+        .from("tasks")
+        .select("org_id, title, client_id, clients(name)")
+        .eq("id", taskId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      const name = (data.clients as { name: string } | null)?.name ?? "Client";
+      return {
+        orgId: data.org_id,
+        title: data.title,
+        client: data.client_id ? { id: data.client_id, name } : null,
+      };
+    },
+
     async clientName(clientId: string): Promise<string | null> {
       const { data, error } = await client
         .from("clients")

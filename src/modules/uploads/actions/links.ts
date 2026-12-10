@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 
 import { action, AppError, ok, type Result } from "@/core/errors";
 import { resolveAppOrigin } from "@/core/lib/app-url";
@@ -22,6 +23,8 @@ import { deriveLinkToken, tokenHash, uploadLinkUrl } from "../domain/token";
 import { readLinkKey } from "../data/link-key";
 import * as repo from "../data/links";
 import { uploadService } from "../data/service";
+
+import { prepareUploadFolder } from "./background";
 
 /**
  * The upload link's member actions (v4.5, WORKFLOWS §5B.1, §5B.5; PERMISSIONS `uploads.manage`,
@@ -91,6 +94,7 @@ export const getUploadLink = action(
     const linkId = await repo.rpcCreateLink(data.taskId);
     const url = await linkAddress(linkId, false, key);
     revalidateScreens();
+    after(() => prepareUploadFolder(data.taskId));
     return ok({ linkId, url });
   },
 );
@@ -124,6 +128,7 @@ export const renewUploadLink = action(
     const linkId = await repo.rpcRenewLink(data.taskId);
     const url = await linkAddress(linkId, false, key);
     revalidateScreens();
+    after(() => prepareUploadFolder(data.taskId));
     return ok({ linkId, url });
   },
 );

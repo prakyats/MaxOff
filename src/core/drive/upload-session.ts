@@ -207,8 +207,9 @@ export async function openUploadSession(input: {
       let taskFolder = base;
       let parentId = target;
       let sessionUrl: string;
+      // The share runs beside the session open (owner's walk W1): never on the first file's path.
       if (recentlyChecked(target, at)) {
-        sessionUrl = (await open(target)).sessionUrl;
+        sessionUrl = (await Promise.all([open(target), share(base)]))[0].sessionUrl;
       } else {
         const [ok, opened] = await Promise.all([
           folderUsable(input.fetchImpl, connection.accessToken, target),
@@ -216,6 +217,7 @@ export async function openUploadSession(input: {
             (session) => ({ session }),
             (error: unknown) => ({ error }),
           ),
+          share(base),
         ]);
         if (ok) {
           markChecked(target, at);
@@ -226,12 +228,53 @@ export async function openUploadSession(input: {
           sessionUrl = (await open(parentId)).sessionUrl;
         }
       }
-      await share(taskFolder);
+      // A task folder made again (R3) is shared again.
+      if (taskFolder !== base) await share(taskFolder);
       return { sessionUrl, parentId, accountId: connection.accountId };
     },
   );
   if (!opened) throw new DriveUnavailableError();
   return { ...opened, sealedSession: await encryptToken(opened.sessionUrl, env.tokenKey) };
+}
+
+/**
+ * The task's folder made (and shared with its link) ahead of the first file (owner's walk W1):
+ * called when the upload link is made, after the answer, so the uploader's first file finds the
+ * chain MaxOff → … → the task already there. Best effort: a failure is the first file's to redo.
+ */
+export async function prepareTaskFolder(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  task: TaskFolderInput;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<void> {
+  const row = await connectedAccount(input.service, input.orgId);
+  const store = folderStore(input.service, input.orgId);
+  await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => {
+      const root = await store.find(
+        { kind: "root", name: ROOT_FOLDER, clientId: null, month: null, taskId: null },
+        connection.accountId,
+      );
+      if (!root) return null;
+      const folder = await ensureTaskFolder({
+        store,
+        claim: folderClaims(input.service, input.orgId, connection.accountId, () => input.now),
+        make: (ask) => createFolder(input.fetchImpl, connection.accessToken, ask),
+        rename: (ask) => renameFolder(input.fetchImpl, connection.accessToken, ask),
+        accountId: connection.accountId,
+        root,
+        folder: input.task,
+      });
+      if (!folder.sharedAt) {
+        await shareWithLink(input.fetchImpl, connection.accessToken, folder.driveFolderId);
+        await store.markShared?.(folder);
+      }
+      return null;
+    },
+  );
 }
 
 /** A stored session address, opened again to hand back to the browser that resumes it. */

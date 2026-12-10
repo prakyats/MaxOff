@@ -18,7 +18,6 @@ import { ProgressBar } from "@/core/ui/progress/segmented-meter";
 import type { UploadCard, UploadCardUploader } from "../domain/card";
 import {
   activityWords,
-  bytesOf,
   canMakeLink,
   cardChip,
   cardSummary,
@@ -28,6 +27,7 @@ import {
   stoppedLine,
   uploaderChips,
   uploaderFilesLine,
+  uploaderProgress,
 } from "../domain/card-view";
 
 /** What the card's controls do, once its code has arrived (`uploads-card.tsx`). */
@@ -408,7 +408,7 @@ function UploaderRow({
   onOpen: (() => void) | undefined;
 }) {
   const chips = uploaderChips(uploader, now, linkOpen);
-  const received = uploader.bytesDone;
+  const progress = uploaderProgress(uploader, linkOpen);
   return (
     <li className="border-border border-t first:border-t-0">
       <button
@@ -435,12 +435,12 @@ function UploaderRow({
             {uploaderFilesLine(uploader, linkOpen)}
           </span>
           <ProgressBar
-            counts={{ done: received, next: 0, total: Math.max(uploader.bytesTotal, 1) }}
+            counts={{ done: progress.done, next: 0, total: progress.total }}
             label={null}
             className="max-w-xs"
           />
           <span className="text-muted-foreground text-xs">
-            {bytesOf(received, uploader.bytesTotal)} · {activityWords(uploader.lastActivityAt, now)}
+            {progress.line} · {activityWords(uploader.lastActivityAt, now)}
           </span>
         </span>
         <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />

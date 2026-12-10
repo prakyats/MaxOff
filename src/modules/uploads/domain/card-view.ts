@@ -116,6 +116,31 @@ export function uploaderFilesLine(u: UploadCardUploader, linkOpen = true): strin
   return parts.join(" · ");
 }
 
+/**
+ * The row's bytes and its bar (owner's walk W3). While some of the batch has not started, the
+ * server knows only the started files' sizes, so "769 KB of 2.1 MB" next to "3 of 41 done" would
+ * read nearly finished: the line says what has arrived ("769 KB so far") and the bar follows the
+ * files. Once every file has started: "1.8 of 2.1 MB", the bar by bytes.
+ */
+export function uploaderProgress(
+  u: UploadCardUploader,
+  linkOpen = true,
+): { line: string; done: number; total: number } {
+  const waiting = linkOpen ? notStartedOf(u) : 0;
+  if (waiting > 0) {
+    return {
+      line: `${sizeWords(u.bytesDone)} so far`,
+      done: u.filesDone + u.filesRemoved,
+      total: Math.max(filesOf(u), 1),
+    };
+  }
+  return {
+    line: bytesOf(u.bytesDone, u.bytesTotal),
+    done: u.bytesDone,
+    total: Math.max(u.bytesTotal, 1),
+  };
+}
+
 /** The row's chips, in the sample's order: what is happening, who it is, what needs you. */
 export function uploaderChips(u: UploadCardUploader, now: Date, linkOpen = true): Chip[] {
   // A closed or earlier link is calm (walk K3, design 4): no chips; "said I'm done" is in its line.

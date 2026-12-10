@@ -20,6 +20,7 @@ import {
   stoppedLine,
   uploaderChips,
   uploaderFilesLine,
+  uploaderProgress,
 } from "../domain/card-view";
 
 // 18 Nov 2026, 2:30 pm IST.
@@ -144,6 +145,32 @@ describe("the card's words", () => {
     expect(cardSummary(c)).toBe("3 people · 43 of 52 files · 51.9 GB");
     expect(cardSummary(card())).toBeNull();
   });
+  it("a row's bytes while files are still to send say what arrived, the bar by files (W3)", () => {
+    // The walk: 3 of 41 in, the started files' 2.1 MB known, 38 not started yet.
+    const midway = uploader({
+      filesDone: 3,
+      filesUploading: 2,
+      declaredFiles: 41,
+      bytesDone: 769_000,
+      bytesTotal: 2_100_000,
+    });
+    expect(uploaderProgress(midway)).toEqual({ line: "769 KB so far", done: 3, total: 41 });
+    // Everything started: bytes of bytes, the bar by bytes.
+    const started = uploader({
+      filesDone: 3,
+      filesUploading: 2,
+      bytesDone: 1_800_000,
+      bytesTotal: 2_100_000,
+    });
+    expect(uploaderProgress(started)).toEqual({
+      line: "1.8 of 2.1 MB",
+      done: 1_800_000,
+      total: 2_100_000,
+    });
+    // A closed link: nothing is still to send.
+    expect(uploaderProgress(midway, false).line).toBe("769 KB of 2.1 MB");
+  });
+
   it("a row's files line: removed in Drive counts as received", () => {
     expect(
       uploaderFilesLine(

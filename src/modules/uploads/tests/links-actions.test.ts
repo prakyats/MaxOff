@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { repo, seal, assertPermission, revalidateScreens, dispatchPushSoon } = vi.hoisted(() => ({
+const {
+  repo,
+  seal,
+  assertPermission,
+  revalidateScreens,
+  dispatchPushSoon,
+  prepareUploadFolder,
+  afterAnswer,
+} = vi.hoisted(() => ({
   repo: {
     rpcCreateLink: vi.fn(async () => "link-1"),
     rpcRenewLink: vi.fn(async () => "link-2"),
@@ -17,6 +25,8 @@ const { repo, seal, assertPermission, revalidateScreens, dispatchPushSoon } = vi
   assertPermission: vi.fn(async () => ({ id: "m1", role: "admin" })),
   revalidateScreens: vi.fn(),
   dispatchPushSoon: vi.fn(),
+  prepareUploadFolder: vi.fn(async (taskId: string) => void taskId),
+  afterAnswer: vi.fn((run: () => unknown) => void run()),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -31,6 +41,9 @@ vi.mock("@/core/observability/capture", () => ({
   flushCaptured: async () => {},
 }));
 vi.mock("../data/links", () => repo);
+// The folder made ahead of the first file (W1) runs after the answer; here only its call is seen.
+vi.mock("../actions/background", () => ({ prepareUploadFolder }));
+vi.mock("next/server", () => ({ after: afterAnswer }));
 vi.mock("../data/service", () => ({ uploadService: () => ({ seal }) }));
 
 import {
@@ -78,6 +91,9 @@ describe("the upload link's member actions", () => {
     expect(repo.rpcLinkSecret).toHaveBeenCalledWith("link-1", false);
     expect(seal).toHaveBeenCalledWith("link-1", await tokenHash(token));
     expect(revalidateScreens).toHaveBeenCalled();
+    // W1: the task's Drive folder is made after the answer, never in the Admin's wait.
+    expect(afterAnswer).toHaveBeenCalled();
+    expect(prepareUploadFolder).toHaveBeenCalledWith(TASK);
   });
 
   it("Copy link writes the copied row and answers the same address again", async () => {

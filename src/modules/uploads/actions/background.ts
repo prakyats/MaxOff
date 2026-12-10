@@ -1,10 +1,10 @@
 import "server-only";
 
 import type { Fetch } from "@/core/drive/google";
-import { driveFilesSeen } from "@/core/drive/upload-session";
+import { driveFilesSeen, prepareTaskFolder } from "@/core/drive/upload-session";
 import { captureException, flushCaptured } from "@/core/observability/capture";
 import { assertPermission } from "@/core/permissions/server";
-import { type Clock, systemClock } from "@/core/time";
+import { type Clock, systemClock, todayIST } from "@/core/time";
 
 import type { UploadCard, UploaderSheet } from "../domain/card";
 import { driveCheckSchema, taskIdSchema, uploaderIdSchema } from "../domain/schemas";
@@ -18,6 +18,37 @@ import { serviceClient, uploadService } from "../data/service";
  * sheet is on screen, both from effects, where a server action would hold a navigation. Each is
  * zod → `assertPermission()` → the repository; nothing is revalidated.
  */
+
+/**
+ * After a link is made (owner's walk W1): the task's Drive folder is made and shared now, so the
+ * uploader's first file does not wait for the folder chain. Best effort, never awaited by the
+ * Admin; a failure is reported and the first file makes the folder as before.
+ */
+export async function prepareUploadFolder(
+  taskId: string,
+  deps: { fetchImpl?: Fetch; clock?: Clock } = {},
+): Promise<void> {
+  try {
+    const svc = uploadService();
+    const facts = await svc.taskFolderFacts(taskId);
+    if (!facts) return;
+    const now = (deps.clock ?? systemClock)();
+    await prepareTaskFolder({
+      service: serviceClient(),
+      orgId: facts.orgId,
+      task: {
+        client: facts.client,
+        month: todayIST(() => now).slice(0, 7),
+        task: { id: taskId, title: facts.title },
+      },
+      fetchImpl: deps.fetchImpl ?? ((input, init) => fetch(input, init)),
+      now,
+    });
+  } catch (error) {
+    captureException(error);
+    await flushCaptured();
+  }
+}
 
 /** `GET /api/uploads/card?task=`: the card, re-read while something is uploading. */
 export async function readUploadCardFor(input: unknown): Promise<UploadCard> {

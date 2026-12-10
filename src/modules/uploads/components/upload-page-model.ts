@@ -332,7 +332,11 @@ export function etaWords(seconds: number | null): string {
 
 /** The time-left estimate between samples (walk fix F1; see `etaStep`). */
 export type EtaState = {
+  /** When the first file had finished (sampling starts there; owner's walk W2), or null. */
   firstAt: number | null;
+  /** Files done, and bytes sent, at that moment. */
+  firstDone: number;
+  firstSent: number;
   lastAt: number | null;
   lastSent: number;
   lastDone: number;
@@ -347,6 +351,8 @@ export type EtaState = {
 
 export const ETA_START: EtaState = {
   firstAt: null,
+  firstDone: 0,
+  firstSent: 0,
   lastAt: null,
   lastSent: 0,
   lastDone: 0,
@@ -356,8 +362,12 @@ export const ETA_START: EtaState = {
   offSince: null,
 };
 
-/** No estimate before this much sampling; an average over about this long; a jump held this long. */
+/**
+ * No estimate before this much sampling (or before `ETA_WARMUP_FILES` more files have finished);
+ * an average over about this long; a jump held this long.
+ */
 export const ETA_WARMUP_MS = 15_000;
+export const ETA_WARMUP_FILES = 3;
 export const ETA_SMOOTH_S = 60;
 export const ETA_HOLD_MS = 30_000;
 
@@ -366,15 +376,22 @@ export const ETA_HOLD_MS = 30_000;
  * and back). The rates are exponentially weighted over about a minute; nothing is shown for the
  * first 15 s; and an estimate more than twice or less than half the one on screen replaces it only
  * once it has held for 30 s (meanwhile the one on screen counts down).
+ *
+ * Sampling starts when the first file has finished (owner's walk W2: the seconds before it, the
+ * folders being made and the first session opening, seeded a near-zero rate and read "9 min" for a
+ * 53 s job): the rates then start from real progress, and nothing is shown before.
  */
 export function etaStep(
   state: EtaState,
   sample: { at: number; sent: number; done: number; overall: Overall },
 ): EtaState {
   if (state.lastAt === null || state.firstAt === null) {
+    if (sample.done < 1) return state;
     return {
       ...state,
       firstAt: sample.at,
+      firstDone: sample.done,
+      firstSent: sample.sent,
       lastAt: sample.at,
       lastSent: sample.sent,
       lastDone: sample.done,
@@ -385,8 +402,16 @@ export function etaStep(
   const weight = 1 - Math.exp(-dt / ETA_SMOOTH_S);
   const smooth = (old: number | null, now: number) =>
     old === null ? now : old + weight * (now - old);
-  const bytesRate = smooth(state.bytesRate, Math.max(0, (sample.sent - state.lastSent) / dt));
-  const filesRate = smooth(state.filesRate, Math.max(0, (sample.done - state.lastDone) / dt));
+  // For the first minute the pace is the plain average since the first file finished (W2: a
+  // smoothed rate seeded from one 2 s window leans on that window for a minute); then smoothed.
+  const since = (sample.at - state.firstAt) / 1000;
+  const early = since < ETA_SMOOTH_S;
+  const bytesRate = early
+    ? Math.max(0, (sample.sent - state.firstSent) / since)
+    : smooth(state.bytesRate, Math.max(0, (sample.sent - state.lastSent) / dt));
+  const filesRate = early
+    ? Math.max(0, (sample.done - state.firstDone) / since)
+    : smooth(state.filesRate, Math.max(0, (sample.done - state.lastDone) / dt));
   const next: EtaState = {
     ...state,
     lastAt: sample.at,
@@ -396,7 +421,9 @@ export function etaStep(
     filesRate,
   };
   const raw = secondsLeft(sample.overall, bytesRate, filesRate);
-  if (sample.at - state.firstAt < ETA_WARMUP_MS) return { ...next, shown: null, offSince: null };
+  const warm =
+    sample.at - state.firstAt >= ETA_WARMUP_MS || sample.done - state.firstDone >= ETA_WARMUP_FILES;
+  if (!warm) return { ...next, shown: null, offSince: null };
   if (raw === null || state.shown === null) return { ...next, shown: raw, offSince: null };
   const aged = Math.max(1, state.shown - dt);
   const ratio = raw / aged;
