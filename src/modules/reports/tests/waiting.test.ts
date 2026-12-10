@@ -48,10 +48,12 @@ describe("Where work is stuck v3.10: Waiting by age and Open work by stage", () 
 
   it("tomorrow: the 2–3 day bucket, or a quiet line", () => {
     expect(tomorrowWords([5, 3, 3, 2, 1])).toEqual({
-      text: "3 reach 3 days tomorrow if nothing moves.",
+      text: "3 reach 3 days tomorrow if nothing moves (the 2–<3 d bucket).",
       quiet: false,
     });
-    expect(tomorrowWords([0, 0, 1, 0, 0]).text).toBe("1 reaches 3 days tomorrow if nothing moves.");
+    expect(tomorrowWords([0, 0, 1, 0, 0]).text).toBe(
+      "1 reaches 3 days tomorrow if nothing moves (the 2–<3 d bucket).",
+    );
     expect(tomorrowWords([4, 0, 0, 0, 0])).toEqual({
       text: "None reach 3 days tomorrow.",
       quiet: true,

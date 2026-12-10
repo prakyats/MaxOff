@@ -560,20 +560,45 @@ export type Tone = "good" | "warn" | "bad" | "quiet";
 
 /** A client's one key number on the card (owner 1 Dec 2026): the worst thing about it first. */
 export function clientKeyNumber(client: BoardFacts): { text: string; tone: Tone } {
+  // Locked drawing (3 Dec 2026, page 3): nothing planned first (amber, as on By client), then
+  // overdue, no date, on hold, on track, all done.
+  if (client.planned === 0 && client.overdueOutside === 0)
+    return { text: "Nothing planned", tone: "warn" };
   if (client.overdue > 0) return { text: `${client.overdue} overdue`, tone: "bad" };
   if (client.overdueOutside > 0)
     return { text: `${client.overdueOutside} overdue earlier`, tone: "bad" };
   if (client.noDate > 0) return { text: `${client.noDate} no date`, tone: "warn" };
-  if (client.planned === 0) return { text: "Nothing planned", tone: "quiet" };
-  if (openCount(client) === 0) return { text: "All done", tone: "good" };
-  if (client.onTrack === 0 && client.held > 0) return { text: "On hold", tone: "quiet" };
-  return { text: `${client.onTrack} on track`, tone: "quiet" };
+  if (client.held > 0) return { text: `${client.held} on hold`, tone: "quiet" };
+  if (client.onTrack > 0) return { text: `${client.onTrack} on track`, tone: "quiet" };
+  return { text: "All done", tone: "good" };
 }
 
-/** "▲3", "▼2" or "=" against the period before (neutral words: the arrow carries it). */
-export function trendArrow(now: number, before: number): string {
-  if (now === before) return "=";
-  return now > before ? `▲${now - before}` : `▼${before - now}`;
+/** A tile's change against the period before, in words (locked drawing, owner 8 Dec 2026). */
+export type Trend = { text: string; tone: "better" | "worse" | "same" };
+
+/**
+ * Not done against the period before: "4 fewer than Nov", "3 more than Nov", "same as Nov"
+ * (fewer is better). `prior` names the period before ("Nov", "last week").
+ */
+export function countTrend(now: number, before: number, prior: string): Trend {
+  if (now === before) return { text: `same as ${prior}`, tone: "same" };
+  return now < before
+    ? { text: `${before - now} fewer than ${prior}`, tone: "better" }
+    : { text: `${now - before} more than ${prior}`, tone: "worse" };
+}
+
+/**
+ * A share against the period before, in points: "6 pts better than Nov", "2 pts worse than Nov",
+ * "same as Nov"; without `prior` the words stop at "better" ("28 of 31 done · 2 pts better").
+ */
+export function pointsTrend(now: number, before: number, prior: string | null): Trend {
+  const than = prior ? ` than ${prior}` : "";
+  if (now === before) return { text: prior ? `same as ${prior}` : "same", tone: "same" };
+  const points = Math.abs(now - before);
+  const word = points === 1 ? "pt" : "pts";
+  return now > before
+    ? { text: `${points} ${word} better${than}`, tone: "better" }
+    : { text: `${points} ${word} worse${than}`, tone: "worse" };
 }
 
 /**
@@ -658,9 +683,11 @@ const RECURRENCE_WORDS: Record<ProjectRecurrence, string> = {
 /** "Monthly", "Weekly", "One-time · delivery 22 Dec" or "One-time · no delivery date". */
 export function projectKindWords(
   project: Pick<ProjectPart, "recurrence" | "deliveryDate">,
+  /** The card's period words ("December 2026"): a repeating project's sub-line names it. */
+  periodWords?: string,
 ): string {
   const kind = RECURRENCE_WORDS[project.recurrence];
-  if (project.recurrence !== "one_time") return kind;
+  if (project.recurrence !== "one_time") return periodWords ? `${kind} · ${periodWords}` : kind;
   return project.deliveryDate
     ? `${kind} · delivery ${formatIST(istDayStart(project.deliveryDate), "d MMM")}`
     : `${kind} · no delivery date`;

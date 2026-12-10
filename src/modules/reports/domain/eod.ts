@@ -564,19 +564,71 @@ export function adminRowLine(admin: EodClientAdmin): string {
   return parts.join(" · ");
 }
 
-/** Attendance as one row: "In 5 · 1 on leave · 1 absent · 2 waiting · 1 late · 1 not ended". */
-export function attendanceRow(counts: EodReport["attendance"]["counts"]): string {
+/**
+ * Attendance as one row (locked drawing "End of day · a day", owner 8 Dec 2026): "In 8 · 1 late
+ * (Arjun, 10:38 am) · 1 not decided (Rohan)", then leave, absence and the rest. Up to three people
+ * are named for late starts and days not decided; more than that, the count alone.
+ */
+export function attendanceRow(
+  counts: EodReport["attendance"]["counts"],
+  people: readonly EodPerson[] = [],
+): string {
   if (counts.in === undefined) return attendanceLine(counts);
+  const named = (list: readonly string[]) =>
+    list.length > 0 && list.length <= 3 ? ` (${list.join("; ")})` : "";
+  const late = people
+    .filter((person) => (person.late_minutes ?? 0) > 0)
+    .map((person) =>
+      person.started_at ? `${person.name}, ${formatTime(person.started_at)}` : person.name,
+    );
+  const undecided = people.filter((person) => person.waiting).map((person) => person.name);
   const parts = [`In ${counts.in}`];
+  if (counts.late > 0)
+    parts.push(`${counts.late} late${late.length === counts.late ? named(late) : ""}`);
+  if (counts.waiting > 0)
+    parts.push(
+      `${counts.waiting} not decided${undecided.length === counts.waiting ? named(undecided) : ""}`,
+    );
   if (counts.not_started > 0) parts.push(`${counts.not_started} not started`);
   if (counts.on_leave > 0) parts.push(`${counts.on_leave} on leave`);
   if (counts.absent > 0) parts.push(`${counts.absent} absent`);
-  if (counts.waiting > 0) parts.push(`${counts.waiting} waiting`);
-  if (counts.late > 0) parts.push(`${counts.late} late`);
   if (counts.left_early > 0) parts.push(`${counts.left_early} left early`);
   if (counts.end_not_recorded > 0) parts.push(`${counts.end_not_recorded} not ended`);
   if (counts.overtime > 0) parts.push(`${counts.overtime} overtime`);
   return parts.join(" · ");
+}
+
+/** A person's dot on the day's attendance row: in, late, leave, absent, not decided, no day. */
+export type EodDot = "in" | "late" | "leave" | "absent" | "undecided" | "none";
+
+const DOT_ORDER: readonly EodDot[] = ["in", "late", "leave", "absent", "undecided", "none"];
+
+/**
+ * One dot per person (locked drawing: "a dot per person"), grouped in the line's order: in, late,
+ * on leave, absent, not decided (outlined), then anyone with no day recorded.
+ */
+export function attendanceDots(people: readonly EodPerson[]): EodDot[] {
+  const dot = (person: EodPerson): EodDot => {
+    if (person.waiting || person.proposed) return "undecided";
+    if (person.status === "absent") return "absent";
+    if (person.status === "leave" || person.status === "comp_leave") return "leave";
+    if (person.status === null) return person.started_at ? "in" : "none";
+    return (person.late_minutes ?? 0) > 0 ? "late" : "in";
+  };
+  return people.map(dot).sort((a, b) => DOT_ORDER.indexOf(a) - DOT_ORDER.indexOf(b));
+}
+
+/** The Tasks card's five boxes (locked drawing): Done, Handed in, Created, Overdue, Cancelled. */
+export function taskBoxes(
+  tasks: EodReport["tasks"],
+): { key: string; label: string; value: number; tone?: "danger" }[] {
+  return [
+    { key: "completed", label: "Done", value: tasks.completed.count },
+    { key: "handed_in", label: "Handed in", value: tasks.handed_in.count },
+    { key: "created", label: "Created", value: tasks.created.count },
+    { key: "overdue", label: "Overdue", value: tasks.overdue.count, tone: "danger" },
+    { key: "cancelled", label: "Cancelled", value: tasks.cancelled.count },
+  ];
 }
 
 /** Tasks as one row: "3 completed · 2 waiting for you · 1 overdue" (zero parts left out). */

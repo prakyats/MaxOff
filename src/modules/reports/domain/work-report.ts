@@ -400,14 +400,44 @@ export function clockWords(period: Period, today: ISODate): string {
   return "at the period's end";
 }
 
-/** The period before, in a few words: "vs Oct", "vs last week", "vs the days before". */
+/**
+ * The period before, named for the tiles' words ("4 fewer than Nov"): "Nov", "last week", "the
+ * week of 3 Nov", "the days before".
+ */
 export function previousWords(period: Period, today: ISODate): string {
   const before = previousPeriod(period);
-  if (period.kind === "month") return `vs ${formatIST(istDayStart(before.from), "MMM")}`;
+  if (period.kind === "month") return formatIST(istDayStart(before.from), "MMM");
   if (period.kind === "week") {
     return period.from === weekOf(today).from
-      ? "vs last week"
-      : `vs week of ${formatIST(istDayStart(before.from), "d MMM")}`;
+      ? "last week"
+      : `the week of ${formatIST(istDayStart(before.from), "d MMM")}`;
   }
-  return "vs the days before";
+  return "the days before";
+}
+
+/**
+ * The By Admin clock's caption (locked drawing, page 3): how much of the period is gone and how
+ * much is done, "56% of the month gone · 48% done"; null once the period has ended or before it
+ * starts (the track is not drawn then).
+ */
+export function periodClockCaption(
+  period: Period,
+  today: ISODate,
+  facts: { done: number; planned: number },
+): string | null {
+  if (today < period.from || today > period.to) return null;
+  const gone = Math.round(periodShare(period, today));
+  const done = facts.planned > 0 ? Math.round((facts.done / facts.planned) * 100) : 0;
+  const span =
+    period.kind === "month" ? "the month" : period.kind === "week" ? "the week" : "the period";
+  return `${gone}% of ${span} gone · ${done}% done`;
+}
+
+/**
+ * The client page's Deliverables card pager (locked drawing, page 4): a month by its name
+ * ("December 2026", this month too); a week or a custom range as `periodLabel` words them.
+ */
+export function summaryPeriodLabel(period: Period, today: ISODate): string {
+  if (period.kind === "month") return formatIST(istDayStart(period.from), "MMMM yyyy");
+  return periodLabel(period, today);
 }

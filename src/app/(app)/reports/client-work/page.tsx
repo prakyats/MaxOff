@@ -7,6 +7,7 @@ import { istDayStart, todayIST, toISTDate } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   AdminCard,
+  AdminJumpList,
   type AdminFacts,
   AdminWorkSkeleton,
   boardByAdmin,
@@ -18,6 +19,7 @@ import {
   periodShare,
   previousPeriod,
   previousWords,
+  periodClockCaption,
   byNeed,
   ByClientRows,
   type ClientRow,
@@ -99,7 +101,7 @@ export default async function ClientWorkReportPage({
       ) : null}
       {facts ? (
         <Suspense fallback={<ClientWorkSkeleton />}>
-          <ClientWorkSection facts={facts} ownerId={me.id} versus={previousWords(period, today)} />
+          <ClientWorkSection facts={facts} ownerId={me.id} prior={previousWords(period, today)} />
         </Suspense>
       ) : null}
       {board && directory && adminFacts ? (
@@ -126,11 +128,12 @@ export default async function ClientWorkReportPage({
 async function ClientWorkSection({
   facts,
   ownerId,
-  versus,
+  prior,
 }: {
   facts: Promise<ClientRow[]>;
   ownerId: string;
-  versus: string;
+  /** The period before, named ("Nov"): the tiles' words. */
+  prior: string;
 }) {
   const rows = await facts;
   const runnerOf = (row: ClientRow) =>
@@ -141,7 +144,7 @@ async function ClientWorkSection({
         : "An Admin";
   return (
     <div className="flex min-w-0 flex-col gap-4" data-slot="client-work-report">
-      <TeamStrip totals={sumBoard(rows)} versus={versus} />
+      <TeamStrip totals={sumBoard(rows)} prior={prior} />
       <ByClientRows rows={byNeed(rows)} runnerOf={runnerOf} />
     </div>
   );
@@ -173,7 +176,7 @@ async function ByAdminSection({
   const groups = boardByAdmin(clients, (id) => people.get(id)?.fullName ?? "An Admin", ownerId);
   const factsOf = new Map(factRows.map((row) => [row.adminId, row]));
   const share = periodShare(period, today);
-  const versus = previousWords(period, today);
+  const prior = previousWords(period, today);
   const daysAgo = (at: string) =>
     Math.round((istDayStart(today).getTime() - istDayStart(toISTDate(at)).getTime()) / 86_400_000);
   return (
@@ -184,12 +187,13 @@ async function ByAdminSection({
         </p>
       ) : (
         <>
-          <TeamStrip totals={sumBoard(clients)} versus={versus} />
+          <TeamStrip totals={sumBoard(clients)} prior={prior} />
           {/* v3.10: Where work is stuck's "Lata 3" lands on that Admin's card. */}
           <ScrollToHashCard />
-          {/* Two Admin cards per row where each stays 440 px or wider (a laptop), one column below (owner 30 Nov 2026). */}
+          <AdminJumpList groups={groups} />
+          {/* Two Admin cards per row on a laptop (locked drawing, owner 8 Dec 2026), one below. */}
           <div
-            className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2"
+            className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2"
             data-slot="admin-cards"
           >
             {groups.map((group) => {
@@ -208,8 +212,9 @@ async function ByAdminSection({
                   share={share}
                   daysLeft={daysLeftIn(period, today)}
                   clockWords={clockWords(period, today)}
+                  clockCaption={periodClockCaption(period, today, group.totals)}
                   periodWords={periodPhrase(period, today)}
-                  versus={versus}
+                  prior={prior}
                   toldDays={facts?.toldAt ? daysAgo(facts.toldAt) : null}
                   today={today}
                 />

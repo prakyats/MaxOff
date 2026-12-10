@@ -57,6 +57,7 @@
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
 | v3.11 Tasks by person rows | `phase-v311-tasks-by-person` | built; check green locally (no Docker: pgTAP + e2e in CI) | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v311-tasks-by-person.md` |
 | v3.13 End of day (calendar + pace) + pay-day reminder | `phase-v313-end-of-day` (#212) | calendar matched to the locked drawing (owner answers A–H); pay-day reminder built (migration + pgTAP 180–181, not run locally: no Docker); local, not pushed | after v3.11 + v3.12 merge: merge main → check → ONE push (PR run + speed A/B) → owner walk | `docs/handoff/phase-v313-end-of-day.md` |
+| Reports parity (to the locked drawing) | `reports-parity` (local, not pushed) | built to the owner's audit list; typecheck, lint, unit, build and budget green; 8 owner questions with the advisor | answers → GO → ONE push → PR full CI + A/B → owner walk | `docs/handoff/reports-parity.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).

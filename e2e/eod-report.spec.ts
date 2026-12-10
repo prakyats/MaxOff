@@ -270,6 +270,31 @@ test.describe("Reports → End of day, as the Owner", () => {
     await expect(page).toHaveURL(/\/reports\/end-of-day$/);
     await expectBackStack(page, [{ url: /\/reports$/ }]);
   });
+
+  test("installed: the day arrows step a day and add no history; no day after today", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    await runInstalled(page);
+    await page.goto("/reports");
+    await hydrated(page);
+    await page.goto("/reports/end-of-day");
+    await hydrated(page);
+    await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    await hydrated(page);
+    const arrows = page.locator('[data-slot="eod-day-arrows"]');
+    await expect(arrows.getByRole("button", { name: "Next day" })).toBeDisabled();
+    const previous = arrows.getByRole("link", { name: "Previous day" });
+    expect((await previous.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await previous.click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${addISTDays(todayIST(), -1)}$`));
+    await hydrated(page);
+    await arrows.getByRole("link", { name: "Next day" }).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    await hydrated(page);
+    await expectBackStack(page, [{ url: /\/reports\/end-of-day$/ }, { url: /\/reports$/ }]);
+  });
 });
 
 test.describe("v3.13 End of day: the month calendar", () => {

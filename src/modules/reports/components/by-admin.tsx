@@ -19,9 +19,20 @@ import {
   paceStatus,
   type PaceStatus,
   percentOf,
-  trendArrow,
+  countTrend,
+  pointsTrend,
+  type Trend,
 } from "../domain/owner-reports";
-import { DoneRing, MonthClock, PartCounts, PartsBar, partsLabel, TONE_TEXT } from "./glance";
+import {
+  DoneRing,
+  JUMP_ROW_CLASS,
+  MonthClock,
+  PartCounts,
+  PartsBar,
+  partsLabel,
+  TONE_TEXT,
+} from "./glance";
+import { ScrollToCard } from "./scroll-to-card";
 
 /**
  * Client work By Admin, the card the owner approved on 1 Dec 2026
@@ -87,17 +98,16 @@ function Tile({
 }
 
 /**
- * A. The team strip: Not done (big, the period's open: overdue + on track + on hold), Overdue
- * (red: the period's, with what is overdue from outside it apart), Done % and On time (of those
- * done), each with its trend against the period before (neutral; the arrow says which way).
+ * A. The team strip (locked drawing, owner 8 Dec 2026): Not done (big, the period's open: overdue
+ * + on track + on hold), Overdue (red: the period's, with what is overdue from outside it apart),
+ * Done % and On time (of those done), each with its change against the period before in words
+ * ("4 fewer than Nov", "6 pts better than Nov"); "better" in green, the rest neutral.
  */
-export function TeamStrip({ totals, versus }: { totals: BoardFacts; versus: string }) {
+export function TeamStrip({ totals, prior }: { totals: BoardFacts; prior: string }) {
   const done = percentOf(totals.done, totals.planned);
   const prevDone = percentOf(totals.prevDone, totals.prevPlanned);
   const onTime = percentOf(totals.doneOnTime, totals.done);
   const prevOnTime = percentOf(totals.prevDoneOnTime, totals.prevDone);
-  const points = (now: number | null, before: number | null) =>
-    now === null || before === null ? null : `${trendArrow(now, before)} pts ${versus}`;
   const open = openCount(totals);
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-slot="team-strip">
@@ -105,7 +115,7 @@ export function TeamStrip({ totals, versus }: { totals: BoardFacts; versus: stri
         label="Not done"
         value={open}
         big
-        note={`${trendArrow(open, totals.prevOpen)} ${versus}`}
+        note={<TrendWords trend={countTrend(open, totals.prevOpen, prior)} />}
       />
       <Tile
         label="Overdue"
@@ -124,15 +134,40 @@ export function TeamStrip({ totals, versus }: { totals: BoardFacts; versus: stri
         label="Done"
         value={done === null ? "—" : `${done}%`}
         big
-        note={points(done, prevDone) ?? `${totals.done} of ${totals.planned}`}
+        note={
+          done !== null && prevDone !== null ? (
+            <TrendWords trend={pointsTrend(done, prevDone, prior)} />
+          ) : (
+            `${totals.done} of ${totals.planned}`
+          )
+        }
       />
       <Tile
         label="On time"
         value={onTime === null ? "—" : `${onTime}%`}
         big
-        note={points(onTime, prevOnTime) ?? `${totals.doneOnTime} of ${totals.done} done`}
+        note={
+          <>
+            {totals.doneOnTime} of {totals.done} done
+            {onTime !== null && prevOnTime !== null ? (
+              <>
+                {" · "}
+                <TrendWords trend={pointsTrend(onTime, prevOnTime, null)} />
+              </>
+            ) : null}
+          </>
+        }
       />
     </div>
+  );
+}
+
+/** A change in words; "better" in green (the drawing's), "worse" and "same" stay neutral. */
+export function TrendWords({ trend }: { trend: Trend }) {
+  return (
+    <span className={trend.tone === "better" ? "text-success" : undefined} data-trend={trend.tone}>
+      {trend.text}
+    </span>
   );
 }
 
@@ -161,6 +196,44 @@ function agoWords(days: number): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
+const STATUS_DOT: Record<PaceStatus, string> = {
+  behind: "bg-danger",
+  "at-risk": "bg-attention",
+  "on-track": "bg-success",
+};
+
+/**
+ * The jump list (locked drawing, page 3): one line per Admin card, a status dot, the name ("Yours"
+ * for the Owner's own), the bar and done of planned. A tap scrolls to that card: a view control,
+ * never a history entry (§14.2 d).
+ */
+export function AdminJumpList({ groups }: { groups: readonly BoardGroup[] }) {
+  return (
+    <ul className="border-border bg-card rounded-lg border" data-slot="admin-jump-list">
+      {groups.map((group) => {
+        const yours = group.adminId === null;
+        const name = yours ? "Yours" : group.name;
+        return (
+          <li key={group.adminId ?? "yours"} className="border-border border-b last:border-b-0">
+            <ScrollToCard
+              target={adminCardId(group)}
+              label={`${name}: ${group.totals.done} of ${group.totals.planned} done`}
+              className={JUMP_ROW_CLASS}
+            >
+              <span aria-hidden className={cn("size-2 rounded-full", STATUS_DOT[group.status])} />
+              <span className="truncate text-left">{name}</span>
+              <PartsBar bar={boardBar(group.totals)} className="h-1.5" />
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {group.totals.done}/{group.totals.planned}
+              </span>
+            </ScrollToCard>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** One Admin's card (the approved design). */
 export function AdminCard({
   group,
@@ -169,8 +242,9 @@ export function AdminCard({
   share,
   daysLeft,
   clockWords,
+  clockCaption,
   periodWords,
-  versus,
+  prior,
   toldDays,
   today,
 }: {
@@ -184,9 +258,12 @@ export function AdminCard({
   daysLeft: number | null;
   /** "this month", "at month end". */
   clockWords: string;
+  /** The line over the clock's track ("56% of the month gone · 48% done"); null: none. */
+  clockCaption: string | null;
   /** "this month", "in October 2026": the sub-line's period. */
   periodWords: string;
-  versus: string;
+  /** The period before, named: "Nov", "last week". */
+  prior: string;
   /** Days since the oldest escalation was told (IST), when there is one. */
   toldDays: number | null;
   /** Today's IST date (the next action's day words). */
@@ -247,6 +324,7 @@ export function AdminCard({
         share={share}
         daysLeft={daysLeft}
         clockWords={clockWords}
+        caption={clockCaption ?? undefined}
         action={<NextAction action={nextActionWords(card, totals, today)} />}
       />
 
@@ -254,9 +332,13 @@ export function AdminCard({
         <FactBox
           value={onTime === null ? "—" : `${onTime}%`}
           label={
-            onTime !== null && prevOnTime !== null
-              ? `On time · ${trendArrow(onTime, prevOnTime)} ${versus}`
-              : "On time"
+            onTime !== null && prevOnTime !== null ? (
+              <>
+                On time · <TrendWords trend={pointsTrend(onTime, prevOnTime, prior)} />
+              </>
+            ) : (
+              "On time"
+            )
           }
         />
         <FactBox value={approveWords(card.approveMedianHours)} label="Approves in" />

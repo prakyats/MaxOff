@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Button } from "@/core/ui/primitives/button";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
@@ -36,7 +37,7 @@ import {
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   type Period,
-  periodLabel,
+  summaryPeriodLabel,
   periodPhrase,
   previousPeriod,
 } from "../domain/work-report";
@@ -129,7 +130,7 @@ export function ClientDeliverablesSummary({
       }
     >
       <SummaryPager
-        label={periodLabel(period, today)}
+        label={summaryPeriodLabel(period, today)}
         previousLabel="Previous month"
         nextLabel="Next month"
         onPrevious={() => show(before)}
@@ -157,6 +158,7 @@ export function ClientDeliverablesSummary({
         <SummaryBody
           summary={summary}
           phrase={periodPhrase(period, today)}
+          periodWords={summaryPeriodLabel(period, today)}
           clientId={clientId}
           onSentBack={
             onSentBack
@@ -176,8 +178,12 @@ export function ClientDeliverablesSummary({
           today={today}
           onClose={() => setSheet(false)}
           onShow={(next) => {
-            setSheet(false);
-            show(next);
+            // A view control inside a layer (§14.2 d): the sheet's entry is backed out first, so
+            // Show and "This month" leave no history (owner's audit, 8 Dec 2026).
+            closeOverlaysThen(() => {
+              setSheet(false);
+              show(next);
+            });
           }}
         />
       ) : null}
@@ -258,11 +264,14 @@ function RangeSheet({
 function SummaryBody({
   summary,
   phrase,
+  periodWords,
   clientId,
   onSentBack,
 }: {
   summary: ClientSummary;
   phrase: string;
+  /** "December 2026": a repeating project's sub-line. */
+  periodWords: string;
   clientId: string;
   onSentBack: (() => void) | null;
 }) {
@@ -302,7 +311,7 @@ function SummaryBody({
         </div>
       )}
       <div className="flex flex-col">
-        <h3 className="text-muted-foreground pb-1 text-xs font-medium">By project</h3>
+        <h3 className="pb-1 text-sm font-semibold">By project</h3>
         {summary.projects.length === 0 ? (
           <p
             className={cn(FOOT_ROW_CLASS, "border-border text-muted-foreground border-t")}
@@ -313,7 +322,12 @@ function SummaryBody({
         ) : (
           <ul className="border-border -mx-4 border-t" data-slot="summary-projects">
             {summary.projects.map((project) => (
-              <ProjectRow key={project.projectId} project={project} clientId={clientId} />
+              <ProjectRow
+                key={project.projectId}
+                project={project}
+                clientId={clientId}
+                periodWords={periodWords}
+              />
             ))}
           </ul>
         )}
@@ -350,7 +364,15 @@ function SummaryBody({
   );
 }
 
-function ProjectRow({ project, clientId }: { project: ProjectPart; clientId: string }) {
+function ProjectRow({
+  project,
+  clientId,
+  periodWords,
+}: {
+  project: ProjectPart;
+  clientId: string;
+  periodWords: string;
+}) {
   const key = rowKey(project);
   return (
     <li className="border-border border-b" data-slot="summary-project">
@@ -364,12 +386,14 @@ function ProjectRow({ project, clientId }: { project: ProjectPart; clientId: str
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{project.projectName}</span>
           <span className="text-muted-foreground truncate text-xs">
-            {projectKindWords(project)}
+            {projectKindWords(project, periodWords)}
           </span>
         </span>
         <span
-          className={cn("text-right text-xs font-medium whitespace-nowrap", TONE_TEXT[key.tone])}
-          data-slot="summary-project-key"
+          className={cn(
+            "text-right text-xs font-medium whitespace-nowrap md:hidden",
+            TONE_TEXT[key.tone],
+          )}
         >
           {key.text}
         </span>
@@ -380,6 +404,15 @@ function ProjectRow({ project, clientId }: { project: ProjectPart; clientId: str
             label={`${project.planned} planned: ${partsLabel(project)}`}
           />
         </span>
+        <span
+          className={cn(
+            "hidden text-right text-xs font-medium whitespace-nowrap md:block",
+            TONE_TEXT[key.tone],
+          )}
+          data-slot="summary-project-key"
+        >
+          {key.text}
+        </span>
         <ChevronRight aria-hidden className="text-muted-foreground hidden size-4 md:block" />
       </DrillLink>
     </li>
@@ -387,8 +420,8 @@ function ProjectRow({ project, clientId }: { project: ProjectPart; clientId: str
 }
 
 /**
- * A footer row: the fact, where it leads, an arrow. Stuck is amber (needs attention, not yet
- * wrong); a quiet row (nothing stuck, and the sent-back count, drawn quiet) is muted.
+ * A footer row: the fact, where it leads, an arrow. Plain (locked drawing, owner 8 Dec 2026: the
+ * stuck line is not amber); a quiet row (nothing stuck) is muted.
  */
 function FootRow({
   href,
@@ -412,12 +445,7 @@ function FootRow({
         "border-border focus-visible:ring-ring border-b outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset",
       )}
     >
-      <span
-        className={cn(
-          "min-w-0 flex-1",
-          quiet ? "text-muted-foreground" : "text-attention font-medium",
-        )}
-      >
+      <span className={cn("min-w-0 flex-1", quiet ? "text-muted-foreground" : "font-medium")}>
         {text}
       </span>
       <span className="text-muted-foreground hidden text-xs sm:inline">{to}</span>
@@ -426,10 +454,10 @@ function FootRow({
   );
 }
 
-/** Overdue from outside the period: apart from the card's sum, in red (owner 30 Nov 2026). */
+/** Overdue from outside the period: apart from the card's sum, muted (locked drawing, 8 Dec 2026). */
 function OutsideLine({ words }: { words: string }) {
   return (
-    <p className="text-danger text-sm font-medium" data-slot="summary-outside">
+    <p className="text-muted-foreground text-sm" data-slot="summary-outside">
       {words}
     </p>
   );

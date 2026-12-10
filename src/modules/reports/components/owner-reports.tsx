@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -10,7 +11,7 @@ import {
   SummaryMoreSkeleton,
   RANGE_LINK_CLASS,
 } from "./client-deliverables-view";
-import { ADMIN_COUNTS, RING_SIZE } from "./glance";
+import { ADMIN_COUNTS, JUMP_ROW_CLASS, RING_SIZE } from "./glance";
 
 import {
   type ClientWorkFacts,
@@ -253,7 +254,18 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+      {/* The jump list: one 44 px line per Admin (dot, name, bar, done/planned). */}
+      <div className="border-border bg-card rounded-lg border" data-slot="loading-admin-jump">
+        {[0, 1, 2].map((line) => (
+          <div key={line} className={cn(JUMP_ROW_CLASS, "border-border border-b last:border-b-0")}>
+            <Skeleton className="size-2 rounded-full" />
+            <Skeleton className="h-3.5 w-16 max-w-full" />
+            <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
+            <Skeleton className="h-3 w-8 max-w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         {[0, 1].map((card) => (
           <div
             key={card}
@@ -283,6 +295,10 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
             <Skeleton className="h-3 w-full max-w-full rounded-full" />
             {/* The month clock: its track and the line under it. */}
             <div>
+              {/* The caption over the track ("56% of the month gone · 48% done"), text-xs. */}
+              <div className="mb-1 flex h-4 items-center">
+                <Skeleton className="h-3 w-44 max-w-full" />
+              </div>
               <Skeleton className="mb-1.5 h-1.5 w-full max-w-full rounded-full" />
               <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
                 <Skeleton className="h-3.5 w-36 max-w-full" />

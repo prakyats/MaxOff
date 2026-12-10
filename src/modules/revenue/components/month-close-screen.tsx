@@ -249,7 +249,8 @@ export async function MonthCloseScreen({
         </section>
       </div>
 
-      <StickyActions>
+      {/* Locked drawing (page 12): on a laptop Correct sits under the versions column (left). */}
+      <StickyActions className="md:justify-start">
         <CorrectMonthButton
           month={data.month}
           monthName={name}

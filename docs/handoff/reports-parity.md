@@ -1,0 +1,33 @@
+# Reports parity (branch `reports-parity`)
+
+Owner rule (8 Dec 2026): every Reports page must be identical to `docs/design/reports-final-locked.html`. This branch fixes the live pages that differ from it, following the owner's Chrome audit checklist (advisor brief, 10 Dec 2026).
+
+## State
+- Built locally on top of `main` 44e2b02. Passing: typecheck, lint, format, unit (300 files), build, budget. Not run here: pgTAP (no Docker, and no SQL changes) and e2e (CI is the authority).
+- **Not pushed**: the advisor says GO after v4.0 and a small fix merge.
+- No migration and no new read. Every change is in words, layout or skeleton.
+
+## Done ([F] in the list sent to the advisor)
+- Landing: "5 Overdue" stays on one line (`PartCount`); the Team line always shows "n leave · n absent · n not decided yet" (zero parts muted).
+- Client work tiles: words instead of arrows (`countTrend`, `pointsTrend`; `previousWords` now gives the bare name "Nov"). "Better" is green, everything else neutral.
+- By client: sub-heading "Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name"; the bar column header on 2 lines (skeleton 3.0625rem).
+- By Admin: jump list (`AdminJumpList`, scroll only), clock caption (`periodClockCaption`, calendar share for now), client keys reordered with "Nothing planned" amber (`clientKeyNumber`), 2 columns from `lg`.
+- Client page: summary first, with Key people and the tasks line in the right column on a laptop (page and loading); the pager names the month (`summaryPeriodLabel`); the outside line is muted; "By project" is a bold heading; sub-line "Monthly · December 2026"; the bar in the middle; the stuck line plain; Custom range Show and "This month" go through `closeOverlaysThen` (no history).
+- Where work is stuck: every row has a wide middle bar (`ROW_CLASS`, `BAR_CELL`, `VALUE_CELL`); age header, "2–<3 d", the tomorrow line, "done n times · longest", no "typical"; fold rows bold; Projects titled "Client · Project" with sub-line "slowest: X" and the header's aside. On a phone the 4 oldest show, then "+ n more" (a CSS checkbox, no history).
+- Month close: "By the Owner"; Correct on the left on a laptop.
+- End of day · a day: ‹ › day arrows (`eod-day-arrows.tsx`, ViewLink, no history); two columns at `lg`; Admin mini bars; attendance dots with the named line; the Tasks card with 5 boxes and "n waiting for you".
+- e2e: client-deliverables (month name, Show adds no history, jump list), where-work-is-stuck (+ n more), eod-report (day arrows).
+- Guide text updated (owner.ts). Pictures are paused.
+
+## Waiting on the owner ([Q] sent to the advisor)
+- Team expenses: drop "· n from earlier"? Expenses row tap: which person's month?
+- Trend colours (better green / worse neutral, as built).
+- The "Compared with the same point in November (working day 16)." line: today the comparison covers the WHOLE previous period. Options A (same point) or B (truthful words). The line is not built yet.
+- The By Admin caption: working days (needs a read) or calendar days (built: "n% of the month gone").
+- Client header "Admin X · n active projects": needs a read in the shared client layout (rule: none). Not built.
+- Sent-back row label: "History" or "Sent back".
+- "Who to ask" in the header (laptop) or kept under the rows.
+- End of day rows: they fold in place; the drawing's table says sheets.
+
+## Next
+Apply the answers → ONE push on GO → PR full CI + speed A/B (touched routes: /reports, /reports/client-work, /reports/stages, /reports/close/[month], /reports/end-of-day/[date], /clients/[id]) → owner walk.

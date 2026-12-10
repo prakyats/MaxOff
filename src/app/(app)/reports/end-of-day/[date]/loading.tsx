@@ -6,9 +6,8 @@ import { EOD_REPORT_DESCRIPTION } from "../copy";
 
 /**
  * One day's end-of-day report (6.5), traced: the header with its back, the day line, the note's
- * line (live for today and yesterday until the cutoff, "Saved …" for a saved day), then
- * v3.1's layout: the four-tile strip, "Deliverables by Admin" with two rows and Attendance's one row
- * (`EodReportSkeleton`).
+ * line (live for today and yesterday until the cutoff, "Saved …" for a saved day) with the day
+ * arrows at the right, then the four-tile strip and the two columns (`EodReportSkeleton`).
  */
 export default function Loading() {
   return (
@@ -20,11 +19,20 @@ export default function Loading() {
         help={EOD_REPORT_DESCRIPTION}
       />
       <div role="status" aria-busy="true" aria-label="Loading the report" data-slot="loading-eod">
-        <div data-slot="eod-date" className="mb-2 flex h-5 items-center">
-          <Skeleton className="h-4 w-44" />
-        </div>
-        <div className="mb-4 flex h-5 items-center">
-          <Skeleton className="h-3.5 w-52 max-w-full" />
+        {/* The day and its note on the left, the day arrows (44 px each) at the right. */}
+        <div className="mb-4 flex min-h-11 items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div data-slot="eod-date" className="flex h-5 items-center">
+              <Skeleton className="h-4 w-44" />
+            </div>
+            <div className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-52 max-w-full" />
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center">
+            <Skeleton className="m-3.5 size-4 rounded-sm" />
+            <Skeleton className="m-3.5 size-4 rounded-sm" />
+          </div>
         </div>
         <EodReportSkeleton />
       </div>
