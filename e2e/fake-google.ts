@@ -24,8 +24,9 @@
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
- * long as its range says, and a session opens only in a folder that is there and not in the bin (a
- * bin or a delete reaches everything under it, as in Drive), and a folder is made only in one there.
+ * long as its range says, and no file finishes in a folder that is deleted or in the bin (a bin or
+ * a delete reaches everything under it, as in Drive; a session opens in the bin, as Google allows,
+ * and none in a deleted folder), and a folder is made only in one that is there.
  * Each refusal is a 400 (404 for the folder) and is counted in `state.violations`, so a spec can
  * prove the app never sent one. No copy of an upload's bytes is kept: each session's MD5 is fed as the bytes arrive.
  */
@@ -130,6 +131,11 @@ function standing(id: string): "ok" | "trashed" | "gone" {
 }
 
 function finish(session: Session): DriveFile {
+  for (const parent of session.parents) {
+    if (!parent.startsWith("fake-root") && standing(parent) !== "ok") {
+      violations.push(`${session.name} finished in a missing or binned folder ${parent}`);
+    }
+  }
   const file: DriveFile = {
     id: `fake-${session.id.slice(0, 12)}`,
     name: session.name,
@@ -312,11 +318,10 @@ const server = createServer(async (req, res) => {
         },
       });
     }
-    // Strict: a session opens only in a folder that is there and not in the bin.
+    // As Google: no session in a deleted folder (404); one in the bin opens (a file finished
+    // there is the violation, below: Google empties the bin after 30 days).
     for (const parent of meta.parents ?? []) {
-      if (parent.startsWith("fake-root")) continue;
-      if (standing(parent) !== "ok") {
-        violations.push(`session opened in a missing or binned folder ${parent}`);
+      if (!parent.startsWith("fake-root") && standing(parent) === "gone") {
         return json(res, 404, { error: { code: 404, message: `File not found: ${parent}` } });
       }
     }

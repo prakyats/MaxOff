@@ -15,7 +15,7 @@ import {
   renameFolder,
   shareWithLink,
 } from "./google";
-import { repairIfGone } from "./repair";
+import { markChecked, recentlyChecked, repairIfGone } from "./repair";
 import {
   ensureSubfolderChain,
   type FileFacts,
@@ -175,30 +175,58 @@ export async function openUploadSession(input: {
         base = (await repair(base, await chainOf(base.driveFolderId, true), true)).taskFolder;
         sub = await chainOf(base.driveFolderId);
       }
-      const { taskFolder, parentId } = await repair(base, sub);
+      const open = (folderId: string) =>
+        openResumableSession(input.fetchImpl, connection.accessToken, {
+          target: {
+            folderId,
+            name: input.file.name,
+            size: input.file.size,
+            mimeType: input.file.mimeType,
+            ...(input.file.description ? { description: input.file.description } : {}),
+          },
+          policy: input.policy,
+          origin: input.origin,
+        });
       // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
       // blocks an upload: a failure is reported and asked again on the next file. A task folder
       // made again (R3) is shared again.
-      if (!taskFolder.sharedAt) {
+      const share = async (folder: CachedFolder) => {
+        if (folder.sharedAt) return;
         try {
-          await shareWithLink(input.fetchImpl, connection.accessToken, taskFolder.driveFolderId);
-          await store.markShared?.(taskFolder);
+          await shareWithLink(input.fetchImpl, connection.accessToken, folder.driveFolderId);
+          await store.markShared?.(folder);
         } catch (error) {
           if (error instanceof DriveAuthError) throw error;
           captureException(error);
         }
+      };
+      // R3: the file's folder is asked about while its session opens (no wait added). Only when
+      // it is gone is that session left unused, the chain made again and a new one opened.
+      const target = sub.ids.at(-1) ?? base.driveFolderId;
+      const at = input.now.getTime();
+      let taskFolder = base;
+      let parentId = target;
+      let sessionUrl: string;
+      if (recentlyChecked(target, at)) {
+        sessionUrl = (await open(target)).sessionUrl;
+      } else {
+        const [ok, opened] = await Promise.all([
+          folderUsable(input.fetchImpl, connection.accessToken, target),
+          open(target).then(
+            (session) => ({ session }),
+            (error: unknown) => ({ error }),
+          ),
+        ]);
+        if (ok) {
+          markChecked(target, at);
+          if ("error" in opened) throw opened.error;
+          sessionUrl = opened.session.sessionUrl;
+        } else {
+          ({ taskFolder, parentId } = await repair(base, sub, true));
+          sessionUrl = (await open(parentId)).sessionUrl;
+        }
       }
-      const { sessionUrl } = await openResumableSession(input.fetchImpl, connection.accessToken, {
-        target: {
-          folderId: parentId,
-          name: input.file.name,
-          size: input.file.size,
-          mimeType: input.file.mimeType,
-          ...(input.file.description ? { description: input.file.description } : {}),
-        },
-        policy: input.policy,
-        origin: input.origin,
-      });
+      await share(taskFolder);
       return { sessionUrl, parentId, accountId: connection.accountId };
     },
   );

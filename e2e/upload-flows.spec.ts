@@ -788,6 +788,7 @@ test.describe("review 1 (10 Dec 2026)", () => {
   test("M1: a link stopped with files waiting blocks nothing; the new link opens from the same network", async ({
     browser,
     page,
+    reloadGuard,
   }, info) => {
     test.setTimeout(120_000);
     const { taskId, link } = await linkFor(browser, info, "stop queued");
@@ -817,6 +818,8 @@ test.describe("review 1 (10 Dec 2026)", () => {
     expect(await serviceSelect("upload_rate_hits?bucket=eq.bad_link&select=hits")).toHaveLength(0);
     // Another of the studio's links opens from the same network (no bad-link block on it).
     const fresh = await linkFor(browser, info, "stop queued new");
+    // Pasted into the same tab, only the part after "#" changes: the page loads again on it.
+    reloadGuard.allow(/\/upload(#.*)?$/);
     await page.goto(fresh.link);
     await expect(page.getByLabel("Your name")).toBeVisible();
   });

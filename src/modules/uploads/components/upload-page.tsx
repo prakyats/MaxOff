@@ -245,16 +245,20 @@ export function UploadPage() {
     run.add(items);
   }, []);
 
-  /** Timers of files waiting to be asked again, cleared when the name changes (review 1, N9). */
-  const retryTimers = useRef(new Set<number>());
+  /**
+   * Each waiting file's timer to be asked again, by file: cleared when the name changes (review 1,
+   * N9), fired at once when the link turns out stopped.
+   */
+  const retryTimers = useRef(new Map<string, number>());
   const waitThenRetry = useCallback(
     (pageKey: string, reason: NonNullable<PageFile["waiting"]>, seconds: number) => {
       patch(pageKey, (file) => ({ ...file, waiting: reason }));
+      window.clearTimeout(retryTimers.current.get(pageKey));
       const timer = window.setTimeout(() => {
-        retryTimers.current.delete(timer);
+        retryTimers.current.delete(pageKey);
         addToEngine([pageKey]);
       }, seconds * 1000);
-      retryTimers.current.add(timer);
+      retryTimers.current.set(pageKey, timer);
     },
     [addToEngine, patch],
   );
@@ -288,7 +292,12 @@ export function UploadPage() {
         const tok = token.current;
         const dev = key.current;
         if (!tok || !dev) throw new Error("no link");
-        if (gone.current) return { refused: "stopped" };
+        // A file that was waiting to try again says so no more: the link has stopped.
+        const stoppedHere = () => {
+          patch(pageKey, (file) => ({ ...file, waiting: null }));
+          return { refused: "stopped" as const };
+        };
+        if (gone.current) return stoppedHere();
         const answer = await callUpload<StartAnswer>("start", tok, {
           deviceKey: dev,
           name: item.file.name,
@@ -299,9 +308,16 @@ export function UploadPage() {
         });
         if (!answer.ok) {
           if (answer.error.code === "NOT_FOUND") {
-            gone.current = true;
-            setStopped(true);
-            return { refused: "stopped" };
+            if (!gone.current) {
+              gone.current = true;
+              setStopped(true);
+              // Every file still waiting to try again is settled now, not when its timer ends.
+              const waiting = [...retryTimers.current.keys()].filter((key) => key !== pageKey);
+              for (const timer of retryTimers.current.values()) window.clearTimeout(timer);
+              retryTimers.current.clear();
+              if (waiting.length > 0) window.setTimeout(() => addToEngine(waiting), 0);
+            }
+            return stoppedHere();
           }
           if (answer.error.code === "RATE_LIMITED") {
             waitThenRetry(pageKey, "too_many", 60);
@@ -374,9 +390,18 @@ export function UploadPage() {
       },
     });
     return engine.current;
-  }, [patch, waitThenRetry]);
+  }, [addToEngine, patch, waitThenRetry]);
 
   useEffect(() => () => engine.current?.dispose(), []);
+  // Another link pasted into this tab changes only the part after "#", which loads nothing by
+  // itself: the page starts again on the new link (the old one's files stay on their own page).
+  useEffect(() => {
+    const another = () => {
+      if (window.location.hash.length > 1) window.location.reload();
+    };
+    window.addEventListener("hashchange", another);
+    return () => window.removeEventListener("hashchange", another);
+  }, []);
   // Fetched as soon as there is something to send, so Upload never waits for it.
   const anyChosen = files.length > 0;
   useEffect(() => {
