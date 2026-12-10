@@ -78,7 +78,7 @@ export default async function EndOfDayReportPage({
       <div className="mb-4 flex min-h-11 items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 data-slot="eod-date" className="flex h-5 items-center text-sm font-semibold">
-            {eodDateHeading(date, today)}
+            {eodDateHeading(date)}
           </h2>
           {note ? (
             <p data-slot="eod-live-note" className={EOD_NOTE_CLASS} title={note}>

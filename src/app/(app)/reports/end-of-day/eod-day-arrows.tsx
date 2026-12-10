@@ -11,7 +11,8 @@ import { Button } from "@/core/ui/primitives/button";
 export const EOD_NOTE_CLASS = "text-muted-foreground line-clamp-2 min-h-10 text-sm sm:min-h-5";
 
 /**
- * The day's ‹ › at the top right (locked drawing "End of day · a day", owner 8 Dec 2026): the
+ * The day's ‹ › at the top right, bordered square buttons (locked drawing "End of day · a day",
+ * `.btn.sq`; owner 8 Dec 2026): the
  * neighbouring day replaces this one (`ViewLink`: paging never adds history, §14.2). No day after
  * today; 44 px at every width.
  */
@@ -20,20 +21,20 @@ export function EodDayArrows({ date, today }: { date: ISODate; today: ISODate })
   const next = date < today ? `/reports/end-of-day/${addISTDays(date, 1)}` : null;
   return (
     <div data-slot="eod-day-arrows" className="flex shrink-0 items-center">
-      <Button variant="ghost" size="icon" className="size-11" asChild>
+      <Button variant="secondary" size="icon" className="size-11" asChild>
         <ViewLink href={previous} aria-label="Previous day" icon>
           <ChevronLeftIcon aria-hidden />
         </ViewLink>
       </Button>
       {next ? (
-        <Button variant="ghost" size="icon" className="size-11" asChild>
+        <Button variant="secondary" size="icon" className="size-11" asChild>
           <ViewLink href={next} aria-label="Next day" icon>
             <ChevronRightIcon aria-hidden />
           </ViewLink>
         </Button>
       ) : (
         <Button
-          variant="ghost"
+          variant="secondary"
           size="icon"
           disabled
           aria-label="Next day"

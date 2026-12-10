@@ -10,6 +10,7 @@ import {
   decisionLines,
   type EodReport,
   eodDateHeading,
+  eodListHeading,
   eodDayState,
   eodHref,
   eodListEntries,
@@ -240,13 +241,16 @@ describe("live, saved or still to come (decision 17)", () => {
     expect(liveNote("today", "05:00")).toBe("Live: today so far. It saves tomorrow morning.");
     expect(liveNote("saved", "05:00")).toBeNull();
     // A saved day says when, in IST, on the live note's line.
-    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5:00 am.");
+    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5:00 am");
   });
 
   it("names the day and its address", () => {
-    expect(eodDateHeading(TODAY, TODAY)).toBe("Today · Wed 7 Oct 2026");
-    expect(eodDateHeading("2026-10-06", TODAY)).toBe("Yesterday · Tue 6 Oct 2026");
-    expect(eodDateHeading("2026-10-01", TODAY)).toBe("Thu 1 Oct 2026");
+    // As drawn: the date only, today and yesterday too (the note says live or saved).
+    expect(eodDateHeading(TODAY)).toBe("Wed 7 Oct 2026");
+    expect(eodDateHeading("2026-10-06")).toBe("Tue 6 Oct 2026");
+    // The End of day list keeps its "Today ·" / "Yesterday ·" words.
+    expect(eodListHeading(TODAY, TODAY)).toBe("Today · Wed 7 Oct 2026");
+    expect(eodListHeading("2026-10-06", TODAY)).toBe("Yesterday · Tue 6 Oct 2026");
     expect(eodHref("2026-10-06")).toBe("/reports/end-of-day/2026-10-06");
     expect(parseEodDate("2026-10-06")).toBe("2026-10-06");
     expect(parseEodDate("yesterday")).toBeNull();

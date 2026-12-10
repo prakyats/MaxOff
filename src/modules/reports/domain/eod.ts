@@ -272,12 +272,20 @@ export function liveNote(state: EodDayState, cutoff: string): string | null {
  * or saved and its loading screen traces both: "Saved 7 Oct, 5:00 am."
  */
 export function savedNote(generatedAt: string): string {
-  return `Saved ${formatDateTime(generatedAt)}.`;
+  return `Saved ${formatDateTime(generatedAt)}`;
 }
 
-/** "Today · Tue 7 Oct 2026", "Yesterday · …", else "Mon 5 Oct 2026". */
-export function eodDateHeading(date: ISODate, today: ISODate): string {
-  const full = formatIST(istDayStart(date), "EEE d MMM yyyy");
+/**
+ * The day's title, the date only, as drawn ("Thu 17 Dec 2026"; owner's walk, 10 Dec 2026): the
+ * note under it says whether it is live ("Live until it saves…") or saved.
+ */
+export function eodDateHeading(date: ISODate): string {
+  return formatIST(istDayStart(date), "EEE d MMM yyyy");
+}
+
+/** The End of day list's entries: "Today · Tue 7 Oct 2026", "Yesterday · …", else the date. */
+export function eodListHeading(date: ISODate, today: ISODate): string {
+  const full = eodDateHeading(date);
   if (date === today) return `Today · ${full}`;
   if (date === addISTDays(today, -1)) return `Yesterday · ${full}`;
   return full;
@@ -324,12 +332,12 @@ export function eodListEntries(input: {
     const state = eodDayState({ date, today: input.today, cutoff: input.cutoff, now: input.now });
     const at = savedAt.get(date);
     if (state === "today") {
-      return { date, heading: eodDateHeading(date, input.today), detail: "Live, so far", state };
+      return { date, heading: eodListHeading(date, input.today), detail: "Live, so far", state };
     }
     if (state === "yesterday_live") {
       return {
         date,
-        heading: eodDateHeading(date, input.today),
+        heading: eodListHeading(date, input.today),
         detail: `Live · saves at ${cutoffWords(input.cutoff)}`,
         state,
       };
@@ -337,14 +345,14 @@ export function eodListEntries(input: {
     if (at) {
       return {
         date,
-        heading: eodDateHeading(date, input.today),
+        heading: eodListHeading(date, input.today),
         detail: `Saved ${formatDateTime(at)}`,
         state: "saved",
       };
     }
     return {
       date,
-      heading: eodDateHeading(date, input.today),
+      heading: eodListHeading(date, input.today),
       detail: "Not saved",
       state: "missing",
     };

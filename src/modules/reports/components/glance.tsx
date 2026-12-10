@@ -204,6 +204,7 @@ export function MonthClock({
   daysLeft,
   clockWords,
   action,
+  actionLine,
   caption,
 }: {
   facts: BoardFacts;
@@ -214,6 +215,8 @@ export function MonthClock({
    * ("On pace", "2 a day to finish") are gone everywhere: the owner found them unhelpful.
    */
   action?: ReactNode;
+  /** The By Admin card's next action, on its own line under "n not done" (null: an empty line). */
+  actionLine?: ReactNode;
   /** The share of the period gone (0–100). */
   share: number;
   /** Days left in the period counting today; null once it has ended (no pace then). */
@@ -247,6 +250,13 @@ export function MonthClock({
         </span>
         {action}
       </p>
+      {/* The By Admin card's next action on its own line under it (locked drawing, page 3),
+          a 24 px line (the action link's 44 px target less its -my-2.5) even when there is none, so the card keeps its height. */}
+      {actionLine !== undefined ? (
+        <p className="mt-2 flex min-h-6 items-center text-sm" data-slot="month-clock-action">
+          {actionLine}
+        </p>
+      ) : null}
     </div>
   );
 }

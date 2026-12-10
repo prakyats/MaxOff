@@ -15,7 +15,7 @@ import {
   storageStateFor,
   USERS,
 } from "./helpers";
-import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, istInstant, todayIST } from "../src/core/time";
 
 /**
  * The end-of-day report (6.5; Kickoff 6 decisions 16–18; WORKFLOWS §8a): Reports → End of day
@@ -130,7 +130,10 @@ test.describe("Reports → End of day, as the Owner", () => {
       // Today, live: the note, the attendance line, no money anywhere.
       await today.click();
       await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
-      await expect(page.locator('[data-slot="eod-date"]')).toContainText("Today");
+      // As drawn (owner's walk, 10 Dec 2026): the date only; the note says it is live.
+      await expect(page.locator('[data-slot="eod-date"]')).toHaveText(
+        formatIST(istDayStart(todayIST()), "EEE d MMM yyyy"),
+      );
       await expect(page.locator('[data-slot="eod-live-note"]')).toContainText("Live");
       await expect(
         page.locator('[data-slot="eod-attendance-line"], [data-slot="eod-quiet"]').first(),

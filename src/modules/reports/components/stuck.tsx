@@ -297,7 +297,9 @@ function StuckSplit({
   return (
     <p
       className={cn(
-        "text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs",
+        // No gap between entries: each name's own 4 px padding sits either side of the "·", so
+        // the dot is evenly spaced (owner's laptop walk, 10 Dec 2026).
+        "text-muted-foreground flex flex-wrap items-center text-xs",
         place === "rows"
           ? "border-border border-t pt-1 md:hidden"
           : // One line in the header whatever the number of Admins (it scrolls sideways when they

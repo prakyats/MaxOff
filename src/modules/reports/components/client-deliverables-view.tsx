@@ -99,7 +99,14 @@ export function SummaryPager({
           <ChevronRightIcon className="size-4" aria-hidden />
         </button>
       ) : (
-        <span className="size-11" aria-hidden />
+        // No month after this one: the arrow stays, dimmed (locked drawing, `.pager .off`).
+        <span
+          className="text-muted-foreground flex size-11 items-center justify-center opacity-30"
+          aria-hidden
+          data-slot="summary-next-off"
+        >
+          <ChevronRightIcon className="size-4" />
+        </span>
       )}
     </div>
   );

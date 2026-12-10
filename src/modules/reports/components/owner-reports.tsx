@@ -290,9 +290,12 @@ export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string
                 <Skeleton className="h-3 w-44 max-w-full" />
               </div>
               <Skeleton className="mb-1.5 h-1.5 w-full max-w-full rounded-full" />
-              <div className="flex min-h-5 flex-wrap items-center justify-between gap-2">
+              <div className="flex min-h-5 items-center">
                 <Skeleton className="h-3.5 w-36 max-w-full" />
-                <Skeleton className="h-3.5 w-16 max-w-full" />
+              </div>
+              {/* The next action's own line. */}
+              <div className="mt-2 flex min-h-6 items-center">
+                <Skeleton className="h-3.5 w-56 max-w-full" />
               </div>
             </div>
             {/* The facts row. */}

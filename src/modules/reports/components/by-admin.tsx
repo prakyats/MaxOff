@@ -342,7 +342,7 @@ export function AdminCard({
         daysLeft={daysLeft}
         clockWords={clockWords}
         caption={clockCaption ?? undefined}
-        action={<NextAction action={nextActionWords(card, totals, today)} />}
+        actionLine={<NextAction action={nextActionWords(card, totals, today)} />}
       />
 
       <div className="grid grid-cols-3 gap-2" data-slot="admin-card-facts">
