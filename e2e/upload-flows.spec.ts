@@ -1182,6 +1182,7 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
   test("v4.5.1: a binned folder reads Removed in Drive for every file at once, and the card leaves them out", async ({
     browser,
     page,
+    reloadGuard,
   }, info) => {
     test.setTimeout(120_000);
     const { taskId, link } = await linkFor(browser, info, "binned sheet");
@@ -1269,6 +1270,8 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     await card.getByRole("button", { name: "Copy link" }).click();
     await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
     const next = new URL(await adminPage.evaluate(() => navigator.clipboard.readText()));
+    // The new link pasted into the same tab: only the part after "#" changes, the page loads again.
+    reloadGuard.allow(/\/upload(#.*)?$/);
     await page.goto(`${next.pathname}${next.hash}`);
     await page.getByLabel("Your name").fill("SHEET");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -1283,7 +1286,8 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     await hydrated(adminPage);
     await card.locator('[data-slot="uploads-received"]').click();
     const confirm = adminPage.getByRole("alertdialog");
-    await expect(confirm).toContainText(/4 files · [\d.]+ KB from Sheet · 3 removed in Drive/);
+    // One person, named as typed on either link (the newest row comes first).
+    await expect(confirm).toContainText(/4 files · [\d.]+ KB from sheet · 3 removed in Drive/i);
     await confirm.getByRole("button", { name: /Files received|Received, mark Done/ }).click();
     await expect(card).toHaveAttribute("data-state", "stopped");
     await expect(card).toContainText(/4 files · [\d.]+ KB from 1 person · 3 removed in Drive/);
