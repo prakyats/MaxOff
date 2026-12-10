@@ -938,7 +938,9 @@ export const OWNER_GUIDE: Guide = {
             text(
               "Tasks are one row too. Each task sits in one list only. A task handed in waits for you; it is never counted as overdue.",
             ),
-            note("Today and yesterday are live. Earlier days are saved the morning after."),
+            note(
+              'Today is live. Yesterday stays live until it saves at your End-day cutoff (5:00 am unless changed in Settings); from then on, and for every earlier day, you see the day as it closed. Someone still waiting then reads "waiting at close", even if you have decided the day since.',
+            ),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
           keywords: ["end of day", "daily report", "overdue", "waiting", "calendar", "pace"],

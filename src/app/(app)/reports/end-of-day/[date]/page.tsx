@@ -112,7 +112,7 @@ export default async function EndOfDayReportPage({
     <>
       {header}
       {report ? (
-        <EodReportView report={report} />
+        <EodReportView report={report} saved={!live} />
       ) : (
         <EmptyState
           icon={CalendarOffIcon}

@@ -361,7 +361,14 @@ function ClientItems({ admin }: { admin: EodClientAdmin }) {
   ));
 }
 
-export function EodReportView({ report }: { report: EodReport }) {
+export function EodReportView({
+  report,
+  saved = false,
+}: {
+  report: EodReport;
+  /** A saved day (not live): a day still waiting then reads "waiting at close". */
+  saved?: boolean;
+}) {
   const quiet = isQuietDay(report);
   const decisions = decisionLines(report.decisions);
   const strip = eodStrip(report);
@@ -469,7 +476,7 @@ export function EodReportView({ report }: { report: EodReport }) {
                                 status: person.status,
                                 undecided: person.proposed || person.waiting,
                               })}
-                              label={personStatus(person)}
+                              label={personStatus(person, saved)}
                             />
                           }
                         />

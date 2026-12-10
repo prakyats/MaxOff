@@ -377,14 +377,18 @@ export const STATUS_WORDS: Record<NonNullable<EodPerson["status"]>, string> = {
 };
 
 /** A person's status on the day: "Present", "Absent (proposed)", "Leave · waiting". */
-export function personStatus(person: EodPerson): string {
+export function personStatus(person: EodPerson, atClose = false): string {
+  // A saved day shows the day as it closed: still waiting then, perhaps decided since (owner's
+  // walk, 10 Dec 2026: "waiting at close").
+  const waiting = atClose ? "waiting at close" : "waiting";
   // v3.1: a waiting day has no status (never present or absent until the Owner decides).
   if (person.waiting && person.status === null) {
-    return person.proposed ? "Absent (proposed) · waiting" : "Waiting for you";
+    if (person.proposed) return `Absent (proposed) · ${waiting}`;
+    return atClose ? "Waiting at close" : "Waiting for you";
   }
   const base = person.status ? STATUS_WORDS[person.status] : "Not started";
   if (person.proposed) return `${base} (proposed)`;
-  if (person.waiting) return `${base} · waiting`;
+  if (person.waiting) return `${base} · ${waiting}`;
   return base;
 }
 

@@ -476,6 +476,11 @@ describe("v3.1 one truth: the end-of-day report v2", () => {
     };
     expect(personStatus(person)).toBe("Waiting for you");
     expect(personStatus({ ...person, proposed: true })).toBe("Absent (proposed) · waiting");
+    // A saved day says how it closed (owner's walk, 10 Dec 2026).
+    expect(personStatus(person, true)).toBe("Waiting at close");
+    expect(personStatus({ ...person, proposed: true }, true)).toBe(
+      "Absent (proposed) · waiting at close",
+    );
   });
 
   it("names the late starts and the days not decided, and gives a dot per person", () => {
