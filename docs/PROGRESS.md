@@ -36,7 +36,7 @@
 | v3.5 Month close | `v35-month-close` (#204 open; local head ahead, not pushed) | v3.7 merged in; close row in the Money card (`month_close_line`); check + touched e2e green; pictures retaken | GO on 6 Dec morning: merge main → PATCH PR body → ONE push → owner walks (November) | `docs/handoff/v35-month-close.md` |
 | v4.0 Drive | `phase-v40` (main 44e2b029 merged) | `pnpm check` green; full CI on the PR | walk fixes + wording + release notes done → PR, full run, then the owner's walk (Back-after-Google, installed) | `docs/handoff/phase-v40.md` |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
-| v6.0 Admin calendar | `phase-v60` @ bd8b8ed5 (#154) | conflicts with `main` | merge `main`, full CI | branch PROGRESS |
+| v6.0 Admin calendar | `phase-v60` (#154; local ahead of bd8b8ed5, not pushed) | `main` fcd3003b merged; migration and pgTAP renumbered (186 provisional); `pnpm check` green | at its turn: merge `main`, final pgTAP number, ONE push → full CI → probe → READY → the Owner's walk | `docs/handoff/phase-v60.md` |
 | v7.0 Reliable anywhere | `phase-v70` @ d3ff9935 | 3 CI reds noted (2 iPhone hangs, tasks:1108) | fix reds, 2nd full run; rush test trigger disabled | branch PROGRESS |
 | v7.5 Security | `phase-v75` @ f49120aa | CI green | pictures (IST window) → owner TOTP step → probe + India → READY | branch PROGRESS |
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | fix → full CI → PR | branch PROGRESS |
