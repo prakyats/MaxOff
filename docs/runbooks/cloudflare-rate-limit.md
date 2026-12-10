@@ -105,5 +105,5 @@ check Security → Events for the rule's name after the next real upload: it sho
 
 | Date | Rule and version (sign-in: full / Free plan / path only; upload API: saved / not on this plan) | By |
 |---|---|---|
-| 10 Dec 2026 | Sign-in: **full** expression ("MaxOff sign-in and reset: per-IP limit": host app.maxoff.in, POST, path /login or /forgot-password), action Block, Free plan (1 of 1 rules). Rate and duration: to be confirmed by the Owner. | Owner |
+| 10 Dec 2026 | Sign-in: **full** expression ("MaxOff sign-in and reset: per-IP limit": host app.maxoff.in, POST, path /login or /forgot-password), 3 requests per 10 seconds per IP, action Block for 10 seconds, Free plan (1 of 1 rules). | Owner |
 | 10 Dec 2026 | Upload API: **not added (Free plan); app limits only** (10 bad links a minute block a network for 15 minutes; 60 opens and 1,200 calls a minute; staging pen test M1). | Owner (advisor's advice) |
