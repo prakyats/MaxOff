@@ -5,7 +5,7 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { boardBar, type ClientRow, percentOf, rowKey, type Tone } from "../domain/owner-reports";
-import { PartsBar, partsLabel, TONE_TEXT } from "./glance";
+import { GhostWords, PartsBar, partsLabel, TONE_TEXT } from "./glance";
 
 /**
  * Client work · By client (v3.9; `docs/design/reports-final-locked.html` page 2, locked 3 Dec 2026):
@@ -49,7 +49,9 @@ export function ByClientRows({
         <h2 id="by-client-title" className="text-base font-semibold">
           Clients
         </h2>
-        <span className="text-muted-foreground text-xs">Most in need first</span>
+        <span className="text-muted-foreground text-xs" data-slot="by-client-order">
+          Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name
+        </span>
       </div>
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm" data-slot="client-work-empty">
@@ -65,7 +67,11 @@ export function ByClientRows({
             )}
           >
             <span>Client</span>
-            <span>Done · Overdue · No date · On track · On hold</span>
+            <span>
+              Done · Overdue · No date ·
+              <br />
+              On track · On hold
+            </span>
             <span className="text-right">Done</span>
             <span className="text-right">Overdue</span>
             <span className="text-right">No date</span>
@@ -173,10 +179,13 @@ export function ByClientRowsSkeleton() {
     <div className="flex min-w-0 flex-col gap-2" aria-hidden data-slot="by-client-skeleton">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="text-base font-semibold">Clients</span>
-        <Skeleton className="h-3 w-28 max-w-full" />
+        <span className="text-xs">
+          <GhostWords text="Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name" />
+        </span>
       </div>
       <div className="border-border bg-card rounded-lg border" data-slot="by-client-rows-skeleton">
-        <div className="border-border hidden h-[2.0625rem] items-center border-b px-4 md:flex">
+        {/* The laptop's column row: two lines of text-xs (the bar column's header wraps). */}
+        <div className="border-border hidden h-[3.0625rem] items-center border-b px-4 md:flex">
           <Skeleton className="h-3 w-full" />
         </div>
         {[0, 1, 2, 3, 4, 5].map((row) => (
@@ -205,15 +214,25 @@ export function ByClientRowsSkeleton() {
   );
 }
 
-/** Client work · By client while it loads: the four tiles (`TeamStrip`'s shape), then the rows. */
-export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot?: string }) {
+/** The tiles' notes as drawn, traced unseen so a note that wraps on a phone wraps here too. */
+const TILE_NOTES = [
+  "4 fewer than Nov",
+  "+2 from before",
+  "6 pts better than Nov",
+  "28 of 31 done · 2 pts better",
+] as const;
+
+/**
+ * `TeamStrip` while it loads (both views): the four tiles (label, figure, note) and the line under
+ * them ("Compared with the same point in November (working day 16).").
+ */
+export function TeamStripSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
-      <span className="sr-only">Loading the client-work report</span>
+    <div className="flex min-w-0 flex-col gap-1.5" aria-hidden>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[0, 1, 2, 3].map((tile) => (
+        {TILE_NOTES.map((note) => (
           <div
-            key={tile}
+            key={note}
             className="border-border bg-card flex flex-col gap-0.5 rounded-lg border px-3 py-2"
           >
             <span className="flex h-4 items-center">
@@ -222,12 +241,28 @@ export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot
             <span className="flex h-[1.875rem] items-center">
               <Skeleton className="h-6 w-12 max-w-full" />
             </span>
-            <span className="flex h-4 items-center">
-              <Skeleton className="h-3 w-20 max-w-full" />
+            <span className="block truncate text-xs">
+              <GhostWords text={note} className="block w-fit max-w-full truncate" />
             </span>
           </div>
         ))}
       </div>
+      <p className="truncate text-xs">
+        <GhostWords
+          text="Compared with the same point in November (working day 16)."
+          className="block w-fit max-w-full truncate"
+        />
+      </p>
+    </div>
+  );
+}
+
+/** Client work · By client while it loads: the four tiles (`TeamStrip`'s shape), then the rows. */
+export function ByClientSkeleton({ slot = "loading-client-work-report" }: { slot?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4" role="status" aria-busy="true" data-slot={slot}>
+      <span className="sr-only">Loading the client-work report</span>
+      <TeamStripSkeleton />
       <ByClientRowsSkeleton />
     </div>
   );

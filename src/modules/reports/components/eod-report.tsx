@@ -17,8 +17,10 @@ import {
 import {
   adminRowLine,
   approvalDetail,
+  attendanceDots,
   attendanceRow,
   decisionLines,
+  type EodDot,
   type EodClientAdmin,
   type EodPace,
   type EodReport,
@@ -33,9 +35,12 @@ import {
   personDetail,
   personStatus,
   PACE_WORDS,
+  taskBoxes,
   taskDetail,
   tasksRow,
 } from "../domain/eod";
+import { EodSheetRow } from "./eod-sheet-row";
+import { PartsBar } from "./glance";
 
 /** Reports → Client work, By Admin (v3.0): the home of "how is each Admin doing". */
 const BY_ADMIN_HREF = "/reports/client-work?view=admin";
@@ -165,50 +170,161 @@ function PaceChip({ status }: { status: EodPace }) {
 }
 
 /**
- * One row whose details fold under it (spec §C): a native `<details>` (a view control: no history,
- * no script; ARCHITECTURE §14.2), the summary at least 48 px tall.
+ * One row whose details open in a sheet (locked drawing "End of day · a day"; owner 10 Dec 2026):
+ * the row at least 48 px tall, the sheet a layer that back closes (§14.2 a).
  */
 function FoldRow({
   slot,
   title,
+  sheetTitle,
   line,
   chip,
   lineSlot,
+  extra,
+  trailing,
   children,
 }: {
   slot: string;
   title: string;
+  /** The sheet's title, when it is not the row's ("Attendance" for "The team"). */
+  sheetTitle?: string;
   line: string;
   chip?: ReactNode;
   /** The line's own slot (the attendance line keeps `eod-attendance-line`). */
   lineSlot?: string;
+  /** Between the title and the line (Attendance's dots). */
+  extra?: ReactNode;
+  /** Before the chevron (an Admin's mini bar). */
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <details
-      data-slot={slot}
-      className="group border-border bg-card shadow-raised min-w-0 rounded-lg border"
-    >
-      <summary className="pressable-row focus-visible:ring-ring flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-2.5 text-sm outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium break-words">{title}</span>
-            {chip}
+    <EodSheetRow
+      slot={slot}
+      title={sheetTitle ?? title}
+      face={
+        <span className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium break-words">{title}</span>
+              {chip}
+            </span>
+            {extra}
+            <span
+              data-slot={lineSlot ?? `${slot}-line`}
+              className="text-muted-foreground text-xs break-words"
+            >
+              {line}
+            </span>
           </span>
-          <span
-            data-slot={lineSlot ?? `${slot}-line`}
-            className="text-muted-foreground text-xs break-words"
-          >
-            {line}
+          {trailing}
+          <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </span>
+      }
+    >
+      {children}
+    </EodSheetRow>
+  );
+}
+
+/** An Admin's day as a mini bar (as on By Admin): done and overdue, the two the saved day holds. */
+function AdminMiniBar({ admin }: { admin: EodClientAdmin }) {
+  return (
+    <span className="w-14 shrink-0 sm:w-20" data-slot="eod-admin-bar">
+      <PartsBar
+        bar={{
+          done: admin.done.count,
+          overdue: admin.overdue.count,
+          noDate: 0,
+          onTrack: 0,
+          held: 0,
+        }}
+        className="h-1.5"
+        label={`${admin.done.count} done, ${admin.overdue.count} overdue`}
+      />
+    </span>
+  );
+}
+
+const DOT_CLASS: Record<EodDot, string> = {
+  in: "bg-success",
+  late: "bg-attention",
+  leave: "bg-neutral/40",
+  absent: "bg-danger",
+  undecided: "border-attention border bg-transparent",
+  none: "border-border border bg-transparent",
+};
+
+/** A dot per person (locked drawing): in green, late amber, leave grey, absent red, not decided outlined. */
+function AttendanceDots({ people }: { people: EodReport["attendance"]["people"] }) {
+  const dots = attendanceDots(people);
+  if (dots.length === 0) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-1 py-0.5" aria-hidden data-slot="eod-dots">
+      {dots.map((dot, index) => (
+        <span key={index} className={cn("size-2 rounded-full", DOT_CLASS[dot])} data-dot={dot} />
+      ))}
+    </span>
+  );
+}
+
+/** The five task boxes: 3 + 2 on a phone (six columns), five across from `md`. */
+const TASK_BOXES_CLASS = "grid grid-cols-6 gap-2 md:grid-cols-5";
+const TASK_BOX_SPAN = [
+  "col-span-2 md:col-span-1",
+  "col-span-2 md:col-span-1",
+  "col-span-2 md:col-span-1",
+  "col-span-3 md:col-span-1",
+  "col-span-3 md:col-span-1",
+] as const;
+
+/**
+ * The day's tasks (locked drawing): five boxes (Done, Handed in, Created, Overdue in red, Cancelled)
+ * and "n waiting for you" under them; the lists open in a sheet (owner 10 Dec 2026).
+ */
+function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: ReactNode }) {
+  const waiting = tasks.handed_in.count;
+  return (
+    <EodSheetRow
+      slot="eod-tasks-row"
+      title="Tasks"
+      face={
+        <span className="flex flex-col text-sm">
+          {/* Five across on a laptop; 3 + 2 on a phone (owner, 10 Dec 2026), never hyphenated. */}
+          <span className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")} data-slot="eod-task-boxes">
+            {taskBoxes(tasks).map((box, index) => (
+              <span
+                key={box.key}
+                data-slot="eod-task-box"
+                data-box={box.key}
+                className={cn(
+                  "bg-muted/60 text-muted-foreground h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs md:px-1.5",
+                  TASK_BOX_SPAN[index],
+                )}
+              >
+                <b
+                  className={cn(
+                    "block text-base leading-tight font-semibold tabular-nums",
+                    box.tone === "danger" && box.value > 0 ? "text-danger" : "text-foreground",
+                  )}
+                >
+                  {box.value}
+                </b>
+                <span className="block truncate">{box.label}</span>
+              </span>
+            ))}
+          </span>
+          <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4">
+            <span className="min-w-0 flex-1" data-slot="eod-tasks-row-line">
+              {waiting} waiting for you
+            </span>
+            <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
           </span>
         </span>
-        <ChevronRightIcon
-          className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90"
-          aria-hidden
-        />
-      </summary>
-      <div className="border-border flex min-w-0 flex-col gap-3 border-t px-4 py-3">{children}</div>
-    </details>
+      }
+    >
+      {children}
+    </EodSheetRow>
   );
 }
 
@@ -245,7 +361,14 @@ function ClientItems({ admin }: { admin: EodClientAdmin }) {
   ));
 }
 
-export function EodReportView({ report }: { report: EodReport }) {
+export function EodReportView({
+  report,
+  saved = false,
+}: {
+  report: EodReport;
+  /** A saved day (not live): a day still waiting then reads "waiting at close". */
+  saved?: boolean;
+}) {
   const quiet = isQuietDay(report);
   const decisions = decisionLines(report.decisions);
   const strip = eodStrip(report);
@@ -294,157 +417,176 @@ export function EodReportView({ report }: { report: EodReport }) {
             />
           </section>
 
-          <DashSection title="Deliverables by Admin" slot="eod-client-work">
-            {report.client_work.admins.length > 0 ? (
-              <div data-slot="eod-client-admins" className="flex min-w-0 flex-col gap-3">
-                {report.client_work.admins.map((admin) => (
-                  <FoldRow
-                    key={admin.admin_id ?? "none"}
-                    slot="eod-client-admin"
-                    title={clientAdminName(admin)}
-                    line={adminRowLine(admin)}
-                    chip={admin.status ? <PaceChip status={admin.status} /> : undefined}
-                  >
-                    <ClientItems admin={admin} />
-                    <Link
-                      href={BY_ADMIN_HREF}
-                      data-slot="eod-by-admin-link"
-                      className="pressable text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
-                    >
-                      Open By Admin
-                      <ChevronRightIcon className="size-4" aria-hidden />
-                    </Link>
-                  </FoldRow>
-                ))}
-              </div>
-            ) : (
-              <QuietText slot="eod-client-work-empty">No deliverables that day.</QuietText>
-            )}
-          </DashSection>
-
-          <DashSection title="Attendance" slot="eod-attendance">
-            <FoldRow
-              slot="eod-attendance-row"
-              title="The team"
-              lineSlot="eod-attendance-line"
-              line={attendanceRow(report.attendance.counts)}
-            >
-              {report.attendance.people.length > 0 ? (
-                <RowList label="Everyone's day" slot="eod-people">
-                  {report.attendance.people.map((person) => (
-                    <LinkRow
-                      key={person.member_id}
-                      href={`/people/${person.member_id}/attendance`}
-                      slot="eod-person"
-                      title={person.name}
-                      detail={personDetail(person) || undefined}
-                      trailing={
-                        <StatusDot
-                          status={attendanceStatus({
-                            status: person.status,
-                            undecided: person.proposed || person.waiting,
-                          })}
-                          label={personStatus(person)}
-                        />
-                      }
-                    />
-                  ))}
-                </RowList>
-              ) : (
-                <QuietText slot="eod-people-empty">Nobody had a day recorded.</QuietText>
-              )}
-            </FoldRow>
-          </DashSection>
-
-          <DashSection title="Tasks" slot="eod-tasks">
-            {tasksEmpty ? (
-              <QuietText slot="eod-tasks-empty">{tasksRow(report.tasks)}.</QuietText>
-            ) : (
-              <FoldRow slot="eod-tasks-row" title="The day's tasks" line={tasksRow(report.tasks)}>
-                {TASK_GROUPS.map((group) => (
-                  <TaskGroupRows key={group.key} group={group} value={report.tasks[group.key]} />
-                ))}
-              </FoldRow>
-            )}
-          </DashSection>
-
-          <DashSection title="Decisions that day" slot="eod-decisions">
-            {decisions.length > 0 || report.approvals.length > 0 ? (
-              <FoldRow
-                slot="eod-decisions-row"
-                title="Decisions"
-                line={[
-                  ...decisions,
-                  ...report.approvals.map((row) => `${row.name}: ${approvalDetail(row)}`),
-                ].join(" · ")}
-              >
-                {decisions.length > 0 ? (
-                  <ul data-slot="eod-decision-lines" className="flex flex-col gap-1.5">
-                    {decisions.map((line) => (
-                      <li key={line}>
-                        <Line
-                          slot="eod-decision"
-                          icon={<CheckCheckIcon className="size-4" aria-hidden />}
-                        >
-                          {line}
-                        </Line>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {report.approvals.length > 0 ? (
-                  <ul
-                    aria-label="Approvals per approver"
-                    data-slot="eod-approval-rows"
-                    className="divide-border flex flex-col divide-y"
-                  >
-                    {report.approvals.map((row) => (
-                      <li
-                        key={`${row.reviewer_id ?? row.name}-${row.step}`}
-                        data-slot="eod-approval"
-                        className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm"
-                      >
-                        <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-                          <span className="font-medium">{row.name}</span>
-                          <span className="text-muted-foreground text-xs">
-                            {approvalDetail(row)}
-                          </span>
-                        </span>
-                        <span className={cn("text-muted-foreground text-xs", CARD_ROW_TRAILING)}>
-                          {row.step === "owner" ? "Owner step" : "Admin step"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </FoldRow>
-            ) : (
-              <QuietText slot="eod-decisions-empty">No decisions that day.</QuietText>
-            )}
-          </DashSection>
-
-          <DashSection
-            title="Tomorrow's events"
-            slot="eod-tomorrow"
-            count={report.tomorrow.events.length}
+          {/* Locked drawing "End of day · a day": two columns on a laptop, the day on one screen. */}
+          <div
+            data-slot="eod-columns"
+            className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2"
           >
-            {report.tomorrow.events.length > 0 ? (
-              <RowList label="Tomorrow's events" slot="eod-events">
-                {report.tomorrow.events.map((event) => (
-                  <LinkRow
-                    key={event.id}
-                    href={`/tasks/${event.id}`}
-                    slot="eod-event"
-                    icon={<PalmtreeIcon className="size-4" aria-hidden />}
-                    title={event.title}
-                    detail={eventDetail(event)}
-                  />
-                ))}
-              </RowList>
-            ) : (
-              <QuietText slot="eod-tomorrow-empty">No events tomorrow.</QuietText>
-            )}
-          </DashSection>
+            <div className="flex min-w-0 flex-col gap-6">
+              <DashSection title="Deliverables by Admin" slot="eod-client-work">
+                {report.client_work.admins.length > 0 ? (
+                  <div data-slot="eod-client-admins" className="flex min-w-0 flex-col gap-3">
+                    {report.client_work.admins.map((admin) => (
+                      <FoldRow
+                        key={admin.admin_id ?? "none"}
+                        slot="eod-client-admin"
+                        title={clientAdminName(admin)}
+                        line={adminRowLine(admin)}
+                        chip={admin.status ? <PaceChip status={admin.status} /> : undefined}
+                        trailing={<AdminMiniBar admin={admin} />}
+                      >
+                        <ClientItems admin={admin} />
+                        <Link
+                          href={BY_ADMIN_HREF}
+                          data-slot="eod-by-admin-link"
+                          className="pressable text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2"
+                        >
+                          Open By Admin
+                          <ChevronRightIcon className="size-4" aria-hidden />
+                        </Link>
+                      </FoldRow>
+                    ))}
+                  </div>
+                ) : (
+                  <QuietText slot="eod-client-work-empty">No deliverables that day.</QuietText>
+                )}
+              </DashSection>
+
+              <DashSection title="Attendance" slot="eod-attendance">
+                <FoldRow
+                  slot="eod-attendance-row"
+                  title="The team"
+                  sheetTitle="Attendance"
+                  lineSlot="eod-attendance-line"
+                  line={attendanceRow(report.attendance.counts, report.attendance.people)}
+                  extra={<AttendanceDots people={report.attendance.people} />}
+                >
+                  {report.attendance.people.length > 0 ? (
+                    <RowList label="Everyone's day" slot="eod-people">
+                      {report.attendance.people.map((person) => (
+                        <LinkRow
+                          key={person.member_id}
+                          href={`/people/${person.member_id}/attendance`}
+                          slot="eod-person"
+                          title={person.name}
+                          detail={personDetail(person) || undefined}
+                          trailing={
+                            <StatusDot
+                              status={attendanceStatus({
+                                status: person.status,
+                                undecided: person.proposed || person.waiting,
+                              })}
+                              label={personStatus(person, saved)}
+                            />
+                          }
+                        />
+                      ))}
+                    </RowList>
+                  ) : (
+                    <QuietText slot="eod-people-empty">Nobody had a day recorded.</QuietText>
+                  )}
+                </FoldRow>
+              </DashSection>
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              <DashSection title="Tasks" slot="eod-tasks">
+                {tasksEmpty ? (
+                  <QuietText slot="eod-tasks-empty">{tasksRow(report.tasks)}.</QuietText>
+                ) : (
+                  <TasksFold tasks={report.tasks}>
+                    {TASK_GROUPS.map((group) => (
+                      <TaskGroupRows
+                        key={group.key}
+                        group={group}
+                        value={report.tasks[group.key]}
+                      />
+                    ))}
+                  </TasksFold>
+                )}
+              </DashSection>
+
+              <DashSection title="Decisions that day" slot="eod-decisions">
+                {decisions.length > 0 || report.approvals.length > 0 ? (
+                  <FoldRow
+                    slot="eod-decisions-row"
+                    title="Decisions"
+                    sheetTitle="Decisions that day"
+                    line={[
+                      ...decisions,
+                      ...report.approvals.map((row) => `${row.name}: ${approvalDetail(row)}`),
+                    ].join(" · ")}
+                  >
+                    {decisions.length > 0 ? (
+                      <ul data-slot="eod-decision-lines" className="flex flex-col gap-1.5">
+                        {decisions.map((line) => (
+                          <li key={line}>
+                            <Line
+                              slot="eod-decision"
+                              icon={<CheckCheckIcon className="size-4" aria-hidden />}
+                            >
+                              {line}
+                            </Line>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {report.approvals.length > 0 ? (
+                      <ul
+                        aria-label="Approvals per approver"
+                        data-slot="eod-approval-rows"
+                        className="divide-border flex flex-col divide-y"
+                      >
+                        {report.approvals.map((row) => (
+                          <li
+                            key={`${row.reviewer_id ?? row.name}-${row.step}`}
+                            data-slot="eod-approval"
+                            className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm"
+                          >
+                            <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
+                              <span className="font-medium">{row.name}</span>
+                              <span className="text-muted-foreground text-xs">
+                                {approvalDetail(row)}
+                              </span>
+                            </span>
+                            <span
+                              className={cn("text-muted-foreground text-xs", CARD_ROW_TRAILING)}
+                            >
+                              {row.step === "owner" ? "Owner step" : "Admin step"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </FoldRow>
+                ) : (
+                  <QuietText slot="eod-decisions-empty">No decisions that day.</QuietText>
+                )}
+              </DashSection>
+
+              <DashSection
+                title="Tomorrow's events"
+                slot="eod-tomorrow"
+                count={report.tomorrow.events.length}
+              >
+                {report.tomorrow.events.length > 0 ? (
+                  <RowList label="Tomorrow's events" slot="eod-events">
+                    {report.tomorrow.events.map((event) => (
+                      <LinkRow
+                        key={event.id}
+                        href={`/tasks/${event.id}`}
+                        slot="eod-event"
+                        icon={<PalmtreeIcon className="size-4" aria-hidden />}
+                        title={event.title}
+                        detail={eventDetail(event)}
+                      />
+                    ))}
+                  </RowList>
+                ) : (
+                  <QuietText slot="eod-tomorrow-empty">No events tomorrow.</QuietText>
+                )}
+              </DashSection>
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -456,7 +598,17 @@ export function EodReportView({ report }: { report: EodReport }) {
  * on a laptop, the same height), then "Deliverables by Admin" with two fold rows (title, chip, line,
  * chevron), and "Attendance" with its one fold row.
  */
-function FoldRowSkeleton({ chip = false }: { chip?: boolean }) {
+function FoldRowSkeleton({
+  chip = false,
+  bar = false,
+  dots = false,
+}: {
+  chip?: boolean;
+  /** An Admin's mini bar before the chevron. */
+  bar?: boolean;
+  /** Attendance's line of dots under the title. */
+  dots?: boolean;
+}) {
   return (
     <div className="border-border bg-card shadow-raised flex min-h-12 items-center gap-3 rounded-lg border px-4 py-2.5">
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -464,8 +616,10 @@ function FoldRowSkeleton({ chip = false }: { chip?: boolean }) {
           <Skeleton className="h-3.5 w-20" />
           {chip ? <Skeleton className="h-4 w-14 rounded-full" /> : null}
         </span>
+        {dots ? <Skeleton className="h-3 w-24 max-w-full" /> : null}
         <Skeleton className="h-3 w-32 max-w-full" />
       </span>
+      {bar ? <Skeleton className="h-1.5 w-14 shrink-0 rounded-full sm:w-20" /> : null}
       <Skeleton className="size-4 shrink-0 rounded-sm" />
     </div>
   );
@@ -485,17 +639,41 @@ export function EodReportSkeleton() {
           </div>
         ))}
       </div>
-      <section className="flex min-w-0 flex-col gap-2">
-        <DashSectionHeadingSkeleton width="w-40" />
-        <div className="flex min-w-0 flex-col gap-3">
-          <FoldRowSkeleton chip />
-          <FoldRowSkeleton chip />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section className="flex min-w-0 flex-col gap-2">
+            <DashSectionHeadingSkeleton width="w-40" />
+            <div className="flex min-w-0 flex-col gap-3">
+              <FoldRowSkeleton chip bar />
+              <FoldRowSkeleton chip bar />
+            </div>
+          </section>
+          <section className="flex min-w-0 flex-col gap-2">
+            <DashSectionHeadingSkeleton width="w-24" />
+            <FoldRowSkeleton dots />
+          </section>
         </div>
-      </section>
-      <section className="flex min-w-0 flex-col gap-2">
-        <DashSectionHeadingSkeleton width="w-24" />
-        <FoldRowSkeleton />
-      </section>
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* Tasks: the five boxes and "n waiting for you" under them. */}
+          <section className="flex min-w-0 flex-col gap-2">
+            <DashSectionHeadingSkeleton width="w-14" />
+            <div className="border-border bg-card shadow-raised min-w-0 rounded-lg border">
+              <div className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")}>
+                {TASK_BOX_SPAN.map((span, box) => (
+                  <Skeleton key={box} className={cn("h-14 rounded-lg", span)} />
+                ))}
+              </div>
+              <div className="border-border flex min-h-12 items-center border-t px-4">
+                <Skeleton className="h-3.5 w-32" />
+              </div>
+            </div>
+          </section>
+          <section className="flex min-w-0 flex-col gap-2">
+            <DashSectionHeadingSkeleton width="w-32" />
+            <FoldRowSkeleton />
+          </section>
+        </div>
+      </div>
       <span className="sr-only">Loading the report</span>
     </div>
   );

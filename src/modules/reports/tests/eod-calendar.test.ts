@@ -4,6 +4,7 @@ import { addISTDays } from "@/core/time";
 
 import {
   eodBarHeight,
+  cellLabel,
   eodCalendar,
   eodPaceAverage,
   eodPaceNeeded,
@@ -93,6 +94,9 @@ describe("eodCalendar", () => {
     expect(at(17)).toMatchObject({ state: "saved", bars: { done: 5, tasks: 5, overdue: 1 } });
     expect(at(17).label).toBe(
       "Thu 17 Dec: 5 deliverables done, 5 tasks completed, 1 overdue at close",
+    );
+    expect(cellLabel("2026-12-17", "saved", false, { done: 1, tasks: 1, overdue: 0 })).toBe(
+      "Thu 17 Dec: 1 deliverable done, 1 task completed, 0 overdue at close",
     );
     expect(at(18)).toMatchObject({ state: "today", bars: null });
     expect(at(19)).toMatchObject({ state: "future" });

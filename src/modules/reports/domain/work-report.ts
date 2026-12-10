@@ -5,8 +5,10 @@ import {
   isISODate,
   istDayStart,
   istWeekday,
+  isWorkingDay,
   toISTDate,
   type ISODate,
+  type WorkingDayRules,
 } from "@/core/time";
 
 /**
@@ -400,14 +402,106 @@ export function clockWords(period: Period, today: ISODate): string {
   return "at the period's end";
 }
 
-/** The period before, in a few words: "vs Oct", "vs last week", "vs the days before". */
+/**
+ * The period before, named for the tiles' words ("4 fewer than Nov"): "Nov", "last week", "the
+ * week of 3 Nov", "the days before".
+ */
 export function previousWords(period: Period, today: ISODate): string {
   const before = previousPeriod(period);
-  if (period.kind === "month") return `vs ${formatIST(istDayStart(before.from), "MMM")}`;
+  if (period.kind === "month") return formatIST(istDayStart(before.from), "MMM");
   if (period.kind === "week") {
     return period.from === weekOf(today).from
-      ? "vs last week"
-      : `vs week of ${formatIST(istDayStart(before.from), "d MMM")}`;
+      ? "last week"
+      : `the week of ${formatIST(istDayStart(before.from), "d MMM")}`;
   }
-  return "vs the days before";
+  return "the days before";
+}
+
+/** Working days from `from` to `to`, both counted (the business calendar: weekly off, holidays). */
+export function workingDaysBetween(from: ISODate, to: ISODate, rules: WorkingDayRules): number {
+  let count = 0;
+  for (let day = from; day <= to; day = addISTDays(day, 1))
+    if (isWorkingDay(day, rules)) count += 1;
+  return count;
+}
+
+/**
+ * The share of the period's working days gone, today not counted (as the landing's clock), 0–100;
+ * null when today is outside the period (the clock is not drawn then).
+ */
+export function workingShare(
+  period: Pick<Period, "from" | "to">,
+  today: ISODate,
+  rules: WorkingDayRules,
+): number | null {
+  if (today < period.from || today > period.to) return null;
+  const all = workingDaysBetween(period.from, period.to, rules);
+  if (all === 0) return 100;
+  const gone =
+    today > period.from ? workingDaysBetween(period.from, addISTDays(today, -1), rules) : 0;
+  return (gone / all) * 100;
+}
+
+/**
+ * The By Admin clock's caption (locked drawing, page 3; owner 10 Dec 2026: working days): "56% of
+ * working days gone · 48% done"; null when the clock is not drawn.
+ */
+export function periodClockCaption(
+  share: number | null,
+  facts: { done: number; planned: number },
+): string | null {
+  if (share === null) return null;
+  const done = facts.planned > 0 ? Math.round((facts.done / facts.planned) * 100) : 0;
+  return `${Math.round(share)}% of working days gone · ${done}% done`;
+}
+
+/**
+ * The period the tiles compare against (owner, 10 Dec 2026). For the month running now, the same
+ * point of the month before: its first working days up to the same working day as today
+ * ("working day 16"; today counted, at least 1); a month shorter in working days ends at its end.
+ * Every other period compares with the whole period before.
+ */
+export function comparedPeriod(
+  period: Period,
+  today: ISODate,
+  rules: WorkingDayRules,
+): { before: Period; workingDay: number | null } {
+  const before = previousPeriod(period);
+  if (period.kind !== "month" || today < period.from || today > period.to) {
+    return { before, workingDay: null };
+  }
+  const workingDay = Math.max(1, workingDaysBetween(period.from, today, rules));
+  let count = 0;
+  let day = before.from;
+  for (; day < before.to; day = addISTDays(day, 1)) {
+    if (isWorkingDay(day, rules)) count += 1;
+    if (count === workingDay) break;
+  }
+  return { before: { ...before, to: day }, workingDay };
+}
+
+/**
+ * The line under the tiles (locked drawing; owner 10 Dec 2026): "Compared with the same point in
+ * November (working day 16).", "Compared with November.", "Compared with last week.", "Compared
+ * with the same number of days before."
+ */
+export function comparedWords(period: Period, today: ISODate, workingDay: number | null): string {
+  const before = previousPeriod(period);
+  if (period.kind === "month") {
+    const month = formatIST(istDayStart(before.from), "MMMM");
+    return workingDay === null
+      ? `Compared with ${month}.`
+      : `Compared with the same point in ${month} (working day ${workingDay}).`;
+  }
+  if (period.kind === "week") return `Compared with ${previousWords(period, today)}.`;
+  return "Compared with the same number of days before.";
+}
+
+/**
+ * The client page's Deliverables card pager (locked drawing, page 4): a month by its name
+ * ("December 2026", this month too); a week or a custom range as `periodLabel` words them.
+ */
+export function summaryPeriodLabel(period: Period, today: ISODate): string {
+  if (period.kind === "month") return formatIST(istDayStart(period.from), "MMMM yyyy");
+  return periodLabel(period, today);
 }

@@ -529,7 +529,9 @@ export function TeamMonthGlanceSkeleton() {
         sub={
           // This month's line, its words unseen, so it wraps where the page's does.
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            {ghostText("Working day 16 of 27 · 15 gone, 12 left including today · 9 people")}
+            {ghostText(
+              "Working day 16 of 27 · 15 gone, 12 left including today ·\u00a09\u00a0people",
+            )}
           </span>
         }
       />

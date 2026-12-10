@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 
 import {
@@ -27,6 +29,12 @@ import { addISTDays, istDayStart, systemClock, todayIST } from "../src/core/time
 
 test.describe("Where work is stuck", () => {
   test.use({ storageState: storageStateFor("owner") });
+
+  /** On a phone Stuck now shows the 4 oldest; "+ n more" shows the rest in place (8 Dec 2026). */
+  async function showAllStuck(page: Page) {
+    const more = page.locator('[data-slot="stuck-more"]:visible');
+    if ((await more.count()) > 0) await more.click();
+  }
 
   async function stuckFixture(name: string, scriptTick?: Date) {
     await removeClientFixture(name);
@@ -69,6 +77,8 @@ test.describe("Where work is stuck", () => {
       await expect(
         pageHeader(page).getByRole("heading", { name: "Where work is stuck" }),
       ).toBeVisible();
+      await hydrated(page);
+      await showAllStuck(page);
       const row = page.locator('[data-slot="stuck-row"]', { hasText: `${name} · Stuck reel` });
       await expect(row).toHaveAttribute("data-tone", "red");
       // Red is never decorative: the card's edge is red only because a row is 5 days or more.
@@ -86,7 +96,6 @@ test.describe("Where work is stuck", () => {
       );
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await expectNoHorizontalScroll(page);
-      await hydrated(page);
       await link.click();
       await expect(page).toHaveURL(new RegExp(`/clients/${fx.client}/projects/${fx.project}\\?`));
     } finally {
@@ -106,10 +115,11 @@ test.describe("Where work is stuck", () => {
       const report = page.locator('[data-slot="stages-report"]:visible');
       const stuckNow = report.locator('[data-slot="stuck-now"]');
       const rows = stuckNow.locator('[data-slot="stuck-row"]');
+      await showAllStuck(page);
       await expect(rows.filter({ hasText: `${name} · Stuck reel` })).toBeVisible();
       const stuckCount = await rows.count();
       // Who to ask: every stuck row counted once, the fixture's Admin among them.
-      const split = stuckNow.locator('[data-slot="stuck-admin"]');
+      const split = stuckNow.locator('[data-slot="stuck-admin"]:visible');
       const counts = await split.evaluateAll((links) =>
         links.map((link) => Number((link.textContent ?? "").trim().split(" ").at(-1))),
       );
@@ -146,6 +156,47 @@ test.describe("Where work is stuck", () => {
       await expect(stuckNow).toBeVisible();
     } finally {
       await removeClientFixture(name);
+    }
+  });
+
+  test("phone: Stuck now shows the 4 oldest, then + n more shows the rest in place, no history", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name === "desktop", "a laptop shows every row");
+    const names = [1, 2, 3, 4, 5].map((n) => `More stuck ${n} ${info.project.name}`);
+    for (const name of names) await stuckFixture(name);
+    try {
+      await runInstalled(page);
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.goto(range());
+      await hydrated(page);
+      const stuckNow = page.locator('[data-slot="stages-report"]:visible [data-slot="stuck-now"]');
+      const rows = stuckNow.locator('[data-slot="stuck-row"]');
+      // The card streams in after the page: count once the fixtures' rows are there.
+      for (const name of names) {
+        await expect(rows.filter({ hasText: `${name} · Stuck reel` })).toHaveCount(1);
+      }
+      const all = await rows.count();
+      expect(all).toBeGreaterThanOrEqual(5);
+      await expect(rows.filter({ visible: true })).toHaveCount(4);
+      const more = stuckNow.locator('[data-slot="stuck-more"]');
+      await expect(more).toHaveText(`+ ${all - 4} more›`);
+      // A real button (owner's phone walk, 10 Dec 2026), not a checkbox under a label.
+      await expect(stuckNow.getByRole("button", { name: /more/ })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      expect((await more.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const url = page.url();
+      await more.click();
+      await expect(rows.filter({ visible: true })).toHaveCount(all);
+      await expect(more).toBeHidden();
+      expect(page.url()).toBe(url);
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }]);
+    } finally {
+      for (const name of names) await removeClientFixture(name);
     }
   });
 

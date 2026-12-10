@@ -99,7 +99,14 @@ export function SummaryPager({
           <ChevronRightIcon className="size-4" aria-hidden />
         </button>
       ) : (
-        <span className="size-11" aria-hidden />
+        // No month after this one: the arrow stays, dimmed (locked drawing, `.pager .off`).
+        <span
+          className="text-muted-foreground flex size-11 items-center justify-center opacity-30"
+          aria-hidden
+          data-slot="summary-next-off"
+        >
+          <ChevronRightIcon className="size-4" />
+        </span>
       )}
     </div>
   );
@@ -131,7 +138,7 @@ export function SummaryBodySkeleton() {
 export function SummaryMoreSkeleton() {
   return (
     <div aria-hidden className="flex flex-col">
-      <span className="text-muted-foreground pb-1 text-xs font-medium">By project</span>
+      <span className="pb-1 text-sm font-semibold">By project</span>
       <div className="border-border -mx-4 border-t">
         {[0, 1].map((row) => (
           <div key={row} className={cn(PROJECT_ROW_CLASS, "border-border border-b")}>
@@ -143,8 +150,10 @@ export function SummaryMoreSkeleton() {
                 <Skeleton className="h-3 w-24" />
               </span>
             </span>
-            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-3 w-16 md:hidden" />
             <Skeleton className="col-span-2 h-2 w-full md:col-span-1" />
+            <Skeleton className="hidden h-3 w-16 justify-self-end md:block" />
+            <span className="hidden md:block" />
           </div>
         ))}
       </div>
@@ -157,9 +166,12 @@ export function SummaryMoreSkeleton() {
   );
 }
 
-/** A By project row: name and kind, the key number, the bar (beside them on a laptop). */
+/**
+ * A By project row (locked drawing, page 4): on a laptop the name and kind, the bar in the middle,
+ * the key number, the arrow; on a phone the key beside the name and the bar under them.
+ */
 export const PROJECT_ROW_CLASS =
-  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_7.5rem_10rem_1rem]";
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_12.5rem_7.5rem_1rem]";
 
 /** A footer row of the card (stuck here, sent back): 44 px, full width, a link. */
 export const FOOT_ROW_CLASS = "-mx-4 flex min-h-11 items-center gap-3 px-4 py-2 text-sm";

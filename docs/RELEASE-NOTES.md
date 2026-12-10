@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.5: Upload link
 
-**Not released yet.** Release candidate: `phase-v45`, after v4.0 "Drive connected" (each version ships on its own tag, owner 30 Nov 2026).
+**Not released yet.** Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
 
 ### What the Owner and Admins will notice
 - **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.
@@ -30,9 +30,10 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - Accept the leftover risks on #89 (A9/E5, B3, D, B1, S7).
 - Staging uses a test override of the space guard (S7); production ignores it.
 - **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
-## v4.0: Google Drive connected
 
-**Not released yet.** Release candidate: `phase-v40` (its PR's READY post).
+## v4.0.0: Google Drive connected
+
+**Released 10 Dec 2026** (tag `v4.0.0` on `5d1cb72f`, PR #216).
 
 ### What the Owner will notice (Settings → Google Drive)
 - A new Settings section, the Owner's only: Connect the studio's Google account. Google asks for access to the files MaxOff makes (`drive.file`) and nothing else; MaxOff makes one "MaxOff" folder and never sees the rest of the Drive.
@@ -47,9 +48,17 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 ### After the release
 - The Owner connects the studio account once on production (the Google Cloud consent screen and production redirect URI must be in place first). Until then the section says it is not connected; nothing else changes.
 
-## v3.11: Tasks by person, one row per person
+## v3.13.0: End of day calendar and pace, pay-day reminder
 
-**Not released yet.** Release candidate: `phase-v311-tasks-by-person` (its PR's READY post).
+**Released 8 Dec 2026** (tag `v3.13.0` on `44e2b029`, PR #212). End of day opens on the month calendar with the day's pace; the pay-day reminder. Owner only.
+
+## v3.12.0: Month and Revenue, the rest
+
+**Released 8 Dec 2026** (tag `v3.12.0` on `17844fb6`, PR #214). A person's month calendar and Revenue's last six months, as the Owner's walk asked. Owner only.
+
+## v3.11.0: Tasks by person, one row per person
+
+**Released 8 Dec 2026** (tag `v3.11.0` on `2d5bc8f5`).
 
 ### What the Owner will notice (Reports → Tasks by person)
 - One row per person instead of a card: what they completed (green on time, amber late, "+n helped" apart), how many of their own were on time, open tasks as dots (red = overdue), revision loops, first hand-in and "noted in" (working hours, 10 am to 6 pm on working days).
