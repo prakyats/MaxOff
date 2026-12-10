@@ -536,7 +536,7 @@ Staff submits a version
 
 > **v4.5, built; the CORS gate (the plan's E0) covers the upload unit only** (advisor, 25 Nov 2026). From the approved sample (`docs/design/v45-upload-link-sample.html`, owner 19 Nov 2026: Q1, Q3, Q6 and Q7 decided, every other question as recommended; the owner's follow-up decisions of 19 Nov: no Remove in MaxOff, "the task's Admin" is three people, the privacy contact is MaxOff's own mail address, no switch that pauses every link), the security review plan (`docs/handoff/v45-security-review-plan.md`) and ADR-0010's amendment of 2026-11-19. Tables and functions: DATA-MODEL §8a. Who may do what: PERMISSIONS §1 (`uploads.manage`, `uploads.network`).
 
-A private link per task lets anyone who holds it send files straight into that task's Drive folder (`Clients/<client>/<YYYY-MM>/<task>/<uploader name>/…`, or `Internal/…` for a task with no client), with no login. Files go from the uploader's browser to Google, never through MaxOff, and no copy is kept in MaxOff's storage. Uploaders are never notified, never get an account and never see anything but their own files from their own device.
+A private link per task lets anyone who holds it send files straight into that task's Drive folder (`Clients/<client>/<YYYY-MM>/<DD> - <task>/<uploader name>/…`, or `Internal/…` for a task with no client; `<DD>` is the IST day the task folder was first made, owner 10 Dec 2026, and the folder keeps it), with no login. Files go from the uploader's browser to Google, never through MaxOff, and no copy is kept in MaxOff's storage. Uploaders are never notified, never get an account and never see anything but their own files from their own device.
 
 ### 5B.1 The link
 ```

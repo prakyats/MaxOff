@@ -1942,6 +1942,9 @@ drive_folders        id, org_id, account_sub (the Google account the folder live
                      kind ('root'|'clients'|'internal'|'client'|'month'|'task'), client_id null → clients,
                      task_id null → tasks, month null ('YYYY-MM'), parent_id null → drive_folders,
                      drive_folder_id, name, created_at,
+                     -- a task folder's name is "DD - <task title>" (owner, 10 Dec 2026): the IST day
+                     -- (core/time todayIST) it was first made, under the month folder 'YYYY-MM';
+                     -- the 120-character cap covers the whole name; made once, never renamed
                      shared_at null (v4.5, migration 20261210122506: when a task folder was shared
                      "anyone with the link can view", allowFileDiscovery false; owner 10 Dec 2026)
                      -- unique (org_id, account_sub, kind, client_id, month, task_id) NULLS NOT DISTINCT

@@ -45,11 +45,17 @@ describe("the Drive status in words", () => {
     expect(sizeWords(999)).toBe("999 bytes");
     expect(sizeWords(1_250_000)).toBe("1.2 MB");
     expect(sizeWords(15 * 1024 ** 3)).toBe("15 GB");
+    // A free Google account's 15 GB, as the API reports it (owner's walk read "16.1 GB").
+    expect(sizeWords(16_106_127_360)).toBe("15 GB");
     expect(sizeWords(150.4 * 1024 ** 3)).toBe("150 GB");
   });
 
   it("has a line for each state and each known outcome only", () => {
     expect(stateLine(toDriveStatus({ state: "needs_reconnect" }))).toContain("Reconnect");
+    // v4.5: upload links already save files in the connected account.
+    expect(stateLine(toDriveStatus({ state: "connected" }))).toMatch(
+      /^Files sent through upload links are saved/,
+    );
     expect(outcomeLine("connected")?.tone).toBe("success");
     expect(outcomeLine("no_access")?.tone).toBe("error");
     expect(outcomeLine("<script>")).toBeNull();

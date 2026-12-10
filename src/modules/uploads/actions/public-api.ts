@@ -344,7 +344,7 @@ async function openSession(
       accountId: row.account_sub,
       task: {
         client: row.client_id ? { id: row.client_id, name: clientName ?? "Client" } : null,
-        month: todayIST(() => now).slice(0, 7),
+        today: todayIST(() => now),
         task: { id: row.task_id, title: row.task_title },
       },
       top: top?.name ?? "Uploads",

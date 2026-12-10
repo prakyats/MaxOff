@@ -107,7 +107,9 @@ test.describe("the Owner", () => {
     await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
     // Reconnect is only for "Needs reconnecting" (v4.0 walk check 3).
     await expect(page.getByRole("link", { name: "Reconnect" })).toHaveCount(0);
-    await expect(page.getByText(/^MaxOff will archive client work/)).toBeVisible();
+    await expect(
+      page.getByText(/^Files sent through upload links are saved in this Google account/),
+    ).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     await hydrated(page);

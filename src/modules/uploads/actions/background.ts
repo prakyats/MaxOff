@@ -38,7 +38,7 @@ export async function prepareUploadFolder(
       orgId: facts.orgId,
       task: {
         client: facts.client,
-        month: todayIST(() => now).slice(0, 7),
+        today: todayIST(() => now),
         task: { id: taskId, title: facts.title },
       },
       fetchImpl: deps.fetchImpl ?? ((input, init) => fetch(input, init)),

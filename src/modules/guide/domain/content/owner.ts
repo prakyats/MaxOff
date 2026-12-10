@@ -2736,7 +2736,7 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-google-drive",
           title: "Connect Google Drive",
-          summary: "Link the studio's Google account that MaxOff will archive client work to.",
+          summary: "Link the studio's Google account where files from upload links are saved.",
           blocks: [
             text(
               'Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("640 GB free of 2 TB"). Only you see this section.',
@@ -2750,7 +2750,7 @@ export const OWNER_GUIDE: Guide = {
               'Google sends you back to MaxOff, which says "Google Drive is connected."',
             ),
             next(
-              'MaxOff makes one folder called "MaxOff" in that Drive and only ever sees what it made there, never your other files. Archiving client work into it starts in a later update; it will be filed as Clients, then the client, then the month, then the task.',
+              'MaxOff makes one folder called "MaxOff" in that Drive and only ever sees what it made there, never your other files. Files sent through upload links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal. Archiving finished client work comes in a later update.',
             ),
             text(
               'Every morning MaxOff checks the space and tells you once when the Drive is 80% full and once more at 90%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect".',

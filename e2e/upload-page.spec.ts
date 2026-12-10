@@ -397,6 +397,21 @@ test.describe("the page and its API (plan B5, J)", () => {
   });
 });
 
+/**
+ * BS11 (review 3; ADR-0010, originals never re-encoded): no file input names an `accept` list or
+ * `capture`. iOS Safari converts a photo to the first type an accept list names (and a HEIC entry
+ * turns JPEGs into HEIC); with no list the picker hands the file over as the phone keeps it. The
+ * owner's walk could not check this on a real iPhone (step 13, 10 Dec 2026), so this is the guard.
+ */
+async function expectNoFormatAsked(page: Page) {
+  const inputs = page.locator('input[type="file"]');
+  expect(await inputs.count()).toBeGreaterThanOrEqual(2);
+  const attrs = await inputs.evaluateAll((all) =>
+    all.map((el) => ({ accept: el.getAttribute("accept"), capture: el.getAttribute("capture") })),
+  );
+  for (const one of attrs) expect(one).toEqual({ accept: null, capture: null });
+}
+
 test.describe("hundreds of files chosen (owner's re-check walk)", () => {
   test("Upload and Add more are on screen without scrolling, the list collapsed", async ({
     browser,
@@ -407,6 +422,7 @@ test.describe("hundreds of files chosen (owner's re-check walk)", () => {
     await page.goto(link);
     await page.getByLabel("Your name").fill("Many");
     await page.getByRole("button", { name: "Continue" }).click();
+    await expectNoFormatAsked(page);
     const files = Array.from({ length: 600 }, (_, i) => ({
       name: `still-${String(i).padStart(4, "0")}.jpg`,
       mimeType: "image/jpeg",
@@ -417,6 +433,7 @@ test.describe("hundreds of files chosen (owner's re-check walk)", () => {
     await expect(send).toBeVisible();
     await expect(send).toBeInViewport();
     await expect(page.locator('[data-slot="upload-choose-files"]')).toBeInViewport();
+    await expectNoFormatAsked(page);
     // The list shows its first rows; the rest are one tap away, with no history entry.
     const ready = page.locator('[data-slot="upload-ready"]');
     await expect(ready.locator("li")).toHaveCount(4);

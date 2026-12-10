@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { readDriveEnv } from "./env";
 import { type CachedFolder, ensureTaskFolder, type FolderStore } from "./ensure";
-import { folderName, type FolderStep, taskFolderPath } from "./folders";
+import { todayIST } from "@/core/time";
+
+import { folderName, type FolderStep, taskFolderName, taskFolderPath } from "./folders";
 import {
   about,
   consentUrl,
@@ -83,14 +85,14 @@ describe("the folder path", () => {
   it("is Clients / client / month / task for a client's task", () => {
     const path = taskFolderPath({
       client: { id: "c1", name: "Cafe Mocha" },
-      month: "2026-11",
+      today: "2026-11-10",
       task: { id: "t1", title: "Brand reel" },
     });
     expect(path.map((step) => step.name)).toEqual([
       "Clients",
       "Cafe Mocha",
       "2026-11",
-      "Brand reel",
+      "10 - Brand reel",
     ]);
     expect(path.map((step) => step.kind)).toEqual(["clients", "client", "month", "task"]);
     // Keyed by ids and the month, never by names.
@@ -101,16 +103,38 @@ describe("the folder path", () => {
   it("is Internal / month / task without a client", () => {
     const path = taskFolderPath({
       client: null,
-      month: "2026-01",
+      today: "2026-01-10",
       task: { id: "t2", title: "Studio tidy" },
     });
-    expect(path.map((step) => step.name)).toEqual(["Internal", "2026-01", "Studio tidy"]);
+    expect(path.map((step) => step.name)).toEqual(["Internal", "2026-01", "10 - Studio tidy"]);
+  });
+
+  it("starts the task folder with the IST day it is made (owner, 10 Dec 2026)", () => {
+    expect(taskFolderName("2026-12-01", "Brand reel")).toBe("01 - Brand reel");
+    expect(taskFolderName("2026-12-31", "  Reel / cut  ")).toBe("31 - Reel - cut");
+    expect(taskFolderName("2026-12-09", "")).toBe("09 - Untitled");
+    // The 120-character cap covers the whole name, prefix included.
+    const long = taskFolderName("2026-12-10", "x".repeat(500));
+    expect(long).toHaveLength(120);
+    expect(long.startsWith("10 - xxx")).toBe(true);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("takes the day and month in IST, across the 18:30 UTC edge", () => {
+    const at = (iso: string) =>
+      taskFolderPath({
+        client: null,
+        today: todayIST(() => new Date(iso)),
+        task: { id: "t", title: "Shoot" },
+      }).map((step) => step.name);
+    expect(at("2026-11-30T18:29:59Z")).toEqual(["Internal", "2026-11", "30 - Shoot"]);
+    expect(at("2026-11-30T18:30:00Z")).toEqual(["Internal", "2026-12", "01 - Shoot"]);
   });
 
   it("refuses a malformed month", () => {
     expect(() =>
-      taskFolderPath({ client: null, month: "2026-13", task: { id: "t", title: "x" } }),
-    ).toThrow("Not a month");
+      taskFolderPath({ client: null, today: "2026-13-10", task: { id: "t", title: "x" } }),
+    ).toThrow("Not a date");
   });
 
   it("names folders on one line, without slashes, never empty, never endless", () => {
@@ -278,7 +302,7 @@ describe("making a task's folder", () => {
     };
     const folder = {
       client: { id: "c1", name: "Cafe Mocha" },
-      month: "2026-11",
+      today: "2026-11-10",
       task: { id: "t1", title: "Brand reel" },
     };
     const first = await ensureTaskFolder({
@@ -295,11 +319,11 @@ describe("making a task's folder", () => {
       make,
       accountId: "a",
       root: ROOT,
-      folder: { ...folder, month: "2026-12" },
+      folder: { ...folder, today: "2026-12-03" },
     });
     expect(later).toEqual(first);
     // No December folder is made for a task filed in November.
-    expect(made).toEqual(["Clients", "Cafe Mocha", "2026-11", "Brand reel"]);
+    expect(made).toEqual(["Clients", "Cafe Mocha", "2026-11", "10 - Brand reel"]);
   });
 
   it("a cached folder deleted in Drive is made again before the task's folder goes in it (R3)", async () => {
@@ -311,7 +335,7 @@ describe("making a task's folder", () => {
       made.push(input);
       return { id: `m:${input.name}:${made.length}` };
     };
-    const base = { client: null, month: "2026-12", task: { id: "t1", title: "First" } };
+    const base = { client: null, today: "2026-12-10", task: { id: "t1", title: "First" } };
     await ensureTaskFolder({
       store,
       rename: noRename,
@@ -339,10 +363,10 @@ describe("making a task's folder", () => {
     });
     expect(remade).toEqual(["2026-12"]);
     expect(made.at(-1)).toEqual({
-      name: "Second",
+      name: "10 - Second",
       parentId: made.at(-2) && `m:2026-12:${made.length - 1}`,
     });
-    expect(second.name).toBe("Second");
+    expect(second.name).toBe("10 - Second");
   });
 
   it("renames a renamed client's folder also when the task is already filed (Q3, review S7)", async () => {
@@ -352,7 +376,7 @@ describe("making a task's folder", () => {
     });
     const folder = {
       client: { id: "c1", name: "Cafe Mocha" },
-      month: "2026-11",
+      today: "2026-11-10",
       task: { id: "t1", title: "Brand reel" },
     };
     const filed = await ensureTaskFolder({
@@ -386,7 +410,7 @@ describe("making a task's folder", () => {
     });
     const folder = {
       client: { id: "c1", name: "Cafe Mocha" },
-      month: "2026-11",
+      today: "2026-11-10",
       task: { id: "t1", title: "Brand reel" },
     };
     await ensureTaskFolder({ store, rename: noRename, make, accountId: "a", root: ROOT, folder });
@@ -408,15 +432,15 @@ describe("making a task's folder", () => {
     });
     expect(renamed).toEqual([{ folderId: "n:Cafe Mocha", name: "Cafe Mocha Roasters" }]);
     expect([...rows.values()].map((row) => row.name)).toContain("Cafe Mocha Roasters");
-    expect(next.driveFolderId).toBe("n:Menu");
-    expect([...rows.values()].find((row) => row.driveFolderId === "n:Menu")?.parent).toBe(
+    expect(next.driveFolderId).toBe("n:10 - Menu");
+    expect([...rows.values()].find((row) => row.driveFolderId === "n:10 - Menu")?.parent).toBe(
       "n:2026-11",
     );
   });
 
   const folder = {
     client: { id: "c1", name: "Cafe Mocha" },
-    month: "2026-11",
+    today: "2026-11-10",
     task: { id: "t1", title: "Brand reel" },
   };
 
@@ -439,7 +463,7 @@ describe("making a task's folder", () => {
       { name: "Clients", parentId: "r1" },
       { name: "Cafe Mocha", parentId: "g1" },
       { name: "2026-11", parentId: "g2" },
-      { name: "Brand reel", parentId: "g3" },
+      { name: "10 - Brand reel", parentId: "g3" },
     ]);
     expect(task.driveFolderId).toBe("g4");
     // Again: nothing new is made.
@@ -461,7 +485,7 @@ describe("making a task's folder", () => {
       root: ROOT,
       folder: { ...folder, task: { id: "t2", title: "Menu shoot" } },
     });
-    expect(made.slice(4)).toEqual([{ name: "Menu shoot", parentId: "g3" }]);
+    expect(made.slice(4)).toEqual([{ name: "10 - Menu shoot", parentId: "g3" }]);
     expect(rows.size).toBe(5);
   });
 
@@ -496,7 +520,7 @@ describe("making a task's folder", () => {
       root: ROOT,
       folder,
     });
-    expect(made).toEqual(["2026-11", "Brand reel"]);
+    expect(made).toEqual(["2026-11", "10 - Brand reel"]);
     await ensureTaskFolder({
       store,
       rename: noRename,
@@ -505,6 +529,6 @@ describe("making a task's folder", () => {
       root: { id: "root2", driveFolderId: "r2", name: "MaxOff" },
       folder,
     });
-    expect(made.slice(2)).toEqual(["Clients", "Cafe Mocha", "2026-11", "Brand reel"]);
+    expect(made.slice(2)).toEqual(["Clients", "Cafe Mocha", "2026-11", "10 - Brand reel"]);
   });
 });

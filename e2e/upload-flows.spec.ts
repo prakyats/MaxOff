@@ -1090,6 +1090,12 @@ test.describe("review 3, R3: a folder binned or deleted in Drive is made again",
     expect(fresh.id).not.toBe(taskFolder);
     expect(fresh.trashed).toBe(false);
     expect(fresh.shared).toEqual([{ type: "anyone", role: "reader", discoverable: false }]);
+    // Named "DD - task" under the month "YYYY-MM", the IST day it was first made (owner, 10 Dec
+    // 2026); remade, it keeps the name it had.
+    const ist = todayIST();
+    expect(fresh.name).toMatch(new RegExp(`^${ist.slice(8, 10)} - .*binned task`));
+    expect(above(state, second.id)[3]).toBe(ist.slice(0, 7));
+    expect(fresh.name).toBe(state.files.find((f) => f.id === taskFolder)!.name);
   });
 
   test("a deleted uploader folder is made again and the next file lands in it", async ({

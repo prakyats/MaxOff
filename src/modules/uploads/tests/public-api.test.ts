@@ -508,7 +508,7 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       origin: ORIGIN,
       task: {
         client: { id: "client-1", name: "Acme" },
-        month: "2026-11",
+        today: "2026-11-25",
         task: { id: "task-1", title: "Brand reel" },
       },
       file: { name: "clip.mp4", size: 1000, mimeType: "video/mp4" },
