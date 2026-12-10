@@ -27,7 +27,9 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ### Before the tag (the Owner)
 - No Cloudflare rule for `/api/upload/*`: the zone is on the Free plan, whose one rate-limit rule guards sign-in, so the upload API relies on the app's own limits (10 bad links a minute block a network for 15 minutes; 60 opens and 1,200 calls a minute), proved by the staging pen test (`docs/runbooks/cloudflare-rate-limit.md`).
-- Accept the leftover risks on #89 (A9/E5, B3, D, B1, S7).
+- The leftover risks A9/E5, B3, D, B1 and S7: **accepted by the Owner in writing, 10 Dec 2026** (in chat, relayed by the advisor).
+- `UPLOAD_LINK_KEY`: **set in the production environment by the Owner, 10 Dec 2026.**
+- To confirm at the walk: J9 (keep `app.maxoff.in/upload`, the advisor's recommendation) and A10 (no time limit on a link).
 - Staging uses a test override of the space guard (S7); production ignores it.
 - **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
 
