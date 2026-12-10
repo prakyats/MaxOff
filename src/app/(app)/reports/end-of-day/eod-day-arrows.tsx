@@ -5,6 +5,12 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
 /**
+ * The day's note under its date (the live note or "Saved …"): two lines' room on a phone, where a
+ * long live note wraps beside the arrows, one line from `sm`; never more than two lines.
+ */
+export const EOD_NOTE_CLASS = "text-muted-foreground line-clamp-2 min-h-10 text-sm sm:min-h-5";
+
+/**
  * The day's ‹ › at the top right (locked drawing "End of day · a day", owner 8 Dec 2026): the
  * neighbouring day replaces this one (`ViewLink`: paging never adds history, §14.2). No day after
  * today; 44 px at every width.

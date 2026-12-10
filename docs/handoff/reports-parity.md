@@ -30,6 +30,8 @@ Owner rule (8 Dec 2026): every Reports page must be identical to `docs/design/re
 
 8. The client header shows the state chip, then "Admin ‹name›" only: no project count and no read of its own (the names come from `loadPeople`, which the layout's ⋯ already reads, `cache()`d). A client the Owner runs, or one with no Admin, shows the chip alone.
 9. End of day Tasks: 3 + 2 boxes on a phone, five in one row from `md`, never hyphenated.
+10. End of day · a day (owner, 10 Dec, on the walk list): kept as drawn, the date and its note on the left and ‹ › on the right; on a phone the note keeps two lines' room (`EOD_NOTE_CLASS`), so a long live note never moves the page.
+11. Client work tiles and the compared line (owner, 10 Dec): one line with an ellipsis at every width, as drawn.
 
 ## Next
 Apply the answers → ONE push on GO → PR full CI + speed A/B (touched routes: /reports, /reports/client-work, /reports/stages, /reports/close/[month], /reports/end-of-day/[date], /clients/[id]) → owner walk.

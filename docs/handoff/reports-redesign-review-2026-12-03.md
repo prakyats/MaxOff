@@ -24,6 +24,8 @@ Owner answers on the parity audit (10 Dec 2026; built on `reports-parity`):
 - Where work is stuck: Who to ask in the header on a laptop, under the rows on a phone; on a phone the 4 oldest, then "+ n more".
 - End of day · one day: rows open a sheet; the Tasks boxes are 3 + 2 on a phone, one row on a laptop.
 - The client page header: the state chip, then "Admin ‹name›" only (no project count, no new layout read).
+- End of day · a day: the date and its note on the left, ‹ › right, as drawn; on a phone the note keeps two lines' room.
+- Client work tiles and the compared line: one line with an ellipsis, as drawn.
 
 Owner-approved deviation (8 Dec 2026), Tasks by person: name column 155 px, not 170, so the header fits 3 lines with a scrollbar.
 

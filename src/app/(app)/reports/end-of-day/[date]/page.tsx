@@ -21,7 +21,7 @@ import {
 import { getSettings } from "@/modules/settings";
 
 import { EOD_REPORT_DESCRIPTION } from "../copy";
-import { EodDayArrows } from "../eod-day-arrows";
+import { EOD_NOTE_CLASS, EodDayArrows } from "../eod-day-arrows";
 
 /** The tab names the day ("End of day · 21 Oct · MaxOff"); no read beyond the address. */
 export async function generateMetadata({
@@ -72,30 +72,28 @@ export default async function EndOfDayReportPage({
         description={EOD_REPORT_DESCRIPTION}
         help={EOD_REPORT_DESCRIPTION}
       />
-      {/* The day and its ‹ › on one 44 px line (the arrows' height), the note under it at full
-          width, so a long live note never pushes the page down past its skeleton. */}
-      <div className="flex min-h-11 items-center gap-2">
-        <h2
-          data-slot="eod-date"
-          className="flex h-5 min-w-0 flex-1 items-center text-sm font-semibold"
-        >
-          {eodDateHeading(date, today)}
-        </h2>
+      {/* As drawn (owner, 10 Dec 2026): the day and its note on the left, ‹ › on the right. On a
+          phone the note keeps two lines' room (a long live note wraps beside the arrows), so the
+          page never moves past its skeleton. */}
+      <div className="mb-4 flex min-h-11 items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 data-slot="eod-date" className="flex h-5 items-center text-sm font-semibold">
+            {eodDateHeading(date, today)}
+          </h2>
+          {note ? (
+            <p data-slot="eod-live-note" className={EOD_NOTE_CLASS} title={note}>
+              {note}
+            </p>
+          ) : saved ? (
+            <p data-slot="eod-saved-note" className={EOD_NOTE_CLASS}>
+              {savedNote(saved.generatedAt)}
+            </p>
+          ) : (
+            <p className={EOD_NOTE_CLASS} />
+          )}
+        </div>
         <EodDayArrows date={date} today={today} />
       </div>
-      {note ? (
-        <p data-slot="eod-live-note" className="text-muted-foreground mb-4 text-sm">
-          {note}
-        </p>
-      ) : saved ? (
-        // A saved day keeps the live note's line (when it was saved), so nothing moves when the
-        // page arrives.
-        <p data-slot="eod-saved-note" className="text-muted-foreground mb-4 text-sm">
-          {savedNote(saved.generatedAt)}
-        </p>
-      ) : (
-        <div className="mb-4" />
-      )}
     </>
   );
   if (state === "future") {

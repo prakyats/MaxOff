@@ -241,13 +241,13 @@ export function TeamStripSkeleton() {
             <span className="flex h-[1.875rem] items-center">
               <Skeleton className="h-6 w-12 max-w-full" />
             </span>
-            <span className="block h-8 overflow-hidden text-xs lg:h-auto">
+            <span className="block truncate text-xs">
               <GhostWords text={note} />
             </span>
           </div>
         ))}
       </div>
-      <p className="h-8 overflow-hidden text-xs lg:h-auto">
+      <p className="truncate text-xs">
         <GhostWords text="Compared with the same point in November (working day 16)." />
       </p>
     </div>
