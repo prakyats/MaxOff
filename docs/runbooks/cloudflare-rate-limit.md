@@ -97,7 +97,6 @@ The click-steps are the same as above, with this rule's values. To prove it with
 check Security → Events for the rule's name after the next real upload: it should show **no** blocks.
 
 ## Related
-## Related
 
 - Supabase Auth's own limit stays on (README "Hosted auth settings": 30 sign-ins per 5 minutes per IP).
 - Gap audit 4 also asks to test which IP Supabase Auth sees; that is separate and not part of this rule.
@@ -106,4 +105,5 @@ check Security → Events for the rule's name after the next real upload: it sho
 
 | Date | Rule and version (sign-in: full / Free plan / path only; upload API: saved / not on this plan) | By |
 |---|---|---|
-| | | |
+| 10 Dec 2026 | Sign-in: **full** expression ("MaxOff sign-in and reset: per-IP limit": host app.maxoff.in, POST, path /login or /forgot-password), action Block, Free plan (1 of 1 rules). Rate and duration: to be confirmed by the Owner. | Owner |
+| 10 Dec 2026 | Upload API: **not added (Free plan); app limits only** (10 bad links a minute block a network for 15 minutes; 60 opens and 1,200 calls a minute; staging pen test M1). | Owner (advisor's advice) |
