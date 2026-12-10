@@ -22,6 +22,7 @@ import { toastResult } from "@/core/ui/toast";
 
 import { eraseUploaderNetwork } from "../actions/links";
 import type { UploaderSheet, UploaderSheetFile } from "../domain/card";
+import { DRIVE_CHECK_BATCH } from "../domain/schemas";
 import {
   browserWords,
   checkBeforeOpening,
@@ -33,6 +34,9 @@ import {
   uploaderLine,
 } from "../domain/card-view";
 import { FileName } from "./file-name";
+
+/** Rows the sheet draws at first, and each "Show more" adds. */
+const SHEET_ROWS = 200;
 
 /**
  * One uploader's files (v4.5, WORKFLOWS §5B.3; sample §5 "One uploader's files"): each file's full
@@ -54,6 +58,7 @@ export function UploaderSheetView({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [erase, setErase] = useState(false);
+  const [rows, setRows] = useState(SHEET_ROWS);
 
   useEffect(() => {
     if (!uploaderId) return;
@@ -72,12 +77,17 @@ export function UploaderSheetView({
         .filter((file) => file.state === "done" || file.state === "missing_in_drive")
         .filter((file) => file.driveFileId && file.inCurrentAccount)
         .map((file) => file.id);
-      if (received.length === 0) return;
-      const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
-        uploaderId,
-        fileIds: received,
-      });
-      if (!gone && checked.ok) setSheet(checked.data);
+      // In turns of DRIVE_CHECK_BATCH (review 1, M3: a 757-file sheet was refused whole), the
+      // sheet updating after each.
+      for (let at = 0; at < received.length && !gone; at += DRIVE_CHECK_BATCH) {
+        const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
+          uploaderId,
+          fileIds: received.slice(at, at + DRIVE_CHECK_BATCH),
+        });
+        if (gone) return;
+        if (!checked.ok) break;
+        setSheet(checked.data);
+      }
     })();
     return () => {
       gone = true;
@@ -151,11 +161,26 @@ export function UploaderSheetView({
         ) : !shown ? (
           <SheetSkeleton />
         ) : (
-          <ul className="pb-4" data-slot="uploader-files">
-            {shown.files.map((file) => (
-              <FileRow key={file.id} file={file} now={now} />
-            ))}
-          </ul>
+          <>
+            {/* At most SHEET_ROWS drawn (review 1, N3): a 757-file uploader never paints them all. */}
+            <ul className="pb-4" data-slot="uploader-files">
+              {shown.files.slice(0, rows).map((file) => (
+                <FileRow key={file.id} file={file} now={now} />
+              ))}
+            </ul>
+            {shown.files.length > rows ? (
+              <div className="px-4 pb-4">
+                <Button
+                  variant="secondary"
+                  onClick={() => setRows((n) => n + SHEET_ROWS)}
+                  data-slot="uploader-more"
+                >
+                  Show {Math.min(SHEET_ROWS, shown.files.length - rows)} more of{" "}
+                  {shown.files.length - rows}
+                </Button>
+              </div>
+            ) : null}
+          </>
         )}
 
         {network && u && !u.networkErasedAt ? (
@@ -169,7 +194,7 @@ export function UploaderSheetView({
           open={erase}
           onOpenChange={setErase}
           title="Erase this uploader's IP and device details?"
-          description="Removes the IP address, browser and device kept for this uploader. Their name and file list stay with the task. This can't be undone."
+          description="Removes the IP address, browser and device kept for this uploader. Their name and file list stay with the task. While the link still works, their own page still recognises them; that goes too once the link stops. This can't be undone."
           confirmLabel="Erase details"
           destructive
           onConfirm={async () => {

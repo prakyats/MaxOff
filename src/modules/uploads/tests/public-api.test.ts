@@ -154,6 +154,30 @@ describe("the upload API: one answer for every bad link (plan A6, A8, C1)", () =
     expect(svc.rateHit).toHaveBeenCalledWith("bad_link", expect.any(Uint8Array), NOW);
   });
 
+  it("a stopped or replaced link's token gets the same answer but never counts as a bad link (review 1, M1)", async () => {
+    const svc = fakeService({
+      fileStart: vi.fn(async () => {
+        throw {
+          code: "P0001",
+          message: "NOT_FOUND",
+          details: "This upload link doesn't work any more.",
+        };
+      }),
+      tokenKnown: vi.fn(async () => true),
+    });
+    const response = await handleUploadApi(
+      "start",
+      call("start", { deviceKey: DEVICE_KEY, name: "a.mp4", sizeBytes: 5 }),
+      deps(svc),
+    );
+    expect(response.status).toBe(404);
+    expect(await json(response)).toEqual({
+      ok: false,
+      error: { code: "NOT_FOUND", message: BAD_LINK_MESSAGE },
+    });
+    expect(svc.rateHit).not.toHaveBeenCalledWith("bad_link", expect.anything(), expect.anything());
+  });
+
   it("reads the token from the header only, never the URL", async () => {
     const svc = fakeService();
     const request = new Request(`${ORIGIN}/api/upload/resolve?token=${TOKEN}#${TOKEN}`, {
@@ -166,33 +190,43 @@ describe("the upload API: one answer for every bad link (plan A6, A8, C1)", () =
   });
 
   it("a network blocked for bad links is refused even a good link, before any lookup", async () => {
-    const svc = fakeService({ rateBlocked: vi.fn(async () => true) });
+    const svc = fakeService({
+      rateGate: vi.fn(async () => ({
+        badLink: new Date("2026-11-25T10:15:00Z"),
+        call: null,
+        open: null,
+      })),
+    });
     const response = await handleUploadApi("resolve", call("resolve", {}), deps(svc));
     expect(response.status).toBe(404);
     expect(svc.resolve).not.toHaveBeenCalled();
     const key = await rateKeyHash(linkKeyBytes(KEY_BASE64), "203.0.113.7");
-    // The network is counted under an HMAC of the IP, never the IP.
-    expect(svc.rateBlocked).toHaveBeenCalledWith("bad_link", key, NOW);
+    // The network is counted under an HMAC of the IP, never the IP; one call for its checks (R6).
+    expect(svc.rateGate).toHaveBeenCalledWith(key, NOW, true);
   });
 
   it("too many link opens from one network answer RATE_LIMITED (screen Q)", async () => {
     const svc = fakeService({
-      rateHit: vi.fn(async (bucket: string) =>
-        bucket === "open" ? new Date("2026-11-25T10:00:30Z") : null,
-      ),
+      rateGate: vi.fn(async () => ({
+        badLink: null,
+        call: null,
+        open: new Date("2026-11-25T10:00:30Z"),
+      })),
     });
     const response = await handleUploadApi("resolve", call("resolve", {}), deps(svc));
     expect(response.status).toBe(429);
     expect(await json(response)).toMatchObject({ ok: false, error: { code: "RATE_LIMITED" } });
-    expect(svc.rateHit).toHaveBeenCalledWith("open", expect.any(Uint8Array), NOW);
+    expect(svc.rateGate).toHaveBeenCalledWith(expect.any(Uint8Array), NOW, true);
     expect(svc.resolve).not.toHaveBeenCalled();
   });
 
-  it("every call counts per network; past 3,600 a minute any endpoint waits (review pass 2)", async () => {
+  it("every call counts per network; past 6,000 a minute any endpoint waits (review pass 2)", async () => {
     const svc = fakeService({
-      rateHit: vi.fn(async (bucket: string) =>
-        bucket === "call" ? new Date("2026-11-25T10:01:00Z") : null,
-      ),
+      rateGate: vi.fn(async () => ({
+        badLink: null,
+        call: new Date("2026-11-25T10:01:00Z"),
+        open: null,
+      })),
     });
     const response = await handleUploadApi(
       "progress",
@@ -200,7 +234,7 @@ describe("the upload API: one answer for every bad link (plan A6, A8, C1)", () =
       deps(svc),
     );
     expect(response.status).toBe(429);
-    expect(svc.rateHit).toHaveBeenCalledWith("call", expect.any(Uint8Array), NOW);
+    expect(svc.rateGate).toHaveBeenCalledWith(expect.any(Uint8Array), NOW, false);
     expect(svc.progress).not.toHaveBeenCalled();
   });
 
@@ -382,7 +416,7 @@ describe("the upload API: resolve and register (Q4, Q5, B3)", () => {
 describe("the upload API: start opens Google's session (plan E1-E3)", () => {
   it("reads the studio's quota again first when the reading is over 5 minutes old (C8)", async () => {
     const svc = fakeService({
-      quotaStale: vi.fn(async () => "org-1"),
+      quotaClaim: vi.fn(async () => "org-1"),
       fileStart: vi.fn(async () => ({ result: "held", file_id: FILE_ID })),
     });
     const ready = deps(svc);
@@ -413,7 +447,7 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
     );
     expect(fresh.refreshQuota).not.toHaveBeenCalled();
     const stale = fakeService({
-      quotaStale: vi.fn(async () => "org-1"),
+      quotaClaim: vi.fn(async () => "org-1"),
       fileStart: vi.fn(async () => ({ result: "held", file_id: FILE_ID })),
     });
     const failing = {
@@ -488,11 +522,12 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       relativePath: "Day 1",
       driveFolderId: "f-day1",
     });
-    expect(svc.sessionSet).toHaveBeenCalledWith({
+    expect(svc.sessionPut).toHaveBeenCalledWith({
       fileId: FILE_ID,
       accountSub: "acct-1",
       parentId: "parent-1",
       sealedSession: "sealed-new",
+      replace: false,
     });
     expect(svc.fileStart).toHaveBeenCalledWith(
       expect.objectContaining({ name: "clip.mp4", sizeBytes: 1000, ip: "203.0.113.7" }),
@@ -515,6 +550,62 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
     });
     expect(openUploadSession).not.toHaveBeenCalled();
     expect(unsealSession).toHaveBeenCalledWith("sealed-old");
+  });
+
+  it("opens a new session when Google lost the last one, never the dead one again (review 1, S12)", async () => {
+    const svc = fakeService({
+      fileStart: vi.fn(async () => ({ ...START_ROW, session_uri_encrypted: "sealed-old" })),
+      fileRow: vi.fn(async () => FILE_ROW),
+    });
+    openUploadSession.mockResolvedValue({
+      sessionUrl: "https://upload.example/new",
+      sealedSession: "sealed-new",
+      parentId: "parent-1",
+      accountId: "acct-1",
+    });
+    const response = await handleUploadApi(
+      "start",
+      call("start", {
+        deviceKey: DEVICE_KEY,
+        name: "clip.mp4",
+        sizeBytes: 1000,
+        sessionGone: true,
+      }),
+      deps(svc),
+    );
+    expect(await json(response)).toMatchObject({
+      ok: true,
+      data: { kind: "start", sessionUrl: "https://upload.example/new", resumed: false },
+    });
+    expect(unsealSession).not.toHaveBeenCalled();
+    expect(svc.sessionPut).toHaveBeenCalledWith(
+      expect.objectContaining({ sealedSession: "sealed-new", replace: true }),
+    );
+  });
+
+  it("two starts before either stored a session: the later Worker hands back the first one (review 2, R1)", async () => {
+    const svc = fakeService({
+      fileStart: vi.fn(async () => START_ROW),
+      fileRow: vi.fn(async () => FILE_ROW),
+      sessionPut: vi.fn(async () => "sealed-first"),
+    });
+    openUploadSession.mockResolvedValue({
+      sessionUrl: "https://upload.example/second",
+      sealedSession: "sealed-second",
+      parentId: "parent-1",
+      accountId: "acct-1",
+    });
+    unsealSession.mockResolvedValue("https://upload.example/first");
+    const response = await handleUploadApi(
+      "start",
+      call("start", { deviceKey: DEVICE_KEY, name: "clip.mp4", sizeBytes: 1000 }),
+      deps(svc),
+    );
+    expect(await json(response)).toMatchObject({
+      ok: true,
+      data: { kind: "start", sessionUrl: "https://upload.example/first", resumed: true },
+    });
+    expect(unsealSession).toHaveBeenCalledWith("sealed-first");
   });
 
   it("maps already sent, held and wait to the engine's refusals", async () => {
@@ -569,7 +660,7 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       data: { kind: "wait", refused: "limit", reason: "daily_limit", waitSeconds: 900 },
     });
     expect(svc.dailyLimitHit).toHaveBeenCalledWith("link-1", NOW);
-    expect(svc.sessionSet).not.toHaveBeenCalled();
+    expect(svc.sessionPut).not.toHaveBeenCalled();
   });
 
   it("a Drive that needs reconnecting answers wait (screen R)", async () => {
@@ -622,12 +713,13 @@ describe("the upload API: done is Google's answer, not the browser's (plan F1-F2
     return { svc, google, run: () => handleUploadApi("done", request, deps(svc, google.impl)) };
   }
 
-  it("asks Google at most once per file per 5 s: a second done waits (review pass 2)", async () => {
+  it("asks Google at most once per file per 5 s: a second done is told it is being checked (review 2, R5)", async () => {
     const { svc, google, run } = doneCase({ session: { status: 200, body: { id: "drive-1" } } });
     svc.doneCheckClaim.mockResolvedValue(false);
     const response = await run();
-    expect(response.status).toBe(429);
-    expect(await json(response)).toMatchObject({ ok: false, error: { code: "RATE_LIMITED" } });
+    // Its own answer, never RATE_LIMITED, which would hold every call on the page.
+    expect(response.status).toBe(200);
+    expect(await json(response)).toEqual({ ok: true, data: { state: "checking" } });
     expect(svc.doneCheckClaim).toHaveBeenCalledWith(FILE_ID, NOW);
     expect(google.seen).toHaveLength(0);
   });

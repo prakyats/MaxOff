@@ -1,14 +1,25 @@
 import "server-only";
 
 import type { ServiceSupabase } from "@/core/db/service";
+import { captureException } from "@/core/observability/capture";
 
-import { ensureTaskFolder } from "./ensure";
+import { type CachedFolder, ensureTaskFolder } from "./ensure";
 import { readDriveEnv } from "./env";
 import { ROOT_FOLDER, type TaskFolderInput } from "./folders";
-import { createFolder, type Fetch, renameFolder } from "./google";
 import {
-  ensureSubfolders,
+  createFolder,
+  DriveApiError,
+  DriveAuthError,
+  type Fetch,
+  folderUsable,
+  renameFolder,
+  shareWithLink,
+} from "./google";
+import { repairIfGone } from "./repair";
+import {
+  ensureSubfolderChain,
   type FileFacts,
+  type SubfolderChain,
   fileFacts,
   type FileSeen,
   filesSeen,
@@ -74,6 +85,8 @@ export async function openUploadSession(input: {
   /** The folder path inside what the person chose, as the browser reported it (cleaned here). */
   relativePath: string;
   subfolders: SubfolderStore;
+  /** Whose folders `top` holds, for the folder claims (an uploader's id; review 2, R8). */
+  scope?: string;
   file: { name: string; size: number; mimeType: string; description?: string };
   policy: UploadPolicy;
   origin: string;
@@ -95,23 +108,86 @@ export async function openUploadSession(input: {
       );
       if (!root) throw new DriveUnavailableError();
       const claim = folderClaims(input.service, input.orgId, connection.accountId, () => input.now);
-      const taskFolder = await ensureTaskFolder({
+      const make = (folder: { name: string; parentId: string | null }) =>
+        createFolder(input.fetchImpl, connection.accessToken, folder);
+      // A folder binned or deleted in Drive is made again before a file goes in (review 3, R3).
+      const repair = (taskFolder: CachedFolder, sub: SubfolderChain, force = false) =>
+        repairIfGone({
+          taskFolder,
+          taskChain: async () => {
+            const chain: CachedFolder[] = [taskFolder];
+            let at = taskFolder;
+            // At most root → Clients → client → month → task (five), never a loop.
+            while (at.parentId && store.byId && chain.length < 8) {
+              const up = await store.byId(at.parentId);
+              if (!up) break;
+              chain.unshift(up);
+              at = up;
+            }
+            return chain;
+          },
+          sub,
+          usable: (id) => folderUsable(input.fetchImpl, connection.accessToken, id),
+          make,
+          claim,
+          replaceTask: (folder, id) => store.replace(folder, id),
+          replaceSub: async (relativePath, id) => {
+            if (!input.subfolders.replace) {
+              throw new Error("This upload cannot remake its folders.");
+            }
+            return input.subfolders.replace(relativePath, id);
+          },
+          now: input.now.getTime(),
+          force,
+        });
+      const isGone = (error: unknown) => error instanceof DriveApiError && error.status === 404;
+      const ensured = await ensureTaskFolder({
         store,
         claim,
-        make: (folder) => createFolder(input.fetchImpl, connection.accessToken, folder),
+        make,
+        isGone,
+        // A cached folder above the task's was deleted: made again before the task's (R3).
+        remakeParent: async (parent) =>
+          (await repair(parent, { keys: [], names: [], ids: [] }, true)).taskFolder,
         rename: (folder) => renameFolder(input.fetchImpl, connection.accessToken, folder),
         accountId: connection.accountId,
         root,
         folder: input.task,
       });
-      const parentId = await ensureSubfolders({
-        parentDriveId: taskFolder.driveFolderId,
-        top: input.top,
-        relativePath: input.relativePath,
-        store: input.subfolders,
-        claim,
-        make: (folder) => createFolder(input.fetchImpl, connection.accessToken, folder),
-      });
+      const chainOf = (parentDriveId: string, cachedOnly = false) =>
+        ensureSubfolderChain({
+          parentDriveId,
+          top: input.top,
+          relativePath: input.relativePath,
+          store: input.subfolders,
+          scope: input.scope,
+          claim,
+          make: (folder) => make(folder),
+          cachedOnly,
+        });
+      let sub: SubfolderChain;
+      let base = ensured;
+      try {
+        sub = await chainOf(base.driveFolderId);
+      } catch (error) {
+        // Drive refused a new folder: one above it was deleted. Remake what is cached, then the rest.
+        if (!isGone(error)) throw error;
+        base = (await repair(base, await chainOf(base.driveFolderId, true), true)).taskFolder;
+        sub = await chainOf(base.driveFolderId);
+      }
+      const { taskFolder, parentId } = await repair(base, sub);
+      // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
+      // blocks an upload: a failure is reported and asked again on the next file. A task folder
+      // made again (R3) is shared again.
+      if (!taskFolder.sharedAt) {
+        try {
+          await shareWithLink(input.fetchImpl, connection.accessToken, taskFolder.driveFolderId);
+          await store.markShared?.(taskFolder);
+        } catch (error) {
+          if (error instanceof DriveAuthError) throw error;
+          captureException(error);
+        }
+      }
       const { sessionUrl } = await openResumableSession(input.fetchImpl, connection.accessToken, {
         target: {
           folderId: parentId,

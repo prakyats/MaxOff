@@ -77,10 +77,13 @@ export async function checkUploaderFilesInDrive(
       return sheet;
     }
     let changed = false;
+    const stateOf = new Map(sheet.files.map((file) => [file.id, file.state]));
     for (const file of claimed) {
       const outcome = seen.get(file.drive_file_id);
-      // The sheet's check reads received files only: a file there stays as it is.
-      if (!outcome || outcome === "present") continue;
+      if (!outcome) continue;
+      // A file there stays as it is, unless it was "Removed in Drive" and is back from the bin
+      // (review 1, N3: the database restores it, `upload_drive_seen`).
+      if (outcome === "present" && stateOf.get(file.file_id) !== "missing_in_drive") continue;
       await step("seen", () => svc.driveSeen(file.file_id, outcome, now));
       changed = true;
     }

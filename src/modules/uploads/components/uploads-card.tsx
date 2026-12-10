@@ -34,7 +34,7 @@ import { UploaderSheetView } from "./uploader-sheet";
 
 /** The late reason's bounds, the same as Done's (`modules/tasks` REASON_MAX). */
 const LATE_MIN = 3;
-const LATE_MAX = 2000;
+const LATE_MAX = 500;
 
 export type UploadsCardProps = {
   taskId: string;
@@ -81,6 +81,30 @@ export function UploadsCard(props: UploadsCardProps) {
     if (read.ok) setCard(read.data);
     return read.ok;
   }, [taskId]);
+
+  // S9 (review 1): the page's own fresh read (a router refresh, as a new notification for this
+  // task brings) replaces the card's; and a page that comes back into view or focus reads once.
+  const [fromPage, setFromPage] = useState(props.initial);
+  if (props.initial !== fromPage) {
+    setFromPage(props.initial);
+    if (props.initial) setCard(props.initial);
+  }
+  useEffect(() => {
+    let last = 0;
+    const onBack = () => {
+      if (document.visibilityState !== "visible") return;
+      const at = performance.now();
+      if (at - last < CARD_POLL_MS) return;
+      last = at;
+      void reread();
+    };
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => {
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("focus", onBack);
+    };
+  }, [reread]);
 
   const moving = card ? cardIsMoving(card) : false;
   useMovingPoll(root, moving, reread);

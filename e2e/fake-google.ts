@@ -6,6 +6,7 @@
  *
  * - `POST /token`: an access token for any refresh token.
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
+ * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
  *   folders and files by id; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
@@ -18,7 +19,15 @@
  * Google's daily upload limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every
  * Google call answers after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
- * `reset`. No copy of an upload's bytes is kept: each session's MD5 is fed as the bytes arrive.
+ * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
+ * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `reset`.
+ *
+ * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
+ * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
+ * long as its range says, and a session opens only in a folder that is there and not in the bin (a
+ * bin or a delete reaches everything under it, as in Drive), and a folder is made only in one there.
+ * Each refusal is a 400 (404 for the folder) and is counted in `state.violations`, so a spec can
+ * prove the app never sent one. No copy of an upload's bytes is kept: each session's MD5 is fed as the bytes arrive.
  */
 import { createHash, type Hash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -50,8 +59,15 @@ const base = `http://127.0.0.1:${port}`;
 let sessions = new Map<string, Session>();
 let files = new Map<string, DriveFile>();
 let removed = new Set<string>();
+/** Each file's sharing, as `permissions.create` set it (`state` shows it). */
+let permissions = new Map<string, Array<{ type: string; role: string; discoverable: boolean }>>();
 let dailyLimit = false;
 let drops = 0;
+/** The next n chunk PUTs answer 503 (`fail/:n`). */
+let fails = 0;
+/** Requests Google itself would have refused (the strict rules above). */
+let violations: string[] = [];
+const KIB256 = 256 * 1024;
 /** Each chunk PUT's answer is held this long (`slow/:ms`). */
 let slowMs = 0;
 /** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
@@ -95,6 +111,24 @@ async function body(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+/**
+ * As in Drive, a bin or a delete takes everything under it: a file is "trashed" when it or any
+ * folder above it is, and "gone" when it or any folder above it was removed.
+ */
+function standing(id: string): "ok" | "trashed" | "gone" {
+  let trashed = false;
+  let at: string | undefined = id;
+  for (let depth = 0; at && depth < 32; depth += 1) {
+    if (removed.has(at)) return "gone";
+    if (at.startsWith("fake-root")) break;
+    const file = files.get(at);
+    if (!file) return "gone";
+    trashed ||= file.trashed;
+    at = file.parents[0];
+  }
+  return trashed ? "trashed" : "ok";
+}
+
 function finish(session: Session): DriveFile {
   const file: DriveFile = {
     id: `fake-${session.id.slice(0, 12)}`,
@@ -121,8 +155,11 @@ const server = createServer(async (req, res) => {
     sessions = new Map();
     files = new Map();
     removed = new Set();
+    permissions = new Map();
     dailyLimit = false;
     drops = 0;
+    fails = 0;
+    violations = [];
     slowMs = 0;
     lineRate = 0;
     lineFreeAt = 0;
@@ -130,6 +167,7 @@ const server = createServer(async (req, res) => {
   }
   if (path === "/__fake/state") {
     return json(res, 200, {
+      violations,
       sessions: [...sessions.values()].map((s) => ({
         name: s.name,
         size: s.size,
@@ -143,10 +181,12 @@ const server = createServer(async (req, res) => {
         size: f.size,
         trashed: f.trashed,
         parents: f.parents,
+        shared: permissions.get(f.id) ?? [],
       })),
     });
   }
-  const control = /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate)\/(.+)$/.exec(path);
+  const control =
+    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|fail)\/(.+)$/.exec(path);
   if (control) {
     const [, what, arg] = control;
     if (what === "remove") removed.add(arg!);
@@ -158,6 +198,13 @@ const server = createServer(async (req, res) => {
     if (what === "drop") drops = Number(arg);
     if (what === "slow") slowMs = Number(arg);
     if (what === "rate") lineRate = Number(arg);
+    if (what === "fail") fails = Number(arg);
+    if (what === "forget-session") {
+      const name = decodeURIComponent(arg!);
+      for (const [id, session] of sessions) {
+        if (session.name === name && !session.fileId) sessions.delete(id);
+      }
+    }
     return json(res, 200, { ok: true });
   }
 
@@ -187,6 +234,12 @@ const server = createServer(async (req, res) => {
       name?: string;
       parents?: string[];
     };
+    for (const parent of meta.parents ?? []) {
+      if (!parent.startsWith("fake-root") && standing(parent) === "gone") {
+        // Google's own answer, not the app's mistake: the app makes the missing folder again (R3).
+        return json(res, 404, { error: { code: 404, message: `File not found: ${parent}` } });
+      }
+    }
     const file: DriveFile = {
       id: `folder-${randomUUID().slice(0, 12)}`,
       name: meta.name ?? "",
@@ -198,6 +251,29 @@ const server = createServer(async (req, res) => {
     files.set(file.id, file);
     return json(res, 200, { id: file.id });
   }
+  // Sharing (owner, 10 Dec 2026): a file's permissions, listed and added.
+  const perms = /^\/drive\/v3\/files\/([^/]+)\/permissions$/.exec(path);
+  if (perms) {
+    const id = decodeURIComponent(perms[1]!);
+    if (!files.has(id) && !id.startsWith("fake-root"))
+      return json(res, 404, { error: { code: 404, message: "File not found" } });
+    const list = permissions.get(id) ?? [];
+    if (req.method === "POST") {
+      const asked = JSON.parse((await body(req)).toString() || "{}") as {
+        type?: string;
+        role?: string;
+        allowFileDiscovery?: boolean;
+      };
+      list.push({
+        type: asked.type ?? "",
+        role: asked.role ?? "",
+        discoverable: asked.allowFileDiscovery !== false,
+      });
+      permissions.set(id, list);
+      return json(res, 200, { id: `perm-${list.length}` });
+    }
+    return json(res, 200, { permissions: list.map(({ type, role }) => ({ type, role })) });
+  }
   const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
   if (one) {
     const id = decodeURIComponent(one[1]!);
@@ -205,15 +281,20 @@ const server = createServer(async (req, res) => {
       await body(req);
       return json(res, 200, { id });
     }
+    // The studio's top folder (connectFakeDrive's "fake-root"): there unless a spec removed it.
+    if (id.startsWith("fake-root") && !removed.has(id)) {
+      return json(res, 200, { id, size: "0", md5Checksum: "", parents: [], trashed: false });
+    }
     const file = files.get(id);
-    if (!file || removed.has(id))
+    const where = standing(id);
+    if (!file || where === "gone")
       return json(res, 404, { error: { code: 404, message: "File not found" } });
     return json(res, 200, {
       id,
       size: String(file.size),
       md5Checksum: file.md5,
       parents: file.parents,
-      trashed: file.trashed,
+      trashed: where === "trashed",
     });
   }
 
@@ -230,6 +311,14 @@ const server = createServer(async (req, res) => {
           message: "The user has exceeded their Drive upload limit (uploadLimitExceeded)",
         },
       });
+    }
+    // Strict: a session opens only in a folder that is there and not in the bin.
+    for (const parent of meta.parents ?? []) {
+      if (parent.startsWith("fake-root")) continue;
+      if (standing(parent) !== "ok") {
+        violations.push(`session opened in a missing or binned folder ${parent}`);
+        return json(res, 404, { error: { code: 404, message: `File not found: ${parent}` } });
+      }
     }
     const session: Session = {
       id: randomUUID(),
@@ -269,13 +358,34 @@ const server = createServer(async (req, res) => {
       await body(req);
       return json(res, 400, { error: { message: "bad Content-Range" } });
     }
+    const start = Number(match[1]);
+    const last = Number(match[2]);
+    const total = Number(match[3]);
+    const strict =
+      total !== session.size
+        ? `Content-Range total ${total} is not the session's ${session.size}`
+        : last + 1 < total && (last + 1 - start) % KIB256 !== 0
+          ? `a chunk of ${last + 1 - start} bytes that is not the last and not a multiple of 256 KiB`
+          : last < start || last >= total
+            ? `a bad range ${range}`
+            : null;
+    if (strict) {
+      await body(req);
+      violations.push(strict);
+      return json(res, 400, { error: { code: 400, message: strict } });
+    }
+    if (fails > 0) {
+      fails -= 1;
+      await body(req);
+      return json(res, 503, { error: { code: 503, message: "Backend Error" } });
+    }
     if (drops > 0) {
       drops -= 1;
       // A connection lost mid-file: the bytes never arrive.
       return void req.socket.destroy();
     }
-    const start = Number(match[1]);
     const appending = start === session.received;
+    let arrived = 0;
     if (start < session.received) session.twice += session.received - start;
     // The bytes cross the line as they arrive (`rate/:bytesPerSecond`), and Google keeps what
     // arrived, as a real resumable session does when a PUT is cut off.
@@ -283,6 +393,7 @@ const server = createServer(async (req, res) => {
       for await (const piece of req) {
         const bytes = piece as Buffer;
         await throughLine(bytes.length);
+        arrived += bytes.length;
         if (appending) {
           session.hash.update(bytes);
           session.received += bytes.length;
@@ -290,6 +401,10 @@ const server = createServer(async (req, res) => {
       }
     } catch {
       return; // The page went away mid-chunk: nobody to answer.
+    }
+    if (arrived !== last + 1 - start) {
+      violations.push(`a body of ${arrived} bytes for the range ${range}`);
+      return json(res, 400, { error: { code: 400, message: "Body length does not match" } });
     }
     if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();

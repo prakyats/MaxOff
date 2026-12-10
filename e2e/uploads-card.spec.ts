@@ -15,6 +15,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -550,6 +551,100 @@ test.describe("the Owner, on their own task", () => {
   });
 });
 
+test.describe("review 1 (10 Dec 2026)", () => {
+  test("S13: after Make a new link, All files received is there for the files already in", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "renewed");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await seedUploaders(taskId, await linkOn(taskId));
+    await rpcAs(admin.email, admin.password, "upload_link_renew", { p_task_id: taskId });
+    await openTask(page, taskId);
+    await cardLive(page);
+    await expect(card(page).locator('[data-slot="uploads-earlier"]')).toContainText("Sam");
+    await expect(page.locator('[data-slot="uploads-received"]')).toBeVisible();
+  });
+
+  test("S15: installed, back closes Make a new link's confirm, then leaves the task", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const title = titleOf(info, "renew back");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await linkOn(taskId);
+    await runInstalled(page);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await cardLive(page);
+    await card(page).getByRole("button", { name: "Upload link actions" }).click();
+    await page.getByRole("menuitem", { name: "Make a new link" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("Make a new link?");
+    await expectBackStack(page, [
+      { closes: confirm, url: new RegExp(`/tasks/${taskId}$`) },
+      { url: /\/tasks$/ },
+    ]);
+  });
+});
+
+test.describe("review 1, the Owner (10 Dec 2026)", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("S15: installed, the late reason's dialog and Erase inside the sheet close with back", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const title = titleOf(info, "late back");
+    await removeUploadTasks(title);
+    const ownerId = await memberIdOf(owner.email);
+    const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
+      title,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+      assignee_ids: [ownerId],
+      primary_owner_id: ownerId,
+      approving_admin_id: null,
+      stages: ["Shoot"],
+    });
+    // Due yesterday, so All files received asks why it is late.
+    await serviceUpdate(`tasks?id=eq.${taskId}`, {
+      due_at: istInstant(addISTDays(todayIST(), -1), "18:00"),
+    });
+    const linkId = await rpcAs<string>(owner.email, owner.password, "upload_link_create", {
+      p_task_id: taskId,
+    });
+    await seedUploaders(taskId, linkId);
+    await runInstalled(page);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await cardLive(page);
+
+    await page.locator('[data-slot="uploads-received"]').click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByLabel("Why is it late?")).toBeVisible();
+    await expectBackStack(page, [{ closes: dialog, url: new RegExp(`/tasks/${taskId}$`) }]);
+
+    await card(page).locator('[data-uploader="Sam"]').click();
+    const sheet = page.locator('[data-slot="uploader-sheet"]');
+    await sheet.locator('[data-slot="uploader-erase"]').click();
+    const erase = page.getByRole("alertdialog");
+    await expect(erase).toContainText("Erase this uploader's IP and device details?");
+    await expectBackStack(page, [
+      { closes: erase, url: new RegExp(`/tasks/${taskId}$`) },
+      { closes: sheet, url: new RegExp(`/tasks/${taskId}$`) },
+    ]);
+  });
+});
+
 test.describe("who sees the card", () => {
   test("the Owner sees it on any task; the IP is the Owner's to see", async ({ browser }, info) => {
     await connectDrive();
@@ -567,6 +662,8 @@ test.describe("who sees the card", () => {
       ip: "203.0.113.7",
       user_agent: "Mozilla/5.0 (Linux; Android 14) Mobile",
       device_label: "phone · Android",
+      // A row is shown once its person has a file or a declared batch (walk F4); CI run 48539620041.
+      declared_files: 1,
     });
     const context = await browser.newContext({ storageState: storageStateFor("owner") });
     const page = await context.newPage();
@@ -583,6 +680,9 @@ test.describe("who sees the card", () => {
     await erase.click();
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toContainText("Removes the IP address, browser and device");
+    await expect(confirm).toContainText(
+      "While the link still works, their own page still recognises them",
+    );
     await expect(confirm.getByRole("button", { name: "Erase details" })).toHaveAttribute(
       "data-variant",
       "danger",
@@ -604,6 +704,130 @@ test.describe("who sees the card", () => {
     await openTask(page, taskId);
     await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
     await expect(card(page)).toHaveCount(0);
+    await context.close();
+  });
+});
+
+/**
+ * Review 1, S16 (advisor: option (a), with this proof): the card leads Work for the Owner and the
+ * task's Admins, and `tasks/[id]/loading.tsx` (which cannot know the role) draws no card. The
+ * card's space is in the server's first paint, and the live card that takes over after the page
+ * (`UploadsCardLazy`) is the same size, so nothing above or at the card moves when it arrives;
+ * Crew, who get no card, see no movement either.
+ */
+test.describe("review 1, S16: the card arrives without moving the page", () => {
+  /** Records, in the page, every layout shift and where things were when the card first showed. */
+  const watch = () => {
+    type Box = { top: number; height: number } | null;
+    const at = (slot: string): Box => {
+      const node = document.querySelector(`[data-slot="${slot}"]`);
+      if (!node) return null;
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top + window.scrollY, height: rect.height };
+    };
+    const store = window as unknown as {
+      __shifts: { value: number; slots: string[] }[];
+      __first: Record<string, Box> | null;
+      __at: typeof at;
+    };
+    store.__shifts = [];
+    store.__first = null;
+    store.__at = at;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as {
+        value: number;
+        hadRecentInput: boolean;
+        sources?: { node?: Node | null }[];
+      }[]) {
+        if (entry.hadRecentInput) continue;
+        store.__shifts.push({
+          value: entry.value,
+          slots: (entry.sources ?? []).map((source) => {
+            const node = source.node;
+            const el = node instanceof Element ? node : (node?.parentElement ?? null);
+            return el?.closest("[data-slot]")?.getAttribute("data-slot") ?? "?";
+          }),
+        });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+    new MutationObserver((_, observer) => {
+      // Streamed HTML lands hidden first: the card's first paint is when it has a size.
+      const card = document.querySelector('[data-slot="uploads-card"]');
+      if (!card || card.getBoundingClientRect().height === 0) return;
+      store.__first = {
+        summary: at("task-summary"),
+        tabs: at("task-tabs-band"),
+        card: at("uploads-card"),
+        stage: at("task-stage"),
+      };
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  };
+
+  for (const role of ["owner", "admin"] as const) {
+    test(`${role}: the card's first paint is its final place and size`, async ({
+      browser,
+    }, info) => {
+      await connectDrive();
+      const title = titleOf(info, `s16 ${role}`);
+      await removeUploadTasks(title);
+      const taskId = await adminTask(title);
+      const linkId = await linkOn(taskId);
+      await seedUploaders(taskId, linkId);
+      const context = await browser.newContext({ storageState: storageStateFor(role) });
+      const page = await context.newPage();
+      await page.addInitScript(watch);
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      await cardLive(page);
+      const { first, now, shifts } = await page.evaluate(() => {
+        const store = window as unknown as {
+          __shifts: { value: number; slots: string[] }[];
+          __first: Record<string, { top: number; height: number } | null> | null;
+          __at: (slot: string) => { top: number; height: number } | null;
+        };
+        return {
+          first: store.__first,
+          now: {
+            summary: store.__at("task-summary"),
+            tabs: store.__at("task-tabs-band"),
+            card: store.__at("uploads-card"),
+            stage: store.__at("task-stage"),
+          },
+          shifts: store.__shifts,
+        };
+      });
+      expect(first?.card, "the card is in the first paint").toBeTruthy();
+      for (const slot of ["summary", "tabs", "card", "stage"] as const) {
+        expect(Math.abs((now[slot]?.top ?? -1) - (first?.[slot]?.top ?? -999)), slot).toBeLessThan(
+          1,
+        );
+      }
+      expect(Math.abs((now.card?.height ?? -1) - (first?.card?.height ?? -999))).toBeLessThan(1);
+      // No layout shift touches the card or anything around it once the page is there.
+      expect(shifts.filter((shift) => shift.value > 0.001)).toEqual([]);
+      await context.close();
+    });
+  }
+
+  test("Crew: no card, and nothing moves", async ({ browser }, info) => {
+    await connectDrive();
+    const title = titleOf(info, "s16 crew");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    const linkId = await linkOn(taskId);
+    await seedUploaders(taskId, linkId);
+    const context = await browser.newContext({ storageState: storageStateFor("staff") });
+    const page = await context.newPage();
+    await page.addInitScript(watch);
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="task-stage"]').first()).toBeVisible();
+    await expect(card(page)).toHaveCount(0);
+    const shifts = await page.evaluate(
+      () => (window as unknown as { __shifts: { value: number }[] }).__shifts,
+    );
+    expect(shifts.filter((shift) => shift.value > 0.001)).toEqual([]);
     await context.close();
   });
 });

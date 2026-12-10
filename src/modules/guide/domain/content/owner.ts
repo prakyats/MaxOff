@@ -650,18 +650,18 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/upload-card",
               },
               {
-                text: "When everything is in, check the list and the Drive folder (Open the folder in Drive), then tap All files received and confirm (highlighted).",
+                text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
                 shot: "owner/upload-received",
               },
             ),
             next(
-              "All files received appears once something has arrived, and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received: mark it done\".",
+              "All files received appears once something has arrived, and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". It is the page's main button only when the page has no other next step.",
             ),
             text(
               'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive.',
             ),
             note(
-              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details).',
+              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details). It removes the IP address, browser and device; while their link still works, their own page still recognises them, and that goes too once the link stops.',
             ),
           ],
           keywords: [

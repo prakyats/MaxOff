@@ -49,7 +49,14 @@ export type SessionRefusal = {
 };
 
 /** Asks the module's server for a session for this file (or the module's refusal). */
-export type OpenSession = (item: UploadItem) => Promise<OpenedSession | SessionRefusal>;
+export type OpenSession = (
+  item: UploadItem,
+  /**
+   * `sessionGone`: Google answered 404/410 for the session the module handed out, so a new one is
+   * needed, never that one again (review 1, S12).
+   */
+  context?: { sessionGone: boolean },
+) => Promise<OpenedSession | SessionRefusal>;
 
 /** Tells the module's server what happened to a file; awaited, retried by the engine on failure. */
 export type Report = (
@@ -73,11 +80,32 @@ export type Report = (
 
 export type ItemState =
   | { state: "waiting" }
-  | { state: "uploading"; sent: number; total: number }
+  | {
+      state: "uploading";
+      sent: number;
+      total: number;
+      /**
+       * Bytes of the chunk now on its way that have left this device but Google has not yet
+       * confirmed (review 3, BS3). For the screen only: never counted as sent, and only told when
+       * `sendChunk` can see them.
+       */
+      inFlight?: number;
+    }
   | { state: "paused"; sent: number; total: number; why: "offline" | "by_person" }
   | { state: "done"; driveFileId: string }
   | { state: "failed"; reason: string; canRetry: boolean }
   | { state: "refused"; refused: SessionRefusal["refused"] };
+
+/** One PUT to Google's session address; `onSent` is told the bytes of `body` that have left. */
+export type SendChunk = (
+  url: string,
+  request: {
+    contentRange: string;
+    body: Blob | Uint8Array<ArrayBuffer> | null;
+    signal: AbortSignal;
+  },
+  onSent: (bytes: number) => void,
+) => Promise<Response>;
 
 export type EngineOptions = {
   openSession: OpenSession;
@@ -109,6 +137,20 @@ export type EngineOptions = {
    * `maxOpen`: fixed.
    */
   openCap?: number;
+  /**
+   * Hashes a file on its own, off the page's thread and straight from the disk (review 3, B5:
+   * `createFileHasher`). The engine then hashes nothing itself, a resumed file sends at once, and
+   * the done report waits for this digest. Without it, the engine hashes each chunk as it goes.
+   */
+  hashFile?: (file: Blob) => Promise<string | null>;
+  /**
+   * Sends one chunk's PUT and tells, as it goes, how many of its bytes have left this device
+   * (review 3, BS2: `xhrSendChunk`, from XMLHttpRequest's upload progress). The row then moves
+   * inside a chunk, and a chunk that sends nothing for a minute is given up and sent again.
+   * Without it the engine uses `fetchImpl`, sees no progress, and gives a chunk a minute plus
+   * 16 KiB a second.
+   */
+  sendChunk?: SendChunk;
   /** How often to `report` progress for one file, at most, in ms. Default 5000. */
   reportEveryMs?: number;
   /** Injected for tests: the network, the clock, the online state. */

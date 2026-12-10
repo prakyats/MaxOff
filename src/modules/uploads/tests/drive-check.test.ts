@@ -71,6 +71,20 @@ describe("the sheet's Drive check", () => {
     expect(result.files[0]?.state).toBe("missing_in_drive");
   });
 
+  it("a file back from the bin is received again (review 1, N3)", async () => {
+    readUploaderSheet
+      .mockResolvedValueOnce(sheet("missing_in_drive"))
+      .mockResolvedValueOnce(sheet("done"));
+    svc.driveCheckClaim.mockResolvedValue([{ file_id: F1, drive_file_id: "d1" }]);
+    driveFilesSeen.mockResolvedValue(new Map([["d1", "present"]]));
+    const result = await checkUploaderFilesInDrive(
+      { uploaderId: UPLOADER, fileIds: [F1] },
+      { clock: () => NOW },
+    );
+    expect(svc.driveSeen).toHaveBeenCalledWith(F1, "present", NOW);
+    expect(result.files[0]?.state).toBe("done");
+  });
+
   it("a sheet the caller cannot read stops before any claim", async () => {
     readUploaderSheet.mockRejectedValue({ code: "P0001", message: "FORBIDDEN" });
     await expect(
@@ -111,5 +125,18 @@ describe("the sheet's Drive check", () => {
       "[drive-check] kept the sheet (sentry event event-1) [step seen, pg 42501]",
     );
     log.mockRestore();
+  });
+
+  it("takes at most 100 files per call; a longer list is refused, never cut silently (review 1, M3)", async () => {
+    const { DRIVE_CHECK_BATCH, driveCheckSchema } = await import("../domain/schemas");
+    const ids = (n: number) =>
+      Array.from({ length: n }, (_, i) => `55555555-5555-4555-8555-${String(i).padStart(12, "0")}`);
+    expect(DRIVE_CHECK_BATCH).toBe(100);
+    expect(driveCheckSchema.safeParse({ uploaderId: UPLOADER, fileIds: ids(100) }).success).toBe(
+      true,
+    );
+    expect(driveCheckSchema.safeParse({ uploaderId: UPLOADER, fileIds: ids(501) }).success).toBe(
+      false,
+    );
   });
 });

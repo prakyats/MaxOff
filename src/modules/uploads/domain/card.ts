@@ -60,7 +60,7 @@ export type UploadCard = {
   taskId: string;
   state: UploadCardState;
   driveState: DriveState;
-  /** The task folder's Drive id, for "Open the folder in Drive". */
+  /** The task folder's Drive id, for "Open folder in Drive". */
   taskFolderId: string | null;
   link: UploadCardLink | null;
   files: number;

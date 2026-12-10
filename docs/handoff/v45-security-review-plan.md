@@ -95,6 +95,7 @@ The decision is "any type, any size" (6879421505), so the limits are **safety li
 | # | Limit | Proposal | Where |
 |---|---|---|---|
 | C1 | Bad-link attempts per IP | 10 per minute, then 15 minutes refused (same page as A6) | Cloudflare Workers rate-limit binding (confirm it's on the plan) + a database counter |
+| C1b | Which tries count (review 1, M1, 10 Dec 2026) | Only a token that matches no link counts toward C1; a stopped or replaced link's token still gets the one answer (A6) but never blocks the network, so the studio's new link opens from it | Worker + DB (`upload_token_known`) |
 | C2 | Link opens per IP | 60 per minute | same |
 | C3 | New uploader names per link | 20 a day; the 21st is refused and the Admin is told once | DB function |
 | C4 | Parallel file sessions per device | 12 (**owner, 10 Dec 2026**; was 6): the page opens 6–10 small files, 3 large | DB function (migration `20261210092359`) |

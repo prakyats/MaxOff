@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(410);
+select plan(437);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -274,10 +274,13 @@ select is((select count(*) from unnest(array[
     'public.upload_signals(timestamptz)', 'public.upload_daily_limit_hit(uuid, timestamptz)',
     'public.upload_rate_hit(text, bytea, timestamptz)', 'public.upload_drive_check_claim(uuid, uuid[], timestamptz)',
     'public.upload_drive_check_daily(timestamptz, integer)', 'public.upload_drive_seen(uuid, text, timestamptz)',
-    'public.upload_declare(bytea, bytea, integer, integer)']) f
+    'public.upload_declare(bytea, bytea, integer, integer)', 'public.upload_token_known(bytea)',
+    'public.upload_session_put(uuid, text, text, text, boolean)', 'public.drive_folder_mark_shared(uuid, uuid)',
+    'public.drive_folder_claim_release(uuid, text, text)', 'public.upload_rate_gate(bytea, timestamptz, boolean)',
+    'public.upload_quota_claim(bytea, interval)', 'public.upload_folder_replace(uuid, text, text, text)']) f
   where has_function_privilege('service_role', f, 'execute') and not has_function_privilege('anon', f, 'execute')
     and not has_function_privilege('authenticated', f, 'execute')),
-  22::bigint, 'the twenty-two public API and job functions: service_role only, never anon or authenticated');
+  29::bigint, 'the twenty-nine public API and job functions: service_role only, never anon or authenticated');
 -- The space guard's test override (S7, 20261125191730): the old start is a thin wrapper of _v2 with the
 -- decided 10 GB / 10 GB, so the rule lives once, and _v2 is security definer with an empty search_path.
 select ok((select pg_get_functiondef(p.oid) like '%public.upload_file_start_v2(%, 10000000000, 10000000000)%'
@@ -663,7 +666,17 @@ select is((public.upload_folder_put(pg_temp.fx('u_sam'), 'sub-146', 'Day 1', 'fo
   'the Worker caches the folder it made');
 select is((public.upload_folder_put(pg_temp.fx('u_sam'), 'sub-146', '/Day 1/', 'folder-other')).drive_folder_id, 'folder-day1',
   'folder_put: the cached folder is returned unchanged');
+-- Review 2, R1: the same file again while its first start is still opening Google's session waits.
+select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 'clip1.mp4', 'Day 1/Cam A', 1000000000, null, null, null),
+  jsonb_build_object('result', 'wait', 'seconds', 3, 'reason', 'busy'),
+  'a second start before the first stored its session waits, so two sessions are never opened (review 2, R1)');
 select is(public.upload_session_set(pg_temp.fx('f1'), 'sub-146', 'parent-146', 'sealed-1'), 'uploading', 'the Worker sets the session');
+select is(public.upload_session_put(pg_temp.fx('f1'), 'sub-146', 'parent-146', 'sealed-other'), 'sealed-1',
+  'session_put: the first session stored wins, and is returned to the later Worker (review 2, R1)');
+select is(public.upload_session_put(pg_temp.fx('f1'), 'sub-146', 'parent-146', 'sealed-other', true), 'sealed-other',
+  'a session Google lost is replaced (p_replace)');
+select is(public.upload_session_put(pg_temp.fx('f1'), 'sub-146', 'parent-146', 'sealed-1', true), 'sealed-1',
+  'and back, for the tests below');
 select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 'clip1.mp4', 'Day 1/Cam A', 1000000000, null, null, null)
   -> 'folders' -> 1 ->> 'drive_folder_id', 'folder-day1', 'a cached folder is in the steps');
 select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 'clip1.mp4', 'Day 1/Cam A', 1000000000, null, null, null)
@@ -772,6 +785,13 @@ from generate_series(1, 11) i;
 select pg_temp.as_service();
 select is(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-jo'), 'thirteenth.mp4', '', 10, null, null, null),
   jsonb_build_object('result', 'wait', 'seconds', 30, 'reason', 'busy'), 'a thirteenth file at once waits (12 per uploader)');
+-- Review 1, S8: sessions with no bytes for 15 minutes (their page went away) no longer hold a slot.
+select pg_temp.as_system();
+update public.upload_files set session_opened_at = now() - interval '20 minutes', last_moved_at = null
+  where uploader_id = pg_temp.fx('u_jo') and name like 'busy%';
+select pg_temp.as_service();
+select isnt(public.upload_file_start(pg_temp.h('tok-1'), pg_temp.h('dev-jo'), 'thirteenth.mp4', '', 10, null, null, null) ->> 'reason',
+  'busy', 'files quiet for 15 minutes no longer count as at once (review 1, S8)');
 select pg_temp.as_system();
 update public.upload_files set state = 'failed', failed_reason = 'gave_up' where uploader_id = pg_temp.fx('u_jo') and name like 'busy%';
 -- F4 (walk): each of the twenty names sends a first file: five notices, then one summary (plan C10).
@@ -874,6 +894,11 @@ select pg_temp.as_service();
 select ok(public.upload_rate_hit('call', pg_temp.h('net-busy'), now()) = date_trunc('minute', now()) + interval '1 minute',
   'the 6,001st call in a minute waits for the next minute');
 select is(public.upload_rate_hit('call', pg_temp.h('net-calm'), now()), null::timestamptz, 'a quiet network is not held');
+-- Review 2, R6: both checks in one call.
+select is(public.upload_rate_gate(pg_temp.h('net-busy'), now(), false) ->> 'call' is not null, true,
+  'the gate answers the call limit (a busy network waits)');
+select is(public.upload_rate_gate(pg_temp.h('net-gate'), now(), true),
+  jsonb_build_object('bad_link', null, 'call', null, 'open', null), 'a quiet network passes, open counted too');
 select pg_temp.as_system();
 select is(pg_temp.notes('owner', 'upload_space_held'), 1::bigint, 'the Owner is told once per link per IST day');
 select is(pg_temp.kind_total('upload_space_held'), 1::bigint, 'and nobody else');
@@ -1000,6 +1025,9 @@ select ok((select (u ->> 'declared_files')::integer = (pg_temp.uploader('u_sam')
 select pg_temp.as_service();
 select is(pg_temp.code($$ select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 0) $$), 'ok',
   'declare 0 (a retry of known files) only clears "I''m done"');
+-- Review 1, M1: a known link's token (stopped or not) is known; any other is not.
+select ok(public.upload_token_known(pg_temp.h('tok-1')), 'a link''s token is known (never counted as a bad link)');
+select ok(not public.upload_token_known(pg_temp.h('tok-never')), 'a token that matches no link is not');
 select public.upload_declare(pg_temp.h('tok-1'), pg_temp.h('dev-sam'), 0, 412);
 select pg_temp.as_member('adm_c');
 select is((select (u ->> 'hidden_skipped')::integer
@@ -1049,6 +1077,27 @@ select ok(exists (select 1 from public.upload_watch_due(now()) w where w.file_id
   'the watch lists an uploading file quiet for 2 minutes or more, with its sealed session');
 select ok(not exists (select 1 from public.upload_watch_due(now()) w where w.file_id = pg_temp.fx('f1')),
   'not a received file');
+-- Review 2, R7: a session quiet for over an hour is asked every 30 minutes, not every 2.
+savepoint r7;
+select pg_temp.as_system();
+set local session_replication_role = replica;
+update public.upload_files set last_moved_at = now() - interval '2 hours', updated_at = now() - interval '10 minutes'
+  where id = pg_temp.fx('f_rin');
+set local session_replication_role = origin;
+select pg_temp.as_service();
+select ok(not exists (select 1 from public.upload_watch_due(now()) w where w.file_id = pg_temp.fx('f_rin')),
+  'quiet for 2 hours and asked 10 minutes ago: not asked again yet (review 2, R7)');
+select ok(exists (select 1 from public.upload_watch_due(now() + interval '21 minutes') w where w.file_id = pg_temp.fx('f_rin')),
+  'and asked again once 30 minutes have passed');
+rollback to savepoint r7;
+-- Review 1, S10: an uploader whose page declared more files than reached the server never looks finished.
+savepoint s10;
+select pg_temp.as_system();
+update public.upload_uploaders set declared_files = 5 where id = pg_temp.fx('u_kai');
+select pg_temp.as_service();
+select is(public.upload_signals(now()) ->> 'looks_finished', '0',
+  'Kai declared 5 files and only 1 arrived: no "looks finished" (review 1, S10)');
+rollback to savepoint s10;
 select is(public.upload_signals(now()), jsonb_build_object('stuck', 1, 'looks_finished', 1),
   'one stuck uploader and one that looks finished (the other said I''m done after the last file)');
 select is(public.upload_signals(now()), jsonb_build_object('stuck', 0, 'looks_finished', 0), 'each once');
@@ -1342,6 +1391,55 @@ select ok((select name = 'Sam' from public.upload_uploaders where id = pg_temp.f
   'the name and the files stay (the studio''s record)');
 select is((select meta from public.activity_log where entity = 'upload_uploaders' and entity_id = pg_temp.fx('u_sam') and action = 'network_erased'),
   jsonb_build_object('task_id', pg_temp.fx('t1'), 'uploader_id', pg_temp.fx('u_sam')), 'history: network_erased, no values');
+-- Review 1, S3: on a link that still works the device key stays (the person's page still knows
+-- them); the IP, browser and device go.
+select pg_temp.as_member('owner');
+select is(public.upload_uploader_erase_network(pg_temp.fx('u_kai2')), true, 'the Owner erases Kai''s details on an open link');
+select pg_temp.as_system();
+select ok((select ip is null and user_agent is null and device_label is null and device_key_hash is not null
+                  and network_erased_at is not null
+           from public.upload_uploaders where id = pg_temp.fx('u_kai2')),
+  'the key stays while the link works, so Kai''s page still knows Kai (review 1, S3)');
+-- Owner, 10 Dec 2026: a task folder is recorded as shared with its link; never another kind of folder.
+select pg_temp.as_system();
+insert into public.drive_folders (org_id, account_sub, kind, task_id, drive_folder_id, name)
+values (pg_temp.fx('org'), 'sub-share', 'task', pg_temp.fx('t1'), 'folder-share-task', 'Share task');
+insert into public.drive_folders (org_id, account_sub, kind, month, drive_folder_id, name)
+values (pg_temp.fx('org'), 'sub-share', 'month', '2026-12', 'folder-share-month', '2026-12');
+select pg_temp.as_service();
+select lives_ok($$ select public.drive_folder_mark_shared(pg_temp.fx('org'),
+                     (select id from public.drive_folders where drive_folder_id = 'folder-share-task')) $$,
+  'a task folder is marked shared');
+select is(pg_temp.code($$ select public.drive_folder_mark_shared(pg_temp.fx('org'),
+                     (select id from public.drive_folders where drive_folder_id = 'folder-share-month')) $$),
+  'NOT_FOUND', 'never a month folder (only a task folder is shared)');
+select pg_temp.as_system();
+select ok((select shared_at is not null from public.drive_folders where drive_folder_id = 'folder-share-task')
+          and (select shared_at is null from public.drive_folders where drive_folder_id = 'folder-share-month'),
+  'shared_at is set on the task folder only');
+-- Review 3, R3: a cached folder found binned or deleted is pointed at the folder made again; a task
+-- folder made again is shared again.
+select pg_temp.as_service();
+select is((public.drive_folder_replace(pg_temp.fx('org'),
+            (select id from public.drive_folders where drive_folder_id = 'folder-share-task'),
+            'folder-share-task-2')).drive_folder_id, 'folder-share-task-2',
+  'a binned task folder is replaced by the one made again');
+select pg_temp.as_system();
+select ok((select shared_at is null from public.drive_folders where drive_folder_id = 'folder-share-task-2'),
+  'the task folder made again is no longer marked shared (it is shared again on the next file)');
+select pg_temp.as_service();
+select is(public.upload_folder_replace(pg_temp.fx('u_sam'), 'sub-146', '/Day 1/', 'folder-day1-new'),
+  'folder-day1-new', 'an uploader''s gone folder is replaced (the path cleaned as upload_folder_put''s)');
+select pg_temp.as_system();
+select is((select drive_folder_id from public.upload_folders
+           where uploader_id = pg_temp.fx('u_sam') and account_sub = 'sub-146' and relative_path = 'Day 1'),
+  'folder-day1-new', 'the cache row now points at the new folder');
+select pg_temp.as_service();
+select is(pg_temp.code($$ select public.upload_folder_replace(pg_temp.fx('u_sam'), 'sub-146', 'Never made', 'x') $$),
+  'NOT_FOUND', 'a folder never cached is not replaced');
+select is(pg_temp.code($$ select public.upload_folder_replace(pg_temp.fx('u_sam'), 'sub-146', 'Day 1', ' ') $$),
+  'VALIDATION', 'a blank Drive id is refused');
+select pg_temp.as_system();
 -- The 90-day erasure.
 update public.upload_uploaders set created_at = now() - interval '91 days', last_activity_at = now() - interval '91 days'
   where id = pg_temp.fx('u_jo');
@@ -1465,8 +1563,21 @@ select is(public.drive_folder_claim_done(pg_temp.fx('org'), 'sub-146', 'sub:pare
   'drive-day1', 'a slow maker''s second folder is never recorded: the first one made is kept');
 select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now()) ->> 'state', 'yours',
   'another folder is claimed on its own');
-select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now() + interval '61 seconds') ->> 'state',
+-- Review 2, R8: the database's clock decides, never the request's.
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now() + interval '1 day') ->> 'state',
+  'wait', 'a request''s own clock never takes a live claim over (review 2, R8)');
+select pg_temp.as_system();
+update public.drive_folder_claims set claimed_at = now() - interval '61 seconds' where claim_key = 'task:task::2026-12:';
+select pg_temp.as_service();
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now()) ->> 'state',
   'yours', 'a maker silent for 60 s is taken over');
+select lives_ok($$ select public.drive_folder_claim_release(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:') $$,
+  'a run whose folder failed lets its claim go (review 2, R8)');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'task:task::2026-12:', now()) ->> 'state',
+  'yours', 'and the next run takes it at once, with no 60 s wait');
+select public.drive_folder_claim_release(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1');
+select is(public.drive_folder_claim(pg_temp.fx('org'), 'sub-146', 'sub:parent:Sam/Day 1', now()) ->> 'state',
+  'made', 'a made claim is never let go');
 select is(pg_temp.code($$ select public.drive_folder_claim(pg_temp.fx('org_b'), 'sub-146', 'sub:parent:Sam/Day 1', now()) $$),
   'FORBIDDEN', 'another organisation''s key is refused');
 select is(pg_temp.code($$ select public.drive_folder_claim_done(pg_temp.fx('org'), 'sub-146', 'no-such-key', 'x', now()) $$),

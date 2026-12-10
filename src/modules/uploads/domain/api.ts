@@ -42,6 +42,8 @@ export const startBodySchema = z.object({
   relativePath: z.string().max(4000).default(""),
   sizeBytes: z.number().int().min(0).max(MAX_DECLARED_BYTES),
   mimeType: z.string().max(200).nullish(),
+  /** Google lost the session this file had: open a new one (review 1, S12). */
+  sessionGone: z.boolean().default(false),
 });
 
 export const progressBodySchema = z.object({
@@ -140,6 +142,8 @@ export type FailedReason = "damaged" | "size_mismatch" | "wrong_folder";
  */
 export type DoneAnswer =
   | { state: "done" }
+  /** This file is being checked already (at most once per 5 s); the page asks again (review 2, R5). */
+  | { state: "checking" }
   | { state: "failed"; reason: FailedReason }
   | { state: "incomplete"; received: number };
 

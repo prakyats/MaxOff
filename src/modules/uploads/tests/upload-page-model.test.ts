@@ -150,13 +150,27 @@ describe("the overall line", () => {
   });
   it("many small files: the time left from files per second, not bytes (walk fix F1)", () => {
     // The owner's folder: 757 files, 127 MB; 97 done, 6.7 MB sent, 1.5 files and 16 KB a second.
-    const many = { done: 97, total: 757, failed: 0, sent: 6_700_000, bytes: 127_000_000 };
+    const many = {
+      done: 97,
+      total: 757,
+      failed: 0,
+      unsendable: 0,
+      sent: 6_700_000,
+      bytes: 127_000_000,
+    };
     expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5)).toBe(440);
     expect(etaWords(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, 1.5))).toBe(
       " · about 7 min left",
     );
     // Large files: bytes decide.
-    const big = { done: 1, total: 3, failed: 0, sent: 1_000_000_000, bytes: 4_000_000_000 };
+    const big = {
+      done: 1,
+      total: 3,
+      failed: 0,
+      unsendable: 0,
+      sent: 1_000_000_000,
+      bytes: 4_000_000_000,
+    };
     expect(secondsLeft({ ...big, allFinished: false, moving: true }, 5_000_000, 0.01)).toBe(600);
     expect(secondsLeft({ ...many, allFinished: false, moving: true }, 16_000, null)).toBeNull();
   });
@@ -270,6 +284,7 @@ describe("etaStep: a steady time left from jumpy small files (owner walk, 10 Dec
     done,
     total: 757,
     failed: 0,
+    unsendable: 0,
     sent: done * 168_000,
     bytes: 757 * 168_000,
     allFinished: false,

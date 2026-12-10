@@ -46,8 +46,17 @@ async function fake(path: string): Promise<unknown> {
 }
 
 type FakeState = {
+  /** Requests Google itself would have refused (the fake is strict; review 3). */
+  violations: string[];
   sessions: { name: string; size: number; received: number; twice: number; done: boolean }[];
-  files: { id: string; name: string; size: number; parents?: string[] }[];
+  files: {
+    id: string;
+    name: string;
+    size: number;
+    parents?: string[];
+    trashed?: boolean;
+    shared?: { type: string; role: string; discoverable: boolean }[];
+  }[];
 };
 
 /** The studio's Drive, connected to the fake: a sealed refresh token, the root folder, a fresh quota. */
@@ -55,6 +64,9 @@ async function connectFakeDrive(): Promise<void> {
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   await serviceDelete("upload_folders?id=not.is.null");
   await serviceDelete("drive_folders?id=not.is.null");
+  // The folder claims too: a claim "made" in an earlier test names a folder the reset fake no
+  // longer has (the strict fake answers 404 for a folder made inside it).
+  await serviceDelete("drive_folder_claims?account_sub=not.is.null");
   await serviceDelete("drive_account?org_id=not.is.null");
   await serviceInsert("drive_account", {
     org_id: org!.id,
@@ -180,6 +192,7 @@ test("files go to Google in chunks, each checked by the server; I'm done thanks 
   }
   const state = (await fake("state")) as FakeState;
   expect(state.sessions.every((s) => s.done && s.twice === 0)).toBe(true);
+  expect(state.violations).toEqual([]);
 });
 
 test("a connection lost mid-file: it carries on from Google's offset, no byte sent twice", async ({
@@ -754,4 +767,330 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await fresh.close();
   await ownerContext.close();
   rmSync(root, { recursive: true, force: true });
+});
+
+/** The task's link row id (service read). */
+async function linkIdOf(taskId: string): Promise<string> {
+  const [row] = await serviceSelect<{ id: string }>(
+    `upload_links?task_id=eq.${taskId}&stopped_at=is.null&select=id`,
+  );
+  return row!.id;
+}
+
+test.describe("review 1 (10 Dec 2026)", () => {
+  test("M1: a link stopped with files waiting blocks nothing; the new link opens from the same network", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { taskId, link } = await linkFor(browser, info, "stop queued");
+    await asUploader(page, link, "Queue");
+    await fake("slow/3000");
+    await page.locator('input[aria-label="Choose files"]').setInputFiles(
+      Array.from({ length: 20 }, (_, i) => ({
+        name: `q${i}.jpg`,
+        mimeType: "image/jpeg",
+        buffer: bytes(10_000, 120 + i),
+      })),
+    );
+    await page.getByRole("button", { name: "Upload 20 files" }).click();
+    await expect
+      .poll(async () => ((await fake("state")) as FakeState).sessions.length, { timeout: 30_000 })
+      .toBeGreaterThanOrEqual(1);
+    await rpcAs(admin.email, admin.password, "upload_link_stop", {
+      p_link_id: await linkIdOf(taskId),
+    });
+    await fake("slow/0");
+    await expect(
+      page.locator('[data-slot="upload-file"][data-state="Not sent"]').first(),
+    ).toBeVisible({
+      timeout: 60_000,
+    });
+    // Nothing counted against the network: no bad-link block.
+    expect(await serviceSelect("upload_rate_hits?bucket=eq.bad_link&select=hits")).toHaveLength(0);
+    // Another of the studio's links opens from the same network (no bad-link block on it).
+    const fresh = await linkFor(browser, info, "stop queued new");
+    await page.goto(fresh.link);
+    await expect(page.getByLabel("Your name")).toBeVisible();
+  });
+
+  test("M2: an empty file is skipped with a note and never holds back All received", async ({
+    browser,
+    page,
+  }, info) => {
+    const { link } = await linkFor(browser, info, "empty file");
+    await asUploader(page, link, "Empty");
+    await page.locator('input[aria-label="Choose files"]').setInputFiles([
+      { name: "nothing.txt", mimeType: "text/plain", buffer: Buffer.alloc(0) },
+      { name: "real.jpg", mimeType: "image/jpeg", buffer: bytes(10_000, 7) },
+    ]);
+    await expect(page.locator('[data-slot="upload-empty"]')).toContainText("1 empty file skipped");
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+    );
+    await expect(page.getByRole("button", { name: "I'm done" })).toBeVisible();
+  });
+
+  test("M4: a done report that keeps failing is asked again past six tries, and the file arrives", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(240_000);
+    const { link } = await linkFor(browser, info, "done retries");
+    await asUploader(page, link, "Retry");
+    let refused = 0;
+    await page.route("**/api/upload/done", (route) => {
+      if (refused < 7) {
+        refused += 1;
+        return route.abort("connectionreset");
+      }
+      return route.continue();
+    });
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "late.jpg", mimeType: "image/jpeg", buffer: bytes(10_000, 9) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+      { timeout: 220_000 },
+    );
+    expect(refused).toBe(7);
+  });
+
+  test("S2: Not ‹name›? keeps this device's name until a new one registers; Back returns to it", async ({
+    browser,
+    page,
+  }, info) => {
+    const { link } = await linkFor(browser, info, "not name");
+    await asUploader(page, link, "Sam");
+    await page.getByRole("button", { name: "Not Sam? Use another name" }).click();
+    await page.getByRole("button", { name: "Back, I'm Sam" }).click();
+    await expect(page.locator('[data-slot="upload-name"]')).toHaveText("Sam");
+    // A reload still knows Sam: the key was kept.
+    await page.reload();
+    await expect(page.locator('[data-slot="upload-name"]')).toHaveText("Sam");
+    await page.getByRole("button", { name: "Not Sam? Use another name" }).click();
+    await page.getByLabel("Your name").fill("Alex");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator('[data-slot="upload-name"]')).toHaveText("Alex");
+  });
+
+  test("S3: the Owner's Erase while the link works keeps the uploader's page knowing them", async ({
+    browser,
+    page,
+  }, info) => {
+    const { taskId, link } = await linkFor(browser, info, "erase open");
+    await asUploader(page, link, "Rin");
+    const [uploader] = await serviceSelect<{ id: string }>(
+      `upload_uploaders?task_id=eq.${taskId}&select=id`,
+    );
+    await rpcAs(owner.email, owner.password, "upload_uploader_erase_network", {
+      p_uploader_id: uploader!.id,
+    });
+    await page.reload();
+    await expect(page.locator('[data-slot="upload-name"]')).toHaveText("Rin");
+  });
+
+  test("S4: I'm done after the link stopped thanks the uploader; nothing is lost", async ({
+    browser,
+    page,
+  }, info) => {
+    const { taskId, link } = await linkFor(browser, info, "done stopped");
+    await asUploader(page, link, "Kai");
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "k.jpg", mimeType: "image/jpeg", buffer: bytes(10_000, 11) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toBeVisible();
+    await rpcAs(admin.email, admin.password, "upload_link_stop", {
+      p_link_id: await linkIdOf(taskId),
+    });
+    await page.getByRole("button", { name: "I'm done" }).click();
+    await expect(page.locator('[data-slot="upload-thanks"]')).toContainText("Thanks, Kai");
+  });
+});
+
+test.describe("review 3 (10 Dec 2026): Google misbehaving, the strict fake", () => {
+  test("a burst of 503s: the file waits, asks where it stands, and finishes with no byte twice", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { taskId, link } = await linkFor(browser, info, "5xx burst");
+    await asUploader(page, link, "Burst");
+    await fake("fail/4");
+    const size = 17 * MiB + 77;
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "burst.mov", mimeType: "video/quicktime", buffer: bytes(size, 31) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+      { timeout: 90_000 },
+    );
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    expect(state.sessions).toEqual([
+      expect.objectContaining({ name: "burst.mov", received: size, twice: 0, done: true }),
+    ]);
+    const [row] = await serviceSelect<{ state: string; md5_page: string; md5_drive: string }>(
+      `upload_files?task_id=eq.${taskId}&select=state,md5_page,md5_drive`,
+    );
+    expect(row!.state).toBe("done");
+    expect(row!.md5_page).toBe(row!.md5_drive);
+  });
+
+  test("Google loses the session mid-file (B6): a new one is opened, the file starts again and arrives whole", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { taskId, link } = await linkFor(browser, info, "session gone");
+    await asUploader(page, link, "Gone");
+    const size = 20 * MiB + 5;
+    // A slow line, so the file is still mid-upload when Google forgets it.
+    await fake(`rate/${4 * MiB}`);
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "lost.mov", mimeType: "video/quicktime", buffer: bytes(size, 41) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect
+      .poll(
+        async () =>
+          ((await fake("state")) as FakeState).sessions.find((s) => s.name === "lost.mov")
+            ?.received ?? 0,
+        { timeout: 30_000 },
+      )
+      .toBeGreaterThan(0);
+    await fake("forget-session/lost.mov");
+    await fake("rate/0");
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+      { timeout: 90_000 },
+    );
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    // The forgotten session is gone; the new one holds the whole file.
+    expect(state.sessions).toEqual([
+      expect.objectContaining({ name: "lost.mov", received: size, done: true }),
+    ]);
+    const rows = await serviceSelect<{ state: string; md5_page: string; md5_drive: string }>(
+      `upload_files?task_id=eq.${taskId}&select=state,md5_page,md5_drive`,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.state).toBe("done");
+    expect(rows[0]!.md5_page).toBe(rows[0]!.md5_drive);
+  });
+
+  test("the same file chosen twice is sent once (B3)", async ({ browser, page }, info) => {
+    const { taskId, link } = await linkFor(browser, info, "same twice");
+    await asUploader(page, link, "Twice");
+    const same = { name: "twice.jpg", mimeType: "image/jpeg", buffer: bytes(20_000, 51) };
+    const input = page.locator('input[aria-label="Choose files"]');
+    await input.setInputFiles([same]);
+    await expect(page.getByRole("button", { name: "Upload 1 file" })).toBeVisible();
+    // Chosen again before sending: still one file.
+    await input.setInputFiles([same]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 1 file received",
+    );
+    const rows = await serviceSelect<{ state: string }>(
+      `upload_files?task_id=eq.${taskId}&select=state`,
+    );
+    expect(rows).toEqual([{ state: "done" }]);
+    const state = (await fake("state")) as FakeState;
+    expect(state.sessions).toHaveLength(1);
+    expect(state.violations).toEqual([]);
+  });
+});
+
+test.describe("review 3, R3: a folder binned or deleted in Drive is made again", () => {
+  /** A folder named `name` holding `file` (so the page sends `name/file`), on disk. */
+  function folderWith(name: string, file: string, seed: number): string {
+    const root = mkdtempSync(join(tmpdir(), "maxoff-r3-"));
+    mkdirSync(join(root, name));
+    writeFileSync(join(root, name, file), bytes(12_000, seed));
+    return join(root, name);
+  }
+
+  async function firstFile(page: Page): Promise<{ uploaderFolder: string; taskFolder: string }> {
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "first.jpg", mimeType: "image/jpeg", buffer: bytes(12_000, 61) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toBeVisible();
+    const state = (await fake("state")) as FakeState;
+    const first = state.files.find((f) => f.name === "first.jpg")!;
+    const uploaderFolder = first.parents![0]!;
+    const taskFolder = state.files.find((f) => f.id === uploaderFolder)!.parents![0]!;
+    await page.getByRole("button", { name: "Send more files" }).click();
+    return { uploaderFolder, taskFolder };
+  }
+
+  /** The folder names above a Drive file, nearest first. */
+  function above(state: FakeState, id: string): string[] {
+    const names: string[] = [];
+    let at = state.files.find((f) => f.id === id)?.parents?.[0];
+    while (at) {
+      const folder = state.files.find((f) => f.id === at);
+      if (!folder) break;
+      names.push(folder.name);
+      at = folder.parents?.[0];
+    }
+    return names;
+  }
+
+  test("a binned task folder: the next file lands in a fresh task folder, shared with its link", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "binned task");
+    await asUploader(page, link, "Bin");
+    const { taskFolder } = await firstFile(page);
+    await fake(`trash/${taskFolder}`);
+    await page
+      .locator('input[aria-label="Choose a folder"]')
+      .setInputFiles(folderWith("Day 2", "second.jpg", 62));
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toBeVisible({ timeout: 60_000 });
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    const second = state.files.find((f) => f.name === "second.jpg")!;
+    // Day 2 → Bin → the task folder made again, never the binned one.
+    const parentOf = (id: string) =>
+      state.files.find((f) => f.id === state.files.find((g) => g.id === id)!.parents![0])!;
+    const fresh = parentOf(parentOf(parentOf(second.id).id).id);
+    expect(above(state, second.id).slice(0, 2)).toEqual(["Day 2", "Bin"]);
+    expect(fresh.id).not.toBe(taskFolder);
+    expect(fresh.trashed).toBe(false);
+    expect(fresh.shared).toEqual([{ type: "anyone", role: "reader", discoverable: false }]);
+  });
+
+  test("a deleted uploader folder is made again and the next file lands in it", async ({
+    browser,
+    page,
+  }, info) => {
+    test.setTimeout(90_000);
+    const { link } = await linkFor(browser, info, "deleted folder");
+    await asUploader(page, link, "Gone");
+    const { uploaderFolder, taskFolder } = await firstFile(page);
+    await fake(`remove/${uploaderFolder}`);
+    await page
+      .locator('input[aria-label="Choose a folder"]')
+      .setInputFiles(folderWith("Day 3", "third.jpg", 63));
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toBeVisible({ timeout: 60_000 });
+    const state = (await fake("state")) as FakeState;
+    expect(state.violations).toEqual([]);
+    const third = state.files.find((f) => f.name === "third.jpg")!;
+    const day3 = state.files.find((f) => f.id === third.parents![0])!;
+    const gone = state.files.find((f) => f.id === day3.parents![0])!;
+    // The uploader's folder made again, in the same task folder.
+    expect(gone.id).not.toBe(uploaderFolder);
+    expect(gone.name).toBe("Gone");
+    expect(gone.parents![0]).toBe(taskFolder);
+  });
 });

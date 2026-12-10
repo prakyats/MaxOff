@@ -109,6 +109,9 @@ const UNREACHABLE: Result<never> = {
  */
 let holdUntil = 0;
 
+/** How long one call to the studio may take before it counts as unreachable. */
+const CALL_TIMEOUT_MS = 20_000;
+
 async function afterAnyHold(): Promise<void> {
   const wait = holdUntil - performance.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
@@ -125,7 +128,13 @@ export async function callUpload<T>(
   // calls let the page decide (a file waits, or the page says "Slow down").
   for (let attempt = 1; ; attempt += 1) {
     const answer = await callOnce<T>(endpoint, token, body);
-    if (!answer.ok && answer.error.code === "RATE_LIMITED") {
+    // Only the network's flood guard ("Carrying on in N s") holds every call (review 2, R5);
+    // a limit of one file or one link is that file's to wait out.
+    if (
+      !answer.ok &&
+      answer.error.code === "RATE_LIMITED" &&
+      /Carrying on in \d+\s*s/.test(answer.error.message)
+    ) {
       holdUntil = Math.max(holdUntil, performance.now() + limitedWaitMs(answer.error.message));
     }
     if (
@@ -164,6 +173,9 @@ async function callOnce<T>(
       credentials: "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
+      // A call that hangs is given up after 20 s and answered as "couldn't reach" (review 1,
+      // N10): a start is then asked again by itself, its row saying "trying again".
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
     const answer = (await response.json()) as Result<T>;
     return typeof answer === "object" && answer !== null && "ok" in answer ? answer : UNREACHABLE;
@@ -203,6 +215,20 @@ export async function readBatch(token: string): Promise<BatchRecord | null> {
     return readBatchFrom(local()?.getItem(await batchSlot(token)) ?? null);
   } catch {
     return null;
+  }
+}
+
+/** Drops one file from the kept batch: the uploader removed it before sending (review 3, BS8). */
+export async function dropFromBatch(token: string, key: string): Promise<void> {
+  try {
+    const slot = await batchSlot(token);
+    const kept = readBatchFrom(local()?.getItem(slot) ?? null);
+    if (!kept) return;
+    const files = kept.files.filter((one) => one !== key);
+    if (files.length === 0) local()?.removeItem(slot);
+    else local()?.setItem(slot, JSON.stringify({ files }));
+  } catch {
+    // No storage: nothing kept to drop from.
   }
 }
 

@@ -563,14 +563,14 @@ export const ADMIN_GUIDE: Guide = {
                   shot: "admin/upload-card",
                 },
                 {
-                  text: "When everything is in, check the list and the Drive folder (Open the folder in Drive), then tap All files received and confirm (highlighted).",
+                  text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
                   shot: "admin/upload-received",
                 },
               ],
             },
             {
               kind: "next",
-              text: "All files received appears once something has arrived, and stops the link. If you coordinate the task's freelancer, it also marks the task Done for them and it goes for approval as usual; otherwise the task's primary owner is told \"Files received: mark it done\".",
+              text: "All files received appears once something has arrived, and stops the link. On a task where you mark Done (you are its primary owner, or you coordinate its freelancer), it also marks the task Done and it goes for approval as usual; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". Before a link is made, the card shows only while the studio's Drive is connected.",
             },
             {
               kind: "text",

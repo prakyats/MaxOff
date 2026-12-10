@@ -1219,6 +1219,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id: string | null;
+          shared_at: string | null;
           task_id: string | null;
         };
         Insert: {
@@ -1232,6 +1233,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id?: string | null;
+          shared_at?: string | null;
           task_id?: string | null;
         };
         Update: {
@@ -1245,6 +1247,7 @@ export type Database = {
           name?: string;
           org_id?: string;
           parent_id?: string | null;
+          shared_at?: string | null;
           task_id?: string | null;
         };
         Relationships: [
@@ -6297,6 +6300,10 @@ export type Database = {
         };
         Returns: string;
       };
+      drive_folder_claim_release: {
+        Args: { p_account_sub: string; p_key: string; p_org: string };
+        Returns: undefined;
+      };
       drive_folder_find: {
         Args: {
           p_account_sub: string;
@@ -6317,6 +6324,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id: string | null;
+          shared_at: string | null;
           task_id: string | null;
         };
         SetofOptions: {
@@ -6325,6 +6333,10 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      drive_folder_mark_shared: {
+        Args: { p_id: string; p_org: string };
+        Returns: undefined;
       };
       drive_folder_put: {
         Args: {
@@ -6349,6 +6361,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id: string | null;
+          shared_at: string | null;
           task_id: string | null;
         };
         SetofOptions: {
@@ -6371,6 +6384,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id: string | null;
+          shared_at: string | null;
           task_id: string | null;
         };
         SetofOptions: {
@@ -6393,6 +6407,7 @@ export type Database = {
           name: string;
           org_id: string;
           parent_id: string | null;
+          shared_at: string | null;
           task_id: string | null;
         };
         SetofOptions: {
@@ -7916,6 +7931,15 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      upload_folder_replace: {
+        Args: {
+          p_account_sub: string;
+          p_drive_folder_id: string;
+          p_relative_path: string;
+          p_uploader_id: string;
+        };
+        Returns: string;
+      };
       upload_link_create: { Args: { p_task_id: string }; Returns: string };
       upload_link_renew: { Args: { p_task_id: string }; Returns: string };
       upload_link_seal: {
@@ -7940,9 +7964,17 @@ export type Database = {
         };
         Returns: boolean;
       };
+      upload_quota_claim: {
+        Args: { p_max_age: string; p_token_hash: string };
+        Returns: string;
+      };
       upload_quota_stale: {
         Args: { p_max_age: string; p_token_hash: string };
         Returns: string;
+      };
+      upload_rate_gate: {
+        Args: { p_at: string; p_key_hash: string; p_open: boolean };
+        Returns: Json;
       };
       upload_rate_hit: {
         Args: { p_at: string; p_bucket: string; p_key_hash: string };
@@ -7970,6 +8002,16 @@ export type Database = {
         Args: { p_device_key_hash: string; p_token_hash: string };
         Returns: undefined;
       };
+      upload_session_put: {
+        Args: {
+          p_account_sub: string;
+          p_drive_parent_id: string;
+          p_file_id: string;
+          p_replace?: boolean;
+          p_session_uri_encrypted: string;
+        };
+        Returns: string;
+      };
       upload_session_set: {
         Args: {
           p_account_sub: string;
@@ -7980,6 +8022,7 @@ export type Database = {
         Returns: string;
       };
       upload_signals: { Args: { p_now: string }; Returns: Json };
+      upload_token_known: { Args: { p_token_hash: string }; Returns: boolean };
       upload_uploader_erase_network: {
         Args: { p_uploader_id: string };
         Returns: boolean;

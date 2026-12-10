@@ -97,6 +97,9 @@ function answer(result: Result<unknown>, status?: number): Response {
   });
 }
 
+/** A file's own reports: never held by the bad-link block (review 2, R4). */
+const REPORTS = new Set(["done", "progress", "failed"]);
+
 /** The one answer for every link that does not work (plan A6): no title, no studio, no hint. */
 function badLink(): Response {
   return answer(fail("NOT_FOUND", BAD_LINK_MESSAGE));
@@ -203,7 +206,8 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
   // C8 (WORKFLOWS §5B.6; review pass 2): the space guard's quota is read again from Google when
   // the reading is older than 5 minutes. A failed read leaves the last one (the guard still
   // counts what Google took since).
-  const staleOrg = await deps.svc.quotaStale(call.token);
+  // Claimed, not only found stale (review 2, R6): one start refreshes it, stamped at once.
+  const staleOrg = await deps.svc.quotaClaim(call.token);
   if (staleOrg) {
     await deps
       .refreshQuota({
@@ -234,7 +238,7 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
     case "wait":
       return { kind: "wait", refused: "limit", reason: row.reason, waitSeconds: row.seconds };
     case "start":
-      return openSession(row, call, deps);
+      return openSession(row, call, deps, data.sessionGone);
   }
 }
 
@@ -248,8 +252,10 @@ async function openSession(
   row: Extract<StartRow, { result: "start" }>,
   call: PublicCall,
   deps: PublicDeps,
+  /** Google lost the session the page had: a new one, never that one again (review 1, S12). */
+  sessionGone = false,
 ): Promise<StartAnswer> {
-  if (row.session_uri_encrypted) {
+  if (row.session_uri_encrypted && !sessionGone) {
     try {
       const sessionUrl = await unsealSession(row.session_uri_encrypted);
       return { kind: "start", sessionUrl, fileId: row.file_id, resumed: true };
@@ -278,6 +284,7 @@ async function openSession(
         task: { id: row.task_id, title: row.task_title },
       },
       top: top?.name ?? "Uploads",
+      scope: `uploader:${row.uploader_id}`,
       relativePath: row.folders.at(-1)?.relative_path ?? "",
       subfolders: {
         find: async (relativePath) => cached.get(relativePath) ?? null,
@@ -288,6 +295,16 @@ async function openSession(
             relativePath,
             driveFolderId,
           }),
+        replace: async (relativePath, driveFolderId) => {
+          const kept = await deps.svc.folderReplace({
+            uploaderId: row.uploader_id,
+            accountSub: row.account_sub,
+            relativePath,
+            driveFolderId,
+          });
+          cached.set(relativePath, kept);
+          return kept;
+        },
       },
       file: {
         name: row.name,
@@ -301,12 +318,23 @@ async function openSession(
       fetchImpl: deps.fetchImpl,
       now,
     });
-    await deps.svc.sessionSet({
+    // First writer wins (review 2, R1): another start for this file may have stored its session
+    // while this one opened its own; then that one goes to the page (and Google gets one copy).
+    const kept = await deps.svc.sessionPut({
       fileId: row.file_id,
       accountSub: opened.accountId,
       parentId: opened.parentId,
       sealedSession: opened.sealedSession,
+      replace: sessionGone,
     });
+    if (kept !== opened.sealedSession) {
+      return {
+        kind: "start",
+        sessionUrl: await unsealSession(kept),
+        fileId: row.file_id,
+        resumed: true,
+      };
+    }
     return { kind: "start", sessionUrl: opened.sessionUrl, fileId: row.file_id, resumed: false };
   } catch (error) {
     if (error instanceof DriveUnavailableError) {
@@ -330,6 +358,22 @@ async function openSession(
     }
     if (error instanceof DriveApiError && (error.status === 429 || error.status >= 500)) {
       return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
+    }
+    // Review 2, R5: Google's other refusals never become a 500 (and Sentry noise). Its per-user
+    // rate limit waits a little; a full Drive waits for space like the space guard; anything else
+    // is reported once and asked again later.
+    if (
+      error instanceof DriveApiError &&
+      /rateLimitExceeded|userRateLimitExceeded/i.test(error.message)
+    ) {
+      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
+    }
+    if (error instanceof DriveApiError && /storageQuotaExceeded|quota/i.test(error.message)) {
+      return { kind: "wait", refused: "limit", reason: "drive_unavailable", waitSeconds: 300 };
+    }
+    if (error instanceof DriveApiError) {
+      captureException(error);
+      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 60 };
     }
     throw error;
   }
@@ -368,7 +412,8 @@ async function done(body: unknown, call: PublicCall, deps: PublicDeps): Promise<
   // At most one Google check per file per 5 seconds (review pass 2): a loop of `done` cannot burn
   // the studio's Drive API quota. The page's report is retried with backoff, so it asks again.
   if (!(await deps.svc.doneCheckClaim(data.fileId, deps.clock()))) {
-    throw new AppError("RATE_LIMITED", "Checking this file already. Trying again in a moment.");
+    // Its own answer, never RATE_LIMITED (review 2, R5): that one holds every call on the page.
+    return { state: "checking" };
   }
   const verdict = await verifyFinished({
     svc: deps.svc,
@@ -503,30 +548,16 @@ export async function handleUploadApi(
     const ip = cleanIp(request.headers.get("cf-connecting-ip"));
     const network = await rateKeyHash(linkKey.key, rateNetwork(ip));
 
-    // Plan C1: a network that tried too many bad links is refused every link for 15 minutes.
-    if (await deps.svc.rateBlocked("bad_link", network, now)) return badLink();
-    // Every public call per network (review pass 2): 3,600 a minute (pacer option B, 10 Dec), above
-    // a page's own pace (25 a second), so a loop of calls is stopped before it costs the database or Google.
-    const callsBlocked = await deps.svc.rateHit("call", network, now);
-    if (callsBlocked) {
+    // One call for the network's checks (review 2, R6): the bad-link block (plan C1: refused every
+    // link for 15 minutes; never a file's own report, review 2 R4), every public call (6,000 a
+    // minute, owner 10 Dec 2026) and, for `resolve`, the link opens (C2).
+    const gate = await deps.svc.rateGate(network, now, endpoint === "resolve");
+    if (gate.badLink && !REPORTS.has(endpoint)) return badLink();
+    const held = gate.call ?? gate.open;
+    if (held) {
       return answer(
-        fail(
-          "RATE_LIMITED",
-          `Too many tries. Carrying on in ${secondsUntil(callsBlocked, now)} s.`,
-        ),
+        fail("RATE_LIMITED", `Too many tries. Carrying on in ${secondsUntil(held, now)} s.`),
       );
-    }
-    if (endpoint === "resolve") {
-      // Plan C2: link opens per network.
-      const blockedUntil = await deps.svc.rateHit("open", network, now);
-      if (blockedUntil) {
-        return answer(
-          fail(
-            "RATE_LIMITED",
-            `Too many tries. Carrying on in ${secondsUntil(blockedUntil, now)} s.`,
-          ),
-        );
-      }
     }
     const token = tokenFromBody(read.body);
     if (!token || !isTokenShaped(token)) {
@@ -546,7 +577,11 @@ export async function handleUploadApi(
     } catch (error) {
       const appError = toAppError(error);
       if (appError.code === "NOT_FOUND") {
-        await deps.svc.rateHit("bad_link", network, now);
+        // Only a token that matches no link counts against the network (review 1, M1): a page whose
+        // link was just stopped or replaced must not get its network, and the new link, blocked.
+        // The answer is the same either way (plan A6).
+        const known = await deps.svc.tokenKnown(call.token).catch(() => false);
+        if (!known) await deps.svc.rateHit("bad_link", network, now);
         return badLink();
       }
       throw error;

@@ -216,15 +216,27 @@ export async function filesSeen(
   fileIds: readonly string[],
 ): Promise<Map<string, FileSeen>> {
   const seen = new Map<string, FileSeen>();
-  for (const fileId of fileIds) {
-    try {
-      seen.set(fileId, await fileSeen(fetchImpl, accessToken, fileId));
-    } catch (error) {
-      if (error instanceof DriveAuthError) throw error;
+  // At most SEEN_AT_ONCE reads at a time (review 1, M3: one by one, a long list ran past the
+  // request's time). A file Google could not answer for stays unknown; a refused grant stops all.
+  let next = 0;
+  let authError: unknown = null;
+  const worker = async () => {
+    while (authError === null && next < fileIds.length) {
+      const fileId = fileIds[next++] as string;
+      try {
+        seen.set(fileId, await fileSeen(fetchImpl, accessToken, fileId));
+      } catch (error) {
+        if (error instanceof DriveAuthError) authError = error;
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(SEEN_AT_ONCE, fileIds.length) }, worker));
+  if (authError !== null) throw authError;
   return seen;
 }
+
+/** Google file reads at once for one check. */
+const SEEN_AT_ONCE = 8;
 
 /** Google's own record of a file a MaxOff session made (`drive.file` sees it). */
 export type FileFacts = {
@@ -296,7 +308,12 @@ export type SubfolderStore = {
   find(relativePath: string): Promise<string | null>;
   /** Insert or return: the folder that won a race is the one kept. */
   put(relativePath: string, driveFolderId: string): Promise<string>;
+  /** Points a cached path at a new Drive folder (the cached one was gone; review 3, R3). */
+  replace?(relativePath: string, driveFolderId: string): Promise<string>;
 };
+
+/** An uploader's folders for one path, top first: each one's cache key, name and Drive id. */
+export type SubfolderChain = { keys: string[]; names: string[]; ids: string[] };
 
 /** The deepest folder path accepted, and the longest folder name: the same limits as the
  * database's `app.upload_clean_path` (DATA-MODEL §8a, plan C11), so the folder cache and Drive
@@ -326,36 +343,59 @@ export function cleanRelativePath(relativePath: string): string {
  * first, then Google, recording each before making the next, so a stopped run resumes where it
  * stopped. Returns the Drive id of the deepest folder. (From v5.0's 4411041.)
  */
-export async function ensureSubfolders(input: {
+export async function ensureSubfolders(
+  input: Parameters<typeof ensureSubfolderChain>[0],
+): Promise<string> {
+  const chain = await ensureSubfolderChain(input);
+  return chain.ids.at(-1) ?? input.parentDriveId;
+}
+
+/** `ensureSubfolders`, answering every folder of the path (the repair walks them; R3). */
+export async function ensureSubfolderChain(input: {
   parentDriveId: string;
   top: string;
   relativePath: string;
   store: SubfolderStore;
   make: (folder: { name: string; parentId: string }) => Promise<{ id: string }>;
   /**
-   * One maker per folder across runs (walk, 10 Dec 2026), keyed by the parent's Drive id, the top
-   * folder's name (each uploader's own) and the path: parallel starts make each folder once.
+   * One maker per folder across runs (walk, 10 Dec 2026), keyed by `scope` and the path: parallel
+   * starts make each folder once.
    */
   claim?: (key: string, make: () => Promise<{ id: string }>) => Promise<{ id: string }>;
-}): Promise<string> {
+  /**
+   * Whose folders these are, for the claim's key (review 2, R8: an uploader's id, so two people
+   * whose typed names make the same folder name never share folders, and no name is stored).
+   * Without it, the parent's Drive id and the top folder's name.
+   */
+  scope?: string | undefined;
+  /** Only the folders already cached, top first, stopping at the first that is not (R3). */
+  cachedOnly?: boolean;
+}): Promise<SubfolderChain> {
   const clean = cleanRelativePath(input.relativePath);
   const parts = clean === "" ? [] : clean.split("/");
   const keys = ["", ...parts.map((_, i) => parts.slice(0, i + 1).join("/"))];
   const names = [folderName(input.top), ...parts];
   let parent = input.parentDriveId;
+  const ids: string[] = [];
   for (const [i, key] of keys.entries()) {
     const cached = await input.store.find(key);
     if (cached) {
       parent = cached;
+      ids.push(parent);
       continue;
+    }
+    if (input.cachedOnly) {
+      return { keys: keys.slice(0, ids.length), names: names.slice(0, ids.length), ids };
     }
     const ask = { name: names[i] ?? "", parentId: parent };
     const made = input.claim
-      ? await input.claim(`sub:${input.parentDriveId}:${names[0] ?? ""}/${key}`, () =>
-          input.make(ask),
+      ? await input.claim(
+          `sub:${input.scope ?? `${input.parentDriveId}:${names[0] ?? ""}`}/${key}`,
+          () => input.make(ask),
         )
       : await input.make(ask);
     parent = await input.store.put(key, made.id);
+    ids.push(parent);
   }
-  return parent;
+  return { keys, names, ids };
 }

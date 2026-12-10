@@ -183,6 +183,23 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
       return data.drive_folder_id;
     },
 
+    /** Points a cached folder at a new Drive folder: the old one was binned or deleted (R3). */
+    async folderReplace(input: {
+      uploaderId: string;
+      accountSub: string;
+      relativePath: string;
+      driveFolderId: string;
+    }): Promise<string> {
+      const { data, error } = await client.rpc("upload_folder_replace", {
+        p_uploader_id: input.uploaderId,
+        p_account_sub: input.accountSub,
+        p_relative_path: input.relativePath,
+        p_drive_folder_id: input.driveFolderId,
+      });
+      if (error) throw error;
+      return data;
+    },
+
     async sessionSet(input: {
       fileId: string;
       accountSub: string;
@@ -196,6 +213,28 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
         p_session_uri_encrypted: input.sealedSession,
       });
       if (error) throw error;
+    },
+
+    /**
+     * Stores a file's session, first writer wins (review 2, R1): the sealed session now stored,
+     * which is another start's when it stored one first. `replace` for a session Google lost.
+     */
+    async sessionPut(input: {
+      fileId: string;
+      accountSub: string;
+      parentId: string;
+      sealedSession: string;
+      replace: boolean;
+    }): Promise<string> {
+      const { data, error } = await client.rpc("upload_session_put", {
+        p_file_id: input.fileId,
+        p_account_sub: input.accountSub,
+        p_drive_parent_id: input.parentId,
+        p_session_uri_encrypted: input.sealedSession,
+        p_replace: input.replace,
+      });
+      if (error) throw error;
+      return data;
     },
 
     async progress(token: Hash, device: Hash, fileId: string, bytes: number): Promise<boolean> {
@@ -245,6 +284,15 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
       return data as "done" | "failed" | "missing_in_drive";
     },
 
+    /** Whether the token is any link's, stopped or replaced included (review 1, M1). */
+    async tokenKnown(token: Hash): Promise<boolean> {
+      const { data, error } = await client.rpc("upload_token_known", {
+        p_token_hash: toBytea(token),
+      });
+      if (error) throw error;
+      return data === true;
+    },
+
     /** The page's own count of this device's files (walk fix F2); clears "I'm done" (F3). */
     async declare(token: Hash, device: Hash, pending: number, hiddenSkipped = 0): Promise<void> {
       const { error } = await client.rpc("upload_declare", {
@@ -280,6 +328,40 @@ export function uploadService(client: ServiceSupabase = serviceClient()) {
      * answers, and a good link must not count as a bad one (plan C1: blocked networks are
      * refused every link for 15 minutes).
      */
+    /**
+     * A network's checks in one call (review 2, R6): its bad-link block (read only), this call's hit
+     * and, for an open, the open's; each the time blocked until, or null.
+     */
+    async rateGate(
+      key: Hash,
+      at: Date,
+      open: boolean,
+    ): Promise<{ badLink: Date | null; call: Date | null; open: Date | null }> {
+      const { data, error } = await client.rpc("upload_rate_gate", {
+        p_key_hash: toBytea(key),
+        p_at: at.toISOString(),
+        p_open: open,
+      });
+      if (error) throw error;
+      const gate = (data ?? {}) as {
+        bad_link?: string | null;
+        call?: string | null;
+        open?: string | null;
+      };
+      const time = (value: string | null | undefined) => (value ? new Date(value) : null);
+      return { badLink: time(gate.bad_link), call: time(gate.call), open: time(gate.open) };
+    },
+
+    /** C8, claimed (review 2, R6): the organisation whose quota reading this start refreshes. */
+    async quotaClaim(token: Hash): Promise<string | null> {
+      const { data, error } = await client.rpc("upload_quota_claim", {
+        p_token_hash: toBytea(token),
+        p_max_age: "5 minutes",
+      });
+      if (error) throw error;
+      return (data as string | null) ?? null;
+    },
+
     /** C8: the organisation whose quota reading is older than 5 minutes for this link, or null. */
     async quotaStale(token: Hash): Promise<string | null> {
       const { data, error } = await client.rpc("upload_quota_stale", {

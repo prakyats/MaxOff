@@ -23,9 +23,13 @@ export const filesReceivedSchema = z.object({
 });
 
 /** The sheet's own files, checked in Drive after the sheet is on screen (Q7). */
+/** Files one "Removed in Drive" check asks about (review 1, M3); a longer list goes in turns. */
+export const DRIVE_CHECK_BATCH = 100;
+
 export const driveCheckSchema = z.object({
   uploaderId: uuid("uploader"),
-  fileIds: z.array(uuid("file")).max(500),
+  // At most DRIVE_CHECK_BATCH per call (review 1, M3); the sheet sends a long list in turns.
+  fileIds: z.array(uuid("file")).max(DRIVE_CHECK_BATCH),
 });
 
 export type TaskIdInput = z.infer<typeof taskIdSchema>;

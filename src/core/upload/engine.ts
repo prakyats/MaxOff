@@ -51,9 +51,20 @@ const BACKOFF_BASE_MS = 1000;
 const FAST_CHUNK_MS = 8000;
 const SLOW_CHUNK_MS = 20_000;
 const MIN_CHUNK_BYTES = 4 * CHUNK_QUANTUM;
+/**
+ * Opens that failed in a row (every file) before new starts pause (review 3, B1): a server or a
+ * network that is down is asked by one probe, backing off up to CIRCUIT_CAP_MS, not by every file.
+ */
+const CIRCUIT_AFTER = 5;
+const CIRCUIT_BASE_MS = 5000;
+const CIRCUIT_CAP_MS = 60_000;
+/** A failed file that can be retried is retried by itself this many times, these far apart. */
+const AUTO_RETRY_MS = [30_000, 120_000, 300_000];
 /** How often the number of open files is reconsidered. */
 const OPEN_WINDOW_MS = 4000;
 const BACKOFF_CAP_MS = 32_000;
+/** A "done" report keeps being asked, at most this far apart. */
+const DONE_REPORT_CAP_MS = 60_000;
 
 type ReportEvent = Parameters<Report>[0];
 
@@ -90,6 +101,15 @@ type Entry = {
   hashed: number;
   /** This file's chunk size now (adaptive, `maxChunkBytes`). */
   chunk: number;
+  /** Google lost the last session: the next one must be new (review 1, S12). */
+  sessionGone: boolean;
+  /** The server's row for this file, kept after a lost session (review 3, B6): a failure is
+   * still reported when Google lost the session and no new one could be opened. */
+  fileId: string | null;
+  /** Automatic retries this file has had (review 3, B1). */
+  autoRetries: number;
+  /** The file's MD5 from `hashFile`, read on its own (review 3, B5); null without it. */
+  digest: Promise<string | null> | null;
 };
 
 /** Google's `Range: bytes=0-N` means N + 1 bytes arrived; no header means none. */
@@ -122,6 +142,29 @@ async function readAnswer(response: Response): Promise<Answer> {
     return { kind: "transient", reason: `Google answered ${status}` };
   }
   return { kind: "fatal", reason: `Google refused the file (${status})` };
+}
+
+const DROPPED = "The connection dropped";
+const STALLED = "The connection stalled";
+/** A chunk with no byte leaving (or no answer once sent) this long is given up (BS2). */
+const STALL_MS = 60_000;
+/** Without progress events, a chunk is given a minute plus this rate (a very slow line). */
+const FLOOR_BYTES_PER_S = 16 * 1024;
+/** The screen hears of bytes in flight at most this often, per file (BS3). */
+const IN_FLIGHT_EVERY_MS = 250;
+
+/**
+ * Whether one byte of the file can still be read at `at` (or at 0). A file moved, deleted or still
+ * being written by another program throws NotReadableError or NotFoundError here.
+ */
+async function readable(file: Blob, at: number): Promise<boolean> {
+  try {
+    const from = at < file.size ? at : 0;
+    await file.slice(from, from + 1).arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Exponential backoff with jitter: half the step fixed, half random. */
@@ -209,6 +252,12 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
   let disposed = false;
   let pausedByPerson = false;
   let isOnline = online.isOnline();
+  /** Waiters for the connection to come back (a "done" report, review 1 M4). */
+  const onlineWaiters: Array<() => void> = [];
+  function whenOnline(): Promise<void> {
+    if (isOnline || disposed) return Promise.resolve();
+    return new Promise((resolve) => onlineWaiters.push(resolve));
+  }
 
   function setState(entry: Entry, state: ItemState): void {
     entry.state = state;
@@ -262,8 +311,12 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           await options.report(event);
           return;
         } catch {
-          if (attempt >= MAX_REPORT_TRIES) return;
-          await sleep(backoffMs(attempt), lifetime.signal);
+          // A "done" report is never given up while the page is open (review 1, M4: dropped after
+          // six tries, the file stayed "checking" for good): it waits for the connection and keeps
+          // asking, at most a minute apart. Other reports go after MAX_REPORT_TRIES.
+          if (event.kind !== "done" && attempt >= MAX_REPORT_TRIES) return;
+          await sleep(Math.min(DONE_REPORT_CAP_MS, backoffMs(attempt)), lifetime.signal);
+          if (event.kind === "done") await whenOnline();
         }
       }
     });
@@ -285,7 +338,38 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
   function fail(entry: Entry, reason: string, canRetry: boolean): void {
     entry.needsStatus = canRetry && entry.session !== null;
     setState(entry, { state: "failed", reason, canRetry });
-    if (entry.session) deliver(entry, { kind: "failed", fileId: entry.session.fileId, reason });
+    const fileId = entry.session?.fileId ?? entry.fileId;
+    if (fileId) deliver(entry, { kind: "failed", fileId, reason });
+    // An unattended upload finishes by itself (review 3, B1): a file that can be retried is,
+    // a few times, minutes apart, before it waits for a person.
+    const wait = canRetry ? AUTO_RETRY_MS[entry.autoRetries] : undefined;
+    if (wait !== undefined) {
+      entry.autoRetries += 1;
+      const gen = entry.gen;
+      setTimeout(() => {
+        if (disposed || entry.gen !== gen || entry.state.state !== "failed") return;
+        setState(entry, { state: "waiting" });
+        queue.push(entry.item.key);
+        pump();
+      }, wait);
+    }
+  }
+
+  /** Opens failed in a row, and until when new starts wait (the circuit, review 3, B1). */
+  let openFailures = 0;
+  let circuitTimer: ReturnType<typeof setTimeout> | null = null;
+  function openFailed(): void {
+    openFailures += 1;
+    if (openFailures < CIRCUIT_AFTER) return;
+    const wait = Math.min(CIRCUIT_CAP_MS, CIRCUIT_BASE_MS * 2 ** (openFailures - CIRCUIT_AFTER));
+    if (circuitTimer) clearTimeout(circuitTimer);
+    circuitTimer = setTimeout(() => {
+      circuitTimer = null;
+      pump();
+    }, wait);
+  }
+  function openWorked(): void {
+    openFailures = 0;
   }
 
   /**
@@ -341,19 +425,48 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
     contentRange: string,
     body: Blob | Uint8Array<ArrayBuffer> | null,
     signal: AbortSignal,
+    onSent?: (bytes: number) => void,
   ): Promise<Answer> {
-    let response: Response;
+    // Each PUT has its own stop (review 3, BS2): a chunk that hangs is given up without stopping
+    // the file, and answered as a dropped connection, so it is asked about and sent again.
+    const own = new AbortController();
+    const stop = () => own.abort();
+    signal.addEventListener("abort", stop, { once: true });
+    let stalled = false;
+    let watchdog: ReturnType<typeof setTimeout> | null = null;
+    const arm = (ms: number) => {
+      if (watchdog !== null) clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        stalled = true;
+        own.abort();
+      }, ms);
+    };
+    const size = body === null ? 0 : body instanceof Blob ? body.size : body.byteLength;
     try {
-      response = await fetchImpl(url, {
-        method: "PUT",
-        headers: { "content-range": contentRange },
-        body,
-        signal,
-      });
+      let response: Response;
+      if (options.sendChunk) {
+        // Progress is visible: a minute with no byte leaving (or, once all have left, no answer).
+        arm(STALL_MS);
+        response = await options.sendChunk(url, { contentRange, body, signal: own.signal }, (n) => {
+          arm(STALL_MS);
+          onSent?.(n);
+        });
+      } else {
+        arm(STALL_MS + (size / FLOOR_BYTES_PER_S) * 1000);
+        response = await fetchImpl(url, {
+          method: "PUT",
+          headers: { "content-range": contentRange },
+          body,
+          signal: own.signal,
+        });
+      }
+      return await readAnswer(response);
     } catch {
-      return { kind: "transient", reason: "The connection dropped" };
+      return { kind: "transient", reason: stalled ? STALLED : DROPPED };
+    } finally {
+      if (watchdog !== null) clearTimeout(watchdog);
+      signal.removeEventListener("abort", stop);
     }
-    return readAnswer(response);
   }
 
   /** One file's loop, from opening its session to Google's final answer. */
@@ -372,27 +485,38 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
 
       if (!entry.session) {
         const opening = (entry.opening ??= Promise.resolve().then(() =>
-          options.openSession(entry.item),
+          options.openSession(entry.item, { sessionGone: entry.sessionGone }),
         ));
         let opened: Awaited<typeof opening>;
         try {
           opened = await opening;
         } catch {
           if (entry.opening === opening) entry.opening = null;
-          if (live()) fail(entry, "The upload could not be started", true);
+          if (!live()) return;
+          // Not the file's fault (review 3, B1): it goes back to the head of the queue and the
+          // engine counts the failure; enough in a row pause new starts behind one probe.
+          openFailed();
+          setState(entry, { state: "waiting" });
+          queue.unshift(entry.item.key);
           return;
         }
         if (entry.opening === opening) entry.opening = null;
+        openWorked();
         if ("refused" in opened) {
           // Final, even for a run that was paused meanwhile: no Google call, no report.
           forget(entry);
           setState(entry, { state: "refused", refused: opened.refused });
           return;
         }
+        entry.sessionGone = false;
         if (!entry.session) {
           entry.session = opened;
+          entry.fileId = opened.fileId;
           entry.sent = 0;
           entry.lastReportAt = null;
+          // A run stopped while this was being opened (offline) asks Google first on resume, if
+          // the session already held bytes (review 3, BS4).
+          entry.needsStatus = opened.resumed === true;
         }
         // A session the module opened before: Google may already hold some or all of the file.
         ask = opened.resumed === true;
@@ -415,11 +539,24 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
         const began = now();
         // The slice goes as it is: the browser streams it from the file, with no copy in this page
         // and nothing read before it leaves (owner, 10 Dec 2026: the line is the only bottleneck).
+        let toldAt = 0;
         const sending = put(
           sessionUrl,
           `bytes ${start}-${end - 1}/${total}`,
           blob,
           controller.signal,
+          (bytes) => {
+            if (!live()) return;
+            const at = now();
+            if (at - toldAt < IN_FLIGHT_EVERY_MS && bytes < end - start) return;
+            toldAt = at;
+            setState(entry, {
+              state: "uploading",
+              sent: entry.sent,
+              total,
+              inFlight: Math.min(bytes, end - start),
+            });
+          },
         );
         // Meanwhile the same bytes are read and hashed, so the line never waits on the MD5. If
         // Google keeps less than the whole chunk, the hash goes back to the chunk's start.
@@ -489,27 +626,31 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           const { fileId } = entry.session;
           await advanceHash(entry, gen, total, chunk);
           if (!live()) return;
-          const localMd5 = entry.hash && entry.hashed === total ? entry.hash.hex() : null;
+          const inline = entry.hash && entry.hashed === total ? entry.hash.hex() : null;
           entry.hash = null;
           setState(entry, { state: "done", driveFileId: answer.driveFileId });
-          deliver(entry, {
-            kind: "done",
-            fileId,
-            driveFileId: answer.driveFileId,
-            md5Checksum: answer.md5Checksum,
-            localMd5,
-          });
+          // With `hashFile` the digest comes from its own reading of the file (review 3, B5): the
+          // done report waits for it.
+          const digest = entry.digest ?? Promise.resolve(inline);
+          const { driveFileId, md5Checksum } = answer;
           // Until the server has heard, it still counts this file as uploading (plan C4).
           reportingDone += 1;
-          void entry.reporting.finally(() => {
-            reportingDone -= 1;
-            pump();
-          });
+          void digest
+            .catch(() => null)
+            .then((localMd5) => {
+              deliver(entry, { kind: "done", fileId, driveFileId, md5Checksum, localMd5 });
+              return entry.reporting;
+            })
+            .finally(() => {
+              reportingDone -= 1;
+              pump();
+            });
           return;
         }
         case "gone": {
           restarts += 1;
           entry.session = null;
+          entry.sessionGone = true;
           entry.sent = 0;
           tries = 0;
           if (restarts > MAX_SESSION_RESTARTS) {
@@ -521,6 +662,12 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
         case "transient": {
           // A failed status question is not a try: the chunk itself is sent next.
           if (statusOnly) continue;
+          // The browser could not read the file itself (moved, or still copying from a camera
+          // card; review 1, S11): no retry helps, the person must choose it again.
+          if (answer.reason === DROPPED && !(await readable(entry.item.file, start))) {
+            if (!live()) return;
+            return fail(entry, "unreadable: the file could not be read", false);
+          }
           tries += 1;
           // A chunk that failed: smaller ones from here, so a shaky line loses less each time.
           if (maxChunkBytes > chunkBytes) {
@@ -577,6 +724,15 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
    */
   function pump(): void {
     if (disposed || pausedByPerson || !isOnline) return;
+    if (openFailures >= CIRCUIT_AFTER) {
+      // The circuit is open: nothing new until its wait is over, then one probe at a time.
+      if (circuitTimer) return;
+      if (active.size > 0) return;
+      const probe = queue.shift();
+      const entry = probe ? entries.get(probe) : undefined;
+      if (entry) start(entry);
+      return;
+    }
     let large = 0;
     for (const key of active) {
       const entry = entries.get(key);
@@ -639,6 +795,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
   const unsubscribe = online.subscribe((nowOnline) => {
     if (disposed || nowOnline === isOnline) return;
     isOnline = nowOnline;
+    if (nowOnline) onlineWaiters.splice(0).forEach((resolve) => resolve());
     if (nowOnline) carryOn();
     else halt();
   });
@@ -660,9 +817,15 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           lastReportAt: null,
           reportSeq: 0,
           reporting: Promise.resolve(),
-          hash: new Md5(),
+          // With `hashFile` the file is hashed on its own, from the disk, as soon as it is added;
+          // the engine then hashes nothing itself (review 3, B5).
+          hash: options.hashFile ? null : new Md5(),
           hashed: 0,
           chunk: chunkBytes,
+          sessionGone: false,
+          fileId: null,
+          autoRetries: 0,
+          digest: options.hashFile ? options.hashFile(item.file).catch(() => null) : null,
         };
         entries.set(item.key, entry);
         queue.push(item.key);
@@ -700,6 +863,8 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       active.clear();
       queue.length = 0;
       lifetime.abort();
+      if (circuitTimer) clearTimeout(circuitTimer);
+      onlineWaiters.splice(0).forEach((resolve) => resolve());
       unsubscribe();
     },
     snapshot() {

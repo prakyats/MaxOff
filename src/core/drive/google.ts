@@ -222,6 +222,38 @@ export async function renameFolder(
 }
 
 /**
+ * Lets anyone with the folder's link view it (owner, 10 Dec 2026: the task's Admins open the
+ * received files from the task without the studio's Google account). The task folder only: the
+ * files and folders in it inherit it; never MaxOff's top folder, Clients or a month. Not findable
+ * by search (allowFileDiscovery false). Asks first, so a folder already shared is left as it is.
+ */
+export async function shareWithLink(
+  fetchImpl: Fetch,
+  accessToken: string,
+  folderId: string,
+): Promise<void> {
+  const path = `/files/${encodeURIComponent(folderId)}/permissions`;
+  const listed = await driveCall<{ permissions?: Array<{ type?: string; role?: string }> }>(
+    fetchImpl,
+    accessToken,
+    `${path}?fields=permissions(type,role)`,
+  );
+  const already = (listed.permissions ?? []).some(
+    (permission) =>
+      permission.type === "anyone" &&
+      (permission.role === "reader" ||
+        permission.role === "commenter" ||
+        permission.role === "writer"),
+  );
+  if (already) return;
+  await driveCall(fetchImpl, accessToken, `${path}?fields=id`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "anyone", role: "reader", allowFileDiscovery: false }),
+  });
+}
+
+/**
  * Is a folder MaxOff made still usable: there, and not in the bin? Under `drive.file` Google
  * answers 404 for a file that is gone (or that MaxOff no longer may see).
  */

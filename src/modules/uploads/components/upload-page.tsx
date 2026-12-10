@@ -5,15 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
-import { createUploadEngine, type ItemState, type UploadEngine } from "@/core/upload";
+import type { ItemState, UploadEngine } from "@/core/upload";
+import { AfterPage } from "@/core/ui/lazy/after-page";
 import { Button } from "@/core/ui/primitives/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/core/ui/primitives/dialog";
 
 import type {
   DoneAnswer,
@@ -29,6 +23,7 @@ import { FileName } from "./file-name";
 import {
   callUpload,
   deviceKey,
+  dropFromBatch,
   forgetBatch,
   readBatch,
   readToken,
@@ -63,6 +58,8 @@ import {
  * clean line (`chunkCap`). Files are sent as they are, never re-encoded.
  */
 const AT_ONCE = 3;
+/** A file Google has, still being checked after this long, says so (review 1, M4). */
+const CHECKING_LONG_MS = 3 * 60_000;
 const OPEN_START = 6;
 const OPEN_CAP = 10;
 const CHUNK_START = 8 * 1024 * 1024;
@@ -80,6 +77,8 @@ function chunkCap(): number {
 const FIRST_ROWS = 4;
 /** The most rows "Show all" draws (walk fix F1). */
 const ALL_ROWS = 200;
+/** Ready files drawn at first, and each "Show more" adds (review 3, BS7). */
+const READY_ROWS = 100;
 /** Row changes are applied together, at most this often (walk fix F1). */
 const ROW_UPDATE_MS = 250;
 
@@ -87,6 +86,10 @@ type Phase =
   | { kind: "loading" }
   | { kind: "bad" }
   | { kind: "busy"; seconds: number }
+  /** The studio couldn't be reached when the page opened (review 1, S5): asked again by itself. */
+  | { kind: "unreachable" }
+  /** The address has no link in it (review 1, S6): nothing is asked of the server. */
+  | { kind: "no_link" }
   | { kind: "name" }
   | { kind: "main" }
   | { kind: "thanks" };
@@ -106,13 +109,29 @@ export function UploadPage() {
     infoRef.current = info;
   }, [info]);
   const [name, setName] = useState<string | null>(null);
+  /** "Not ‹name›?" was tapped: the name being left, until a new one registers (review 1, S2). */
+  const [switchingFrom, setSwitchingFrom] = useState<string | null>(null);
   const [files, setFiles] = useState<PageFile[]>([]);
+  /** The latest `files`, for timers. */
+  const filesRef = useRef<PageFile[]>([]);
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
   const [stopped, setStopped] = useState(false);
+  /**
+   * The link is gone (stopped or replaced): every waiting file is refused here, with no more calls
+   * (review 1, M1: each one counted against the network as a bad link, until the network, and the
+   * studio's new link with it, was blocked for 15 minutes).
+   */
+  const gone = useRef(false);
   const [carryingOn, setCarryingOn] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [readyRows, setReadyRows] = useState(READY_ROWS);
   const [privacy, setPrivacy] = useState(false);
   /** Hidden and system files left out of chosen folders (owner, 10 Dec 2026), and their sheet. */
   const [hidden, setHidden] = useState<File[]>([]);
+  /** Empty files left out when chosen (review 1, M2): Google takes no empty file. */
+  const [emptySkipped, setEmptySkipped] = useState(0);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const hiddenCount = useRef(0);
   useEffect(() => {
@@ -170,7 +189,7 @@ export function UploadPage() {
   // ---- the link: resolve on arrival -------------------------------------------------------
   const resolve = useCallback(async (fresh = false) => {
     const found = readToken() ?? token.current;
-    if (!found) return setPhase({ kind: "bad" });
+    if (!found) return setPhase({ kind: "no_link" });
     token.current = found;
     key.current = await deviceKey(found, fresh);
     if (fresh) await forgetBatch(found);
@@ -178,10 +197,8 @@ export function UploadPage() {
     const answer = await callUpload<ResolveAnswer>("resolve", found, { deviceKey: key.current });
     if (!answer.ok) {
       if (answer.error.code === "RATE_LIMITED") return setPhase({ kind: "busy", seconds: 60 });
-      return setPhase({
-        kind: answer.error.code === "NOT_FOUND" ? "bad" : "busy",
-        seconds: 30,
-      } as Phase);
+      if (answer.error.code === "NOT_FOUND") return setPhase({ kind: "bad" });
+      return setPhase({ kind: "unreachable" });
     }
     setInfo(answer.data);
     if (answer.data.uploader) {
@@ -196,6 +213,20 @@ export function UploadPage() {
   useEffect(() => {
     void resolve();
   }, [resolve]);
+
+  // S5 (review 1): the studio couldn't be reached on open: asked again every 10 s, and at once
+  // when the connection comes back.
+  const unreachable = phase.kind === "unreachable";
+  useEffect(() => {
+    if (!unreachable) return;
+    const again = () => void resolve();
+    const timer = window.setInterval(again, 10_000);
+    window.addEventListener("online", again);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", again);
+    };
+  }, [unreachable, resolve]);
 
   // ---- the engine ---------------------------------------------------------------------------
   const addToEngine = useCallback((pageKeys: readonly string[]) => {
@@ -214,19 +245,33 @@ export function UploadPage() {
     run.add(items);
   }, []);
 
+  /** Timers of files waiting to be asked again, cleared when the name changes (review 1, N9). */
+  const retryTimers = useRef(new Set<number>());
   const waitThenRetry = useCallback(
     (pageKey: string, reason: NonNullable<PageFile["waiting"]>, seconds: number) => {
       patch(pageKey, (file) => ({ ...file, waiting: reason }));
-      window.setTimeout(() => addToEngine([pageKey]), seconds * 1000);
+      const timer = window.setTimeout(() => {
+        retryTimers.current.delete(timer);
+        addToEngine([pageKey]);
+      }, seconds * 1000);
+      retryTimers.current.add(timer);
     },
     [addToEngine, patch],
   );
+  /** Failed starts per file, for the backoff (review 1, S1). */
+  const startFails = useRef(new Map<string, number>());
 
-  const startEngine = useCallback(() => {
+  const startEngine = useCallback(async () => {
+    if (engine.current) return engine.current;
+    // The engine loads after the page (the first-load budget): fetched once files are chosen.
+    const { createFileHasher, createUploadEngine, xhrSendChunk } = await loadEngine();
     if (engine.current) return engine.current;
     const pageOf = (engineKey: string) => engineToPage.current.get(engineKey) ?? engineKey;
     const pageOfFile = (fileId: string) => pageOfFileId.current.get(fileId) ?? null;
     engine.current = createUploadEngine({
+      // Each file's MD5 is read on its own, off this page's thread (review 3, B5).
+      hashFile: createFileHasher(),
+      sendChunk: xhrSendChunk,
       concurrency: AT_ONCE,
       maxOpen: OPEN_START,
       openCap: OPEN_CAP,
@@ -238,20 +283,23 @@ export function UploadPage() {
         if (`${pageKey}#${attempts.current.get(pageKey) ?? 0}` !== engineKey) return;
         patch(pageKey, (file) => ({ ...file, engine: state }));
       },
-      openSession: async (item) => {
+      openSession: async (item, context) => {
         const pageKey = pageOf(item.key);
         const tok = token.current;
         const dev = key.current;
         if (!tok || !dev) throw new Error("no link");
+        if (gone.current) return { refused: "stopped" };
         const answer = await callUpload<StartAnswer>("start", tok, {
           deviceKey: dev,
           name: item.file.name,
           relativePath: item.relativePath,
           sizeBytes: item.file.size,
           mimeType: item.file.type || null,
+          sessionGone: context?.sessionGone ?? false,
         });
         if (!answer.ok) {
           if (answer.error.code === "NOT_FOUND") {
+            gone.current = true;
             setStopped(true);
             return { refused: "stopped" };
           }
@@ -259,8 +307,17 @@ export function UploadPage() {
             waitThenRetry(pageKey, "too_many", 60);
             return { refused: "limit" };
           }
+          // Couldn't reach the studio, or it failed: asked again by itself, 5 s, 10 s, 20 s…
+          // up to a minute apart (review 1, S1), never a dead "Failed" for a passing outage.
+          if (answer.error.code === "INTERNAL") {
+            const fails = (startFails.current.get(pageKey) ?? 0) + 1;
+            startFails.current.set(pageKey, fails);
+            waitThenRetry(pageKey, "retrying", Math.min(60, 5 * 2 ** (fails - 1)));
+            return { refused: "limit" };
+          }
           throw new Error(answer.error.code);
         }
+        startFails.current.delete(pageKey);
         const opened = engineOpening(answer.data);
         if ("session" in opened) {
           fileIds.current.set(pageKey, opened.session.fileId);
@@ -297,8 +354,16 @@ export function UploadPage() {
           driveFileId: event.driveFileId,
           localMd5: event.localMd5,
         });
-        // No answer the page can read: the engine asks again (with backoff).
+        // The link is gone (review 3, B2): nothing more to ask; the studio's watch records a
+        // file Google finished.
+        if (!answer.ok && answer.error.code === "NOT_FOUND") {
+          gone.current = true;
+          setStopped(true);
+          return;
+        }
+        // No answer the page can read, or the file is being checked: asked again (with backoff).
         if (!answer.ok) throw new Error(answer.error.code);
+        if (answer.data.state === "checking") throw new Error("checking");
         const pageKey = pageOfFile(event.fileId);
         if (!pageKey) return;
         const verdict: DoneAnswer =
@@ -312,6 +377,11 @@ export function UploadPage() {
   }, [patch, waitThenRetry]);
 
   useEffect(() => () => engine.current?.dispose(), []);
+  // Fetched as soon as there is something to send, so Upload never waits for it.
+  const anyChosen = files.length > 0;
+  useEffect(() => {
+    if (anyChosen) void loadEngine().catch(() => undefined);
+  }, [anyChosen]);
 
   // ---- choosing and sending ------------------------------------------------------------------
   const choose = useCallback((chosen: readonly File[], all = false) => {
@@ -320,8 +390,20 @@ export function UploadPage() {
     // unless the person asked for them ("Send these too").
     const left = all ? [] : chosen.filter((blob) => hiddenInFolder(fullPathOf(blob)));
     if (left.length > 0) setHidden((list) => [...list, ...left]);
+    const empty = chosen.filter((blob) => blob.size === 0 && !left.includes(blob));
+    if (empty.length > 0) setEmptySkipped((n) => n + empty.length);
+    // The same file chosen again while it is still on its way (a double drop, "Add more" over the
+    // same folder): left out, so one file never has two uploads (review 3, B3).
+    const onTheirWay = new Set(
+      filesRef.current
+        .filter((file) => !rowOf(file).finished)
+        .map((file) => batchKey(file.relativePath, file.name, file.size)),
+    );
     for (const blob of chosen) {
-      if (left.includes(blob)) continue;
+      if (left.includes(blob) || blob.size === 0) continue;
+      const blobKey = batchKey(relativeOf(blob), blob.name, blob.size);
+      if (onTheirWay.has(blobKey)) continue;
+      onTheirWay.add(blobKey);
       const pageKey = crypto.randomUUID();
       blobs.current.set(pageKey, blob);
       fresh.push({
@@ -336,7 +418,17 @@ export function UploadPage() {
         notSent: false,
       });
     }
-    if (fresh.length > 0) setFiles((list) => [...list, ...fresh]);
+    if (fresh.length > 0) {
+      // A file chosen again replaces its row that could not be sent (review 1, S11).
+      const again = new Set(fresh.map((file) => batchKey(file.relativePath, file.name, file.size)));
+      setFiles((list) => [
+        ...list.filter(
+          (file) =>
+            !(rowOf(file).dead && again.has(batchKey(file.relativePath, file.name, file.size))),
+        ),
+        ...fresh,
+      ]);
+    }
     // R1 (walk): the whole batch, kept on this device for the screen after a close or a reload.
     const tok = token.current;
     if (tok && fresh.length > 0) {
@@ -385,16 +477,22 @@ export function UploadPage() {
   }, []);
 
   const upload = useCallback(async () => {
-    startEngine();
+    // Its code could not be fetched (offline right now): the files stay ready to send.
+    if (!(await startEngine().catch(() => null))) return;
     const queued = files.filter((file) => file.queued).map((file) => file.key);
     setFiles((list) => list.map((file) => (file.queued ? { ...file, queued: false } : file)));
     await declare(files);
     addToEngine(queued);
   }, [addToEngine, declare, files, startEngine]);
 
+  /** Files whose Retry was tapped and not yet taken up: a second tap does nothing (review 3, B3). */
+  const retrying = useRef(new Set<string>());
   const retry = useCallback(
-    (file: PageFile) => {
-      void declare(files);
+    (file: PageFile, declareFirst = true) => {
+      if (retrying.current.has(file.key)) return;
+      retrying.current.add(file.key);
+      window.setTimeout(() => retrying.current.delete(file.key), 2000);
+      if (declareFirst) void declare(files);
       const pageKey = file.key;
       const current = `${pageKey}#${attempts.current.get(pageKey) ?? 0}`;
       if (file.verdict === null && file.engine?.state === "failed" && file.engine.canRetry) {
@@ -417,6 +515,30 @@ export function UploadPage() {
   useEffect(() => {
     sentNow.current = overall.sent;
   }, [overall.sent]);
+  // M4 (review 1): a file Google has but MaxOff has checked for over 3 minutes says so.
+  const checkingFrom = useRef(new Map<string, number>());
+  const anyChecking = files.some((file) => file.engine?.state === "done" && !file.verdict);
+  useEffect(() => {
+    if (!anyChecking) return;
+    const timer = window.setInterval(() => {
+      const at = performance.now();
+      const since = checkingFrom.current;
+      for (const file of filesRef.current) {
+        const checking = file.engine?.state === "done" && !file.verdict;
+        if (!checking) {
+          since.delete(file.key);
+          continue;
+        }
+        const from = since.get(file.key) ?? at;
+        since.set(file.key, from);
+        if (!file.checkingLong && at - from > CHECKING_LONG_MS) {
+          patch(file.key, (one) => ({ ...one, checkingLong: true }));
+        }
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [anyChecking, patch]);
+
   // R1 (walk): the batch kept on this device is forgotten once all of it has arrived.
   const allIn =
     overall.total > 0 &&
@@ -521,19 +643,26 @@ export function UploadPage() {
 
   // ---- "I'm done" ------------------------------------------------------------------------------
   const [saying, setSaying] = useState(false);
+  const [sayError, setSayError] = useState<string | null>(null);
   async function saidDone() {
     const tok = token.current;
     const dev = key.current;
     if (!tok || !dev) return;
     setSaying(true);
+    setSayError(null);
     const answer = await callUpload<SaidDoneAnswer>("said-done", tok, { deviceKey: dev });
     setSaying(false);
-    if (answer.ok) setPhase({ kind: "thanks" });
+    // S4 (review 1): a stopped link has the files already: thanks all the same. Anything else
+    // says so on the page, so the tap is never silent.
+    if (answer.ok || answer.error.code === "NOT_FOUND") setPhase({ kind: "thanks" });
+    else setSayError("Couldn't tell the studio just now. Try again.");
   }
 
   function sendMore() {
     setFiles((list) => list.filter((file) => !rowOf(file).finished || file.queued));
     setPhase({ kind: "main" });
+    // S7 (review 1): what this device has sent is read again, so "Welcome back" is never stale.
+    void resolve();
   }
 
   // ---- screens -----------------------------------------------------------------------------
@@ -557,6 +686,24 @@ export function UploadPage() {
       </Shell>
     );
   }
+  if (phase.kind === "unreachable") {
+    return (
+      <Shell name={null}>
+        <Centre mark="stop" title="Can't reach the studio" slot="upload-unreachable">
+          Check your connection. This page tries again by itself.
+        </Centre>
+      </Shell>
+    );
+  }
+  if (phase.kind === "no_link") {
+    return (
+      <Shell name={null}>
+        <Centre mark="stop" title="This page needs your link" slot="upload-no-link">
+          Open the link from the message you were sent. It ends with a long code after the # sign.
+        </Centre>
+      </Shell>
+    );
+  }
   if (!info) return <Shell name={null} />;
 
   if (phase.kind === "name") {
@@ -567,10 +714,22 @@ export function UploadPage() {
           title={info.taskTitle}
           driveDown={info.canStart === "drive_unavailable"}
           onPrivacy={() => setPrivacy(true)}
+          backTo={switchingFrom}
+          onBack={() => {
+            setSwitchingFrom(null);
+            setPhase({ kind: "main" });
+          }}
           onRegister={async (typed) => {
             const tok = token.current;
+            if (!tok) return "The link is gone. Open it again.";
+            // A new name is a new uploader on this device: its own key from now on (S2).
+            if (switchingFrom !== null) {
+              key.current = await deviceKey(tok, true);
+              await forgetBatch(tok);
+              setBatch(null);
+            }
             const dev = key.current;
-            if (!tok || !dev) return "The link is gone. Open it again.";
+            if (!dev) return "The link is gone. Open it again.";
             const answer = await callUpload<RegisterAnswer>("register", tok, {
               deviceKey: dev,
               name: typed,
@@ -586,11 +745,12 @@ export function UploadPage() {
               return "This link has had too many new names today. Ask the person who sent it to you.";
             }
             setName(typed.trim());
+            setSwitchingFrom(null);
             setPhase({ kind: "main" });
             return null;
           }}
         />
-        <Privacy open={privacy} onOpenChange={setPrivacy} />
+        <AfterPage load={loadPrivacy} props={{ open: privacy, onOpenChange: setPrivacy }} />
       </Shell>
     );
   }
@@ -631,8 +791,13 @@ export function UploadPage() {
         moving
           ? undefined
           : () => {
+              // S2 (review 1): this device stays the current uploader until a new name registers;
+              // "Back, I'm ‹name›" returns to it. Waiting files' timers stop now (N9).
+              retryTimers.current.forEach((timer) => window.clearTimeout(timer));
+              retryTimers.current.clear();
               setFiles([]);
-              void resolve(true);
+              setSwitchingFrom(name);
+              setPhase({ kind: "name" });
             }
       }
     >
@@ -693,9 +858,17 @@ export function UploadPage() {
       {received ? (
         <Centre
           mark="tick"
-          title={`All ${overall.total} ${overall.total === 1 ? "file" : "files"} received`}
+          title={`All ${overall.total - overall.unsendable} ${
+            overall.total - overall.unsendable === 1 ? "file" : "files"
+          } received`}
           slot="upload-received"
         >
+          {overall.unsendable > 0 ? (
+            <>
+              {overall.unsendable} {overall.unsendable === 1 ? "file" : "files"} couldn&apos;t be
+              sent: see the list.{" "}
+            </>
+          ) : null}
           {/* "I'm done" waits just below, so the page doesn't say only "close" (walk, 10 Dec). */}
           {sizeWords(overall.bytes)} sent to the studio for {info.taskTitle}. You can close this
           page, or tell the studio you&apos;ve finished below.
@@ -723,8 +896,16 @@ export function UploadPage() {
             showAll={showAll}
             onShowAll={() => setShowAll(true)}
             onRetry={stopped ? undefined : retry}
+            onRemove={(file) => setFiles((list) => list.filter((one) => one.key !== file.key))}
           />
         </section>
+      ) : null}
+
+      {emptySkipped > 0 ? (
+        <Band tone="neutral" slot="upload-empty">
+          {emptySkipped} empty {emptySkipped === 1 ? "file" : "files"} skipped: there is nothing in{" "}
+          {emptySkipped === 1 ? "it" : "them"} to send.
+        </Band>
       ) : null}
 
       {hidden.length > 0 ? (
@@ -743,11 +924,14 @@ export function UploadPage() {
           </span>
         </Band>
       ) : null}
-      <HiddenList
-        open={hiddenOpen}
-        onOpenChange={setHiddenOpen}
-        files={hidden}
-        onSend={stopped ? undefined : sendHidden}
+      <AfterPage
+        load={loadHiddenList}
+        props={{
+          open: hiddenOpen,
+          onOpenChange: setHiddenOpen,
+          files: hidden,
+          onSend: stopped ? undefined : sendHidden,
+        }}
       />
 
       {queued.length > 0 ? (
@@ -758,8 +942,9 @@ export function UploadPage() {
               {sizeWords(queued.reduce((n, f) => n + f.size, 0))}
             </span>
           </div>
+          {/* At most readyRows drawn (review 3, BS7): a 757-file folder never paints them all. */}
           <ul className="border-border rounded-lg border">
-            {queued.map((file) => (
+            {queued.slice(0, readyRows).map((file) => (
               <FileRow
                 key={file.key}
                 name={file.name}
@@ -768,10 +953,28 @@ export function UploadPage() {
                 remove={() => {
                   blobs.current.delete(file.key);
                   setFiles((list) => list.filter((one) => one.key !== file.key));
+                  // BS8: a removed file also leaves the batch this device remembers.
+                  if (token.current) {
+                    void dropFromBatch(
+                      token.current,
+                      batchKey(file.relativePath, file.name, file.size),
+                    );
+                  }
                 }}
               />
             ))}
           </ul>
+          {queued.length > readyRows ? (
+            <Button
+              variant="secondary"
+              className="self-start"
+              onClick={() => setReadyRows((n) => n + READY_ROWS)}
+              data-slot="upload-ready-more"
+            >
+              Show {Math.min(READY_ROWS, queued.length - readyRows)} more of{" "}
+              {queued.length - readyRows}
+            </Button>
+          ) : null}
         </section>
       ) : null}
 
@@ -815,13 +1018,22 @@ export function UploadPage() {
                 Send more files
               </Button>
             </div>
+            {sayError ? (
+              <p className="text-danger text-sm" role="alert" data-slot="upload-said-done-error">
+                {sayError}
+              </p>
+            ) : null}
           </>
         ) : overall.failed > 0 && !moving && !stopped ? (
           // pending: none (starts each file again at once; each row shows its own progress)
           <Button
             variant="primary"
             className="w-full md:w-auto"
-            onClick={() => started.filter((file) => rowOf(file).retry).forEach(retry)}
+            onClick={() => {
+              // One count for the whole batch, then each file (review 1, N4).
+              void declare(files);
+              started.filter((file) => rowOf(file).retry).forEach((file) => retry(file, false));
+            }}
           >
             Retry {overall.failed} {overall.failed === 1 ? "file" : "files"}
           </Button>
@@ -841,12 +1053,19 @@ function subscribeOnline(onChange: () => void): () => void {
 }
 const isOffline = () => !navigator.onLine;
 
+/** The upload engine's code, loaded after the page (ARCHITECTURE §19, the first-load diet). */
+const loadEngine = () => import("@/core/upload");
+
 /** The folder path the browser gives a file chosen in a folder or dropped with one. */
 function relativeOf(file: File): string {
   return folderOf(fullPathOf(file));
 }
 
 /** "Shoot/Day 1/A001.mov" for a file in a chosen folder, its name alone otherwise. */
+/** The two sheets opened by a tap, loaded after the page (the first-load budget). */
+const loadPrivacy = () => import("./upload-page-sheets").then((module) => module.Privacy);
+const loadHiddenList = () => import("./upload-page-sheets").then((module) => module.HiddenList);
+
 function fullPathOf(file: File): string {
   const path = file as File & { webkitRelativePath?: string; maxoffPath?: string };
   return path.maxoffPath || path.webkitRelativePath || file.name;
@@ -877,6 +1096,8 @@ function Shell({
   onChangeName?: (() => void) | undefined;
 }) {
   const [over, setOver] = useState(false);
+  /** Files found so far while a dropped folder is read (review 3, BS9); null when not reading. */
+  const [reading, setReading] = useState<number | null>(null);
   return (
     <div
       className="bg-background text-foreground flex min-h-dvh flex-col"
@@ -896,7 +1117,10 @@ function Shell({
           ? (event) => {
               event.preventDefault();
               setOver(false);
-              void droppedFiles(event.dataTransfer).then(onDrop);
+              setReading(0);
+              void droppedFiles(event.dataTransfer, setReading)
+                .then(onDrop)
+                .finally(() => setReading(null));
             }
           : undefined
       }
@@ -929,6 +1153,11 @@ function Shell({
         ) : null}
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-6 md:py-6">
+        {reading !== null ? (
+          <Band tone="neutral" slot="upload-reading">
+            <b>Reading the folder…</b> {reading} {reading === 1 ? "file" : "files"} found so far.
+          </Band>
+        ) : null}
         {children ?? <PageSkeleton />}
       </main>
     </div>
@@ -1102,11 +1331,14 @@ function FileList({
   showAll,
   onShowAll,
   onRetry,
+  onRemove,
 }: {
   files: PageFile[];
   showAll: boolean;
   onShowAll: () => void;
   onRetry?: ((file: PageFile) => void) | undefined;
+  /** Takes a file that can never be sent out of the list (review 1, M2). */
+  onRemove?: ((file: PageFile) => void) | undefined;
 }) {
   const groups = byFolder(files);
   const folders = groups.length > 1 || (groups[0] !== undefined && groups[0][0] !== "");
@@ -1138,6 +1370,7 @@ function FileList({
                     tone={row.tone}
                     state={row.label}
                     retry={row.retry && onRetry ? () => onRetry(file) : undefined}
+                    remove={row.dead && onRemove ? () => onRemove(file) : undefined}
                   />
                 );
               })}
@@ -1231,6 +1464,10 @@ function Chooser({ empty, onChoose }: { empty: boolean; onChoose: (files: File[]
           Choose a folder
         </Button>
       </div>
+      {/* No `accept` on either input, on purpose (review 3, BS11; ADR-0010, originals never
+          re-encoded): iOS Safari transcodes a photo to the first type an accept list names, and
+          listing image/heic makes Safari 17+ convert JPEGs and PNGs to HEIC. With no list, the
+          picker hands over the file as the phone keeps it. */}
       <input
         ref={filesInput}
         type="file"
@@ -1261,6 +1498,8 @@ function NameStep({
   company,
   title,
   driveDown,
+  backTo,
+  onBack,
   onPrivacy,
   onRegister,
 }: {
@@ -1269,6 +1508,9 @@ function NameStep({
   title: string;
   /** The studio's Drive can't take files now: said before the name, not after (walk, 10 Dec 2026). */
   driveDown: boolean;
+  /** The name left by "Not ‹name›?": a way back to it (review 1, S2). */
+  backTo: string | null;
+  onBack: () => void;
   onPrivacy: () => void;
   onRegister: (name: string) => Promise<string | null>;
 }) {
@@ -1343,101 +1585,36 @@ function NameStep({
         </button>
       </p>
       <Dock>
-        <Button
-          type="submit"
-          variant="primary"
-          className="w-full md:w-auto"
-          pending={pending}
-          pendingLabel="Continuing…"
-          data-slot="upload-continue"
-        >
-          Continue
-        </Button>
+        <div className="flex flex-col gap-2 md:flex-row">
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full md:w-auto"
+            pending={pending}
+            pendingLabel="Continuing…"
+            data-slot="upload-continue"
+          >
+            Continue
+          </Button>
+          {backTo ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full md:w-auto"
+              onClick={onBack}
+              data-slot="upload-name-back"
+            >
+              Back, I&apos;m {backTo}
+            </Button>
+          ) : null}
+        </div>
       </Dock>
     </form>
   );
 }
 
-/**
- * The hidden and system files left out of the chosen folders (owner, 10 Dec 2026): their paths, and
- * a neutral "Send these too" that adds them to the batch. Back closes it, as every sheet.
- */
-function HiddenList({
-  open,
-  onOpenChange,
-  files,
-  onSend,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  files: readonly File[];
-  onSend?: (() => void) | undefined;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-slot="upload-hidden-list">
-        <DialogHeader>
-          <DialogTitle>Hidden system files</DialogTitle>
-          <DialogDescription>
-            Computers leave these in folders (Git, Mac and Windows files). They aren&apos;t sent
-            unless you choose to.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="border-border max-h-[50dvh] overflow-y-auto rounded-lg border text-sm">
-          {files.map((file, index) => (
-            <li
-              key={`${fullPathOf(file)}-${index}`}
-              className="border-border border-b px-3 py-2 break-all last:border-b-0"
-            >
-              {fullPathOf(file)}
-            </li>
-          ))}
-        </ul>
-        {onSend ? (
-          <Button variant="secondary" className="w-full md:w-auto" onClick={onSend}>
-            Send these too
-          </Button>
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Privacy({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-slot="upload-privacy">
-        <DialogHeader>
-          <DialogTitle>How we use this</DialogTitle>
-          <DialogDescription>
-            What the studio keeps when you send files with this link.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
-          <li>
-            Your files go straight from this device to the studio&apos;s Google Drive. Nobody else
-            gets a copy.
-          </li>
-          <li>The studio sees the name you typed next to your files. It isn&apos;t checked.</li>
-          <li>
-            Your IP address and the kind of device you used are kept for 90 days so the studio can
-            tell who sent what, then erased. The studio can erase them sooner if you ask. The name
-            and the list of files stay with the job.
-          </li>
-          <li>
-            This page never shows you anyone else&apos;s files, and coming back on this device shows
-            only your own.
-          </li>
-          {/* Owner, 10 Dec 2026: no inbox on this page (the sender's address read like no-reply). */}
-          <li>Questions, corrections or erasure: ask the person who sent you this link.</li>
-        </ul>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** Files from a drop, folders walked (their path kept as `maxoffPath`), the laptop's §4. */
-async function droppedFiles(data: DataTransfer): Promise<File[]> {
+async function droppedFiles(data: DataTransfer, onFound: (count: number) => void): Promise<File[]> {
   const entries = [...data.items]
     .map((item) => (item.kind === "file" ? item.webkitGetAsEntry?.() : null))
     .filter((entry): entry is FileSystemEntry => Boolean(entry));
@@ -1453,6 +1630,8 @@ async function droppedFiles(data: DataTransfer): Promise<File[]> {
           value: folder ? `${folder}/${file.name}` : file.name,
         });
         out.push(file);
+        // Told at most every 50 files: a 5,000-file folder doesn't repaint 5,000 times.
+        if (out.length % 50 === 0) onFound(out.length);
       }
       return;
     }

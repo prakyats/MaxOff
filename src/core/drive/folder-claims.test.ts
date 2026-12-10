@@ -108,28 +108,31 @@ describe("one maker per Drive folder (walk, 10 Dec 2026)", () => {
     expect(make).not.toHaveBeenCalled();
   });
 
-  it("the same folder asked twice in one Worker asks the database once", async () => {
+  it("a folder that could not be made lets its claim go, so the next run makes it at once (review 2, R8)", async () => {
     const db = claimsDb();
     const calls: string[] = [];
     const inner = db.service as unknown as {
       rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
     };
     const service = {
-      rpc: (fn: string, args: Record<string, unknown>) => {
+      rpc: async (fn: string, args: Record<string, unknown>) => {
         calls.push(fn);
+        if (fn === "drive_folder_claim_release") {
+          db.rows.delete(`${String(args.p_account_sub)}|${String(args.p_key)}`);
+          return { data: null, error: null };
+        }
         return inner.rpc(fn, args);
       },
     } as unknown as ServiceSupabase;
-    const claim = folderClaims(service, "org-1", "sub-share", () => NOW);
-    let made = 0;
-    const make = async () => {
-      made += 1;
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return { id: "root-1" };
-    };
-    const [a, b] = await Promise.all([claim("root:new", make), claim("root:new", make)]);
-    expect(made).toBe(1);
-    expect(a).toEqual(b);
-    expect(calls).toEqual(["drive_folder_claim", "drive_folder_claim_done"]);
+    const claim = folderClaims(service, "org-1", "sub-release", () => NOW);
+    await expect(
+      claim("task:x", async () => {
+        throw new Error("Google said no");
+      }),
+    ).rejects.toThrow("Google said no");
+    expect(calls).toContain("drive_folder_claim_release");
+    await expect(claim("task:x", async () => ({ id: "made-later" }))).resolves.toEqual({
+      id: "made-later",
+    });
   });
 });

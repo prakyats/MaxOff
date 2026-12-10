@@ -280,4 +280,20 @@ describe("what Drive says of a file (v4.5, Q7)", () => {
     const auth = fakeGoogle(() => new Response(null, { status: 401 }));
     await expect(filesSeen(auth.fetch, "token-1", ["d1"])).rejects.toBeInstanceOf(DriveAuthError);
   });
+
+  it("asks about at most eight files at once, and answers for every one (review 1, M3)", async () => {
+    let open = 0;
+    let most = 0;
+    const slow: Fetch = async () => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      open -= 1;
+      return Response.json({ trashed: false });
+    };
+    const ids = Array.from({ length: 50 }, (_, i) => `d${i}`);
+    const seen = await filesSeen(slow, "token-1", ids);
+    expect(seen.size).toBe(50);
+    expect(most).toBe(8);
+  });
 });

@@ -23,9 +23,11 @@ export type PageFile = {
   /** The server's verdict on a finished file (Done means Google's own answer, F1). */
   verdict: DoneAnswer | null;
   /** Held for space or waiting for a limit: asked again by itself (screens N, O, Q, R). */
-  waiting: "no_space" | WaitReason | null;
+  waiting: "no_space" | WaitReason | "retrying" | null;
   /** The link stopped before this file started (screen M). */
   notSent: boolean;
+  /** Google has it, but MaxOff has been checking it for minutes (review 1, M4). */
+  checkingLong?: boolean;
 };
 
 export type RowTone = "neutral" | "info" | "success" | "danger";
@@ -38,6 +40,11 @@ export type Row = {
   retry: boolean;
   /** Counts as finished for the overall line. */
   finished: boolean;
+  /**
+   * This file can never be sent as it is (empty, refused, unreadable, refused by Google): it never
+   * holds back "All received" (review 1, M2) and can be taken out of the list.
+   */
+  dead?: boolean;
 };
 
 const pct = (sent: number, total: number) =>
@@ -55,6 +62,15 @@ const FAILED_WORDS: Record<string, string> = {
   damaged: "Failed: damaged on the way. Send it again.",
   size_mismatch: "Google received a different size. Send it again.",
   wrong_folder: "It reached the wrong folder. Send it again.",
+};
+
+/** Why a file waits, in its row (review 1, S8: each reason in its own words). */
+const WAITING_WORDS: Record<Exclude<PageFile["waiting"], null | "no_space">, string> = {
+  busy: "waiting for your other files, starts by itself",
+  too_many: "the link's limit for now, starts by itself",
+  daily_limit: "Google's daily limit, starts by itself",
+  drive_unavailable: "the studio's Drive is away, starts by itself",
+  retrying: "couldn't reach the studio, trying again",
 };
 
 /** What a file's row says (sample §2 "Statuses", §3). */
@@ -94,7 +110,7 @@ export function rowOf(file: PageFile): Row {
     return {
       label: "Waiting",
       tone: "neutral",
-      line: `${size} · starts by itself`,
+      line: `${size} · ${WAITING_WORDS[file.waiting]}`,
       retry: false,
       finished: false,
     };
@@ -109,7 +125,12 @@ export function rowOf(file: PageFile): Row {
       return {
         label: "Uploading",
         tone: "info",
-        line: progressWords(engine.sent, engine.total),
+        // Bytes on their way count on the row (review 3, BS3), so a one-chunk file moves before
+        // Google's answer; the page's totals and its estimate stay on confirmed bytes.
+        line: progressWords(
+          Math.min(engine.total, engine.sent + (engine.inFlight ?? 0)),
+          engine.total,
+        ),
         retry: false,
         finished: false,
       };
@@ -128,20 +149,28 @@ export function rowOf(file: PageFile): Row {
       return {
         label: "Uploading",
         tone: "info",
-        line: `${size} · checking`,
+        line: file.checkingLong
+          ? `${size} · still checking… reload this page if this stays`
+          : `${size} · checking`,
         retry: false,
         finished: false,
       };
-    case "failed":
+    case "failed": {
+      const unreadable = engine.reason.startsWith("unreadable");
+      const retry = engine.canRetry && !unreadable;
       return {
-        label: "Failed",
-        tone: "danger",
-        line: engine.reason.startsWith("unreadable")
+        label: retry ? "Failed" : "Can't send",
+        tone: retry ? "danger" : "neutral",
+        line: unreadable
           ? "Couldn't read this file. It may still be copying from the camera card, or it was moved. Choose it again."
-          : "Stopped before the end. We tried several times.",
-        retry: engine.canRetry && !engine.reason.startsWith("unreadable"),
-        finished: false,
+          : retry
+            ? "Stopped before the end. We tried several times."
+            : "Google refused this file.",
+        retry,
+        finished: !retry,
+        dead: !retry,
       };
+    }
     case "refused":
       return refusedRow(engine.refused, size);
   }
@@ -167,19 +196,21 @@ function refusedRow(refused: SessionRefusal["refused"], size: string): Row {
       };
     case "empty":
       return {
-        label: "Failed",
-        tone: "danger",
+        label: "Can't send",
+        tone: "neutral",
         line: "This file is empty.",
         retry: false,
         finished: true,
+        dead: true,
       };
     default:
       return {
-        label: "Failed",
-        tone: "danger",
+        label: "Can't send",
+        tone: "neutral",
         line: "This file can't be sent.",
         retry: false,
         finished: true,
+        dead: true,
       };
   }
 }
@@ -189,6 +220,7 @@ export function rowOrder(file: PageFile): number {
   const row = rowOf(file);
   if (row.tone === "info") return 0;
   if (row.tone === "danger" && row.retry) return 1;
+  if (row.dead) return 4;
   if (!row.finished) return 2;
   return 3;
 }
@@ -207,6 +239,8 @@ export type Overall = {
   done: number;
   total: number;
   failed: number;
+  /** Files that can never be sent as they are (review 1, M2): never block "All received". */
+  unsendable: number;
   sent: number;
   bytes: number;
   /** Everything handed over is finished (done, already sent, or not sendable). */
@@ -219,10 +253,12 @@ export function overallOf(files: readonly PageFile[]): Overall {
   const started = files.filter((file) => !file.queued);
   let done = 0;
   let failed = 0;
+  let unsendable = 0;
   let moving = false;
   for (const file of started) {
     const row = rowOf(file);
     if (row.label === "Done" || row.label === "Already sent") done += 1;
+    else if (row.dead) unsendable += 1;
     else if (row.tone === "danger") failed += 1;
     if (!row.finished && !(row.tone === "danger")) moving = true;
   }
@@ -230,6 +266,7 @@ export function overallOf(files: readonly PageFile[]): Overall {
     done,
     total: started.length,
     failed,
+    unsendable,
     sent: started.reduce((n, file) => n + sentOf(file), 0),
     bytes: started.reduce((n, file) => n + file.size, 0),
     allFinished: started.length > 0 && started.every((file) => rowOf(file).finished),
@@ -240,7 +277,8 @@ export function overallOf(files: readonly PageFile[]): Overall {
 /** "8 of 12 done · 1 failed" */
 export function overallTitle(overall: Overall): string {
   const failed = overall.failed > 0 ? ` · ${overall.failed} failed` : "";
-  return `${overall.done} of ${overall.total} done${failed}`;
+  const dead = overall.unsendable > 0 ? ` · ${overall.unsendable} can't be sent` : "";
+  return `${overall.done} of ${overall.total} done${failed}${dead}`;
 }
 
 /** "3.1 GB of 5.4 GB · about 6 min left", "· paused" while offline. */

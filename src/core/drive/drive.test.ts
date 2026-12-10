@@ -302,6 +302,49 @@ describe("making a task's folder", () => {
     expect(made).toEqual(["Clients", "Cafe Mocha", "2026-11", "Brand reel"]);
   });
 
+  it("a cached folder deleted in Drive is made again before the task's folder goes in it (R3)", async () => {
+    const { store } = memoryStore();
+    const gone = new Set<string>();
+    const made: { name: string; parentId: string | null }[] = [];
+    const make = async (input: { name: string; parentId: string | null }) => {
+      if (input.parentId && gone.has(input.parentId)) throw new Error("404");
+      made.push(input);
+      return { id: `m:${input.name}:${made.length}` };
+    };
+    const base = { client: null, month: "2026-12", task: { id: "t1", title: "First" } };
+    await ensureTaskFolder({
+      store,
+      rename: noRename,
+      make,
+      accountId: "a",
+      root: ROOT,
+      folder: base,
+    });
+    const month = made.find((one) => one.name === "2026-12")!;
+    gone.add(`m:2026-12:${made.indexOf(month) + 1}`);
+    const remade: string[] = [];
+    const second = await ensureTaskFolder({
+      store,
+      rename: noRename,
+      make,
+      accountId: "a",
+      root: ROOT,
+      folder: { ...base, task: { id: "t2", title: "Second" } },
+      isGone: (error) => error instanceof Error && error.message === "404",
+      remakeParent: async (parent) => {
+        remade.push(parent.name);
+        const fresh = await make({ name: parent.name, parentId: "m:Internal:1" });
+        return store.replace(parent, fresh.id);
+      },
+    });
+    expect(remade).toEqual(["2026-12"]);
+    expect(made.at(-1)).toEqual({
+      name: "Second",
+      parentId: made.at(-2) && `m:2026-12:${made.length - 1}`,
+    });
+    expect(second.name).toBe("Second");
+  });
+
   it("renames a renamed client's folder also when the task is already filed (Q3, review S7)", async () => {
     const { store, rows } = memoryStore();
     const make = async (input: { name: string; parentId: string | null }) => ({

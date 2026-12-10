@@ -198,16 +198,19 @@ export function UploadsCardBody({
       {card.state !== "none" ? (
         <div className="border-border flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-3">
           {card.taskFolderId ? (
-            <a
-              href={driveFolderUrl(card.taskFolderId)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable inline-flex min-h-11 items-center gap-1 text-sm font-medium underline underline-offset-4 md:min-h-0"
-              data-slot="uploads-folder"
-            >
-              Open the folder in Drive
-              <ExternalLinkIcon aria-hidden className="size-3.5" />
-            </a>
+            // Opens without the studio's Google account: the task folder is shared with its link,
+            // and this card is the only place the link is shown (owner, 10 Dec 2026).
+            <Button asChild variant="secondary">
+              <a
+                href={driveFolderUrl(card.taskFolderId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-slot="uploads-folder"
+              >
+                <ExternalLinkIcon aria-hidden />
+                Open folder in Drive
+              </a>
+            </Button>
           ) : null}
           <span className="text-muted-foreground text-xs">
             Files go straight to the studio&apos;s Drive.
@@ -220,8 +223,9 @@ export function UploadsCardBody({
         </div>
       ) : null}
 
-      {/* Only once something has arrived on this link (walk, 10 Dec 2026). */}
-      {open && card.link && card.files > 0 ? (
+      {/* Only once something has arrived for this task, on this link or an earlier one (walk,
+          10 Dec 2026; review 1, S13). */}
+      {open && card.link && (card.files > 0 || card.uploaders.some((u) => u.filesDone > 0)) ? (
         <ReceivedAction solid={solid} markDoneFor={markDoneFor} onOpen={on?.received} />
       ) : null}
       {children}

@@ -338,10 +338,22 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
     p_task: step.taskId as string,
   });
   const toCached = (
-    row: { id: string | null; drive_folder_id: string | null; name: string | null } | null,
+    row: {
+      id: string | null;
+      drive_folder_id: string | null;
+      name: string | null;
+      shared_at?: string | null;
+      parent_id?: string | null;
+    } | null,
   ) =>
     row?.id && row.drive_folder_id && row.name
-      ? { id: row.id, driveFolderId: row.drive_folder_id, name: row.name }
+      ? {
+          id: row.id,
+          driveFolderId: row.drive_folder_id,
+          name: row.name,
+          sharedAt: row.shared_at ?? null,
+          parentId: row.parent_id ?? null,
+        }
       : null;
 
   return {
@@ -373,6 +385,23 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
       if (!cached) throw new Error("drive_folder_replace returned no folder");
       return cached;
     },
+    async byId(id) {
+      const { data, error } = await service
+        .from("drive_folders")
+        .select("id, drive_folder_id, name, shared_at, parent_id")
+        .eq("org_id", orgId)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(`drive_folders: ${error.message}`);
+      return toCached(data);
+    },
+    async markShared(folder) {
+      const { error } = await service.rpc("drive_folder_mark_shared", {
+        p_org: orgId,
+        p_id: folder.id,
+      });
+      if (error) throw new Error(`drive_folder_mark_shared: ${error.message}`);
+    },
     async rename(folder, name) {
       const { data, error } = await service.rpc("drive_folder_rename", {
         p_org: orgId,
@@ -399,9 +428,6 @@ export class DriveBusyError extends Error {
 const CLAIM_WAIT_MS = 15_000;
 const CLAIM_POLL_MS = 300;
 
-/** Claims this Worker is already settling: a second ask for the same folder shares the first's answer. */
-const inFlight = new Map<string, Promise<{ id: string }>>();
-
 /**
  * One maker per Drive folder across Workers, pages and devices (walk, 10 Dec 2026; the claims in
  * `drive_folder_claims`): the run that claims a key makes the folder and records it; a run that
@@ -414,19 +440,9 @@ export function folderClaims(
   clock: Clock,
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): FolderClaim {
-  return (key, make) => {
-    const slot = `${orgId}|${accountSub}|${key}`;
-    const running = inFlight.get(slot);
-    if (running) return running;
-    const settled = settleClaim(key, make).finally(() => inFlight.delete(slot));
-    inFlight.set(slot, settled);
-    return settled;
-  };
-
-  async function settleClaim(
-    key: string,
-    make: () => Promise<{ id: string }>,
-  ): Promise<{ id: string }> {
+  // The database's claim alone decides (review 2, R8: a promise shared inside a Worker could hang
+  // every request on it when the first one was cancelled).
+  return async (key, make) => {
     for (let waited = 0; waited <= CLAIM_WAIT_MS; waited += CLAIM_POLL_MS) {
       const { data, error } = await service.rpc("drive_folder_claim", {
         p_org: orgId,
@@ -438,7 +454,18 @@ export function folderClaims(
       const claim = data as { state: "yours" | "made" | "wait"; drive_folder_id?: string } | null;
       if (claim?.state === "made" && claim.drive_folder_id) return { id: claim.drive_folder_id };
       if (claim?.state === "yours") {
-        const made = await make();
+        let made: { id: string };
+        try {
+          made = await make();
+        } catch (error) {
+          // Let the claim go at once, so the next run makes the folder (review 2, R8).
+          await service.rpc("drive_folder_claim_release", {
+            p_org: orgId,
+            p_account_sub: accountSub,
+            p_key: key,
+          });
+          throw error;
+        }
         const { data: kept, error: doneError } = await service.rpc("drive_folder_claim_done", {
           p_org: orgId,
           p_account_sub: accountSub,
@@ -452,5 +479,5 @@ export function folderClaims(
       await sleep(CLAIM_POLL_MS);
     }
     throw new DriveBusyError();
-  }
+  };
 }

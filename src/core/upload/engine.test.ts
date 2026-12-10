@@ -421,6 +421,22 @@ describe("the upload engine", () => {
     expect(h.reports.find((event) => event.kind === "done")).toMatchObject({ fileId: "row-a-2" });
   });
 
+  it("reports the failure even when Google keeps losing the session (review 3, B6)", async () => {
+    const h = harness();
+    const size = 2 * KIB256;
+    // Every session is forgotten as soon as its first chunk arrives.
+    h.google.overrides.push((request) => {
+      if (request.range.startsWith("bytes 0-")) h.google.forget(request.url);
+      return undefined;
+    });
+    h.engine.add([itemOf("a", size)]);
+    await until(() => h.last("a")?.state === "failed");
+    await until(() => h.reports.some((event) => event.kind === "failed"));
+    const failed = h.reports.find((event) => event.kind === "failed");
+    expect(failed).toMatchObject({ kind: "failed", reason: "Google kept losing the upload" });
+    expect(failed && "fileId" in failed ? failed.fileId : null).toMatch(/^row-a-/);
+  });
+
   it("fails after six tries, can be retried by hand, and then finishes", async () => {
     const h = harness();
     let down = true;
@@ -836,5 +852,179 @@ describe("as fast as the line (owner, 10 Dec 2026)", () => {
     h.google.overrides.length = 0;
     h.google.release();
     await until(() => [...h.engine.snapshot().values()].every((s) => s.state === "done"));
+  });
+});
+
+describe("a done report is never given up while the page is open (review 1, M4)", () => {
+  it("keeps asking past six tries, waits while offline, and lands once the server answers", async () => {
+    let tries = 0;
+    let serverUp = false;
+    const delivered: ReportEvent[] = [];
+    const h = harness({
+      report: async (event) => {
+        if (event.kind !== "done") return;
+        tries += 1;
+        if (!serverUp) throw new Error("server unreachable");
+        delivered.push(event);
+      },
+    });
+    h.engine.add([itemOf("d", KIB256)]);
+    await until(() => tries >= 8, 60_000);
+    expect(delivered).toHaveLength(0);
+    // Offline: no more tries until the connection is back.
+    h.setOnline(false);
+    const before = tries;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(tries - before).toBeLessThanOrEqual(1);
+    serverUp = true;
+    h.setOnline(true);
+    await until(() => delivered.length === 1, 60_000);
+    expect(delivered[0]).toMatchObject({ kind: "done" });
+  });
+});
+
+describe("a file the browser can no longer read (review 1, S11)", () => {
+  it("fails as unreadable, not as a dropped connection, and is not retried", async () => {
+    const h = harness();
+    const broken = new File([bytesOf(KIB256)], "moved.mov");
+    const gone = () => Promise.reject(new DOMException("moved", "NotReadableError"));
+    Object.defineProperty(broken, "slice", {
+      value: () =>
+        Object.assign(new Blob([]), { arrayBuffer: gone, stream: () => ({}) as ReadableStream }),
+    });
+    h.google.overrides.push((request) =>
+      request.range.startsWith("bytes 0-") ? { network: true } : undefined,
+    );
+    h.engine.add([{ key: "m", file: broken, relativePath: "" }]);
+    await until(() => h.last("m")?.state === "failed", 1000);
+    expect(h.last("m")).toMatchObject({ state: "failed", canRetry: false });
+    expect((h.last("m") as { reason: string }).reason).toMatch(/^unreadable/);
+  });
+});
+
+describe("an unreachable server never drains the queue to Failed (review 3, B1)", () => {
+  it("opens that fail re-queue the file; after five in a row one probe at a time; all finish once it is back", async () => {
+    let up = false;
+    let opens = 0;
+    const google = new FakeGoogle();
+    const h = harness({
+      openSession: async (item) => {
+        opens += 1;
+        if (!up) throw new Error("unreachable");
+        return { sessionUrl: google.open(item.file.size), fileId: `row-${item.key}` };
+      },
+      fetchImpl: google.fetch,
+    });
+    h.engine.add(Array.from({ length: 12 }, (_, i) => itemOf(`u${i}`, KIB256, i + 1)));
+    await until(() => opens >= 5);
+    const whenOpen = opens;
+    // The circuit is open: a few seconds pass with at most one probe.
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(opens - whenOpen).toBeLessThanOrEqual(1);
+    expect([...h.engine.snapshot().values()].some((s) => s.state === "failed")).toBe(false);
+    up = true;
+    await until(() => [...h.engine.snapshot().values()].every((s) => s.state === "done"), 2000);
+  });
+
+  it("a file that failed and can be retried is retried by itself", async () => {
+    const h = harness();
+    let broken = true;
+    h.google.overrides.push((request) =>
+      broken && request.range.startsWith("bytes 0-") ? { status: 503 } : undefined,
+    );
+    h.engine.add([itemOf("r", KIB256)]);
+    await until(() => h.last("r")?.state === "failed", 40_000);
+    broken = false;
+    await until(() => h.last("r")?.state === "done", 10_000);
+  });
+});
+
+describe("hashing on its own (review 3, B5)", () => {
+  it("with hashFile the done report carries that digest, and a resumed file sends without reading back", async () => {
+    let asked = 0;
+    const h = harness({
+      hashFile: async () => {
+        asked += 1;
+        return "digest-from-worker";
+      },
+    });
+    h.engine.add([itemOf("w", 3 * KIB256)]);
+    await until(() => h.reports.some((event) => event.kind === "done"));
+    expect(asked).toBe(1);
+    expect(h.reports.find((event) => event.kind === "done")).toMatchObject({
+      localMd5: "digest-from-worker",
+    });
+  });
+
+  it("the done report waits for a digest still being read", async () => {
+    let release: (md5: string) => void = () => {};
+    const h = harness({ hashFile: () => new Promise<string>((resolve) => (release = resolve)) });
+    h.engine.add([itemOf("slow", KIB256)]);
+    await until(() => h.last("slow")?.state === "done");
+    expect(h.reports.some((event) => event.kind === "done")).toBe(false);
+    release("late-digest");
+    await until(() => h.reports.some((event) => event.kind === "done"));
+    expect(h.reports.find((event) => event.kind === "done")).toMatchObject({
+      localMd5: "late-digest",
+    });
+  });
+});
+
+describe("a chunk on its way (review 3, BS2, BS3)", () => {
+  it("tells the bytes in flight without counting them, and the row moves inside a chunk", async () => {
+    let sendTo: typeof fetch | null = null;
+    const sendChunk: EngineOptions["sendChunk"] = async (url, request, onSent) => {
+      const size = request.body instanceof Blob ? request.body.size : 0;
+      onSent(Math.floor(size / 2));
+      onSent(size);
+      return sendTo!(url, {
+        method: "PUT",
+        headers: { "content-range": request.contentRange },
+        body: request.body,
+        signal: request.signal,
+      });
+    };
+    const h = harness({ sendChunk });
+    sendTo = h.google.fetch;
+    const size = KIB256 + 1000;
+    h.engine.add([itemOf("a", size)]);
+    await until(() => h.last("a")?.state === "done");
+    const flying = (h.states.get("a") ?? []).filter(
+      (state) => state.state === "uploading" && state.inFlight !== undefined,
+    );
+    expect(flying.length).toBeGreaterThan(0);
+    // The confirmed count never includes bytes still in flight.
+    for (const state of flying) {
+      if (state.state === "uploading") expect(state.sent % KIB256).toBe(0);
+    }
+    expect(holdsFile(h.sessionOf(), size)).toBe(true);
+  });
+
+  it("gives up a chunk that sends nothing for a minute, asks Google, and sends it again", async () => {
+    let sendTo: typeof fetch | null = null;
+    let stalls = 1;
+    const sendChunk: EngineOptions["sendChunk"] = (url, request) => {
+      if (stalls > 0 && request.body !== null) {
+        stalls -= 1;
+        // Never a byte, never an answer: only the engine's own stop ends it.
+        return new Promise((_, reject) =>
+          request.signal.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          ),
+        );
+      }
+      return sendTo!(url, {
+        method: "PUT",
+        headers: { "content-range": request.contentRange },
+        body: request.body,
+        signal: request.signal,
+      });
+    };
+    const h = harness({ sendChunk });
+    sendTo = h.google.fetch;
+    h.engine.add([itemOf("a", KIB256)]);
+    await until(() => h.last("a")?.state === "done", 5_000);
+    expect(holdsFile(h.sessionOf(), KIB256)).toBe(true);
+    expect(stalls).toBe(0);
   });
 });
