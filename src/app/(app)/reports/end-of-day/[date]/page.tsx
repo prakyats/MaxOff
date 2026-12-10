@@ -72,25 +72,30 @@ export default async function EndOfDayReportPage({
         description={EOD_REPORT_DESCRIPTION}
         help={EOD_REPORT_DESCRIPTION}
       />
-      <div className="mb-4 flex min-h-11 items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h2 data-slot="eod-date" className="flex h-5 items-center text-sm font-semibold">
-            {eodDateHeading(date, today)}
-          </h2>
-          {note ? (
-            <p data-slot="eod-live-note" className="text-muted-foreground text-sm">
-              {note}
-            </p>
-          ) : saved ? (
-            // A saved day keeps the live note's line (when it was saved), so nothing moves when
-            // the page arrives.
-            <p data-slot="eod-saved-note" className="text-muted-foreground text-sm">
-              {savedNote(saved.generatedAt)}
-            </p>
-          ) : null}
-        </div>
+      {/* The day and its ‹ › on one 44 px line (the arrows' height), the note under it at full
+          width, so a long live note never pushes the page down past its skeleton. */}
+      <div className="flex min-h-11 items-center gap-2">
+        <h2
+          data-slot="eod-date"
+          className="flex h-5 min-w-0 flex-1 items-center text-sm font-semibold"
+        >
+          {eodDateHeading(date, today)}
+        </h2>
         <EodDayArrows date={date} today={today} />
       </div>
+      {note ? (
+        <p data-slot="eod-live-note" className="text-muted-foreground mb-4 text-sm">
+          {note}
+        </p>
+      ) : saved ? (
+        // A saved day keeps the live note's line (when it was saved), so nothing moves when the
+        // page arrives.
+        <p data-slot="eod-saved-note" className="text-muted-foreground mb-4 text-sm">
+          {savedNote(saved.generatedAt)}
+        </p>
+      ) : (
+        <div className="mb-4" />
+      )}
     </>
   );
   if (state === "future") {

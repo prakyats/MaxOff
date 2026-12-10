@@ -19,20 +19,18 @@ export default function Loading() {
         help={EOD_REPORT_DESCRIPTION}
       />
       <div role="status" aria-busy="true" aria-label="Loading the report" data-slot="loading-eod">
-        {/* The day and its note on the left, the day arrows (44 px each) at the right. */}
-        <div className="mb-4 flex min-h-11 items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div data-slot="eod-date" className="flex h-5 items-center">
-              <Skeleton className="h-4 w-44" />
-            </div>
-            <div className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-52 max-w-full" />
-            </div>
+        {/* The day and its ‹ › on one 44 px line, then the note's line at full width. */}
+        <div className="flex min-h-11 items-center gap-2">
+          <div data-slot="eod-date" className="flex h-5 min-w-0 flex-1 items-center">
+            <Skeleton className="h-4 w-44" />
           </div>
           <div className="flex shrink-0 items-center">
             <Skeleton className="m-3.5 size-4 rounded-sm" />
             <Skeleton className="m-3.5 size-4 rounded-sm" />
           </div>
+        </div>
+        <div className="mb-4 flex h-5 items-center">
+          <Skeleton className="h-3.5 w-52 max-w-full" />
         </div>
         <EodReportSkeleton />
       </div>

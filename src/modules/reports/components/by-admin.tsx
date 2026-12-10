@@ -92,7 +92,12 @@ function Tile({
       >
         {value}
       </span>
-      {note ? <span className="text-muted-foreground text-xs">{note}</span> : null}
+      {/* Two lines' room below a laptop, whatever the words (the skeleton's), one line from lg. */}
+      {note ? (
+        <span className="text-muted-foreground line-clamp-2 min-h-8 text-xs lg:min-h-0">
+          {note}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -169,7 +174,10 @@ export function TeamStrip({
           }
         />
       </div>
-      <p className="text-muted-foreground text-xs" data-slot="team-strip-compared">
+      <p
+        className="text-muted-foreground line-clamp-2 min-h-8 text-xs lg:min-h-0"
+        data-slot="team-strip-compared"
+      >
         {compared}
       </p>
     </div>
