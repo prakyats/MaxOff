@@ -703,7 +703,9 @@ test.describe("Reports at a glance, part 2", () => {
   }, info) => {
     const isPhone = info.project.name !== "desktop";
     const [y, m] = todayIST().split("-").map(Number) as [number, number];
-    const past = new Date(Date.UTC(y, m - 3, 1));
+    // Last month: the seeded members joined 40 days ago (seed.sql), so it always has them; three
+    // months back had nobody from each month's 10th or 11th on (CI 48612445130, 11 Dec 2026).
+    const past = new Date(Date.UTC(y, m - 2, 1));
     const month = `${past.getUTCFullYear()}-${String(past.getUTCMonth() + 1).padStart(2, "0")}`;
     const days = new Date(Date.UTC(past.getUTCFullYear(), past.getUTCMonth() + 1, 0)).getUTCDate();
     const main = page.locator("main");
