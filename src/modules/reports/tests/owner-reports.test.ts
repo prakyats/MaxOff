@@ -25,7 +25,8 @@ import {
   stageWords,
   sumBoard,
   summaryExtras,
-  trendArrow,
+  countTrend,
+  pointsTrend,
 } from "../domain/owner-reports";
 import {
   clippedWords,
@@ -363,14 +364,19 @@ describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", (
   });
 
   it("trends, the today tick and the period before, in few words", () => {
-    expect(trendArrow(11, 3)).toBe("▲8");
-    expect(trendArrow(2, 5)).toBe("▼3");
-    expect(trendArrow(4, 4)).toBe("=");
+    expect(countTrend(30, 34, "Nov")).toEqual({ text: "4 fewer than Nov", tone: "better" });
+    expect(countTrend(5, 2, "Nov")).toEqual({ text: "3 more than Nov", tone: "worse" });
+    expect(countTrend(4, 4, "Nov")).toEqual({ text: "same as Nov", tone: "same" });
+    expect(pointsTrend(48, 42, "Nov")).toEqual({ text: "6 pts better than Nov", tone: "better" });
+    expect(pointsTrend(71, 80, "Nov")).toEqual({ text: "9 pts worse than Nov", tone: "worse" });
+    expect(pointsTrend(90, 88, null)).toEqual({ text: "2 pts better", tone: "better" });
+    expect(pointsTrend(91, 90, null)).toEqual({ text: "1 pt better", tone: "better" });
+    expect(pointsTrend(90, 90, "Nov")).toEqual({ text: "same as Nov", tone: "same" });
     expect(periodShare(monthOf(TODAY), TODAY)).toBeCloseTo((25 / 30) * 100);
     expect(periodShare(monthOf("2026-10-05"), TODAY)).toBe(100);
     expect(periodShare(monthOf("2026-12-05"), TODAY)).toBe(0);
-    expect(previousWords(monthOf(TODAY), TODAY)).toBe("vs Oct");
-    expect(previousWords(weekOf(TODAY), TODAY)).toBe("vs last week");
+    expect(previousWords(monthOf(TODAY), TODAY)).toBe("Oct");
+    expect(previousWords(weekOf(TODAY), TODAY)).toBe("last week");
     expect(periodPhrase(monthOf(TODAY), TODAY)).toBe("this month");
     expect(periodPhrase(monthOf("2026-10-05"), TODAY)).toBe("in October 2026");
     expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
@@ -419,10 +425,19 @@ describe("the By Admin card's words (owner 1 Dec 2026)", () => {
       tone: "good",
     });
     expect(clientKeyNumber(facts({ planned: 7, done: 3, held: 4 }))).toEqual({
-      text: "On hold",
+      text: "4 on hold",
       tone: "quiet",
     });
-    expect(clientKeyNumber(facts())).toEqual({ text: "Nothing planned", tone: "quiet" });
+    // Locked drawing: on hold before on track ("3 on hold" for Evergreen Realty).
+    expect(clientKeyNumber(facts({ planned: 9, done: 4, onTrack: 2, held: 3 }))).toEqual({
+      text: "3 on hold",
+      tone: "quiet",
+    });
+    expect(clientKeyNumber(facts({ planned: 7, done: 3, onTrack: 4 }))).toEqual({
+      text: "4 on track",
+      tone: "quiet",
+    });
+    expect(clientKeyNumber(facts())).toEqual({ text: "Nothing planned", tone: "warn" });
   });
 
   it("approves in, in hours under a day and days after", () => {

@@ -116,7 +116,7 @@ export function eodCalendar(input: {
   return { blanks: (istWeekday(input.from) + 6) % 7, cells };
 }
 
-function cellLabel(
+export function cellLabel(
   date: ISODate,
   state: EodCalendarCell["state"],
   off: boolean,
@@ -128,7 +128,10 @@ function cellLabel(
   if (off) return `${day}: day off`;
   if (state === "missing") return `${day}: not saved`;
   if (!bars) return `${day}: saved`;
-  return `${day}: ${bars.done} deliverables done, ${bars.tasks} tasks completed, ${bars.overdue} overdue at close`;
+  // One or many in the words a screen reader says ("1 deliverable done", owner's walk C4).
+  const deliverables = bars.done === 1 ? "deliverable" : "deliverables";
+  const tasks = bars.tasks === 1 ? "task" : "tasks";
+  return `${day}: ${bars.done} ${deliverables} done, ${bars.tasks} ${tasks} completed, ${bars.overdue} overdue at close`;
 }
 
 // The pace card -----------------------------------------------------------------------------------

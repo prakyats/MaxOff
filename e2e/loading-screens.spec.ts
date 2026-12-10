@@ -61,8 +61,13 @@ test.describe.configure({ mode: "parallel" });
  */
 const TRACE_TOLERANCE = 1;
 
-/** A point the skeleton must meet: its selector while held, and the page's once settled. */
-type Point = { held: string; settled: string };
+/**
+ * A point the skeleton must meet: its selector while held, and the page's once settled.
+ * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
+ * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
+ * is still traced on a phone.
+ */
+type Point = { held: string; settled: string; laptopOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -484,8 +489,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "client work",
     trace: {
       "team strip": {
-        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2) > div:first-child',
         settled: '[data-slot="team-strip"]',
+      },
+      // The jump list under the tiles and their compared line (locked drawing, page 3).
+      "jump list": {
+        held: '[data-slot="loading-admin-jump"]',
+        settled: '[data-slot="admin-jump-list"]',
       },
       "view switch": {
         held: '[data-slot="client-work-view"]',
@@ -665,10 +675,12 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="team-month-glance-loading"]',
         settled: '[data-slot="team-month-glance"]',
       },
-      // v3.12 (locked design): Expenses to pay beside it, its people list a fixed four rows.
+      // v3.12 (locked design): Expenses to pay beside it on a laptop, its people list a fixed four
+      // rows; on a phone it follows By person and sizes to its content (owner, 10 Dec 2026).
       "expenses to pay": {
         held: '[data-slot="loading-month-expenses"]',
         settled: '[data-slot="month-expenses"]',
+        laptopOnly: true,
       },
       "the first person": {
         held: '[data-slot="loading-team-month-rows"] > :first-child',
@@ -983,8 +995,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): the deliverable summary and Key people under the two active projects, then the
-  // contacts under the tasks line.
+  // Owner; locked drawing, page 4): the deliverable summary first with Key people beside it, the
+  // two active projects under them, then the contacts.
   {
     role: "owner",
     path: "/clients/:client",
@@ -992,17 +1004,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
-      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      // The Owner's deliverable summary, first (locked drawing, page 4).
       "deliverables summary": {
         held: '[data-slot="loading-client-deliverables"]',
         settled: '[data-slot="client-deliverables"]',
       },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
+        held: '[data-slot="loading-client-overview"] > div:first-child > div:last-child > div:first-child',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3) ul',
         settled: '[data-slot="contact-list"]',
       },
     },
@@ -1231,8 +1243,18 @@ async function topsOf(page: Page, selectors: Record<string, string>) {
   }, selectors);
 }
 
-function pick(trace: Readonly<Record<string, Point>>, side: keyof Point): Record<string, string> {
+function pick(
+  trace: Readonly<Record<string, Point>>,
+  side: "held" | "settled",
+): Record<string, string> {
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
+}
+
+/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
+  return Object.fromEntries(
+    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+  );
 }
 
 /** Every traced point that moved past `TRACE_TOLERANCE` (or is missing on either side). */
@@ -1291,7 +1313,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
           await screen.beforeMeasure?.(page);
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {
@@ -1311,11 +1334,10 @@ for (const role of ["owner", "admin", "staff"] as const) {
           // What the page settles to, hydrated: a control may still take its final size then.
           await hydrated(page);
           await screen.settle?.(page);
-          const settled = await topsOf(page, pick(screen.trace, "settled"));
-          expect(
-            movesOf(screen.trace, skeleton, settled),
-            "nothing moves when the data arrives",
-          ).toEqual([]);
+          const settled = await topsOf(page, pick(trace, "settled"));
+          expect(movesOf(trace, skeleton, settled), "nothing moves when the data arrives").toEqual(
+            [],
+          );
         } finally {
           held.release();
           await remove?.();
@@ -1459,7 +1481,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
           const loading = page.locator(`[${screen.marker}]`);
           await expect(loading).toBeVisible();
           await held.held;
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {

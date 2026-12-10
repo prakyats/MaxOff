@@ -225,6 +225,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 - **pgTAP `81_session_bundle` test 21 (8 Dec 2026): "have 4, want 3"** on main's push run 48010089061; the same commit passed on its PR run. **Fix:** find which row the count picks up from a neighbouring fixture (likely a time- or order-dependent read), never loosen the count.
 - **`auth.spec.ts:80` [desktop] (8 Dec 2026)** failed once on #212's run 48059952231 and passed on the owner-approved re-run. **Fix:** capture a trace on the next red; never a longer timeout.
+- **`phone-inp.spec.ts:91` [mobile] owner, "/approvals → /tasks: the tab's INP" 256 ms against ≤ 200 (10 Dec 2026, #218 reports-parity, run 48466829234 shard 7).** The only red of that run. #218 doesn't touch Approvals, Tasks or the shell. The advisor did the one standing-OK `rerun-failed-jobs` (attempt 2). **Fix:** as the 2 Dec entry: a same-machine A/B with CPU ×4 on the next red; never a higher limit.
 - **`instant-skeleton.spec.ts:635` [mobile] (8 Dec 2026)** failed once on #212's run 48059952231 and passed on the owner-approved re-run. **Fix:** capture a trace on the next red; never a longer timeout.
 - **`eod-report.spec.ts:109` [desktop] "lists today live and yesterday…" (8 Dec 2026, #213's run 48016473514 shard 2; passed on its one re-run, owner OK).** The click on the Reports landing's "End of day" row timed out: Playwright found the row visible, but the fixed push banner (`data-slot="push-banner"`, `data-state="denied"`, at the viewport bottom) intercepted the pointer, and the click retried until the 30 s test timeout. Passed on 058b1321 with the same landing layout. **Fix:** scroll the row above the bottom bands before tapping (or let the landing's bottom padding always clear the push band), never a longer timeout.
 - **`complete-prompt.spec.ts:146` [mobile-lg] "the first deliverable is only marked; the last one asks…" (8 Dec 2026, #213's run 48016473514 shard 9; passed on its one re-run, owner OK).** The project page read "0 of 2 deliverables done", want 1, right after marking the first: a read before the mark landed. Client work, untouched by v3.11. **Fix:** wait for the mark's settled state (the row's done state) before reading the count.
@@ -245,7 +246,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   | `phase-v32-today` while in progress (`mobile.spec:329` large-text names at 50 px ×3, `extra-work:476`, `where-work-is-stuck:97` + `owner-assignee:60` 44 px targets) | 6 | the branch's own deterministic reds, fixed before it merged; `mobile.spec` large text green on main now (82/82 locally, 3 repeats) |
   | `task-page.spec:720` Jump to latest | 2 | fixed in #197 (the IST-midnight seed order) |
   | `instant-skeleton.spec:529` bar tab → Tasks | 3 | watched: a red now attaches its RSC timeline and kept keys (tooling PR) |
-  | `phone-inp.spec` | 1 | watched |
+  | `phone-inp.spec` | 2 | watched (2nd: #218, 10 Dec 2026) |
   | `tasks.spec:1000` (main push 46833691502) | 1 | fixed (`fix-tasks-spec-hydrated`, e5f30470: wait for hydration before the first write) |
   | `client-work.spec:220` | 1 | a slow server-side create; diagnostics added (tooling PR) |
   | infra only (aggregate / port clash) | 2 | not a spec |

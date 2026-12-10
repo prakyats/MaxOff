@@ -22,6 +22,42 @@ export default async function Loading() {
   const projects = member !== null && can(member.role, "projects.manage");
   // The Owner's deliverable summary (owner 30 Nov 2026): the same check as the page.
   const summary = member !== null && can(member.role, "reports.all");
+  const keyPeople = (
+    <>
+      {/* "Key people" (PP-client-3): the heading, Admin and Primary contact side by side, then
+          the Call and Drive buttons (most clients have a phone or a folder). */}
+      <div
+        aria-hidden
+        className="border-border bg-card shadow-raised flex flex-col gap-3 rounded-lg border px-4 py-3"
+      >
+        <span className="flex h-4 items-center">
+          <Skeleton className="h-3 w-20" />
+        </span>
+        <div className="grid grid-cols-2 gap-x-4">
+          {[0, 1].map((cell) => (
+            <div key={cell} className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex h-4 items-center">
+                <Skeleton className="h-3 w-16" />
+              </span>
+              <span className="flex h-5 items-center gap-1.5">
+                {/* The Admin's photo beside their name (#89). */}
+                {cell === 0 ? <Skeleton className="size-5 shrink-0 rounded-full" /> : null}
+                <Skeleton className="h-3.5 w-28 max-w-full" />
+              </span>
+            </div>
+          ))}
+        </div>
+        {/* Wrapped as the page wraps them, never past the edge at large text. */}
+        <div className="flex flex-wrap gap-2">
+          {/* The Call button's own height from md (34 px: its 20 px line, py-1.5 and border). */}
+          <Skeleton className="h-11 w-36 max-w-full rounded-lg md:h-8.5" />
+          <Skeleton className="h-11 w-32 max-w-full rounded-lg md:h-8.5" />
+        </div>
+      </div>
+      {/* "N open tasks labelled ‹client›" (kickoff 7 decision 20). */}
+      <Skeleton aria-hidden className="h-11 w-full rounded-lg" />
+    </>
+  );
   return (
     <div
       role="status"
@@ -30,6 +66,14 @@ export default async function Loading() {
       data-slot="loading-client-overview"
       className="flex flex-col gap-4"
     >
+      {/* Locked drawing (page 4): for the Owner the summary first, "Key people" and the open
+          tasks beside it on a laptop, as on the page. */}
+      {summary ? (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <ClientDeliverablesSkeleton />
+          <div className="flex min-w-0 flex-col gap-4">{keyPeople}</div>
+        </div>
+      ) : null}
       {/* L6: the active projects first (heading, two rows with their meter), for client work. */}
       {projects ? (
         <div aria-hidden className="flex flex-col gap-2">
@@ -79,40 +123,7 @@ export default async function Loading() {
           </ul>
         </div>
       ) : null}
-      {/* The Owner's deliverable summary, under the active projects as on the page. */}
-      {summary ? <ClientDeliverablesSkeleton /> : null}
-      {/* "Key people" (PP-client-3): the heading, Admin and Primary contact side by side, then
-          the Call and Drive buttons (most clients have a phone or a folder). */}
-      <div
-        aria-hidden
-        className="border-border bg-card shadow-raised flex flex-col gap-3 rounded-lg border px-4 py-3"
-      >
-        <span className="flex h-4 items-center">
-          <Skeleton className="h-3 w-20" />
-        </span>
-        <div className="grid grid-cols-2 gap-x-4">
-          {[0, 1].map((cell) => (
-            <div key={cell} className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex h-4 items-center">
-                <Skeleton className="h-3 w-16" />
-              </span>
-              <span className="flex h-5 items-center gap-1.5">
-                {/* The Admin's photo beside their name (#89). */}
-                {cell === 0 ? <Skeleton className="size-5 shrink-0 rounded-full" /> : null}
-                <Skeleton className="h-3.5 w-28 max-w-full" />
-              </span>
-            </div>
-          ))}
-        </div>
-        {/* Wrapped as the page wraps them, never past the edge at large text. */}
-        <div className="flex flex-wrap gap-2">
-          {/* The Call button's own height from md (34 px: its 20 px line, py-1.5 and border). */}
-          <Skeleton className="h-11 w-36 max-w-full rounded-lg md:h-8.5" />
-          <Skeleton className="h-11 w-32 max-w-full rounded-lg md:h-8.5" />
-        </div>
-      </div>
-      {/* "N open tasks labelled ‹client›" (kickoff 7 decision 20). */}
-      <Skeleton aria-hidden className="h-11 w-full rounded-lg" />
+      {summary ? null : keyPeople}
       <div aria-hidden className="flex flex-col gap-2">
         <div className="flex min-h-11 items-center justify-between">
           <Skeleton className="h-4 w-20" />

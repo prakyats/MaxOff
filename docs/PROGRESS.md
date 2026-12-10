@@ -58,6 +58,7 @@
 | v3.11 Tasks by person rows | `phase-v311-tasks-by-person` | built; check green locally (no Docker: pgTAP + e2e in CI) | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v311-tasks-by-person.md` |
 | v3.13 End of day (calendar + pace) + pay-day reminder | `phase-v313-end-of-day` (#212) | calendar matched to the locked drawing (owner answers A–H); pay-day reminder built (migration + pgTAP 180–181, not run locally: no Docker); local, not pushed | after v3.11 + v3.12 merge: merge main → check → ONE push (PR run + speed A/B) → owner walk | `docs/handoff/phase-v313-end-of-day.md` |
 | fix: stale tab after a deploy | `fix-stale-deploy-reload` (#217) | "MaxOff was updated · Reload" instead of the error screen; input kept; **owner walk passed 10 Dec** | full PR run on the new head → merge (advisor) | `docs/handoff/fix-stale-deploy-reload.md` |
+| Reports parity (to the locked drawing) | `reports-parity` | all owner answers built; main merged; check green | ONE push → PR full CI + A/B → owner walk | `docs/handoff/reports-parity.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).

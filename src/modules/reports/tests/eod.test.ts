@@ -10,6 +10,7 @@ import {
   decisionLines,
   type EodReport,
   eodDateHeading,
+  eodListHeading,
   eodDayState,
   eodHref,
   eodListEntries,
@@ -28,9 +29,11 @@ import {
   savedNote,
   taskDetail,
   adminRowLine,
+  attendanceDots,
   attendanceRow,
   eodStrip,
   PACE_WORDS,
+  taskBoxes,
   tasksRow,
 } from "../domain/eod";
 
@@ -238,13 +241,16 @@ describe("live, saved or still to come (decision 17)", () => {
     expect(liveNote("today", "05:00")).toBe("Live: today so far. It saves tomorrow morning.");
     expect(liveNote("saved", "05:00")).toBeNull();
     // A saved day says when, in IST, on the live note's line.
-    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5:00 am.");
+    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5:00 am");
   });
 
   it("names the day and its address", () => {
-    expect(eodDateHeading(TODAY, TODAY)).toBe("Today · Wed 7 Oct 2026");
-    expect(eodDateHeading("2026-10-06", TODAY)).toBe("Yesterday · Tue 6 Oct 2026");
-    expect(eodDateHeading("2026-10-01", TODAY)).toBe("Thu 1 Oct 2026");
+    // As drawn: the date only, today and yesterday too (the note says live or saved).
+    expect(eodDateHeading(TODAY)).toBe("Wed 7 Oct 2026");
+    expect(eodDateHeading("2026-10-06")).toBe("Tue 6 Oct 2026");
+    // The End of day list keeps its "Today ·" / "Yesterday ·" words.
+    expect(eodListHeading(TODAY, TODAY)).toBe("Today · Wed 7 Oct 2026");
+    expect(eodListHeading("2026-10-06", TODAY)).toBe("Yesterday · Tue 6 Oct 2026");
     expect(eodHref("2026-10-06")).toBe("/reports/end-of-day/2026-10-06");
     expect(parseEodDate("2026-10-06")).toBe("2026-10-06");
     expect(parseEodDate("yesterday")).toBeNull();
@@ -454,8 +460,9 @@ describe("v3.1 one truth: the end-of-day report v2", () => {
     const parsed = parseEodReport(report());
     const counts = { ...parsed!.attendance.counts, in: 5, waiting: 2, absent: 1, on_leave: 0 };
     expect(attendanceRow(counts)).toBe(
-      ["In 5", "1 absent", "2 waiting"]
+      ["In 5"]
         .concat(counts.late > 0 ? [`${counts.late} late`] : [])
+        .concat(["2 not decided", "1 absent"])
         .concat(counts.left_early > 0 ? [`${counts.left_early} left early`] : [])
         .concat(counts.end_not_recorded > 0 ? [`${counts.end_not_recorded} not ended`] : [])
         .concat(counts.overtime > 0 ? [`${counts.overtime} overtime`] : [])
@@ -469,6 +476,63 @@ describe("v3.1 one truth: the end-of-day report v2", () => {
     };
     expect(personStatus(person)).toBe("Waiting for you");
     expect(personStatus({ ...person, proposed: true })).toBe("Absent (proposed) · waiting");
+    // A saved day says how it closed (owner's walk, 10 Dec 2026).
+    expect(personStatus(person, true)).toBe("Waiting at close");
+    expect(personStatus({ ...person, proposed: true }, true)).toBe(
+      "Absent (proposed) · waiting at close",
+    );
+  });
+
+  it("names the late starts and the days not decided, and gives a dot per person", () => {
+    const parsed = parseEodReport(report());
+    const base = parsed!.attendance.people[0]!;
+    const late = {
+      ...base,
+      name: "Arjun",
+      status: "present" as const,
+      waiting: false,
+      proposed: false,
+      late_minutes: 38,
+      started_at: "2026-12-17T05:08:00.000Z",
+    };
+    const waiting = { ...base, name: "Rohan", status: null, waiting: true, proposed: false };
+    const inside = { ...late, name: "Isha", late_minutes: null };
+    const counts = {
+      ...parsed!.attendance.counts,
+      in: 3,
+      late: 1,
+      waiting: 1,
+      absent: 0,
+      on_leave: 0,
+      not_started: 0,
+      left_early: 0,
+      end_not_recorded: 0,
+      overtime: 0,
+    };
+    expect(attendanceRow(counts, [late, waiting, inside])).toBe(
+      "In 3 · 1 late (Arjun, 10:38 am) · 1 not decided (Rohan)",
+    );
+    expect(attendanceDots([waiting, late, inside])).toEqual(["in", "late", "undecided"]);
+  });
+
+  it("puts the day's tasks in five boxes, Overdue the only red", () => {
+    const parsed = parseEodReport(report());
+    const boxes = taskBoxes({
+      ...parsed!.tasks,
+      completed: { ...group(7), freelance: 0 },
+      handed_in: { ...group(3), freelance: 0 },
+      created: { ...group(5), freelance: 0 },
+      overdue: { ...group(9), freelance: 0 },
+      cancelled: { ...group(1), freelance: 0 },
+    });
+    expect(boxes.map((box) => `${box.value} ${box.label}`)).toEqual([
+      "7 Done",
+      "3 Handed in",
+      "5 Created",
+      "9 Overdue",
+      "1 Cancelled",
+    ]);
+    expect(boxes.filter((box) => box.tone === "danger").map((box) => box.key)).toEqual(["overdue"]);
   });
 
   it("puts tasks in one row, handed-in ones as waiting for you", () => {

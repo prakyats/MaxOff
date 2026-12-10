@@ -117,19 +117,10 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   const adminName = client.adminId ? (people.runnerNames[client.adminId] ?? "An Admin") : null;
   const adminFace = client.adminId ? people.faces[client.adminId] : undefined;
 
-  return (
-    <div className="flex flex-col gap-4" data-slot="client-overview">
-      {active ? <ActiveProjects clientId={client.id} projects={active} /> : null}
-      {summary ? (
-        <Suspense fallback={<ClientDeliverablesSkeleton slot="client-deliverables-loading" />}>
-          <DeliverablesSummary
-            clientId={client.id}
-            today={today}
-            period={summaryPeriod}
-            facts={summary}
-          />
-        </Suspense>
-      ) : null}
+  // Locked drawing (page 4, owner 8 Dec 2026): for the Owner the deliverable summary comes first,
+  // with "Key people" and the open tasks beside it on a laptop; the active projects follow.
+  const keyPeople = (
+    <>
       {/* PP-client-3: "Key people", one compact two-column strip: who runs it and whom to call,
           with Call and the Drive folder under them. */}
       <section
@@ -204,6 +195,28 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
       </section>
 
       <ClientTasksLine clientId={client.id} clientName={client.name} count={openTasks} />
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-4" data-slot="client-overview">
+      {summary ? (
+        <div
+          className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+          data-slot="client-overview-top"
+        >
+          <Suspense fallback={<ClientDeliverablesSkeleton slot="client-deliverables-loading" />}>
+            <DeliverablesSummary
+              clientId={client.id}
+              today={today}
+              period={summaryPeriod}
+              facts={summary}
+            />
+          </Suspense>
+          <div className="flex min-w-0 flex-col gap-4">{keyPeople}</div>
+        </div>
+      ) : null}
+      {active ? <ActiveProjects clientId={client.id} projects={active} /> : null}
+      {summary ? null : keyPeople}
 
       <section aria-labelledby="contacts-title" className="flex flex-col gap-2">
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">

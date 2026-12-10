@@ -146,7 +146,7 @@ export function quickWords(quick: readonly StageFact[]): string {
 
 /** "3 done · longest 22.4 d". */
 export function stepWords(fact: Pick<StageFact, "ticks" | "longestDays">): string {
-  return `${fact.ticks} done · longest ${shortDays(fact.longestDays)}`;
+  return `done ${fact.ticks} ${fact.ticks === 1 ? "time" : "times"} · longest ${shortDays(fact.longestDays)}`;
 }
 
 /** One project with its slowest stage of the period. */
@@ -173,9 +173,10 @@ export function projectRows(projects: readonly StageProject[]): ProjectRow[] {
 
 /** "Client A · slowest: Ideation 15.1 d", or "Client B · every stage under an hour". */
 export function projectWords(row: ProjectRow): string {
-  const client = row.project.clientName;
-  if (row.slowest.medianDays < QUICK_DAYS) return `${client} · every stage under an hour`;
-  return `${client} · slowest: ${row.slowest.stageName} ${shortDays(row.slowest.medianDays)}`;
+  // Locked drawing (page 5): the client is in the row's title ("Client · Project"), the time on
+  // the right; the sub-line names the stage only.
+  if (row.slowest.medianDays < QUICK_DAYS) return "every stage under an hour";
+  return `slowest: ${row.slowest.stageName}`;
 }
 
 // v3.10 (locked 3 Dec 2026) -------------------------------------------------------------------------
@@ -188,7 +189,7 @@ export type WaitingStage = {
   buckets: [number, number, number, number, number];
 };
 
-export const AGE_LABELS = ["<1 d", "1–<2 d", "2–3 d", "over 3–<5 d", "≥5 d"] as const;
+export const AGE_LABELS = ["<1 d", "1–<2 d", "2–<3 d", "over 3–<5 d", "≥5 d"] as const;
 
 /** Waiting by age: the five buckets over every stage (they add up to the open count). */
 export function ageBuckets(stages: readonly WaitingStage[]): {
@@ -216,7 +217,7 @@ export function tomorrowWords(buckets: readonly number[]): { text: string; quiet
   const next = buckets[2] ?? 0;
   if (next <= 0) return { text: "None reach 3 days tomorrow.", quiet: true };
   return {
-    text: `${next} ${next === 1 ? "reaches" : "reach"} 3 days tomorrow if nothing moves.`,
+    text: `${next} ${next === 1 ? "reaches" : "reach"} 3 days tomorrow if nothing moves (the 2–<3 d bucket).`,
     quiet: false,
   };
 }

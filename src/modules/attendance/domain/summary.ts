@@ -159,12 +159,14 @@ export type MonthCalendar = {
  * left"; an earlier month "21 working days".
  */
 export function teamMonthWords(calendar: MonthCalendar, people: number): string {
-  const who = `${people} ${people === 1 ? "person" : "people"}`;
-  if (!calendar.current) return `${calendar.working} working days · ${who}`;
+  // No-break spaces: "· 9 people" never splits across lines; a line may break only before the "·"
+  // (owner's phone walk, 10 Dec 2026).
+  const who = `·\u00a0${people}\u00a0${people === 1 ? "person" : "people"}`;
+  if (!calendar.current) return `${calendar.working} working days ${who}`;
   const left = calendar.working - calendar.gone;
   return calendar.todayWorking
-    ? `Working day ${calendar.gone + 1} of ${calendar.working} · ${calendar.gone} gone, ${left} left including today · ${who}`
-    : `${calendar.gone} gone, ${left} left · ${who}`;
+    ? `Working day ${calendar.gone + 1} of ${calendar.working} · ${calendar.gone} gone, ${left} left including today ${who}`
+    : `${calendar.gone} gone, ${left} left ${who}`;
 }
 
 const SHORT_MONTHS = [

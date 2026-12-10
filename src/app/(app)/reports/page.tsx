@@ -209,7 +209,7 @@ async function TeamSection({
   summaries: Promise<MonthSummary[]>;
   /** The month's working days (the Work card's read, the same promise: no second read). */
   work: Promise<LandingWork>;
-  claims: Promise<{ amount: number; expenseDate: string }[] | null>;
+  claims: Promise<{ memberId: string; amount: number; expenseDate: string }[] | null>;
   monthFirst: string;
 }) {
   const [people, days, unpaid] = await Promise.all([summaries, work, claims]);

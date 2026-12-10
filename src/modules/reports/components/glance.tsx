@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 
@@ -107,15 +108,18 @@ export function PartCount({
       data-part={part}
     >
       <span aria-hidden className={cn("size-2.5 shrink-0 self-center rounded-sm", swatch)} />
-      <strong
-        className={cn(
-          "text-right text-lg font-semibold tabular-nums sm:min-w-[1.4em] sm:text-xl",
-          value > 0 && tone ? TONE_TEXT[tone] : undefined,
-        )}
-      >
-        {value}
-      </strong>
-      <span className="text-muted-foreground whitespace-nowrap">{label}</span>
+      {/* The number and its word stay on one line ("5 Overdue"); only `extra` wraps. */}
+      <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap sm:gap-2">
+        <strong
+          className={cn(
+            "text-right text-lg font-semibold tabular-nums sm:min-w-[1.4em] sm:text-xl",
+            value > 0 && tone ? TONE_TEXT[tone] : undefined,
+          )}
+        >
+          {value}
+        </strong>
+        <span className="text-muted-foreground">{label}</span>
+      </span>
       {extra}
     </div>
   );
@@ -128,6 +132,10 @@ export function PartCount({
  */
 export const ADMIN_COUNTS =
   "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] sm:gap-x-3.5";
+
+/** A jump-list line: dot, name, bar, done/planned; 44 px tall. Also drawn by the skeleton. */
+export const JUMP_ROW_CLASS =
+  "focus-visible:ring-ring grid min-h-11 w-full grid-cols-[0.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2.5 px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
 export const COMPACT_COUNTS =
   "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5";
@@ -196,16 +204,19 @@ export function MonthClock({
   daysLeft,
   clockWords,
   action,
+  actionLine,
   caption,
 }: {
   facts: BoardFacts;
   /** v3.7 the landing's Work card: the line over the track ("56% of working days gone · 48% done"). */
-  caption?: string;
+  caption?: string | undefined;
   /**
    * v3.4 (owner 2 Dec 2026): the By Admin card's next action at the line's end. The pace words
    * ("On pace", "2 a day to finish") are gone everywhere: the owner found them unhelpful.
    */
   action?: ReactNode;
+  /** The By Admin card's next action, on its own line under "n not done" (null: an empty line). */
+  actionLine?: ReactNode;
   /** The share of the period gone (0–100). */
   share: number;
   /** Days left in the period counting today; null once it has ended (no pace then). */
@@ -239,6 +250,32 @@ export function MonthClock({
         </span>
         {action}
       </p>
+      {/* The By Admin card's next action on its own line under it (locked drawing, page 3),
+          a 24 px line (the action link's 44 px target less its -my-2.5) even when there is none, so the card keeps its height. */}
+      {actionLine !== undefined ? (
+        <p className="mt-2 flex min-h-6 items-center text-sm" data-slot="month-clock-action">
+          {actionLine}
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * A skeleton's unseen words (advisor, 8 Dec 2026): the real line's room, every character an "x"
+ * (`ghostText`), on a pulsing neutral block, so a loading line wraps where the real one does and
+ * carries no fact.
+ */
+export function GhostWords({ text, className }: { text: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse",
+        className,
+      )}
+    >
+      {ghostText(text)}
+    </span>
   );
 }

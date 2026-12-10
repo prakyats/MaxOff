@@ -112,7 +112,8 @@ export function ExpensesToPayCard({
           data-slot="month-expenses-count"
         >
           {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
-          {earlier ? ` · ${earlier}` : null}
+          {/* Kept on one line ("· 2 people" never splits; owner's phone walk). */}
+          {earlier ? <span className="whitespace-nowrap">{` · ${earlier}`}</span> : null}
         </p>
       </div>
       {groups.length === 0 ? (
@@ -150,7 +151,12 @@ export function ExpensesToPayCard({
           <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         </button>
       ) : (
-        <div aria-hidden className={PAY_MORE} data-slot="month-expenses-spacer" />
+        // The spacer keeps "+ n more"'s room on a laptop only; a phone's card ends with its rows.
+        <div
+          aria-hidden
+          className={cn(PAY_MORE, "hidden lg:flex")}
+          data-slot="month-expenses-spacer"
+        />
       )}
       <ReviewSheet
         open={allOpen}

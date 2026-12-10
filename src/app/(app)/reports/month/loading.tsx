@@ -9,7 +9,7 @@ import { DayStripLegend } from "@/core/ui/composites/day-strip";
 import { PAY_CARD, PAY_HEAD, PAY_LIST, PAY_MORE, PAY_ROW, PAY_WHO } from "@/modules/expenses";
 
 import { MONTH_DESCRIPTION } from "../copy";
-import { MONTH_TOP } from "./month-layout";
+import { MONTH_EXPENSES, MONTH_GRID, MONTH_PEOPLE, MONTH_TEAM } from "./month-layout";
 
 /**
  * The team's month (3b.4): the header with its back, the month switcher row, the team's month at a
@@ -34,11 +34,14 @@ export default function Loading() {
         <Skeleton className="h-4 w-28" />
         <Skeleton className="size-11 rounded-md md:size-8" />
       </div>
-      <div className="flex flex-col gap-4">
-        <div className={MONTH_TOP}>
+      {/* The page's grid: Team, then (a laptop) Expenses beside it; a phone puts Expenses last. */}
+      <div className={MONTH_GRID}>
+        <div className={MONTH_TEAM}>
           {/* v3.6: the team's month at a glance (its header, the ring, its counts and the bar);
               v3.12 its four boxes and the waiting row. */}
           <TeamMonthGlanceSkeleton />
+        </div>
+        <div className={MONTH_EXPENSES}>
           {/* v3.12: Expenses to pay (the page is the Owner's alone): the total, then the four drawn rows and the "+ n more" line. */}
           <div aria-hidden className={PAY_CARD} data-slot="loading-month-expenses">
             <div className={PAY_HEAD}>
@@ -98,7 +101,9 @@ export default function Loading() {
           </div>
         </div>
         {/* By person: the heading, the laptop header, five rows and the strips' key. */}
-        <TeamMonthListSkeleton legend={<DayStripLegend slot="loading-day-strip-key" />} />
+        <div className={MONTH_PEOPLE}>
+          <TeamMonthListSkeleton legend={<DayStripLegend slot="loading-day-strip-key" />} />
+        </div>
         <span className="sr-only">Loading the team&apos;s month</span>
       </div>
     </>

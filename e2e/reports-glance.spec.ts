@@ -335,8 +335,21 @@ test.describe("Reports at a glance", () => {
       await expect(row.locator('[data-slot="team-expenses-page"]')).toHaveText(
         /^\d+ claims? · Month$/,
       );
+      // Owner, 10 Dec 2026: one person owed → their month; several → Month's card.
+      const owed = new Set(
+        (
+          await serviceSelect<{ member_id: string }>(
+            "expense_claims?state=eq.approved&select=member_id",
+          )
+        ).map((claim) => claim.member_id),
+      );
+      const [only] = owed;
       await row.click();
-      await expect(page).toHaveURL(/\/reports\/month$/);
+      await expect(page).toHaveURL(
+        owed.size === 1 && only
+          ? new RegExp(`/people/${only}/month$`)
+          : /\/reports\/month#expenses-to-pay$/,
+      );
     } finally {
       await serviceRest(`expense_claims?note=eq.${encodeURIComponent(note)}`, { method: "DELETE" });
     }
@@ -631,7 +644,7 @@ test.describe("Reports at a glance, part 2", () => {
     // Corrected 3 Dec: "Working day 16 of 27 · 15 gone, 12 left including today · 9 people" (on a
     // day off "15 gone, 12 left").
     await expect(glance).toContainText(
-      /(Working day \d+ of \d+ · )?\d+ gone, \d+ left( including today)? · \d+ (person|people)/,
+      /(Working day \d+ of \d+ · )?\d+ gone, \d+ left( including today)? ·\s\d+\s(person|people)/,
     );
     await expect(glance.locator('[data-slot="month-ring"]')).toHaveAttribute(
       "aria-label",
@@ -699,7 +712,7 @@ test.describe("Reports at a glance, part 2", () => {
     await hydrated(page);
     const glance = page.locator('[data-slot="team-month-glance"]');
     await expect(glance.getByRole("heading", { name: /^Team · \w+$/ })).toBeVisible();
-    await expect(glance).toContainText(/^Team · \w+\d+ working days · \d+ (person|people)/);
+    await expect(glance).toContainText(/^Team · \w+\d+ working days ·\s\d+\s(person|people)/);
     await expect(glance.locator('[data-slot="month-ring"]')).toBeVisible();
     await expect(glance.locator('[data-slot="team-month-counts"] > div')).toHaveCount(4);
     const rows = page.locator('[data-slot="team-month-row"]');

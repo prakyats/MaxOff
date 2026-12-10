@@ -171,9 +171,9 @@ describe("the screen's state", () => {
         id: "v2",
         title: "v2 · Corrected 5 Oct",
         note: "Corrected: Reel 3 was reopened after the close.",
-        by: "By Asha",
+        by: "By the Owner",
       },
-      { id: "v1", title: "v1 · Closed 3 Oct", note: null, by: "By Asha" },
+      { id: "v1", title: "v1 · Closed 3 Oct", note: null, by: "By the Owner" },
     ]);
   });
 
@@ -198,7 +198,7 @@ describe("the screen's state", () => {
       closed: true,
     });
     expect(closedLine([])).toBeNull();
-    expect(versionRows([{ ...v1, closedByName: null }])[0]?.by).toBeNull();
+    expect(versionRows([{ ...v1, closedByName: null }])[0]?.by).toBe("By the Owner");
   });
 });
 
