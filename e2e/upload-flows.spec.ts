@@ -760,7 +760,8 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await expect(card).toHaveAttribute("data-state", "active");
   await expect(card.locator('[data-slot="uploads-earlier"]')).toContainText("Journey");
   await expect(card.locator('[data-slot="uploads-uploaders"]')).toHaveCount(0);
-  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
+  // Review 1, S13: the files already in still count, so All files received stays offered.
+  await expect(card.locator('[data-slot="uploads-received"]')).toBeVisible();
   await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
   await card.getByRole("button", { name: "Copy link" }).click();
   await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
