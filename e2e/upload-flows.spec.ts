@@ -698,17 +698,22 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
     })
     .toBe(6);
 
-  // 4. A reload mid-way, then the same folder again: only the rest is sent.
+  // 4. A reload mid-way, then the same folder again: only the rest is sent. "Arrived" is MaxOff's
+  // record of a file (the page's done report after Google's 200), not Google's 200 alone: a file
+  // Google finished whose report the reload cut off is resumed and counts as sent again (CI
+  // 48604146313 reloaded in that gap, so nothing was skipped).
   await expect
-    .poll(async () => ((await fake("state")) as FakeState).sessions.filter((s) => s.done).length, {
-      timeout: 30_000,
-    })
+    .poll(
+      async () =>
+        (await serviceSelect(`upload_files?task_id=eq.${taskId}&state=eq.done&select=id`)).length,
+      { timeout: 30_000 },
+    )
     .toBeGreaterThanOrEqual(1);
   await fake("slow/0");
   page.once("dialog", (dialog) => void dialog.accept());
   await page.reload();
   await expect(page.locator('[data-slot="upload-welcome"]')).toContainText(
-    /of 12 files arrived from this device/,
+    /[1-9]\d* of 12 files arrived from this device/,
   );
   await chooseFolder();
   // The files that had arrived are skipped (Drive confirms them), and the screen says so.
