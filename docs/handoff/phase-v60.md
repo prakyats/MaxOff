@@ -24,18 +24,41 @@ Branch `phase-v60`, PR #154. The calendar says, for every day, who is busy, who 
    - `/calendar` and `/tasks` as Owner, Admin and Crew, plus a task;
    - no India check: Today, My Day and the shared layout are unchanged.
 4. READY on #89, with the probe table and the walk script.
-5. The Owner's phone walk (about 20 minutes; 23 yes / no choices).
+5. The Owner's phone walk (about 20 minutes). The 25 choices below can be answered before it.
 
-## Owner questions (all in the walk script, items 36–58)
-- 16 choices made while building: the calendar (Unit 9) and New task (Unit 12).
-- Q1–Q7, answered by the advisor on autopilot, for the owner to confirm:
-  - the phone's three calendar sizes;
-  - a half day without morning / afternoon;
-  - one list for a deadline-only task;
-  - the "Events" / "Your events" headings;
-  - the Crew keep the hour grid;
-  - Edit uses the type-first form;
-  - a booking shows both in the day's list and in Busy.
+## Owner questions: 25 yes / no, for the advisor to batch
+Each is built as described. "Yes" keeps it. A "no" is a small change: say what you'd like instead. Numbers are the walk script's.
+
+**The calendar**
+1. (36) The day's button reads "New task on Sat 14 Nov", with the month. **Recommend: yes.**
+2. (37) The Week names who booked in full: "booked by Owner", not just "Owner". **Recommend: yes.**
+3. (38) An empty On leave or Free list reads "Nobody" in a day and "·" in the Week. **Recommend: yes.**
+4. (39) An event's row names its client before the people. **Recommend: yes.**
+5. (40) Free lists every name; there's no "and 12 more". **Recommend: yes** (the team is small).
+6. (41) On a phone, an event's time and people sit under its title. **Recommend: yes.**
+7. (42) The headings say "Crew · Sat 14" and "Crew busy", though the lists also include Admins and freelancers. **Recommend: yes.**
+8. (43) Someone on leave shows in the Week's On leave column and the Day's Crew card, not as a chip in the day. **Recommend: yes** (leave is said once).
+
+**New task**
+9. (44) In the phone's "Who's on it?" sheet, Done is an outlined button, not solid: it saves nothing, so Create task stays the one solid button. **Recommend: yes.**
+10. (45) On a laptop the form and the people list are two equal columns, and each person takes two lines (name, then their status), so full names fit. **Recommend: yes.**
+11. (46) Each person shows their job title (or "Freelancer · with ‹coordinator›") and no photo. **Recommend: yes.**
+12. (47) On a laptop the form's buttons stay pinned at the bottom. **Recommend: yes.**
+13. (48) Before a type is chosen, Title is greyed out but still readable. **Recommend: yes.**
+14. (49) On a phone the "Who's on it?" sheet keeps one height, so it doesn't jump while you search. **Recommend: yes.**
+15. (50) On a small phone, a long type's hint wraps under its name. **Recommend: yes.**
+16. (51) The guide's sample booking exists only for its pictures; no extra task appears anywhere else. **Recommend: yes.**
+17. (51a) You're never listed as Free in "Who's on it?". With a clashing booking you're under Busy then; otherwise you're in a small "Owner" group, still choosable. **Recommend: yes** (the Owner isn't part of the Crew's availability).
+18. (51b) The clash warning reads "Ravi: Clashes: Shoot 2:00 pm – 4:00 pm · booked by Asha" (two colons). **Recommend: change** to "Ravi clashes with Shoot 2:00 pm – 4:00 pm · booked by Asha". It reads more plainly, and it's a one-line wording change.
+
+**Answered by the advisor provisionally, for you to confirm**
+19. (Q1) On a phone the calendar keeps its three sizes (week, small month, full month) instead of Day / Week / Month tabs. **Recommend: yes.**
+20. (Q2) A half day has no morning or afternoon: "Who's on it?" says "Half day that day" and lists the person as free. **Recommend: yes** (leave doesn't record which half).
+21. (Q3) For a task with only a deadline, "Who's on it?" is one list with each person's day ("2 tasks already due", "Nothing that day"), not Free / Busy groups. **Recommend: yes.**
+22. (Q4) Your headings say "Events" and "Tasks · n"; an Admin's say "Your events" and "Your tasks · n". **Recommend: yes.**
+23. (Q5) The Crew keep today's laptop Day and Week with the hour grid; only you and the Admins get the new Day and Week. **Recommend: yes** (the Crew see only their own work).
+24. (Q6) Edit task uses the same type-first form as New task. **Recommend: yes.**
+25. (Q7) A booking you or an Admin made shows both in the day's own list and in Busy. **Recommend: yes.**
 
 ## Notes
 - Crew see nothing new. The all-day rule reaches them only through whoever books them.
