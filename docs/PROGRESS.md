@@ -34,7 +34,7 @@
 | v3.2 Today | merged (#190) | **live** as `v3.2.0` (2 Dec, tag on 029ce7ca; with #191 held tap on layer openers, #193/#194 spec fixes) | — | `docs/handoff/phase-v32-today.md` |
 | v3.2.1 Today readable | merged (#197) | **live** as `v3.2.1` (3 Dec 2026: owner checked staging, tagged c7584e6f, approved the deploy) | — | `docs/handoff/fix-v321-today-readable.md` |
 | v3.5 Month close | `v35-month-close` (#204 open; local head ahead, not pushed) | v3.7 merged in; close row in the Money card (`month_close_line`); check + touched e2e green; pictures retaken | GO on 6 Dec morning: merge main → PATCH PR body → ONE push → owner walks (November) | `docs/handoff/v35-month-close.md` |
-| v4.0 Drive | `phase-v40` @ cc06f05c | CI green | walk fixes + wording + owner/drive picture → owner checks Back-after-Google | `phase-v45` PROGRESS |
+| v4.0 Drive | `phase-v40` (main 44e2b029 merged) | `pnpm check` green; full CI on the PR | walk fixes + wording + release notes done → PR, full run, then the owner's walk (Back-after-Google, installed) | `docs/handoff/phase-v40.md` |
 | v4.5 Uploads | `phase-v45` @ f7edc592 | CI green on bad4fc39 | same-machine A/B + /upload timing → READY | `phase-v45` PROGRESS |
 | v6.0 Admin calendar | `phase-v60` @ bd8b8ed5 (#154) | conflicts with `main` | merge `main`, full CI | branch PROGRESS |
 | v7.0 Reliable anywhere | `phase-v70` @ d3ff9935 | 3 CI reds noted (2 iPhone hangs, tasks:1108) | fix reds, 2nd full run; rush test trigger disabled | branch PROGRESS |
@@ -57,7 +57,8 @@
 | Master export (Exports) | `phase-master-export` | built to the design; check green; e2e green | PR: full CI + speed A/B, then the owner's walk | `docs/handoff/phase-master-export.md` |
 | v3.11 Tasks by person rows | `phase-v311-tasks-by-person` | built; check green locally (no Docker: pgTAP + e2e in CI) | PR full CI + speed A/B → owner walk | `docs/handoff/phase-v311-tasks-by-person.md` |
 | v3.13 End of day (calendar + pace) + pay-day reminder | `phase-v313-end-of-day` (#212) | calendar matched to the locked drawing (owner answers A–H); pay-day reminder built (migration + pgTAP 180–181, not run locally: no Docker); local, not pushed | after v3.11 + v3.12 merge: merge main → check → ONE push (PR run + speed A/B) → owner walk | `docs/handoff/phase-v313-end-of-day.md` |
-| Reports parity (to the locked drawing) | `reports-parity` (local, not pushed) | owner answers (10 Dec) built; typecheck, lint, unit, build, budget green; all owner answers built | GO → ONE push → PR full CI + A/B → owner walk | `docs/handoff/reports-parity.md` |
+| fix: stale tab after a deploy | `fix-stale-deploy-reload` (#217) | "MaxOff was updated · Reload" instead of the error screen; input kept; **owner walk passed 10 Dec** | full PR run on the new head → merge (advisor) | `docs/handoff/fix-stale-deploy-reload.md` |
+| Reports parity (to the locked drawing) | `reports-parity` | all owner answers built; main merged; check green | ONE push → PR full CI + A/B → owner walk | `docs/handoff/reports-parity.md` |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. v7.5: set up the staging Owner's TOTP and save `STAGING_OWNER_TOTP_SECRET` in the staging environment's secrets (click path #89 7186238677).

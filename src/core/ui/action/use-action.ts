@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
+import { announceAppUpdated } from "@/core/ui/connection/app-updated";
 import { commitLayer, noteCommitted } from "@/core/ui/overlay/overlay-history";
 
 import { ACTION_SLOW_MS, isNetworkError } from "./network-error";
+import { isStaleDeployError } from "./stale-deploy";
 
 export type ActionState = {
   /** The action is on its way: the button shows its spinner and working label, disabled. */
@@ -56,6 +58,9 @@ export type ActionOptions = {
  *   action has answered backs its history entry out, so the next back leaves the screen
  *   (`overlay-history` `noteCommitted`, §14.2 a). `fn` never navigates by itself: from inside a
  *   layer that is `closeOverlaysThen` (which backs out first), and a redirect throws.
+ * - **a tab older than the deployment**: an action the server no longer has (version skew) is
+ *   not an error screen: the form keeps its values and "MaxOff was updated · Reload" appears
+ *   (`stale-deploy.ts`, `AppUpdatedNotice`). It is never re-sent.
  *
  * `fn` does what the handler did before: calls the action and handles its `Result` (a refusal
  * is a `Result`, not a throw). Anything else it throws still goes to the error boundary.
@@ -115,6 +120,14 @@ export function useAction<Args extends unknown[]>(
         await latest.current(...args);
         noteCommitted(layer);
       } catch (error) {
+        // A tab older than the deployment (the action is not on the server, or a chunk is gone):
+        // nothing ran, so the form stays as typed and "MaxOff was updated · Reload" says why.
+        // Never re-sent: the old client would only ask the new server for it again.
+        if (isStaleDeployError(error)) {
+          last.current = null;
+          announceAppUpdated();
+          return;
+        }
         if (!isNetworkError(error)) throw error;
         // Another item is on screen by now: its Retry must not re-send this one's request.
         if (!Object.is(currentKey.current, runKey)) {
