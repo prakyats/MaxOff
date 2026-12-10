@@ -578,6 +578,11 @@ test.describe("a project on hold", () => {
     await expect(page.getByText("₹")).toHaveCount(0);
     await row.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/clients/${clientId}$`));
+    // The Admin's own client shows the Deliverables card (locked page 4), never money; its stuck
+    // line is words, since Where work is stuck is the Owner's page.
+    await expect(page.locator('[data-slot="summary-stuck"]')).toBeVisible();
+    await expect(page.locator('a[data-slot="summary-stuck"]')).toHaveCount(0);
+    await expect(page.getByText("₹")).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/reports$/);
 

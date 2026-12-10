@@ -26,11 +26,14 @@ export function ClientSummarySection({
   today,
   initialPeriod,
   initial,
+  stuckOpens,
 }: {
   clientId: string;
   today: string;
   initialPeriod: Period;
   initial: ClientSummary | null;
+  /** The Owner's: the stuck line opens Where work is stuck; an Admin's is words (v3.14). */
+  stuckOpens: boolean;
 }) {
   const [opened, setOpened] = useState(0);
   const [open, setOpen] = useState(false);
@@ -42,6 +45,7 @@ export function ClientSummarySection({
         today={today}
         initialPeriod={initialPeriod}
         initial={initial}
+        stuckOpens={stuckOpens}
         onSentBack={(next) => {
           setRange(next);
           setOpened((count) => count + 1);

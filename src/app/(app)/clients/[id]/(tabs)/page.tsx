@@ -217,6 +217,7 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
               today={today}
               period={summaryPeriod}
               facts={summary}
+              stuckOpens={can(viewer.role, "reports.all")}
             />
           </Suspense>
           <div className="flex min-w-0 flex-col gap-4">{keyPeople}</div>
@@ -419,11 +420,13 @@ async function DeliverablesSummary({
   today,
   period,
   facts,
+  stuckOpens,
 }: {
   clientId: string;
   today: string;
   period: Period;
   facts: Promise<ClientSummary | null>;
+  stuckOpens: boolean;
 }) {
   return (
     <ClientSummarySection
@@ -431,6 +434,7 @@ async function DeliverablesSummary({
       today={today}
       initialPeriod={period}
       initial={await facts}
+      stuckOpens={stuckOpens}
     />
   );
 }
