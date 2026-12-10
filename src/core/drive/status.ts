@@ -3,6 +3,9 @@
  * `?drive=` outcome; the screen and its tests read the same lines. No token ever reaches here
  * (`drive_status()` holds none).
  */
+import { sizeWords } from "@/core/lib/size-words";
+
+export { sizeWords };
 
 export type DriveState = "connected" | "needs_reconnect" | "disconnected";
 
@@ -42,20 +45,6 @@ export function toDriveStatus(raw: unknown): DriveStatus {
   };
 }
 
-/** Bytes as people read storage: decimal units, like Google's own "2 TB". */
-export function sizeWords(value: number): string {
-  const units = ["bytes", "KB", "MB", "GB", "TB"] as const;
-  let size = value;
-  let unit = 0;
-  while (size >= 1000 && unit < units.length - 1) {
-    size /= 1000;
-    unit += 1;
-  }
-  if (unit === 0) return `${Math.round(size)} bytes`;
-  const rounded = size >= 100 ? Math.round(size) : Math.round(size * 10) / 10;
-  return `${rounded} ${units[unit]}`;
-}
-
 export type SpaceView = {
   /** Whole per cent used, 0 to 100, for the bar. */
   percent: number;
@@ -83,11 +72,11 @@ export function spaceView(status: DriveStatus): SpaceView | null {
 export function stateLine(status: DriveStatus): string {
   switch (status.state) {
     case "connected":
-      return "MaxOff will archive client work into this Google account; archiving starts in a later update.";
+      return "Files sent through upload links are saved in this Google account. Archiving finished client work comes in a later update.";
     case "needs_reconnect":
       return "MaxOff can no longer reach this Google account. Reconnect to carry on.";
     case "disconnected":
-      return "Connect the studio's Google account: MaxOff will archive client work to its Drive.";
+      return "Connect the studio's Google account: files sent through upload links are saved in its Drive.";
   }
 }
 

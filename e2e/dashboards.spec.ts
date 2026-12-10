@@ -59,11 +59,24 @@ function prefixOf(info: TestInfo): string {
 
 /** A weekday (Mon–Fri) at least `offset` days from today, IST, never 2 Oct (a seeded holiday). */
 function workingDay(offset: number): string {
-  let day = addISTDays(todayIST(), offset);
-  while (istWeekday(day) === 0 || istWeekday(day) === 6 || day === "2026-10-02") {
-    day = addISTDays(day, 1);
+  return workingDayFrom(addISTDays(todayIST(), offset));
+}
+
+/** `day` itself when it is a working day, else the next one. */
+function workingDayFrom(day: string): string {
+  let at = day;
+  while (istWeekday(at) === 0 || istWeekday(at) === 6 || at === "2026-10-02") {
+    at = addISTDays(at, 1);
   }
-  return day;
+  return at;
+}
+
+/**
+ * The working day after `day`. Two `workingDay` offsets can land on the same Monday (on an IST
+ * Friday, 1, 2 and 3 all do), so a span that must cover two days takes its end from here.
+ */
+function nextWorkingDay(day: string): string {
+  return workingDayFrom(addISTDays(day, 1));
 }
 
 const isPhone = (info: TestInfo) => info.project.name !== "desktop";
@@ -380,7 +393,7 @@ test.describe("the Owner's Today (6.2)", () => {
     const request = await rpcAs<string>(crew(info), PASSWORD, "leave_submit", {
       type: "leave",
       start_date: workingDay(1),
-      end_date: workingDay(2),
+      end_date: nextWorkingDay(workingDay(1)),
     });
     await rpcAs(USERS.owner.email, USERS.owner.password, "leave_decide", {
       request_id: request,

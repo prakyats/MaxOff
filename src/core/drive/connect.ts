@@ -22,8 +22,9 @@ import {
   type Fetch,
   folderUsable,
 } from "./google";
-import { folderStore } from "./server";
+import { folderClaims, folderStore } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
+import { googleOrigins } from "./endpoints";
 
 /**
  * The Owner's Google sign-in for Drive (v4.0, ADR-0010): start → Google's consent screen →
@@ -206,11 +207,16 @@ async function prepareRoot(
   } as const;
   const cached = await store.find(step, accountId);
   if (cached && (await drive.usable(cached.driveFolderId))) return cached.driveFolderId;
-  const made = await drive.make({
-    name: ROOT_FOLDER,
-    parentId: null,
-    description: "Made by MaxOff for the studio's client work, by client and month.",
-  });
+  // One maker per top folder (walk, 10 Dec 2026): a double callback makes it once. The key names
+  // the folder it replaces, so a reconnect after the old one went to the bin makes a fresh one.
+  const claim = folderClaims(createServiceSupabase(), orgId, accountId, systemClock);
+  const made = await claim(`root:${cached?.driveFolderId ?? "new"}`, () =>
+    drive.make({
+      name: ROOT_FOLDER,
+      parentId: null,
+      description: "Made by MaxOff for the studio's client work, by client and month.",
+    }),
+  );
   if (cached) return (await store.replace(cached, made.id)).driveFolderId;
   return (await store.put(step, accountId, null, made.id)).driveFolderId;
 }
@@ -283,7 +289,7 @@ export async function storedGrant(memberId: string): Promise<string | null> {
 export async function revokeGrant(token: string | null, fetchImpl: Fetch = fetch) {
   if (!token) return;
   try {
-    await fetchImpl("https://oauth2.googleapis.com/revoke", {
+    await fetchImpl(`${googleOrigins().oauth}/revoke`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token }).toString(),

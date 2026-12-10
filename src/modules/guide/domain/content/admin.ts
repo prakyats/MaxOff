@@ -541,6 +541,61 @@ export const ADMIN_GUIDE: Guide = {
           keywords: ["on hold", "hold", "pause", "resume", "paused"],
         },
         {
+          id: "admin-upload-link",
+          title: "Get files in with an upload link",
+          summary:
+            "A private link that lets anyone send files straight into the task's Drive folder.",
+          blocks: [
+            {
+              kind: "text",
+              text: "On tasks you created, approve, or whose freelancer you coordinate, the Work view has an Uploads card. Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name the Owner set in Settings. On a laptop the upload carries on in another tab; on a phone, the screen must stay on.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                {
+                  text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
+                  shot: "admin/upload-get",
+                },
+                "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
+                {
+                  text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files. A received file has its own Open in Drive button.",
+                  shot: "admin/upload-card",
+                },
+                {
+                  text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
+                  shot: "admin/upload-received",
+                },
+              ],
+            },
+            {
+              kind: "next",
+              text: "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On a task where you mark Done (you are its primary owner, or you coordinate its freelancer), it also marks the task Done and it goes for approval as usual; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". Before a link is made, the card shows only while the studio's Drive is connected.",
+            },
+            {
+              kind: "text",
+              text: 'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked. A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received and the studio\'s Drive still has that copy (one deleted or in the Drive bin is sent again): the same photo chosen on its own, outside its folder, is sent again.',
+            },
+            {
+              kind: "note",
+              text: 'MaxOff never deletes a file. To remove one, delete it in the studio\'s Google Drive: its row then says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip).',
+            },
+            {
+              kind: "text",
+              text: `The ⋯ on the card has Make a new link (the old one stops working at once; its people move under "From the previous link") and Stop link. The link also stops when the task is marked Done or cancelled. Only you, the task's other Admins and the Owner see the card; the ${CREW} never see the link.`,
+            },
+          ],
+          keywords: [
+            "upload",
+            "upload link",
+            "files",
+            "footage",
+            "freelancer",
+            "drive",
+            "send files",
+          ],
+        },
+        {
           id: "admin-task-remind",
           title: "Remind the people on a task",
           summary: "Nudge everyone on a task, once an hour.",

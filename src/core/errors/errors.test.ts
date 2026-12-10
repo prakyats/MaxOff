@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { captureException } from "@/core/observability/capture";
+import { captureException, flushCaptured } from "@/core/observability/capture";
 
 import { action, toAppError } from "./action";
 import { AppError } from "./app-error";
@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/core/observability/capture", () => ({
   captureException: vi.fn(() => "evt-1"),
+  flushCaptured: vi.fn(async () => {}),
 }));
 
 afterEach(() => {
@@ -190,6 +191,22 @@ describe("action", () => {
     // Outside `development` the raw cause never reaches the console (Workers Logs).
     expect(log).toHaveBeenCalledExactlyOnceWith("[action] INTERNAL (sentry event evt-1)");
     expect(JSON.stringify(log.mock.calls)).not.toContain("Failing row");
+  });
+
+  it("names the failing step and the Postgres code, never the message, and sends before answering", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const cause = Object.assign(
+      new Error("upload_drive_seen: permission denied for owner@pixora.example"),
+      { code: "42501" },
+    );
+    await action(async () => {
+      throw new AppError("INTERNAL", undefined, { cause });
+    })();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "[action] INTERNAL (sentry event evt-1) [step upload_drive_seen, pg 42501]",
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain("pixora");
+    expect(flushCaptured).toHaveBeenCalledOnce();
   });
 
   it("does not report expected failures", async () => {

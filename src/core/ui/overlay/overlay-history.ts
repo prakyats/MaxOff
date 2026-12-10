@@ -125,6 +125,8 @@ let listening = false;
  */
 let backPending = false;
 let nextId = 0;
+/** When the dismissal was noted (`performance.now()`), for a close just after it. */
+let dismissAt = 0;
 /** The event a layer is being dismissed in (`noteDismiss`); compared with `window.event`. */
 let dismissEvent: Event | null = null;
 /** The pointer, click or key event being dispatched now (`onInput`), for `noteDismiss()`. */
@@ -284,14 +286,27 @@ function carryAddressDown(): void {
  */
 export function noteDismiss(event?: Event): void {
   dismissEvent = event ?? inputEvent;
+  dismissAt = typeof performance === "undefined" ? 0 : performance.now();
 }
 
-/** The overlay closing now is closing on a noted dismissal (still inside that event). */
+/**
+ * A close that lands right after its dismissal (v4.5 re-check walk, step 9) still belongs to it: a
+ * click a script sends (`element.click()`, an automation tool) is dispatched while the caller's
+ * code still runs, so React's update runs as a microtask once the dispatch has ended and
+ * `window.event` is gone. Only when no other event is in flight, nothing was input since, and
+ * within this long; never a timer.
+ */
+const DISMISS_LATE_MS = 50;
+
+/** The overlay closing now is closing on a noted dismissal (inside that event, or just after it). */
 function closingOnDismiss(): boolean {
+  if (dismissEvent === null || typeof window === "undefined") return false;
+  if ((window as Window & { event?: Event }).event === dismissEvent) return true;
   return (
-    dismissEvent !== null &&
-    typeof window !== "undefined" &&
-    (window as Window & { event?: Event }).event === dismissEvent
+    (window as Window & { event?: Event }).event === undefined &&
+    inputEvent === dismissEvent &&
+    typeof performance !== "undefined" &&
+    performance.now() - dismissAt < DISMISS_LATE_MS
   );
 }
 

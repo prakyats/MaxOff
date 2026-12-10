@@ -7,7 +7,10 @@ const { dispatchPush, dispatchEmail } = vi.hoisted(() => ({
 
 vi.mock("@/core/http/cron-auth", () => ({ cronAuthorised: () => true }));
 vi.mock("@/core/notifications/push/dispatch", () => ({ dispatchPush, dispatchEmail }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 
 import { POST } from "./route";
 

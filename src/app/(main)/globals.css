@@ -1,0 +1,1188 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-logo: var(--logo);
+  --color-logo-foreground: var(--logo-foreground);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-attention: var(--attention);
+  --color-attention-soft: var(--attention-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  /* The calendar's weekly-off date number (decision 25 C): distinct, never red. */
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-strong-foreground: var(--strong-foreground);
+  --color-strong: var(--strong);
+  --color-control-border: var(--control-border);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* The surface/elevation ladder (docs/DESIGN.md §3): page, raised, floating, modal. */
+  --color-surface-0: var(--surface-0);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-scrim: var(--scrim);
+  /* A holiday on the calendar (decision 25): green, never a status (DESIGN.md §4). */
+  --color-holiday: var(--holiday);
+  /* Leave on the calendar (PP-calendar-3, V5b): violet, its own tone, never a status. */
+  --color-leave: var(--leave);
+  --color-leave-soft: var(--leave-soft);
+  --color-leave-stripe: var(--leave-stripe);
+  /* Today's whole box on the calendar (PP-calendar-15): a faint neutral lift under the red circle. */
+  --color-today: var(--today);
+  --color-row-unread: var(--row-unread);
+  --color-row-read: var(--row-read);
+  /* The solid red commit of a destructive action, inside its confirmation (ADR-0015). */
+  --color-destructive-solid: var(--destructive-solid);
+  --color-destructive-solid-foreground: var(--destructive-solid-foreground);
+  --color-approve: var(--approve);
+  --color-approve-foreground: var(--approve-foreground);
+
+  /*
+   * Four radii (DESIGN.md §5): 6px controls, 10px cards, 14px sheets, round chips. Tailwind's
+   * steps collapse onto them: sm and md are a control, lg (and bare `rounded`, = --radius) a
+   * card, xl and above a sheet. `xs` and arbitrary radii are a lint error (maxoff/design-tokens).
+   */
+  --radius-control: 0.375rem;
+  --radius-card: var(--radius);
+  --radius-sheet: 0.875rem;
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-sheet);
+  --radius-2xl: var(--radius-sheet);
+  --radius-3xl: var(--radius-sheet);
+  --radius-4xl: var(--radius-sheet);
+  /*
+   * Chat only (v1.8 V5b E, the approved chat sample): a message bubble's 16px corners (the joined
+   * corners of a group are a control's 6px) and the composer's rounded field.
+   */
+  --radius-bubble: 1rem;
+  --radius-composer: 1.375rem;
+
+  /*
+   * One shadow per elevation step (DESIGN.md §3): raised (cards), floating (menus, popovers,
+   * toasts), modal (dialogs, sheets). Values per theme in :root / .dark (`--elevation-*`).
+   */
+  --shadow-raised: var(--elevation-1);
+  --shadow-floating: var(--elevation-2);
+  --shadow-modal: var(--elevation-3);
+  --shadow: var(--elevation-1);
+  --shadow-sm: var(--elevation-1);
+  --shadow-md: var(--elevation-2);
+  --shadow-lg: var(--elevation-3);
+  --shadow-xl: var(--elevation-3);
+
+  /*
+   * The type scale: six steps, nothing under 12px (DESIGN.md §2). Tailwind's own names and
+   * unitless line heights, so a class says its step; `text-3xl` and above and arbitrary sizes
+   * are a lint error (maxoff/design-tokens).
+   */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
+  /* The one step under 12px: a bell's count pill only (owner, #89 comment 6338991185; DESIGN §2). */
+  --text-count: 0.6875rem;
+  --text-count--line-height: 1;
+}
+
+/* Pixora Clips brand theme (DESIGN.md §3, §4). Light: a warm cream page, white cards, graphite text;
+ * the sidebar one tone darker than the page (V5b major change 4). */
+:root {
+  --background: #f6f5f2;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  /*
+   * The action colour rule (ADR-0015, DESIGN.md §4): red is urgent or destructive only. The one
+   * commit per layer (`--primary`) is the neutral solid, like `--strong` (selection states, the
+   * Approvals triggers); `--destructive-solid` is the named red commit of a destructive action
+   * (white text, 5.8:1, the same red in both themes). `--control-border` is the secondary outline
+   * (≥ 3:1 against the page and the card, WCAG 1.4.11), and the focus ring is neutral.
+   */
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
+  --strong: #18181b;
+  --strong-foreground: #ffffff;
+  --destructive-solid: #c42126;
+  --destructive-solid-foreground: #ffffff;
+  /* The Forest green approve commit (owner 2026-10-21): Mark done when ready; one solid a layer. */
+  --approve: #15803d;
+  --approve-foreground: #ffffff;
+  --control-border: #85858c;
+  --secondary: #eeede8;
+  --secondary-foreground: #18181b;
+  --muted: #eeede8;
+  --muted-foreground: #62626a;
+  --accent: #eeede8;
+  --accent-foreground: #18181b;
+  --brand-foreground: #ffffff;
+  /* The logo tile is a fixed brand asset: same red in both themes, never overridden in .dark. */
+  --logo: #c42126;
+  --logo-foreground: #ffffff;
+  --destructive: #c42126;
+  --destructive-foreground: #ffffff;
+  --border: #e3e2dd;
+  /* Faint (V5b sample fidelity): chevrons and other decorative marks, never text. */
+  --faint: #8b8b93;
+  --input: #e3e2dd;
+  --ring: #18181b;
+  --chart-1: #18181b;
+  --chart-2: #52525b;
+  --chart-3: #71717a;
+  --chart-4: #a1a1aa;
+  --chart-5: #d4d4d8;
+  --radius: 0.625rem;
+  --sidebar: #efeee9;
+  --sidebar-foreground: #18181b;
+  --sidebar-primary: #18181b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #e3e2dd;
+  --sidebar-ring: #18181b;
+  --success: #157e3c;
+  --success-soft: #e6f4ea;
+  --info: #2952cc;
+  --info-soft: #e9effd;
+  --attention: #8f5400;
+  --attention-soft: #fdf3e2;
+  --danger: #b42318;
+  --danger-soft: #fdecec;
+  --neutral: #62626a;
+  --neutral-soft: #efefef;
+  --brand: #c42126;
+  --brand-soft: #fdecec;
+  /* Holiday green (DESIGN.md §4): 5:1 on the page and the card, so the date number reads. */
+  --holiday: #15803d;
+  /* Today's box on the calendar (DESIGN.md §4, PP-calendar-15; the design gate, 23 Oct): a neutral
+   * tint under the red circle on its date, never a red wash and never an outline. Light: one grey
+   * step under the white boxes (white on white was no tint at all); dark: one surface step up
+   * (surface-3). Every text on it reads at 4.5:1 (holiday green 4.5:1, the floor). */
+  --today: #f3f3f3;
+  /* An alert's row (PP-alerts-2, V5b; the design gate, 23 Oct): unread sits one shade lighter than
+   * read, as in the sample. Light: unread is the white card, read one quiet warm step under it (a
+   * grey unread row looked dimmer than the read ones); dark: read is the card, unread one surface
+   * step lighter. Text on both reads at 4.5:1. */
+  --row-unread: #ffffff;
+  --row-read: #f9f8f5;
+  /* Leave on the calendar (DESIGN.md §4, PP-calendar-10): a soft neutral bar with faint stripes,
+   * apart from every task type's colour; its text reads at 4.5:1 on the bar and on a stripe. */
+  --leave: #62626a;
+  /* PP-light-2 (V5b): the stripes one step stronger in light only, so they read on the cream
+   * page (dark is approved as it is). With the sample's `--leave` (#62626a) the text keeps AA on
+   * a stripe only down to about #DFDFE1 (#D4D4D8 fell to 4.1:1), so the bar is a near-white step
+   * instead (the sample's bar is clear over the day's white box): 4.54:1 text on a stripe, 1.25:1
+   * stripe on the bar. */
+  --leave-soft: #f8f8f9;
+  --leave-stripe: #dfdfe1;
+  /* The scrim behind a dialog, a sheet or a phone's menu sheet: a faint veil over the page. */
+  --scrim: rgb(0 0 0 / 0.1);
+  /* A person's initials when they have no photo (v1.8 V5b-D, the approved pull-in sample): four
+   * calm tones, the same in both themes, white initials at 4.9:1 or more on each. */
+  --avatar-1: #2f6b5f;
+  --avatar-2: #6d4fb3;
+  --avatar-3: #a8572e;
+  --avatar-4: #2c5aa0;
+  --avatar-foreground: #ffffff;
+  /* The surface ladder (DESIGN.md §3, major change 4): a warm cream page and white steps above
+   * it, so the page tint is distinct from the cards; the shadow confirms the step. No pure white
+   * page anywhere. */
+  --surface-0: #f6f5f2;
+  --surface-1: #ffffff;
+  --surface-2: #ffffff;
+  --surface-3: #ffffff;
+  /* One shadow per step: soft and offset, never heavy. */
+  --elevation-1: 0 1px 2px 0 rgb(20 20 20 / 0.06), 0 4px 14px 0 rgb(20 20 20 / 0.06);
+  --elevation-2: 0 4px 12px -2px rgb(0 0 0 / 0.08);
+  --elevation-3: 0 12px 32px 0 rgb(24 24 27 / 0.14), 0 2px 6px 0 rgb(24 24 27 / 0.06);
+  /* Calm motion (DESIGN.md §7): one ease, three durations. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 260ms;
+  --motion-ease: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Dark: graphite. Surfaces sit one step above the page so cards read as surfaces, not borders. */
+.dark {
+  --background: #0b0b0c;
+  --foreground: #ededee;
+  --card: #131315;
+  --card-foreground: #ededee;
+  --popover: #1a1a1d;
+  --popover-foreground: #ededee;
+  --primary: #ededee;
+  --primary-foreground: #0b0b0c;
+  --strong: #ededee;
+  --strong-foreground: #0b0b0c;
+  --destructive-solid: #c42126;
+  --destructive-solid-foreground: #ffffff;
+  --approve: #15803d;
+  --approve-foreground: #ffffff;
+  --control-border: #6b6b73;
+  --secondary: #1f1f23;
+  --secondary-foreground: #ededee;
+  --muted: #1f1f23;
+  --muted-foreground: #9d9da5;
+  --accent: #1f1f23;
+  --accent-foreground: #ededee;
+  --brand-foreground: #0b0b0c;
+  --destructive: #f2686d;
+  --destructive-foreground: #0b0b0c;
+  --border: #25252a;
+  --faint: #6b6b73;
+  --input: #25252a;
+  --ring: #ededee;
+  --chart-1: #ededee;
+  --chart-2: #a1a1aa;
+  --chart-3: #71717a;
+  --chart-4: #52525b;
+  --chart-5: #3f3f46;
+  /* The sidebar is chrome: a cooler neutral one step off the page, under the cards (FINAL 2). */
+  --sidebar: #0f0f11;
+  --sidebar-foreground: #ededee;
+  --sidebar-primary: #ededee;
+  --sidebar-primary-foreground: #0b0b0c;
+  --sidebar-accent: #222226;
+  --sidebar-accent-foreground: #ededee;
+  --sidebar-border: #25252a;
+  --sidebar-ring: #ededee;
+  --success: #5fd497;
+  --success-soft: #10291c;
+  --info: #8fb0ff;
+  --info-soft: #18203a;
+  --attention: #f5b55a;
+  --attention-soft: #33240e;
+  --danger: #ff8a8f;
+  --danger-soft: #3a1517;
+  --neutral: #9d9da5;
+  --neutral-soft: #232327;
+  --brand: #f2686d;
+  --brand-soft: #3a1517;
+  --holiday: #4ade80;
+  --today: #222226;
+  /* One surface step lighter than the card (= surface-2); a read row is the card. */
+  --row-unread: #1a1a1d;
+  --row-read: #131315;
+  --leave: #9d9da5;
+  --leave-soft: #27272a;
+  --leave-stripe: #232327;
+  /* A deeper veil: 10% black disappears on a graphite page. */
+  --scrim: rgb(0 0 0 / 0.3);
+  /* In dark a higher step is a lighter graphite: shadows barely read on black. */
+  --surface-0: #0b0b0c;
+  --surface-1: #131315;
+  --surface-2: #1a1a1d;
+  --surface-3: #222226;
+  --elevation-1: 0 1px 0 0 rgb(255 255 255 / 0.03), 0 6px 18px 0 rgb(0 0 0 / 0.35);
+  --elevation-2: 0 4px 12px -2px rgb(0 0 0 / 0.45);
+  --elevation-3: 0 12px 32px 0 rgb(0 0 0 / 0.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
+  }
+  body {
+    /* Counts, dates and amounts line up in every table and list. */
+    font-variant-numeric: tabular-nums;
+    /* Neutral: red is urgent or destructive only (ADR-0015, DESIGN.md §4). */
+    caret-color: var(--foreground);
+    accent-color: var(--strong);
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--foreground) 18%, transparent);
+  }
+  /* Safety net: anything without an explicit ring still shows keyboard focus, neutral and strong. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The mobile standard (ARCHITECTURE §14.1, task 1.5). Mobile is its own layout for every role,
+ * not a narrow desktop one, so these are *base* rules: a screen built in a later phase inherits
+ * them without knowing they exist. The breakpoint is `md` (768px) everywhere — the same line the
+ * shell uses to swap the bottom nav for the sidebar and a dialog for a bottom sheet.
+ */
+@layer base {
+  :root {
+    /* Height of the laptop's sticky top bar (`TopBar`, md up): a sticky table header sits below it. */
+    --app-top-bar-h: 3.5rem;
+    /* Height of the mobile bottom nav, used for page padding and for anything docked above it. */
+    --app-bottom-nav-h: 0rem;
+    /* Everything docked at the bottom clears the home indicator (viewport-fit=cover). */
+    --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+    /* The top edge the navigation progress bar sits on (below the notch or status bar). */
+    --app-safe-top: env(safe-area-inset-top, 0px);
+  }
+  /* The offline banner's band (`OfflineBanner`): what is docked at the bottom sits above it. */
+  html[data-offline] {
+    --app-offline-h: 2rem;
+  }
+  /* The push band (`PushBanner`, 5A decision 30): one 44px line above the bottom bar while the
+   * member has no working device, reserved before hydration; once on screen its measured height
+   * replaces this (two lines at large text). */
+  html:has([data-slot="push-banner"]) {
+    --app-push-h: 2.75rem;
+  }
+  /* Both bands together: the page's padding, the FAB and the sticky bars sit above them. */
+  :root {
+    --app-bands-h: calc(var(--app-offline-h, 0px) + var(--app-push-h, 0px));
+  }
+
+  html {
+    /* iOS inflates text in landscape unless this is pinned. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Sheets and dialogs never chain their scroll to the page behind (§14.1: no scroll chaining),
+   * and keep momentum scrolling inside. */
+  [data-slot="sheet-content"],
+  [data-slot$="dialog-content"],
+  [data-slot="detail-sheet-body"] {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  @media (max-width: 767px) {
+    :root {
+      --app-bottom-nav-h: 3.5rem;
+    }
+
+    /* A bottom bar with Alerts (none since 5B decision 1): the title bar doesn't repeat the bell. */
+    [data-alerts="nav"] [data-slot="header-bell"] {
+      display: none;
+    }
+
+    /* No 300ms tap delay, and a tap never double-tap-zooms a control. */
+    button,
+    [role="button"],
+    a,
+    label,
+    summary,
+    input,
+    select,
+    textarea {
+      touch-action: manipulation;
+    }
+
+    /*
+     * Touch targets are at least 44 x 44 (§14.1). `link` buttons are inline text, not targets.
+     *
+     * A button is matched by the pair of attributes only `button.tsx` sets, never by
+     * `data-slot`: Radix's `asChild` lets the trigger overwrite `data-slot`, so the account
+     * menu's button says `dropdown-menu-trigger` and a dialog's says `dialog-trigger`. Keying
+     * on `data-slot="button"` silently missed every trigger in the app (caught by the 44px
+     * sweep in `e2e/mobile.spec.ts`).
+     */
+    [data-variant][data-size]:not([data-variant="link"]) {
+      min-height: 2.75rem;
+    }
+    [data-variant][data-size^="icon"] {
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+    }
+    [data-slot="dropdown-menu-item"],
+    [data-slot="dropdown-menu-radio-item"],
+    [data-slot="dropdown-menu-checkbox-item"],
+    [data-slot="select-item"] {
+      min-height: 2.75rem;
+    }
+
+    /* 16px minimum, or iOS Safari zooms the page on focus and never zooms back (§14.1). */
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"] {
+      min-height: 2.75rem;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    /* The primitive sets its height from `data-size`; the minimum above has to win. */
+    [data-slot="select-trigger"][data-size] {
+      height: auto;
+    }
+    /* A checkbox is small by design, so the *hit area* grows instead of the box. */
+    [data-slot="checkbox"] {
+      position: relative;
+    }
+    [data-slot="checkbox"]::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 2.75rem;
+      height: 2.75rem;
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/*
+ * Touch feel (ARCHITECTURE §14.2 i, task 2.7), in every browser: the app answers a tap like an
+ * app, not like a page of links.
+ */
+@layer base {
+  html {
+    /* Android paints a translucent box over whatever was tapped; every control already has its
+     * own pressed and focus states. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  html,
+  body {
+    /* No rubber-band bounce and no pull-to-refresh leaking out of the shell: the page is the
+     * app, and a pull that reloads it loses whatever the person was doing. */
+    overscroll-behavior-y: none;
+  }
+  /* The installed app does not pinch-zoom where the system text size applies (2.7b,
+   * `core/ui/pwa/standalone.ts`): panning only. Controls keep `manipulation`, whose
+   * intersection with this is the same pan, so taps and scrolling are unchanged. */
+  html[data-zoom-lock] body {
+    touch-action: pan-x pan-y;
+  }
+  /* A long-press on a control selects nothing and opens no callout; text content stays
+   * selectable (an email, a reason, a date someone wants to copy). */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="radio"],
+  label,
+  summary,
+  a {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/*
+ * The pressed state (ARCHITECTURE §14.1 and §14.2 i): every tappable thing answers within one
+ * frame, in CSS, so it works before the page has hydrated and on the slowest connection. Two
+ * shapes, applied by the shared primitives and composites (`pressable.test.ts` sweeps for any
+ * other clickable element without one):
+ * - `pressable`: buttons, tabs, icon buttons, menu items, the back control. A 0.97 scale plus a
+ *   neutral tint laid over whatever the background is (a gradient, so it never fights a
+ *   variant's own colour).
+ * - `pressable-row`: list rows and cards. The tint only: a full-width card that shrinks wobbles.
+ * The press lands with no transition and eases out on release. Neutral (`--foreground`), never
+ * red. A disabled control does not react. Reduced motion keeps the tint and drops the scale.
+ * iOS fires `:active` only when the document listens for touches: the pre-hydration script adds
+ * that listener (`core/ui/navigation/pre-hydration.ts`).
+ */
+@utility pressable {
+  transition-property: transform, background-image, color, background-color, border-color;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+  &:active:not(:disabled, [aria-disabled="true"], [data-pending]) {
+    transform: scale(0.97);
+    background-image: linear-gradient(var(--press-tint), var(--press-tint));
+    transition-duration: 0ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, [aria-disabled="true"], [data-pending]) {
+      transform: none;
+    }
+  }
+}
+/* The page grid (L1, DESIGN.md §6): lists, boards and sections take the main column's full width;
+ * a block of running text (a description, a note, a hint paragraph) stops at a reading measure. */
+@utility reading {
+  max-width: 70ch;
+}
+/* A hairline under a sticky header row (a table's): a border on a sticky `thead` scrolls away with
+ * the collapsed borders, an inset hairline in the `border` colour stays with it. */
+/* Leave's bar and chip (PP-calendar-10): faint diagonal stripes over the soft neutral fill, so
+ * leave reads as time away, never as a task type's colour. */
+@utility leave-stripes {
+  background-color: var(--leave-soft);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--leave-stripe) 0 2px,
+    transparent 2px 6px
+  );
+}
+/* v3.0.2 (the approved By Admin card): "On hold" in a parts bar, hatched in the neutral tone so it
+ * reads as paused, never as a colour of its own. */
+@utility held-stripes {
+  background-color: var(--card);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklab, var(--neutral) 40%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+}
+@utility hairline-b {
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+@utility pressable-row {
+  transition-property: background-image, background-color;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(var(--press-tint), var(--press-tint));
+    transition-duration: 0ms;
+  }
+}
+
+/* A person's photo (`PersonAvatar`, v1.8 V5b-D, the approved pull-in sample): four fixed sizes,
+ * a 1 px ring in the line colour and a 2 px ring in the surface behind it (`--avatar-ring`, the
+ * card unless the row says otherwise), so a photo keeps its edge in both themes and faces in a
+ * stack stay apart. The ring is a shadow: it never changes the avatar's size. */
+[data-slot="person-avatar"] {
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 0 0 3px var(--avatar-ring, var(--card));
+  color: var(--avatar-foreground);
+  font-weight: 600;
+  line-height: 1;
+}
+[data-slot="person-avatar"][data-size="20"] {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+[data-slot="person-avatar"][data-size="28"] {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+[data-slot="person-avatar"][data-size="40"] {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+[data-slot="person-avatar"][data-size="64"] {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+}
+/* The calendar's leave bar, where even "Name · Leave" has no room (owner 23 Oct): the
+ * person's photo and "Leave" (on the phone's full month, where that too has no room, the photo
+ * alone). The 20 px face drawn at 14 px with its 1 px line ring only, so it
+ * sits inside the bar's 16 px line and the bar keeps its height whichever wording it shows. */
+[data-leave-word="photo"] > [data-slot="person-avatar"][data-size],
+[data-leave-word="face"] > [data-slot="person-avatar"][data-size] {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  font-size: 7px;
+  margin-top: 1px;
+  vertical-align: top;
+  box-shadow: 0 0 0 1px var(--border);
+}
+[data-slot="person-avatar"][data-tone="1"] {
+  background-color: var(--avatar-1);
+}
+[data-slot="person-avatar"][data-tone="2"] {
+  background-color: var(--avatar-2);
+}
+[data-slot="person-avatar"][data-tone="3"] {
+  background-color: var(--avatar-3);
+}
+[data-slot="person-avatar"][data-tone="4"] {
+  background-color: var(--avatar-4);
+}
+/* No person to show (a job's alert, someone outside the viewer's directory): a quiet neutral. */
+[data-slot="person-avatar"][data-tone="none"] {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+}
+/* An overlap stack: each face after the first tucks 6 px under the one before. */
+[data-slot="avatar-stack"] > [data-slot="person-avatar"] + [data-slot="person-avatar"] {
+  margin-left: -6px;
+}
+/* An alert's row is its own shade (read, or one lighter unread): its avatar's ring follows it. */
+[data-slot="notification-row"] {
+  --avatar-ring: var(--row-read);
+}
+[data-unread] {
+  --avatar-ring: var(--row-unread);
+}
+
+/* The one row (`ListRow`, FINAL 5): its opener is stretched over the row by its ::after, so the
+ * pressed tint is drawn there, over the whole row, and not on the opener's own text box. */
+[data-slot="list-row-opener"].pressable-row:active:not(:disabled, [aria-disabled="true"]) {
+  background-image: none;
+}
+[data-slot="list-row-opener"]:active:not(:disabled, [aria-disabled="true"])::after {
+  background-image: linear-gradient(var(--press-tint), var(--press-tint));
+}
+:root {
+  --press-tint: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/*
+ * The navigation progress bar (ARCHITECTURE §14.2 i, `core/ui/navigation/progress.ts`). Drawn
+ * from attributes alone, so a tap shows it before hydration and before the server answers:
+ * `html[data-nav-pending]` runs it, `html[data-nav-done]` fills and fades it. It creeps towards
+ * 90% and never finishes on its own; a fast load finishes it before it is noticed. Neutral
+ * (`--foreground`), never red: red is the commit colour (§14.1). Reduced motion: no sliding, a
+ * still bar at a third while pending, full when done. Never a layer and never a history entry.
+ */
+[data-slot="nav-progress-bar"] {
+  position: fixed;
+  top: var(--app-safe-top);
+  left: 0;
+  z-index: 60;
+  width: 100%;
+  height: 3px;
+  background: var(--foreground);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-nav-pending] [data-slot="nav-progress-bar"] {
+  opacity: 1;
+  animation: nav-progress-creep 12s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+html[data-nav-done]:not([data-nav-pending]) [data-slot="nav-progress-bar"] {
+  transform: scaleX(1);
+  opacity: 0;
+  transition:
+    transform 120ms ease-out,
+    opacity 200ms ease-out 100ms;
+}
+@keyframes nav-progress-creep {
+  0% {
+    transform: scaleX(0.08);
+  }
+  10% {
+    transform: scaleX(0.45);
+  }
+  100% {
+    transform: scaleX(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav-pending] [data-slot="nav-progress-bar"] {
+    animation: none;
+    transform: scaleX(0.33);
+  }
+  html[data-nav-done]:not([data-nav-pending]) [data-slot="nav-progress-bar"] {
+    transition: opacity 200ms linear 100ms;
+  }
+}
+
+/*
+ * The tapped tab answers at once (§14.2 i): while a navigation it started is pending, it takes
+ * the bar's highlight (pill, heavier icon and label) and the tab it leaves gives it up, before the
+ * destination has answered, with a small pulsing dot on the pill until it arrives. Attributes
+ * only (`data-nav-target`, set by the head script), so it works before hydration.
+ */
+[data-slot="bottom-nav"]:has([data-nav-target])
+  [data-nav]:not([data-nav-target])
+  [data-slot="nav-pill"] {
+  background-color: transparent;
+}
+[data-slot="bottom-nav"]:has([data-nav-target])
+  [data-nav]:not([data-nav-target])
+  :is([data-slot="nav-pill"] svg, [data-slot="nav-label"]) {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+[data-slot="bottom-nav"] [data-nav-target] [data-slot="nav-pill"] {
+  background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+[data-slot="bottom-nav"]
+  [data-nav-target]
+  :is([data-slot="nav-pill"] svg, [data-slot="nav-label"]) {
+  color: var(--foreground);
+  font-weight: 600;
+}
+[data-slot="bottom-nav"] [data-nav-target] [data-slot="nav-pill"]::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  animation: nav-pending-dot 900ms ease-in-out infinite;
+}
+@keyframes nav-pending-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="bottom-nav"] [data-nav-target] [data-slot="nav-pill"]::after {
+    animation: none;
+  }
+}
+
+/*
+ * The launch intro (task 2.7, `core/ui/pwa/launch-intro.tsx`): the OS splash's mark, drawn in the
+ * same place on the first frame, fading away over the app. Present only under `html[data-launch]`,
+ * which the head script sets on an installed cold start. Fixed launch colours, not theme tokens:
+ * it has to match the splash, which is dark whatever the theme.
+ */
+[data-slot="launch-intro"] {
+  display: none;
+}
+html[data-launch] [data-slot="launch-intro"] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #0b0b0c;
+  pointer-events: none;
+  animation: launch-intro-out 300ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+html[data-launch] [data-slot="launch-intro"] svg {
+  animation: launch-intro-settle 300ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+@keyframes launch-intro-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes launch-intro-settle {
+  to {
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-launch] [data-slot="launch-intro"] svg {
+    animation: none;
+  }
+}
+
+/*
+ * The drill-down slide (ARCHITECTURE §14.2 j, task 2.7b, `core/ui/motion/route-transition.tsx`):
+ * a detail slides in from the right and back slides it out, like a native stack. React names the
+ * page (`[data-slot="route"]`) only for a `nav-forward` or `nav-back` navigation in the installed
+ * app at phone width; everything else changes with no motion.
+ *
+ * The root is not captured, so the shell never cross-fades, and the two bars are pinned above
+ * the moving page: only the content moves. Taps pass through to the live page meanwhile.
+ */
+:root {
+  --nav-slide-duration: 260ms;
+  --nav-slide-offset: 30%;
+  --nav-slide-ease: cubic-bezier(0, 0, 0.2, 1);
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+[data-slot="top-bar"] {
+  view-transition-name: app-top-bar;
+}
+[data-slot="bottom-nav"] {
+  view-transition-name: app-bottom-nav;
+}
+::view-transition-group(app-top-bar),
+::view-transition-group(app-bottom-nav) {
+  z-index: 10;
+  animation: none;
+}
+::view-transition-old(app-top-bar),
+::view-transition-old(app-bottom-nav) {
+  display: none;
+}
+::view-transition-new(app-top-bar),
+::view-transition-new(app-bottom-nav) {
+  animation: none;
+}
+/* A slide named on `<html>` at the tap (`slide.ts`: `slideBack`, the one slide React does not
+   start, and `nameSlide` beside a router call's transition type, which is lost when the tap lands
+   mid-hydration): the route is named and classed from the attribute for whichever view transition
+   runs, with React's own class names. */
+html[data-nav-slide="back"] [data-slot="route"] {
+  view-transition-name: route;
+  view-transition-class: nav-back;
+}
+html[data-nav-slide="forward"] [data-slot="route"] {
+  view-transition-name: route;
+  view-transition-class: nav-forward;
+}
+::view-transition-old(.nav-forward),
+::view-transition-new(.nav-forward),
+::view-transition-old(.nav-back),
+::view-transition-new(.nav-back) {
+  animation-duration: var(--nav-slide-duration);
+  animation-timing-function: var(--nav-slide-ease);
+  animation-fill-mode: both;
+}
+::view-transition-old(.nav-forward) {
+  animation-name: nav-slide-to-start;
+}
+::view-transition-new(.nav-forward) {
+  animation-name: nav-slide-from-end;
+}
+::view-transition-old(.nav-back) {
+  animation-name: nav-slide-to-end;
+}
+::view-transition-new(.nav-back) {
+  animation-name: nav-slide-from-start;
+}
+@keyframes nav-slide-from-end {
+  from {
+    translate: var(--nav-slide-offset) 0;
+    opacity: 0;
+  }
+}
+@keyframes nav-slide-to-start {
+  to {
+    translate: calc(var(--nav-slide-offset) * -1) 0;
+    opacity: 0;
+  }
+}
+@keyframes nav-slide-from-start {
+  from {
+    translate: calc(var(--nav-slide-offset) * -1) 0;
+    opacity: 0;
+  }
+}
+@keyframes nav-slide-to-end {
+  to {
+    translate: var(--nav-slide-offset) 0;
+    opacity: 0;
+  }
+}
+/* `RouteTransition` already starts nothing under reduced motion; this holds if one ever runs. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Menus as bottom sheets on a phone (L5, docs/DESIGN.md §6). Radix places a menu with an inline
+ * `transform` on its popper wrapper; below `md` the wrapper is pinned to the bottom edge instead and
+ * the menu becomes a full-width sheet (surface step 3) with a grab handle, a scrim (a spread shadow
+ * in the scrim colour: a tap on it lands outside the menu, which closes it as any outside tap does)
+ * and 44px rows at 16px. It slides up and down; reduced motion keeps the fade only. */
+@media (max-width: 767px) {
+  [data-radix-popper-content-wrapper]:has(> [data-slot="dropdown-menu-content"]) {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+  }
+  [data-slot="dropdown-menu-content"] {
+    width: 100% !important;
+    max-width: none;
+    max-height: min(80dvh, 36rem) !important;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding: 0.75rem 0.5rem calc(0.75rem + var(--app-safe-bottom));
+    background-color: var(--surface-3);
+    box-shadow:
+      0 0 0 100vmax var(--scrim),
+      var(--elevation-3);
+    font-size: 1rem;
+    line-height: 1.5;
+    --tw-enter-translate-y: 100% !important;
+    --tw-exit-translate-y: 100% !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    animation-duration: var(--motion-base);
+    animation-timing-function: var(--motion-ease);
+  }
+  /* PP-sheet-4 (V5b): the rows are More's list items: 44 px, 12 px in, a 12 px gap to a 20 px
+   * icon, the card's rounded pressed tint. */
+  [data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-item"] {
+    font-size: 1rem;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    gap: 0.75rem;
+    border-radius: var(--radius-card);
+  }
+  [data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-item"] svg:not([class*="size-"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  [data-slot="dropdown-menu-content"] [data-slot="dropdown-menu-separator"] {
+    margin-inline: 0.75rem;
+  }
+  [data-slot="menu-sheet-handle"] {
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin: 0 auto 0.5rem;
+    border-radius: 9999px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="dropdown-menu-content"] {
+      --tw-enter-translate-y: 0 !important;
+      --tw-exit-translate-y: 0 !important;
+    }
+  }
+}
+
+/* Toasts (P3, docs/DESIGN.md §6): bottom-centre on laptop and phone, above everything docked at the
+ * bottom so an Undo never covers the page header or a commit. `--app-toast-lift` is the height of
+ * what is docked above the bottom nav: the phone's FAB, a floating save bar (its measured height),
+ * the Select bar. */
+:root {
+  --app-toast-lift: 0px;
+  --app-toast-bottom: calc(1.5rem + var(--app-bands-h, 0px) + var(--app-toast-lift));
+}
+/* The toast's ✕ sits inside it, on the right, a 44 px target (v4.5 walk, 10 Dec 2026): sonner hangs it
+ * off the top-left corner, where it covered the text just above the toast. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  left: auto;
+  right: 0.25rem;
+  top: 50%;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-close-button]) {
+  padding-right: 3.25rem;
+}
+html:has([data-slot="bulk-bar"]) {
+  --app-toast-lift: calc(var(--app-bulk-bar-h, 3.75rem) + 0.75rem);
+}
+@media (max-width: 767px) {
+  :root {
+    --app-toast-bottom: calc(
+      var(--app-bottom-nav-h) + var(--app-safe-bottom) + var(--app-bands-h, 0px) + 0.75rem +
+        var(--app-toast-lift)
+    );
+  }
+  html:has([data-slot="page-actions"]) {
+    --app-toast-lift: 4rem;
+  }
+  html:has([data-slot="sticky-actions"]) {
+    --app-toast-lift: var(--app-sticky-actions-h, 5rem);
+  }
+  html:has([data-slot="bulk-bar"]) {
+    --app-toast-lift: calc(var(--app-bulk-bar-h, 3.75rem) + 1rem);
+  }
+}
+/* sonner's phone layout sets the list's left and right offsets *and* `width: 100%`, so the list
+ * (invisible, but there whenever a toast is) reached 16px past the right edge of the screen (v3.5,
+ * month-close.spec: a closed month's Set value sheet with "Price saved" up). The offsets alone
+ * give the width; the toast fills the list, so it stays where it was, 16px from each side.
+ * Doubled attribute: sonner appends its stylesheet after this one. */
+@media (max-width: 600px) {
+  [data-sonner-toaster][data-sonner-toaster] {
+    width: auto;
+  }
+  [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+    width: 100%;
+  }
+}
+
+/* A page with a floating primary action or a sticky save bar gets room for it, so neither ever
+ * covers the last row or the last field (ARCHITECTURE §14.1). In the utilities layer on purpose:
+ * the shell's `main` sets its padding with a utility class, which beats anything in `base` (the
+ * phase 3 review found this rule, then in `base`, never applied: "Job title" sat behind the bar).
+ * The save bar publishes its real height (`--app-sticky-actions-h`, StickyActions), so a taller
+ * bar (large system text, a wrapped label) still clears; a focused control scrolls above it. */
+@layer utilities {
+  @media (max-width: 767px) {
+    /* L3: the FAB is 3rem tall, 1rem above the bar; the last row ends 1.5rem above its top. */
+    main:has([data-slot="page-actions"]) {
+      padding-bottom: calc(
+        var(--app-bottom-nav-h) + 5.5rem + var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+    main:has([data-slot="sticky-actions"]) {
+      padding-bottom: calc(
+        var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 5rem) + 1rem +
+          var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+    main:has([data-slot="sticky-actions"]) :is(input, textarea, select, [role="combobox"]) {
+      scroll-margin-bottom: calc(
+        var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 5rem) + 1rem +
+          var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+  }
+}
+
+/* A screen that fits the viewport (the calendar; the owner's laptop changes and phone walk of
+ * 2026-10-08). The screen marks the part that fits `data-fit-viewport="laptop"` (from `md` up: the
+ * Week and Day) or `"phone"` (below `md`: every size of the phone calendar). `main` is then a
+ * column whose route fills what the page's header leaves, and the marked part grows into it with
+ * one scroll inside itself (the hour timeline); the page never scrolls.
+ * - Laptop: the shell is exactly the viewport's height (the sidebar is already).
+ * - Phone: the shell keeps its `min-h-dvh` and `main` ends at the bottom bar (its padding is the
+ *   bar, the home indicator and the bands, no extra gap), so the timeline's bottom is the bar's
+ *   top. The parts in the column grow from a zero basis and never shrink below their content, so
+ *   when the fixed parts and the timeline's minimum do not fit (very large text) the page scrolls
+ *   just enough rather than squeezing the timeline. */
+@layer utilities {
+  @media (min-width: 768px) {
+    [data-slot="app-shell"]:has(main [data-fit-viewport="laptop"]) {
+      height: 100dvh;
+    }
+    main:has([data-fit-viewport="laptop"]) {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    main:has([data-fit-viewport="laptop"]) > [data-slot="route"] {
+      display: flex;
+      flex: 1 1 0%;
+      flex-direction: column;
+      min-height: 0;
+    }
+  }
+  @media (max-width: 767px) {
+    main:has([data-fit-viewport="phone"]) {
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(
+        var(--app-bottom-nav-h) + var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+    main:has([data-fit-viewport="phone"]) > [data-slot="route"] {
+      display: flex;
+      flex: 1 1 0px;
+      flex-direction: column;
+    }
+  }
+}
+
+/* PP-calendar-13: the laptop month's "+" (New task on the day, `MonthGrid`'s `add`) exists for a
+ * mouse or trackpad only, never a touch screen; it shows while the pointer is on the box's empty
+ * part (not on a chip, "+N more" or the leave bar) and while it has the keyboard's focus. */
+[data-slot="calendar-add"] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-slot="calendar-add"] {
+    display: flex;
+    opacity: 0;
+  }
+  [data-slot="calendar-cell"]:hover:not(
+      :has(
+        [data-slot="calendar-strip"]:hover,
+        [data-slot="calendar-more"]:hover,
+        [data-slot="calendar-leave-bar"]:hover
+      )
+    )
+    > [data-slot="calendar-add"],
+  [data-slot="calendar-add"]:focus-within {
+    opacity: 1;
+  }
+}
+
+/* A task's skeleton drawn on the tap (#143, `TaskTapSkeleton`): the old screen steps aside while
+   it shows, and comes back as it was if the navigation stands down. */
+#main[data-tap-skeleton] > [data-slot="route"] {
+  display: none;
+}
+
+/*
+ * The day strip's cells (v3.6, `core/ui/composites/day-strip.tsx`): one bare `<i data-status>` a
+ * day, styled here once instead of a class list on every cell. A month of a large team is
+ * thousands of cells, and their class lists doubled the Month report's HTML (the speed A/B on #202,
+ * 3 Dec 2026). The colours are the locked design's, the same tokens as the legend's swatches.
+ */
+@layer components {
+  [data-day-strip] > i {
+    @apply bg-neutral-soft h-3.5 rounded-none;
+  }
+  [data-day-strip] > i[data-status="in"] {
+    @apply bg-success/60;
+  }
+  [data-day-strip] > i[data-status="late"] {
+    @apply bg-attention;
+  }
+  [data-day-strip] > i[data-status="half"] {
+    @apply bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,color-mix(in_oklab,var(--neutral)_55%,transparent)_50%)];
+  }
+  [data-day-strip] > i[data-status="leave"] {
+    @apply bg-neutral/55;
+  }
+  [data-day-strip] > i[data-status="absent"] {
+    @apply bg-danger;
+  }
+  [data-day-strip] > i[data-status="waiting"] {
+    @apply border-attention border-2 bg-transparent;
+  }
+  [data-day-strip] > i[data-status="waiting_half"] {
+    @apply border-attention border-2 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_60%,transparent)_50%,transparent_50%)];
+  }
+  [data-day-strip] > i[data-status="off"] {
+    @apply border-border border bg-transparent;
+  }
+  [data-day-strip] > i[data-status="ahead"] {
+    @apply opacity-45;
+  }
+  [data-day-strip] > i[data-today] {
+    @apply outline-foreground outline-2 outline-offset-1;
+  }
+}

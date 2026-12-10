@@ -3,10 +3,11 @@ import "server-only";
 import { createServiceSupabase, type ServiceSupabase } from "@/core/db/service";
 import type { Clock } from "@/core/time";
 
-import { type CachedFolder, type FolderStore } from "./ensure";
+import { type CachedFolder, type FolderClaim, type FolderStore } from "./ensure";
 import { readDriveEnv } from "./env";
 import type { FolderStep } from "./folders";
 import { about, DriveAuthError, type Fetch, refreshAccess } from "./google";
+import { filesSeen } from "./resumable";
 import { decryptToken, encryptToken } from "./token-crypto";
 
 /**
@@ -152,7 +153,42 @@ export type SpaceCheckReport = {
   alerts: number;
   needsReconnect: number;
   failed: { orgId: string; error: string }[];
+  /** v4.5 "Removed in Drive": received upload-link files checked, found gone, found back. */
+  uploads: { checked: number; removed: number; restored: number };
 };
+
+/**
+ * One organisation's quota, read again now (v4.5 C8, WORKFLOWS §5B.6: the upload space guard's
+ * reading is refreshed when older than 5 minutes). The same read and record as the daily check;
+ * no usable connection, or an account with no limit, changes nothing.
+ */
+export async function refreshDriveQuota(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<void> {
+  if (readDriveEnv().mode === "off") return;
+  const { data: row, error } = await input.service
+    .from("drive_account")
+    .select(ACCOUNT_COLUMNS)
+    .eq("org_id", input.orgId)
+    .eq("state", "connected")
+    .maybeSingle();
+  if (error) throw new Error(`drive_account: ${error.message}`);
+  if (!row) return;
+  const space = await withDrive({ ...input, row }, (connection) =>
+    about(input.fetchImpl, connection.accessToken),
+  );
+  if (!space || space.totalBytes === null) return;
+  const { error: dbError } = await input.service.rpc("drive_record_quota", {
+    p_org: row.org_id,
+    p_read_refresh_enc: row.refresh_token_encrypted ?? "",
+    p_total: space.totalBytes,
+    p_used: space.usedBytes,
+  });
+  if (dbError) throw new Error(`drive_record_quota: ${dbError.message}`);
+}
 
 /**
  * `drive_space_check` (WORKFLOWS §8, daily): reads each connected account's used and total
@@ -165,7 +201,13 @@ export async function runDriveSpaceCheck(input: {
   fetchImpl: Fetch;
   now: Date;
 }): Promise<SpaceCheckReport> {
-  const report: SpaceCheckReport = { checked: 0, alerts: 0, needsReconnect: 0, failed: [] };
+  const report: SpaceCheckReport = {
+    checked: 0,
+    alerts: 0,
+    needsReconnect: 0,
+    failed: [],
+    uploads: { checked: 0, removed: 0, restored: 0 },
+  };
   if (readDriveEnv().mode === "off") return report;
 
   const { data, error } = await input.service
@@ -197,7 +239,87 @@ export async function runDriveSpaceCheck(input: {
       report.failed.push({ orgId: row.org_id, error: errorWords(error) });
     }
   }
+
+  try {
+    report.uploads = await checkUploadedFilesInDrive({ ...input, rows: data ?? [] });
+  } catch (error) {
+    report.failed.push({ orgId: "uploads", error: errorWords(error) });
+  }
   return report;
+}
+
+/** Files claimed per call of `upload_drive_check_daily`, and calls per run (5,000 files a day). */
+const DRIVE_CHECK_BATCH = 200;
+const DRIVE_CHECK_BATCHES = 25;
+
+/**
+ * The daily "Removed in Drive" pass (v4.5, Q7; WORKFLOWS §8 `drive_space_check`): the received
+ * files of upload links active in the last 30 days, and the files found removed in the last 30
+ * days (a file restored from the bin comes back), each read from Drive by metadata only
+ * (`files.get`, `id,trashed`), on its organisation's connected account. `upload_drive_check_daily`
+ * stamps what it hands out, so a file that could not be read waits for the next day; only a 404
+ * or the bin marks a file, and nobody is notified (DATA-MODEL §8a). MaxOff never deletes, moves
+ * or trashes a file.
+ */
+async function checkUploadedFilesInDrive(input: {
+  service: ServiceSupabase;
+  fetchImpl: Fetch;
+  now: Date;
+  rows: readonly AccountRow[];
+}): Promise<SpaceCheckReport["uploads"]> {
+  const tally = { checked: 0, removed: 0, restored: 0 };
+  const accounts = new Map(input.rows.map((row) => [row.org_id, row]));
+  for (let batch = 0; batch < DRIVE_CHECK_BATCHES; batch += 1) {
+    const { data: due, error } = await input.service.rpc("upload_drive_check_daily", {
+      p_now: input.now.toISOString(),
+      p_limit: DRIVE_CHECK_BATCH,
+    });
+    if (error) throw new Error(`upload_drive_check_daily: ${error.message}`);
+    if (!due || due.length === 0) break;
+
+    const { data: owners, error: ownersError } = await input.service
+      .from("upload_files")
+      .select("id, org_id")
+      .in(
+        "id",
+        due.map((file) => file.file_id),
+      );
+    if (ownersError) throw new Error(`upload_files: ${ownersError.message}`);
+    const orgOf = new Map((owners ?? []).map((file) => [file.id, file.org_id]));
+
+    const byOrg = new Map<string, typeof due>();
+    for (const file of due) {
+      const orgId = orgOf.get(file.file_id);
+      if (orgId) byOrg.set(orgId, [...(byOrg.get(orgId) ?? []), file]);
+    }
+    for (const [orgId, files] of byOrg) {
+      const row = accounts.get(orgId);
+      if (!row) continue;
+      const seen = await withDrive({ ...input, row }, (connection) =>
+        filesSeen(
+          input.fetchImpl,
+          connection.accessToken,
+          files.map((file) => file.drive_file_id),
+        ),
+      );
+      if (!seen) continue;
+      for (const file of files) {
+        const outcome = seen.get(file.drive_file_id);
+        if (!outcome) continue;
+        tally.checked += 1;
+        const { data: state, error: seenError } = await input.service.rpc("upload_drive_seen", {
+          p_file_id: file.file_id,
+          p_outcome: outcome,
+          p_at: input.now.toISOString(),
+        });
+        if (seenError) throw new Error(`upload_drive_seen: ${seenError.message}`);
+        if (file.state === "done" && state === "missing_in_drive") tally.removed += 1;
+        if (file.state === "missing_in_drive" && state === "done") tally.restored += 1;
+      }
+    }
+    if (due.length < DRIVE_CHECK_BATCH) break;
+  }
+  return tally;
 }
 
 export function driveSpaceCheckJob(clock: Clock): Promise<SpaceCheckReport> {
@@ -216,10 +338,22 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
     p_task: step.taskId as string,
   });
   const toCached = (
-    row: { id: string | null; drive_folder_id: string | null; name: string | null } | null,
+    row: {
+      id: string | null;
+      drive_folder_id: string | null;
+      name: string | null;
+      shared_at?: string | null;
+      parent_id?: string | null;
+    } | null,
   ) =>
     row?.id && row.drive_folder_id && row.name
-      ? { id: row.id, driveFolderId: row.drive_folder_id, name: row.name }
+      ? {
+          id: row.id,
+          driveFolderId: row.drive_folder_id,
+          name: row.name,
+          sharedAt: row.shared_at ?? null,
+          parentId: row.parent_id ?? null,
+        }
       : null;
 
   return {
@@ -251,6 +385,23 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
       if (!cached) throw new Error("drive_folder_replace returned no folder");
       return cached;
     },
+    async byId(id) {
+      const { data, error } = await service
+        .from("drive_folders")
+        .select("id, drive_folder_id, name, shared_at, parent_id")
+        .eq("org_id", orgId)
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(`drive_folders: ${error.message}`);
+      return toCached(data);
+    },
+    async markShared(folder) {
+      const { error } = await service.rpc("drive_folder_mark_shared", {
+        p_org: orgId,
+        p_id: folder.id,
+      });
+      if (error) throw new Error(`drive_folder_mark_shared: ${error.message}`);
+    },
     async rename(folder, name) {
       const { data, error } = await service.rpc("drive_folder_rename", {
         p_org: orgId,
@@ -262,5 +413,71 @@ export function folderStore(service: ServiceSupabase, orgId: string): FolderStor
       if (!cached) throw new Error("drive_folder_rename returned no folder");
       return cached;
     },
+  };
+}
+
+/** Another run kept making the same folder for too long: the caller answers "try again soon". */
+export class DriveBusyError extends Error {
+  constructor() {
+    super("Another upload is making this Drive folder.");
+    this.name = "DriveBusyError";
+  }
+}
+
+/** How long a run waits for another to make a folder, and how often it asks. */
+const CLAIM_WAIT_MS = 15_000;
+const CLAIM_POLL_MS = 300;
+
+/**
+ * One maker per Drive folder across Workers, pages and devices (walk, 10 Dec 2026; the claims in
+ * `drive_folder_claims`): the run that claims a key makes the folder and records it; a run that
+ * finds the key being made waits for its id (DriveBusyError after 15 s); a made key is reused.
+ */
+export function folderClaims(
+  service: ServiceSupabase,
+  orgId: string,
+  accountSub: string,
+  clock: Clock,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): FolderClaim {
+  // The database's claim alone decides (review 2, R8: a promise shared inside a Worker could hang
+  // every request on it when the first one was cancelled).
+  return async (key, make) => {
+    for (let waited = 0; waited <= CLAIM_WAIT_MS; waited += CLAIM_POLL_MS) {
+      const { data, error } = await service.rpc("drive_folder_claim", {
+        p_org: orgId,
+        p_account_sub: accountSub,
+        p_key: key,
+        p_now: clock().toISOString(),
+      });
+      if (error) throw new Error(`drive_folder_claim: ${error.message}`);
+      const claim = data as { state: "yours" | "made" | "wait"; drive_folder_id?: string } | null;
+      if (claim?.state === "made" && claim.drive_folder_id) return { id: claim.drive_folder_id };
+      if (claim?.state === "yours") {
+        let made: { id: string };
+        try {
+          made = await make();
+        } catch (error) {
+          // Let the claim go at once, so the next run makes the folder (review 2, R8).
+          await service.rpc("drive_folder_claim_release", {
+            p_org: orgId,
+            p_account_sub: accountSub,
+            p_key: key,
+          });
+          throw error;
+        }
+        const { data: kept, error: doneError } = await service.rpc("drive_folder_claim_done", {
+          p_org: orgId,
+          p_account_sub: accountSub,
+          p_key: key,
+          p_drive_folder_id: made.id,
+          p_now: clock().toISOString(),
+        });
+        if (doneError) throw new Error(`drive_folder_claim_done: ${doneError.message}`);
+        return { id: kept ?? made.id };
+      }
+      await sleep(CLAIM_POLL_MS);
+    }
+    throw new DriveBusyError();
   };
 }

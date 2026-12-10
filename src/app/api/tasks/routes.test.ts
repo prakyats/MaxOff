@@ -11,7 +11,10 @@ const { getCurrentMember, markTaskRead, readAvailability, readEarlierComments, l
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 // The module's own checks (zod, permission) are `modules/tasks/tests/background.test.ts`'s.
 vi.mock("@/modules/tasks", async (original) => ({
   // The real wording (`chatMessages`); only the reads are stood in for.

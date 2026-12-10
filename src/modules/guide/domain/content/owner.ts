@@ -631,6 +631,51 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["on hold", "hold", "pause", "resume", "paused"],
         },
         {
+          id: "owner-upload-link",
+          title: "Get files in with an upload link",
+          summary:
+            "A private link that lets anyone send files straight into the task's Drive folder.",
+          blocks: [
+            text(
+              "Every task's Work view has an Uploads card for you (and for the task's Admins). Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
+            ),
+            steps(
+              {
+                text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
+                shot: "owner/upload-get",
+              },
+              "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
+              {
+                text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files, their device, and the IP address and browser they sent from (only you see these; the browser's full description is under Details). A received file has its own Open in Drive button.",
+                shot: "owner/upload-card",
+              },
+              {
+                text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
+                shot: "owner/upload-received",
+              },
+            ),
+            next(
+              "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". It is the page's main button only when the page has no other next step.",
+            ),
+            text(
+              'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received and the studio\'s Drive still has that copy (one deleted or in the Drive bin is sent again): the same photo chosen on its own, outside its folder, is sent again.',
+            ),
+            note(
+              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details). It removes the IP address, browser and device; while their link still works, their own page still recognises them, and that goes too once the link stops.',
+            ),
+          ],
+          keywords: [
+            "upload",
+            "upload link",
+            "files",
+            "footage",
+            "freelancer",
+            "drive",
+            "send files",
+            "ip",
+          ],
+        },
+        {
           id: "owner-all-tasks",
           title: "Filter all tasks",
           summary: "Find any task by state, deadline, client, type or person.",
@@ -2691,7 +2736,7 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-google-drive",
           title: "Connect Google Drive",
-          summary: "Link the studio's Google account that MaxOff will archive client work to.",
+          summary: "Link the studio's Google account where files from upload links are saved.",
           blocks: [
             text(
               'Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("640 GB free of 2 TB"). Only you see this section.',
@@ -2705,7 +2750,7 @@ export const OWNER_GUIDE: Guide = {
               'Google sends you back to MaxOff, which says "Google Drive is connected."',
             ),
             next(
-              'MaxOff makes one folder called "MaxOff" in that Drive and only ever sees what it made there, never your other files. Archiving client work into it starts in a later update; it will be filed as Clients, then the client, then the month, then the task.',
+              'MaxOff makes one folder called "MaxOff" in that Drive and only ever sees what it made there, never your other files. Files sent through upload links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal. Archiving finished client work comes in a later update.',
             ),
             text(
               'Every morning MaxOff checks the space and tells you once when the Drive is 80% full and once more at 90%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect".',

@@ -3,11 +3,18 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import type { Database } from "@/core/db";
 import { publicSupabaseEnv, sessionCookieOptions } from "@/core/db";
-import { applyResponseHeaders } from "@/core/http/response-headers";
+import { fakeGoogleOrigin } from "@/core/drive/endpoints";
+import { applyResponseHeaders, uploadPageCsp } from "@/core/http/response-headers";
 import { isolateTick, serverTiming } from "@/core/observability/isolate";
 
 import { HOME_HINT_COOKIE, rootRedirect } from "./home-hint";
-import { LOGIN_PATH, isPublicPath, isSignedOutOnlyPath } from "./paths";
+import {
+  LOGIN_PATH,
+  isPublicPath,
+  isSignedOutOnlyPath,
+  isUploadApiPath,
+  isUploadPagePath,
+} from "./paths";
 import { classifySessionError } from "./session-errors";
 import { WARM_PATH, warmSessionVerification } from "./warm";
 
@@ -28,12 +35,16 @@ import { WARM_PATH, warmSessionVerification } from "./warm";
  *    tell a cold start from a slow Worker. Numbers only, no data.
  * 5. the warm-up (`/api/warm`, P2) passes straight through: its token is verified without a
  *    refresh, so this bundle's JWKS is cached, and nothing is redirected or written (`warm.ts`).
+ * 6. the upload page (`/upload`) and its API (`/api/upload/*`, v4.5) pass straight through
+ *    untouched: no session is read or refreshed and no cookie is set there (plan B5, J7, J9).
  *
  * It reads no table on purpose (Next's own guidance for proxies). The decision that counts,
  * "is this an active member", is `requireMember()` in `server.ts`, run by the app layout.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   if (request.nextUrl.pathname === WARM_PATH) return warmPassThrough(request);
+  if (isUploadApiPath(request.nextUrl.pathname)) return NextResponse.next();
+  if (isUploadPagePath(request.nextUrl.pathname)) return uploadPagePassThrough(request);
   const forward = () => {
     // Rebuilt after every cookie refresh: `request.cookies.set` rewrites the Cookie header.
     return NextResponse.next({ request: { headers: new Headers(request.headers) } });
@@ -130,4 +141,21 @@ function withCookies(target: NextResponse, source: NextResponse): NextResponse {
   for (const cookie of source.cookies.getAll()) target.cookies.set(cookie);
   applyResponseHeaders(target.headers);
   return target;
+}
+
+/**
+ * `/upload` (v4.5, plan J1): no session, no cookie (B5), and a nonce of its own on every request.
+ * The request carries the CSP so Next puts the nonce on the scripts it renders, and `x-nonce` for
+ * the page's own layout; the answer carries the same CSP.
+ */
+function uploadPagePassThrough(request: NextRequest): NextResponse {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = btoa(String.fromCharCode(...bytes));
+  const csp = uploadPageCsp(nonce, request.nextUrl.protocol === "https:", fakeGoogleOrigin());
+  const headers = new Headers(request.headers);
+  headers.set("content-security-policy", csp);
+  headers.set("x-nonce", nonce);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }

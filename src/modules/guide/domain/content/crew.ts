@@ -698,7 +698,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Other assignees note the task, tick stages and comment, but do not mark it done. If you are a coordinator for a freelancer, you hand in for them.",
+              text: 'Other assignees note the task, tick stages and comment, but do not mark it done. If you are a coordinator for a freelancer, you hand in for them. When the studio has collected a shoot\'s files through an upload link, you may get "Files received for ‹task›: mark it done": check the work and mark it done.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },

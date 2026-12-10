@@ -5,7 +5,10 @@ const { getCurrentMember } = vi.hoisted(() => ({ getCurrentMember: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 
 import { AppError } from "@/core/errors";
 
