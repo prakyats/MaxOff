@@ -242,13 +242,16 @@ export function TeamStripSkeleton() {
               <Skeleton className="h-6 w-12 max-w-full" />
             </span>
             <span className="block truncate text-xs">
-              <GhostWords text={note} />
+              <GhostWords text={note} className="block w-fit max-w-full truncate" />
             </span>
           </div>
         ))}
       </div>
       <p className="truncate text-xs">
-        <GhostWords text="Compared with the same point in November (working day 16)." />
+        <GhostWords
+          text="Compared with the same point in November (working day 16)."
+          className="block w-fit max-w-full truncate"
+        />
       </p>
     </div>
   );

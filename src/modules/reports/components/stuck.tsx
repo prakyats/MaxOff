@@ -122,7 +122,10 @@ function CardHeading({
         oneLine && "md:flex-nowrap",
       )}
     >
-      <h2 id={id} className="flex h-5 shrink-0 items-center text-sm font-semibold">
+      <h2
+        id={id}
+        className={cn("flex h-5 items-center text-sm font-semibold", oneLine && "md:shrink-0")}
+      >
         {title}
       </h2>
       {aside ? (
