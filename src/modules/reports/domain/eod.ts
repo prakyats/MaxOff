@@ -48,6 +48,8 @@ const clientItem = z.object({
   project: z.string().max(500).optional(),
   client: z.string().max(500),
   reason: z.string().max(2000).nullable().optional(),
+  /** v3.15 E3: an overdue deliverable's date (IST); reports saved before v3.15 have none. */
+  date: isoDate.optional(),
 });
 
 const clientGroup = z.object({
@@ -466,9 +468,35 @@ export function decisionLines(decisions: EodReport["decisions"]): string[] {
   return lines;
 }
 
-/** A task group's heading count: "3", or "3 · 1 freelance" when a freelancer's is among them. */
-export function groupCount(group: EodTaskGroup): string {
-  return group.freelance > 0 ? `${group.count} · ${group.freelance} freelance` : `${group.count}`;
+const GROUP_WORDS: Record<keyof EodReport["tasks"], string> = {
+  completed: "completed",
+  handed_in: "handed in",
+  overdue: "overdue",
+  cancelled: "cancelled",
+  created: "created",
+};
+
+/**
+ * A task group's heading count: "3", or, when a freelancer's is among them (v3.15 E3, owner
+ * 10 Dec 2026: plain words), "2 overdue, 1 by a freelancer".
+ */
+export function groupCount(group: EodTaskGroup, key: keyof EodReport["tasks"]): string {
+  if (group.freelance <= 0) return `${group.count}`;
+  const by = group.freelance === 1 ? "1 by a freelancer" : `${group.freelance} by freelancers`;
+  return `${group.count} ${GROUP_WORDS[key]}, ${by}`;
+}
+
+/**
+ * v3.15 E3: an overdue deliverable's lateness on the day: "43 days late", "1 day late"; null
+ * when its report has no date (saved before v3.15) or it was due that day.
+ */
+export function daysLateWords(date: string | undefined, day: ISODate): string | null {
+  if (!date || !isISODate(date)) return null;
+  const days = Math.round(
+    (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000,
+  );
+  if (days <= 0) return null;
+  return days === 1 ? "1 day late" : `${days} days late`;
 }
 
 /** A task item's second line, by group. */

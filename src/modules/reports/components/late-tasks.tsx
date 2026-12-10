@@ -8,11 +8,13 @@ import {
   freelancersApartWords,
   isOverdue,
   LATE_LIST_FIRST,
+  LATE_CHARTS_FROM,
   lateCharts,
   lateCounts,
   lateHeadingWords,
   lateRowWords,
   type LateSplit,
+  seeAllWords,
   sortLate,
 } from "../domain/late-tasks";
 import type { DelayFact, DelayGroup } from "../domain/owner-reports";
@@ -21,7 +23,8 @@ import type { DelayFact, DelayGroup } from "../domain/owner-reports";
  * "Late and overdue tasks" as drawn (v3.11; locked design page 6; owner 8 Dec 2026, answer E):
  * the heading with its employees' counts, two small bar charts (by task type, by client label),
  * then the list (red dot: overdue now; amber: handed in late; the late reason in quotes), its
- * first three rows and "See all n", which opens the rest in place (no history).
+ * first three rows and "See all n", which opens the rest in place (no history). v3.15 T2: under 3
+ * late tasks, no charts; "See the overdue task" / "See both tasks" for one or two.
  */
 
 const CARD = "border-border bg-card min-w-0 rounded-lg border";
@@ -150,10 +153,13 @@ export function LateTasks({
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
       <Heading words={lateHeadingWords(counts)} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <Chart title="By task type" bars={charts.byType} slot="delays-by-type" />
-        <Chart title="By client label" bars={charts.byLabel} slot="delays-by-label" />
-      </div>
+      {/* v3.15 T2: under 3 late tasks the charts say nothing the list does not: list only. */}
+      {employees.length >= LATE_CHARTS_FROM ? (
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
+          <Chart title="By task type" bars={charts.byType} slot="delays-by-type" />
+          <Chart title="By client label" bars={charts.byLabel} slot="delays-by-label" />
+        </div>
+      ) : null}
       <div className={cn(CARD, "overflow-hidden")} data-slot="delay-list">
         {first.map((fact) => (
           <LateRow key={fact.taskId} fact={fact} nameOf={nameOf} now={now} />
@@ -166,7 +172,7 @@ export function LateTasks({
               data-slot="delay-see-all"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <b className="text-sm font-medium">See all {employees.length}</b>
+                <b className="text-sm font-medium">{seeAllWords(employees)}</b>
                 <span className="text-muted-foreground text-sm">
                   {freelancersApartWords(apart)}
                 </span>

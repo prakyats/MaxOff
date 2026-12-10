@@ -6,6 +6,7 @@ import { cn } from "@/core/lib/utils";
 import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
 import { attendanceStatus, StatusDot } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import type { ISODate } from "@/core/time";
 import {
   DashSection,
   DashSectionHeadingSkeleton,
@@ -29,6 +30,7 @@ import {
   CLIENT_WORK_GROUPS,
   clientAdminName,
   clientItemDetail,
+  daysLateWords,
   eventDetail,
   groupCount,
   isQuietDay,
@@ -85,7 +87,7 @@ function TaskGroupRows({
   if (value.count === 0) return null;
   return (
     <DashSection title={group.title} slot={group.slot}>
-      <p className="text-muted-foreground -mt-1 text-xs">{groupCount(value)}</p>
+      <p className="text-muted-foreground -mt-1 text-xs">{groupCount(value, group.key)}</p>
       <RowList label={group.title} slot={`${group.slot}-rows`}>
         {value.items.map((item) => (
           <LinkRow
@@ -280,7 +282,7 @@ const TASK_BOX_SPAN = [
 
 /**
  * The day's tasks (locked drawing): five boxes (Done, Handed in, Created, Overdue in red, Cancelled)
- * and "n waiting for you" under them; the lists open in a sheet (owner 10 Dec 2026).
+ * and "n handed in, waiting for you" under them; the lists open in a sheet (owner 10 Dec 2026).
  */
 function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: ReactNode }) {
   const waiting = tasks.handed_in.count;
@@ -316,7 +318,8 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
           </span>
           <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4">
             <span className="min-w-0 flex-1" data-slot="eod-tasks-row-line">
-              {waiting} waiting for you
+              {/* v3.15 E1: what they are, then that they wait for the Owner. */}
+              {waiting} handed in, waiting for you
             </span>
             <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
           </span>
@@ -328,37 +331,66 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
   );
 }
 
-function ClientItems({ admin }: { admin: EodClientAdmin }) {
+function ClientItems({ admin, day }: { admin: EodClientAdmin; day: ISODate }) {
   const groups = CLIENT_WORK_GROUPS.filter((group) => admin[group.key].count > 0);
   if (groups.length === 0)
     return <QuietText slot="eod-client-admin-empty">Nothing moved this day.</QuietText>;
-  return groups.map((group) => (
-    <div key={group.key} className="flex min-w-0 flex-col gap-1">
-      <p className="text-muted-foreground text-xs">
-        {group.title} · {admin[group.key].count}
-      </p>
-      <ul
-        aria-label={`${clientAdminName(admin)}: ${group.title}`}
-        className="divide-border flex flex-col divide-y"
-      >
-        {admin[group.key].items.map((item) => (
-          <li
-            key={item.id}
-            data-slot="eod-client-item"
-            className="flex min-h-11 flex-col justify-center gap-0.5 py-2 text-sm"
-          >
-            <span className="font-medium break-words">{item.title}</span>
-            <span className="text-muted-foreground text-xs break-words">
-              {clientItemDetail(item)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {admin[group.key].more > 0 ? (
-        <QuietText slot="eod-client-more">and {admin[group.key].more} more</QuietText>
-      ) : null}
-    </div>
-  ));
+  return groups.map((group) => {
+    const overdue = group.key === "overdue";
+    // v3.15 E3 (owner, 10 Dec 2026): overdue rows oldest first ("Reel 2 · Yamuna" and, on the
+    // right in red, "43 days late"); a report saved before v3.15 has no dates and keeps its order.
+    const items = overdue
+      ? [...admin[group.key].items].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
+      : admin[group.key].items;
+    return (
+      <div key={group.key} className="flex min-w-0 flex-col gap-1">
+        <p className="text-muted-foreground text-xs">
+          {group.title} · {admin[group.key].count}
+        </p>
+        <ul
+          aria-label={`${clientAdminName(admin)}: ${group.title}`}
+          className="divide-border flex flex-col divide-y"
+        >
+          {items.map((item) => {
+            const late = overdue ? daysLateWords(item.date, day) : null;
+            return overdue ? (
+              <li
+                key={item.id}
+                data-slot="eod-client-item"
+                className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span className="min-w-0 font-medium break-words">
+                  {item.title} · {item.client}
+                </span>
+                {late ? (
+                  <span
+                    data-slot="eod-client-item-late"
+                    className="text-danger shrink-0 text-xs font-medium whitespace-nowrap"
+                  >
+                    {late}
+                  </span>
+                ) : null}
+              </li>
+            ) : (
+              <li
+                key={item.id}
+                data-slot="eod-client-item"
+                className="flex min-h-11 flex-col justify-center gap-0.5 py-2 text-sm"
+              >
+                <span className="font-medium break-words">{item.title}</span>
+                <span className="text-muted-foreground text-xs break-words">
+                  {clientItemDetail(item)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {admin[group.key].more > 0 ? (
+          <QuietText slot="eod-client-more">and {admin[group.key].more} more</QuietText>
+        ) : null}
+      </div>
+    );
+  });
 }
 
 export function EodReportView({
@@ -411,7 +443,8 @@ export function EodReportView({
             />
             <StripTile
               slot="eod-strip-wait"
-              label="Wait for you"
+              // v3.15 E1 (owner, 10 Dec 2026): say where they wait.
+              label="Waiting in Approvals"
               value={strip.waitForYou}
               href="/approvals"
             />
@@ -435,7 +468,7 @@ export function EodReportView({
                         chip={admin.status ? <PaceChip status={admin.status} /> : undefined}
                         trailing={<AdminMiniBar admin={admin} />}
                       >
-                        <ClientItems admin={admin} />
+                        <ClientItems admin={admin} day={report.date as ISODate} />
                         <Link
                           href={BY_ADMIN_HREF}
                           data-slot="eod-by-admin-link"
@@ -654,7 +687,7 @@ export function EodReportSkeleton() {
           </section>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          {/* Tasks: the five boxes and "n waiting for you" under them. */}
+          {/* Tasks: the five boxes and "n handed in, waiting for you" under them. */}
           <section className="flex min-w-0 flex-col gap-2">
             <DashSectionHeadingSkeleton width="w-14" />
             <div className="border-border bg-card shadow-raised min-w-0 rounded-lg border">

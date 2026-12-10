@@ -91,8 +91,9 @@ export {
 } from "./data/eod";
 /** v3.13 End of day: the month calendar and the pace card. */
 export {
-  EOD_BAR_FULL,
   eodBarHeight,
+  eodScales,
+  type EodScales,
   eodCalendar,
   eodPaceAverage,
   eodPaceNeeded,

@@ -125,3 +125,19 @@ export function lateRowWords(fact: DelayFact, ownerName: string, now: Date): str
   if (fact.lateReason) parts.push(`“${fact.lateReason}”`);
   return parts.join(" · ");
 }
+
+/** v3.15 T2 (owner, 10 Dec 2026): the charts show from this many late tasks; fewer are a list. */
+export const LATE_CHARTS_FROM = 3;
+
+/**
+ * v3.15 T2: the "see the rest" row's words: "See the overdue task" (or "See the late task") for one,
+ * "See both tasks" for two, "See all 5" from three.
+ */
+export function seeAllWords(facts: readonly DelayFact[]): string {
+  if (facts.length === 1) {
+    const only = facts[0];
+    return only && isOverdue(only) ? "See the overdue task" : "See the late task";
+  }
+  if (facts.length === 2) return "See both tasks";
+  return `See all ${facts.length}`;
+}

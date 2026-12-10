@@ -9,6 +9,7 @@ import {
   lateForRows,
   lateHeadingWords,
   lateRowWords,
+  seeAllWords,
   sortLate,
   splitLate,
 } from "../domain/late-tasks";
@@ -141,5 +142,16 @@ describe("Late and overdue tasks (v3.11, as drawn)", () => {
     expect([...split.employees, ...split.freelancers].map((fact) => fact.taskId)).not.toContain(
       "4",
     );
+  });
+});
+
+describe("the see-the-rest row (v3.15 T2)", () => {
+  it("names one task, says both for two, counts from three", () => {
+    expect(seeAllWords([delay({})])).toBe("See the overdue task");
+    expect(seeAllWords([delay({ open: false, handedInAt: "2026-11-06T05:00:00Z" })])).toBe(
+      "See the late task",
+    );
+    expect(seeAllWords([delay({ taskId: "a" }), delay({ taskId: "b" })])).toBe("See both tasks");
+    expect(seeAllWords([delay({}), delay({}), delay({})])).toBe("See all 3");
   });
 });
