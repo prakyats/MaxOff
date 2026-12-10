@@ -40,7 +40,7 @@ const STATUS_CHIP: Record<PaceStatus, string> = {
   "on-track": "bg-success-soft text-success",
 };
 
-function StatusChip({ status }: { status: PaceStatus }) {
+export function StatusChip({ status }: { status: PaceStatus }) {
   return (
     <span
       data-slot="pace-status"
@@ -144,7 +144,7 @@ export function adminCardId(group: Pick<BoardGroup, "adminId">): string {
   return `admin-${group.adminId ?? "unassigned"}`;
 }
 
-function FactBox({ value, label }: { value: ReactNode; label: ReactNode }) {
+export function FactBox({ value, label }: { value: ReactNode; label: ReactNode }) {
   return (
     <div className="bg-muted/60 text-muted-foreground min-w-0 rounded-lg px-2.5 py-2 text-xs">
       <b className="text-foreground block text-base leading-tight font-semibold tabular-nums">

@@ -855,7 +855,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             note(
-              "Work, Tasks and Team are counts only; amounts are only on Money, and only after Show. Admins never see this page: their Reports is their own work report.",
+              "Work, Tasks and Team are counts only; amounts are only on Money, and only after Show. Admins never see this page: their Reports shows only their own clients and the tasks they can see, never money.",
             ),
           ],
           link: { href: "/reports", label: "Open Reports" },

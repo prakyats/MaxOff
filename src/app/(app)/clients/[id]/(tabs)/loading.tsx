@@ -20,8 +20,9 @@ export default async function Loading() {
   const member = await getCurrentMember();
   const ownerNotes = member !== null && can(member.role, "clients.private_notes");
   const projects = member !== null && can(member.role, "projects.manage");
-  // The Owner's deliverable summary (owner 30 Nov 2026): the same check as the page.
-  const summary = member !== null && can(member.role, "reports.all");
+  // The deliverable summary (owner 30 Nov 2026; an Admin's own clients since v3.14): the same
+  // check as the page.
+  const summary = member !== null && can(member.role, ["reports.all", "reports.scoped"]);
   return (
     <div
       role="status"

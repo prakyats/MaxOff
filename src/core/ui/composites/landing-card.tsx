@@ -26,6 +26,7 @@ export function LandingCard({
   title,
   sub,
   link,
+  aside,
   busy = false,
   footer,
   footerFollows = false,
@@ -38,6 +39,11 @@ export function LandingCard({
   sub?: ReactNode;
   /** The page the card's glance opens, named in the header ("Client work"). */
   link?: { href: string; label: string } | undefined;
+  /**
+   * v3.14 (the Admin's "Your clients" card, locked page 13): something in the header's end instead
+   * of a link (the card's status chip). Ignored when `link` is given.
+   */
+  aside?: ReactNode;
   /** The skeleton: the same frame and header, `aria-busy`. */
   busy?: boolean;
   /** Up to two `LandingRow`s, under the body. */
@@ -76,6 +82,8 @@ export function LandingCard({
             {link.label}
             <ChevronRightIcon aria-hidden className="size-4" />
           </DrillLink>
+        ) : aside ? (
+          <span className="flex shrink-0 items-center">{aside}</span>
         ) : null}
       </header>
       {sub ? (

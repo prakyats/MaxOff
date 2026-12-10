@@ -569,15 +569,17 @@ test.describe("a project on hold", () => {
       project_id: projectId,
       reason: "Client paused",
     });
+    // v3.14 (locked page 13): the client's row on "Your clients" says what is held and since when,
+    // and opens the client; back returns to Reports.
     await page.goto("/reports");
     await hydrated(page);
-    const line = page.locator('[data-slot="report-on-hold"]');
-    await expect(line).toContainText(/On hold · \d+ deliverables?/);
+    const row = page.locator('[data-slot="admin-my-client"]').filter({ hasText: client });
+    await expect(row).toContainText(/\d+ on hold · since \d{1,2} \w{3}/);
     await expect(page.getByText("₹")).toHaveCount(0);
-    await line.click();
-    await expect(page).toHaveURL(
-      /\/clients\/(items\?filter=on_hold|[0-9a-f-]{36}\/projects\/[0-9a-f-]{36})$/,
-    );
+    await row.getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/reports$/);
 
     // A client another Admin runs: this Admin never reaches its project, and the function refuses.
     const other = nameOf(info, "other client");

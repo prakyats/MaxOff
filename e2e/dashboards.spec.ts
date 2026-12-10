@@ -1305,28 +1305,40 @@ test.describe("the Admin's Today (6.3)", () => {
   });
 });
 
-test.describe("the Admin's work report (6.3)", () => {
-  test("the task KPIs split by engagement, the period control and the load list", async ({
+test.describe("the Admin's Reports (v3.14, locked page 13)", () => {
+  test("their clients' card, where deliverables sit, the task tiles and who is loaded; never money", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
     await signIn(page, admin(info), PASSWORD);
     await page.goto("/reports");
-    for (const slot of ["kpi-rework", "kpi-turnaround", "kpi-overdue", "kpi-ack-lag"]) {
-      const card = page.locator(`[data-slot="${slot}"]`);
-      await expect(card).toBeVisible();
-      await expect(card.locator('[data-engagement="permanent"]')).toContainText("Employees");
-      await expect(card.locator('[data-engagement="freelance"]')).toContainText("Freelancers");
+    await hydrated(page);
+    // As drawn: the page opens on this month.
+    await expect(page.locator('[data-slot="report-period-label"]:visible')).toHaveText(
+      "This month",
+    );
+    const card = page.locator('[data-slot="admin-my-clients"]');
+    await expect(card.getByRole("heading", { level: 2 })).toHaveText(/^Your clients · \w+$/);
+    await expect(card.locator('[data-slot="pace-status"]')).toBeVisible();
+    await expect(card.locator('[data-slot="admin-my-facts"]')).toContainText("You approve in");
+    await expect(card.locator('[data-slot="admin-stuck"]')).toContainText(/stuck over 3 days/);
+    for (const slot of [
+      "admin-deliverables-sit",
+      "admin-tile-rework",
+      "admin-tile-ack",
+      "admin-tile-overdue",
+      "admin-tile-on-time",
+      "admin-load",
+    ]) {
+      await expect(page.locator(`[data-slot="${slot}"]`)).toBeVisible();
     }
-    await expect(
-      page.locator('[data-slot="kpi-rework"] [data-slot="kpi-before"]').first(),
-    ).toContainText("Last period");
-    await expect(page.locator('[data-slot="kpi-overdue"]')).toHaveAttribute(
+    await expect(page.locator('[data-slot="admin-tile-overdue"]')).toHaveAttribute(
       "href",
       "/tasks/all?overdue=overdue",
     );
-    await expect(page.locator('[data-slot="report-period-label"]:visible')).toHaveText("This week");
-    await expect(page.locator('[data-slot="report-load"]')).toBeVisible();
+    // Never money, attendance or leave (invariant 2, `reports.scoped`).
+    await expect(page.locator('[data-slot="admin-reports"]')).not.toContainText("₹");
+    await expect(page.locator('[data-slot="landing-team"]')).toHaveCount(0);
     // The custom range: two dates and Show.
     await page
       .locator('[data-slot="report-period"]:visible')
@@ -1335,7 +1347,7 @@ test.describe("the Admin's work report (6.3)", () => {
     await expect(page.locator('[data-slot="custom-range"]')).toBeVisible();
   });
 
-  test("installed: Month, a month back, a week: one back leaves the report", async ({
+  test("installed: a week, a week back, Month: one back leaves the report", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
@@ -1343,15 +1355,23 @@ test.describe("the Admin's work report (6.3)", () => {
     await signIn(page, admin(info), PASSWORD);
     await page.goto("/reports");
     await hydrated(page);
+    // v3.14: the page opens on this month (as drawn); a week, a week back, then Month again.
     const period = page.locator('[data-slot="report-period"]:visible');
-    await period.getByRole("link", { name: "Month" }).click();
-    await expect(page).toHaveURL(/period=month/);
-    await page.getByRole("link", { name: "Previous month" }).click();
-    await expect(page.locator('[data-slot="report-period-label"]:visible')).not.toHaveText(
-      "This month",
-    );
     await period.getByRole("link", { name: "Week" }).click();
     await expect(page).toHaveURL(/period=week/);
+    await page.getByRole("link", { name: "Previous week" }).click();
+    await expect(page.locator('[data-slot="report-period-label"]:visible')).not.toHaveText(
+      "This week",
+    );
+    await expect(page.locator('[data-slot="admin-my-clients"]')).toBeVisible();
+    await period.getByRole("link", { name: "Month" }).click();
+    await expect(page).toHaveURL(/period=month/);
+    // A tile is a drill-down: back returns to the same Reports, then one more leaves it.
+    await page.locator('[data-slot="admin-tile-overdue"]').click();
+    await expect(page).toHaveURL(/\/tasks\/all\?overdue=overdue$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/reports\?period=month/);
+    await expect(page.locator('[data-slot="admin-my-clients"]')).toBeVisible();
     await expectBackStack(page, [{ url: /\/today$/ }]);
   });
 });

@@ -81,7 +81,14 @@ export const MEMBER_ROUTES = [
   { name: "/calendar", path: "/calendar", roles: ALL, landmark: ["calendar-area"] },
   { name: "/clients", path: "/clients", roles: LEADS, landmark: ["client-items-link"] },
   { name: "/people", path: "/people", roles: LEADS, landmark: ["data-table"] },
-  { name: "/reports", path: "/reports", roles: LEADS, landmark: ["reports-list", "work-report"] },
+  // v3.14: the Admin's Reports' landmark is "admin-reports"; "work-report" stays for a baseline
+  // of the live release (until v3.14 is live).
+  {
+    name: "/reports",
+    path: "/reports",
+    roles: LEADS,
+    landmark: ["reports-list", "admin-reports", "work-report"],
+  },
   // v3.0: the Owner's reports (new: a baseline without them answers 404, so they are judged by
   // the caps alone until the release is live).
   {

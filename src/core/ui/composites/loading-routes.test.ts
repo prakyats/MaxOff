@@ -144,7 +144,16 @@ describe("loading.tsx coverage", () => {
     ]) {
       expect(sourceOf("reports")).toContain(card);
     }
-    expect(sourceOf("reports")).toContain("KpiCardSkeleton");
+    // v3.14 the Admin's Reports: its four cards' own skeletons in the page's two columns.
+    for (const card of [
+      "MyClientsCardSkeleton",
+      "DeliverablesSitSkeleton",
+      "TaskTilesSkeleton",
+      "LoadThisWeekSkeleton",
+      "ADMIN_GRID_CLASS",
+    ]) {
+      expect(sourceOf("reports")).toContain(card);
+    }
     expect(sourceOf("reports")).not.toContain(standIn);
     // Reports → Revenue (9.2): the month row, the filter, the three figures and a client's card,
     // in the page's own boxes; no word of the month (the screen is drawn before the role check).

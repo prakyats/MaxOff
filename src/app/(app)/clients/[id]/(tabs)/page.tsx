@@ -34,6 +34,7 @@ import {
   type ClientSummary,
   ClientDeliverablesSkeleton,
   getClientSummary,
+  getMyClientSummary,
   monthOf,
   type Period,
   previousPeriod,
@@ -90,12 +91,18 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
     { viewer, client, canEdit },
     [people, { contacts, clientFields, contactFields, openTasks }],
   ] = await checkThenRead(loadClient(id), Promise.all([loadPeople(), overview]));
-  // The Owner's deliverable summary (owner 30 Nov 2026): read only after the permission check,
-  // so an Admin's page never sends it; it streams in its own boundary, so nothing here waits.
+  // The deliverable summary (owner 30 Nov 2026): read only after the permission check; it streams in its own boundary, so nothing here waits.
   const summaryPeriod = monthOf(today);
   const summaryBefore = previousPeriod(summaryPeriod);
-  const summary = can(viewer.role, "reports.all")
-    ? getClientSummary(
+  // v3.14 (locked page 4: "An Admin sees this card for their own clients, without the money
+  // line"): an Admin's reads only the clients they run (`report_my_client_board`).
+  const summaryRead = can(viewer.role, "reports.all")
+    ? getClientSummary
+    : can(viewer.role, "reports.scoped")
+      ? getMyClientSummary
+      : null;
+  const summary = summaryRead
+    ? summaryRead(
         id,
         summaryPeriod.from,
         summaryPeriod.to,

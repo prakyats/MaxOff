@@ -29,7 +29,13 @@ export type EventTask = {
 /** What the Admin's work report counts (6.3, PRODUCT §4.13), over a range of IST days. */
 export type KpiFacts = {
   /** Every hand-in (Done, or a resubmission after changes were requested). */
-  submissions: { taskId: string; at: string; primaryOwnerId: string }[];
+  submissions: {
+    taskId: string;
+    at: string;
+    primaryOwnerId: string;
+    /** The task's deadline now (v3.14: "Handed in on time" on the Admin's Reports). */
+    dueAt: string;
+  }[];
   /** Every review: an approval, or changes requested (`rejected`). */
   reviews: {
     taskId: string;

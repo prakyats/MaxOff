@@ -91,11 +91,36 @@ describe("the period (week, month, custom; the last period beside it)", () => {
 
 const facts: ReportFacts = {
   submissions: [
-    { taskId: "t1", at: "2026-10-05T05:00:00.000Z", primaryOwnerId: "asha" },
-    { taskId: "t1", at: "2026-10-06T05:00:00.000Z", primaryOwnerId: "asha" },
-    { taskId: "t2", at: "2026-10-06T06:00:00.000Z", primaryOwnerId: "ravi" },
-    { taskId: "t3", at: "2026-10-06T07:00:00.000Z", primaryOwnerId: "farah" },
-    { taskId: "t9", at: "2026-09-30T07:00:00.000Z", primaryOwnerId: "asha" },
+    {
+      taskId: "t1",
+      at: "2026-10-05T05:00:00.000Z",
+      primaryOwnerId: "asha",
+      dueAt: "2026-10-05T12:30:00.000Z",
+    },
+    {
+      taskId: "t1",
+      at: "2026-10-06T05:00:00.000Z",
+      primaryOwnerId: "asha",
+      dueAt: "2026-10-05T12:30:00.000Z",
+    },
+    {
+      taskId: "t2",
+      at: "2026-10-06T06:00:00.000Z",
+      primaryOwnerId: "ravi",
+      dueAt: "2026-10-05T12:30:00.000Z",
+    },
+    {
+      taskId: "t3",
+      at: "2026-10-06T07:00:00.000Z",
+      primaryOwnerId: "farah",
+      dueAt: "2026-10-07T12:30:00.000Z",
+    },
+    {
+      taskId: "t9",
+      at: "2026-09-30T07:00:00.000Z",
+      primaryOwnerId: "asha",
+      dueAt: "2026-10-01T12:30:00.000Z",
+    },
   ],
   reviews: [
     {

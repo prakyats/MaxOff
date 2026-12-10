@@ -6567,6 +6567,78 @@ export type Database = {
           working_days_so_far: number;
         }[];
       };
+      report_my_admin_facts: {
+        Args: {
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          approve_median_hours: number;
+          due_this_week: number;
+          next_due_client_id: string;
+          next_due_client_name: string;
+          next_due_cycle_id: string;
+          next_due_date: string;
+          next_due_item_id: string;
+          next_due_project_id: string;
+          next_due_title: string;
+          oldest_overdue_client_id: string;
+          oldest_overdue_client_name: string;
+          oldest_overdue_cycle_id: string;
+          oldest_overdue_days: number;
+          oldest_overdue_item_id: string;
+          oldest_overdue_project_id: string;
+          oldest_overdue_title: string;
+          overdue_earlier: number;
+          prev_approve_median_hours: number;
+          sent_back: number;
+          working_days: number;
+          working_days_gone: number;
+        }[];
+      };
+      report_my_client_board: {
+        Args: {
+          p_client_id?: string;
+          p_from: string;
+          p_prev_from: string;
+          p_prev_to: string;
+          p_to: string;
+        };
+        Returns: {
+          active: boolean;
+          admin_id: string;
+          admin_name: string;
+          client_id: string;
+          client_name: string;
+          delivery_date: string;
+          done: number;
+          done_on_time: number;
+          due_next_3_days: number;
+          due_so_far: number;
+          held: number;
+          held_since: string;
+          no_date: number;
+          oldest_overdue_days: number;
+          on_track: number;
+          overdue: number;
+          overdue_outside: number;
+          planned: number;
+          prev_done: number;
+          prev_done_on_time: number;
+          prev_open: number;
+          prev_planned: number;
+          project_id: string;
+          project_name: string;
+          projects_completed: number;
+          recurrence: string;
+          sent_back: number;
+          stuck: number;
+          stuck_oldest_days: number;
+          stuck_oldest_stage: string;
+        }[];
+      };
       report_people: {
         Args: { p_from: string; p_to: string };
         Returns: {

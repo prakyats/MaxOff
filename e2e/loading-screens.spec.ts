@@ -317,20 +317,21 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The Admin's work report (6.3): the period control, the first KPI card.
+  // v3.14 the Admin's Reports (locked page 13): the period control and the "Your clients" card,
+  // held by the Admin's own board read.
   {
     role: "admin",
     path: "/reports",
-    marker: 'data-slot="loading-work-report"',
-    hold: "/rest/v1/task_submissions",
+    marker: 'data-slot="loading-admin-reports"',
+    hold: "/rest/v1/rpc/report_my_client_board",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "first card": {
-        held: '[data-slot="loading-work-report"] > div > :first-child',
-        settled: '[data-slot="kpi-rework"]',
+      "your clients card": {
+        held: '[data-slot="admin-my-clients-loading"]',
+        settled: '[data-slot="admin-my-clients"]',
       },
     },
   },

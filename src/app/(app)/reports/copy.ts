@@ -4,8 +4,9 @@
  */
 export const REPORTS_DESCRIPTION = "Reports on the team and the work, by month and by day.";
 
-/** The Admin's Reports header line (6.3), shared with its loading screen. */
-export const ADMIN_REPORT_DESCRIPTION = "How the work you run is going.";
+/** The Admin's Reports header line (v3.14, locked page 13), shared with its loading screen. */
+export const ADMIN_REPORT_DESCRIPTION =
+  "Your clients' work and the tasks you can see, for the period.";
 
 /**
  * The Owner's reports (v3.0, 9.3): each one's header line, shared by the page and its loading

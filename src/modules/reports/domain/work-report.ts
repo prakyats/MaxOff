@@ -177,7 +177,8 @@ export function periodHref(period: Period, base: string = "/reports", query?: st
 // The facts and the numbers ----------------------------------------------------------------------------
 
 export type ReportFacts = {
-  submissions: { taskId: string; at: string; primaryOwnerId: string }[];
+  /** Every hand-in, with its task's deadline (v3.14: "Handed in on time"). */
+  submissions: { taskId: string; at: string; primaryOwnerId: string; dueAt: string }[];
   reviews: {
     taskId: string;
     step: "admin" | "owner";
