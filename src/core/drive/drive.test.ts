@@ -69,7 +69,11 @@ describe("the tokens at rest", () => {
     const sealed = await encryptToken("token", KEY);
     await expect(decryptToken(sealed, OTHER_KEY)).rejects.toThrow();
     const [version, iv, body] = sealed.split(".");
-    const flipped = `${body!.slice(0, -2)}${body!.endsWith("A") ? "B" : "A"}${body!.slice(-1)}`;
+    // Change the body's first character: it never holds base64 padding bits, so the decoded
+    // bytes always change (the old step looked at the last character to pick the replacement for
+    // the second-to-last, and left about 1 random value in 64 unchanged).
+    const flipped = `${body!.startsWith("A") ? "B" : "A"}${body!.slice(1)}`;
+    expect(flipped).not.toBe(body);
     await expect(decryptToken(`${version}.${iv}.${flipped}`, KEY)).rejects.toThrow();
     await expect(decryptToken("plain-text", KEY)).rejects.toThrow("Not a stored Drive token");
   });

@@ -62,14 +62,14 @@ on:
           - notifications-removal-dry-run
           - push-band-count
           - perf-probe
+          - image-probe
+          - today-tail
+          - today-local
           - staging-drive-secrets
           - staging-drive-secrets-check
           - drive-cors-check
           - upload-roundtrip
           - upload-pentest
-          - image-probe
-          - today-tail
-          - today-local
       samples:
         description: "perf-probe: samples per route and connection kind"
         type: string

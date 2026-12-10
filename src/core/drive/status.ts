@@ -68,15 +68,15 @@ export function spaceView(status: DriveStatus): SpaceView | null {
   };
 }
 
-/** The line under the heading: what is true now, in one sentence. */
+/** The line under the heading: what it means, in one sentence. The heading alone names the state (owner, 26 Nov). */
 export function stateLine(status: DriveStatus): string {
   switch (status.state) {
     case "connected":
-      return "Connected. MaxOff will archive client work into this Google account; archiving starts in a later update.";
+      return "MaxOff will archive client work into this Google account; archiving starts in a later update.";
     case "needs_reconnect":
       return "MaxOff can no longer reach this Google account. Reconnect to carry on.";
     case "disconnected":
-      return "Not connected. Connect the studio's Google account: MaxOff will archive client work to its Drive.";
+      return "Connect the studio's Google account: MaxOff will archive client work to its Drive.";
   }
 }
 

@@ -2,6 +2,7 @@ import { CloudOffIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { DisconnectDriveButton } from "@/core/drive/components/disconnect-drive-button";
+import { DriveStatusRefresh } from "@/core/drive/components/drive-status-refresh";
 import { readDriveEnv } from "@/core/drive/env";
 import { readDriveStatus } from "@/core/drive/read";
 import { outcomeLine, spaceView, stateLine } from "@/core/drive/status";
@@ -51,6 +52,7 @@ export default async function DriveSettingsPage({
         title="Google Drive"
         {...SETTINGS_HEADERS.drive}
       />
+      <DriveStatusRefresh />
       <div data-slot="drive-settings" className="flex max-w-md flex-col gap-6">
         {outcome ? (
           <p

@@ -23,9 +23,22 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
         kind: "note",
         text: "You rarely need to: going back to a screen you saw 30 seconds or more ago reads it again from the server, and so does coming back to the app after a while, so other people's changes arrive by themselves. What you are typing stays as it is.",
       },
+      {
+        kind: "note",
+        text: '"MaxOff was updated" at the top means a new version came out while this screen was open. Nothing is lost and nothing was saved twice: tap "Reload" to carry on with the new version.',
+      },
     ],
     link: { href: "/me", label: "Open Me" },
-    keywords: ["refresh", "stuck", "old", "not updating", "reload", "frozen"],
+    keywords: [
+      "refresh",
+      "stuck",
+      "old",
+      "not updating",
+      "reload",
+      "frozen",
+      "updated",
+      "new version",
+    ],
   },
   {
     id: "help-speed",

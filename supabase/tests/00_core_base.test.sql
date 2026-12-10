@@ -215,7 +215,7 @@ insert into app_internal values
   ('expense_pay_day_due'), ('expense_pay_day_reminder'),
   -- v4.5: the upload link's internal helpers (who is told, the member guards, the link stop the task
   -- functions share, the text cleaning, the token's link, the uploader's own file) and its daily
-  -- housekeeping job (migrations upload_links and upload_links_public, pgTAP 184); app.upload_manager
+  -- housekeeping job (migrations upload_links and upload_links_public, pgTAP 182); app.upload_manager
   -- keeps the API grant (the activity_log policy reads it)
   ('upload_recipients'), ('upload_guard'), ('upload_link_guard'), ('upload_stop_link'),
   ('upload_can_make_link'), ('upload_clean'), ('upload_fold'), ('upload_clean_path'), ('upload_size_text'),

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { RotateCwIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { describeBoundaryError } from "@/core/errors/boundary";
 import { captureException } from "@/core/observability/client";
+import { APP_UPDATED_TITLE, isStaleDeployError } from "@/core/ui/action/stale-deploy";
 import { ErrorState } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -23,6 +25,25 @@ export default function RootError({
     captureException(error);
     console.error(error);
   }, [error]);
+
+  // A tab older than the deployment (version skew): not a broken page, a reload. Same words as
+  // the notice (`AppUpdatedNotice`); Reload keeps the address.
+  if (isStaleDeployError(error)) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-lg items-center p-6">
+        <ErrorState
+          title={APP_UPDATED_TITLE}
+          description="Reload to carry on with the new version."
+          action={
+            <Button variant="secondary" onClick={() => window.location.reload()}>
+              <RotateCwIcon aria-hidden />
+              Reload
+            </Button>
+          }
+        />
+      </main>
+    );
+  }
 
   // The signed-in layout's own errors land here too (a boundary covers its children, not
   // itself): a transient session failure says "still signed in, try again" (2.6).

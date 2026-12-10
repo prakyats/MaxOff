@@ -30,6 +30,23 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - Accept the leftover risks on #89 (A9/E5, B3, D, B1, S7).
 - Staging uses a test override of the space guard (S7); production ignores it.
 - **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
+## v4.0: Google Drive connected
+
+**Not released yet.** Release candidate: `phase-v40` (its PR's READY post).
+
+### What the Owner will notice (Settings → Google Drive)
+- A new Settings section, the Owner's only: Connect the studio's Google account. Google asks for access to the files MaxOff makes (`drive.file`) and nothing else; MaxOff makes one "MaxOff" folder and never sees the rest of the Drive.
+- The section shows the account, and the space left ("640 GB free of 2 TB") with a bar. MaxOff checks it every morning and notifies you once at 80 % full and once more at 90 %.
+- If Google stops letting MaxOff in, you get a notification and the section says "Needs reconnecting" with one Reconnect button.
+- "Use another account" switches accounts (nothing moved or deleted); "Disconnect" stops MaxOff using it, after a named red confirmation. Everything already in Drive stays.
+- Archiving client work into Drive (Clients → client → month → task) starts in a later update; this release only connects and watches the space.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### After the release
+- The Owner connects the studio account once on production (the Google Cloud consent screen and production redirect URI must be in place first). Until then the section says it is not connected; nothing else changes.
+
 ## v3.11: Tasks by person, one row per person
 
 **Not released yet.** Release candidate: `phase-v311-tasks-by-person` (its PR's READY post).

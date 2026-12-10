@@ -8,7 +8,7 @@ Only this branch writes this file. The history below was moved here from this br
 - Merge decisions:
   - `src/app/(main)` move kept; main's new report screens landed inside it, and main's own moves won (`period-controls` now lives in `modules/reports`; `list-row.ts` and the month strip are gone on main).
   - Migrations keep their names (a pushed migration is final; production applies out of order with `--include-all`). No function is redefined both here and on main since the merge base.
-  - pgTAP renumbered above main's highest (181): v4.0 `144`→`182`, `145`→`183`; v4.5 `146`→`184`. Follow v4.0's numbers if they differ when it lands.
+  - pgTAP renumbered above main's highest (181): v4.5 `146`→`182` (v4.0 landed as 178/179).
   - `00_core_base`: internal helpers 138 + main 18 + v4.5 13 = 169. `40_notifications_core`: kinds 69 + main 3 + v4.0/v4.5 10 = 82.
   - RELEASE-NOTES: "ships in the combined release" removed (each version ships on its own tag).
 - **Speed gate (advisor, 10 Dec):** the CI `speed-ab` job (Owner, Admin, Crew, same machine) is the gate; no separate local A/B. Plus ONE Preview `perf-probe` of `/upload` against staging for the 600 ms TTFB cap only: dispatch with `also=/upload` (main answers 404 there, so it is judged on the cap alone).
@@ -19,6 +19,7 @@ Only this branch writes this file. The history below was moved here from this br
   ```
   `upload_card` is the task page's Uploads card, read beside the task's first wave (`startEarly`) for anyone with `uploads.manage` (Owner, Admin); Crew have no such read. `/upload` itself reads nothing on the server (the token is in the `#fragment`). v4.0's own reads (`drive_status` on Settings) come in through `main`.
 - **Owner priority change (10 Dec, via the advisor):** v5.0 (Hand in work) and v5.5 (Drive links) ship before v4.5; v4.5 goes to the end of the queue, local work kept. The shared pieces v5.0 can take (`core/drive/resumable.ts`, `upload-session.ts`, `endpoints.ts`, `core/upload/*`, `core/lib/size-words.ts`, `refreshDriveQuota`, the fake Google) were listed to the advisor; expect conflicts on them when v5.0 lands.
+- **10 Dec, later:** the owner corrected the queue: v4.5 is next, after Reports parity. `main` fcd3003 (v4.0 merged, #216) merged locally: v4.0's pgTAP is 178/179 on main, so v4.5's is now **182** (main's highest + 1). Owner walk items sent to the advisor for batching.
 - Still before READY: the same-machine A/B (scope in the handoff below), `/upload`'s standalone warm TTFB and last byte from a runner, the owner's written acceptance of the leftover risks (A9/E5, B3, D, B1, S7) at the walk.
 
 ## Earlier handoff (moved from PROGRESS, unchanged)
