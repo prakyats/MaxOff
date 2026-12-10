@@ -645,6 +645,94 @@ test.describe("a commit button shows it is working", () => {
     await expect(banner).toBeHidden();
     await expect(commit).toBeEnabled();
   });
+
+  test("a tab older than the deployment: the notice, the typed value kept, and Reload", async ({
+    page,
+    isMobile,
+  }, info) => {
+    await openProfileEdit(page, info, isMobile);
+    await page.getByLabel("Phone").fill("+91 90000 00059");
+    await record(page).locator('[data-slot="save-record"]').click();
+
+    let attempts = 0;
+    const save = callTo(TEAM, "updateOwnProfile");
+    await page.route("**/*", async (route) => {
+      if (!save(route.request())) return route.fallback();
+      attempts++;
+      // What a server built after this tab answers (version skew): Next's "action not found".
+      return route.fulfill({
+        status: 404,
+        headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" },
+        body: "Server action not found.",
+      });
+    });
+    await confirmation(page).getByRole("button", { name: "Save" }).click();
+    const notice = page.locator('[data-slot="app-updated"]');
+    await expect(notice).toContainText("MaxOff was updated");
+    // Not the error screen, and nothing lost: the confirmation still holds what was typed.
+    await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
+    await expect(confirmation(page)).toContainText("+91 90000 00059");
+    await expect(page.getByLabel("Phone")).toHaveValue("+91 90000 00059");
+    expect(attempts, "never re-sent by itself").toBe(1);
+    expect(
+      (
+        await serviceSelect<{ phone: string | null }>(
+          `members?id=eq.${tapPerson(info).id}&select=phone`,
+        )
+      )[0]?.phone,
+      "nothing was saved",
+    ).toBeNull();
+
+    // The notice is no layer and no history entry (§14.2): back closes the confirmation, as it
+    // would without the notice, and the notice stays until the person reloads.
+    await page.goBack();
+    await expect(confirmation(page)).toBeHidden();
+    await expect(notice).toBeVisible();
+    await expect(page).toHaveURL(/\/me$/);
+
+    // One tap reloads the same address; the new page has no notice. The unsaved edit still gets
+    // the browser's own "Leave site?" (`useLeaveGuard`), so a reload never drops it unasked.
+    page.once("dialog", (dialog) => void dialog.accept());
+    await Promise.all([
+      page.waitForEvent("load"),
+      page.locator('[data-slot="app-updated-reload"]').click(),
+    ]);
+    await expect(page).toHaveURL(/\/me$/);
+    await hydrated(page);
+    await expect(notice).toHaveCount(0);
+    expect(attempts).toBe(1);
+  });
+
+  test("a return to the tab after a deploy shows the notice before the next Save", async ({
+    page,
+    isMobile,
+  }, info) => {
+    await page.clock.install();
+    await openProfileEdit(page, info, isMobile);
+    const notice = page.locator('[data-slot="app-updated"]');
+    const returnToTab = async () => {
+      // Past the check's 60 s spacing, then the tab comes back into view.
+      await page.clock.fastForward(61_000);
+      const asked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/deployment");
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await asked;
+    };
+    await returnToTab();
+    await expect(notice, "the same deployment: no notice").toHaveCount(0);
+
+    // The server now runs a newer build than this page's <html data-dpl-id>.
+    await page.route("**/api/deployment", (route) =>
+      route.fulfill({ json: { id: "a-newer-build" } }),
+    );
+    await page.evaluate(() => {
+      document.documentElement.dataset.dplId = "this-tabs-build";
+    });
+    await page.getByLabel("Phone").fill("+91 90000 00060");
+    await returnToTab();
+    await expect(notice).toContainText("MaxOff was updated");
+    // Never a reload by itself: what is being typed stays.
+    await expect(page.getByLabel("Phone")).toHaveValue("+91 90000 00060");
+  });
 });
 
 test.describe("a failed action never retries onto another item", () => {
