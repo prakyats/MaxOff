@@ -85,13 +85,13 @@ function savedReport(date: string) {
   };
 }
 
-async function writeSavedReport(date: string): Promise<void> {
+async function writeSavedReport(date: string, strip?: Record<string, number>): Promise<void> {
   await serviceDelete(`eod_reports?report_date=eq.${date}`);
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   await serviceInsert("eod_reports", {
     org_id: org?.id,
     report_date: date,
-    data: savedReport(date),
+    data: strip ? { ...savedReport(date), version: 2, strip } : savedReport(date),
     generated_at: istInstant(addISTDays(date, 1), "05:00"),
   });
 }
@@ -117,8 +117,15 @@ test.describe("Reports → End of day, as the Owner", () => {
       );
       await expect(yesterday).toContainText("Yesterday");
       await expect(yesterday).toHaveAttribute("data-state", /yesterday_live|saved|missing/);
-      const saved = page.locator(`[data-slot="eod-list-row"][data-date="${date}"]`);
-      await expect(saved).toContainText("Saved");
+      // v3.13: the saved day is a cell in its month's calendar (reached through the month arrows).
+      const month = date.slice(0, 7);
+      if (month !== todayIST().slice(0, 7)) {
+        await page.goto(`/reports/end-of-day?month=${month}`);
+        await hydrated(page);
+      }
+      const saved = page.locator(`[data-slot="eod-day"][data-date="${date}"]`);
+      await expect(saved).toHaveAttribute("data-state", "saved");
+      await page.goto("/reports/end-of-day");
 
       // Today, live: the note, the attendance line, no money anywhere.
       await today.click();
@@ -261,6 +268,80 @@ test.describe("Reports → End of day, as the Owner", () => {
     await hydrated(page);
     await page.locator('[data-slot="page-back"]:visible').click();
     await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await expectBackStack(page, [{ url: /\/reports$/ }]);
+  });
+});
+
+test.describe("v3.13 End of day: the month calendar", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  /** A past date of this project's own for the strip day (apart from `savedDate`'s). */
+  const stripDate = (info: TestInfo) =>
+    addISTDays(
+      todayIST(),
+      -({ desktop: 30, mobile: 31, "mobile-lg": 32 }[info.project.name] ?? 33),
+    );
+
+  test("a saved day shows its three bars, cells are 44 px with 12 px text, the pace card reads", async ({
+    page,
+  }, info) => {
+    const date = stripDate(info);
+    await writeSavedReport(date, {
+      deliverables_done: 3,
+      tasks_completed: 6,
+      overdue_now: 2,
+      wait_for_you: 1,
+    });
+    try {
+      await page.goto(`/reports/end-of-day?month=${date.slice(0, 7)}`);
+      await hydrated(page);
+      const cell = page.locator(`[data-slot="eod-day"][data-date="${date}"]`);
+      // A day off has no bars; the fixture's day_off says working, so the bars show.
+      await expect(cell).toHaveAttribute(
+        "aria-label",
+        /3 deliverables done, 6 tasks completed, 2 overdue at close$/,
+      );
+      // Measured once it is shown (a box is null while the cell is not yet visible: run 48057384040).
+      await expect(cell).toBeVisible();
+      const box = await cell.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const size = await cell
+        .locator("span")
+        .first()
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(size).toBeGreaterThanOrEqual(12);
+      await expect(page.locator('[data-slot="eod-pace"]')).toContainText("Deliverables done a day");
+      await expect(page.locator("main")).not.toContainText("₹");
+      await cell.click();
+      await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${date}$`));
+    } finally {
+      await serviceDelete(`eod_reports?report_date=eq.${date}`);
+    }
+  });
+
+  test("installed: the month arrows add no history; back leaves End of day", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    await runInstalled(page);
+    await page.goto("/reports");
+    await hydrated(page);
+    await page.locator('[data-slot="report-link"]').filter({ hasText: "End of day" }).click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await hydrated(page);
+    const previous = page.getByRole("link", { name: "Previous month" });
+    if ((await previous.count()) === 0) {
+      // No saved month before this one on this stack: the arrow is disabled, nothing to page.
+      await expect(page.getByRole("button", { name: "Previous month" })).toBeDisabled();
+      return;
+    }
+    await previous.click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day\?month=\d{4}-\d{2}$/);
+    await page.getByRole("link", { name: "Next month" }).click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await previous.click();
+    await expect(page).toHaveURL(/\?month=/);
+    // One back: Reports, not the months paged through (§14.2: a view control adds no history).
     await expectBackStack(page, [{ url: /\/reports$/ }]);
   });
 });

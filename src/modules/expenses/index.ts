@@ -12,6 +12,7 @@
 export {
   countPendingClaims,
   getClaimSetup,
+  getPayDay,
   getReceiptAbove,
   listApprovedInMonth,
   listApprovedUnpaid,

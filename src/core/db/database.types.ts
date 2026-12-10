@@ -2575,6 +2575,7 @@ export type Database = {
           email_daily_cap_org: number;
           email_daily_cap_per_member: number;
           end_day_cutoff_time: string;
+          expense_pay_day: number;
           expense_receipt_above: number;
           item_overdue_escalate_hours: number;
           late_grace_minutes: number;
@@ -2606,6 +2607,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;
@@ -2637,6 +2639,7 @@ export type Database = {
           email_daily_cap_org?: number;
           email_daily_cap_per_member?: number;
           end_day_cutoff_time?: string;
+          expense_pay_day?: number;
           expense_receipt_above?: number;
           item_overdue_escalate_hours?: number;
           late_grace_minutes?: number;

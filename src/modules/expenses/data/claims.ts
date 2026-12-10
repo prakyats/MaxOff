@@ -250,6 +250,30 @@ export async function updateReceiptAbove(amount: number): Promise<void> {
   if (data.length === 0) throw new Error("The receipt amount was not saved.");
 }
 
+/** v3.13 the pay day (Settings → Expenses): the day of the month the Owner reimburses claims. */
+export async function getPayDay(): Promise<number> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("org_settings")
+    .select("expense_pay_day")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.expense_pay_day ?? 1;
+}
+
+export async function updatePayDay(day: number): Promise<void> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("org_settings")
+    .update({ expense_pay_day: day })
+    .not("org_id", "is", null)
+    .select("org_id");
+  if (error) throw error;
+  // RLS answers an update it refuses with no rows, not an error.
+  if (data.length === 0) throw new Error("The pay day was not saved.");
+}
+
 export async function rpcSubmitClaim(input: {
   expenseDate: string;
   amount: number;

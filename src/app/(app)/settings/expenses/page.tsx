@@ -5,7 +5,8 @@ import { LIST_LABELS } from "@/core/lists";
 import { listItems } from "@/core/lists/server";
 import { requirePermission } from "@/core/permissions/server";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { getReceiptAbove } from "@/modules/expenses";
+import { getPayDay, getReceiptAbove } from "@/modules/expenses";
+import { PayDayForm } from "@/modules/expenses/components/pay-day-form";
 import { ReceiptAboveForm } from "@/modules/expenses/components/receipt-above-form";
 import { ListManager } from "@/modules/settings/components/list-manager";
 
@@ -16,14 +17,18 @@ export const metadata: Metadata = { title: "Expenses" };
 /**
  * Settings → Expenses (PRODUCT §4.18, decisions 22 and 23; 3b.3): the Owner's category list
  * (seeded Travel, Food, Materials, Other; archived ones leave the form and stay on old claims)
- * and the receipt amount (default ₹500). The Owner's alone (`expenses.decide`): an Admin's
+ * and the receipt amount (default ₹500), and since v3.13 the pay day (default the 1st). The Owner's alone (`expenses.decide`): an Admin's
  * `lists.manage` does not reach this list, in the database either.
  */
 export default async function ExpensesSettingsPage() {
   // Read together with the permission check, not after it (ARCHITECTURE §19).
-  const [viewer, [items, receiptAbove]] = await checkThenRead(
+  const [viewer, [items, receiptAbove, payDay]] = await checkThenRead(
     requirePermission("expenses.decide"),
-    Promise.all([listItems("expense_category", { includeArchived: true }), getReceiptAbove()]),
+    Promise.all([
+      listItems("expense_category", { includeArchived: true }),
+      getReceiptAbove(),
+      getPayDay(),
+    ]),
   );
 
   return (
@@ -51,6 +56,12 @@ export default async function ExpensesSettingsPage() {
             Receipts
           </h2>
           <ReceiptAboveForm receiptAbove={receiptAbove} />
+        </section>
+        <section aria-labelledby="expense-pay-day" className="flex flex-col gap-3">
+          <h2 id="expense-pay-day" className="text-sm font-semibold">
+            Pay day
+          </h2>
+          <PayDayForm payDay={payDay} />
         </section>
       </div>
     </>

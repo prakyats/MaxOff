@@ -74,6 +74,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   escalation_overdue: "reminders",
   // 6b.2: Remind, someone who runs the task asking about it (a nudge).
   task_asked_about: "reminders",
+  // v3.13 (owner 8 Dec 2026): the Owner's monthly pay-day reminder (approved claims to pay; no amount).
+  expense_pay_day: "reminders",
   // Everything else: client Admins, coordinators, an expense's outcome, an unreachable person.
   client_admin_assigned: "other",
   client_admin_removed: "other",
