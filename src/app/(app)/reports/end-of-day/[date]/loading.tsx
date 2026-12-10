@@ -29,9 +29,10 @@ export default function Loading() {
               <Skeleton className="h-3.5 w-52 max-w-full" />
             </div>
           </div>
-          <div className="flex shrink-0 items-center">
-            <Skeleton className="m-3.5 size-4 rounded-sm" />
-            <Skeleton className="m-3.5 size-4 rounded-sm" />
+          {/* The two 44 px bordered arrows, 8 px apart. */}
+          <div className="flex shrink-0 items-center gap-2">
+            <Skeleton className="size-11 rounded-md" />
+            <Skeleton className="size-11 rounded-md" />
           </div>
         </div>
         <EodReportSkeleton />

@@ -20,7 +20,7 @@ export function EodDayArrows({ date, today }: { date: ISODate; today: ISODate })
   const previous = `/reports/end-of-day/${addISTDays(date, -1)}`;
   const next = date < today ? `/reports/end-of-day/${addISTDays(date, 1)}` : null;
   return (
-    <div data-slot="eod-day-arrows" className="flex shrink-0 items-center">
+    <div data-slot="eod-day-arrows" className="flex shrink-0 items-center gap-2">
       <Button variant="secondary" size="icon" className="size-11" asChild>
         <ViewLink href={previous} aria-label="Previous day" icon>
           <ChevronLeftIcon aria-hidden />
