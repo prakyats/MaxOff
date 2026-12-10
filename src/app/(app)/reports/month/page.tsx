@@ -25,7 +25,7 @@ import { ExpensesToPayCard } from "@/modules/expenses/components/expenses-to-pay
 import { LeavePager } from "../../leave/leave-nav";
 import { MONTH_DESCRIPTION } from "../copy";
 import { readDirectory } from "../../tasks/reads";
-import { MONTH_TOP } from "./month-layout";
+import { MONTH_EXPENSES, MONTH_GRID, MONTH_PEOPLE, MONTH_TEAM } from "./month-layout";
 
 export const metadata: Metadata = { title: "Month" };
 
@@ -130,9 +130,10 @@ export default async function TeamMonthPage({
         previousLabel="Previous month"
         nextLabel="Next month"
       />
-      <div className="flex flex-col gap-4">
-        {/* v3.12 (locked design): the team card beside Expenses to pay on a laptop. */}
-        <div className={MONTH_TOP}>
+      {/* v3.12 (locked design): the team card beside Expenses to pay on a laptop; on a phone
+          Expenses to pay comes after By person (owner's phone walk, 10 Dec 2026). */}
+      <div className={MONTH_GRID}>
+        <div className={MONTH_TEAM}>
           {summaries.length > 0 ? (
             <TeamMonthGlance
               summaries={summaries}
@@ -140,6 +141,8 @@ export default async function TeamMonthPage({
               days={{ ...calendar, soFarTotal }}
             />
           ) : null}
+        </div>
+        <div className={MONTH_EXPENSES}>
           {unpaidClaims ? (
             <ExpensesToPayCard
               claims={unpaidClaims}
@@ -150,16 +153,18 @@ export default async function TeamMonthPage({
             />
           ) : null}
         </div>
-        <TeamMonthList
-          summaries={summaries}
-          month={month}
-          days={daysWords}
-          soFar={soFar}
-          toPay={toPay}
-          strips={strips}
-          avatars={avatars}
-          legend={<DayStripLegend />}
-        />
+        <div className={MONTH_PEOPLE}>
+          <TeamMonthList
+            summaries={summaries}
+            month={month}
+            days={daysWords}
+            soFar={soFar}
+            toPay={toPay}
+            strips={strips}
+            avatars={avatars}
+            legend={<DayStripLegend />}
+          />
+        </div>
       </div>
     </>
   );

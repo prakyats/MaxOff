@@ -32,7 +32,6 @@ const AWAY_TONE = {
   leave: "text-muted-foreground",
   absent: "text-danger",
   waiting: "text-attention",
-  none: "text-muted-foreground",
 } as const;
 
 export function TeamCard({
@@ -63,7 +62,10 @@ export function TeamCard({
           {team.away.map((part, index) => (
             <span key={part.key}>
               {index > 0 ? <span className="text-muted-foreground"> · </span> : null}
-              <span className={AWAY_TONE[part.key]} data-part={part.key}>
+              <span
+                className={part.zero ? "text-muted-foreground" : AWAY_TONE[part.key]}
+                data-part={part.key}
+              >
                 {part.words}
               </span>
             </span>

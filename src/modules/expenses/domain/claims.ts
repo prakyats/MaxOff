@@ -180,6 +180,16 @@ export function unpaidSoFar(
 }
 
 /**
+ * Where the landing's expenses row leads (owner, 10 Dec 2026): one person to pay → that person's
+ * month (Mark paid is there); several → Month's "Expenses to pay" card.
+ */
+export function expensesRowHref(claims: readonly { memberId: string }[]): string {
+  const people = new Set(claims.map((claim) => claim.memberId));
+  const [only] = people;
+  return people.size === 1 && only ? `/people/${only}/month` : "/reports/month#expenses-to-pay";
+}
+
+/**
  * v3.12 Month's "Expenses to pay" card (the locked Reports design; owner 3 Dec 2026: Mark paid
  * pays all of that person's approved, unpaid claims): every approved claim not yet paid, whatever
  * month it is dated in, grouped by person, most to pay first. Each group's claims are oldest

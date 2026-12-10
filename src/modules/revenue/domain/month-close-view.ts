@@ -201,7 +201,7 @@ export type VersionRow = {
   title: string;
   /** "Corrected: ‹note›" on a correction, null on v1. */
   note: string | null;
-  /** "By ‹name›", or null when the name is not known. */
+  /** "By the Owner" (locked drawing, owner 8 Dec 2026: only the Owner closes or corrects). */
   by: string | null;
 };
 
@@ -213,7 +213,7 @@ export function versionRows(versions: readonly SnapshotVersion[]): VersionRow[] 
       id: version.id,
       title: `v${version.version} · ${version.version === 1 ? "Closed" : "Corrected"} ${closeDay(version.closedAt)}`,
       note: version.version === 1 || !version.note ? null : `Corrected: ${version.note}`,
-      by: version.closedByName ? `By ${version.closedByName}` : null,
+      by: "By the Owner",
     }));
 }
 

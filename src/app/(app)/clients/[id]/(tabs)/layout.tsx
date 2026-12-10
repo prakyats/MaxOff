@@ -60,7 +60,10 @@ export default async function ClientLayout({
         description={
           <Suspense
             fallback={
-              <span className="bg-muted inline-block h-5 w-16 rounded-full align-middle motion-safe:animate-pulse" />
+              <span className="inline-flex items-center gap-2 align-middle">
+                <span className="bg-muted inline-block h-5 w-16 rounded-full motion-safe:animate-pulse" />
+                <span className="bg-muted inline-block h-3.5 w-24 rounded-md motion-safe:animate-pulse" />
+              </span>
             }
           >
             <ClientState id={id} />
@@ -96,9 +99,26 @@ async function ClientName({ id }: { id: string }) {
   return client.name;
 }
 
+/**
+ * The state chip, then "Admin ‹name›" (locked drawing, page 4; owner 10 Dec 2026: the Admin's name
+ * only, no project count). The names come from `loadPeople`, which this layout's ⋯ already reads
+ * (`cache()`d): no read of its own. A client the Owner runs himself, or with no Admin, shows the
+ * chip alone.
+ */
 async function ClientState({ id }: { id: string }) {
-  const { client } = await loadClient(id);
-  return <StatusBadge status={client.state} label={CLIENT_STATE_LABELS[client.state]} />;
+  const [{ client }, people] = await checkThenRead(loadClient(id), loadPeople());
+  const admin =
+    client.adminId && client.adminId !== people.ownerId ? people.names[client.adminId] : undefined;
+  return (
+    <span className="inline-flex max-w-full items-center gap-2 align-middle">
+      <StatusBadge status={client.state} label={CLIENT_STATE_LABELS[client.state]} />
+      {admin ? (
+        <span className="truncate" data-slot="client-header-admin">
+          Admin {admin}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 /** ⋯, only for whoever edits the client; the Admins it offers are read after the access check. */

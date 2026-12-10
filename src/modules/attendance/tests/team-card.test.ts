@@ -70,9 +70,9 @@ describe("the Team card's month (v3.7)", () => {
     expect(team.working).toBe(30);
     expect(team.workedShare).toBe(100);
     expect(team.away).toEqual([
-      { key: "leave", words: "1 leave" },
-      { key: "absent", words: "1 absent" },
-      { key: "waiting", words: "1 not decided yet" },
+      { key: "leave", words: "1 leave", zero: false },
+      { key: "absent", words: "1 absent", zero: false },
+      { key: "waiting", words: "1 not decided yet", zero: false },
     ]);
     // Ties go by name: Asha before Ravi.
     expect(team.late).toEqual({ days: 6, second: "most: Asha Rao 3" });
@@ -84,7 +84,12 @@ describe("the Team card's month (v3.7)", () => {
       working: 2,
       soFarDays: 2,
     });
-    expect(team.away).toEqual([{ key: "none", words: "No leave, absence or days to decide" }]);
+    // Locked drawing (owner 8 Dec 2026): the zero parts keep their place, quiet.
+    expect(team.away).toEqual([
+      { key: "leave", words: "0 leave", zero: true },
+      { key: "absent", words: "0 absent", zero: true },
+      { key: "waiting", words: "0 not decided yet", zero: true },
+    ]);
     expect(team.late).toEqual({ days: 0, second: null });
     expect(team.overtime).toEqual({ notes: 0, second: null });
     expect(teamMonth([], { working: 0, soFarDays: 0 }).workedShare).toBe(0);

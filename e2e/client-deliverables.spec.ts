@@ -14,7 +14,7 @@ import {
   storageStateFor,
   USERS,
 } from "./helpers";
-import { addISTDays, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, systemClock, todayIST } from "../src/core/time";
 
 /**
  * The Owner's client deliverable summary on a client's Overview (owner 30 Nov 2026): this month's
@@ -25,6 +25,9 @@ import { addISTDays, systemClock, todayIST } from "../src/core/time";
  */
 
 const isPhone = (info: TestInfo) => info.project.name !== "desktop";
+
+/** The pager names the month (locked drawing, page 4): "December 2026", this month too. */
+const thisMonth = () => formatIST(istDayStart(todayIST()), "MMMM yyyy");
 
 /** An Active client run by the seeded Admin, with one project of three deliverables this month:
  * one done, one planned for today and, past the 1st, one overdue. */
@@ -112,8 +115,10 @@ test.describe("the Owner's client deliverable summary", () => {
       await hydrated(page);
       const section = summary(page);
       await expect(section.getByRole("heading", { name: "Deliverables summary" })).toBeVisible();
+      // Locked drawing (page 4; owner 10 Dec 2026): the header names the client's Admin.
+      await expect(page.locator('[data-slot="client-header-admin"]')).toHaveText(/^Admin \S/);
       await expect(section.getByRole("button", { name: "Custom range" })).toBeVisible();
-      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText(thisMonth());
       // One done, one due today (on track) and, past the 1st, one overdue (v3.4 at a glance): the
       // ring, its counts, and the bar's parts adding up to the planned.
       await expect(section.locator('[data-slot="done-ring"]')).toHaveAttribute(
@@ -162,7 +167,7 @@ test.describe("the Owner's client deliverable summary", () => {
       const url = page.url();
       await section.getByRole("button", { name: "Previous month" }).click();
       await expect(section.locator('[data-slot="summary-period-label"]')).not.toHaveText(
-        "This month",
+        thisMonth(),
       );
       await expect(section.locator('[data-slot="summary-projects-empty"]')).toBeVisible();
       await expect(section.locator('[data-slot="summary-stuck"]')).toBeVisible();
@@ -213,7 +218,7 @@ test.describe("the Owner's client deliverable summary", () => {
 
       // A past month: nothing sent back; the sheet says so, and closing it keeps that month.
       await section.getByRole("button", { name: "Previous month" }).click();
-      await expect(label).not.toHaveText("This month");
+      await expect(label).not.toHaveText(thisMonth());
       const month = (await label.textContent()) ?? "";
       await expect(line).toContainText("Not sent back in");
       await line.click();
@@ -225,7 +230,7 @@ test.describe("the Owner's client deliverable summary", () => {
 
       // This month: the line counts one, and the sheet lists that send-back with its reason.
       await section.getByRole("button", { name: "Next month" }).click();
-      await expect(label).toHaveText("This month");
+      await expect(label).toHaveText(thisMonth());
       await expect(line).toContainText("Sent back once this month");
       await line.click();
       await expect(sheet.locator('[data-slot="activity-row"]')).toHaveCount(1);
@@ -233,7 +238,7 @@ test.describe("the Owner's client deliverable summary", () => {
       await expect(sheet).toContainText("Recut the ending");
       await page.goBack();
       await expect(sheet).toHaveCount(0);
-      await expect(label).toHaveText("This month");
+      await expect(label).toHaveText(thisMonth());
       await expect(line).toContainText("Sent back once this month");
     } finally {
       await removeClientFixture(client.name);
@@ -275,7 +280,7 @@ test.describe("the Owner's client deliverable summary", () => {
     }
   });
 
-  test("installed: back closes Custom range; the arrows add no history; one back leaves the client", async ({
+  test("installed: back closes Custom range; the arrows and Show add no history; one back leaves the client", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
@@ -295,7 +300,16 @@ test.describe("the Owner's client deliverable summary", () => {
       await expect(section).toBeVisible();
       await section.getByRole("button", { name: "Previous month" }).click();
       await section.getByRole("button", { name: "Next month" }).click();
-      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText("This month");
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText(thisMonth());
+      // Owner's audit (8 Dec 2026): Show and "This month" close the sheet and add no history.
+      await section.getByRole("button", { name: "Custom range" }).click();
+      await expect(range).toBeVisible();
+      await range.getByRole("button", { name: "Show", exact: true }).click();
+      await expect(range).toHaveCount(0);
+      await section.getByRole("button", { name: "Custom range" }).click();
+      await range.getByRole("button", { name: "This month", exact: true }).click();
+      await expect(range).toHaveCount(0);
+      await expect(section.locator('[data-slot="summary-period-label"]')).toHaveText(thisMonth());
       await expectBackStack(page, [{ url: /\/clients$/ }]);
     } finally {
       await removeClientFixture(client.name);
@@ -305,6 +319,35 @@ test.describe("the Owner's client deliverable summary", () => {
 
 test.describe("By Admin on a phone: no accidental taps (owner 30 Nov 2026)", () => {
   test.use({ storageState: storageStateFor("owner") });
+
+  test("installed: the jump list scrolls to an Admin's card and adds no history", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    const client = await summaryClient(info);
+    try {
+      await runInstalled(page);
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.goto("/reports/client-work?period=month&view=admin");
+      await hydrated(page);
+      const jumps = page.locator('[data-slot="admin-jump-list"] button');
+      await expect(jumps.first()).toBeVisible();
+      const heights = await jumps.evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().height),
+      );
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+      const cards = page.locator('[data-slot="admin-work-card"]');
+      await expect(cards).toHaveCount(heights.length);
+      const url = page.url();
+      await jumps.last().click();
+      await expect(cards.last()).toBeInViewport();
+      expect(page.url()).toBe(url);
+      await expectBackStack(page, [{ url: /\/reports$/ }]);
+    } finally {
+      await removeClientFixture(client.name);
+    }
+  });
 
   test("the client rows are 44 px or taller, 8 px apart", async ({ page }, info) => {
     test.skip(!isPhone(info), "the phone widths, 375 and 430");

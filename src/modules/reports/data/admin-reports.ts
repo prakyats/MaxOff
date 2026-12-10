@@ -153,7 +153,6 @@ export const getMyAdminFacts = cache(
       dueThisWeek: num(row?.due_this_week) ?? 0,
       workingDays: num(row?.working_days) ?? 0,
       workingDaysGone: num(row?.working_days_gone) ?? 0,
-      samePointTo: (row?.same_point_to as ISODate | undefined) ?? prevTo,
       oldestOverdue:
         row?.oldest_overdue_item_id && row.oldest_overdue_project_id && row.oldest_overdue_client_id
           ? {

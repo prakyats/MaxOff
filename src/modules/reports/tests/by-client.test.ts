@@ -106,6 +106,13 @@ describe("Client work · By client (v3.9, locked 3 Dec 2026)", () => {
 
   it("a project's kind in words", () => {
     expect(projectKindWords({ recurrence: "monthly", deliveryDate: null })).toBe("Monthly");
+    // Locked drawing (page 4): "Monthly · December 2026".
+    expect(projectKindWords({ recurrence: "monthly", deliveryDate: null }, "December 2026")).toBe(
+      "Monthly · December 2026",
+    );
+    expect(
+      projectKindWords({ recurrence: "one_time", deliveryDate: "2026-12-22" }, "December 2026"),
+    ).toBe("One-time · delivery 22 Dec");
     expect(projectKindWords({ recurrence: "weekly", deliveryDate: "2026-12-22" })).toBe("Weekly");
     expect(projectKindWords({ recurrence: "one_time", deliveryDate: "2026-12-22" })).toBe(
       "One-time · delivery 22 Dec",

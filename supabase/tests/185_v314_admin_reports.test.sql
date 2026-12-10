@@ -10,7 +10,7 @@
 -- names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(27);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -200,9 +200,6 @@ select pg_temp.as_member('admin');
 select ok((select working_days > 0 and working_days_gone = (select gone from wd)
   from public.report_my_admin_facts(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'))),
   'Admin facts: the month''s working days, and those before today, with app.is_working_day revoked from the caller');
-select is((select same_point_to from public.report_my_admin_facts(pg_temp.m('from'), pg_temp.m('to'), pg_temp.m('pfrom'), pg_temp.m('pto'))),
-  (select sp from wd),
-  'Admin facts: the same point last month is its working day N, N = this month''s working days so far');
 
 -- The second Admin: only theirs.
 select pg_temp.as_member('admin2');

@@ -33,11 +33,6 @@ export type MyAdminFacts = Pick<
   /** The period's working days, and those before today (IST). */
   workingDays: number;
   workingDaysGone: number;
-  /**
-   * The same point in the period before, in working days (owner, 10 Dec 2026): its working day N
-   * while this period runs on working day N; its last day once this period has ended.
-   */
-  samePointTo: ISODate;
 };
 
 /** "3 clients", "1 client". */

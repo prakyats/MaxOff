@@ -6,6 +6,7 @@ import {
   boardByAdmin,
   clippedWords,
   clockWords,
+  comparedPeriod,
   CUSTOM_MAX_DAYS,
   DeliverablesSit,
   getMyAdminFacts,
@@ -32,6 +33,7 @@ import {
   TaskTiles,
 } from "@/modules/reports";
 import { listItemRows, listItemStages, sitLongest } from "@/modules/client-work";
+import { getSettings, listHolidays } from "@/modules/settings";
 import { activeAssignees, listKpiFacts } from "@/modules/tasks";
 
 import { readDirectory, readOpenTasks } from "../tasks/reads";
@@ -55,8 +57,19 @@ import {
  * loaded this week. Never money, attendance, leave or another Admin's clients.
  */
 export async function AdminReport({ period }: { viewer: CurrentMember; period: Period }) {
-  const before = previousPeriod(period);
   const today = todayIST();
+  // Owner, 10 Dec 2026 ("working days everywhere"): while a month runs, the period before is its
+  // same point in working days, as the Owner's By Admin compares (`comparedPeriod`, reports
+  // parity), so the Admin's card and the Owner's card for that Admin read one picture. The
+  // business calendar is two small reads, only while the period runs.
+  const running = today >= period.from && today <= period.to;
+  const calendar = running
+    ? await Promise.all([getSettings(), listHolidays()]).then(([settings, holidays]) => ({
+        weeklyOffDays: settings.weeklyOffDays,
+        holidays: holidays.map((holiday) => holiday.date),
+      }))
+    : null;
+  const before = calendar ? comparedPeriod(period, today, calendar).before : previousPeriod(period);
   const [rows, facts, kpi, open, directory, current, openItems] = await Promise.all([
     listMyClientRows(period.from, period.to, before.from, before.to),
     getMyAdminFacts(period.from, period.to, before.from, before.to),
@@ -66,8 +79,8 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
     readClientProgress(today),
     listItemRows({ states: ["open"] }),
   ]);
-  // The same point last period, in working days (`report_my_admin_facts`).
-  const same = { from: before.from, to: facts.samePointTo };
+  // The tiles compare with the same window.
+  const same = { from: before.from, to: before.to };
   const now = systemClock();
   const people = new Map(directory.map((member) => [member.id, member]));
   const nameOf = (id: string) => people.get(id)?.fullName ?? "Someone";

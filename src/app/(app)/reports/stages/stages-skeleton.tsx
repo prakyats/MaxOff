@@ -4,7 +4,7 @@ import { StuckCardSkeleton, WaitingCardsSkeleton } from "@/modules/reports";
  * Where work is stuck while it loads: the Stuck now card as a heading and one row (exactly the
  * card on a day nothing waits, and the first row's place when something does), the two v3.10
  * cards (Waiting by age, Open work by stage), Slowest steps
- * (three rows and the two folded lines), then Projects (three rows and its note), in the page's
+ * (three rows and the two folded lines), then Projects (three rows), in the page's
  * own card, row and gap classes.
  */
 export function StagesSkeleton({
@@ -18,8 +18,8 @@ export function StagesSkeleton({
       <span className="sr-only">Loading where work is stuck</span>
       <StuckCardSkeleton rows={1} tall />
       <WaitingCardsSkeleton />
-      <StuckCardSkeleton rows={3} folded={2} />
-      <StuckCardSkeleton rows={3} note />
+      <StuckCardSkeleton rows={3} folded={2} aside="bar = typical · mark = longest" />
+      <StuckCardSkeleton rows={3} aside="each project's slowest stage" />
     </div>
   );
 }

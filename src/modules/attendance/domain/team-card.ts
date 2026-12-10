@@ -11,8 +11,11 @@ export type TeamMonth = {
   /** The working days so far, every person's ("of 144"): today counted. */
   working: number;
   workedShare: number;
-  /** "8 leave · 2 absent · 2½ not decided yet", each part with its colour; none: one quiet line. */
-  away: { key: "leave" | "absent" | "waiting" | "none"; words: string }[];
+  /**
+   * "8 leave · 2 absent · 2½ not decided yet", each part with its colour; a part at zero stays in
+   * its place ("0 absent", quiet: locked drawing, owner 8 Dec 2026).
+   */
+  away: { key: "leave" | "absent" | "waiting"; words: string; zero: boolean }[];
   /** Late starts in all, then "most: Asha Rao 4" (a full name: first names repeat). */
   late: { days: number; second: string | null };
   /** Overtime notes, then "3 earned comp leave". */
@@ -37,11 +40,9 @@ export function teamMonth(
   const absent = sum(people, (person) => person.absentDays);
   const waiting = sum(people, (person) => person.pendingDays);
   const away: TeamMonth["away"] = [
-    ...(leave > 0 ? [{ key: "leave" as const, words: `${dayFigure(leave)} leave` }] : []),
-    ...(absent > 0 ? [{ key: "absent" as const, words: `${dayFigure(absent)} absent` }] : []),
-    ...(waiting > 0
-      ? [{ key: "waiting" as const, words: `${dayFigure(waiting)} not decided yet` }]
-      : []),
+    { key: "leave", words: `${dayFigure(leave)} leave`, zero: leave === 0 },
+    { key: "absent", words: `${dayFigure(absent)} absent`, zero: absent === 0 },
+    { key: "waiting", words: `${dayFigure(waiting)} not decided yet`, zero: waiting === 0 },
   ];
 
   const late = people
@@ -58,7 +59,7 @@ export function teamMonth(
     worked: dayFigure(worked),
     working,
     workedShare: working > 0 ? Math.min(100, (worked / working) * 100) : 0,
-    away: away.length > 0 ? away : [{ key: "none", words: "No leave, absence or days to decide" }],
+    away,
     late: { days: lateDays, second: most ? `most: ${most.name} ${most.days}` : null },
     overtime: { notes, second: earned > 0 ? `${dayFigure(earned)} earned comp leave` : null },
   };

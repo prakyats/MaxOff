@@ -118,7 +118,7 @@ describe("slowest steps", () => {
   });
 
   it("words a step's count and longest", () => {
-    expect(stepWords({ ticks: 3, longestDays: 22.43 })).toBe("3 done · longest 22.4 d");
+    expect(stepWords({ ticks: 3, longestDays: 22.43 })).toBe("done 3 times · longest 22.4 d");
   });
 });
 
@@ -157,7 +157,7 @@ describe("projects", () => {
       project("c", "Client C", []),
     ]);
     expect(rows.map((row) => row.project.projectId)).toEqual(["b", "a"]);
-    expect(projectWords(rows[0]!)).toBe("Client A · slowest: Ideation 15.1 d");
-    expect(projectWords(rows[1]!)).toBe("Client B · every stage under an hour");
+    expect(projectWords(rows[0]!)).toBe("slowest: Ideation");
+    expect(projectWords(rows[1]!)).toBe("every stage under an hour");
   });
 });

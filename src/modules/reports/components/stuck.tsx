@@ -28,6 +28,8 @@ import {
   stuckWhere,
   waitingWords,
 } from "../domain/stuck";
+import { GhostWords } from "./glance";
+import { StuckMore } from "./stuck-more";
 import { CARD_CLASS } from "./owner-reports";
 
 /**
@@ -37,9 +39,18 @@ import { CARD_CLASS } from "./owner-reports";
  * components; each card has a skeleton built from the same classes, so nothing moves on arrival.
  */
 
-/** A row's three columns: the words, the bar, the value (44 px tall at least, §14.1). */
+/**
+ * A row (locked drawing, owner 8 Dec 2026): on a laptop the words, a wide bar in the middle and
+ * the value on the right; on a phone the words and the value, the bar under them across the row.
+ * 44 px tall at least (§14.1). The bar and the value place themselves (`BAR_CELL`, `VALUE_CELL`).
+ */
 const ROW_CLASS =
-  "grid min-h-12 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 py-1.5 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]";
+  "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-1 py-2 text-sm md:grid-cols-[minmax(0,16.25rem)_minmax(0,1fr)_6.875rem]";
+/** Two cards side by side on a laptop (Open work by stage): a narrower name column. */
+const HALF_ROW_CLASS =
+  "grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-1 py-2 text-sm md:grid-cols-[minmax(0,9.375rem)_minmax(0,1fr)_auto]";
+const BAR_CELL = "col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1";
+const VALUE_CELL = "col-start-2 row-start-1 text-right md:col-start-3";
 const LINK_ROW_CLASS = `${ROW_CLASS} focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2`;
 const LIST_CLASS = "divide-border flex flex-col divide-y";
 const NOTE_CLASS = "text-muted-foreground text-xs";
@@ -66,7 +77,7 @@ function Bar({
   mark?: number;
 }) {
   return (
-    <span aria-hidden className="bg-muted relative flex h-1.5 rounded-full">
+    <span aria-hidden className={cn("bg-muted relative flex h-1.5 rounded-full", BAR_CELL)}>
       <span className={cn("h-full rounded-full", BAR_TONE[tone])} style={{ width: `${share}%` }} />
       {mark !== undefined ? (
         <span
@@ -93,18 +104,46 @@ function Words({ title, line }: { title: string; line: string }) {
   );
 }
 
-function CardHeading({ id, title, aside }: { id: string; title: string; aside?: ReactNode }) {
+function CardHeading({
+  id,
+  title,
+  aside,
+  oneLine = false,
+}: {
+  id: string;
+  title: string;
+  aside?: ReactNode;
+  /** Stuck now: from `md` the aside (Who to ask) shares the title's line and never wraps below it. */
+  oneLine?: boolean;
+}) {
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id={id} className="flex h-5 items-center text-sm font-semibold">
+    <div
+      className={cn(
+        "flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1",
+        oneLine && "md:flex-nowrap",
+      )}
+    >
+      <h2
+        id={id}
+        className={cn("flex h-5 items-center text-sm font-semibold", oneLine && "md:shrink-0")}
+      >
         {title}
       </h2>
-      {aside ? <span className={NOTE_CLASS}>{aside}</span> : null}
+      {aside ? (
+        <div
+          className={cn(NOTE_CLASS, oneLine && "hidden min-w-0 md:flex md:flex-1 md:justify-end")}
+        >
+          {aside}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 // Stuck now ---------------------------------------------------------------------------------------
+
+/** Stuck now's rows on a phone before "+ n more" (owner decision, 8 Dec 2026). */
+const PHONE_ROWS = 4;
 
 /**
  * A card's one quiet line in place of its rows (nothing waits, nothing was ticked): a row's height,
@@ -144,13 +183,19 @@ export function StuckNow({
         data-tone="none"
         data-slot="stuck-now"
       >
-        <CardHeading id="stuck-now-title" title="Stuck now" />
+        <CardHeading
+          id="stuck-now-title"
+          title="Stuck now"
+          oneLine
+          aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
+        />
         <QuietLine slot="stuck-none">Nothing waiting more than 3 days.</QuietLine>
-        <StuckSplit items={items} viewerId={viewerId} admins={admins} />
+        <StuckSplit items={items} viewerId={viewerId} admins={admins} place="rows" />
       </section>
     );
   }
   const longest = items[0]?.waitingDays ?? 0;
+  const more = Math.max(0, items.length - PHONE_ROWS);
   // The edge takes the worst row's tone: red only when something has waited 5 days or more.
   const edge = stuckTone(longest) === "red" ? "border-l-danger" : "border-l-attention";
   return (
@@ -160,32 +205,52 @@ export function StuckNow({
       data-tone={stuckTone(longest)}
       data-slot="stuck-now"
     >
-      <CardHeading id="stuck-now-title" title={`Stuck now · ${stuckCount(items.length)}`} />
-      <ul className={LIST_CLASS}>
-        {items.map((item) => {
-          const tone = stuckTone(item.waitingDays);
-          return (
-            <li key={item.itemId} data-slot="stuck-row" data-tone={tone}>
-              <DrillLink href={stuckHref(item)} className={LINK_ROW_CLASS}>
-                <Words
-                  title={`${item.clientName} · ${item.itemTitle}`}
-                  line={stuckWhere(item, viewerId)}
-                />
-                <Bar share={barShare(item.waitingDays, longest)} tone={tone} />
-                <span
-                  className={cn(
-                    "text-right text-xs whitespace-nowrap tabular-nums",
-                    VALUE_TONE[tone],
-                  )}
-                >
-                  {waitingWords(item.waitingDays)}
-                </span>
-              </DrillLink>
-            </li>
-          );
-        })}
-      </ul>
-      <StuckSplit items={items} viewerId={viewerId} admins={admins} />
+      <CardHeading
+        id="stuck-now-title"
+        title={`Stuck now · ${stuckCount(items.length)}`}
+        oneLine
+        aside={<StuckSplit items={items} viewerId={viewerId} admins={admins} place="header" />}
+      />
+      {/* Owner decision (8 Dec 2026): on a phone the 4 oldest, then "+ n more", which shows the
+          rest in place (`StuckMore`, a button: no history); a laptop shows all. */}
+      <StuckMore more={more}>
+        <ul className={LIST_CLASS}>
+          {items.map((item, index) => {
+            const tone = stuckTone(item.waitingDays);
+            return (
+              <li
+                key={item.itemId}
+                data-slot="stuck-row"
+                data-tone={tone}
+                data-more-row={index >= PHONE_ROWS ? "" : undefined}
+                className={
+                  index >= PHONE_ROWS
+                    ? "max-md:hidden max-md:group-data-[open=true]/more:block"
+                    : undefined
+                }
+              >
+                <DrillLink href={stuckHref(item)} className={LINK_ROW_CLASS}>
+                  <Words
+                    title={`${item.clientName} · ${item.itemTitle}`}
+                    line={stuckWhere(item, viewerId)}
+                  />
+                  <Bar share={barShare(item.waitingDays, longest)} tone={tone} />
+                  <span
+                    className={cn(
+                      VALUE_CELL,
+                      "text-sm font-medium whitespace-nowrap tabular-nums",
+                      VALUE_TONE[tone],
+                    )}
+                  >
+                    {waitingWords(item.waitingDays)}
+                  </span>
+                </DrillLink>
+              </li>
+            );
+          })}
+        </ul>
+      </StuckMore>
+      <StuckSplit items={items} viewerId={viewerId} admins={admins} place="rows" />
       <p className={NOTE_CLASS}>
         Open deliverables whose next stage has waited more than 3 days. Amber over 3 days, red from
         5.
@@ -202,20 +267,46 @@ function StuckSplit({
   items,
   viewerId,
   admins,
+  place,
 }: {
   items: readonly StuckItem[];
   viewerId: string;
   admins: readonly { id: string; name: string }[];
+  /**
+   * Owner, 10 Dec 2026: in the card's header on a laptop (as drawn, no label), under the rows on a
+   * phone (the header has no room for 44 px targets there).
+   */
+  place: "header" | "rows";
 }) {
   const groups = stuckByAdmin(items, viewerId, admins);
   return (
     <p
-      className="text-muted-foreground border-border flex flex-wrap items-center gap-x-1 border-t pt-1 text-xs"
+      className={cn(
+        // No gap between entries: each name's own 4 px padding sits either side of the "·", so
+        // the dot is evenly spaced (owner's laptop walk, 10 Dec 2026).
+        "text-muted-foreground flex flex-wrap items-center text-xs",
+        place === "rows"
+          ? "border-border border-t pt-1 md:hidden"
+          : // One line in the header whatever the number of Admins (it scrolls sideways when they
+            // do not fit), so the rows under it never move: 44 px tall for the targets, the -my-3
+            // keeping the heading's own 20 px line. Right-aligned by the first entry's auto margin,
+            // not justify-end, which would push an overflow off the left edge, out of reach.
+            "-my-3 hidden h-11 [scrollbar-width:none] flex-nowrap overflow-x-auto overscroll-x-contain whitespace-nowrap md:flex [&::-webkit-scrollbar]:hidden",
+      )}
       data-slot="stuck-by-admin"
+      data-place={place}
+      // The header line scrolls sideways when its names overflow: the app's sideways-scroll strip
+      // (ARCHITECTURE §14.1, the task page's views), which must fit and clip itself.
+      data-scroll-x={place === "header" ? "" : undefined}
     >
-      <span className="text-foreground mr-1 font-medium">Who to ask</span>
+      {place === "rows" ? (
+        <span className="text-foreground mr-1 font-medium">Who to ask</span>
+      ) : null}
       {groups.map((group, index) => (
-        <span key={group.key} className="inline-flex items-center">
+        <span
+          key={group.key}
+          className={cn("inline-flex items-center", place === "header" && index === 0 && "ml-auto")}
+        >
           {index > 0 ? <span aria-hidden>·</span> : null}
           <Link
             href={group.href}
@@ -257,7 +348,7 @@ export function WaitingByAge({ stages }: { stages: readonly WaitingStage[] }) {
       <CardHeading
         id="waiting-age-title"
         title="Waiting by age"
-        aside={`${open} open ${open === 1 ? "deliverable" : "deliverables"} waiting at a stage`}
+        aside={`${open} open ${open === 1 ? "deliverable" : "deliverables"}`}
       />
       <ol
         className="grid h-36 grid-cols-5 items-end gap-2"
@@ -309,7 +400,7 @@ export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
             return (
               <li
                 key={stage.stageName}
-                className={ROW_CLASS}
+                className={HALF_ROW_CLASS}
                 data-slot="open-stage"
                 data-stuck={stuck}
               >
@@ -317,7 +408,9 @@ export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
                   {stage.stageName}
                 </span>
                 <Bar share={barShare(stage.open, most)} tone="calm" />
-                <span className="text-right text-xs whitespace-nowrap tabular-nums">
+                <span
+                  className={cn(VALUE_CELL, "text-sm font-medium whitespace-nowrap tabular-nums")}
+                >
                   {stage.open}
                   {stuck > 0 ? <span className="text-attention"> · {stuck} stuck</span> : null}
                 </span>
@@ -357,10 +450,10 @@ export function WaitingCardsSkeleton() {
         </span>
         <span className={LIST_CLASS}>
           {[0, 1, 2, 3].map((row) => (
-            <span key={row} className={ROW_CLASS}>
+            <span key={row} className={HALF_ROW_CLASS}>
               <Skeleton className="h-3.5 w-24" />
-              <Skeleton className="h-1.5 w-full" />
-              <Skeleton className="h-3 w-10" />
+              <Skeleton className={cn("h-1.5 w-full", BAR_CELL)} />
+              <Skeleton className={cn("ml-auto h-3.5 w-10", VALUE_CELL)} />
             </span>
           ))}
         </span>
@@ -382,8 +475,8 @@ function StepRow({ fact, longest }: { fact: StageFact; longest: number }) {
         tone="calm"
         mark={barShare(fact.longestDays, longest)}
       />
-      <span className="text-right text-xs whitespace-nowrap tabular-nums">
-        {shortDays(fact.medianDays)} typical
+      <span className={cn(VALUE_CELL, "text-sm font-medium whitespace-nowrap tabular-nums")}>
+        {shortDays(fact.medianDays)}
       </span>
     </li>
   );
@@ -403,7 +496,7 @@ function Folded({
   const longest = Math.max(0, ...steps.map((fact) => fact.longestDays));
   return (
     <details className="group border-border border-t" data-slot={slot}>
-      <summary className="focus-visible:ring-ring text-muted-foreground flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-1 text-sm outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+      <summary className="focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-1 text-sm font-semibold outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">{label}</span>
         <span aria-hidden className="transition-transform group-open:rotate-90">
           ›
@@ -479,7 +572,11 @@ export function ProjectStages({
       className={CARD_CLASS}
       data-slot="project-stages"
     >
-      <CardHeading id="project-stages-title" title={`Projects · ${periodLabel}`} />
+      <CardHeading
+        id="project-stages-title"
+        title={`Projects · ${periodLabel}`}
+        aside="each project's slowest stage"
+      />
       <ul className={LIST_CLASS}>
         {rows.map((row) => (
           <li key={row.project.projectId} data-slot="project-stage-row">
@@ -490,9 +587,14 @@ export function ProjectStages({
                   "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
                 )}
               >
-                <Words title={row.project.projectName} line={projectWords(row)} />
+                <Words
+                  title={`${row.project.clientName} · ${row.project.projectName}`}
+                  line={projectWords(row)}
+                />
                 <Bar share={barShare(row.slowest.medianDays, longest)} tone="calm" />
-                <span className="text-right text-xs whitespace-nowrap tabular-nums">
+                <span
+                  className={cn(VALUE_CELL, "text-sm font-medium whitespace-nowrap tabular-nums")}
+                >
                   {shortDays(row.slowest.medianDays)}
                 </span>
               </summary>
@@ -515,9 +617,6 @@ export function ProjectStages({
           </li>
         ))}
       </ul>
-      <p className={NOTE_CLASS}>
-        Each project&apos;s slowest stage. Tap a project for all its stages.
-      </p>
     </section>
   );
 }
@@ -557,17 +656,27 @@ export function StuckCardSkeleton({
   note = false,
   folded = 0,
   tall = false,
+  aside,
 }: {
   rows: number;
   note?: boolean;
   folded?: number;
   /** Stuck now's "Who to ask" line under its rows (v3.10). */
   tall?: boolean;
+  /** The heading's right-hand words, traced unseen (they wrap under the title on a phone). */
+  aside?: string;
 }) {
   return (
     <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
-      <span className="flex h-5 items-center">
-        <Skeleton className="h-4 w-36" />
+      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <span className="flex h-5 items-center">
+          <Skeleton className="h-4 w-36" />
+        </span>
+        {aside ? (
+          <span className={NOTE_CLASS}>
+            <GhostWords text={aside} />
+          </span>
+        ) : null}
       </span>
       <span className={LIST_CLASS}>
         {Array.from({ length: rows }, (_, index) => (
@@ -580,13 +689,14 @@ export function StuckCardSkeleton({
                 <Skeleton className="h-3 w-28 max-w-full" />
               </span>
             </span>
-            <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
-            <Skeleton className="ml-auto h-3 w-14" />
+            <Skeleton className={cn("h-1.5 w-full max-w-full rounded-full", BAR_CELL)} />
+            <Skeleton className={cn("ml-auto h-3.5 w-14", VALUE_CELL)} />
           </span>
         ))}
       </span>
       {tall ? (
-        <span className="border-border flex h-12 items-center gap-2 border-t pt-1">
+        // Who to ask: under the rows on a phone; in the header (its own line height) on a laptop.
+        <span className="border-border flex h-12 items-center gap-2 border-t pt-1 md:hidden">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="h-3 w-40 max-w-full" />
         </span>

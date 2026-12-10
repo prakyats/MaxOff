@@ -26,6 +26,11 @@ export {
   periodPhrase,
   periodShare,
   previousWords,
+  periodClockCaption,
+  comparedPeriod,
+  comparedWords,
+  workingShare,
+  summaryPeriodLabel,
   periodLabel,
   previousPeriod,
   rework,
@@ -210,7 +215,9 @@ export {
   paceStatus,
   percentOf,
   sumBoard,
-  trendArrow,
+  countTrend,
+  pointsTrend,
+  type Trend,
   clientLines,
   clientTotals,
   daysWords,
@@ -243,7 +250,7 @@ export {
   type ClientWorkView,
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
-export { AdminCard, TeamStrip } from "./components/by-admin";
+export { AdminCard, AdminJumpList, TeamStrip } from "./components/by-admin";
 /** The Reports landing (v3.7): the Work and Tasks cards (Team and Money are their modules'). */
 export { WorkCard, WorkCardSkeleton } from "./components/brief";
 export { TasksCard, TasksCardSkeleton } from "./components/tasks-card";
