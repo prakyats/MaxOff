@@ -100,8 +100,9 @@ export function PersonMonthGlance({
         <Box
           slot="person-month-additional"
           value={dayFigure(summary.additionalLeave)}
-          // v3.15 M2 (owner, 10 Dec 2026): plain words, not "Additional leave = 8 absent".
-          label={`Absent (unpaid) · ${dayFigure(summary.additionalLeave)} ${summary.additionalLeave === 1 ? "day" : "days"}`}
+          // v3.15 M2 (owner, 10 Dec 2026): plain words under the figure, not "Additional leave = 8
+          // absent"; the figure is not repeated.
+          label="Absent (unpaid)"
         />
         <Box
           slot="person-month-comp"

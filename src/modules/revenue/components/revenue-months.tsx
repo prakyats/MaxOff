@@ -79,6 +79,10 @@ export async function RevenueMonths({
         Last 6 months
         <span className="text-muted-foreground text-xs font-normal">opens the month</span>
       </h2>
+      {/* v3.15 V1 (owner, 10 Dec 2026): what the bar and its mark mean, in plain words. */}
+      <p className="text-muted-foreground -mt-1 text-xs" data-slot="revenue-months-key">
+        Filled: earned · Mark: could have earned
+      </p>
       <ul className={REVENUE_CARD}>
         {foldEmptyMonths(newest, shown).map((entry) => {
           // v3.15 V1: months in a row with nothing priced and nothing achieved, as one line.
@@ -169,6 +173,12 @@ export function RevenueMonthsSkeleton() {
       <span className="flex h-5 items-center">
         <Skeleton className="h-3.5 w-40" />
       </span>
+      {/* v3.15 V1: the key's line, its words unseen. */}
+      <p className="-mt-1 text-xs">
+        <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+          {ghostText("Filled: earned · Mark: could have earned")}
+        </span>
+      </p>
       <div className={REVENUE_CARD}>
         {/* Each row in its own box, as the list item's: the divider sits outside the row. */}
         {[0, 1, 2, 3, 4, 5].map((row) => (

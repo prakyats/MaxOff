@@ -942,7 +942,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
-              'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Absent (unpaid) with its days ("Absent (unpaid) · 8 days"), Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
+              'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Absent (unpaid) with its days, Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
             ),
             text(
               'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
@@ -1968,7 +1968,7 @@ export const OWNER_GUIDE: Guide = {
               shot: "owner/revenue",
             }),
             text(
-              'At the end of the page (on a laptop, beside the month), "Last 6 months" has one row per month, newest first ("So far" on this one; an ended month says "Closed 4 Nov · v2", or "Not closed" in amber until you close it): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six, achieved filled and potential marked. Tap a month to open it.',
+              'At the end of the page (on a laptop, beside the month), "Last 6 months" has one row per month, newest first ("So far" on this one; an ended month says "Closed 4 Nov · v2", or "Not closed" in amber until you close it): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six ("Filled: earned · Mark: could have earned"). Two or more months in a row with nothing are one line, such as "No revenue Jul–Sep". Tap a month to open it.',
             ),
             text(
               "Potential is what the month can bring in: every monthly or weekly project's amount for the month, plus the priced extras, plus every one-time project due this month.",
