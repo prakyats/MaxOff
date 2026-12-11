@@ -2,6 +2,22 @@
 
 Branch `phase-v60`, PR #154. The calendar says, for every day, who is busy, who is on leave and who is free; New task asks the type first and shows who is free at that time. Release notes: `docs/RELEASE-NOTES.md` "v6.0: Admin calendar". Walk: `docs/handoff/v6.0-owner-walk-script.md`.
 
+## PAUSED (11 Dec 2026, owner decision via the advisor)
+- **Head:** `3f9a4567` before this note; this note is the next local commit. **Nothing pushed:** the remote `phase-v60` is still `bd8b8ed5`. A push fires Preview and can apply migrations to staging, so don't push until the advisor resumes v6.0.
+- **Built and green locally:**
+  - main fcd3003b merged (4be04b8f);
+  - renumbered: migration `20261210120000_v60_availability_bookings`, pgTAP `186` (provisional);
+  - the owner's 25 answers applied: all as recommended, and #18 built (3f9a4567: "Ravi clashes with Shoot …");
+  - `pnpm check` green (3253 unit, 8389 pgTAP);
+  - touched e2e green at 1280/375/430 (calendar, tasks, task-requests, type-first-tasks).
+- **Exact next steps on resume:**
+  1. `git fetch origin main && git merge origin/main`. On a PROGRESS conflict, take main's file and re-apply the v6.0 row.
+  2. pgTAP: rename `supabase/tests/186_v60_availability_bookings.test.sql` to main's highest number + 1.
+  3. Migration: if main has a migration later than `20261210120000`, `git mv` it to a timestamp after that one (it re-creates only `member_availability`; check no later migration touches that function).
+  4. `pnpm db:reset` → `pnpm db:types` → `pnpm check`.
+  5. Touched e2e: calendar, tasks, task-requests, type-first-tasks at desktop/mobile/mobile-lg. Sign in first: `e2e/auth.setup.ts --project=setup --no-deps`, then the specs with `--no-deps`.
+  6. Report to the advisor; push only on their GO (one push = #154's full run); then the probe (touched routes, Owner/Admin/Crew), READY, and the owner's walk on this preview.
+
 ## State (10 Dec 2026)
 - Resumed by the advisor on 10 Dec (local only; pushes go one at a time: parity → v4.5 → v3.14 → v5.0 → v5.5 → **v6.0** → v7.0 → v7.5).
 - `main` fcd3003b (production v4.0.1) merged at 4be04b8f, local, **not pushed** (the remote is still bd8b8ed5).
