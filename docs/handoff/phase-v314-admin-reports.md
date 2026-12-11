@@ -22,3 +22,9 @@ Advisor GO → merge `main` (after reports-parity lands) → `pnpm check` where 
 
 ## Merge note (advisor, 10 Dec)
 Queue (owner, 10 Dec): reports parity → v4.5 Upload link → v3.14. pgTAP 185–183 are taken by v4.0 and 184 (or main's next) by v4.5: when merging `main`, rename `supabase/tests/185_v314_admin_reports.test.sql` to the next free number after `main`'s highest (`ls supabase/tests`), and update this file's references. Switch "same point" to parity's helper only if parity lands a shared one.
+
+## PAUSED (owner decision, 11 Dec 2026) — resume here
+- Branch `phase-v314-admin-reports`, work head `6bffb9a` (this pause note is the commit after it). Never pushed; no upstream; nothing uncommitted.
+- Provisional numbers (final only at the push-time `main` merge: pgTAP = main's highest + 1; migrations must sort after every migration on `main`): pgTAP `supabase/tests/185_v314_admin_reports.test.sql`; migration `20261210090000_v314_admin_reports.sql`.
+- Built: see "Built" above. Left: nothing to build; the push, PR full run, speed A/B (Admin) and the owner's walk.
+- On resume: (1) read PROGRESS and the advisor's queue; (2) `git fetch origin main` and merge it (PROGRESS conflict: take main's, re-apply this branch's row); (3) renumber pgTAP / re-check migration timestamps and that `app.eod_report_payload` on main has not changed since 20261202101500 (v3.15a); (4) typecheck, lint, format, unit, build, budget (pgTAP + e2e: CI); (5) ONE push only on the advisor's GO, then the PR's full run + speed A/B, report the run id.
