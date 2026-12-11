@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { readUploaderSheet, svc, driveFilesSeen, assertPermission } = vi.hoisted(() => ({
-  readUploaderSheet: vi.fn(),
-  svc: {
-    driveCheckClaim: vi.fn(),
-    uploaderOrg: vi.fn(async () => "org-1"),
-    driveSeen: vi.fn(async () => "missing_in_drive"),
-  },
-  driveFilesSeen: vi.fn(),
-  assertPermission: vi.fn(async () => ({ id: "m1", role: "admin" })),
-}));
+const { readUploaderSheet, svc, driveFilesSeen, forgetFolderChecks, assertPermission } = vi.hoisted(
+  () => ({
+    readUploaderSheet: vi.fn(),
+    svc: {
+      driveCheckClaim: vi.fn(),
+      uploaderOrg: vi.fn(async () => "org-1"),
+      driveSeen: vi.fn(async () => "missing_in_drive"),
+    },
+    driveFilesSeen: vi.fn(),
+    forgetFolderChecks: vi.fn(),
+    assertPermission: vi.fn(async () => ({ id: "m1", role: "admin" })),
+  }),
+);
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/permissions/server", () => ({ assertPermission }));
-vi.mock("@/core/drive/upload-session", () => ({ driveFilesSeen }));
+vi.mock("@/core/drive/upload-session", () => ({ driveFilesSeen, forgetFolderChecks }));
 const { captureException, flushCaptured } = vi.hoisted(() => ({
   captureException: vi.fn(() => "event-1"),
   flushCaptured: vi.fn(async () => {}),
@@ -69,6 +72,8 @@ describe("the sheet's Drive check", () => {
     expect(svc.driveSeen).toHaveBeenCalledTimes(1);
     expect(svc.driveSeen).toHaveBeenCalledWith(F1, "trashed", NOW);
     expect(result.files[0]?.state).toBe("missing_in_drive");
+    // v4.5.1: a file gone drops this Worker's folder answers, so a file sent again remakes it.
+    expect(forgetFolderChecks).toHaveBeenCalledOnce();
   });
 
   it("a file back from the bin is received again (review 1, N3)", async () => {

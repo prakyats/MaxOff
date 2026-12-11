@@ -121,19 +121,22 @@ export function rowOf(file: PageFile): Row {
   switch (engine.state) {
     case "waiting":
       return { label: "Waiting", tone: "neutral", line: size, retry: false, finished: false };
-    case "uploading":
+    case "uploading": {
+      // Bytes on their way count on the row and in the page's total alike (review 3, BS3; v4.5.1
+      // G1), so a one-chunk file moves before Google's answer; only the time left stays on
+      // confirmed bytes. Every byte sent and Google not answered yet: "Finishing…", not 100 %.
+      const going = goingOf(engine);
+      if (going >= engine.total && engine.total > 0) {
+        return { label: "Finishing…", tone: "info", line: size, retry: false, finished: false };
+      }
       return {
         label: "Uploading",
         tone: "info",
-        // Bytes on their way count on the row (review 3, BS3), so a one-chunk file moves before
-        // Google's answer; the page's totals and its estimate stay on confirmed bytes.
-        line: progressWords(
-          Math.min(engine.total, engine.sent + (engine.inFlight ?? 0)),
-          engine.total,
-        ),
+        line: progressWords(going, engine.total),
         retry: false,
         finished: false,
       };
+    }
     case "paused":
       return {
         label: "Paused",
@@ -145,9 +148,9 @@ export function rowOf(file: PageFile): Row {
         finished: false,
       };
     case "done":
-      // Google has the bytes; MaxOff is checking its answer (F1). Shown as on its way.
+      // Google has the bytes; MaxOff is checking its answer (F1): finishing (v4.5.1 G1).
       return {
-        label: "Uploading",
+        label: "Finishing…",
         tone: "info",
         line: file.checkingLong
           ? `${size} · still checking… reload this page if this stays`
@@ -226,13 +229,30 @@ export function rowOrder(file: PageFile): number {
 }
 
 /** Bytes Google holds for a file, as far as the page knows. */
+/** The bytes of a file on their way or confirmed (what its row shows). */
+function goingOf(engine: { sent: number; inFlight?: number; total: number }): number {
+  return Math.min(engine.total, engine.sent + (engine.inFlight ?? 0));
+}
+
+/**
+ * A file's bytes as its row shows them, sent or on their way (v4.5.1 G1: the header read "24 of
+ * 75.7 MB" beside a row at "43.9 of 75.7 MB"), so the page's total is always the sum of its rows.
+ */
 export function sentOf(file: PageFile): number {
   if (file.verdict?.state === "done" || rowOf(file).label === "Already sent") return file.size;
   const engine = file.engine;
   if (!engine) return 0;
-  if (engine.state === "uploading" || engine.state === "paused") return engine.sent;
+  if (engine.state === "uploading") return goingOf(engine);
+  if (engine.state === "paused") return engine.sent;
   if (engine.state === "done") return file.size;
   return 0;
+}
+
+/** Bytes Google confirmed, for the time left only (a chunk on its way can still fail). */
+export function confirmedOf(file: PageFile): number {
+  const engine = file.engine;
+  if (engine?.state === "uploading") return engine.sent;
+  return sentOf(file);
 }
 
 export type Overall = {
@@ -241,7 +261,10 @@ export type Overall = {
   failed: number;
   /** Files that can never be sent as they are (review 1, M2): never block "All received". */
   unsendable: number;
+  /** Bytes sent or on their way: the sum of the rows (G1). */
   sent: number;
+  /** Bytes Google confirmed: what the time left is worked out from. */
+  confirmed: number;
   bytes: number;
   /** Everything handed over is finished (done, already sent, or not sendable). */
   allFinished: boolean;
@@ -282,6 +305,7 @@ export function overallOf(files: readonly PageFile[]): Overall {
     failed,
     unsendable,
     sent: started.reduce((n, file) => n + sentOf(file), 0),
+    confirmed: started.reduce((n, file) => n + confirmedOf(file), 0),
     bytes: started.reduce((n, file) => n + file.size, 0),
     allFinished: started.length > 0 && started.every((file) => rowOf(file).finished),
     moving,
@@ -299,9 +323,11 @@ export function overallOf(files: readonly PageFile[]): Overall {
 export function receivedTitle(overall: Overall): string {
   const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
   const handled = overall.total - overall.unsendable;
-  if (overall.skipped === 0) return `All ${files(handled)} received`;
+  // "All" only for more than one (v4.5.1 G2: "All 1 file received").
+  const all = (n: number) => (n === 1 ? files(n) : `All ${files(n)}`);
+  if (overall.skipped === 0) return `${all(handled)} received`;
   const sent = handled - overall.skipped;
-  if (sent === 0) return `All ${files(overall.skipped)} already received earlier`;
+  if (sent === 0) return `${all(overall.skipped)} already received earlier`;
   return `${sent} sent · ${overall.skipped} already received earlier`;
 }
 
@@ -348,7 +374,7 @@ export function secondsLeft(
   bytesPerSecond: number | null,
   filesPerSecond: number | null,
 ): number | null {
-  const bytesLeft = overall.bytes - overall.sent;
+  const bytesLeft = overall.bytes - overall.confirmed;
   const filesLeft = overall.total - overall.done - overall.failed;
   if (bytesLeft <= 0 || filesLeft <= 0) return null;
   if (bytesLeft / filesLeft < SMALL_FILE_BYTES) {
@@ -563,7 +589,7 @@ export function welcomeWords(
   if (total === 0) return { line: "Nothing has arrived from this device yet.", unfinished };
   if (unfinished.length === 0 && notStarted === 0) {
     return {
-      line: `All ${arrived} ${arrived === 1 ? "file" : "files"} arrived ${device}.`,
+      line: `${arrived === 1 ? "1 file" : `All ${arrived} files`} arrived ${device}.`,
       unfinished,
     };
   }

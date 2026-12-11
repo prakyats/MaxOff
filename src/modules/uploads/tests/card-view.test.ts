@@ -17,6 +17,9 @@ import {
   fileTag,
   peopleWords,
   receivedCopy,
+  receivedTotals,
+  removedGroupWords,
+  sheetGroups,
   stoppedLine,
   uploaderChips,
   uploaderFilesLine,
@@ -198,11 +201,12 @@ describe("the card's words", () => {
         }),
       ],
     });
-    expect(closedSummary(c)).toBe("286 files · 822 MB from 1 person");
+    // v4.5.1 F2: the removed file is not received; it has its own words.
+    expect(closedSummary(c)).toBe("285 files · 822 MB from 1 person · 1 removed in Drive");
     expect(closedSummary(card({ state: "stopped", uploaders: [] }))).toBe("No files received");
   });
 
-  it("a row's files line: removed in Drive counts as received", () => {
+  it("a row's files line: removed in Drive is not received, it has its own words (v4.5.1 F2)", () => {
     expect(
       uploaderFilesLine(
         uploader({
@@ -213,8 +217,36 @@ describe("the card's words", () => {
           filesFailed: 1,
         }),
       ),
-    ).toBe("8 of 12 done · 2 in progress · 1 waiting for space · 1 failed");
+    ).toBe("7 of 11 done · 2 in progress · 1 waiting for space · 1 failed · 1 removed in Drive");
     expect(uploaderFilesLine(uploader({ filesDone: 31 }))).toBe("31 of 31 done");
+    // The owner's staging check: a binned folder's 118, then the same 118 again.
+    expect(uploaderFilesLine(uploader({ filesDone: 118, filesRemoved: 118 }))).toBe(
+      "118 of 118 done · 118 removed in Drive",
+    );
+    // Everything removed and nothing sent again: no "0 of 0 done".
+    expect(uploaderFilesLine(uploader({ filesRemoved: 3 }))).toBe("3 removed in Drive");
+  });
+
+  it("the headline leaves removed files out and names them (v4.5.1 F2)", () => {
+    const c = card({
+      files: 118,
+      bytes: 363 * 1024 ** 2,
+      uploaders: [
+        uploader({
+          filesDone: 118,
+          filesRemoved: 118,
+          bytesDone: 363 * 1024 ** 2,
+          bytesTotal: 363 * 1024 ** 2,
+        }),
+      ],
+    });
+    expect(cardSummary(c)).toBe("1 person · 118 of 118 files · 363 MB · 118 removed in Drive");
+    expect(
+      uploaderProgress(uploader({ filesDone: 118, filesRemoved: 118, declaredFiles: 300 })),
+    ).toMatchObject({
+      done: 118,
+      total: 182,
+    });
   });
   it("a row's chips: Stuck (red) wins over Uploading; a name not on the task is never shown (owner, 10 Dec); said done or looks finished", () => {
     expect(uploaderChips(uploader({ filesUploading: 2 }), NOW)).toEqual([
@@ -343,10 +375,56 @@ describe("All files received", () => {
     files: 52,
     bytes: 55_700_000_000,
     uploaders: [
-      uploader({ name: "Sam", filesDone: 12 }),
-      uploader({ id: "u2", name: "Alex", filesDone: 9, filesUploading: 1 }),
-      uploader({ id: "u3", name: "Jordan", filesDone: 31 }),
+      uploader({ name: "Sam", filesDone: 12, bytesDone: 12_000_000_000 }),
+      uploader({
+        id: "u2",
+        name: "Alex",
+        filesDone: 9,
+        filesUploading: 1,
+        bytesDone: 9_000_000_000,
+      }),
+      uploader({ id: "u3", name: "Jordan", filesDone: 31, bytesDone: 34_700_000_000 }),
     ],
+  });
+  it("on every link, without removed files, one person across links (v4.5.1 F7, F8)", () => {
+    // The walk: one tester on two links, 118 of the first link's files removed in Drive.
+    const walk = card({
+      state: "stopped",
+      files: 0,
+      bytes: 0,
+      uploaders: [
+        uploader({
+          id: "a",
+          linkId: "l1",
+          currentLink: false,
+          name: "Walk Tester",
+          filesDone: 7,
+          filesRemoved: 118,
+          bytesDone: 99 * 1024 ** 2,
+        }),
+        uploader({
+          id: "b",
+          linkId: "l2",
+          currentLink: true,
+          name: "walk tester ",
+          filesDone: 118,
+          bytesDone: 363 * 1024 ** 2,
+        }),
+      ],
+    });
+    expect(closedSummary(walk)).toBe("125 files · 462 MB from 1 person · 118 removed in Drive");
+    expect(
+      receivedCopy({ card: walk, taskTitle: "T", markDoneFor: null, primaryName: "Jo" }).facts,
+    ).toBe("125 files · 462 MB from Walk Tester · 118 removed in Drive");
+    // Accents and case are one name; two devices with one name on one link stay two people.
+    const two = card({
+      uploaders: [
+        uploader({ id: "x", linkId: "l1", name: "José", filesDone: 1 }),
+        uploader({ id: "y", linkId: "l2", name: "JOSE", filesDone: 1 }),
+        uploader({ id: "z", linkId: "l2", name: "jose", filesDone: 1 }),
+      ],
+    });
+    expect(receivedTotals(two).people).toHaveLength(2);
   });
   it("as the freelancer's coordinator: stops and marks Done for them", () => {
     expect(
@@ -479,5 +557,20 @@ describe("walk fixes, 10 Dec 2026", async () => {
     expect(browserWords(edge)).toBe("Edge on Windows");
     expect(browserWords("Mozilla/5.0 (Linux; Android 14) Mobile")).toBe("Android");
     expect(browserWords("curl/8.0")).toBe("Unknown browser");
+  });
+});
+
+describe("the sheet's groups (v4.5.1 G3)", () => {
+  it("files Drive still has first, the removed ones apart, each in its own order", () => {
+    const files = [
+      { id: "1", state: "missing_in_drive" },
+      { id: "2", state: "done" },
+      { id: "3", state: "missing_in_drive" },
+      { id: "4", state: "uploading" },
+    ];
+    const { current, removed } = sheetGroups(files);
+    expect(current.map((f) => f.id)).toEqual(["2", "4"]);
+    expect(removed.map((f) => f.id)).toEqual(["1", "3"]);
+    expect(removedGroupWords(118)).toBe("118 removed in Drive");
   });
 });

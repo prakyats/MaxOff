@@ -20,6 +20,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -213,7 +214,7 @@ test("a connection lost mid-file: it carries on from Google's offset, no byte se
     },
   ]);
   await page.getByRole("button", { name: "Upload 1 file" }).click();
-  await expect(page.locator('[data-slot="upload-received"]')).toContainText("All 1 file received", {
+  await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
     timeout: 60_000,
   });
   const state = (await fake("state")) as FakeState;
@@ -289,6 +290,10 @@ test("a file deleted in Drive shows Removed in Drive on the uploader's sheet (Q7
   await hydrated(adminPage);
   await adminPage.locator('[data-slot="uploads-card"][data-live] [data-uploader="Rin"]').click();
   const sheet = adminPage.locator('[data-slot="uploader-sheet"]');
+  // v4.5.1 G3: once the check marks it, the removed file moves behind its own button.
+  const toggle = sheet.locator('[data-slot="uploader-removed-toggle"]');
+  await expect(toggle).toHaveText("Show the 1 removed in Drive");
+  await toggle.click();
   await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "gone.mov" })).toContainText(
     "Removed in Drive",
   );
@@ -345,10 +350,9 @@ test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 
     await page.waitForTimeout(1_000);
     await expect(page.locator('[data-slot="upload-carrying-on"]')).toHaveCount(0);
     await fake("slow/0");
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-      { timeout: 60_000 },
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 60_000,
+    });
   });
 
   test("the page frozen while hidden (a locked phone) shows 'Carrying on'", async ({
@@ -399,10 +403,9 @@ test.describe("'Carrying on' only after a real interruption (owner walk, 10 Dec 
     await setHidden(page, false);
     await expect(page.locator('[data-slot="upload-carrying-on"]')).toBeVisible();
     await fake("slow/0");
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-      { timeout: 60_000 },
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 60_000,
+    });
   });
 
   test("a queued file starts while the tab is hidden (no wait for the tab to come back)", async ({
@@ -744,6 +747,7 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await fake(`remove/${encodeURIComponent(gone!.drive_file_id)}`);
   await row.click();
   const sheet = ownerPage.locator('[data-slot="uploader-sheet"]');
+  await sheet.locator('[data-slot="uploader-removed-toggle"]').click();
   await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "J000.jpg" })).toContainText(
     "Removed in Drive",
   );
@@ -854,9 +858,7 @@ test.describe("review 1 (10 Dec 2026)", () => {
     ]);
     await expect(page.locator('[data-slot="upload-empty"]')).toContainText("1 empty file skipped");
     await page.getByRole("button", { name: "Upload 1 file" }).click();
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received");
     await expect(page.getByRole("button", { name: "I'm done" })).toBeVisible();
   });
 
@@ -879,10 +881,9 @@ test.describe("review 1 (10 Dec 2026)", () => {
       .locator('input[aria-label="Choose files"]')
       .setInputFiles([{ name: "late.jpg", mimeType: "image/jpeg", buffer: bytes(10_000, 9) }]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-      { timeout: 220_000 },
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 220_000,
+    });
     expect(refused).toBe(7);
   });
 
@@ -953,10 +954,9 @@ test.describe("review 3 (10 Dec 2026): Google misbehaving, the strict fake", () 
       .locator('input[aria-label="Choose files"]')
       .setInputFiles([{ name: "burst.mov", mimeType: "video/quicktime", buffer: bytes(size, 31) }]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-      { timeout: 90_000 },
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 90_000,
+    });
     const state = (await fake("state")) as FakeState;
     expect(state.violations).toEqual([]);
     expect(state.sessions).toEqual([
@@ -993,10 +993,9 @@ test.describe("review 3 (10 Dec 2026): Google misbehaving, the strict fake", () 
       .toBeGreaterThan(0);
     await fake("forget-session/lost.mov");
     await fake("rate/0");
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-      { timeout: 90_000 },
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 90_000,
+    });
     const state = (await fake("state")) as FakeState;
     expect(state.violations).toEqual([]);
     // The forgotten session is gone; the new one holds the whole file.
@@ -1021,9 +1020,7 @@ test.describe("review 3 (10 Dec 2026): Google misbehaving, the strict fake", () 
     // Chosen again before sending: still one file.
     await input.setInputFiles([same]);
     await page.getByRole("button", { name: "Upload 1 file" }).click();
-    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
-      "All 1 file received",
-    );
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received");
     const rows = await serviceSelect<{ state: string }>(
       `upload_files?task_id=eq.${taskId}&select=state`,
     );
@@ -1180,6 +1177,121 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     // Three recorded Removed in Drive (history kept), three received again.
     expect(rows.filter((r) => r.state === "missing_in_drive")).toHaveLength(3);
     expect(rows.filter((r) => r.state === "done")).toHaveLength(3);
+  });
+
+  test("v4.5.1: a binned folder reads Removed in Drive for every file at once, and the card leaves them out", async ({
+    browser,
+    page,
+    reloadGuard,
+  }, info) => {
+    test.setTimeout(120_000);
+    const { taskId, link } = await linkFor(browser, info, "binned sheet");
+    await asUploader(page, link, "Sheet");
+    const folder = meFolder();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+    );
+    // Two of the three were checked five minutes ago (an earlier look at the sheet): within the
+    // 10-minute wait, so without v4.5.1 F1 they stayed "Done" beside the third's Removed.
+    const files = await serviceSelect<{ id: string; name: string }>(
+      `upload_files?task_id=eq.${taskId}&select=id,name&order=name`,
+    );
+    const fiveAgo = new Date(systemClock().getTime() - 5 * 60_000).toISOString();
+    for (const file of files.slice(0, 2)) {
+      await serviceUpdate(`upload_files?id=eq.${file.id}`, { drive_checked_at: fiveAgo });
+    }
+    const photo = ((await fake("state")) as FakeState).files.find((f) => f.name === "photo-1.jpg")!;
+    await fake(`trash/${photo.parents![0]}`);
+
+    const context = await browser.newContext({
+      storageState: storageStateFor("admin"),
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    const adminPage = await context.newPage();
+    await adminPage.goto(`/tasks/${taskId}`);
+    await hydrated(adminPage);
+    const card = adminPage.locator('[data-slot="uploads-card"][data-live]');
+    await card.locator('[data-uploader="Sheet"]').click();
+    const sheet = adminPage.locator('[data-slot="uploader-sheet"]');
+    for (const name of ["photo-1.jpg", "photo-2.jpg", "photo-3.jpg"]) {
+      await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: name })).toContainText(
+        "Removed in Drive",
+      );
+    }
+    await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "Done" })).toHaveCount(0);
+    await adminPage.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
+    // Sent again: the card counts the three received, not six, and names the removed ones apart.
+    await page.getByRole("button", { name: "Send more files" }).click();
+    await sendMe(page, folder);
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText(
+      "All 3 files received",
+      { timeout: 60_000 },
+    );
+    await adminPage.reload();
+    await hydrated(adminPage);
+    await expect(card.locator('[data-slot="uploads-summary"]')).toContainText(
+      /^1 person · 3 of 3 files · [\d.]+ KB · 3 removed in Drive$/,
+    );
+    await expect(card.locator('[data-uploader="Sheet"]')).toContainText(
+      "3 of 3 done · 3 removed in Drive",
+    );
+
+    // G3: the sheet lists the three received first; the removed three wait behind one button,
+    // a view control with no history entry.
+    await card.locator('[data-uploader="Sheet"]').click();
+    await expect(sheet.locator('[data-slot="uploader-file"][data-state="done"]')).toHaveCount(3);
+    await expect(
+      sheet.locator('[data-slot="uploader-file"][data-state="missing_in_drive"]'),
+    ).toHaveCount(0);
+    const toggle = sheet.locator('[data-slot="uploader-removed-toggle"]');
+    await expect(toggle).toHaveText("Show the 3 removed in Drive");
+    const depth = await adminPage.evaluate(() => history.length);
+    await toggle.click();
+    await expect(
+      sheet.locator('[data-slot="uploader-file"][data-state="missing_in_drive"]'),
+    ).toHaveCount(3);
+    await expect(toggle).toHaveText("Hide the 3 removed in Drive");
+    expect(await adminPage.evaluate(() => history.length)).toBe(depth);
+    await adminPage.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
+    // F7, F8: the same person sends one more file on a new link. The confirm and the closed card
+    // count every link, one person, and leave the removed files out.
+    await card.getByRole("button", { name: "Upload link actions" }).click();
+    await adminPage.getByRole("menuitem", { name: "Make a new link" }).click();
+    await adminPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Make a new link" })
+      .click();
+    await expect(card).toHaveAttribute("data-state", "active");
+    await card.getByRole("button", { name: "Copy link" }).click();
+    await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
+    const next = new URL(await adminPage.evaluate(() => navigator.clipboard.readText()));
+    // The new link pasted into the same tab: only the part after "#" changes, the page loads again.
+    reloadGuard.allow(/\/upload(#.*)?$/);
+    await page.goto(`${next.pathname}${next.hash}`);
+    await page.getByLabel("Your name").fill("SHEET");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page
+      .locator('input[aria-label="Choose files"]')
+      .setInputFiles([{ name: "extra.jpg", mimeType: "image/jpeg", buffer: bytes(15_000, 99) }]);
+    await page.getByRole("button", { name: "Upload 1 file" }).click();
+    await expect(page.locator('[data-slot="upload-received"]')).toContainText("1 file received", {
+      timeout: 60_000,
+    });
+    await adminPage.reload();
+    await hydrated(adminPage);
+    await card.locator('[data-slot="uploads-received"]').click();
+    const confirm = adminPage.getByRole("alertdialog");
+    // One person, named as typed on either link (the newest row comes first).
+    await expect(confirm).toContainText(/4 files · [\d.]+ KB from sheet · 3 removed in Drive/i);
+    await confirm.getByRole("button", { name: /Files received|Received, mark Done/ }).click();
+    await expect(card).toHaveAttribute("data-state", "stopped");
+    await expect(card).toContainText(/4 files · [\d.]+ KB from 1 person · 3 removed in Drive/);
+    await context.close();
   });
 
   test("a file deleted in Drive is sent again; the others are already received", async ({

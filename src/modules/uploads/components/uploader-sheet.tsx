@@ -32,6 +32,8 @@ import {
   fileLine,
   fileNotes,
   fileTag,
+  removedGroupWords,
+  sheetGroups,
   uploaderLine,
 } from "../domain/card-view";
 import { FileName } from "./file-name";
@@ -60,6 +62,8 @@ export function UploaderSheetView({
   const [attempt, setAttempt] = useState(0);
   const [erase, setErase] = useState(false);
   const [rows, setRows] = useState(SHEET_ROWS);
+  // The removed group (G3): a view control, never a history entry.
+  const [removedOpen, setRemovedOpen] = useState(false);
 
   useEffect(() => {
     if (!uploaderId) return;
@@ -79,21 +83,36 @@ export function UploaderSheetView({
         .filter((file) => file.driveFileId && file.inCurrentAccount)
         .map((file) => file.id);
       // In turns of DRIVE_CHECK_BATCH (review 1, M3: a 757-file sheet was refused whole), the
-      // sheet updating after each.
-      for (let at = 0; at < received.length && !gone; at += DRIVE_CHECK_BATCH) {
-        const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
-          uploaderId,
-          fileIds: received.slice(at, at + DRIVE_CHECK_BATCH),
-        });
-        if (gone) return;
-        if (!checked.ok) break;
-        setSheet(checked.data);
+      // sheet updating after each. A file found removed frees the 10-minute wait of the task's
+      // other files (v4.5.1 F1, `upload_drive_seen`), so one more pass asks about the turns
+      // before it: a binned folder never shows "Done" beside "Removed in Drive".
+      const removedIn = (data: UploaderSheet) =>
+        data.files.filter((file) => file.state === "missing_in_drive").length;
+      let removed = removedIn(read.data);
+      for (let pass = 0; pass < 2 && !gone; pass += 1) {
+        let more = false;
+        for (let at = 0; at < received.length && !gone; at += DRIVE_CHECK_BATCH) {
+          const checked = await postInBackground<UploaderSheet>("/api/uploads/drive-check", {
+            uploaderId,
+            fileIds: received.slice(at, at + DRIVE_CHECK_BATCH),
+          });
+          if (gone) return;
+          if (!checked.ok) return;
+          setSheet(checked.data);
+          // A newly removed file freed the wait of files this pass may already have passed (in an
+          // earlier turn, or this one): the next pass claims only those.
+          const now = removedIn(checked.data);
+          if (now > removed) more = true;
+          removed = now;
+        }
+        if (!more) break;
       }
     })();
     return () => {
       gone = true;
       setSheet(null);
       setFailed(false);
+      setRemovedOpen(false);
     };
   }, [uploaderId, attempt]);
 
@@ -163,23 +182,48 @@ export function UploaderSheetView({
           <SheetSkeleton />
         ) : (
           <>
-            {/* At most SHEET_ROWS drawn (review 1, N3): a 757-file uploader never paints them all. */}
-            <ul className="pb-4" data-slot="uploader-files">
-              {shown.files.slice(0, rows).map((file) => (
-                <FileRow key={file.id} file={file} now={now} />
-              ))}
-            </ul>
-            {shown.files.length > rows ? (
-              <div className="px-4 pb-4">
-                <Button
-                  variant="secondary"
-                  onClick={() => setRows((n) => n + SHEET_ROWS)}
-                  data-slot="uploader-more"
-                >
-                  {showMoreWords(SHEET_ROWS, shown.files.length - rows)}
-                </Button>
-              </div>
-            ) : null}
+            {/* At most SHEET_ROWS drawn (review 1, N3): a 757-file uploader never paints them all.
+                The files removed in Drive come after, folded (v4.5.1 G3), open when nothing else
+                is left to show. */}
+            {(() => {
+              const { current, removed } = sheetGroups(shown.files);
+              const openRemoved = removedOpen || current.length === 0;
+              const list = openRemoved ? [...current, ...removed] : current;
+              return (
+                <>
+                  <ul className="pb-4" data-slot="uploader-files">
+                    {list.slice(0, rows).map((file) => (
+                      <FileRow key={file.id} file={file} now={now} />
+                    ))}
+                  </ul>
+                  {list.length > rows ? (
+                    <div className="px-4 pb-4">
+                      <Button
+                        variant="secondary"
+                        onClick={() => setRows((n) => n + SHEET_ROWS)}
+                        data-slot="uploader-more"
+                      >
+                        {showMoreWords(SHEET_ROWS, list.length - rows)}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {removed.length > 0 && current.length > 0 ? (
+                    <div className="px-4 pb-4">
+                      <Button
+                        variant="secondary"
+                        aria-expanded={openRemoved}
+                        onClick={() => setRemovedOpen((open) => !open)}
+                        data-slot="uploader-removed-toggle"
+                      >
+                        {openRemoved
+                          ? `Hide the ${removedGroupWords(removed.length)}`
+                          : `Show the ${removedGroupWords(removed.length)}`}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              );
+            })()}
           </>
         )}
 

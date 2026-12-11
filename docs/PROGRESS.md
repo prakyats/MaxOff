@@ -35,7 +35,8 @@
 | v3.2.1 Today readable | merged (#197) | **live** as `v3.2.1` (3 Dec 2026: owner checked staging, tagged c7584e6f, approved the deploy) | — | `docs/handoff/fix-v321-today-readable.md` |
 | v3.5 Month close | `v35-month-close` (#204 open; local head ahead, not pushed) | v3.7 merged in; close row in the Money card (`month_close_line`); check + touched e2e green; pictures retaken | GO on 6 Dec morning: merge main → PATCH PR body → ONE push → owner walks (November) | `docs/handoff/v35-month-close.md` |
 | v4.0 Drive | `phase-v40` (main 44e2b029 merged) | `pnpm check` green; full CI on the PR | walk fixes + wording + release notes done → PR, full run, then the owner's walk (Back-after-Google, installed) | `docs/handoff/phase-v40.md` |
-| v4.5 Uploads | `phase-v45` (main 1056624 merged) | GO (advisor 10 Dec); check green; ONE push → PR | PR full CI + speed-ab + /upload probe → owner walk | `docs/handoff/phase-v45.md` |
+| v4.5 Uploads | merged (#219, cd518ae8) | **live** as `v4.5.0` (10 Dec) | — | `docs/handoff/phase-v45.md` |
+| v4.5.1 Upload counts | `fix-v451-upload-counts` | F1/F2 built; F4 not reproduced, F5 pre-existing (IDEAS) | ONE push → PR → full CI | `docs/handoff/fix-v451-upload-counts.md` |
 | v6.0 Admin calendar | `phase-v60` @ bd8b8ed5 (#154) | conflicts with `main` | merge `main`, full CI | branch PROGRESS |
 | v7.0 Reliable anywhere | `phase-v70` @ d3ff9935 | 3 CI reds noted (2 iPhone hangs, tasks:1108) | fix reds, 2nd full run; rush test trigger disabled | branch PROGRESS |
 | v7.5 Security | `phase-v75` @ f49120aa | CI green | pictures (IST window) → owner TOTP step → probe + India → READY | branch PROGRESS |

@@ -366,6 +366,19 @@ async function main() {
         body: JSON.stringify({ p_link_id: link.id }),
       }).catch(() => undefined);
     }
+    // A run that stopped before All files received leaves an open task in the Owner's Needs you:
+    // cancel it (v4.5.1 G5), through the normal transition with a reason, never deleted. Only this
+    // run's own task; a completed one (the usual end) is left as it is.
+    const { data: task } = await service.from("tasks").select("state").eq("id", taskId).single();
+    if (task && task.state !== "completed" && task.state !== "cancelled") {
+      await asMember(url, publishableKey, session, "rpc/task_cancel", {
+        method: "POST",
+        body: JSON.stringify({
+          task_id: taskId,
+          reason: `CI round trip run ${process.env.GITHUB_RUN_ID ?? "local"}`,
+        }),
+      }).catch(() => undefined);
+    }
   }
 }
 

@@ -298,7 +298,7 @@ function UploaderGroups({
 }) {
   const current = card.uploaders.filter((u) => u.currentLink);
   const earlier = card.uploaders.filter((u) => !u.currentLink);
-  const earlierFiles = earlier.reduce((n, u) => n + u.filesDone + u.filesRemoved, 0);
+  const earlierFiles = earlier.reduce((n, u) => n + u.filesDone, 0);
   const rows = (list: UploadCardUploader[], linkOpen: boolean) =>
     list.map((uploader) => (
       <UploaderRow

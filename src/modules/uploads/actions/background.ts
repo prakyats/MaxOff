@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Fetch } from "@/core/drive/google";
-import { driveFilesSeen, prepareTaskFolder } from "@/core/drive/upload-session";
+import { driveFilesSeen, forgetFolderChecks, prepareTaskFolder } from "@/core/drive/upload-session";
 import { captureException, flushCaptured } from "@/core/observability/capture";
 import { assertPermission } from "@/core/permissions/server";
 import { type Clock, systemClock, todayIST } from "@/core/time";
@@ -118,6 +118,10 @@ export async function checkUploaderFilesInDrive(
       await step("seen", () => svc.driveSeen(file.file_id, outcome, now));
       changed = true;
     }
+    // v4.5.1: a file gone usually means its folder went: this Worker's folder answers (R3, a
+    // minute) are dropped, so a file sent again now makes the folder again instead of going in
+    // the bin. (Another Worker keeps its answer for at most that minute: IDEAS.)
+    if ([...seen.values()].some((outcome) => outcome !== "present")) forgetFolderChecks();
     return changed ? await step("reread", () => repo.readUploaderSheet(data.uploaderId)) : sheet;
   } catch (error) {
     const eventId = captureException(error);
