@@ -10,6 +10,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ### What the Owner will notice (People → a person → Month)
 - **"Mark paid" is back on each approved claim**, so one claim can be paid on its own (it went missing in v3.12's redraw). "Mark paid" at the top still pays them all.
+- **Reports → Month:** the Expenses to pay card no longer sticks out at large text when an earlier month's claim is unpaid.
 
 ### What Admins and the Crew will notice
 - Nothing.

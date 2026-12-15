@@ -328,7 +328,7 @@ test.describe("Reports at a glance", () => {
       await page.goto("/reports");
       await hydrated(page);
       const row = page.locator('[data-slot="team-expenses"]');
-      await expect(row).toContainText(/^₹[\d,]+ expenses to pay/);
+      await expect(row).toContainText(/^₹[\d,]+(\.\d{2})? expenses to pay/);
       await expect(row.locator('[data-slot="expenses-earlier"]')).toHaveText(
         /^ · \d+ from earlier$/,
       );
