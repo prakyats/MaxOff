@@ -172,6 +172,47 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await expect(page.locator('[data-slot="expense-claim"]').first()).toContainText("Paid on");
 });
 
+test("v4.5.2: one approved claim marked paid from its own row; the other stays to pay", async ({
+  page,
+}, info) => {
+  const { memberId, month } = await arrange(info);
+  await signInOwner(page);
+  await page.goto(`/people/${memberId}/month?month=${month}`);
+  await hydrated(page);
+  const claims = page.locator('[data-slot="month-claims"]');
+  await expect(claims.locator('[data-slot="unpaid-total"]')).toHaveText("₹420.50");
+  const parking = claims.locator('[data-slot="month-claim"]', { hasText: "Parking" });
+  const bus = claims.locator('[data-slot="month-claim"]', { hasText: "Bus to the site" });
+  // Each approved row has its own secondary Mark paid; the top one stays the page's solid action.
+  await expect(claims.locator('[data-slot="month-claim-mark-paid"]')).toHaveCount(2);
+  await expect(parking.locator('[data-slot="month-claim-mark-paid"]')).toBeVisible();
+  // The amount stays on screen beside the button, at every width (the claims sit under the
+  // month card on a phone, so the row is brought into view first).
+  await parking.scrollIntoViewIfNeeded();
+  await expect(parking.getByText("₹120.50")).toBeInViewport({ ratio: 1 });
+  const box = await parking.locator('[data-slot="month-claim-mark-paid"]').boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(info.project.name === "desktop" ? 32 : 44);
+  await parking.locator('[data-slot="month-claim-mark-paid"]').click();
+  const confirm = page.getByRole("alertdialog", { name: "Mark this claim paid?" });
+  await expect(confirm).toContainText(`₹120.50 to ${personName(info)}`);
+  await expect(confirm.getByLabel("Paid on")).toHaveValue(todayIST());
+  await confirm.getByRole("button", { name: "Mark paid" }).click();
+  await expect(confirm).toBeHidden();
+  // Only that claim is paid; the total drops by exactly its amount; the other stays approved.
+  await expect(claims.locator('[data-slot="unpaid-total"]')).toHaveText("₹300");
+  await expect(parking).toHaveAttribute("data-state", "paid");
+  await expect(bus).toHaveAttribute("data-state", "approved");
+  await expect(parking.locator('[data-slot="month-claim-mark-paid"]')).toHaveCount(0);
+  await expect(claims.locator('[data-slot="month-claim-mark-paid"]')).toHaveCount(1);
+  const rows = await serviceSelect<{ note: string; state: string }>(
+    `expense_claims?member_id=eq.${memberId}&select=note,state&order=note`,
+  );
+  expect(rows).toEqual([
+    { note: "Bus to the site", state: "approved" },
+    { note: "Parking", state: "paid" },
+  ]);
+});
+
 test("an Admin reaches neither the team's month nor a person's", async ({ page }, info) => {
   const memberId = await memberIdOf(person(info));
   await signIn(page, USERS.admin.email, USERS.admin.password);
@@ -308,6 +349,27 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     } finally {
       await serviceDelete("expense_claims?note=eq.v312-more");
     }
+  });
+
+  test("v4.5.2: back closes one claim's Mark paid, then leaves the person's month", async ({
+    page,
+  }, info) => {
+    const { memberId, month } = await arrange(info);
+    await runInstalled(page);
+    await signInOwner(page);
+    await page.goto("/people");
+    await page.goto(`/people/${memberId}/month?month=${month}`);
+    await hydrated(page);
+    await page
+      .locator('[data-slot="month-claim"]', { hasText: "Parking" })
+      .locator('[data-slot="month-claim-mark-paid"]')
+      .click();
+    const confirm = page.getByRole("alertdialog", { name: "Mark this claim paid?" });
+    await expect(confirm).toBeVisible();
+    await expectBackStack(page, [
+      { closes: confirm, url: new RegExp(`/people/${memberId}/month`) },
+      { url: /\/people$/ },
+    ]);
   });
 
   test("back closes Mark all paid, then leaves the person's month", async ({ page }, info) => {
