@@ -9,8 +9,8 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 /**
  * A person's month (3b.4; v3.12 the locked design) under the layout's header and tabs: the month
  * switcher row, the month card (ring and counts, the calendar, three boxes), then for the Owner
- * "Approved, not paid" with its total and two claim rows, and the link to their tasks, in the
- * page's grid.
+ * "Approved, not paid" with its total and two claim rows (each as an approved one: the note and
+ * its line, the amount, its Mark paid), and the link to their tasks, in the page's grid.
  */
 export default async function Loading() {
   const member = await getCurrentMember();
@@ -40,15 +40,13 @@ export default async function Loading() {
               </div>
               <div className="border-border bg-card divide-border divide-y rounded-lg border">
                 {[0, 1].map((i) => (
-                  <div key={i} className="flex min-h-16 items-start gap-3 px-4 py-3">
-                    <span className="flex flex-1 flex-col gap-1.5">
+                  <div key={i} className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5">
+                    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <Skeleton className="h-4 w-2/5" />
-                      <Skeleton className="h-3.5 w-3/5" />
+                      <Skeleton className="h-3 w-3/5" />
                     </span>
-                    <span className="flex flex-col items-end gap-1.5">
-                      <Skeleton className="h-4 w-16" />
-                      <Skeleton className="h-3.5 w-28" />
-                    </span>
+                    <Skeleton className="h-4 w-16 shrink-0" />
+                    <Skeleton className="-my-1 h-11 w-24 shrink-0 rounded-lg md:my-0 md:h-8" />
                   </div>
                 ))}
               </div>
