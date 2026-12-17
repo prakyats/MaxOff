@@ -346,7 +346,6 @@ function SummaryBody({
             text={stuck.text}
             quiet={stuck.quiet}
             to="Where work is stuck"
-            short="Stuck"
             slot="summary-stuck"
           />
         ) : (
@@ -373,10 +372,10 @@ function SummaryBody({
               "pressable-row focus-visible:ring-ring w-[calc(100%+2rem)] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
             )}
           >
-            {/* One line on a phone beside the short label (O1); the sheet it opens lists them. */}
-            <span className="text-muted-foreground min-w-0 flex-1 max-sm:truncate">{sent}</span>
-            {/* v3.15 O1: the short right label stays on a phone. */}
-            <span className="text-muted-foreground shrink-0 text-xs">Sent back</span>
+            <span className="text-muted-foreground min-w-0 flex-1">{sent}</span>
+            {/* Owner 17 Dec 2026 (option A): the short right labels are a laptop's; on a phone the
+                words wrap beside the chevron alone, so the card never cuts them. */}
+            <span className="text-muted-foreground hidden text-xs sm:inline">Sent back</span>
             <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
           </button>
         ) : (
@@ -453,15 +452,12 @@ function FootRow({
   text,
   quiet,
   to,
-  short,
   slot,
 }: {
   href: string;
   text: string;
   quiet: boolean;
   to: string;
-  /** v3.15 O1 (owner, 10 Dec 2026): the page's name in a word on a phone ("Stuck"). */
-  short: string;
   slot: string;
 }) {
   return (
@@ -473,18 +469,9 @@ function FootRow({
         "border-border focus-visible:ring-ring border-b outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset",
       )}
     >
-      {/* On a phone the words keep one line beside the short label (O1), cut if they must: the
-          row opens the page that says it in full (the truncation rule), and the card's height,
-          which its skeleton traces, never depends on how long they are. */}
-      <span
-        className={cn(
-          "min-w-0 flex-1 max-sm:truncate",
-          quiet ? "text-muted-foreground" : "font-medium",
-        )}
-      >
+      <span className={cn("min-w-0 flex-1", quiet ? "text-muted-foreground" : "font-medium")}>
         {text}
       </span>
-      <span className="text-muted-foreground shrink-0 text-xs sm:hidden">{short}</span>
       <span className="text-muted-foreground hidden text-xs sm:inline">{to}</span>
       <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
     </DrillLink>
