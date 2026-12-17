@@ -686,6 +686,8 @@ test("a deliverable saved as a deliverable template, then used in another projec
     .poll(() => valuesOf(dialog.locator('[data-slot="stage-name"]')))
     .toEqual(["Stage 1", "One", "Two"]);
   await dialog.getByLabel("Title").fill("Item from template");
+  // v3.16 "Dates first": the planned date is asked for.
+  await dialog.getByLabel("Planned date").fill("2030-01-25");
   await dialog.getByRole("button", { name: "Add deliverable" }).click();
   await expect(dialog).toBeHidden();
   const [added] = await serviceSelect<{ id: string }>(

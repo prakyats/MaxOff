@@ -11,6 +11,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { formatIST, istDayStart, todayIST } from "@/core/time";
 import {
   type BoardClient,
+  CUSTOM_MAX_DAYS,
   getLandingWork,
   type LandingWork,
   getTasksMonth,
@@ -72,7 +73,13 @@ export default async function ReportsPage({
     searchParams,
   ]);
   if (!can(viewer.role, "attendance.view_all")) {
-    return <AdminReport viewer={viewer} period={parsePeriod(params, todayIST())} />;
+    // v3.14 (locked page 13): the Admin's Reports opens on this month, as drawn.
+    return (
+      <AdminReport
+        viewer={viewer}
+        period={parsePeriod(params, todayIST(), CUSTOM_MAX_DAYS, "month")}
+      />
+    );
   }
   // The landing's reads (six, the page's limit): every one after the permission check, not with
   // the session read (`startEarly`): the role picks this branch and is not in the JWT, so an early

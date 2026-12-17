@@ -21,7 +21,9 @@ import {
   itemView,
   lastChangeOf,
   progressByClient,
+  undatedByClient,
 } from "@/modules/client-work";
+import { DatesCard } from "@/modules/client-work/components/dates-card";
 import {
   ADMIN_NEEDS_YOU_EMPTY,
   adminScope,
@@ -111,7 +113,14 @@ const OWN_GROUPS = ["not_noted", "changes_requested", "overdue", "due_today"] as
  * Never money, attendance decisions or anyone's leave beyond `member_availability()` (PERMISSIONS
  * §2); never a client record for Crew (this screen is the Admin's).
  */
-export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
+export async function AdminToday({
+  viewer,
+  datesOpen = false,
+}: {
+  viewer: CurrentMember;
+  /** Opened from the dates notice (`?dates=1`): Set dates starts open. */
+  datesOpen?: boolean;
+}) {
   const today = todayIST();
   const [
     rows,
@@ -281,6 +290,8 @@ export async function AdminToday({ viewer }: { viewer: CurrentMember }) {
         week={<ThisWeek blocks={week.blocks} hidden={week.hidden} waitForTab={TASKS_TAB} />}
         main={
           <>
+            {/* v3.16 "Dates first": at the top while any of their clients' deliverables has no date. */}
+            <DatesCard clients={undatedByClient(work?.undated ?? [])} openOnArrival={datesOpen} />
             {/* FINAL 1: with nothing waiting, one quiet line and no heading. */}
             {nothingNeeded ? (
               <EmptyRow slot="today-needs-you-empty">{ADMIN_NEEDS_YOU_EMPTY}</EmptyRow>

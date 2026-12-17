@@ -172,6 +172,24 @@ exception when sqlstate 'P0001' then
   return sqlerrm;
 end;
 $$;
+-- v3.16 (owner 17 Dec 2026, "Dates first"): the 08:00 run also chases undated deliverables every working
+-- morning (deliverables_need_dates to the Admin, deliverables_undated_owner to the Owner after 2 working
+-- days; pgTAP 153 and 184 test them). This suite's counts are of everything else the run sends.
+create function pg_temp.dates_kinds() returns bigint language sql stable security definer as $$
+  select count(*) from public.notifications
+  where kind in ('deliverables_need_dates', 'deliverables_undated_owner')
+$$;
+create function pg_temp.alerts_besides_dates(p_now timestamptz) returns integer language plpgsql security definer as $$
+declare
+  v_before bigint := pg_temp.dates_kinds();
+  v_sent integer := app.client_work_alerts(p_now);
+begin
+  return v_sent - (pg_temp.dates_kinds() - v_before)::integer;
+end;
+$$;
+-- Every day a working day, so the v3.16 dates notices do not depend on the weekday the suite runs on.
+update public.org_settings set weekly_off_days = '{}';
+delete from public.holidays;
 create function pg_temp.clear() returns void language plpgsql security definer as $$
 begin
   delete from public.notification_deliveries;
@@ -556,10 +574,10 @@ select is((select reopened_at from public.project_items where id = pg_temp.fx('l
 select pg_temp.clear();
 select is(app.client_work_alerts((select r from t) - interval '1 minute'), 0,
   'before 08:00 IST nobody is told: the notices after the send-back, the reopen and the new Admin wait for the morning');
--- v3.0.2: the run also nudges the Admin about the running cycles' undated deliverables, once per client.
-select is(app.client_work_alerts((select r from t)), 4, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice, and two no-date nudges');
+-- v3.16: the run also tells the Admin, every working morning, how many of their deliverables have no date.
+select is(pg_temp.alerts_besides_dates((select r from t)), 2, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice');
 select is((select string_agg(m.role::text, ',') from public.notifications x join public.members m on m.id = x.recipient_id
-           where x.kind = 'deliverables_no_date'), 'admin,admin', 'v3.0.2: the no-date nudges, one per client, to the Admin only');
+           where x.kind = 'deliverables_need_dates'), 'admin', 'v3.16: one dates notice for both clients, to the Admin only');
 select is(pg_temp.n('owner') + pg_temp.n('admin2'), 0::bigint,
   'no escalation: the Owner''s earlier one does not stand for the new round, and the old Admin''s notice does not count');
 select is((pg_temp.last('admin', 'items_to_decide')).title, '2 unfinished items to decide',
@@ -579,7 +597,7 @@ select is((pg_temp.last('admin', 'reminder_item_overdue')).body,
 select is((pg_temp.last('admin', 'reminder_item_overdue')).link, '/clients/items?filter=overdue', 'two projects: the overdue list');
 select is(app.client_work_alerts((select r from t) + interval '1 day' - interval '1 minute'), 0,
   'the Admin gets the full 24 h from this notice');
-select is(app.client_work_alerts((select r from t) + interval '1 day'), 1, 'then the Owner, at 08:00 IST');
+select is(pg_temp.alerts_besides_dates((select r from t) + interval '1 day'), 1, 'then the Owner, at 08:00 IST');
 select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint,
   'v3.1: the Owner is sent no escalation notice (the morning message names Ravi Admin''s overdue)');
 select is((select string_agg(i.title || '>' || m.full_name, ',' order by i.title) from public.client_work_alerts a

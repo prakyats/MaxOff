@@ -408,6 +408,7 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
 
 ## 6. Spacing and layout
 - A 4 px grid (Tailwind's spacing scale); hairline borders; **dashed borders mean "empty" only**.
+- **A detail page in two columns (the client Overview, owner 17 Dec 2026):** from `lg`, the work on the left (`minmax(0,1.5fr)`) and the record on the right (`minmax(0,1fr)`); on a phone one column, each block placed by `order-*` in the order its role reads it (the column wrappers are `contents` below `lg`). The skeleton uses the same grid and order.
 - **One header bar on a phone (L4):** the page's own title bar (`PageHeader`), 44 px, sticky at
   the top edge: the back chevron (on a top-level tab instead the small MaxOff mark, which goes home
   by replace, adding no history; owner 2026-10-21, V4), the title, the record's ⋯ and the

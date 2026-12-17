@@ -23,7 +23,11 @@ export const metadata: Metadata = { title: "Today" };
  * (6.1): a Crew member who types this address is taken there. Each screen updates live through
  * the bell's Realtime connection (`LiveUpdates`, decision 8).
  */
-export default async function TodayPage() {
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dates?: string }>;
+}) {
   // The Owner's board, an Admin's own day and the open tasks start with the session read, not
   // after it (§19): the role is not known yet, and what this viewer doesn't need is dropped. End
   // day's claim setup (read only after a Yes) starts with the render instead, so the first wave
@@ -40,7 +44,7 @@ export default async function TodayPage() {
     readEventTasks(today, eventsHorizon(today)),
     readHolidays(today),
   );
-  const viewer = await requireMember();
+  const [viewer, { dates }] = await Promise.all([requireMember(), searchParams]);
   // A task tapped before the router holds its loading screen still shows its skeleton (#143).
   const tap = <TaskTapSkeletonLazy manages={can(viewer.role, "tasks.create")} />;
   if (can(viewer.role, "attendance.view_all")) {
@@ -55,7 +59,8 @@ export default async function TodayPage() {
     return (
       <>
         {tap}
-        <AdminToday viewer={viewer} />
+        {/* v3.16: the dates notice opens Today with Set dates open (`?dates=1`). */}
+        <AdminToday viewer={viewer} datesOpen={dates !== undefined} />
       </>
     );
   }

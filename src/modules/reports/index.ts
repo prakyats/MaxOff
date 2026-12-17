@@ -45,7 +45,41 @@ export {
   type ReworkValue,
   type Split,
 } from "./domain/work-report";
-export { ItemKpiCard, KpiCard, KpiCardSkeleton, LoadList } from "./components/work-report";
+/**
+ * v3.14 The Admin's Reports (locked page 13): the Admin's own clients, counted as the Owner's By
+ * Admin card counts them (`report_my_client_board`, `report_my_admin_facts`), and the tasks the
+ * Admin sees. Never money, attendance or leave.
+ */
+export {
+  ackLagHours,
+  clientsWords,
+  handedInOnTime,
+  higherIsBetterWords,
+  LOAD_GROUPS,
+  lowerIsBetterWords,
+  type MyAdminFacts,
+  type MyClientRow,
+  myRowKey,
+  myStuck,
+  oldestStuckClient,
+  onTimeTrendWords,
+  overdueByOwner,
+  overdueNamesWords,
+  percentWords,
+  reworkShare,
+  shortHours,
+} from "./domain/admin-reports";
+export { getMyAdminFacts, getMyClientSummary, listMyClientRows } from "./data/admin-reports";
+export {
+  DeliverablesSit,
+  DeliverablesSitSkeleton,
+  LoadThisWeek,
+  LoadThisWeekSkeleton,
+  MyClientsCard,
+  MyClientsCardSkeleton,
+  TaskTiles,
+  TaskTilesSkeleton,
+} from "./components/admin-reports";
 /** The end-of-day report (6.5; PRODUCT §4.7, WORKFLOWS §8a): the Owner's, live and saved. */
 export {
   firstEodDate,

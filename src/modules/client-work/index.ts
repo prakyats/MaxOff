@@ -170,6 +170,7 @@ export {
 export {
   countItemsToDecide,
   countOverdueItems,
+  listClientOpenItems,
   listItemRows,
   listPlannedItems,
   listSentBack,
@@ -220,8 +221,25 @@ export {
   keepExtras,
   planItems,
   renameItems,
+  setDates,
   shiftItems,
 } from "./actions/bulk";
+export {
+  clientUndated,
+  dateCardTitle,
+  deliverablesWords,
+  needDateTitle,
+  needsDate,
+  nextUpByProject,
+  picksByDate,
+  saveDatesLabel,
+  undatedByClient,
+  waitingWords,
+  type ClientOpenItem,
+  type UndatedClient,
+  type UndatedDeliverable,
+} from "./domain/dates";
+export { listMyUndated } from "./data/dates";
 export {
   ACTIVITY_PAGE,
   readDeliverableTemplateOptions,

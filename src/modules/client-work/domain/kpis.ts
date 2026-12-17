@@ -58,7 +58,13 @@ export function cycleProgressWords(progress: { total: number; done: number }): s
   return `${progress.done} of ${progress.total} done`;
 }
 
-export type SitRow = { stage: string; count: number; medianDays: number };
+export type SitRow = {
+  stage: string;
+  count: number;
+  medianDays: number;
+  /** v3.14 (the Admin's "Where your deliverables sit"): the longest wait there now. */
+  longestDays: number;
+};
 
 function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -112,14 +118,19 @@ export function sitLongest(input: {
     groups.set(key, group);
   }
   return [...groups.values()]
-    .map(({ stage, days }) => ({ stage, count: days.length, medianDays: median(days) }))
+    .map(({ stage, days }) => ({
+      stage,
+      count: days.length,
+      medianDays: median(days),
+      longestDays: Math.max(...days),
+    }))
     .sort(
       (a, b) => b.medianDays - a.medianDays || b.count - a.count || a.stage.localeCompare(b.stage),
     );
 }
 
 /** "8 waiting at Edit · median 3 days"; in a named group "4 waiting at Collect info (Edit stage) · …". */
-export function sitWords(row: SitRow): string {
+export function sitWords(row: Pick<SitRow, "stage" | "count" | "medianDays">): string {
   // W6 (v1.8 V4): whole days, never "20.2".
   const days = Math.round(row.medianDays);
   return `${row.count} waiting at ${row.stage} · median ${days} ${days === 1 ? "day" : "days"}`;

@@ -6,9 +6,19 @@ import { formatIST, istDayStart, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamCardSkeleton } from "@/modules/attendance";
-import { KpiCardSkeleton, monthOf, TasksCardSkeleton, WorkCardSkeleton } from "@/modules/reports";
+import {
+  DeliverablesSitSkeleton,
+  LoadThisWeekSkeleton,
+  monthOf,
+  MyClientsCardSkeleton,
+  previousPeriod,
+  TasksCardSkeleton,
+  TaskTilesSkeleton,
+  WorkCardSkeleton,
+} from "@/modules/reports";
 import { MoneyCardSkeleton } from "@/modules/revenue";
 
+import { ADMIN_COLUMN_CLASS, ADMIN_GRID_CLASS, tasksVersusWords } from "./admin-layout";
 import { ADMIN_REPORT_DESCRIPTION, REPORTS_DESCRIPTION } from "./copy";
 import {
   LANDING_GRID_CLASS,
@@ -25,8 +35,8 @@ import { PendingPeriodControls } from "@/modules/reports/components/pending-peri
  * Reports: the Owner's landing (v3.7): the four cards in the page's own grid (Work, Tasks, Team
  * and, with `finance.view`, Money), each its card's own skeleton, then "More reports" traced in the
  * page's row geometry (`list-row.tsx`): the label over the description's lines (its own words,
- * unseen, so it wraps as the page does) and the arrow. An Admin's work report (6.3), traced: the
- * period control and its pager row, the four KPI cards, and the load list's heading. The `(app)`
+ * unseen, so it wraps as the page does) and the arrow. The Admin's Reports (v3.14), traced: the
+ * period control and its pager row, then its four cards in their two columns. The `(app)`
  * layout already read the member for this request (`cache()`).
  */
 export default async function Loading() {
@@ -72,35 +82,28 @@ export default async function Loading() {
       </>
     );
   }
+  // v3.14 the Admin's Reports (locked page 13), traced: the period control (this month, as the
+  // page opens), then the two columns with each card's own skeleton. Neutral words only.
+  const today = todayIST();
+  const before = previousPeriod(monthOf(today));
   return (
     <>
       <PageHeader title="Reports" description={ADMIN_REPORT_DESCRIPTION} />
-      <PendingPeriodControls today={todayIST()} />
+      <PendingPeriodControls today={today} fallback="month" />
       <div
         role="status"
         aria-busy="true"
         aria-label="Loading your report"
-        data-slot="loading-work-report"
-        className="flex min-w-0 flex-col gap-6"
+        data-slot="loading-admin-reports"
+        className={ADMIN_GRID_CLASS}
       >
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-          {[0, 1, 2, 3].map((card) => (
-            <KpiCardSkeleton key={card} />
-          ))}
+        <div className={ADMIN_COLUMN_CLASS}>
+          <MyClientsCardSkeleton periodName={formatIST(istDayStart(monthOf(today).from), "MMMM")} />
+          <DeliverablesSitSkeleton />
         </div>
-        {/* The item KPIs (7.4): the heading and the first two cards. */}
-        <div className="flex flex-col gap-2">
-          <div className="flex h-5 items-center">
-            <Skeleton className="h-4 w-24" />
-          </div>
-          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-            {[0, 1].map((card) => (
-              <KpiCardSkeleton key={card} />
-            ))}
-          </div>
-        </div>
-        <div className="flex h-5 items-center">
-          <Skeleton className="h-4 w-44" />
+        <div className={ADMIN_COLUMN_CLASS}>
+          <TaskTilesSkeleton versus={tasksVersusWords(monthOf(today), before, today)} />
+          <LoadThisWeekSkeleton />
         </div>
         <span className="sr-only">Loading your report</span>
       </div>

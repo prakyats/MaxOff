@@ -1,4 +1,4 @@
-import { type ISODate, isISODate } from "./ist";
+import { addISTDays, type ISODate, isISODate } from "./ist";
 
 /**
  * Working days (ADR-0008, WORKFLOWS §1): a date is a working day unless its weekday is one of
@@ -55,4 +55,18 @@ export function isWorkingDay(date: ISODate, rules: WorkingDayRules): boolean {
     if (holiday === date) return false;
   }
   return true;
+}
+
+/**
+ * The next `count` working days after `after` (v3.16 Set dates' quick picks: "the next 3 working
+ * days from Settings"), looked for over at most 60 days: a calendar with fewer in that span gives
+ * fewer.
+ */
+export function nextWorkingDays(after: ISODate, rules: WorkingDayRules, count: number): ISODate[] {
+  const days: ISODate[] = [];
+  for (let step = 1; step <= 60 && days.length < count; step += 1) {
+    const day = addISTDays(after, step);
+    if (isWorkingDay(day, rules)) days.push(day);
+  }
+  return days;
 }

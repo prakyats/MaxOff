@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isWeekdayIndex, isWorkingDay, istWeekday, WEEKDAY_NAMES } from "./working-day";
+import {
+  isWeekdayIndex,
+  isWorkingDay,
+  istWeekday,
+  nextWorkingDays,
+  WEEKDAY_NAMES,
+} from "./working-day";
 
 describe("istWeekday", () => {
   it("reads the weekday of a business date", () => {
@@ -57,5 +63,18 @@ describe("isWorkingDay", () => {
 
   it("treats a company with no off days as always working", () => {
     expect(isWorkingDay("2026-09-20", { weeklyOffDays: [] })).toBe(true);
+  });
+});
+
+describe("nextWorkingDays (v3.16 Set dates' quick picks)", () => {
+  it("skips the weekly days off and the holidays, starting the day after", () => {
+    // 17 Dec 2026 is a Thursday; Sunday off, Monday 21 a holiday.
+    expect(
+      nextWorkingDays("2026-12-17", { weeklyOffDays: [0], holidays: ["2026-12-21"] }, 3),
+    ).toEqual(["2026-12-18", "2026-12-19", "2026-12-22"]);
+  });
+
+  it("gives fewer when the calendar has none for two months", () => {
+    expect(nextWorkingDays("2026-12-17", { weeklyOffDays: [0, 1, 2, 3, 4, 5, 6] }, 3)).toEqual([]);
   });
 });

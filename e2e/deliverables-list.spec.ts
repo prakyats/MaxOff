@@ -434,7 +434,11 @@ test("the loading screen traces the list: its heading, first row, its bar and a 
     const needs = await page.locator('[data-slot="project-needs-you"]').boundingBox();
     const ring = await page.locator('[data-slot="cycle-ring"]').boundingBox();
     const wrapped = needs && ring && needs.y >= ring.y + ring.height - 1;
-    const needsShift = wrapped ? needs.height + 12 : 0;
+    // v3.16 "Dates first" (owner 17 Dec 2026): "Needs a date" is drawn above the list only while
+    // the shown cycle has undated deliverables (this fixture's are undated), so the skeleton
+    // reserves nothing for it either: the list below moves by its height and the page's gap (16px).
+    const dates = await page.locator('[data-slot="project-needs-date"]').boundingBox();
+    const needsShift = (wrapped ? needs.height + 12 : 0) + (dates ? dates.height + 16 : 0);
     // Measured from the content's top: the title bar above it is the shared header's (its own
     // trace is the back control's, PROGRESS Ideas), this unit's tracing is the list's.
     for (const name of ["head", "row", "strip"] as const) {

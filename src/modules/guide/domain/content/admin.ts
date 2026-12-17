@@ -90,12 +90,13 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, Needs you, Client work, My tasks, My clients and Issues, then This week (a column on the right on a laptop). A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
+              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Client work, My tasks, My clients and Issues, then This week (a column on the right on a laptop). A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
             },
             {
               kind: "steps",
               steps: [
                 "Start with the attendance strip at the top: it is your own day.",
+                "If “Date 4 deliverables” shows, tap a client’s line (or Set dates for all of them), tap a day under each deliverable or pick another day, and tap Save. The card goes once each has a date.",
                 {
                   text: "Open Needs you (highlighted) and clear what is waiting for your check.",
                   shot: "admin/today",
@@ -844,34 +845,46 @@ export const ADMIN_GUIDE: Guide = {
         },
         {
           id: "admin-report",
-          title: "Read your work report",
-          summary: "See how the work you run is going.",
+          title: "Read your Reports",
+          summary: "Your clients’ work and the tasks you can see, for the period.",
           blocks: [
             {
               kind: "text",
-              text: "Reports shows how the work you run is going. Four cards sit at the top: Rework, My turnaround, Overdue now and Acknowledgement lag.",
+              text: "Reports shows the work you run, and only that: your own clients and the tasks you can see. It never shows money, attendance, leave or another Admin’s clients. It opens on this month.",
             },
             {
               kind: "steps",
               steps: [
                 "Open Reports (under More on a phone).",
-                "Choose Week, Month or Custom. A Custom range can be up to 92 days; a longer one shows its latest 92 days, and the line under the dates says which.",
-                "Read the four cards.",
-                "Scroll to Deliverables for your clients’ deliverables. A card with nothing to show yet (On time, Cycle progress, where deliverables wait) folds into one quiet line under the others. Where deliverables wait counts stages with the same name together, whatever their capitals; a stage in a named group shows its group in brackets, as “Collect info (Edit stage)”.",
-                "Scroll to Who is loaded this week to see who has the most due.",
+                "Choose Week, Month or Custom, and use the arrows for an earlier period. A Custom range can be up to 92 days; a longer one shows its latest 92 days, and the line under the dates says which.",
+                "Read Your clients: the same card the Owner sees about you under Client work · By Admin. The ring is done of planned; under it Overdue, No date, On track and On hold; the bar adds them up; the line under the bar says what is not done and what is next. Then On time against last period, You approve in (from done to approved) and Sent back.",
+                "Tap a client’s row to open that client. A row says the one number that matters most, such as “4 on track” or “3 on hold · since 8 Dec”.",
+                "The row at the foot says how many deliverables are stuck: waiting more than 3 working days at their next stage, the same rule as the Owner’s. Tap it to open the client whose work has waited longest.",
+                "Where your deliverables sit shows your open deliverables by their next stage, with the longest wait at each.",
+                "Tasks you can see: Rework, Acknowledgement lag, Overdue now (with who holds them; tap it for the list) and Handed in on time, each against the same point last period.",
+                "Who is loaded this week: a dot for each open task due by Sunday, overdue ones in red, employees then freelancers. Tap a person to see their tasks.",
               ],
             },
             {
               kind: "next",
-              text: "The cards and lists change to the dates you chose.",
+              text: "The cards change to the dates you chose. Your client’s page shows the same Deliverables card for that client.",
             },
             {
               kind: "note",
-              text: "Month, End of day, People, Where work is stuck and Client work are the Owner’s reports. You will not see them.",
+              text: "Month, End of day, Tasks by person, Where work is stuck and Client work are the Owner’s reports. You will not see them.",
             },
           ],
           link: { href: "/reports", label: "Open Reports" },
-          keywords: ["report", "turnaround", "rework", "load", "workload"],
+          keywords: [
+            "report",
+            "turnaround",
+            "rework",
+            "load",
+            "workload",
+            "stuck",
+            "on time",
+            "approve",
+          ],
         },
       ],
     },
@@ -945,7 +958,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "A client page has three tabs: Overview, Projects and Brand; the clock in its header opens its History. Overview opens with the client’s active projects and their progress (each bar counts stages: “50% of stages”, and a finished one-time project reads “Ready to complete” and a project on hold reads “On hold”), then “Key people”: the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed “Archived (n)” at their foot, each with Restore), Details and Requirements and notes. Details lists only what is filled in; the empty ones fold into “Add details”, which opens Edit. Activity is the client’s history, newest first.",
+              text: "A client page has three tabs: Overview, Projects and Brand; under its name on a phone, its state and “Admin ‹name›”; the clock in its header opens its History. Overview has two columns on a laptop (one on a phone): the work on the left, the client on the right. The work starts with “3 deliverables need a date” while any have none (each with + Date, and Set dates for all of them), then Active projects: each project with its progress (each bar counts stages: “50% of stages”; a finished one-time project reads “Ready to complete”, one on hold “On hold”) and, under it, its next deliverable (the one planned soonest; undated ones after dated ones) with Next: ‹stage› to tick it, with Undo, as on Today. Then the Deliverables summary for the month and the line to the client’s open tasks. On the right, “Key people”: the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed “Archived (n)” at their foot, each with Restore), Details and Requirements and notes. Details lists only what is filled in; the empty ones fold into “Add details”, which opens Edit. Activity is the client’s history, newest first.",
             },
             {
               kind: "steps",
@@ -1153,6 +1166,10 @@ export const ADMIN_GUIDE: Guide = {
               text: "Beside the ring, “Needs you” names what to look at: a red dot for a late deliverable (“Reel 1 is 1 day late”), an amber dot for one nearly done (“Interview 2: 1 stage left”, “Reel 3: ready to mark done”). Nothing is shown there when nothing is late or nearly done. On a laptop Deliverables is a table (Deliverable, Progress by group, Next, Planned): the name over “3 groups · 1 of 9 stages”, one line per group with its bar and “n/m” (a long list without groups shows one bar), the next stage as a chip or, once every stage is ticked, a green Mark done, the planned date (a late one with a red chip saying how late), then ⋯ and ›. On a phone each deliverable is a card with the same lines per group. Every part of the page uses the full width. An empty cycle says “No deliverables yet: add one or start from a template.” with Add deliverable. Details below is a grid: Client contact (the client’s primary contact), Repeats, the delivery date, Template (the template it started from, or Not added), Notes and the project fields.",
             },
             {
+              kind: "text",
+              text: "Under it, “Needs a date” (only while some have none) lists this cycle’s deliverables with no planned date, first above the list. Tap + Date beside one, tap a day (the next working days) or pick another day, and tap Save 1 date.",
+            },
+            {
               kind: "example",
               text: "A row reads “Reel 1 · Planned 18 Oct”, with a red “2 days late” chip. Planned today, Planned 21 Oct and Not planned are the other forms.",
             },
@@ -1215,7 +1232,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Give a Title, an optional Planned date and Notes. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
+              text: "Give a Title, a Planned date and Notes. Not sure of the date yet? Tick Not sure yet: the button reads Add without a date, and the deliverable waits under Needs a date until you give it one. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
             },
             {
               kind: "steps",
@@ -1223,8 +1240,8 @@ export const ADMIN_GUIDE: Guide = {
                 "Open the project and tap Add deliverable.",
                 "Enter the Title.",
                 "Choose Start from if you want a template’s stages.",
-                "Set a Planned date if it has one.",
-                "Save.",
+                "Pick its Planned date, or tick Not sure yet.",
+                "Tap Add deliverable (Add without a date when Not sure yet is ticked). With neither, the date field asks for one.",
               ],
             },
             {
@@ -1236,7 +1253,13 @@ export const ADMIN_GUIDE: Guide = {
               text: "It joins this cycle only. The Deliverables list for next month stays as it is, until the month-end question “Keep ‹Month›’s extra deliverables next month?”. The button is hidden once the cycle has ended.",
             },
           ],
-          keywords: ["add deliverable", "planned date", "extra"],
+          keywords: [
+            "add deliverable",
+            "planned date",
+            "extra",
+            "not sure yet",
+            "add without a date",
+          ],
         },
         {
           id: "admin-deliverable-sheet",
@@ -1462,7 +1485,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Deliverables with no planned date: once per cycle, at 8:00 am, you get “3 deliverables in ‹client› have no date”. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. Select them and use Set planned date… to give them one.",
+              text: "Deliverables with no planned date: every working morning at 8:00 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A project lists its own first, under Needs a date, each with + Date. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. You can also select them and use Set planned date….",
             },
           ],
           keywords: [

@@ -250,11 +250,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         settled: '[data-slot="attendance-strip"]',
       },
       // With nothing waiting, Needs you is one quiet line with no heading (V5b, FINAL 1), where
-      // the heading would start.
+      // the heading would start. v3.16: while any of the Admin's clients' deliverables has no
+      // date (other specs' fixtures run beside this one), "Date N deliverables" comes first, at the
+      // same place: the main column's first block starts where the skeleton's does.
       "needs you heading": {
         held: '[data-slot="loading-today"] > section > :first-child',
         settled:
-          '[data-slot="today-needs-you"] > :first-child, [data-slot="today-needs-you-empty"]',
+          '[data-slot="today-dates-card"], [data-slot="today-needs-you"] > :first-child, [data-slot="today-needs-you-empty"]',
       },
     },
   },
@@ -322,20 +324,21 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The Admin's work report (6.3): the period control, the first KPI card.
+  // v3.14 the Admin's Reports (locked page 13): the period control and the "Your clients" card,
+  // held by the Admin's own board read.
   {
     role: "admin",
     path: "/reports",
-    marker: 'data-slot="loading-work-report"',
-    hold: "/rest/v1/task_submissions",
+    marker: 'data-slot="loading-admin-reports"',
+    hold: "/rest/v1/rpc/report_my_client_board",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "first card": {
-        held: '[data-slot="loading-work-report"] > div > :first-child',
-        settled: '[data-slot="kpi-rework"]',
+      "your clients card": {
+        held: '[data-slot="admin-my-clients-loading"]',
+        settled: '[data-slot="admin-my-clients"]',
       },
     },
   },
@@ -995,8 +998,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner; locked drawing, page 4): the deliverable summary first with Key people beside it, the
-  // two active projects under them, then the contacts.
+  // Owner; the revised Overview, owner 17 Dec 2026): the deliverable summary first, the two active
+  // projects under it with their next deliverable, Key people and the contacts beside them.
   {
     role: "owner",
     path: "/clients/:client",
@@ -1009,13 +1012,50 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-client-deliverables"]',
         settled: '[data-slot="client-deliverables"]',
       },
+      // The revised Overview (owner 17 Dec 2026): Active projects, each row with its next
+      // deliverable under it; Key people heads the client's column (after them on a phone).
+      "active projects": {
+        held: '[data-slot="loading-active-projects"]',
+        settled: '[data-slot="client-active-projects"]',
+      },
+      "next deliverable": {
+        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
+        settled: '[data-slot="project-next-up"]',
+      },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:first-child > div:last-child > div:first-child',
+        held: '[data-slot="loading-key-people"] > div:first-child',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(3) ul',
+        held: '[data-slot="loading-contact-list"]',
         settled: '[data-slot="contact-list"]',
+      },
+    },
+  },
+  // The same Overview for the client's Admin (owner 17 Dec 2026): Active projects first, then
+  // the summary; Key people heads the client's column.
+  {
+    role: "admin",
+    path: "/clients/:client",
+    marker: 'data-slot="loading-client-overview"',
+    hold: "/rest/v1/rpc/client_overview",
+    fixture: "client work",
+    trace: {
+      "active projects": {
+        held: '[data-slot="loading-active-projects"]',
+        settled: '[data-slot="client-active-projects"]',
+      },
+      "next deliverable": {
+        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
+        settled: '[data-slot="project-next-up"]',
+      },
+      "deliverables summary": {
+        held: '[data-slot="loading-client-deliverables"]',
+        settled: '[data-slot="client-deliverables"]',
+      },
+      "key people": {
+        held: '[data-slot="loading-key-people"] > div:first-child',
+        settled: '[data-slot="client-glance"]',
       },
     },
   },

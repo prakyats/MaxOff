@@ -1,40 +1,39 @@
 import type { CurrentMember } from "@/core/auth/server";
-import { systemClock, todayIST } from "@/core/time";
+import { formatIST, istDayStart, systemClock, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
-  PeriodControls,
-  acknowledgementLag,
+  ackLagHours,
+  boardByAdmin,
   clippedWords,
-  countWords,
+  clockWords,
+  comparedPeriod,
   CUSTOM_MAX_DAYS,
-  ENGAGEMENTS,
-  type Engagement,
+  DeliverablesSit,
+  getMyAdminFacts,
+  handedInOnTime,
+  higherIsBetterWords,
   hoursWords,
-  ItemKpiCard,
-  KpiCard,
-  LoadList,
+  listMyClientRows,
+  LOAD_GROUPS,
   loadThisWeek,
-  overdueNow,
+  LoadThisWeek,
+  lowerIsBetterWords,
+  MyClientsCard,
+  onTimeTrendWords,
+  oldestStuckClient,
+  overdueByOwner,
+  overdueNamesWords,
+  percentWords,
+  PeriodControls,
   type Period,
   previousPeriod,
-  rework,
-  reworkWords,
-  type Split,
-  turnaround,
+  reworkShare,
+  shortHours,
+  sumBoard,
+  TaskTiles,
 } from "@/modules/reports";
-import {
-  cycleProgressWords,
-  isOverdue,
-  itemCount,
-  listItemRows,
-  listOnHold,
-  listPlannedItems,
-  listItemStages,
-  onTime,
-  onTimeWords,
-  sitLongest,
-  sitWords,
-} from "@/modules/client-work";
+import { listItemRows, listItemStages, sitLongest } from "@/modules/client-work";
+import { getSettings, listHolidays } from "@/modules/settings";
 import { activeAssignees, listKpiFacts } from "@/modules/tasks";
 
 import { readDirectory, readOpenTasks } from "../tasks/reads";
@@ -42,78 +41,85 @@ import { readClientProgress } from "../today/reads";
 
 import { ADMIN_REPORT_DESCRIPTION } from "./copy";
 import { CustomRange } from "./custom-range";
-import { OnHoldLine } from "./on-hold-line";
-
-/** "A", "A and B", "A, B and C". */
-function listWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
-
-function words<T>(split: Split<T>, say: (value: T) => string): Split<string> {
-  return Object.fromEntries(
-    ENGAGEMENTS.map((engagement) => [engagement, say(split[engagement])]),
-  ) as Split<string>;
-}
+import {
+  ADMIN_COLUMN_CLASS,
+  ADMIN_GRID_CLASS,
+  adminPeriodName,
+  tasksVersusWords,
+} from "./admin-layout";
 
 /**
- * The Admin's work report (6.3; PRODUCT §4.13: "is the work getting done?"; Kickoff 6 decision 11):
- * the task KPIs for the period with the last period beside each (Rework, My turnaround,
- * Acknowledgement lag), Overdue now (tapping through to the list), and who is loaded this week,
- * each split by engagement (Kickoff 4 decision 18). **The item KPIs** (7.4, kickoff 7 decision 25):
- * On time (with the last period), Cycle progress (the current cycles, now) and where items sit
- * longest (the open items by their first unticked stage), over the items of the clients the Admin
- * runs. Computed live from what the Admin sees (RLS): never money, attendance or leave
- * (`reports.scoped`).
+ * The Admin's Reports (v3.14, locked 3 Dec 2026, page 13; `reports.scoped`): work on the Admin's
+ * own scope only. "Your clients" is the card the Owner sees for this Admin on By Admin (one
+ * picture for both sides of the conversation), counted by the same rules on the clients this
+ * Admin runs (`report_my_client_board`, `report_my_admin_facts`); then where those deliverables
+ * sit by next stage, the tasks the Admin sees against the same point last period, and who is
+ * loaded this week. Never money, attendance, leave or another Admin's clients.
  */
-export async function AdminReport({ viewer, period }: { viewer: CurrentMember; period: Period }) {
-  const before = previousPeriod(period);
+export async function AdminReport({ period }: { viewer: CurrentMember; period: Period }) {
   const today = todayIST();
-  const [facts, open, directory, planned, current, openItems, held] = await Promise.all([
-    listKpiFacts(before.from, period.to),
-    readOpenTasks(),
-    readDirectory(),
-    listPlannedItems(before.from, period.to),
-    readClientProgress(today),
-    listItemRows({ states: ["open"] }),
-    // v1.9 W8: "On hold · n deliverables" for the period, the clients this Admin runs (RLS).
-    listOnHold(period.from, period.to),
-  ]);
+  // Owner, 10 Dec 2026 ("working days everywhere"): while a month runs, the period before is its
+  // same point in working days, as the Owner's By Admin compares (`comparedPeriod`, reports
+  // parity), so the Admin's card and the Owner's card for that Admin read one picture. The
+  // business calendar is two small reads, only while the period runs.
+  const running = today >= period.from && today <= period.to;
+  // Speed (PR #223's A/B): every read starts at once; only the two that need the period before's
+  // end wait for the calendar, and the stages wait for the items. So the page is two waves deep, as
+  // before v3.14 (calendar → board and facts, beside items → stages), never three.
+  // `comparedPeriod` only ever moves the end, so the period before's start is known now.
+  const start = previousPeriod(period).from;
+  const beforeRead = (
+    running
+      ? Promise.all([getSettings(), listHolidays()]).then(
+          ([settings, holidays]) =>
+            comparedPeriod(period, today, {
+              weeklyOffDays: settings.weeklyOffDays,
+              holidays: holidays.map((holiday) => holiday.date),
+            }).before,
+        )
+      : Promise.resolve(previousPeriod(period))
+  ).then((window) => ({ ...window, from: start }));
+  const progressRead = readClientProgress(today);
+  const itemsRead = listItemRows({ states: ["open"] });
+  const stagesRead = Promise.all([progressRead, itemsRead]).then(([cycles, items]) => {
+    const currentIds = new Set(cycles.map((cycle) => cycle.id));
+    const waiting = items.filter((item) => currentIds.has(item.cycleId));
+    return listItemStages(waiting.map((item) => item.id)).then((stages) => ({ waiting, stages }));
+  });
+  const [before, rows, facts, kpi, open, directory, current, { waiting, stages }] =
+    await Promise.all([
+      beforeRead,
+      beforeRead.then((window) => listMyClientRows(period.from, period.to, window.from, window.to)),
+      beforeRead.then((window) => getMyAdminFacts(period.from, period.to, window.from, window.to)),
+      listKpiFacts(start, period.to),
+      readOpenTasks(),
+      readDirectory(),
+      progressRead,
+      stagesRead,
+    ]);
+  // The tiles compare with the same window.
+  const same = { from: before.from, to: before.to };
   const now = systemClock();
   const people = new Map(directory.map((member) => [member.id, member]));
-  const engagementOf = (id: string): Engagement => people.get(id)?.engagement ?? "permanent";
   const nameOf = (id: string) => people.get(id)?.fullName ?? "Someone";
-  // Cycle progress and where items sit: the current cycles of the working projects.
-  const currentIds = new Set(current.map((cycle) => cycle.id));
-  const totals = current
-    .flatMap((cycle) => cycle.states)
-    .reduce(
-      (sum, state) => {
-        if (state === "cancelled" || state === "carried") return sum;
-        return {
-          total: sum.total + 1,
-          done: sum.done + (state === "done" || state === "approved" ? 1 : 0),
-        };
-      },
-      { total: 0, done: 0 },
-    );
-  // Overdue now (PRODUCT §4.13): the open items past their planned date, beside the tasks.
-  // A held project's deliverables are never overdue (v1.9 W8).
-  const overdueItems = openItems.filter(
-    (item) => item.projectHeldAt === null && isOverdue(item, today),
-  ).length;
-  const waiting = openItems.filter((item) => currentIds.has(item.cycleId));
-  // Amendment D2: each open item's own stages and ticks.
-  const stages = await listItemStages(waiting.map((item) => item.id));
+
+  // Your clients: the By Admin card's group, from the Admin's own rows.
+  const totals = sumBoard(rows);
+  const group = boardByAdmin(rows, () => "", null)[0];
+  const status = group?.status ?? "on-track";
+  const daysLeft =
+    today >= period.from && today <= period.to
+      ? Math.max(0, facts.workingDays - facts.workingDaysGone)
+      : null;
+  const share =
+    facts.workingDays > 0 ? Math.round((facts.workingDaysGone / facts.workingDays) * 100) : 100;
+  const versus = formatIST(istDayStart(before.from), period.kind === "month" ? "MMM" : "d MMM");
+  const oldest = oldestStuckClient(rows);
+
+  // Where the deliverables sit: the open items of the current cycles, by next stage (read above).
   const sits = sitLongest({ items: waiting, stages, cycles: current, now });
-  // PP-admin-5 (major change 7): a deliverable metric with no data folds into one muted line.
-  const onTimeNow = onTime(planned, period);
-  const onTimeBefore = onTime(planned, before);
-  const empty = [
-    onTimeNow.planned === 0 && onTimeBefore.planned === 0 ? "On time" : null,
-    totals.total === 0 ? "Cycle progress" : null,
-    sits.length === 0 ? "where deliverables wait" : null,
-  ].filter((name): name is string => name !== null);
+
+  // Tasks you can see, against the same point last period.
   const openTasks = open.map((row) => ({
     id: row.id,
     state: row.state,
@@ -122,6 +128,23 @@ export async function AdminReport({ viewer, period }: { viewer: CurrentMember; p
     assigneeIds: activeAssignees(row.assignees).map((a) => a.memberId),
     heldAt: row.heldAt ?? null,
   }));
+  const reworkNow = reworkShare(kpi, period);
+  const reworkBefore = reworkShare(kpi, same);
+  const ackNow = ackLagHours(kpi, period);
+  const ackBefore = ackLagHours(kpi, same);
+  const onTimeNow = handedInOnTime(kpi, period);
+  const onTimeBefore = handedInOnTime(kpi, same);
+  const overdue = overdueByOwner(openTasks, now, nameOf);
+  const pct = (value: number) => `${value}%`;
+
+  // Who is loaded this week.
+  const load = loadThisWeek(
+    openTasks,
+    today,
+    now,
+    (id) => people.get(id)?.engagement ?? "permanent",
+    nameOf,
+  );
 
   return (
     <>
@@ -137,108 +160,82 @@ export async function AdminReport({ viewer, period }: { viewer: CurrentMember; p
           />
         </div>
       ) : null}
-      <div className="flex min-w-0 flex-col gap-6" data-slot="work-report">
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-          <KpiCard
-            slot="kpi-rework"
-            title="Rework"
-            definition="Hand-ins sent back with changes requested, of all hand-ins."
-            now={words(rework(facts, period, engagementOf), reworkWords)}
-            before={words(rework(facts, before, engagementOf), reworkWords)}
+      <div className={ADMIN_GRID_CLASS} data-slot="admin-reports">
+        <div className={ADMIN_COLUMN_CLASS}>
+          <MyClientsCard
+            periodName={adminPeriodName(period, today)}
+            rows={rows}
+            totals={totals}
+            status={status}
+            facts={facts}
+            share={share}
+            daysLeft={daysLeft}
+            clockWords={clockWords(period, today)}
+            today={today}
+            stuckLink={
+              oldest ? { href: `/clients/${oldest.clientId}`, page: oldest.clientName } : null
+            }
+            approveNote={lowerIsBetterWords(
+              facts.approveMedianHours,
+              facts.prevApproveMedianHours,
+              shortHours,
+            )}
+            onTimeNote={onTimeTrendWords(totals, versus)}
           />
-          <KpiCard
-            slot="kpi-turnaround"
-            title="My turnaround"
-            definition="Median time from a task's Done to your approval."
-            now={words(turnaround(facts, period, viewer.id, engagementOf), hoursWords)}
-            before={words(turnaround(facts, before, viewer.id, engagementOf), hoursWords)}
-          />
-          <KpiCard
-            slot="kpi-overdue"
-            title="Overdue now"
-            definition="Open tasks past their deadline."
-            now={words(overdueNow(openTasks, now, engagementOf), countWords)}
-            before={null}
-            href="/tasks/all?overdue=overdue"
-          />
-          <KpiCard
-            slot="kpi-ack-lag"
-            title="Acknowledgement lag"
-            definition="Median time from assignment to Task Noted."
-            now={words(acknowledgementLag(facts, period, engagementOf), hoursWords)}
-            before={words(acknowledgementLag(facts, before, engagementOf), hoursWords)}
+          <DeliverablesSit
+            rows={sits.map((sit) => ({
+              stage: sit.stage,
+              count: sit.count,
+              longestDays: sit.longestDays,
+            }))}
           />
         </div>
-        <section
-          aria-labelledby="items-title"
-          className="flex min-w-0 flex-col gap-2"
-          data-slot="report-items"
-        >
-          <h2 id="items-title" className="text-sm font-semibold">
-            Deliverables
-          </h2>
-          <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-            {onTimeNow.planned > 0 || onTimeBefore.planned > 0 ? (
-              <ItemKpiCard
-                slot="kpi-on-time"
-                title="On time"
-                definition="Deliverables done on or before their planned date, of those planned."
-                now={onTimeWords(onTimeNow)}
-                before={onTimeWords(onTimeBefore)}
-              />
-            ) : null}
-            {totals.total > 0 ? (
-              <ItemKpiCard
-                slot="kpi-cycle-progress"
-                title="Cycle progress"
-                definition="The current cycles: done of planned."
-                now={cycleProgressWords(totals)}
-                before={null}
-              />
-            ) : null}
-            <ItemKpiCard
-              slot="kpi-items-overdue"
-              title="Overdue now"
-              definition="Open deliverables past their planned date."
-              now={itemCount(overdueItems)}
-              before={null}
-              href="/clients/items?filter=overdue"
-            />
-            {sits.length > 0 ? (
-              <ItemKpiCard
-                slot="kpi-sit-longest"
-                title="Where deliverables wait longest"
-                definition="Open deliverables by their first unticked stage, with the median days waiting."
-                lines={sits.slice(0, 5).map(sitWords)}
-              />
-            ) : null}
-          </div>
-          <OnHoldLine held={held} />
-          {/* PP-admin-5: the metrics with nothing to show fold into one quiet line. */}
-          {empty.length > 0 ? (
-            <p className="text-muted-foreground text-sm" data-slot="report-items-empty">
-              Nothing to show yet for {listWords(empty)}.
-            </p>
-          ) : null}
-        </section>
-        <section
-          aria-labelledby="load-title"
-          className="flex min-w-0 flex-col gap-2"
-          data-slot="report-load"
-        >
-          <h2 id="load-title" className="text-sm font-semibold">
-            Who is loaded this week
-          </h2>
-          <LoadList
-            rows={loadThisWeek(openTasks, today, now, engagementOf, nameOf)}
-            nameOf={nameOf}
-            empty={
-              <p className="text-muted-foreground text-sm" data-slot="report-load-empty">
-                Nobody has open work due this week.
-              </p>
-            }
+        <div className={ADMIN_COLUMN_CLASS}>
+          <TaskTiles
+            versus={tasksVersusWords(period, before, today)}
+            tiles={[
+              {
+                slot: "admin-tile-rework",
+                label: "Rework",
+                value: percentWords(reworkNow),
+                note:
+                  lowerIsBetterWords(reworkNow, reworkBefore, pct) ??
+                  (reworkNow === null ? "Nothing handed in" : "Sent back, of hand-ins"),
+              },
+              {
+                slot: "admin-tile-ack",
+                label: "Acknowledgement lag",
+                value: ackNow === null ? "—" : hoursWords(ackNow),
+                note: lowerIsBetterWords(ackNow, ackBefore, hoursWords) ?? "No tasks noted",
+              },
+              {
+                slot: "admin-tile-overdue",
+                label: "Overdue now",
+                value: String(overdue.total),
+                note: overdueNamesWords(overdue.people),
+                bad: overdue.total > 0,
+                href: "/tasks/all?overdue=overdue",
+              },
+              {
+                slot: "admin-tile-on-time",
+                label: "Handed in on time",
+                value: percentWords(onTimeNow),
+                note: higherIsBetterWords(onTimeNow, onTimeBefore, pct) ?? "Nothing handed in",
+              },
+            ]}
           />
-        </section>
+          <LoadThisWeek
+            groups={LOAD_GROUPS.map(({ engagement, label }) => ({
+              label,
+              people: load[engagement].map((row) => ({
+                memberId: row.memberId,
+                name: nameOf(row.memberId),
+                open: row.open,
+                overdue: row.overdue,
+              })),
+            }))}
+          />
+        </div>
       </div>
     </>
   );

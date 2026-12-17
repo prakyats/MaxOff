@@ -14,6 +14,21 @@ const NATIVE_TYPE: Record<FieldKind, "date" | "time" | "datetime-local"> = {
   datetime: "datetime-local",
 };
 
+/**
+ * A click anywhere on the field opens the picker on a laptop (the owner's walk, 17 Dec 2026: only
+ * the small icon did, and a click on the words selected "dd"). A phone opens its own picker on a
+ * tap. A browser without `showPicker`, or one that refuses it, keeps the native behaviour.
+ */
+function openPicker(input: HTMLInputElement): void {
+  if (typeof input.showPicker !== "function") return;
+  if (!window.matchMedia?.("(pointer: fine)").matches) return;
+  try {
+    input.showPicker();
+  } catch {
+    // Not allowed here (not a user gesture, a cross-origin frame): the native field stays.
+  }
+}
+
 /** Keys that mean "I am typing into the field": the native text shows while they edit. */
 function editsByKeyboard(key: string): boolean {
   return /^[0-9]$/.test(key) || key.startsWith("Arrow") || key === "Backspace" || key === "Delete";
@@ -29,7 +44,11 @@ function editsByKeyboard(key: string): boolean {
  * click through to the input, so the native picker opens as before.
  *
  * - **Keyboard entry:** a digit, an arrow, Backspace or Delete shows the native text until the
- *   field loses focus, so typing reads as it always has.
+ *   field loses focus, so typing reads as it always has. Tab still reaches the field.
+ * - **A click on the field** opens the picker on a laptop (`openPicker`).
+ * - **Focused, the native text shows plainly** (owner, 17 Dec 2026): the label fades out while the
+ *   field has focus (its picker open, or Tab on it), so nothing is ever drawn over the browser's
+ *   own dd/mm/yyyy; it shows again once focus leaves.
  * - **Screen readers** hear the full date ("Thursday 22 October 2026") as the field's
  *   description, alongside any hint or error the field already has.
  */
@@ -41,6 +60,8 @@ function DateTimeField({
   onChange,
   onKeyDown,
   onBlur,
+  onFocus,
+  onClick,
   disabled,
   "aria-describedby": describedBy,
   ...props
@@ -48,12 +69,13 @@ function DateTimeField({
   const controlled = value !== undefined;
   const [own, setOwn] = React.useState(() => String(defaultValue ?? ""));
   const [editing, setEditing] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
   const spokenId = React.useId();
   const current = controlled ? String(value ?? "") : own;
   // IST, like every business date (core/time); read at render, so a field open past midnight
   // still drops the year correctly on its next change.
   const label = fieldLabel(kind, current, todayIST());
-  const showNative = editing || (current !== "" && label === null);
+  const showNative = editing || focused || (current !== "" && label === null);
 
   return (
     <span data-slot="date-time-field" data-kind={kind} className="relative flex w-full min-w-0">
@@ -79,9 +101,18 @@ function DateTimeField({
           if (editsByKeyboard(event.key)) setEditing(true);
           onKeyDown?.(event);
         }}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
         onBlur={(event) => {
           setEditing(false);
+          setFocused(false);
           onBlur?.(event);
+        }}
+        onClick={(event) => {
+          if (!disabled && !editing) openPicker(event.currentTarget);
+          onClick?.(event);
         }}
       />
       {showNative ? null : (

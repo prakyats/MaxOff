@@ -410,6 +410,15 @@ export type KeepExtrasInput = z.input<typeof keepExtrasSchema>;
 export const bulkPlanSchema = z.object({ itemIds: bulkIds, plannedDate: isoDate });
 export type BulkPlanInput = z.input<typeof bulkPlanSchema>;
 
+// v3.16 Set dates: each picked deliverable with its date (1..100), saved one date at a time.
+export const setDatesSchema = z.object({
+  picks: z
+    .array(z.object({ itemId: id, plannedDate: isoDate }))
+    .min(1, "Pick a date for at least one deliverable.")
+    .max(ITEMS_MAX, `Set at most ${ITEMS_MAX} dates at a time.`),
+});
+export type SetDatesInput = z.input<typeof setDatesSchema>;
+
 export const bulkShiftSchema = z.object({
   itemIds: bulkIds,
   days: z

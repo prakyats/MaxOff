@@ -11,6 +11,7 @@ import {
   listItemRows,
   listItemStages,
   listLastChanges,
+  listMyUndated,
   listReviews,
   listSentBack,
   splitHeldItems,
@@ -103,16 +104,19 @@ export const readOverdueItems = cache((today: ISODate) => countOverdueItems(toda
  * done is the approval). RLS gives an Admin only the clients they run.
  */
 export const readAdminClientWork = cache(async (today: ISODate, viewerId: string) => {
-  const [due, sentBack, toDecide] = await Promise.all([
+  const [due, sentBack, toDecide, undated] = await Promise.all([
     listItemRows({ states: ["open"], plannedTo: weekEnd(today) }),
     listSentBack(viewerId),
     countItemsToDecide(today),
+    // v3.16 "Dates first": the card at the top, while any of their clients' deliverables has no date.
+    listMyUndated(),
   ]);
   // v1.9 W8: a held project's deliverables wait for its resume: never due, late or sent back here.
   return {
     due: splitHeldItems(due).active,
     sentBack: splitHeldItems(sentBack).active,
     toDecide,
+    undated,
   };
 });
 

@@ -1,9 +1,17 @@
 import "server-only";
 
 import { createServerSupabase } from "@/core/db/server";
-import { addISTDays, type ISODate } from "@/core/time";
+import { addISTDays, type ISODate, toISTDate } from "@/core/time";
 
-import type { ClientState, ItemRow, ItemState, Recurrence } from "../domain/types";
+import type { ClientOpenItem } from "../domain/dates";
+import type {
+  ClientState,
+  ItemRow,
+  ItemStage,
+  ItemState,
+  ProjectState,
+  Recurrence,
+} from "../domain/types";
 
 import { allPages, byChunks, ITEM_COLUMNS, toItem } from "./projects";
 
@@ -168,4 +176,83 @@ export async function listPlannedItems(from: ISODate, to: ISODate): Promise<Item
     plannedFrom: from,
     plannedTo: to,
   });
+}
+
+// v3.16 client Overview (owner 17 Dec 2026): a client's open deliverables with what "Needs a date"
+// and each project's next deliverable need: the project's state and delivery date (the reports'
+// period rule) and when it became undated (`overdue_armed_at`: its insert or last date change).
+const CLIENT_OPEN_SELECT = `${ITEM_COLUMNS}, overdue_armed_at, project:projects!project_items_project_id_fkey!inner(name, recurrence, client_id, held_at, state, delivery_date, client:clients!projects_client_id_fkey!inner(name, admin_id, state)), cycle:project_cycles!project_items_cycle_id_fkey!inner(label, period_end), stages:project_item_stage_list(id, item_id, project_id, name, position, group_label, group_position, archived_at, done_at, done_by)`;
+
+/** Plain code-point order, as the positions are written to sort. */
+function order(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+type ClientOpenEmbedded = Embedded & {
+  overdue_armed_at: string | null;
+  project: Embedded["project"] & { state: ProjectState; delivery_date: string | null };
+  stages: {
+    id: string;
+    item_id: string;
+    project_id: string;
+    name: string;
+    position: string;
+    group_label: string | null;
+    group_position: string | null;
+    archived_at: string | null;
+    done_at: string | null;
+    done_by: string | null;
+  }[];
+};
+
+/**
+ * A client's open deliverables (RLS: the Owner, the client's Admin), oldest planned date first,
+ * each with its own stages in the same request (one read: the Overview's next deliverable needs
+ * them for its Next: ‹stage›).
+ */
+export async function listClientOpenItems(
+  clientId: string,
+): Promise<{ items: ClientOpenItem[]; stages: ItemStage[] }> {
+  const supabase = await createServerSupabase();
+  const rows = await allPages((first, last) =>
+    supabase
+      .from("project_items")
+      .select(CLIENT_OPEN_SELECT)
+      .eq("state", "open")
+      .eq("project.client_id", clientId)
+      .order("planned_date", { ascending: true, nullsFirst: false })
+      .order("id")
+      .range(first, last),
+  );
+  const typed = rows as unknown as (Parameters<typeof toItem>[0] & ClientOpenEmbedded)[];
+  return {
+    items: typed.map((row) => ({
+      ...toRow(row),
+      projectState: row.project.state,
+      deliveryDate: row.project.delivery_date,
+      undatedSince: toISTDate(row.overdue_armed_at ?? row.created_at),
+    })),
+    // In the order `listItemStages` gives them: by group, then place.
+    stages: typed
+      .flatMap((row) => row.stages)
+      .sort(
+        (a, b) =>
+          order(a.item_id, b.item_id) ||
+          order(a.group_position ?? "", b.group_position ?? "") ||
+          order(a.position, b.position) ||
+          order(a.id, b.id),
+      )
+      .map((row) => ({
+        id: row.id,
+        itemId: row.item_id,
+        projectId: row.project_id,
+        name: row.name,
+        position: row.position,
+        groupLabel: row.group_label,
+        groupPosition: row.group_position,
+        archived: row.archived_at !== null,
+        doneAt: row.done_at,
+        doneBy: row.done_by,
+      })),
+  };
 }

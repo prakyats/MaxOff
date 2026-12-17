@@ -167,7 +167,7 @@ export async function listKpiFacts(from: ISODate, to: ISODate): Promise<KpiFacts
     allPages((first, last) =>
       supabase
         .from("task_submissions")
-        .select("id, task_id, at, tasks!inner(primary_owner_id)")
+        .select("id, task_id, at, tasks!inner(primary_owner_id, due_at)")
         .gte("at", start)
         .lt("at", end)
         .order("id")
@@ -213,6 +213,7 @@ export async function listKpiFacts(from: ISODate, to: ISODate): Promise<KpiFacts
       taskId: s.task_id,
       at: s.at,
       primaryOwnerId: s.tasks.primary_owner_id,
+      dueAt: s.tasks.due_at,
     })),
     reviews: reviews.map((r) => ({
       taskId: r.task_id,

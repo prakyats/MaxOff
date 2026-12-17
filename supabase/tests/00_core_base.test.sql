@@ -219,7 +219,13 @@ insert into app_internal values
   -- keeps the API grant (the activity_log policy reads it)
   ('upload_recipients'), ('upload_guard'), ('upload_link_guard'), ('upload_stop_link'),
   ('upload_can_make_link'), ('upload_clean'), ('upload_fold'), ('upload_clean_path'), ('upload_size_text'),
-  ('upload_device_label'), ('upload_public_link'), ('upload_own_file'), ('upload_housekeeping');
+  ('upload_device_label'), ('upload_public_link'), ('upload_own_file'), ('upload_housekeeping'),
+  -- v3.16 "Dates first": the 08:00 job's own helpers, service_role only: a working day of a given
+  -- organisation and the working days between two dates (a job has no caller, so no
+  -- app.current_org_id), and the undated deliverables of an organisation (it reads past RLS; the API
+  -- reaches it only through my_undated_deliverables, filtered to the caller) (migration
+  -- v316_dates_first, pgTAP 184)
+  ('org_is_working_day'), ('org_working_days_after'), ('undated_deliverables');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -240,7 +246,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 169::bigint,
+             and p.proname in (select name from app_internal)), 172::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

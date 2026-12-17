@@ -151,7 +151,7 @@ export function TodayClientWork({
  * Mark done; a deliverable without stages has Mark done only. Nothing for one the viewer may not
  * tick.
  */
-function RowAction({
+export function RowAction({
   view,
   waiting,
   ticking,
