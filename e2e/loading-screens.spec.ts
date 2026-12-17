@@ -998,8 +998,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner; locked drawing, page 4): the deliverable summary first with Key people beside it, the
-  // two active projects under them, then the contacts.
+  // Owner; the revised Overview, owner 17 Dec 2026): the deliverable summary first, the two active
+  // projects under it with their next deliverable, Key people and the contacts beside them.
   {
     role: "owner",
     path: "/clients/:client",
@@ -1012,13 +1012,50 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-client-deliverables"]',
         settled: '[data-slot="client-deliverables"]',
       },
+      // The revised Overview (owner 17 Dec 2026): Active projects, each row with its next
+      // deliverable under it; Key people heads the client's column (after them on a phone).
+      "active projects": {
+        held: '[data-slot="loading-active-projects"]',
+        settled: '[data-slot="client-active-projects"]',
+      },
+      "next deliverable": {
+        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
+        settled: '[data-slot="project-next-up"]',
+      },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:first-child > div:last-child > div:first-child',
+        held: '[data-slot="loading-key-people"] > div:first-child',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(3) ul',
+        held: '[data-slot="loading-contact-list"]',
         settled: '[data-slot="contact-list"]',
+      },
+    },
+  },
+  // The same Overview for the client's Admin (owner 17 Dec 2026): Active projects first, then
+  // the summary; Key people heads the client's column.
+  {
+    role: "admin",
+    path: "/clients/:client",
+    marker: 'data-slot="loading-client-overview"',
+    hold: "/rest/v1/rpc/client_overview",
+    fixture: "client work",
+    trace: {
+      "active projects": {
+        held: '[data-slot="loading-active-projects"]',
+        settled: '[data-slot="client-active-projects"]',
+      },
+      "next deliverable": {
+        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
+        settled: '[data-slot="project-next-up"]',
+      },
+      "deliverables summary": {
+        held: '[data-slot="loading-client-deliverables"]',
+        settled: '[data-slot="client-deliverables"]',
+      },
+      "key people": {
+        held: '[data-slot="loading-key-people"] > div:first-child',
+        settled: '[data-slot="client-glance"]',
       },
     },
   },

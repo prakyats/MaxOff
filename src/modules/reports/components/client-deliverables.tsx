@@ -346,6 +346,7 @@ function SummaryBody({
             text={stuck.text}
             quiet={stuck.quiet}
             to="Where work is stuck"
+            short="Stuck"
             slot="summary-stuck"
           />
         ) : (
@@ -373,7 +374,8 @@ function SummaryBody({
             )}
           >
             <span className="text-muted-foreground min-w-0 flex-1">{sent}</span>
-            <span className="text-muted-foreground hidden text-xs sm:inline">Sent back</span>
+            {/* v3.15 O1: the short right label stays on a phone. */}
+            <span className="text-muted-foreground shrink-0 text-xs">Sent back</span>
             <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
           </button>
         ) : (
@@ -450,12 +452,15 @@ function FootRow({
   text,
   quiet,
   to,
+  short,
   slot,
 }: {
   href: string;
   text: string;
   quiet: boolean;
   to: string;
+  /** v3.15 O1 (owner, 10 Dec 2026): the page's name in a word on a phone ("Stuck"). */
+  short: string;
   slot: string;
 }) {
   return (
@@ -470,6 +475,7 @@ function FootRow({
       <span className={cn("min-w-0 flex-1", quiet ? "text-muted-foreground" : "font-medium")}>
         {text}
       </span>
+      <span className="text-muted-foreground shrink-0 text-xs sm:hidden">{short}</span>
       <span className="text-muted-foreground hidden text-xs sm:inline">{to}</span>
       <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
     </DrillLink>

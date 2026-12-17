@@ -561,7 +561,7 @@ P.push({id:'by-admin',n:'Client work · By Admin',route:'/reports/client-work?vi
 {
 const proj=(n,s,a,key,tone)=>`<a class="vr" style="--cols:minmax(0,1fr) 200px 120px 16px"><span class="nm"><span>${n}<small>${s}</small></span></span><span class="key po ${tone}">${key}</span><span class="full">${parts(a,'h8')}</span><span class="c lp ${tone}">${key}</span><span class="lp">${ic('chev')}</span></a>`;
 P.push({id:'client',n:'Client page · Deliverables summary',route:'/clients/[id]',tags:['built','new'],
- intro:'Where a client row lands. The ring, counts, bar and "from outside this period" line are live since v3.4. New below them: one row per project with its own bar, what is stuck here, how often work was sent back, and a reserved Owner-only money line.',
+ intro:'<b>Amended (owner 17 Dec 2026):</b> the client Overview around this card is the revised layout ("Client Overview, revised on B": the work left, the client right; the client\'s Admin reads Needs a date, Active projects with each next deliverable, then this card; the Owner reads this card first). The card itself is as drawn here, with O1\'s short Stuck / Sent back labels on a phone. Where a client row lands. The ring, counts, bar and "from outside this period" line are live since v3.4. New below them: one row per project with its own bar, what is stuck here, how often work was sent back, and a reserved Owner-only money line.',
  o:{title:'Bluepeak Fitness',back:'Clients',nav:'Clients',hist:1,desc:'Admin Lata · 2 active projects'},
  body:k=>`${seg(['Overview','Projects','Brand'],'Overview')}
  <div class="g16 two13"><div class="g16">

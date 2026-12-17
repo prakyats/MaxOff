@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  type ClientOpenItem,
+  clientUndated,
   dateCardTitle,
+  needDateTitle,
   needsDate,
+  nextUpByProject,
   picksByDate,
   saveDatesLabel,
   undatedByClient,
   type UndatedDeliverable,
+  waitingWords,
 } from "../domain/dates";
 import { setDatesSchema } from "../domain/schemas";
 
@@ -83,5 +88,63 @@ describe("v3.16 Set dates", () => {
         picks: [{ itemId: "00000000-0000-4000-8000-000000000001", plannedDate: "2026-12-18" }],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("the revised client Overview (owner 17 Dec 2026)", () => {
+  const item = (
+    id: string,
+    projectId: string,
+    plannedDate: string | null,
+    extra: Partial<ClientOpenItem> = {},
+  ): ClientOpenItem =>
+    ({
+      id,
+      projectId,
+      plannedDate,
+      position: id,
+      title: `Reel ${id}`,
+      state: "open",
+      projectState: "in_progress",
+      projectHeldAt: null,
+      cyclePeriodEnd: "2026-12-31",
+      deliveryDate: null,
+      undatedSince: "2026-12-15",
+      ...extra,
+    }) as ClientOpenItem;
+
+  it("each project's next: the earliest planned, undated after dated; none for a held project", () => {
+    const next = nextUpByProject([
+      item("a", "p1", null),
+      item("b", "p1", "2026-12-20"),
+      item("c", "p1", "2026-12-09"),
+      item("d", "p2", null),
+      item("e", "p3", "2026-12-18", { projectHeldAt: "2026-12-01T00:00:00Z" }),
+    ]);
+    expect(next.get("p1")?.id).toBe("c");
+    expect(next.get("p2")?.id).toBe("d");
+    expect(next.has("p3")).toBe(false);
+  });
+
+  it("what needs a date: undated, period not ended, working; the longest undated first", () => {
+    const rows = clientUndated(
+      [
+        item("a", "p1", null, { undatedSince: "2026-12-16" }),
+        item("b", "p1", null, { undatedSince: "2026-12-10" }),
+        item("c", "p1", "2026-12-20"),
+        item("d", "p1", null, { cyclePeriodEnd: "2026-11-30" }),
+        item("e", "p2", null, { projectState: "completed" }),
+      ],
+      TODAY,
+    );
+    expect(rows.map((row) => row.id)).toEqual(["b", "a"]);
+  });
+
+  it("says how long one has waited", () => {
+    expect(waitingWords("2026-12-11", TODAY)).toBe("waiting 6 days");
+    expect(waitingWords("2026-12-16", TODAY)).toBe("waiting 1 day");
+    expect(waitingWords(TODAY, TODAY)).toBe("waiting since today");
+    expect(needDateTitle(1)).toBe("1 deliverable needs a date");
+    expect(needDateTitle(3)).toBe("3 deliverables need a date");
   });
 });

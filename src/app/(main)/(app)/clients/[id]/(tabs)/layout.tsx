@@ -83,6 +83,15 @@ export default async function ClientLayout({
           </>
         }
       />
+      {/* v3.15 O1 (owner, 10 Dec 2026): a phone's header has no description line, so the state
+          and who runs it sit under the title bar: "Active · Admin Lata". */}
+      <p className="text-muted-foreground -mt-2 mb-2 flex h-5 items-center text-sm md:hidden">
+        <Suspense
+          fallback={<span className="bg-muted h-3.5 w-36 rounded-md motion-safe:animate-pulse" />}
+        >
+          <ClientStateLine id={id} />
+        </Suspense>
+      </p>
       <ClientTabs clientId={id} />
       {/* Under the tabs, so it never moves them when it streams in. */}
       <Suspense fallback={null}>
@@ -117,6 +126,19 @@ async function ClientState({ id }: { id: string }) {
           Admin {admin}
         </span>
       ) : null}
+    </span>
+  );
+}
+
+/** v3.15 O1: the phone's line under the title: "Active · Admin Lata" (the state alone without one). */
+async function ClientStateLine({ id }: { id: string }) {
+  const [{ client }, people] = await checkThenRead(loadClient(id), loadPeople());
+  const admin =
+    client.adminId && client.adminId !== people.ownerId ? people.names[client.adminId] : undefined;
+  return (
+    <span className="truncate" data-slot="client-header-line">
+      {CLIENT_STATE_LABELS[client.state]}
+      {admin ? ` · Admin ${admin}` : ""}
     </span>
   );
 }

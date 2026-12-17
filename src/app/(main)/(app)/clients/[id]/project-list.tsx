@@ -1,4 +1,5 @@
 import { ChevronRightIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -16,10 +17,13 @@ export function ProjectList({
   clientId,
   projects,
   label,
+  below,
 }: {
   clientId: string;
   projects: readonly ProjectSummary[];
   label: string;
+  /** Under a project's row, inside its card (the Overview's next deliverable, owner 17 Dec 2026). */
+  below?: (projectId: string) => ReactNode;
 }) {
   if (projects.length === 0) return null;
   return (
@@ -84,6 +88,7 @@ export function ProjectList({
               <ChevronRightIcon className="text-muted-foreground size-4" aria-hidden />
             </span>
           </DrillLink>
+          {below?.(project.id)}
         </li>
       ))}
     </ul>

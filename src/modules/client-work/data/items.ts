@@ -1,9 +1,10 @@
 import "server-only";
 
 import { createServerSupabase } from "@/core/db/server";
-import { addISTDays, type ISODate } from "@/core/time";
+import { addISTDays, type ISODate, toISTDate } from "@/core/time";
 
-import type { ClientState, ItemRow, ItemState, Recurrence } from "../domain/types";
+import type { ClientOpenItem } from "../domain/dates";
+import type { ClientState, ItemRow, ItemState, ProjectState, Recurrence } from "../domain/types";
 
 import { allPages, byChunks, ITEM_COLUMNS, toItem } from "./projects";
 
@@ -168,4 +169,35 @@ export async function listPlannedItems(from: ISODate, to: ISODate): Promise<Item
     plannedFrom: from,
     plannedTo: to,
   });
+}
+
+// v3.16 client Overview (owner 17 Dec 2026): a client's open deliverables with what "Needs a date"
+// and each project's next deliverable need: the project's state and delivery date (the reports'
+// period rule) and when it became undated (`overdue_armed_at`: its insert or last date change).
+const CLIENT_OPEN_SELECT = `${ITEM_COLUMNS}, overdue_armed_at, project:projects!project_items_project_id_fkey!inner(name, recurrence, client_id, held_at, state, delivery_date, client:clients!projects_client_id_fkey!inner(name, admin_id, state)), cycle:project_cycles!project_items_cycle_id_fkey!inner(label, period_end)`;
+
+type ClientOpenEmbedded = Embedded & {
+  overdue_armed_at: string | null;
+  project: Embedded["project"] & { state: ProjectState; delivery_date: string | null };
+};
+
+/** A client's open deliverables (RLS: the Owner, the client's Admin), oldest planned date first. */
+export async function listClientOpenItems(clientId: string): Promise<ClientOpenItem[]> {
+  const supabase = await createServerSupabase();
+  const rows = await allPages((first, last) =>
+    supabase
+      .from("project_items")
+      .select(CLIENT_OPEN_SELECT)
+      .eq("state", "open")
+      .eq("project.client_id", clientId)
+      .order("planned_date", { ascending: true, nullsFirst: false })
+      .order("id")
+      .range(first, last),
+  );
+  return (rows as unknown as (Parameters<typeof toItem>[0] & ClientOpenEmbedded)[]).map((row) => ({
+    ...toRow(row),
+    projectState: row.project.state,
+    deliveryDate: row.project.delivery_date,
+    undatedSince: toISTDate(row.overdue_armed_at ?? row.created_at),
+  }));
 }
