@@ -373,7 +373,8 @@ function SummaryBody({
               "pressable-row focus-visible:ring-ring w-[calc(100%+2rem)] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
             )}
           >
-            <span className="text-muted-foreground min-w-0 flex-1">{sent}</span>
+            {/* One line on a phone beside the short label (O1); the sheet it opens lists them. */}
+            <span className="text-muted-foreground min-w-0 flex-1 max-sm:truncate">{sent}</span>
             {/* v3.15 O1: the short right label stays on a phone. */}
             <span className="text-muted-foreground shrink-0 text-xs">Sent back</span>
             <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
@@ -472,7 +473,15 @@ function FootRow({
         "border-border focus-visible:ring-ring border-b outline-none last:border-b-0 focus-visible:ring-2 focus-visible:ring-inset",
       )}
     >
-      <span className={cn("min-w-0 flex-1", quiet ? "text-muted-foreground" : "font-medium")}>
+      {/* On a phone the words keep one line beside the short label (O1), cut if they must: the
+          row opens the page that says it in full (the truncation rule), and the card's height,
+          which its skeleton traces, never depends on how long they are. */}
+      <span
+        className={cn(
+          "min-w-0 flex-1 max-sm:truncate",
+          quiet ? "text-muted-foreground" : "font-medium",
+        )}
+      >
         {text}
       </span>
       <span className="text-muted-foreground shrink-0 text-xs sm:hidden">{short}</span>

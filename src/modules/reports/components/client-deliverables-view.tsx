@@ -162,7 +162,8 @@ export function SummaryMoreSkeleton() {
         ))}
       </div>
       {/* The stuck and sent-back rows as text-shaped bars of their usual words and their short
-          right labels (O1, owner 17 Dec 2026), so each wraps where the real row wraps. */}
+          right labels (O1, owner 17 Dec 2026): one line on a phone, as the card's rows (cut there
+          if they must), wrapping where they wrap from sm. */}
       {[
         { text: "Nothing stuck over 3 days", short: "Stuck", to: "Where work is stuck" },
         { text: "Not sent back this month", short: "Sent back", to: "Sent back" },
@@ -171,7 +172,7 @@ export function SummaryMoreSkeleton() {
           key={row.short}
           className={cn(FOOT_ROW_CLASS, "border-border border-b last:border-b-0")}
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 max-sm:truncate">
             <span className={TEXT_BAR}>{row.text}</span>
           </span>
           <span className="shrink-0 text-xs text-transparent select-none sm:hidden">
