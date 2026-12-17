@@ -15,14 +15,6 @@ const NATIVE_TYPE: Record<FieldKind, "date" | "time" | "datetime-local"> = {
 };
 
 /**
- * While the label shows, the native part a click focuses ("dd") keeps no highlight of its own:
- * the browser paints it over the label (the owner's walk, 17 Dec 2026). Typing shows the native
- * text again, highlight and all.
- */
-const QUIET_PARTS =
-  "[&::-webkit-datetime-edit-day-field:focus]:bg-transparent [&::-webkit-datetime-edit-day-field:focus]:text-transparent [&::-webkit-datetime-edit-month-field:focus]:bg-transparent [&::-webkit-datetime-edit-month-field:focus]:text-transparent [&::-webkit-datetime-edit-year-field:focus]:bg-transparent [&::-webkit-datetime-edit-year-field:focus]:text-transparent [&::-webkit-datetime-edit-hour-field:focus]:bg-transparent [&::-webkit-datetime-edit-hour-field:focus]:text-transparent [&::-webkit-datetime-edit-minute-field:focus]:bg-transparent [&::-webkit-datetime-edit-minute-field:focus]:text-transparent [&::-webkit-datetime-edit-ampm-field:focus]:bg-transparent [&::-webkit-datetime-edit-ampm-field:focus]:text-transparent";
-
-/**
  * A click anywhere on the field opens the picker on a laptop (the owner's walk, 17 Dec 2026: only
  * the small icon did, and a click on the words selected "dd"). A phone opens its own picker on a
  * tap. A browser without `showPicker`, or one that refuses it, keeps the native behaviour.
@@ -53,8 +45,10 @@ function editsByKeyboard(key: string): boolean {
  *
  * - **Keyboard entry:** a digit, an arrow, Backspace or Delete shows the native text until the
  *   field loses focus, so typing reads as it always has. Tab still reaches the field.
- * - **A click on the field** opens the picker on a laptop (`openPicker`); the focused native part
- *   paints nothing over the label (`QUIET_PARTS`).
+ * - **A click on the field** opens the picker on a laptop (`openPicker`).
+ * - **Focused, the native text shows plainly** (owner, 17 Dec 2026): the label fades out while the
+ *   field has focus (its picker open, or Tab on it), so nothing is ever drawn over the browser's
+ *   own dd/mm/yyyy; it shows again once focus leaves.
  * - **Screen readers** hear the full date ("Thursday 22 October 2026") as the field's
  *   description, alongside any hint or error the field already has.
  */
@@ -66,6 +60,7 @@ function DateTimeField({
   onChange,
   onKeyDown,
   onBlur,
+  onFocus,
   onClick,
   disabled,
   "aria-describedby": describedBy,
@@ -74,12 +69,13 @@ function DateTimeField({
   const controlled = value !== undefined;
   const [own, setOwn] = React.useState(() => String(defaultValue ?? ""));
   const [editing, setEditing] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
   const spokenId = React.useId();
   const current = controlled ? String(value ?? "") : own;
   // IST, like every business date (core/time); read at render, so a field open past midnight
   // still drops the year correctly on its next change.
   const label = fieldLabel(kind, current, todayIST());
-  const showNative = editing || (current !== "" && label === null);
+  const showNative = editing || focused || (current !== "" && label === null);
 
   return (
     <span data-slot="date-time-field" data-kind={kind} className="relative flex w-full min-w-0">
@@ -95,7 +91,6 @@ function DateTimeField({
         className={cn(
           // The native text gives way to the label (the picker's icon stays: it is an image).
           !showNative && "text-transparent [&::-webkit-datetime-edit]:text-transparent",
-          !showNative && QUIET_PARTS,
           className,
         )}
         onChange={(event) => {
@@ -106,8 +101,13 @@ function DateTimeField({
           if (editsByKeyboard(event.key)) setEditing(true);
           onKeyDown?.(event);
         }}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
         onBlur={(event) => {
           setEditing(false);
+          setFocused(false);
           onBlur?.(event);
         }}
         onClick={(event) => {

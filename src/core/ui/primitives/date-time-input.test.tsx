@@ -44,9 +44,12 @@ describe("DateInput / TimeInput / DateTimeInput", () => {
     expect(out).toContain("6:00 pm");
   });
 
-  it("owner's walk, 17 Dec 2026: the part a click focuses paints nothing over the label", () => {
+  it("owner, 17 Dec 2026: nothing is painted over the native parts (focused, they show plainly)", () => {
+    // The label is the only text drawn while the field is empty and not focused; no rule hides or
+    // recolours the browser's own dd/mm/yyyy parts (a focused field drops the label instead: e2e
+    // dates-first.spec).
     const out = renderToStaticMarkup(<DateInput value="" onChange={() => {}} />);
-    expect(out).toContain("[&amp;::-webkit-datetime-edit-day-field:focus]:bg-transparent");
-    expect(out).toContain("[&amp;::-webkit-datetime-edit-day-field:focus]:text-transparent");
+    expect(out).toContain("Choose a date");
+    expect(out).not.toContain("datetime-edit-day-field");
   });
 });

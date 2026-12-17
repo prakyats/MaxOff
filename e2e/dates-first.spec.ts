@@ -89,7 +89,7 @@ test.describe("the client's Admin", () => {
       const dialog = page.locator('[data-slot="project-set-dates"]');
       await expect(dialog).toBeVisible();
       // The owner's walk (17 Dec 2026): on a laptop a click on the field's words opens the
-      // picker (showPicker), never only its small icon; the label stays the only text drawn.
+      // picker (showPicker), never only its small icon.
       if (info.project.name === "desktop") {
         await page.evaluate(() => {
           const shown = window as unknown as { pickerShown?: number };
@@ -106,9 +106,23 @@ test.describe("the client's Admin", () => {
             page.evaluate(() => (window as unknown as { pickerShown?: number }).pickerShown),
           )
           .toBe(1);
-        await expect(dialog.locator('[data-slot="date-time-label"]').first()).toHaveText(
-          "Choose a date",
-        );
+        // Owner, 17 Dec 2026: focused (its picker open), the field drops the "Choose a date"
+        // label and shows its native text plainly; nothing is drawn over it.
+        const field = dialog.getByLabel("Another day for Unsure reel");
+        await expect(field).toBeFocused();
+        await expect(field).not.toHaveAttribute("data-labelled", "");
+        await expect(
+          dialog
+            .locator('[data-slot="set-dates-row"]', { hasText: "Unsure reel" })
+            .locator('[data-slot="date-time-label"]'),
+        ).toHaveCount(0);
+        // Focus leaving brings the label back.
+        await field.blur();
+        await expect(
+          dialog
+            .locator('[data-slot="set-dates-row"]', { hasText: "Unsure reel" })
+            .locator('[data-slot="date-time-label"]'),
+        ).toHaveText("Choose a date");
       }
       await expect(dialog.getByRole("button", { name: "Pick a date" })).toBeDisabled();
       const firstPick = dialog.locator('[data-slot="set-dates-picks"] button').first();
