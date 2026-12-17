@@ -43,4 +43,10 @@ describe("DateInput / TimeInput / DateTimeInput", () => {
     expect(out).toContain('type="time"');
     expect(out).toContain("6:00 pm");
   });
+
+  it("owner's walk, 17 Dec 2026: the part a click focuses paints nothing over the label", () => {
+    const out = renderToStaticMarkup(<DateInput value="" onChange={() => {}} />);
+    expect(out).toContain("[&amp;::-webkit-datetime-edit-day-field:focus]:bg-transparent");
+    expect(out).toContain("[&amp;::-webkit-datetime-edit-day-field:focus]:text-transparent");
+  });
 });

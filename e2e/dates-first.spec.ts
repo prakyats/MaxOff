@@ -88,6 +88,28 @@ test.describe("the client's Admin", () => {
       await needs.getByRole("button", { name: "Add a date to Unsure reel" }).click();
       const dialog = page.locator('[data-slot="project-set-dates"]');
       await expect(dialog).toBeVisible();
+      // The owner's walk (17 Dec 2026): on a laptop a click on the field's words opens the
+      // picker (showPicker), never only its small icon; the label stays the only text drawn.
+      if (info.project.name === "desktop") {
+        await page.evaluate(() => {
+          const shown = window as unknown as { pickerShown?: number };
+          shown.pickerShown = 0;
+          HTMLInputElement.prototype.showPicker = function showPicker() {
+            shown.pickerShown = (shown.pickerShown ?? 0) + 1;
+          };
+        });
+        await dialog
+          .getByLabel("Another day for Unsure reel")
+          .click({ position: { x: 24, y: 12 } });
+        await expect
+          .poll(() =>
+            page.evaluate(() => (window as unknown as { pickerShown?: number }).pickerShown),
+          )
+          .toBe(1);
+        await expect(dialog.locator('[data-slot="date-time-label"]').first()).toHaveText(
+          "Choose a date",
+        );
+      }
       await expect(dialog.getByRole("button", { name: "Pick a date" })).toBeDisabled();
       const firstPick = dialog.locator('[data-slot="set-dates-picks"] button').first();
       await firstPick.click();
