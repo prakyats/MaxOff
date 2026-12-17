@@ -26,5 +26,8 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - Speed A/B (Owner, Admin, Crew): PASS. Reads differ only as declared (handin_versions, handin_counts). Table in `v50-release-notes-draft.md`.
 - Staging Drive gate: upload-roundtrip run 50128243562 (advisor-approved single dispatch) PASS on the phase-v50c preview: 5 files, MD5s and bytes match Drive, the link stopped by All files received.
 
+## Fix after the staging probe (18 Dec)
+- The staging probes (Owner 50137961529, Crew 50137988969) showed the task page's last byte +114 / +143 ms against main; the A/B (local database) showed +4–8 ms. Cause: `readHandin` started only when `HandinFiles` rendered, after the page's own awaits, one Worker→Supabase round trip behind the rest. Fix: the page starts `readHandin(id)` beside `loadTask` (`startEarly`) and `HandinFiles` awaits the promise it is given. Same reads, same count. The advisor said ship it now; the speed table gets the new head's numbers.
+
 ## Next
-1. READY sent to the advisor. The Owner's phone walk on the preview (`v50-owner-walk-script.md`), then the advisor merges and the Owner tags.
+1. Fix push (advisor approval), its one full run, then the staging TTFB probe for Owner, Admin and Crew on the new head. READY was sent for f7c6ce61; resend with the new head. The Owner's phone walk on the preview (`v50-owner-walk-script.md`), then the advisor merges and the Owner tags.

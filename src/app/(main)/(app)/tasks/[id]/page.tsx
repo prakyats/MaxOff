@@ -57,6 +57,7 @@ import {
   type PeopleIndex,
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
+import { readHandin } from "@/modules/handin";
 import { cardShown, readUploadCardForPage, UploadsCardBody } from "@/modules/uploads";
 import { UploadsCardLazy } from "@/modules/uploads/components/uploads-card-lazy";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
@@ -120,6 +121,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   // card (WORKFLOWS §5B.3).
   const uploadsRead = can(viewer.role, "uploads.manage") ? readUploadCardForPage(id) : null;
   if (uploadsRead) startEarly(uploadsRead);
+  // v5.0: the hand-in files, read beside the task (keyed by the URL like the task's reads), so the
+  // streamed Files card does not wait one more round trip after the page's own reads.
+  const handinRead = readHandin(id);
+  startEarly(handinRead);
   const data = await reads;
   const { task } = data;
   if (!task) notFound();
@@ -289,6 +294,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       fallback={hasHandin && data.submissions.length > 0 ? <HandinCardSkeleton /> : null}
     >
       <HandinFiles
+        read={handinRead}
         taskId={task.id}
         hasHandin={hasHandin}
         names={names}
