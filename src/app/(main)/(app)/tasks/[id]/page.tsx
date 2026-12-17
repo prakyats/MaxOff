@@ -66,10 +66,13 @@ import { TaskNextStep } from "@/modules/tasks/components/task-next-step";
 import { TaskRemind } from "@/modules/tasks/components/task-remind";
 import { TaskStages } from "@/modules/tasks/components/task-stages";
 import { TaskTabs, TaskViewPanel, TaskViewProvider } from "@/modules/tasks/components/task-view";
+import { HandinCardSkeleton } from "@/modules/handin/components/handin-card-skeleton";
+import { HandinDoneLineLazy } from "@/modules/handin/components/handin-lazy";
 import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { loadTaskFormSetup } from "../task-form-setup";
 
+import { HandinFiles } from "./handin-files";
 import { loadNames, loadTask, TASK_BACK, UUID } from "./task";
 
 /**
@@ -159,6 +162,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     (a, b) => Number(b.isPrimary) - Number(a.isPrimary),
   );
   const type = data.types.find((option) => option.id === task.taskTypeId) ?? null;
+  // v5.0 "Has hand-in": the type's setting decides the card and Mark done's files line.
+  const hasHandin = type?.hasHandin ?? true;
   const client = task.clientId
     ? (data.labels.find((label) => label.id === task.clientId) ?? null)
     : null;
@@ -233,6 +238,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       names={names}
       approverName={task.approvingAdminId ? name(task.approvingAdminId) : null}
       primaryName={name(task.primaryOwnerId)}
+      doneExtra={hasHandin ? <HandinDoneLineLazy taskId={task.id} /> : undefined}
+      handin={hasHandin}
     />
   );
 
@@ -273,7 +280,31 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         ) : null}
       </UploadsCardLazy>
     ) : null;
-  const work = workPanel({ data, task, actions, pair, uploads });
+  // v5.0 (WORKFLOWS §5C): the hand-in files, streamed beside the rest of the Work view.
+  const files = (
+    // Its skeleton only when a version was handed in (the card then always shows); otherwise the
+    // card may stay empty, so it streams in below the stages with no placeholder to jump.
+    <Suspense
+      key="files"
+      fallback={hasHandin && data.submissions.length > 0 ? <HandinCardSkeleton /> : null}
+    >
+      <HandinFiles
+        taskId={task.id}
+        hasHandin={hasHandin}
+        names={names}
+        viewerId={viewer.id}
+        viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
+        onBehalfOf={actions.done?.onBehalfOf ?? null}
+        primaryName={name(task.primaryOwnerId)}
+        changeReason={
+          changeRequest?.reason
+            ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
+            : null
+        }
+      />
+    </Suspense>
+  );
+  const work = workPanel({ data, task, actions, pair, uploads, files });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });
   const activity = activityPanel({ data, names, viewerId: viewer.id });
   const details = detailsPanel({
@@ -511,6 +542,7 @@ function workPanel({
   actions,
   pair,
   uploads,
+  files,
 }: {
   data: TaskReads;
   task: LoadedTask;
@@ -518,6 +550,8 @@ function workPanel({
   pair: Pair;
   /** v4.5: the Uploads card (the Owner and the task's Admins only), or null. */
   uploads: ReactNode;
+  /** v5.0: the hand-in files (streamed), or nothing. */
+  files: ReactNode;
 }): ReactNode {
   const latest = data.submissions[0] ?? null;
   const locked = isLocked(task.state);
@@ -635,16 +669,20 @@ function workPanel({
     </Section>
   ) : null;
 
-  const ordered = handInFirst(task.state) ? [handIn, brief, stages] : [brief, stages, handIn];
+  // v5.0: the files sit with the hand-in once there is one, below the stages while it is open.
+  const ordered = handInFirst(task.state)
+    ? [handIn, files, brief, stages]
+    : [brief, stages, files, handIn];
   // The card always leads the Work view, open or closed, so the order never shifts between visits
   // (walk, 10 Dec 2026; was: first while open, last once closed).
   const parts = [uploads, ...ordered];
-  if (parts.every((part) => part === null)) {
-    return (
-      <p className="text-muted-foreground text-sm" data-slot="task-work-empty">
+  if ([uploads, handIn, brief, stages].every((part) => part === null)) {
+    return [
+      <p key="empty" className="text-muted-foreground text-sm" data-slot="task-work-empty">
         No brief or stages on this task.
-      </p>
-    );
+      </p>,
+      files,
+    ];
   }
   return parts;
 }

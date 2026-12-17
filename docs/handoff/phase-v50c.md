@@ -1,0 +1,22 @@
+# v5.0 "Hand in work": handoff (`phase-v50c`)
+
+> Builder session, 17 Dec 2026. Only this branch writes this file. Re-fit of `phase-v50b` (bundle on `hold/phase-v50b`, head 4bdbdfe1; its handoff lists the decisions) onto `main` c5233bef (v4.6.3). `phase-v50b` was never merged.
+
+## Decisions (all settled; none open)
+Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files may be added while a task is on hold, Mark done stays blocked by the hold; "Has hand-in" ON for existing task types; the global upload pill deferred; 12-level path rule split on "/"; "Removed in Drive" through `driveFilesSeen`.
+
+## What the re-fit changed (against `phase-v50b`)
+- **Shared core is `main`'s:** `core/upload` and `core/drive/{resumable,upload-session,endpoints}.ts` are v4.5's; the branch's copies were dropped. The adder now also uses v4.5's off-thread hasher (`createFileHasher`) and `xhrSendChunk`, and answers the engine's `sessionGone` (a session Google says is gone is never handed back; `/api/handin/start` takes `sessionGone`).
+- **Folders:** `v‹n›` sits inside `main`'s day-prefixed task folder (`TaskFolderInput.today`), with `drive_folder_claims` and the R3 re-make. New service-role `handin_folder_replace` backs the store's `replace` (a cached `v‹n›` folder found gone in Drive is made again).
+- **Migration `20261217165439_v50_handin_files`** (one file, via `pnpm db:new`, idempotent): `app.handin_manager` dropped, `app.upload_manager` used; `task_submit_done` = `main`'s with `app.upload_stop_link` kept beside the hand-in lines. **Proved:** applies on `main` + the old staging `20261125131800` / `140522`, and Done then has both the stop-link and the hand-in lines.
+- **pgTAP:** 186 (was 182; 129 tests, +4 for `handin_folder_replace`) and 187 (was 183). 40 and 49 count 85 kinds (main's 84 + `handin_space_held`).
+- **Screens on `src/app/(main)/(app)/…`:** the Files card on `/tasks/[id]` streams after v4.5's Uploads card (Uploads first, then the Files card in the hand-in order); Approvals "v2 · N files"; Settings → Task types "Has hand-in".
+- `e2e/drive-settings.spec.ts`: the cron answer carries both `uploads` (v4.5) and `handin` (v5.0). `playwright.config.ts`: `handin` joins the working-hours specs.
+
+## Checks (local)
+- typecheck, lint, format (changed files), unit 3586, pgTAP 165 files 9007 tests, build, budget (`/tasks/[id]` 817.1 KB): green.
+
+## Next
+1. e2e: handin, drive-settings, task page, approvals, settings task types (desktop/375/430).
+2. Guide text check, walk script for today's screens, release notes.
+3. Advisor approval → ONE push → PR (its run is the full run) → speed A/B → staging resumable upload if staging's Drive is connected → READY.

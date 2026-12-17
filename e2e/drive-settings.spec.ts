@@ -189,7 +189,8 @@ test.describe("the Owner", () => {
     expect((await page.request.post("/api/cron/drive-space-check")).status()).toBe(401);
     const run = await page.request.post("/api/cron/drive-space-check", { headers: CRON });
     expect(run.status()).toBe(200);
-    expect(await run.json()).toEqual({
+    const body = (await run.json()) as Record<string, unknown>;
+    expect(body).toEqual({
       job: "drive_space_check",
       checked: 0,
       alerts: 0,
@@ -197,6 +198,9 @@ test.describe("the Owner", () => {
       failed: [],
       // v4.5: the daily "Removed in Drive" pass over upload-link files (none here).
       uploads: { checked: 0, removed: 0, restored: 0 },
+      // v5.0: the daily "Removed in Drive" pass runs after it. With no Drive connected it reads
+      // nothing (files other specs handed in are skipped, so their count is not pinned here).
+      handin: { checked: 0, skipped: expect.any(Number) },
     });
   });
 });
