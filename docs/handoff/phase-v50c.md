@@ -20,5 +20,11 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - Guide: text for every role (Crew add files; Admin/Owner open files, Files vs Uploads note; Owner Has hand-in). Walk script and release notes updated for `phase-v50c` (phone, 375).
 - Design passes done by hand against DESIGN.md (no design plugins in this session); the screens are `phase-v50b`'s approved sample, unchanged apart from sitting under v4.5's Uploads card.
 
+## CI and gates (PR #230, head f7c6ce61)
+- Pushed 18 Dec 00:02 IST with the advisor's approval (main still c5233bef). PR #230.
+- Full run 50127259338: all green (typecheck/lint/format/unit/build, pgTAP, migrations check, all 12 Playwright shards). The local `/reports/end-of-day` red did not reproduce, so no "Flaky on main" entry.
+- Speed A/B (Owner, Admin, Crew): PASS. Reads differ only as declared (handin_versions, handin_counts). Table in `v50-release-notes-draft.md`.
+- Staging Drive gate: upload-roundtrip run 50128243562 (advisor-approved single dispatch) PASS on the phase-v50c preview: 5 files, MD5s and bytes match Drive, the link stopped by All files received.
+
 ## Next
-1. Advisor approval → ONE push → PR (its run is the full run) → speed A/B → staging resumable upload if staging's Drive is connected → READY.
+1. READY sent to the advisor. The Owner's phone walk on the preview (`v50-owner-walk-script.md`), then the advisor merges and the Owner tags.

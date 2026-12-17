@@ -1,6 +1,6 @@
 # MaxOff v5.0: hand in your work (release notes, draft)
 
-**Not released yet.** Release candidate: `phase-v50c` @ ‹sha at READY›. Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after his phone walk.
+**Not released yet.** Release candidate: `phase-v50c` @ `f7c6ce61` (any later commit is docs only). Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after the phone walk.
 This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 
 ## What the team will notice
@@ -27,8 +27,21 @@ This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 
 ## Speed
 
-> **PLACEHOLDER: SPEED TABLE GOES HERE.**
-> From the release-candidate probes: the task page and Approvals for the Owner, an Admin and a Crew member, and Settings → Task types for the Owner, this release's preview beside a preview of `main`. The gate: no screen slower than today in two runs in a row, and the task page's first-load JS never raised (817.1 KB on this branch). Do not mark READY until this table is in.
+Same-machine A/B in CI (PR #230 run 50127259338): release head `f7c6ce61` beside its merge base `c5233bef` (main), production builds behind the +150 ms proxy, 5 samples a route. Finished page (last byte) p50 in ms, head / base:
+
+| Screen | Role | Fresh | Kept-alive | Warm TTFB p50 (head) |
+|---|---|---|---|---|
+| A task page | Owner | 485 / 480 | 482 / 478 | 171 |
+| A task page | Admin | 488 / 481 | 483 / 479 | 173 |
+| A task page | Crew | 554 / 549 | 547 / 539 | 173 |
+| Approvals | Owner | 528 / 531 | 535 / 532 | 174 |
+| Approvals | Admin | 759 / 745 | 775 / 748 | 172 |
+| Tasks | Owner | 843 / 848 | 849 / 841 | 172 |
+| Tasks | Admin | 1064 / 1083 | 1057 / 1082 | 171 |
+| Tasks | Crew | 963 / 966 | 968 / 960 | 175 |
+| Settings | Owner | 170 / 168 | 168 / 167 | 168 |
+
+Speed gate **PASS** for all three roles (Owner 29 routes, Admin 25, Crew 16): no route's finished page slower than main beyond the limit (100 ms, or 10 % and 50 ms), every warm TTFB p50 under 600 ms. Reads differ only as declared: `+ POST /rest/v1/rpc/handin_versions` and `+ POST /rest/v1/rpc/handin_counts` (the Files list on the task page, the file counts on Approvals). The task page's first-load JS is 817.1 KB, within its budget, which was not raised.
 
 ## Under the hood
 1. Files go from the browser straight to Google Drive through a resumable upload the server opens (the v4.5 mechanism); the server never holds a file. Each finished file is checked against Google's own record (size and checksum).

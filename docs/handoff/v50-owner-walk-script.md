@@ -1,6 +1,6 @@
 # MaxOff v5.0 "Hand in work": the Owner's phone walk (about 20 minutes)
 
-Use the **installed app on your phone** (a 375 px-wide phone is the size checked), on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate ‹sha at READY›), never on the live app. Part of it is on a laptop (adding a folder), and part needs the **studio's Google account** in your browser (opening files in Drive).
+Use the **installed app on your phone** (a 375 px-wide phone is the size checked), on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `f7c6ce61` (any later commit is docs only)), never on the live app. Part of it is on a laptop (adding a folder), and part needs the **studio's Google account** in your browser (opening files in Drive).
 You need three sign-ins: you (Owner), the test Admin, the test Crew member.
 Before you start, have ready:
 - the studio Drive connected on the preview (Settings → Google Drive says "Connected");
