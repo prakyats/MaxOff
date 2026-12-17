@@ -67,8 +67,8 @@ describe("the Tasks card's month (v3.7)", () => {
         },
         "Nov",
       ),
-    ).toBe("50 of 56 · Nov, same point: 84%");
-    expect(onTimeWords(EMPTY_TASKS_MONTH, "Nov")).toBe("Nov, same point: none");
+    ).toBe("50 of 56 · 84% by now in Nov");
+    expect(onTimeWords(EMPTY_TASKS_MONTH, "Nov")).toBe("none by now in Nov");
     expect(mostOpenWords([])).toBe("No open tasks");
     expect(
       mostOpenWords([

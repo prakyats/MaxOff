@@ -316,8 +316,11 @@ export function AdminCard({
             className="text-muted-foreground block text-xs font-normal"
             data-slot="admin-card-sub"
           >
-            {clients} {clients === 1 ? "client" : "clients"} · {totals.planned}{" "}
-            {totals.planned === 1 ? "deliverable" : "deliverables"} {periodWords}
+            {clients} {clients === 1 ? "client" : "clients"} ·{" "}
+            {/* v3.15 O3: "14 deliverables this month" stays together, never an orphan word. */}
+            <span className="whitespace-nowrap">
+              {totals.planned} {totals.planned === 1 ? "deliverable" : "deliverables"} {periodWords}
+            </span>
           </span>
         </h3>
         <StatusChip status={group.status} />

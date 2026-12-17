@@ -887,7 +887,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/reports",
               },
               {
-                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("Nov, same point: 84%"); then the revision loops. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
+                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("84% by now in Nov"); then the revision loops. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
                 shot: "owner/reports-tasks",
               },
               {

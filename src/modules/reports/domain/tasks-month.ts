@@ -78,13 +78,14 @@ export function lateWords(late: number): string {
 }
 
 /**
- * The On time cell's words after "On time": "50 of 56 · Nov, same point: 84%" (this month's on time
- * of completed, then last month's share at the same working day), "Nov, same point: none" when it
- * had none; nothing completed this month says so.
+ * The On time cell's words after "On time": "50 of 56 · 84% by now in Nov" (this month's on time
+ * of completed, then last month's share at the same working day; v3.15 O3), "none by now in Nov"
+ * when it had none; nothing completed this month says so.
  */
 export function onTimeWords(month: TasksMonth, lastMonthShort: string): string {
   const last = percent(month.prevOnTime, month.prevOwnedCompleted);
-  const before = `${lastMonthShort}, same point: ${last === null ? "none" : `${last}%`}`;
+  // v3.15 O3 (owner, 10 Dec 2026): shorter, so the cell fits two lines at 375 px.
+  const before = `${last === null ? "none" : `${last}%`} by now in ${lastMonthShort}`;
   return month.ownedCompleted > 0
     ? `${month.onTime} of ${month.ownedCompleted} · ${before}`
     : before;

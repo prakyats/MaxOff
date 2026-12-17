@@ -87,7 +87,7 @@ export function LandingCard({
         ) : null}
       </header>
       {sub ? (
-        <div className="text-muted-foreground -mt-3 text-sm" data-slot={`${slot}-sub`}>
+        <div className="text-muted-foreground -mt-3 text-sm text-pretty" data-slot={`${slot}-sub`}>
           {sub}
         </div>
       ) : null}
@@ -183,7 +183,7 @@ export function LandingRowReserved({ slot }: { slot: string }) {
 
 /**
  * A card's figure cell (Tasks, Team, Money; the locked design's pair): the figure on its own line,
- * then muted words ("On time · 50 of 56 · Nov, same point: 84%"). The words wrap, never cut
+ * then muted words ("On time · 50 of 56 · 84% by now in Nov"). The words wrap, never cut
  * (owner: no truncation without a way to read the rest), in a box two lines tall, so every cell
  * holds its height (v3.11, advisor's walk 8 Dec 2026).
  */
@@ -198,7 +198,7 @@ export function LandingCell({
   figure: ReactNode;
   /** The cell's words ("On time", "Revision loops"). */
   label: string;
-  /** More words on the same line, after " · " ("50 of 56 · Nov, same point: 84%"). */
+  /** More words on the same line, after " · " ("50 of 56 · 84% by now in Nov"). */
   second?: ReactNode;
   /** "warn": the figure in amber (something to look at). */
   tone?: "warn" | undefined;
@@ -213,7 +213,8 @@ export function LandingCell({
       >
         {figure}
       </strong>
-      <p className="text-muted-foreground min-h-8 text-xs leading-4 break-words">
+      {/* v3.15 O3: lines break evenly, never leaving one word alone on the last line. */}
+      <p className="text-muted-foreground min-h-8 text-xs leading-4 text-pretty break-words">
         {label}
         {second ? <> · {second}</> : null}
       </p>
