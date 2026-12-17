@@ -722,9 +722,12 @@ export async function streamedHeights(
  * own link or button, which the controls leave out.
  */
 export async function controlHits(row: Locator, opener: string): Promise<string[]> {
-  // A point outside the viewport hits nothing (`elementFromPoint` is null): the row is brought
-  // into view first, so what is measured is what covers a control, never the screen's edge.
-  await row.scrollIntoViewIfNeeded();
+  // A point outside the viewport hits nothing (`elementFromPoint` is null), and the fixed bands
+  // (the push band and the bottom bar at the foot, the title bar on top) cover what sits under
+  // them mid-scroll: the row is measured at the viewport's centre, clear of both, so what is found
+  // is what covers a control in the row itself, never the screen's edge or a band.
+  // (`scrollIntoViewIfNeeded` parks it at the edge, under the push band: run on 8d15ed3.)
+  await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
   return row.evaluate((li, openerSelector) => {
     const controls = [
       ...li.querySelectorAll<HTMLElement>("button, a[href], [role='checkbox']"),
