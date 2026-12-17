@@ -6959,6 +6959,19 @@ export type Database = {
         }[];
       };
       morning_message_preview: { Args: never; Returns: Json };
+      my_undated_deliverables: {
+        Args: never;
+        Returns: {
+          client_id: string;
+          client_name: string;
+          cycle_label: string;
+          item_id: string;
+          project_id: string;
+          project_name: string;
+          since: string;
+          title: string;
+        }[];
+      };
       notifications_inbox: {
         Args: { p_limit: number; p_offset: number; p_unread_only: boolean };
         Returns: {

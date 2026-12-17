@@ -128,6 +128,22 @@ create function pg_temp.last(k text, kind text) returns public.notifications lan
 $$;
 create function pg_temp.total() returns bigint language sql stable security definer as $$
   select count(*) from public.notifications
+  where kind not in ('deliverables_need_dates', 'deliverables_undated_owner')
+$$;
+-- v3.16 (owner 17 Dec 2026, "Dates first"): the 08:00 run also chases undated deliverables every working
+-- morning (deliverables_need_dates to the Admin, deliverables_undated_owner to the Owner after 2 working
+-- days; pgTAP 153 and 184 test them). This suite's counts are of everything else the run sends.
+create function pg_temp.dates_kinds() returns bigint language sql stable security definer as $$
+  select count(*) from public.notifications
+  where kind in ('deliverables_need_dates', 'deliverables_undated_owner')
+$$;
+create function pg_temp.alerts_besides_dates(p_now timestamptz) returns integer language plpgsql security definer as $$
+declare
+  v_before bigint := pg_temp.dates_kinds();
+  v_sent integer := app.client_work_alerts(p_now);
+begin
+  return v_sent - (pg_temp.dates_kinds() - v_before)::integer;
+end;
 $$;
 -- The item of that title in the project's current (or one-time) cycle: the earliest cycle not ended.
 create function pg_temp.item(p text, t text) returns public.project_items language sql stable security definer as $$
@@ -199,6 +215,9 @@ select public.project_complete(pg_temp.fx('pc'));
 select public.client_activate(pg_temp.fx('client_a'));
 select public.client_activate(pg_temp.fx('client_b'));
 select public.client_close(pg_temp.fx('client_x'), null);
+-- Every day a working day, so the v3.16 dates notices do not depend on the weekday the suite runs on.
+update public.org_settings set weekly_off_days = '{}';
+delete from public.holidays;
 select pg_temp.as_system();
 select pg_temp.clear();
 
@@ -224,12 +243,12 @@ select is((select count(*)::integer from public.project_cycles where generated_b
 -- Made at 00:00 IST (the trigger stamps now(); this run is today's midnight).
 update public.project_cycles set ready_armed_at = pg_temp.at(0, '00:00') where generated_by = 'schedule';
 select is(app.client_work_alerts(pg_temp.at(0, '07:59')), 0, 'nothing before 08:00 IST');
--- v3.0.2: the same run also nudges each Admin, once per client per cycle, about the new cycles' undated
--- deliverables (deliverables_no_date), so 2 + 2.
-select is(app.client_work_alerts(pg_temp.at(0, '08:00')), 4, 'at 08:00 IST: one combined notice per Admin (and the no-date nudges)');
+-- v3.16: the same run also tells each Admin, every working morning, how many of their deliverables have
+-- no date (deliverables_need_dates; today is a working day here).
+select is(pg_temp.alerts_besides_dates(pg_temp.at(0, '08:00')), 2, 'at 08:00 IST: one combined notice per Admin');
 select is((select string_agg(m.role::text, ',' order by m.role) from public.notifications x
-           join public.members m on m.id = x.recipient_id where x.kind = 'deliverables_no_date'),
-  'admin,admin', 'v3.0.2: one no-date nudge per client, to its Admin only');
+           join public.members m on m.id = x.recipient_id where x.kind = 'deliverables_need_dates'),
+  'admin,admin', 'v3.16: one dates notice per Admin, to the Admins only');
 select is((select string_agg(p.name || '=' || c.generated_by || '/' || c.period_start::text || '/' || (c.created_by is null)::text, ', ' order by p.name)
            from public.project_cycles c join public.projects p on p.id = c.project_id
            where p.id in (pg_temp.fx('pm1'), pg_temp.fx('pm2'), pg_temp.fx('pw'), pg_temp.fx('pb'))),
@@ -265,11 +284,11 @@ select is((select string_agg(kind || '/' || (answers_at = pg_temp.at(0, '00:00')
            where entity_id in (select id from public.project_cycles where project_id = pg_temp.fx('pb')) and kind <> 'no_date_notice'),
   'cycle_generated/true', 'the send is recorded, answering the cycle''s arming');
 select is(app.client_work_alerts(pg_temp.at(0, '08:05')), 0, 'the next run sends nothing twice');
-select is(app.client_work_alerts(pg_temp.at(1, '08:00')), 0, 'nor the next morning');
+select is(pg_temp.alerts_besides_dates(pg_temp.at(1, '08:00')), 0, 'nor the next morning (its dates notices aside)');
 
 -- Idempotent --------------------------------------------------------------------------------------------
 select is(app.cycle_generate(now()), 0, 'a second run creates nothing');
-select is(pg_temp.total(), 4::bigint, 'and tells nobody again (the 08:00 notices and nudges only)');
+select is(pg_temp.total(), 2::bigint, 'and tells nobody again (the 08:00 notices only; the dates notices are left out of the count)');
 select is(app.cycle_generate(now() - interval '1 minute'), 0, 'an early re-run neither');
 
 -- A manual start is kept; the next period comes on its night ---------------------------------------

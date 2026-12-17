@@ -1,11 +1,13 @@
--- v3.0.2 (owner 1 Dec 2026, "Nudge Admins about dates"; advisor 2 Dec): app.client_work_alerts's last
--- section tells a client's Admin, once per client per cycle, how many of that client's deliverables in a
--- running cycle have no planned date (deliverables_no_date). The Admin gets it; Crew never; a second run
--- sends nothing (armed once per cycle: no_date_notice); nothing for a client with none undated, for a
--- client the Owner runs, or for a held project.
+-- v3.0.2's no-date nudge, as v3.16 "Dates first" replaced it (owner 17 Dec 2026, Option B): the last
+-- section of app.client_work_alerts now tells each Admin, every working morning while any deliverable of a
+-- client they run has no date, ONE deliverables_need_dates for all their clients (no longer once per
+-- client per cycle). The Admin gets it; Crew never; a second run the same morning sends nothing; the next
+-- working morning sends again while any are left; a day off sends nothing; nothing for a client with none
+-- undated, one the Owner runs, one with no Admin, or a held project. The once-a-cycle kind is never
+-- written any more. (The Owner's 2-working-day notice and the read: pgTAP 184.)
 begin;
 create extension if not exists pgtap;
-select plan(17);
+select plan(18);
 
 create temp table fx (key text primary key, id uuid not null) on commit drop;
 insert into fx values
@@ -73,73 +75,73 @@ insert into public.project_cycles (id, org_id, project_id, period_start, period_
 insert into public.project_items (org_id, project_id, cycle_id, origin_cycle_id, title, position, planned_date, state)
 values (pg_temp.fx('org'), pg_temp.fx('proj5'), pg_temp.fx('cyc5'), pg_temp.fx('cyc5'), 'Undated 152 g', 'a', null, 'open');
 
-select ok(exists (select 1 from public.notification_kinds k where k.kind = 'deliverables_no_date'
+-- Every day a working day, so the run does not depend on the weekday the suite runs on.
+update public.org_settings set weekly_off_days = '{}' where org_id = pg_temp.fx('org');
+delete from public.holidays where org_id = pg_temp.fx('org');
+
+select ok(exists (select 1 from public.notification_kinds k where k.kind = 'deliverables_need_dates'
                   and not k.actionable and not k.always_email and k.in_app),
   'the kind: in-app and push, never email');
 
--- Outside the morning window (08:00 to before 08:30 IST) the job sends nothing, the nudge included.
+-- Outside the morning window (08:00 to before 08:30 IST) the job sends nothing, the notice included.
 select is(app.client_work_alerts(pg_temp.morning() + interval '2 hours 25 minutes'), 0,
   'at 10:30 IST the job sends nothing');
-select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_no_date'), 0,
-  'and no deliverables_no_date notice is written outside the window');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_need_dates'), 0,
+  'and no deliverables_need_dates notice is written outside the window');
 
 select lives_ok($$ select app.client_work_alerts(pg_temp.morning()) $$, 'the 08:00 job runs');
 
-select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client')),
-  1, 'the client''s Admin is told once about the client''s undated deliverables');
 select results_eq(
-  $$ select n.recipient_id, n.title, n.link from public.notifications n
-     where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client') $$,
-  $$ values (pg_temp.fx('admin'), '2 deliverables in Nudge client 152 have no date'::text,
-             '/clients/' || pg_temp.fx('client')) $$,
-  'to the Admin: "2 deliverables in ‹client› have no date", opening the client');
+  $$ select n.recipient_id, n.title, n.body, n.link from public.notifications n
+     where n.kind = 'deliverables_need_dates' $$,
+  $$ values (pg_temp.fx('admin'), '2 deliverables need a date'::text,
+             'Nudge client 152 2. Set them on Today.'::text, '/today?dates=1'::text) $$,
+  'one notice, to the Admin: "2 deliverables need a date", by client, opening Today''s Set dates');
 select is((select count(*)::integer from public.notifications n
            join public.members m on m.id = n.recipient_id
-           where n.kind = 'deliverables_no_date' and m.role = 'staff'),
+           where n.kind = 'deliverables_need_dates' and m.role = 'staff'),
   0, 'Crew are never told');
 select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date'
-             and n.entity_id in (pg_temp.fx('client2'), pg_temp.fx('client3'), pg_temp.fx('client4'))),
-  0, 'nothing for a client with none undated, one the Owner runs, or a held project');
-select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client5')),
-  0, 'nothing for a client with no Admin (nobody to tell; the Owner sees it on Today)');
+           where n.kind = 'deliverables_need_dates' and n.recipient_id = pg_temp.fx('owner')),
+  0, 'not the Owner: a client he runs, or one with no Admin, is never chased');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_no_date'), 0,
+  'the once-a-cycle deliverables_no_date is never written any more');
 
 select lives_ok($$ select app.client_work_alerts(pg_temp.morning() + interval '10 minutes') $$, 'a second run');
-select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client')),
-  1, 'no duplicate: once per client per cycle');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_need_dates'),
+  1, 'no duplicate: once per Admin per morning');
 select is((select count(*)::integer from public.client_work_alerts a
-           where a.kind = 'no_date_notice' and a.entity_id = pg_temp.fx('cyc')),
-  1, 'the cycle is marked told once');
+           where a.kind = 'no_date_daily' and a.entity_id = pg_temp.fx('admin') and a.armed_for = app.today_ist()),
+  1, 'the Admin is marked told for the day');
 
--- The next morning: the cycle was told, so nothing again.
+-- A date for one: the next working morning names the one left.
+update public.project_items set planned_date = (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date
+  where title = 'Undated 152 a' and project_id = pg_temp.fx('proj');
+-- The next morning, if this month still runs then; otherwise the same check on this morning's date
+-- would be another month, so the test moves the cycle's end with it.
+update public.project_cycles set period_end = greatest(period_end, app.today_ist() + 2)
+  where id = pg_temp.fx('cyc');
 select lives_ok($$ select app.client_work_alerts(pg_temp.morning() + interval '1 day') $$, 'the next morning''s run');
-select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client')),
-  1, 'the next morning: no repeat for the same cycle');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_need_dates'),
+  2, 'the next working morning: told again while any are left');
+select is((select n.title from public.notifications n where n.kind = 'deliverables_need_dates'
+           order by n.created_at desc, n.title limit 1),
+  '1 deliverable needs a date', 'naming the one left (Nudge client 152 1)');
 
--- A new cycle (next month) with an undated deliverable: the client's Admin is told again, about it.
-insert into public.project_cycles (id, org_id, project_id, period_start, period_end, label, state, generated_by) values
-  (pg_temp.fx('cycnext'), pg_temp.fx('org'), pg_temp.fx('proj'),
-   (date_trunc('month', app.today_ist()) + interval '1 month')::date,
-   (date_trunc('month', app.today_ist()) + interval '2 months - 1 day')::date, 'Next month', 'open', 'manual');
-insert into public.project_items (org_id, project_id, cycle_id, origin_cycle_id, title, position, planned_date, state)
-values (pg_temp.fx('org'), pg_temp.fx('proj'), pg_temp.fx('cycnext'), pg_temp.fx('cycnext'), 'Undated 152 h', 'a', null, 'open');
-select lives_ok($$ select app.client_work_alerts(
-  ((date_trunc('month', app.today_ist()) + interval '1 month')::date::timestamp + time '08:05') at time zone 'Asia/Kolkata') $$,
-  'the first morning of the new cycle');
-select is((select count(*)::integer from public.notifications n
-           where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client')),
-  2, 'a new cycle with undated deliverables: told again');
--- Both notices are written in this one transaction (the same created_at), so both titles are read.
-select results_eq(
-  $$ select n.title from public.notifications n
-     where n.kind = 'deliverables_no_date' and n.entity_id = pg_temp.fx('client') order by n.title $$,
-  $$ values ('1 deliverable in Nudge client 152 has no date'::text),
-            ('2 deliverables in Nudge client 152 have no date') $$,
-  'the new one names the running cycle''s undated deliverable (the first named this month''s two)');
+-- A day off: nothing.
+update public.org_settings set weekly_off_days = array[extract(dow from app.today_ist() + 2)::smallint]
+  where org_id = pg_temp.fx('org');
+select is(app.client_work_alerts(pg_temp.morning() + interval '2 days'), 0, 'a day off: the job sends nothing');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_need_dates'),
+  2, 'and no dates notice on a day off');
+
+-- Every one dated: nothing more.
+update public.org_settings set weekly_off_days = '{}' where org_id = pg_temp.fx('org');
+update public.project_items set planned_date = app.today_ist() + 2
+  where title = 'Undated 152 b' and project_id = pg_temp.fx('proj');
+select lives_ok($$ select app.client_work_alerts(pg_temp.morning() + interval '3 days') $$, 'a morning with none left');
+select is((select count(*)::integer from public.notifications n where n.kind = 'deliverables_need_dates'),
+  2, 'none undated: nothing sent');
 
 select * from finish();
 rollback;
