@@ -66,12 +66,28 @@ export function eodSavedDay(row: {
 
 // The calendar ------------------------------------------------------------------------------------
 
-/** One scale for the three bars: a figure of 8 or more fills the cell (locked design). */
-export const EOD_BAR_FULL = 8;
+/**
+ * v3.15 E2 (owner, 10 Dec 2026): two scales, never capped. Done and completed share the month's
+ * busiest day ("work"); overdue has its own, the month's highest overdue, so a month of 20+ overdue
+ * no longer fills every cell and hides the done bars' differences.
+ */
+export type EodScales = { work: number; overdue: number };
 
-/** A bar's height as a share of the cell's bar box, 0–100. */
-export function eodBarHeight(value: number): number {
-  return Math.round((Math.min(Math.max(value, 0), EOD_BAR_FULL) / EOD_BAR_FULL) * 100);
+export function eodScales(cells: readonly Pick<EodCalendarCell, "bars">[]): EodScales {
+  let work = 1;
+  let overdue = 1;
+  for (const cell of cells) {
+    if (!cell.bars) continue;
+    work = Math.max(work, cell.bars.done, cell.bars.tasks);
+    overdue = Math.max(overdue, cell.bars.overdue);
+  }
+  return { work, overdue };
+}
+
+/** A bar's height as a share of the cell's bar box, 0–100, on its scale (its month's highest). */
+export function eodBarHeight(value: number, full: number): number {
+  const top = Math.max(1, full);
+  return Math.round((Math.min(Math.max(value, 0), top) / top) * 100);
 }
 
 export type EodCalendarCell = {

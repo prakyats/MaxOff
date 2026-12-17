@@ -237,7 +237,12 @@ test.describe("Reports → End of day, as the Owner", () => {
       await expect(page.locator('[data-slot="eod-quiet"]')).toBeVisible();
       return;
     }
-    for (const label of ["Deliverables done", "Overdue now", "Tasks completed", "Wait for you"]) {
+    for (const label of [
+      "Deliverables done",
+      "Overdue now",
+      "Tasks completed",
+      "Waiting in Approvals",
+    ]) {
       await expect(strip).toContainText(label);
     }
     await expect(page.locator("main")).not.toContainText("Approved ·");

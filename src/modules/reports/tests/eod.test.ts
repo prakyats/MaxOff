@@ -15,6 +15,7 @@ import {
   eodHref,
   eodListEntries,
   eventDetail,
+  daysLateWords,
   groupCount,
   CLIENT_WORK_GROUPS,
   clientAdminName,
@@ -339,8 +340,23 @@ describe("words", () => {
       "1 comp leave taken back",
       "2 expense claims decided",
     ]);
-    expect(groupCount(report().tasks.completed)).toBe("2 · 1 freelance");
-    expect(groupCount(report().tasks.overdue)).toBe("1");
+    expect(groupCount(report().tasks.completed, "completed")).toBe(
+      "2 completed, 1 by a freelancer",
+    );
+    expect(groupCount(report().tasks.overdue, "overdue")).toBe("1");
+    expect(groupCount({ count: 2, freelance: 1, more: 0, items: [] }, "overdue")).toBe(
+      "2 overdue, 1 by a freelancer",
+    );
+    expect(groupCount({ count: 5, freelance: 2, more: 0, items: [] }, "overdue")).toBe(
+      "5 overdue, 2 by freelancers",
+    );
+  });
+
+  it("says how late an overdue deliverable is on the day (v3.15 E3)", () => {
+    expect(daysLateWords("2026-10-29", "2026-12-11")).toBe("43 days late");
+    expect(daysLateWords("2026-12-10", "2026-12-11")).toBe("1 day late");
+    expect(daysLateWords("2026-12-11", "2026-12-11")).toBeNull();
+    expect(daysLateWords(undefined, "2026-12-11")).toBeNull();
   });
 
   it("details a task, an approver and an event", () => {

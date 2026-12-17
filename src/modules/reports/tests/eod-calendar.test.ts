@@ -4,6 +4,7 @@ import { addISTDays } from "@/core/time";
 
 import {
   eodBarHeight,
+  eodScales,
   cellLabel,
   eodCalendar,
   eodPaceAverage,
@@ -61,12 +62,23 @@ describe("eodSavedDay", () => {
   });
 });
 
-describe("eodBarHeight", () => {
-  it("one scale: 8 fills the cell, more is capped, 0 is empty", () => {
-    expect(eodBarHeight(8)).toBe(100);
-    expect(eodBarHeight(12)).toBe(100);
-    expect(eodBarHeight(2)).toBe(25);
-    expect(eodBarHeight(0)).toBe(0);
+describe("eodBarHeight and eodScales (v3.15 E2: two scales, never capped)", () => {
+  it("scales a bar to its month's highest, never past the box", () => {
+    expect(eodBarHeight(22, 22)).toBe(100);
+    expect(eodBarHeight(11, 22)).toBe(50);
+    expect(eodBarHeight(30, 22)).toBe(100);
+    expect(eodBarHeight(0, 0)).toBe(0);
+  });
+
+  it("keeps done and completed on one scale and overdue on its own", () => {
+    const bars = (done: number, tasks: number, overdue: number) => ({
+      bars: { done, tasks, overdue },
+    });
+    expect(eodScales([bars(3, 5, 20), bars(6, 2, 22), { bars: null }])).toEqual({
+      work: 6,
+      overdue: 22,
+    });
+    expect(eodScales([])).toEqual({ work: 1, overdue: 1 });
   });
 });
 

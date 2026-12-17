@@ -122,7 +122,22 @@ test.describe("the Owner's reports", () => {
       await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
       // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
       const id = await rows.first().getAttribute("data-member");
-      await expect(page.locator(`#person-${id}`)).toHaveCount(1);
+      await expect(page.locator(`#person-${id}`)).toHaveCount(1); // v3.15 T1: plain words. A phone card: the counts line, then the facts line; a laptop:
+      // the one-line header and the column meanings in a footnote.
+      const narrow = (page.viewportSize()?.width ?? 1280) < 768;
+      if (narrow) {
+        await expect(rows.first().locator('[data-slot="person-counts"]')).toHaveText(
+          /^\d+ done · \d+ open · \d+ overdue$/,
+        );
+        await expect(rows.first().locator('[data-slot="person-facts"]')).toContainText(
+          /^Sent back \d+ · First handed in .+ · Noted within .+$/,
+        );
+      } else {
+        await expect(employees).toContainText("First handed in");
+        await expect(employees).toContainText("Noted within");
+        await expect(employees).not.toContainText("Loops");
+      }
+      await expect(page.locator('[data-slot="people-footnote"]')).toBeVisible();
     }
   });
 

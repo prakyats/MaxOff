@@ -27,7 +27,8 @@
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | Admin release: v3.14 Admin's Reports | `phase-v314-admin-reports` @ a9ab8f78 (#223), local ahead | full CI green on a9ab8f78 (run 3, one owner-OK'd re-run of launch.spec:337); **not merged on its own**. Built locally (17 Dec, GO): O3 and v3.16 without the client page (migration 20261217120000, pgTAP 184; 153/40/69/71 updated; typecheck, lint, format, unit, build, budget green) | client Overview redesign approved → O1 + the client-page dates card → check → ONE push (advisor approval) → full CI + A/B → one walk → merge → tag | `docs/handoff/phase-v314-admin-reports.md` |
-| v3.15a/b Reports polish | bundles on `hold/reports-v314-v315`; local `phase-v315a-reports-polish` | paused; the bundles carry a stale v3.14 migration copy | after the Admin release: rebuild by hand on it, drop O1/O3 and the stale migration | branch handoff |
+| v3.15a Reports polish (Owner) | `phase-v315a-reports-polish` (local, from main be7b8b0) | rebuilt (E1–E3, T1, T2); migration 20261217130000, pgTAP 185; `pnpm check` green 17 Dec | push (advisor approval) → full CI + A/B → owner walk | `docs/handoff/phase-v315a-reports-polish.md` |
+| v3.15b Reports polish | bundle on `hold/reports-v314-v315` (1c593c6) | paused | after v3.15a: rebuild, drop O1/O3 | `docs/handoff/phase-v315b-reports-polish.md` |
 | v5.0 Hand-in files | bundle on `hold/phase-v50b` | paused | re-fit on main (drop v4.5 duplicates, new migration time) | branch handoff |
 | v6.0 Admin calendar | bundle on `hold/phase-v60` (096a539f); #154 is older | paused | re-fit from the bundle | branch PROGRESS |
 | v6.5 Team view | `phase-v65` | paused; based on old v6.0 | rebase on v6.0's final | branch PROGRESS |
