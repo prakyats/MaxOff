@@ -307,6 +307,48 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     ]);
   });
 
+  test("the header's back from a day opened on the person's month returns to that month", async ({
+    page,
+  }, info) => {
+    const { memberId, month } = await arrange(info);
+    await runInstalled(page);
+    await signInOwner(page);
+    await page.goto("/reports");
+    await hydrated(page);
+    // Owner, 17 Dec: Reports → Month → a person → a day → back landed on People.
+    await page.locator('[data-slot="landing-team-open"]').click();
+    await expect(page).toHaveURL(/\/reports\/month$/);
+    await page.getByRole("link", { name: "Previous month" }).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/month\\?month=${month}$`));
+    await page
+      .locator('[data-slot="team-month-row"]')
+      .filter({ hasText: personName(info) })
+      .getByRole("link")
+      .click();
+    const personMonth = new RegExp(`/people/${memberId}/month\\?month=${month}$`);
+    await expect(page).toHaveURL(personMonth);
+    const dayLink = page.locator(`[data-slot="day-calendar"] [data-date="${month}-10"] a`);
+    await dayLink.scrollIntoViewIfNeeded();
+    const scrolled = await page.evaluate(() => window.scrollY);
+    await dayLink.click();
+    const day = page.locator('[data-slot="history-sheet"]');
+    await expect(day).toBeVisible();
+    // The day's sheet is the top layer: the gesture closes it, leaving Attendance.
+    await page.goBack();
+    await expect(day).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/people/${memberId}/attendance`));
+    // The header's back names the person's month and lands there, scroll kept.
+    const back = page.locator('[data-slot="page-back"]:visible');
+    await expect(back).toHaveAccessibleName("Back to Month");
+    await back.click();
+    await expect(page).toHaveURL(personMonth);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+    // From the person's month, back still returns to Reports → Month, then Reports.
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`/reports/month\\?month=${month}$`));
+    await expectBackStack(page, [{ url: /\/reports$/ }]);
+  });
+
   test("+ n more opens everyone to pay; back closes it only", async ({ page }, info) => {
     await arrange(info);
     // Five people with an approved claim, whatever other specs left (removed afterwards).
