@@ -37,7 +37,9 @@ import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
 
 const owner = USERS.owner;
 const admin = USERS.admin;
-const nameOf = (info: TestInfo, what: string) => `Revenue ${what} (${info.project.name})`;
+// Fixture clients are run by the seeded Admin, whose Reports names them (v3.14): never the word
+// "Revenue", which the Admin's no-Revenue assertions look for.
+const nameOf = (info: TestInfo, what: string) => `Money ${what} (${info.project.name})`;
 
 const today = todayIST();
 const monthStart = `${today.slice(0, 8)}01`;
