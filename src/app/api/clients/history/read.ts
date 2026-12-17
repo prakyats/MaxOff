@@ -6,10 +6,12 @@ import { ACTIVITY_LIMIT } from "@/core/activity";
 import { AppError } from "@/core/errors";
 import { can } from "@/core/permissions";
 import { assertPermission } from "@/core/permissions/server";
+import { addISTDays, isISODate, istDayStart } from "@/core/time";
 import {
   describeProjectActivity,
   listClientProjects,
   listProjectsActivity,
+  listSendBacks,
 } from "@/modules/client-work";
 import {
   type ActivityLine,
@@ -23,7 +25,14 @@ import { listDirectory } from "@/modules/team";
 /** What the client page's History sheet shows: the newest lines, and the cap when more were cut. */
 export type ClientHistoryData = { lines: ActivityLine[]; limitedTo: number | null };
 
-const inputSchema = z.object({ clientId: z.uuid() });
+const isoDate = z.string().refine(isISODate);
+const inputSchema = z
+  .object({ clientId: z.uuid(), from: isoDate.optional(), to: isoDate.optional() })
+  .refine(
+    (input) =>
+      (input.from === undefined) === (input.to === undefined) &&
+      (input.from === undefined || input.to === undefined || input.from <= input.to),
+  );
 
 /**
  * A client's history (3.4, PRODUCT §4.4; the header's History sheet since the v1.8 consistency
@@ -37,7 +46,7 @@ const inputSchema = z.object({ clientId: z.uuid() });
 export async function readClientHistory(input: unknown): Promise<ClientHistoryData> {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION");
-  const { clientId } = parsed.data;
+  const { clientId, from, to } = parsed.data;
   const viewer = await assertPermission(["clients.manage", "clients.edit_assigned"]);
   const [client, members, contacts, projects] = await Promise.all([
     getClient(clientId),
@@ -46,6 +55,25 @@ export async function readClientHistory(input: unknown): Promise<ClientHistoryDa
     listClientProjects(clientId),
   ]);
   if (!client) throw new AppError("NOT_FOUND");
+  if (from !== undefined && to !== undefined) {
+    // v3.9: the Deliverables summary's "Sent back n times" opens this: the client's deliverables
+    // sent back in that IST period (the window `report_client_board_v3` counts), newest first.
+    const names = Object.fromEntries(members.map((member) => [member.id, member.fullName]));
+    const projectNames = Object.fromEntries(projects.map((project) => [project.id, project.name]));
+    const rows = await listSendBacks(
+      projects.map((project) => project.id),
+      istDayStart(from),
+      istDayStart(addISTDays(to, 1)),
+    );
+    const lines = rows.slice(0, ACTIVITY_LIMIT).map((row, index) => ({
+      id: index,
+      at: row.at,
+      actor: names[row.reviewerId] ?? "Someone",
+      text: `sent back ${row.title} (${projectNames[row.projectId] ?? "a project"})`,
+      ...(row.reason ? { note: row.reason } : {}),
+    }));
+    return { lines, limitedTo: rows.length > ACTIVITY_LIMIT ? ACTIVITY_LIMIT : null };
+  }
   // The client's projects' own entries (7.3): created, started, completed, cancelled, reopened,
   // their details; an item's history lives on its project's page. Merged newest first.
   const [clientEntries, projectEntries] = await Promise.all([

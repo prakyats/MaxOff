@@ -4,7 +4,12 @@ import { cache } from "react";
 
 import { createServerSupabase } from "@/core/db/server";
 
-import { type RevenueMonth, toRevenueMonth } from "../domain/revenue";
+import {
+  type MonthTotalsRow,
+  type RevenueMonth,
+  toMonthTotalsRows,
+  toRevenueMonth,
+} from "../domain/revenue";
 
 /**
  * The Revenue page's month in one read (9.2; DATA-MODEL §7, WORKFLOWS §6): the retainer cycles
@@ -19,4 +24,19 @@ export const readRevenueMonth = cache(async (month: string | null): Promise<Reve
   const { data, error } = await supabase.rpc("revenue_month_read", month ? { month } : {});
   if (error) throw error;
   return toRevenueMonth(data);
+});
+
+/**
+ * v3.6: the six months ending at `month` (its first day; null: this IST month), each added up as
+ * the page adds up one month (`revenue_months_summary`, Owner only). Started only after the page's
+ * own `finance.view` check, like the month's read. `cache()`d per request.
+ */
+export const readRevenueMonths = cache(async (month: string | null): Promise<MonthTotalsRow[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc(
+    "revenue_months_summary",
+    month ? { last_month: month } : {},
+  );
+  if (error) throw error;
+  return toMonthTotalsRows(data);
 });

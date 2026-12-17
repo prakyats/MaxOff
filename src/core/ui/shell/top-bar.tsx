@@ -2,30 +2,29 @@ import { BellIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { Button } from "@/core/ui/primitives/button";
 import { ThemeToggle } from "@/core/ui/theme/theme-toggle";
 
-import { UserMenu } from "./user-menu";
 import type { ShellViewer } from "./viewer";
 
 /**
  * The laptop's top bar (`md` up): sticky, 56 px (FINAL 6, V5b major change 9: slim, no empty
  * band), with the bell (the outline glyph at 20 px, its count a pill offset top-right outside it,
- * `NavBadgeMark` place `topbar`), the theme toggle and the account menu.
+ * `NavBadgeMark` place `topbar`), the theme toggle and the viewer's avatar, a plain link to Me
+ * (owner 2 Dec 2026, v3.4: no menu; Help is in the sidebar, the name and role are on Me).
  * The sidebar carries the brand, so it isn't repeated here.
  *
  * **A phone has no top bar** (L4, UX review 2026-10-21: a logo bar above the title bar took ~90 px
  * of every screen). Its one header bar is the page's own title bar (`PageHeader`): back or title,
- * the screen's ⋯ and the bell. Home is the bottom bar's first tab, and Me (the account menu's one
- * entry) is in the bottom bar or the More sheet, so nothing here is lost on a phone.
+ * the screen's ⋯ and the bell. Home is the bottom bar's first tab, and Me is in the bottom bar or
+ * the More sheet, so nothing here is lost on a phone.
  */
 export function TopBar({
   viewer,
-  logoutItem,
   bellCount,
 }: {
   viewer: ShellViewer;
-  logoutItem?: ReactNode;
   /** The unread count on the bell (5.1), streamed by the shell like the nav counts. */
   bellCount?: ReactNode;
 }) {
@@ -48,7 +47,20 @@ export function TopBar({
           </Link>
         </Button>
         <ThemeToggle />
-        <UserMenu viewer={viewer} logoutItem={logoutItem} />
+        <Button variant="ghost" size="icon" className="rounded-full" asChild>
+          <Link href="/me" aria-label="Me" data-slot="top-bar-me">
+            {/* A server-drawn photo (no JavaScript), the name being the link's own label. */}
+            <PersonAvatar
+              person={{
+                id: viewer.id,
+                name: viewer.name,
+                avatarFileId: viewer.avatarFileId ?? null,
+              }}
+              size={28}
+              eager
+            />
+          </Link>
+        </Button>
       </div>
     </header>
   );

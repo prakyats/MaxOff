@@ -15,7 +15,7 @@ import {
   storageStateFor,
   USERS,
 } from "./helpers";
-import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, istInstant, todayIST } from "../src/core/time";
 
 /**
  * The end-of-day report (6.5; Kickoff 6 decisions 16–18; WORKFLOWS §8a): Reports → End of day
@@ -85,13 +85,13 @@ function savedReport(date: string) {
   };
 }
 
-async function writeSavedReport(date: string): Promise<void> {
+async function writeSavedReport(date: string, strip?: Record<string, number>): Promise<void> {
   await serviceDelete(`eod_reports?report_date=eq.${date}`);
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   await serviceInsert("eod_reports", {
     org_id: org?.id,
     report_date: date,
-    data: savedReport(date),
+    data: strip ? { ...savedReport(date), version: 2, strip } : savedReport(date),
     generated_at: istInstant(addISTDays(date, 1), "05:00"),
   });
 }
@@ -117,13 +117,23 @@ test.describe("Reports → End of day, as the Owner", () => {
       );
       await expect(yesterday).toContainText("Yesterday");
       await expect(yesterday).toHaveAttribute("data-state", /yesterday_live|saved|missing/);
-      const saved = page.locator(`[data-slot="eod-list-row"][data-date="${date}"]`);
-      await expect(saved).toContainText("Saved");
+      // v3.13: the saved day is a cell in its month's calendar (reached through the month arrows).
+      const month = date.slice(0, 7);
+      if (month !== todayIST().slice(0, 7)) {
+        await page.goto(`/reports/end-of-day?month=${month}`);
+        await hydrated(page);
+      }
+      const saved = page.locator(`[data-slot="eod-day"][data-date="${date}"]`);
+      await expect(saved).toHaveAttribute("data-state", "saved");
+      await page.goto("/reports/end-of-day");
 
       // Today, live: the note, the attendance line, no money anywhere.
       await today.click();
       await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
-      await expect(page.locator('[data-slot="eod-date"]')).toContainText("Today");
+      // As drawn (owner's walk, 10 Dec 2026): the date only; the note says it is live.
+      await expect(page.locator('[data-slot="eod-date"]')).toHaveText(
+        formatIST(istDayStart(todayIST()), "EEE d MMM yyyy"),
+      );
       await expect(page.locator('[data-slot="eod-live-note"]')).toContainText("Live");
       await expect(
         page.locator('[data-slot="eod-attendance-line"], [data-slot="eod-quiet"]').first(),
@@ -137,12 +147,20 @@ test.describe("Reports → End of day, as the Owner", () => {
       await expect(page.locator('[data-slot="eod-attendance-line"]')).toContainText(
         "1 present · 0 on leave · 0 absent · 1 end not recorded",
       );
-      const person = page.locator('[data-slot="eod-person"]').filter({ hasText: "Local Staff" });
+      // Owner, 10 Dec 2026: each row opens its details in a sheet; back closes the sheet only.
+      await hydrated(page);
+      await page.locator('[data-slot="eod-attendance-row"]').click();
+      const people = page.locator('[data-slot="eod-attendance-row-sheet"]');
+      const person = people.locator('[data-slot="eod-person"]').filter({ hasText: "Local Staff" });
       await expect(person).toContainText("Started 9:30 am");
       await expect(person).toContainText("End of day not recorded");
-      await expect(page.locator('[data-slot="eod-decision-lines"]')).toContainText(
-        "2 expense claims decided",
-      );
+      await page.goBack();
+      await expect(people).toHaveCount(0);
+      await page.locator('[data-slot="eod-decisions-row"]').click();
+      await expect(
+        page.locator('[data-slot="eod-decisions-row-sheet"] [data-slot="eod-decision-lines"]'),
+      ).toContainText("2 expense claims decided");
+      await page.goBack();
       expect(await page.locator("main").textContent()).not.toMatch(/₹|\d+\.\d{2}\b/);
 
       // A day that has not come.
@@ -188,7 +206,7 @@ test.describe("Reports → End of day, as the Owner", () => {
       await hydrated(page);
       const section = page.locator('[data-slot="eod-client-work"]');
       await expect(section).toBeVisible();
-      // v3.1: one row per Admin with the By Admin status; its deliverables fold under it.
+      // v3.1: one row per Admin with the By Admin status; its deliverables open in a sheet.
       const row = section
         .locator('[data-slot="eod-client-admin"]')
         .filter({ hasText: "Local Admin" });
@@ -196,9 +214,12 @@ test.describe("Reports → End of day, as the Owner", () => {
       await expect(row.locator('[data-slot="eod-client-admin-line"]')).toContainText(
         /\d+ done · \d+ overdue/,
       );
-      const item = section.locator('[data-slot="eod-client-item"]').filter({ hasText: title });
-      await expect(item).toBeHidden();
-      await row.locator("summary").click();
+      await expect(row.locator('[data-slot="eod-admin-bar"]')).toBeVisible();
+      const item = page
+        .locator('[data-slot="eod-client-admin-sheet"] [data-slot="eod-client-item"]')
+        .filter({ hasText: title });
+      await expect(item).toHaveCount(0);
+      await row.click();
       await expect(item).toBeVisible();
       expect(await section.textContent()).not.toMatch(/₹|\d+\.\d{2}\b/);
     } finally {
@@ -222,7 +243,7 @@ test.describe("Reports → End of day, as the Owner", () => {
     await expect(page.locator("main")).not.toContainText("Approved ·");
     // No accidental taps (spec rule 6): every row, tile and fold is at least 44 px tall.
     const targets = page.locator(
-      'main [data-slot^="eod-strip-"], main [data-slot="eod-report"] summary',
+      'main [data-slot^="eod-strip-"], main [data-slot="eod-report"] button[data-slot]',
     );
     const count = await targets.count();
     expect(count).toBeGreaterThan(0);
@@ -245,9 +266,16 @@ test.describe("Reports → End of day, as the Owner", () => {
     await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
     await hydrated(page);
-    // v3.1: a fold is a view control: opening one adds no history (§14.2), so back leaves the day.
-    const fold = page.locator('[data-slot="eod-report"] summary').first();
-    if ((await fold.count()) > 0) await fold.click();
+    // Owner, 10 Dec 2026: a row opens a sheet; back closes only the sheet, then leaves the day.
+    const row = page.locator('[data-slot="eod-report"] button[data-slot]').first();
+    if ((await row.count()) > 0) {
+      await row.click();
+      const sheet = page.locator('[data-slot$="-row-sheet"], [data-slot="eod-client-admin-sheet"]');
+      await expect(sheet).toBeVisible();
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    }
     await expectBackStack(page, [{ url: /\/reports\/end-of-day$/ }, { url: /\/reports$/ }]);
     // The on-screen back control (§14.2 k) goes back too, adding nothing: reached the same way
     // (a `goto` here would open the day with /reports beneath it, and the control rightly goes
@@ -261,6 +289,105 @@ test.describe("Reports → End of day, as the Owner", () => {
     await hydrated(page);
     await page.locator('[data-slot="page-back"]:visible').click();
     await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await expectBackStack(page, [{ url: /\/reports$/ }]);
+  });
+
+  test("installed: the day arrows step a day and add no history; no day after today", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    await runInstalled(page);
+    await page.goto("/reports");
+    await hydrated(page);
+    await page.goto("/reports/end-of-day");
+    await hydrated(page);
+    await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    await hydrated(page);
+    const arrows = page.locator('[data-slot="eod-day-arrows"]');
+    await expect(arrows.getByRole("button", { name: "Next day" })).toBeDisabled();
+    const previous = arrows.getByRole("link", { name: "Previous day" });
+    expect((await previous.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await previous.click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${addISTDays(todayIST(), -1)}$`));
+    await hydrated(page);
+    await arrows.getByRole("link", { name: "Next day" }).click();
+    await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
+    await hydrated(page);
+    await expectBackStack(page, [{ url: /\/reports\/end-of-day$/ }, { url: /\/reports$/ }]);
+  });
+});
+
+test.describe("v3.13 End of day: the month calendar", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  /** A past date of this project's own for the strip day (apart from `savedDate`'s). */
+  const stripDate = (info: TestInfo) =>
+    addISTDays(
+      todayIST(),
+      -({ desktop: 30, mobile: 31, "mobile-lg": 32 }[info.project.name] ?? 33),
+    );
+
+  test("a saved day shows its three bars, cells are 44 px with 12 px text, the pace card reads", async ({
+    page,
+  }, info) => {
+    const date = stripDate(info);
+    await writeSavedReport(date, {
+      deliverables_done: 3,
+      tasks_completed: 6,
+      overdue_now: 2,
+      wait_for_you: 1,
+    });
+    try {
+      await page.goto(`/reports/end-of-day?month=${date.slice(0, 7)}`);
+      await hydrated(page);
+      const cell = page.locator(`[data-slot="eod-day"][data-date="${date}"]`);
+      // A day off has no bars; the fixture's day_off says working, so the bars show.
+      await expect(cell).toHaveAttribute(
+        "aria-label",
+        /3 deliverables done, 6 tasks completed, 2 overdue at close$/,
+      );
+      // Measured once it is shown (a box is null while the cell is not yet visible: run 48057384040).
+      await expect(cell).toBeVisible();
+      const box = await cell.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const size = await cell
+        .locator("span")
+        .first()
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(size).toBeGreaterThanOrEqual(12);
+      await expect(page.locator('[data-slot="eod-pace"]')).toContainText("Deliverables done a day");
+      await expect(page.locator("main")).not.toContainText("₹");
+      await cell.click();
+      await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${date}$`));
+    } finally {
+      await serviceDelete(`eod_reports?report_date=eq.${date}`);
+    }
+  });
+
+  test("installed: the month arrows add no history; back leaves End of day", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    await runInstalled(page);
+    await page.goto("/reports");
+    await hydrated(page);
+    await page.locator('[data-slot="report-link"]').filter({ hasText: "End of day" }).click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await hydrated(page);
+    const previous = page.getByRole("link", { name: "Previous month" });
+    if ((await previous.count()) === 0) {
+      // No saved month before this one on this stack: the arrow is disabled, nothing to page.
+      await expect(page.getByRole("button", { name: "Previous month" })).toBeDisabled();
+      return;
+    }
+    await previous.click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day\?month=\d{4}-\d{2}$/);
+    await page.getByRole("link", { name: "Next month" }).click();
+    await expect(page).toHaveURL(/\/reports\/end-of-day$/);
+    await previous.click();
+    await expect(page).toHaveURL(/\?month=/);
+    // One back: Reports, not the months paged through (§14.2: a view control adds no history).
     await expectBackStack(page, [{ url: /\/reports$/ }]);
   });
 });

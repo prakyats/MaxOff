@@ -14,8 +14,8 @@ import {
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
 
 /**
- * The first wave of 21 routes, for each role that opens them (v2.0 X3 (a), ARCHITECTURE §19 "Six
- * connections"): the 17 paths in `ROUTES` and the four records in `RECORDS` (a task, a client, a
+ * The first wave of 22 routes, for each role that opens them (v2.0 X3 (a), ARCHITECTURE §19 "Six
+ * connections"): the 18 paths in `ROUTES` and the four records in `RECORDS` (a task, a client, a
  * project, a person). The other routes are not covered yet; their first wave is a v2.1 item
  * (ROADMAP, v2.1 "Reliable anywhere"). A Worker sets off at most six database requests at a time,
  * so a route whose first wave holds a seventh waits a whole extra round trip for it. Counted at
@@ -54,6 +54,17 @@ const ROUTES: { path: string; roles: readonly Role[] }[] = [
   { path: "/reports/client-work", roles: ["owner"] },
   // v2.1 (9.2): the Owner's Revenue page; its one money read starts after the permission check.
   { path: "/reports/revenue", roles: ["owner"] },
+  // v3.5 U5: an ended month's Revenue page (a closed month draws its snapshot): the money read
+  // and the snapshot's light read both start after the permission check, as for this month.
+  {
+    path: `/reports/revenue?month=${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
+    roles: ["owner"],
+  },
+  // v3.5 U4: an ended month's close screen; its one read starts after the permission check.
+  {
+    path: `/reports/close/${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
+    roles: ["owner"],
+  },
   { path: "/leave", roles: ["admin", "staff"] },
   { path: "/leave/attendance", roles: ["admin", "staff"] },
   { path: "/leave/extra-work", roles: ["admin", "staff"] },

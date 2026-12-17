@@ -3,6 +3,7 @@ import { type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -49,7 +50,13 @@ async function seedClient(name: string, runner?: string): Promise<string> {
 const menu = (page: Page, name: string) =>
   page.getByRole("button", { name: `Actions for ${name}`, exact: true });
 
+/**
+ * A 44 px target (ARCHITECTURE §14.1), measured at rest: the menu or sheet that holds it slides
+ * in, and a box read mid-slide carries the fractional offset (43.99994 px on mobile-lg, 2 Dec
+ * 2026; its layout height is exactly 44).
+ */
 async function expectTapTarget(page: Page, target: ReturnType<Page["getByRole"]>): Promise<void> {
+  await animationsSettled(page);
   const box = await target.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 }
@@ -164,12 +171,12 @@ test.describe("the Owner", () => {
       await page.goto("/reports/client-work?view=admin");
       await hydrated(page);
       const view = page.locator('[data-slot="client-work-by-admin"]');
-      const yours = view.locator('[data-slot="admin-work-card"][aria-label="Yours"]');
+      const yours = view.locator('[data-slot="admin-work-card"][aria-label="Your clients"]');
       await expect(yours).toHaveCount(1);
       await expect(yours).toContainText(name);
-      await expect(view.locator(`[data-slot="admin-work-card"][aria-label="${me}"]`)).toHaveCount(
-        0,
-      );
+      await expect(
+        view.locator(`[data-slot="admin-work-card"][aria-label="${me}'s clients"]`),
+      ).toHaveCount(0);
     } finally {
       await removeClientFixture(name);
     }

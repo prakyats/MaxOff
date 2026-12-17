@@ -132,7 +132,8 @@ export function PendingDaysGroup({
         approveAll={preview ? undefined : (dayIds) => approveDays({ dayIds })}
         onReview={openReview}
         layout={preview ? "rows" : "group"}
-        kind="Attendance"
+        // Today's rows (preview) say the state and day first, with no kind before them (v3.4).
+        kind={preview ? "" : "Attendance"}
         approveHandle={approveHandle}
         onIntent={prefetch}
       />

@@ -212,7 +212,8 @@ async function tapBack(
 
 /**
  * An overlay opened and dismissed by hand (§14.2 a): on a phone the More sheet's ✕ (its entry is
- * backed out), on a laptop the account menu by a click outside (its entry is left spent).
+ * backed out), on a laptop the theme menu by a click outside (its entry is left spent; the account
+ * menu this used went in v3.4).
  */
 async function openAndDismissOverlay(page: Page, phone: boolean): Promise<void> {
   if (phone) {
@@ -227,7 +228,7 @@ async function openAndDismissOverlay(page: Page, phone: boolean): Promise<void> 
   // its title bar is swapped for the screen's while the page arrives, so a title measured then
   // can be a detached node (CI, /reports/month at 1280, 2026-10-16).
   await expectSettled(page);
-  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Change theme" }).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   // A click outside it, on the title (the menu is modal: nothing under the click is hit).

@@ -1,3 +1,4 @@
+import { attendanceIsIn } from "@/core/lib/one-truth";
 import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./choices";
 import { STATUS_LABELS } from "./choices";
 import { clockTime, historyDate } from "./history";
@@ -26,6 +27,8 @@ export type PendingDay = {
   isDayOff: boolean;
   /** The Start day tap (3b.1). */
   startedAt: string | null;
+  /** v1.9 W0: minutes late at Start day (null: on time, or no working hours). */
+  lateMinutes?: number | null;
   note: string | null;
   submittedAt: string | null;
   /**
@@ -34,6 +37,32 @@ export type PendingDay = {
    */
   updatedAt: string;
 };
+
+/**
+ * v3.2 (one truth spec §A): a routine day the Owner can approve with the others in one go (still
+ * each day decided, invariant 7): the person chose Present themselves, started on time against set
+ * hours, left no note, and nothing about the day needs a look (not proposed, not a day off, not on
+ * approved leave). `setHours`: the day had working hours to be on time against (today's
+ * `rulesOn`); without them "on time" means nothing (`lateMinutes` is null either way), so the day
+ * is not routine and keeps its own review (advisor review of #190, M5).
+ */
+export function isRoutineDay(day: PendingDay, setHours: boolean): boolean {
+  return (
+    setHours &&
+    day.submittedChoice === "present" &&
+    !day.proposedBySystem &&
+    day.startedAt !== null &&
+    (day.lateMinutes ?? null) === null &&
+    !day.isDayOff &&
+    !day.onApprovedLeave &&
+    !day.note
+  );
+}
+
+/** "3 days, all on time": the folded row's words. */
+export function routineDaysLabel(count: number): string {
+  return `${count} ${count === 1 ? "day" : "days"}, all on time`;
+}
 
 /** "Started 9:12 am" (3b.1), or nothing recorded. */
 export function pendingStart(day: Pick<PendingDay, "startedAt">): {
@@ -285,6 +314,12 @@ export type TodaySummary = {
    * owner 2026-10-08: `attendance_end_not_recorded_yesterday()`, from the End-day cutoff on).
    */
   counts: Record<TodayCardCount, number>;
+  /**
+   * v3.2 (one truth spec §A): "In ‹n› (‹k› await your OK)": who started and is not decided away
+   * (`attendanceIsIn`: a started day waiting for the Owner counts as In, never as Present), and of
+   * them how many wait for the Owner's OK.
+   */
+  in: { count: number; awaiting: number };
   /** Everyone expected today, grouped in `BOARD_BUCKETS` order, by name within each. */
   board: { bucket: BoardBucket; people: TodayPerson[] }[];
 };
@@ -310,10 +345,22 @@ export function summariseToday(
     end_not_recorded: unendedYesterday.length,
   };
   const grouped = new Map<BoardBucket, TodayPerson[]>(BOARD_BUCKETS.map((b) => [b, []]));
+  const inToday = { count: 0, awaiting: 0 };
   for (const person of people) {
     const bucket = todayBucket(person);
     if (bucket === null) continue;
     counts[bucket] += 1;
+    if (
+      person.state !== null &&
+      attendanceIsIn({
+        state: person.state,
+        finalStatus: person.finalStatus,
+        startedAt: person.startedAt,
+      })
+    ) {
+      inToday.count += 1;
+      if (person.state === "pending_review") inToday.awaiting += 1;
+    }
     grouped.get(bucket)?.push(person);
   }
   const board = BOARD_BUCKETS.flatMap((bucket) => {
@@ -322,7 +369,7 @@ export function summariseToday(
     );
     return list.length > 0 ? [{ bucket, people: list }] : [];
   });
-  return { isDayOff, counts, board };
+  return { isDayOff, counts, in: inToday, board };
 }
 
 /** The status word on a board row: the day's outcome or choice, never a raw state. */

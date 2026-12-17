@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_PORT, FAKE_GOOGLE_URL } from "./e2e/fake-google-config";
 import { HOLD_PROXY_PORT, HOLD_PROXY_URL } from "./e2e/hold-proxy-config";
 
 const PORT = 3100;
@@ -33,8 +34,12 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * and set the day's start and end around the run's own clock, which every Start day and End day
  * of the other specs would feel. So the suite runs with the switch off (`global-setup.ts`) and
  * these specs run alone, one file at a time, after every other project (like owner-bulk).
+ * v4.0: Settings → Google Drive joins them for the same reason: the connection is one row per
+ * organisation (`drive_account`), which its spec sets and clears.
  */
-const WORKING_HOURS_SPECS = /working-hours\.spec\.ts$/;
+// v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts).
+const WORKING_HOURS_SPECS =
+  /(working-hours|today-routine|drive-settings|uploads-card|upload-page|upload-flows)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
@@ -90,10 +95,19 @@ const VIEW_SCROLL_SPECS = /view-scroll\.spec\.ts$/;
 const BILLING_SPECS = /billing\.spec\.ts$/;
 // v2.1 (9.2): the Owner's Revenue page, and an Admin kept away from it.
 const REVENUE_SPECS = /revenue\.spec\.ts$/;
+// v2.5 "Revenue every day": Billed, Adjust, planned values, Billing history, the Revenue page's
+// On hold and Mark all billed, the Owner's Today line, and an Admin kept away from all of it.
+const REVENUE_DAILY_SPECS = /revenue-daily\.spec\.ts$/;
 // v2.1 (kickoff 9 R1): a one-time project's last deliverable, "Mark done and complete project".
 const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
+// v3.5 U4: the Owner's close screen (close, correct, Changed since close), Admin and Crew kept away.
+const MONTH_CLOSE_SPECS = /month-close\.spec\.ts$/;
 // Fresh data on back and reload (6b.17a): both phone widths, as every navigation spec.
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
+// v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
+const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
+/** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
+const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -239,6 +253,8 @@ export default defineConfig({
       // And a view switch then a live refresh keeps the scroll (v1.9, the Next patch): both widths.
       // And the Owner's Billing section (v2.1, 9.2): its rows, sheets and skeleton at both widths.
       // And the Owner's Revenue page (v2.1, 9.2): its figures, controls and the Admin kept away.
+      // And the Owner's close screen (v3.5 U4): close, correct, its sheets and back at both widths.
+      // And v2.5's billing rows, sheets, Revenue additions and Today line, installed at both widths.
       name: "mobile-lg",
       dependencies: ["setup"],
       testMatch: [
@@ -294,7 +310,11 @@ export default defineConfig({
         VIEW_SCROLL_SPECS,
         BILLING_SPECS,
         REVENUE_SPECS,
+        WORK_STUCK_SPECS,
+        REPORTS_GLANCE_SPECS,
         COMPLETE_PROMPT_SPECS,
+        MONTH_CLOSE_SPECS,
+        REVENUE_DAILY_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },
@@ -352,6 +372,14 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // The fake Google (v4.5, `e2e/fake-google.ts`): the e2e server's Google calls and the upload
+      // page's resumable PUTs go there (`GOOGLE_API_ORIGIN_FOR_TESTS`, honoured by a local run only).
+      command: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/fake-google.ts",
+      url: `${FAKE_GOOGLE_URL}/__fake/health`,
+      reuseExistingServer: false,
+      env: { FAKE_GOOGLE_PORT: String(FAKE_GOOGLE_PORT) },
+    },
+    {
       // The e2e server reaches Supabase through a pass-through proxy (4C review M1,
       // `e2e/hold-proxy.ts`): a loading-screen check holds its own session's page reads there, so
       // the page cannot answer before its loading screen streams. Started first; the build and
@@ -389,6 +417,14 @@ export default defineConfig({
         // The fake push services the specs run are plain http on the loopback host: the sender
         // refuses those everywhere but here (5A review M2; never honoured in staging/production).
         PUSH_ALLOW_LOOPBACK_ENDPOINTS: "1",
+        // Google Drive (v4.0): throwaway values so Settings → Google Drive is "set up". No spec
+        // reaches Google: Connect is checked by its redirect, and no stored token is ever opened.
+        GOOGLE_OAUTH_CLIENT_ID: "e2e-only.apps.googleusercontent.com",
+        GOOGLE_OAUTH_CLIENT_SECRET: "e2e-only-google-secret",
+        DRIVE_TOKEN_KEY: E2E_DRIVE_TOKEN_KEY,
+        // The upload link (v4.5): a throwaway key, so Get upload link works; no link reaches Google.
+        GOOGLE_API_ORIGIN_FOR_TESTS: FAKE_GOOGLE_URL,
+        UPLOAD_LINK_KEY: "ZTJlLW9ubHktdXBsb2FkLWxpbmsta2V5LTMyYnl0ZXM=",
       },
     },
   ],

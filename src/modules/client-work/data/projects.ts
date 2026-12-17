@@ -534,6 +534,52 @@ export async function listItemStages(itemIds: readonly string[]): Promise<ItemSt
   }));
 }
 
+/**
+ * The send-backs (reviews rejected) of some projects' deliverables in [from, until), newest first,
+ * with each deliverable's title and project (v3.9: the client page's "Sent back n times" opens
+ * these; the same rows `report_client_board_v3` counts). Under RLS.
+ */
+export async function listSendBacks(
+  projectIds: readonly string[],
+  from: Date,
+  until: Date,
+): Promise<
+  {
+    id: string;
+    at: string;
+    reviewerId: string;
+    reason: string | null;
+    title: string;
+    projectId: string;
+  }[]
+> {
+  const supabase = await createServerSupabase();
+  const rows = await byChunks(projectIds, (ids) =>
+    allPages((first, last) =>
+      supabase
+        .from("item_reviews")
+        .select("id, at, reviewer_id, reason, item:project_items!inner(title, project_id)")
+        .eq("decision", "rejected")
+        .in("item.project_id", ids)
+        .gte("at", from.toISOString())
+        .lt("at", until.toISOString())
+        .order("at", { ascending: false })
+        .order("id")
+        .range(first, last),
+    ),
+  );
+  return rows
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((row) => ({
+      id: row.id,
+      at: row.at,
+      reviewerId: row.reviewer_id,
+      reason: row.reason,
+      title: row.item.title,
+      projectId: row.item.project_id,
+    }));
+}
+
 /** The approvals and rejections of some items, newest first. */
 export async function listReviews(itemIds: readonly string[]): Promise<Review[]> {
   const supabase = await createServerSupabase();

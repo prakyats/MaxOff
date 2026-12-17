@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -122,6 +122,37 @@ const fieldError = (dialog: Locator) => dialog.locator('[data-slot="field-error"
 test.describe("the Owner's Billing section", () => {
   test.use({ storageState: storageStateFor("owner") });
 
+  test("tapped before hydration, an added deliverable's price opens its own sheet (#191 review)", async ({
+    page,
+  }, info) => {
+    // Each Billing button holds its tap under its own name: a shared one would let a tap on the
+    // second row, swapped before it went live, open the first row's sheet.
+    const clientId = await workClient(nameOf(info, "held tap"));
+    const projectId = await makeProject(clientId, "Billing held", { items: ["Reel 1"] });
+    const cycle = await cycleOf(projectId);
+    for (const title of ["Extra one", "Extra two"]) {
+      await rpcAs(admin.email, admin.password, "item_add", { cycle_id: cycle.id, title });
+    }
+    const held: Route[] = [];
+    let flow = false;
+    await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+      if (flow) return route.fallback();
+      held.push(route);
+    });
+    await page.goto(`/clients/${clientId}/projects/${projectId}`, { waitUntil: "commit" });
+    const second = section(page).getByRole("button", { name: "Set price of Extra two" });
+    await expect(second).toBeVisible();
+    await expect(second, "the tap lands before hydration").not.toHaveAttribute("data-live");
+    // Playwright's click waits for the button to stand still (the page is still streaming) and
+    // to be the one under the pointer; it does not wait for hydration.
+    await second.click();
+    flow = true;
+    for (const route of held.splice(0)) await route.fallback();
+    const price = sheet(page, "Set the price");
+    await expect(price, "the held tap opened the tapped row's sheet").toContainText("Extra two");
+    await expect(price).not.toContainText("Extra one");
+  });
+
   test("a retainer: the first amount and Potential, the category, an added deliverable priced", async ({
     page,
   }, info) => {
@@ -182,7 +213,7 @@ test.describe("the Owner's Billing section", () => {
     await amount.getByRole("button", { name: "Change the amount" }).click();
     const change = sheet(page, "Change the amount");
     await expect(change).toContainText(
-      "Applies from this month on. Earlier ones keep their amount.",
+      `Applies from ${formatIST(istDayStart(`${todayIST().slice(0, 8)}01`), "MMMM")} on. Earlier months keep their amount.`,
     );
     await expect(change.getByLabel("Amount per month (₹)")).toHaveValue("40000");
     await change.getByRole("button", { name: "Cancel" }).click();
@@ -502,6 +533,11 @@ test.describe("the Owner's Billing section", () => {
         "the category row": '[data-slot="billing-skeleton"] [data-row]:nth-child(1)',
         "the amount row": '[data-slot="billing-skeleton"] [data-row]:nth-child(2)',
         "the cycle's figures": '[data-slot="billing-skeleton"] [data-row]:nth-child(3)',
+        // v2.5: Billed, Adjust, the planned deliverables and Billing history, fixed rows.
+        "the Billed row": '[data-slot="billing-skeleton-billed"]',
+        "the Adjust row": '[data-slot="billing-skeleton-adjust"]',
+        "the planned deliverables": '[data-slot="billing-skeleton-planned"]',
+        "Billing history": '[data-slot="billing-skeleton-history"]',
       });
       const skeletonHeight = (await skeleton.boundingBox())?.height ?? 0;
       await expectNoHorizontalScroll(page);
@@ -518,6 +554,10 @@ test.describe("the Owner's Billing section", () => {
         "the category row": '[data-slot="billing-category"]',
         "the amount row": '[data-slot="billing-amount"]',
         "the cycle's figures": '[data-slot="billing-cycle"]',
+        "the Billed row": '[data-slot="billing-billed"]',
+        "the Adjust row": '[data-slot="billing-adjust"]',
+        "the planned deliverables": '[data-slot="billing-planned"]',
+        "Billing history": '[data-slot="billing-history"]',
       });
       const moved = Object.keys(before).flatMap((name) => {
         const from = before[name];
@@ -627,6 +667,11 @@ test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
           held: '[data-slot="billing-skeleton"] [data-row]:nth-child(2)',
           settled: '[data-slot="billing-amount"]',
         },
+        // v2.5: without a cycle, Billing history alone follows.
+        "Billing history": {
+          held: '[data-slot="billing-skeleton-history"]',
+          settled: '[data-slot="billing-history"]',
+        },
       });
       await expect(section(page).locator('[data-slot="billing-cycle"]')).toHaveCount(0);
     } finally {
@@ -663,8 +708,17 @@ test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
           held: '[data-slot="billing-skeleton-status"]',
           settled: '[data-slot="billing-status"]',
         },
+        // v2.5: Billed (through the project's one cycle) and Billing history, then Advances.
+        "the Billed row": {
+          held: '[data-slot="billing-skeleton-billed"]',
+          settled: '[data-slot="billing-billed"]',
+        },
+        "Billing history": {
+          held: '[data-slot="billing-skeleton-history"]',
+          settled: '[data-slot="billing-history"]',
+        },
         advances: {
-          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(4)',
+          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(6)',
           settled: '[data-slot="billing-advances"]',
         },
       });
@@ -752,7 +806,10 @@ test.describe("the client's Admin", () => {
         }
         expect(body.includes("project-billing"), `${what} has no Billing section`).toBe(false);
         expect(
-          /No amount set|Not priced|Amount per month/.test(body),
+          // v2.5's rows too: Billed, the adjustment, the planned values, the history.
+          /No amount set|Not priced|Amount per month|Not billed|Mark billed|System calculated|Owner adjusted|Planned deliverables|Billing history/.test(
+            body,
+          ),
           `${what}: no billing words`,
         ).toBe(false);
       }

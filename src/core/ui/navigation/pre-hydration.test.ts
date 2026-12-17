@@ -470,7 +470,8 @@ describe("a tap on a marked button before hydration is held, never lost (v2.0 X3
       { within: "[data-slot=alert-dialog-footer]" },
       { within: "[data-slot=detail-sheet-actions]" },
       { within: "[data-slot=review-sheet-actions]" },
-      { within: "[data-slot=page-actions]" },
+      { within: "[data-slot=page-actions]", type: "submit" },
+      { within: "[data-slot=page-actions]", type: "reset" },
     ]) {
       const doc = page();
       const save = doc.buttonFor("save", false, options);
@@ -482,6 +483,25 @@ describe("a tap on a marked button before hydration is held, never lost (v2.0 X3
       vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
       expect(save.click).not.toHaveBeenCalled();
     }
+  });
+
+  it('holds a marked layer opener in the page header\'s actions (type="button": Request leave)', () => {
+    const doc = page();
+    const opener = doc.buttonFor("request-leave", false, { within: "[data-slot=page-actions]" });
+    expect(doc.tapButton(opener)).toEqual({ prevented: true, stopped: true });
+    markLive(opener as unknown as HTMLElement);
+    vi.advanceTimersByTime(100);
+    expect(opener.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("never holds an unmarked button in the page header's actions", () => {
+    const doc = page();
+    const opener = doc.buttonFor("request-leave", false, { within: "[data-slot=page-actions]" });
+    opener.getAttribute = () => null;
+    opener.hasAttribute = () => false;
+    expect(doc.tapButton(opener)).toEqual({ prevented: false, stopped: false });
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(opener.click).not.toHaveBeenCalled();
   });
 
   it("never swallows a tap on another control inside a marked one (X6 review)", () => {
@@ -663,5 +683,23 @@ describe("pre-hydration taps: when the script stays out of the way", () => {
         {},
       ),
     ).not.toThrow();
+  });
+});
+
+describe("the inline script survives the Worker bundler's keepNames (v4.5.1)", () => {
+  it("defines its own __name before the functions it carries as text", () => {
+    const own = PRE_HYDRATION_SCRIPT.indexOf("var __name=function(f){return f};");
+    expect(own).toBeGreaterThan(-1);
+    expect(own).toBeLessThan(PRE_HYDRATION_SCRIPT.indexOf("var backSteps="));
+    expect(own).toBeLessThan(PRE_HYDRATION_SCRIPT.indexOf("var startsNavigation="));
+  });
+
+  it("a carried function with esbuild's __name calls runs, where none is defined", () => {
+    // What OpenNext's build turns a named inner function into (seen on staging's /login).
+    const carried = 'function(){var k2=__name(function(){return 2},"k2");return k2()}';
+    const head = PRE_HYDRATION_SCRIPT.slice(0, PRE_HYDRATION_SCRIPT.indexOf("var d=document"));
+    const run = new Function(`${head.replace("(function(){try{", "")}return (${carried})();`);
+    expect(run()).toBe(2);
+    expect(() => new Function(`return (${carried})();`)()).toThrow(/__name/);
   });
 });

@@ -20,7 +20,8 @@
       "mcp__claude-code-remote__update_trigger",
       "mcp__claude-code-remote__get_session",
       "mcp__claude-code-remote__list_events",
-      "mcp__claude-code-remote__list_sessions"
+      "mcp__claude-code-remote__list_sessions",
+      "Bash(gh api -X POST repos/prakyats/maxoff/actions/runs/*/rerun-failed-jobs)"
     ],
     "deny": [
       "Read(./.env)",

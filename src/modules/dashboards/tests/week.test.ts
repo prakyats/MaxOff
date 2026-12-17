@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { LeaveDay } from "../domain/today";
 import {
   dayHref,
+  dueWhen,
   daySpan,
   leaveSpans,
   ownLeaveDays,
@@ -297,5 +298,55 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
       "Today: All day You're on leave · until Tomorrow",
       "Wed 14 Oct: All day You're on a half day",
     ]);
+  });
+});
+
+describe("weekBlocks v3.2: the exceptions, the only rows with a chip on the Owner's Today", () => {
+  it("marks an overdue deadline, a person on leave and a holiday; a plain deadline and an event are none", () => {
+    const due = dueOn("2026-10-09", 2).map((task, index) => ({ ...task, overdue: index === 0 }));
+    const { blocks } = weekBlocks({
+      days: week({
+        "2026-10-09": { due, events: [{ id: "e", title: "Edit", startAt: null }] },
+        "2026-10-12": { holiday: "Diwali" },
+      }),
+      leave: [off("prakyat", "2026-10-14")],
+      nameOf,
+      today: TODAY,
+    });
+    expect(
+      blocks.flatMap((block) => block.rows.map((row) => [row.kind, row.exception ?? null])),
+    ).toEqual([
+      ["event", null],
+      ["due", "overdue"],
+      ["due", null],
+      ["holiday", "holiday"],
+      ["leave", "leave"],
+    ]);
+  });
+});
+
+describe("weekBlocks v3.2.1: one row per item on the Owner's Today", () => {
+  it("gives a leave row its parts: the name alone, the span's end, the kind (half day kept)", () => {
+    const { blocks } = weekBlocks({
+      days: week({}),
+      leave: [
+        off("prakyat", "2026-10-14"),
+        off("prakyat", "2026-10-15"),
+        off("ravi", "2026-10-12", "half_day"),
+      ],
+      nameOf,
+      today: TODAY,
+    });
+    const leave = blocks.flatMap((block) => block.rows.filter((row) => row.kind === "leave"));
+    expect(leave.map((row) => row.leave)).toEqual([
+      { who: nameOf("ravi"), until: null, kind: "half_day" },
+      { who: nameOf("prakyat"), until: "until Thu 15", kind: "leave" },
+    ]);
+  });
+
+  it('says a deadline\'s time as "Due 6 pm", keeping the minutes when they are not :00', () => {
+    expect(dueWhen("6:00 pm")).toBe("Due 6 pm");
+    expect(dueWhen("6:30 pm")).toBe("Due 6:30 pm");
+    expect(dueWhen("11:00 am")).toBe("Due 11 am");
   });
 });

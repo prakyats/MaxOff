@@ -10,13 +10,41 @@ export const SET_PASSWORD_PATH = "/set-password";
 export const WELCOME_PATH = "/me?welcome=1";
 
 /** Pages that exist for people without a session. */
-const PUBLIC_PAGES = new Set([LOGIN_PATH, FORGOT_PASSWORD_PATH, "/offline", "/robots.txt"]);
+const PUBLIC_PAGES = new Set([
+  LOGIN_PATH,
+  FORGOT_PASSWORD_PATH,
+  "/offline",
+  "/robots.txt",
+  "/upload",
+]);
 
 /**
  * Prefixes that never need a session: the auth link and sign-out handlers, the staging Sentry
  * diagnostic, and `/api/*`, whose handlers authenticate themselves (cron secret, webhooks).
  */
 const PUBLIC_PREFIXES = ["/auth/", "/diagnostics/", "/api/"];
+
+/**
+ * The upload page's public API (v4.5, plan B5, J7): it authenticates by the link's token alone,
+ * so the proxy neither reads nor refreshes a MaxOff session on it and sets no cookie.
+ */
+export const UPLOAD_API_PREFIX = "/api/upload/";
+
+export function isUploadApiPath(pathname: string): boolean {
+  return pathname.startsWith(UPLOAD_API_PREFIX);
+}
+
+/**
+ * The upload page itself (v4.5, WORKFLOWS §5B.2; plan B5, J9): public, and like its API it never
+ * reads, refreshes or sets a MaxOff session, so the page works the same from its own origin.
+ */
+export const UPLOAD_PAGE_PATH = "/upload";
+
+export function isUploadPagePath(pathname: string): boolean {
+  // Any case: Next's header matcher is case-insensitive, so `/Upload` also skips the global CSP
+  // rule (`EVERY_PATH_BUT_UPLOAD_PAGE`) and must get the proxy's strict one (review, 26 Nov).
+  return pathname.toLowerCase() === UPLOAD_PAGE_PATH;
+}
 
 export function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PAGES.has(pathname)) return true;

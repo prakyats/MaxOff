@@ -299,6 +299,7 @@ test.describe("installed: overlays and view controls", () => {
       // serial push-cron project may move it (push-quiet.spec), so no push elsewhere is held.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       // 6b.6: the group opens in place (a view control): no history either.
@@ -318,8 +319,8 @@ test.describe("installed: overlays and view controls", () => {
     // custom range are view controls (§14.2 d): they replace the entry, so one back returns to
     // Reports and the next leaves it.
     for (const report of [
-      { name: "People", path: "/reports/people" },
-      { name: "Stage durations", path: "/reports/stages" },
+      { name: "Tasks by person", path: "/reports/people" },
+      { name: "Where work is stuck", path: "/reports/stages" },
       { name: "Client work", path: "/reports/client-work" },
     ]) {
       test(`${report.path}: the period controls add no history; back returns to Reports`, async ({
@@ -328,9 +329,11 @@ test.describe("installed: overlays and view controls", () => {
         await runInstalled(page);
         await page.goto("/today");
         await page.goto("/reports");
+        // v3.7: each report is opened from its landing card (the header link or a footer row).
+        await hydrated(page);
         await page
-          .locator('[data-slot="reports-list"]')
-          .getByRole("link", { name: new RegExp(`^${report.name}`) })
+          .locator(`[data-slot="reports-landing"] a[href="${report.path}"]`)
+          .first()
           .click();
         await expect(page).toHaveURL(new RegExp(`${report.path}$`));
         const period = page.locator('[data-slot="report-period"]:visible');
@@ -355,10 +358,8 @@ test.describe("installed: overlays and view controls", () => {
       await runInstalled(page);
       await page.goto("/today");
       await page.goto("/reports");
-      await page
-        .locator('[data-slot="reports-list"]')
-        .getByRole("link", { name: /^Client work/ })
-        .click();
+      await hydrated(page);
+      await page.locator('[data-slot="landing-work-open"]').click();
       await expect(page).toHaveURL(/\/reports\/client-work$/);
       await hydrated(page);
       const views = page.locator('[data-slot="client-work-view"]:visible');
@@ -369,6 +370,33 @@ test.describe("installed: overlays and view controls", () => {
       await expect(page).toHaveURL(/view=admin$/);
       await views.getByRole("link", { name: "By client" }).click();
       await expect(page.locator('[data-slot="client-work-report"]')).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
+    });
+
+    // v3.11: Tasks by person's Sort (Name · Open · Overdue) is a view control; it survives the pager.
+    test("/reports/people: Sort and the pager add no history; back returns to Reports", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/today");
+      await page.goto("/reports");
+      await hydrated(page);
+      await page.locator('[data-slot="reports-landing"] a[href="/reports/people"]').first().click();
+      await expect(page).toHaveURL(/\/reports\/people$/);
+      await hydrated(page);
+      const sort = page.locator('[data-slot="people-sort"]:visible');
+      await sort.getByRole("link", { name: "Overdue", exact: true }).click();
+      await expect(page).toHaveURL(/\/reports\/people\?period=month&at=[\d-]+&sort=overdue$/);
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page).toHaveURL(/sort=overdue$/);
+      await sort.getByRole("link", { name: "Open", exact: true }).click();
+      await expect(page).toHaveURL(/sort=open$/);
+      await sort.getByRole("link", { name: "Name", exact: true }).click();
+      await expect(sort.getByRole("link", { name: "Name", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
       await expectNoHorizontalScroll(page);
       await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });
@@ -394,6 +422,7 @@ test.describe("installed: overlays and view controls", () => {
       // 5.3. Opened and looked at, never saved: the default is the organisation's.
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Thresholds", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/thresholds$/);
       await openThresholdGroups(page, "Tasks");
@@ -414,6 +443,7 @@ test.describe("installed: overlays and view controls", () => {
     }) => {
       await runInstalled(page);
       await page.goto("/settings");
+      await hydrated(page);
       await page.getByRole("link", { name: "Task types", exact: true }).click();
       await expect(page).toHaveURL(/\/settings\/task-types$/);
       await page.getByRole("button", { name: "Add task type" }).click();
@@ -980,6 +1010,7 @@ test.describe("tab history", () => {
   test("installed: a detail route inside a tab still pushes", async ({ page }) => {
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: /Job titles/ }).click();
     await expect(page).toHaveURL(/\/settings\/job-titles$/);
 

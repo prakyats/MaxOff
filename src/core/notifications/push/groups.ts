@@ -74,6 +74,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   escalation_overdue: "reminders",
   // 6b.2: Remind, someone who runs the task asking about it (a nudge).
   task_asked_about: "reminders",
+  // v3.13 (owner 8 Dec 2026): the Owner's monthly pay-day reminder (approved claims to pay; no amount).
+  expense_pay_day: "reminders",
   // Everything else: client Admins, coordinators, an expense's outcome, an unreachable person.
   client_admin_assigned: "other",
   client_admin_removed: "other",
@@ -83,6 +85,19 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   expense_decided: "other",
   // 5.4: someone the Owner cannot reach (about a person, like coordinator_missing).
   member_unreachable: "other",
+  // v4.0: the company Google Drive needs the Owner (reconnect, or space running out).
+  drive_needs_reconnect: "other",
+  drive_space_low: "other",
+  // v4.5: the upload link (WORKFLOWS §9). "Mark it done" is the reader's own work; the rest tells
+  // the task's Admins (or the Owner) what the uploaders and Google did: information.
+  upload_files_received: "tasks",
+  upload_not_on_task: "other",
+  upload_names_capped: "other",
+  upload_stuck: "other",
+  upload_said_done: "other",
+  upload_looks_finished: "other",
+  upload_space_held: "other",
+  upload_daily_limit: "other",
   // 6.5: the Owner's end-of-day report is ready (its own group: a report, not a nudge).
   eod_report_ready: "reports",
   // 6.5: the weekly digest is email only and never pushed; named so the map stays complete.
@@ -91,6 +106,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   // is the reader's work, like a task's; the rest is information.
   item_rejected: "tasks",
   cycle_generated: "tasks",
+  // v3.0.2 (owner 1 Dec 2026): a client's deliverables have no date: the Admin's to give them one.
+  deliverables_no_date: "tasks",
   client_created: "other",
   project_created: "other",
   project_completed: "other",
@@ -100,6 +117,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   project_held: "other",
   project_resumed: "other",
   item_cancelled: "other",
+  // v2.5 (kickoff 9 Q3): the Owner is told an added deliverable is not priced in a priced month.
+  deliverable_not_priced: "other",
   carry_decided: "other",
   // 7A: the client's Admin decides unfinished items (issue #56 Q2): waiting for their decision.
   items_to_decide: "approvals",

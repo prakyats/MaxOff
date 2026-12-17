@@ -38,7 +38,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Help (this guide) is in the Help section of Me, and on a laptop also in the account menu under your name and at the foot of the sidebar.",
+              text: "Help (this guide) is in the Help section of Me, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -698,7 +698,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Other assignees note the task, tick stages and comment, but do not mark it done. If you are a coordinator for a freelancer, you hand in for them.",
+              text: 'Other assignees note the task, tick stages and comment, but do not mark it done. If you are a coordinator for a freelancer, you hand in for them. When the studio has collected a shoot\'s files through an upload link, you may get "Files received for ‹task›: mark it done": check the work and mark it done.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -1067,7 +1067,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Tap Me in the bottom bar (on a laptop, in the sidebar).",
+                "Tap Me in the bottom bar (on a laptop, in the sidebar, or click your photo at the top right).",
                 "Tap Edit profile to change your name or phone, then Save.",
                 "Tap a row under My work or Help to open it.",
               ],

@@ -16,9 +16,9 @@ import { todayIST } from "../src/core/time";
 
 /**
  * The Owner's reports (v3.0, 9.3; PRODUCT §4.13; kickoff 9 decisions 12–14, the refresh's R7 and
- * Q5): Reports lists People, Stage durations and Client work; each opens with the week, switches
+ * Q5): Reports lists People, Where work is stuck (v3.3, was Stage durations) and Client work; each opens with the week, switches
  * to the month or a custom range, and shows its sections (People: the employees' block, and in the
- * Month view the attendance lines; the late tasks; Stage durations: every project; Client work:
+ * Month view the attendance lines; the late tasks; Where work is stuck: its report (its own spec: `where-work-is-stuck.spec.ts`); Client work:
  * the totals). Nothing is ranked: the person cards are in name order. An Admin and the Crew open
  * none of them (`reports.all`), and an Admin's own report is unchanged at /reports.
  */
@@ -26,23 +26,20 @@ import { todayIST } from "../src/core/time";
 test.describe("the Owner's reports", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("Reports lists the three new reports, each opening its own screen", async ({ page }) => {
+  test("the Reports landing opens the three reports, each from its card", async ({ page }) => {
     await page.goto("/reports");
-    const list = page.locator('[data-slot="reports-list"]');
-    for (const [name, path] of [
-      ["People", "/reports/people"],
-      ["Stage durations", "/reports/stages"],
-      ["Client work", "/reports/client-work"],
+    // v3.7: People from the Tasks card, Where work is stuck and Client work from the Work card.
+    for (const [slot, path] of [
+      ["landing-tasks-open", "/reports/people"],
+      ["work-stuck", "/reports/stages"],
+      ["landing-work-open", "/reports/client-work"],
     ] as const) {
-      await expect(list.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute(
-        "href",
-        path,
-      );
+      await expect(page.locator(`[data-slot="${slot}"]`)).toHaveAttribute("href", path);
     }
     await hydrated(page);
-    await list.getByRole("link", { name: /^People/ }).click();
+    await page.locator('[data-slot="landing-tasks-open"]').click();
     await expect(page).toHaveURL(/\/reports\/people$/);
-    await expect(pageHeader(page).getByRole("heading", { name: "People" })).toBeVisible();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks by person" })).toBeVisible();
   });
 
   test("a client's name opens the client at its top, from anywhere down the report (owner walk, step 8)", async ({
@@ -87,14 +84,20 @@ test.describe("the Owner's reports", () => {
     }
   });
 
-  test("People: opens on the month with each employee's attendance; the week has none; cards by name", async ({
+  test("People: tasks only in every view (days and leave are on Month); opens on the month; cards by name", async ({
     page,
   }) => {
     await page.goto("/reports/people?period=week");
     const report = page.locator('[data-slot="people-report"]');
-    await expect(report.getByRole("heading", { name: "Tasks by person" })).toBeVisible();
+    // As drawn (3 Dec 2026): the employees' block heading opens the section.
+    await expect(report.getByRole("heading", { name: "Employees", exact: true })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Late and overdue tasks" })).toBeVisible();
+    // v3.11 as drawn: the employees' counts beside the heading, or the quiet line.
+    await expect(
+      report.locator('[data-slot="late-counts"], [data-slot="delays-empty"]').first(),
+    ).toBeVisible();
     await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
+    await expect(report.getByRole("heading", { name: "Days" })).toHaveCount(0);
 
     await page.goto("/reports/people");
     // `:visible`: while the page streams, its loading screen's switch (which shows the period
@@ -104,27 +107,102 @@ test.describe("the Owner's reports", () => {
     ).toHaveText("Month");
     const employees = page.locator('[data-slot="people-block"][data-engagement="permanent"]');
     await expect(employees).toBeVisible();
-    const cards = employees.locator('[data-slot="person-card"]');
-    if ((await cards.count()) > 0) {
-      await expect(cards.first().locator('[data-slot="person-attendance"]')).toContainText(
-        "Days worked",
-      );
-      const names = await cards.locator("h3").allInnerTexts();
+    // v3.11: one row per person, name order by default, the employees' subtotal line always there.
+    await expect(employees.locator('[data-slot="people-subtotal"]')).toContainText(
+      /Employees: \d+ of \d+ due done/,
+    );
+    const rows = employees.locator('[data-slot="person-row"]');
+    if ((await rows.count()) > 0) {
+      // The locked design (3 Dec): no attendance on People, the Month view included.
+      await expect(report.locator('[data-slot="person-attendance"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="day-strip"]')).toHaveCount(0);
+      const names = await rows.locator('[data-slot="person-name"]').allInnerTexts();
       expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+      // A row opens the person.
+      await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
+      // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
+      const id = await rows.first().getAttribute("data-member");
+      await expect(page.locator(`#person-${id}`)).toHaveCount(1);
     }
   });
 
-  test("Stage durations and Client work open on their sections", async ({ page }) => {
+  test("Where work is stuck and Client work open on their sections", async ({ page }) => {
     await page.goto("/reports/stages?period=month");
-    await expect(page.getByRole("heading", { name: "Every project" })).toBeVisible();
+    await expect(
+      pageHeader(page).getByRole("heading", { name: "Where work is stuck" }),
+    ).toBeVisible();
+    await expect(page.locator('[data-slot="stages-report"]')).toBeVisible();
     await page.goto("/reports/client-work?period=month");
-    await expect(page.getByRole("heading", { name: "Totals" })).toBeVisible();
-    await expect(page.locator('[data-slot="client-work-card"]').first()).toContainText(
-      "All clients",
-    );
+    await expect(page.locator('[data-slot="team-strip"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Clients" })).toBeVisible();
+    await expect(
+      page.locator('[data-slot="by-client-rows"], [data-slot="client-work-empty"]'),
+    ).toBeVisible();
   });
 
-  test("Client work By Admin: a card per Admin, most overdue first, the period kept", async ({
+  test("Client work By client (v3.9): rows by need, nothing planned in amber, a row opens the client", async ({
+    page,
+  }, info) => {
+    // Two Active clients of its own (a fresh shard's database has none): one with nothing
+    // planned this month and, past the 1st, one with a deliverable overdue (planned on the 1st).
+    const calm = `By client calm ${info.project.name}`;
+    const late = `By client late ${info.project.name}`;
+    await removeClientFixture(calm);
+    await removeClientFixture(late);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const made: Record<string, string> = {};
+    for (const name of [calm, late]) {
+      const client = await serviceInsert<{ id: string }>("clients", {
+        org_id: org?.id,
+        name,
+        admin_id: await memberIdOf(USERS.admin.email),
+      });
+      await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+        client_id: client.id,
+      });
+      made[name] = client.id;
+    }
+    const today = todayIST();
+    const firstOfMonth = `${today.slice(0, 8)}01`;
+    const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: made[late],
+      name: "By client project",
+      recurrence: "monthly",
+      stages: [],
+      items: ["By client reel"],
+    });
+    await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: firstOfMonth });
+    try {
+      await page.goto("/reports/client-work?period=month");
+      const rows = page.locator('[data-slot="by-client-row"]');
+      const calmRow = page.locator(`[data-client="${made[calm]}"]`);
+      const lateRow = page.locator(`[data-client="${made[late]}"]`);
+      await expect(calmRow).toHaveAttribute("data-key", "Nothing planned");
+      if (today !== firstOfMonth) {
+        await expect(lateRow).toHaveAttribute("data-key", "1 overdue");
+        // The order rule: every row with something overdue comes before every other row, and
+        // "Nothing planned" comes before the rest.
+        const keys = await rows.evaluateAll((nodes) =>
+          nodes.map((node) => node.getAttribute("data-key") ?? ""),
+        );
+        const firstCalm = keys.findIndex((key) => !key.endsWith(" overdue"));
+        expect(firstCalm).toBeGreaterThan(0);
+        expect(keys.slice(firstCalm).some((key) => key.endsWith(" overdue"))).toBe(false);
+      }
+      // Nothing planned is amber (needs attention, not yet wrong); on a phone the key carries it.
+      const key = calmRow.locator('[data-slot="by-client-key"], [data-slot="by-client-nothing"]');
+      await expect(key.filter({ visible: true }).first()).toHaveClass(/text-attention/);
+      // Counts only (invariant 2).
+      await expect(page.locator('[data-slot="client-work-report"]')).not.toContainText("₹");
+      await calmRow.getByRole("link").click();
+      await expect(page).toHaveURL(new RegExp(`/clients/${made[calm]}$`));
+    } finally {
+      await removeClientFixture(calm);
+      await removeClientFixture(late);
+    }
+  });
+
+  test("Client work By Admin: a card per Admin in name order, the parts add up, the period kept", async ({
     page,
   }) => {
     await page.goto("/reports/client-work?period=week");
@@ -141,31 +219,30 @@ test.describe("the Owner's reports", () => {
     await expect(
       page.locator('[data-slot="report-period"]:visible [aria-current="page"]'),
     ).toHaveText("Week");
-    // Counts only (invariant 2); Behind, then At risk, then On track.
+    // Counts only (invariant 2). The approved card (owner 1 Dec 2026): name order, Yours last.
     await expect(view).not.toContainText("₹");
-    const rank = { behind: 0, "at-risk": 1, "on-track": 2 } as Record<string, number>;
-    const order = await view
+    await expect(view.locator('[data-slot="compare-bars"]')).toHaveCount(0);
+    const names = await view
       .locator('[data-slot="admin-work-card"]')
-      .evaluateAll((cards) => cards.map((card) => card.getAttribute("data-status") ?? "on-track"));
-    expect(order.map((status) => rank[status])).toEqual(
-      [...order.map((status) => rank[status])].sort((a, b) => (a ?? 0) - (b ?? 0)),
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute("aria-label") ?? ""));
+    const admins = names.filter((name) => name !== "Your clients");
+    expect(admins).toEqual([...admins].sort((a, b) => a.localeCompare(b, "en-IN")));
+    if (names.includes("Your clients")) expect(names.at(-1)).toBe("Your clients");
+    // Every card adds up: done + Overdue + No date + On track + On hold = N (the ring's "of N").
+    const sums = await view.locator('[data-slot="admin-work-card"]').evaluateAll((cards) =>
+      cards.map((card) => {
+        const ring =
+          card.querySelector('[data-slot="done-ring"]')?.getAttribute("aria-label") ?? "";
+        const [, done, planned] = ring.match(/^(\d+) of (\d+) done/) ?? [];
+        const counts = [...card.querySelectorAll('[data-slot="admin-card-count"] strong')].map(
+          (count) => Number(count.textContent ?? 0),
+        );
+        return [
+          Number(done ?? 0) + counts.reduce((sum, value) => sum + value, 0),
+          Number(planned ?? -1),
+        ];
+      }),
     );
-    // Every full card adds up: Done + Overdue + On track + On hold = the planned (owner 30 Nov).
-    const sums = await view
-      .locator('[data-slot="admin-work-card"]:not([data-calm])')
-      .evaluateAll((cards) =>
-        cards.map((card) => {
-          const tiles = [...card.querySelectorAll('[data-slot="admin-work-tiles"] > div')].map(
-            (tile) => Number(tile.textContent?.match(/^\d+/)?.[0] ?? 0),
-          );
-          const planned = Number(
-            card
-              .querySelector('[data-slot="admin-work-pending"]')
-              ?.textContent?.match(/of (\d+)/)?.[1] ?? -1,
-          );
-          return [tiles.reduce((sum, value) => sum + value, 0), planned];
-        }),
-      );
     for (const [sum, planned] of sums) expect(sum).toBe(planned);
   });
 

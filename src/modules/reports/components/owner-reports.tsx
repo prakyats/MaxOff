@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -8,19 +8,16 @@ import {
   SummaryBodySkeleton,
   SummaryFrame,
   SummaryPager,
-  SummarySwitch,
+  SummaryMoreSkeleton,
+  RANGE_LINK_CLASS,
 } from "./client-deliverables-view";
+import { TeamStripSkeleton } from "./by-client";
+import { ADMIN_COUNTS, JUMP_ROW_CLASS, RING_SIZE } from "./glance";
 
 import {
   type ClientWorkFacts,
   clientLines,
-  type DelayFact,
-  type DelayGroup,
-  delayCountWords,
-  delayWords,
   type FactLine,
-  type PersonRow,
-  personLines,
   type StageFact,
   type StageProject,
   stageWords,
@@ -84,152 +81,6 @@ export function ReportHeadingSkeleton({ width = "w-28" }: { width?: string }) {
   return (
     <div className="flex h-5 items-center" aria-hidden>
       <Skeleton className={`h-4 ${width}`} />
-    </div>
-  );
-}
-
-// People ------------------------------------------------------------------------------------------
-
-/**
- * One person's card: their name, the task facts (always all seven, in a fixed order) and, in the
- * Month view only (Q5), their attendance lines and working-hours counts (`attendance`).
- */
-export function PersonCard({ row, attendance }: { row: PersonRow; attendance?: ReactNode }) {
-  return (
-    <section
-      className={CARD_CLASS}
-      data-slot="person-card"
-      data-member={row.memberId}
-      aria-label={row.fullName}
-    >
-      <h3 className="truncate text-sm font-semibold">{row.fullName}</h3>
-      <Facts lines={personLines(row)} slot="person-facts" />
-      {attendance ?? null}
-    </section>
-  );
-}
-
-export const PERSON_FACT_COUNT = 7;
-
-/** `attendance`: the Month view's attendance facts (their count), else none. */
-export function PersonCardSkeleton({ attendance = 0 }: { attendance?: number }) {
-  return (
-    <div className={CARD_CLASS} aria-hidden data-slot="person-card-skeleton">
-      <span className="flex h-5 items-center">
-        <Skeleton className="h-3.5 w-32" />
-      </span>
-      <FactsSkeleton count={PERSON_FACT_COUNT} />
-      {attendance > 0 ? (
-        <div className="border-border flex flex-col gap-2 border-t pt-3">
-          <FactsSkeleton count={attendance} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** A person's attendance facts (the Month view only), in the card's own fact layout. */
-export function AttendanceFacts({ lines }: { lines: readonly FactLine[] }) {
-  return (
-    <div className="border-border flex flex-col gap-2 border-t pt-3">
-      <Facts lines={lines} slot="person-attendance" />
-    </div>
-  );
-}
-
-// Delays ------------------------------------------------------------------------------------------
-
-function GroupList({ title, groups, slot }: { title: string; groups: DelayGroup[]; slot: string }) {
-  return (
-    <section className={CARD_CLASS} data-slot={slot} aria-label={title}>
-      <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="flex flex-col gap-1.5">
-        {groups.map((group) => (
-          <li key={group.key} className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{group.label}</span>
-            <span className="text-muted-foreground shrink-0 tabular-nums">
-              {delayCountWords(group.count)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** How many late tasks the list shows; the patterns above it count every one. */
-export const DELAY_LIST_LIMIT = 30;
-
-/**
- * The delay patterns (decision 14): the late tasks by person (by name), by type and by client
- * label, then the tasks themselves (the first `DELAY_LIST_LIMIT` by deadline) with the primary
- * owner's late reason. A row opens its task.
- */
-export function DelayReport({
-  patterns,
-  facts,
-  nameOf,
-  now,
-}: {
-  patterns: { byType: DelayGroup[]; byClient: DelayGroup[]; byPerson: DelayGroup[] };
-  facts: readonly DelayFact[];
-  nameOf: (memberId: string) => string;
-  now: Date;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-        <GroupList title="By person" groups={patterns.byPerson} slot="delays-by-person" />
-        <GroupList title="By type" groups={patterns.byType} slot="delays-by-type" />
-        <GroupList title="By client label" groups={patterns.byClient} slot="delays-by-client" />
-      </div>
-      <ul
-        className="border-border divide-border bg-card divide-y overflow-hidden rounded-lg border"
-        data-slot="delay-list"
-      >
-        {facts.slice(0, DELAY_LIST_LIMIT).map((fact) => (
-          <li key={fact.taskId}>
-            <Link
-              href={`/tasks/${fact.taskId}`}
-              className="pressable-row focus-visible:ring-ring flex min-h-14 flex-col gap-0.5 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
-              data-slot="delay-row"
-            >
-              <span className="truncate text-sm font-medium">{fact.title}</span>
-              <span className="text-muted-foreground text-sm">
-                {nameOf(fact.primaryOwnerId)} · {delayWords(fact, now)}
-              </span>
-              <span className="text-muted-foreground text-sm break-words">
-                {fact.lateReason ? `Reason: ${fact.lateReason}` : "No reason given"}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {facts.length > DELAY_LIST_LIMIT ? (
-        <p className="text-muted-foreground text-sm" data-slot="delay-list-more">
-          Showing the first {DELAY_LIST_LIMIT} of {facts.length} by deadline. Choose a shorter
-          period to see the rest.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-export function DelayReportSkeleton() {
-  return (
-    <div className="flex min-w-0 flex-col gap-3" aria-hidden>
-      <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
-        {[0, 1, 2].map((card) => (
-          <div key={card} className={CARD_CLASS}>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-24" />
-            </span>
-            <span className="flex h-5 items-center">
-              <Skeleton className="h-3.5 w-full" />
-            </span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -358,9 +209,10 @@ export function ClientWorkCardSkeleton() {
 }
 
 /**
- * The Owner's client deliverable summary while it loads (owner 30 Nov 2026), traced: the card and
- * its heading, the switch on Month (the summary opens on this month), the pager row with the
- * period's words as a bar, then the bar, its key and the seven lines (`SummaryBodySkeleton`).
+ * The Owner's client deliverable summary while it loads (v3.9), traced: the card, its heading and
+ * "Custom range", the pager row with the period's words as a bar, the ring, counts and bar
+ * (`SummaryBodySkeleton`), then "By project" over two rows and the two footer rows
+ * (`SummaryMoreSkeleton`).
  */
 export function ClientDeliverablesSkeleton({
   slot = "loading-client-deliverables",
@@ -370,78 +222,98 @@ export function ClientDeliverablesSkeleton({
   return (
     <div role="status" aria-busy="true" data-slot={slot}>
       <span className="sr-only">Loading the deliverables summary</span>
-      <SummaryFrame slot={`${slot}-card`}>
-        <SummarySwitch chosen="month" />
+      <SummaryFrame
+        slot={`${slot}-card`}
+        action={<span className={RANGE_LINK_CLASS}>Custom range</span>}
+      >
         <SummaryPager label={<Skeleton className="h-4 w-24" />} />
         <SummaryBodySkeleton />
+        <SummaryMoreSkeleton />
       </SummaryFrame>
     </div>
   );
 }
 
 /**
- * The By Admin view while it loads (owner 30 Nov 2026), traced: the team strip's four tiles, the
- * compare block with three rows, then two Admin cards of the card's own shape (ring and name,
- * the bar, the pace line, the four tiles, the extras line and three client lines).
+ * The By Admin view while it loads, traced: the team strip's four tiles, then two Admin cards of
+ * the approved card's shape (1 Dec 2026: header, ring and four counts, the bar, the month clock,
+ * the facts row and three 44 px client rows).
  */
 export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string }) {
   return (
     <div role="status" aria-busy="true" data-slot={slot} className="flex min-w-0 flex-col gap-3">
       <span className="sr-only">Loading the report</span>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[0, 1, 2, 3].map((tile) => (
-          <div
-            key={tile}
-            className="border-border bg-card flex flex-col gap-1 rounded-lg border px-3 py-2"
-          >
-            <Skeleton className="h-3 w-14 max-w-full" />
-            <Skeleton className="h-7 w-12 max-w-full" />
-            <Skeleton className="h-3 w-20 max-w-full" />
+      <TeamStripSkeleton />
+      {/* The jump list: one 44 px line per Admin (dot, name, bar, done/planned). */}
+      <div className="border-border bg-card rounded-lg border" data-slot="loading-admin-jump">
+        {[0, 1, 2].map((line) => (
+          <div key={line} className={cn(JUMP_ROW_CLASS, "border-border border-b last:border-b-0")}>
+            <Skeleton className="size-2 rounded-full" />
+            <Skeleton className="h-3.5 w-16 max-w-full" />
+            <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
+            <Skeleton className="h-3 w-8 max-w-full" />
           </div>
         ))}
       </div>
-      <div className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3">
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="grid min-h-11 grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 px-1 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
-          >
-            <Skeleton className="h-3.5 w-20 max-w-full" />
-            <Skeleton className="h-3 w-full max-w-full rounded-full" />
-            <Skeleton className="ml-auto h-3 w-8" />
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         {[0, 1].map((card) => (
           <div
             key={card}
-            className="border-border bg-card flex flex-col gap-3 rounded-lg border p-4"
+            className="border-border bg-card grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border px-4 py-4 sm:px-5"
           >
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-14 rounded-full" />
-              <div className="flex flex-1 flex-col gap-2">
-                <Skeleton className="h-4 w-32 max-w-full" />
-                <Skeleton className="h-6 w-28 max-w-full" />
+            {/* The card's header: avatar, name and sub-line, status chip (wraps, as the card's). */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-3 w-48 max-w-full" />
+              </div>
+              <Skeleton className="h-6 w-16 max-w-full shrink-0 rounded-full" />
+            </div>
+            {/* The ring and the four counts. */}
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+              <Skeleton className={`shrink-0 rounded-full ${RING_SIZE}`} />
+              <div className={ADMIN_COUNTS}>
+                {[0, 1, 2, 3].map((count) => (
+                  <div key={count} className="flex h-7 min-w-0 items-center gap-1.5">
+                    <Skeleton className="size-2.5 rounded-sm" />
+                    <Skeleton className="h-5 w-16 max-w-full" />
+                  </div>
+                ))}
               </div>
             </div>
-            <Skeleton className="h-2.5 w-full max-w-full rounded-full" />
-            <Skeleton className="h-3 w-40 max-w-full" />
-            <div className="grid grid-cols-4 gap-2">
-              {[0, 1, 2, 3].map((tile) => (
-                <Skeleton key={tile} className="h-12 rounded-md" />
+            <Skeleton className="h-3 w-full max-w-full rounded-full" />
+            {/* The month clock: its track and the line under it. */}
+            <div>
+              {/* The caption over the track ("56% of the month gone · 48% done"), text-xs. */}
+              <div className="mb-1 flex h-4 items-center">
+                <Skeleton className="h-3 w-44 max-w-full" />
+              </div>
+              <Skeleton className="mb-1.5 h-1.5 w-full max-w-full rounded-full" />
+              <div className="flex min-h-5 items-center">
+                <Skeleton className="h-3.5 w-36 max-w-full" />
+              </div>
+              {/* The next action's own line. */}
+              <div className="mt-2 flex min-h-6 items-center">
+                <Skeleton className="h-3.5 w-56 max-w-full" />
+              </div>
+            </div>
+            {/* The facts row. */}
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((fact) => (
+                <Skeleton key={fact} className="h-14 rounded-lg" />
               ))}
             </div>
-            <Skeleton className="h-3 w-56 max-w-full" />
-            <div className="flex flex-col">
+            {/* The clients, each a 44 px row. */}
+            <div className="border-border flex flex-col border-t">
               {[0, 1, 2].map((line) => (
                 <div
                   key={line}
-                  className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-3 px-1 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,6rem)_auto]"
+                  className="my-1 grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,3.5rem)_auto] items-center gap-2.5 py-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,5.25rem)_auto]"
                 >
                   <Skeleton className="h-3.5 w-24 max-w-full" />
                   <Skeleton className="h-1.5 w-full max-w-full rounded-full" />
-                  <Skeleton className="ml-auto h-3 w-16" />
+                  <Skeleton className="ml-auto h-3 w-16 max-w-full" />
                 </div>
               ))}
             </div>

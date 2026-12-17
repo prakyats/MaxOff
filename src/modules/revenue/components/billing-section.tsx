@@ -1,35 +1,54 @@
+import { ChevronRightIcon } from "lucide-react";
+
 import { formatRupees } from "@/core/lib/rupees";
 import { cn } from "@/core/lib/utils";
 import { captureException } from "@/core/observability/capture";
 
 import {
+  type Adjustment,
   type Advance,
   addedHeading,
+  adjustmentLines,
   advanceSummary,
   amountLabel,
   amountSheetNote,
   amountText,
   BILLING_CATEGORY_LABELS,
+  billingLineClosed,
+  type BillingMark,
+  billedText,
+  billingRevision,
+  canAdjust,
   cycleAmountLabel,
   cycleAmountNote,
   longDay,
   type OneTimeBilling,
   periodWord,
+  type PlannedDeliverable,
+  plannedHeading,
+  plannedValueNote,
+  plannedValueText,
   priceText,
   type ProjectBilling,
   type RetainerBilling,
   shortDay,
 } from "../domain/billing";
+import { revenueParts } from "../domain/revenue";
 
 import {
   BILLING_CARD,
+  BILLING_CHEVRON,
+  BILLING_DISCLOSURE,
   BILLING_FIGURE,
   BILLING_FIGURES,
   BILLING_FIGURES_GRID,
   BILLING_ROW,
   BILLING_ROW_TEXT,
   BILLING_SECTION,
+  BILLING_SUMMARY,
 } from "./billing-layout";
+import { BillingHistory } from "./billing-history";
+import { BillingArrival } from "./billing-arrival";
 import { BillingRetry } from "./billing-retry";
 import { BillingSheetButton } from "./billing-sheet-button";
 
@@ -53,10 +72,26 @@ import { BillingSheetButton } from "./billing-sheet-button";
 export async function BillingSection({
   read,
   today,
+  closedMonths = null,
+  held = false,
+  parts = false,
 }: {
   read: Promise<ProjectBilling>;
   /** Today in IST (`todayIST()`), for the sheets' dates and the first amount's month. */
   today: string;
+  /**
+   * The closed months' first days (`readClosedMonths`, v3.5 U5), for the sheets' "September is
+   * closed. Its report changes only when you correct it." line. Null: no line.
+   */
+  closedMonths?: Promise<readonly string[]> | null;
+  /** The project is on hold (`held_at` set): its cycle's open work waits (`revenueParts`). */
+  held?: boolean;
+  /**
+   * A retainer's cycle shows On hold and Closed, not achieved under its figures (owner, 3 Dec
+   * 2026): the page decides it from what it knows without the money read (held, or a cancelled
+   * deliverable in the cycle), so `BillingSkeleton` draws the same line.
+   */
+  parts?: boolean;
 }) {
   let billing: ProjectBilling;
   try {
@@ -65,10 +100,13 @@ export async function BillingSection({
     captureException(error);
     return <BillingError />;
   }
+  const closed = await closedMonthsOf(closedMonths);
   const { category, pricedFrom } = billing.billing;
   const current =
     billing.kind === "one_time" ? billing.billing.fixedAmount : billing.billing.cycleAmount;
   const label = amountLabel(billing.recurrence);
+  // The month the project's own line counts in: its amount (one-time), Adjust and planned values.
+  const lineClosed = billingLineClosed(billing, closed);
   return (
     <section
       aria-labelledby="project-billing"
@@ -78,6 +116,7 @@ export async function BillingSection({
       <h2 id="project-billing" className="text-sm font-medium">
         Billing
       </h2>
+      <BillingArrival />
       <div className={BILLING_CARD}>
         <div className={BILLING_ROW} data-slot="billing-category">
           <div className={BILLING_ROW_TEXT}>
@@ -111,16 +150,233 @@ export async function BillingSection({
               label,
               current,
               note: amountSheetNote(billing.recurrence, pricedFrom, today),
+              // A retainer's amount applies from this cycle on (never a closed month); a one-time
+              // project's lands in its own month.
+              closed: billing.kind === "one_time" ? lineClosed : null,
             }}
           />
         </div>
         {billing.kind === "retainer" ? (
-          <RetainerRows billing={billing} />
+          <RetainerRows
+            billing={billing}
+            today={today}
+            closedLine={lineClosed}
+            held={held}
+            parts={parts}
+          />
         ) : (
-          <OneTimeRows billing={billing} today={today} />
+          <OneTimeRows billing={billing} today={today} closed={closed} closedLine={lineClosed} />
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * The closed months, or none when the read failed (the line is a reminder, never a gate: the
+ * section and its sheets work without it). Reported once through the scrubber.
+ */
+async function closedMonthsOf(read: Promise<readonly string[]> | null): Promise<readonly string[]> {
+  if (!read) return [];
+  try {
+    return await read;
+  } catch (error) {
+    captureException(error);
+    return [];
+  }
+}
+
+/**
+ * v2.5: **Billed / Not billed**, one 64 px row (its label over one line: "Not billed", or "Billed
+ * on 3 Dec · ‹note›", cut to the line), with "Mark billed" or "Mark not billed" beside it.
+ */
+function BilledRow({
+  cycleId,
+  mark,
+  what,
+  today,
+}: {
+  cycleId: string;
+  mark: BillingMark;
+  /** "November 2026", "this week", "this project": what the sheet marks. */
+  what: string;
+  today: string;
+}) {
+  const words = billedText(mark);
+  return (
+    <div className={BILLING_ROW} data-slot="billing-billed" data-billed={mark.billed}>
+      <div className={BILLING_ROW_TEXT}>
+        <p className="text-muted-foreground text-xs">Billing</p>
+        <p data-slot="billing-value" className="truncate" title={words}>
+          {words}
+        </p>
+      </div>
+      {mark.billed ? (
+        <BillingSheetButton
+          label="Mark not billed"
+          slot="billing-not-billed"
+          sheet={{ kind: "markNotBilled", cycleId, what, billed: words }}
+        />
+      ) : (
+        <BillingSheetButton
+          label="Mark billed"
+          slot="billing-mark-billed"
+          sheet={{ kind: "markBilled", cycleId, what, today }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * v2.5: **Adjust** (decision 6), one row of three lines: "Achieved" or "Owner adjusted · ‹note›",
+ * the headline figure, and "As calculated from approved work" or "System calculated ₹Y". Its
+ * control: "Adjust", or "Back to calculated" once adjusted.
+ */
+function AdjustRow({
+  scope,
+  refId,
+  figures,
+  closed,
+}: {
+  scope: "cycle" | "project";
+  refId: string;
+  figures: { achieved: number; achievedCalculated: number; adjustment: Adjustment | null };
+  /** "September is closed. …" when the line's month is closed (decision 10), else null. */
+  closed: string | null;
+}) {
+  const lines = adjustmentLines(figures);
+  const calculated = formatRupees(figures.achievedCalculated);
+  return (
+    <div
+      className={BILLING_ROW}
+      data-slot="billing-adjust"
+      data-adjusted={figures.adjustment !== null}
+    >
+      <div className={BILLING_ROW_TEXT}>
+        <p className="text-muted-foreground truncate text-xs" title={lines.label}>
+          {lines.label}
+        </p>
+        <p data-slot="billing-value" className="truncate font-medium tabular-nums">
+          {lines.value}
+        </p>
+        <p
+          data-slot="billing-adjust-detail"
+          className="text-muted-foreground truncate text-xs tabular-nums"
+        >
+          {lines.detail}
+        </p>
+      </div>
+      {figures.adjustment ? (
+        <BillingSheetButton
+          label="Back to calculated"
+          slot="billing-adjust-clear"
+          sheet={{
+            kind: "clearAdjust",
+            scope,
+            refId,
+            adjusted: formatRupees(figures.adjustment.adjustedValue),
+            calculated,
+          }}
+        />
+      ) : (
+        <BillingSheetButton
+          label="Adjust"
+          name="Adjust achieved"
+          slot="billing-adjust-set"
+          sheet={{ kind: "adjust", scope, refId, calculated, closed }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * v2.5: the cycle's **planned deliverables' values**, collapsed to one row ("Planned deliverables
+ * · 4"); opened, each with its value and how it is valued (its own, or a share), and "Set value"
+ * or "Change" and "Back to share". A function's refusal (over the amount, no amount yet) is said
+ * in the sheet, plainly.
+ */
+function PlannedList({
+  planned,
+  amount,
+  recurrence,
+  closed,
+}: {
+  planned: PlannedDeliverable[];
+  amount: number | null;
+  recurrence: "weekly" | "monthly";
+  /** "September is closed. …" when the cycle's month is closed (decision 10), else null. */
+  closed: string | null;
+}) {
+  return (
+    <details className={BILLING_DISCLOSURE} data-slot="billing-planned">
+      <summary className={BILLING_SUMMARY} data-slot="billing-planned-toggle">
+        <span className={BILLING_ROW_TEXT}>
+          <span className="font-medium">{plannedHeading(planned.length)}</span>
+          <span className="text-muted-foreground truncate text-xs">
+            Each one&apos;s value: its own, or a share of the amount
+          </span>
+        </span>
+        <ChevronRightIcon aria-hidden className={BILLING_CHEVRON} />
+      </summary>
+      {planned.length === 0 ? (
+        <p className="text-muted-foreground border-border border-t px-4 py-3">
+          No planned deliverables in this {periodWord(recurrence)}.
+        </p>
+      ) : (
+        <ul className="divide-border border-border divide-y border-t">
+          {planned.map((item) => (
+            <li
+              key={item.itemId}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2"
+              data-slot="billing-planned-row"
+              data-method={item.method}
+            >
+              <div className="flex min-h-11 min-w-0 flex-[1_1_10rem] flex-col justify-center gap-0.5">
+                <p className="break-words">{item.title}</p>
+                <p
+                  data-slot="billing-planned-value"
+                  className="text-muted-foreground text-xs tabular-nums"
+                >
+                  {plannedValueText(item)}
+                </p>
+              </div>
+              {item.method === "excluded" ? null : (
+                <div className="ml-auto flex shrink-0 gap-2">
+                  {item.method === "explicit" ? (
+                    <BillingSheetButton
+                      label="Back to share"
+                      name={`Back to share: ${item.title}`}
+                      slot="billing-planned-share"
+                      sheet={{
+                        kind: "share",
+                        itemId: item.itemId,
+                        title: item.title,
+                        value: formatRupees(item.value),
+                      }}
+                    />
+                  ) : null}
+                  <BillingSheetButton
+                    label={item.method === "explicit" ? "Change" : "Set value"}
+                    name={`${item.method === "explicit" ? "Change the value of" : "Set value of"} ${item.title}`}
+                    slot="billing-planned-set"
+                    sheet={{
+                      kind: "plannedValue",
+                      itemId: item.itemId,
+                      title: item.title,
+                      current: item.method === "explicit" ? item.value : null,
+                      note: plannedValueNote(item.title, amount, recurrence),
+                      closed,
+                    }}
+                  />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 
@@ -136,6 +392,7 @@ function BillingError() {
       <h2 id="project-billing" className="text-sm font-medium">
         Billing
       </h2>
+      <BillingArrival />
       <div className={BILLING_CARD}>
         <div className={BILLING_ROW} role="alert" data-slot="billing-error">
           <div className={BILLING_ROW_TEXT}>
@@ -160,11 +417,37 @@ function Figure({ label, value, slot }: { label: string; value: number; slot: st
   );
 }
 
-/** The cycle in view and what was added on top of it. */
-function RetainerRows({ billing }: { billing: RetainerBilling }) {
+/**
+ * The cycle in view: its figures, then (v2.5) Billed, Adjust, the planned deliverables' values
+ * and Billing history, each a fixed row the skeleton draws too; then what varies with the data
+ * (an earlier cycle's own amount, the deliverables added on top), which only grows downward.
+ * Without a cycle in view, Billing history alone.
+ */
+function RetainerRows({
+  billing,
+  today,
+  closedLine,
+  held,
+  parts,
+}: {
+  billing: RetainerBilling;
+  today: string;
+  /** "September is closed. …" when the cycle's month is closed (v3.5 U5), else null. */
+  closedLine: string | null;
+  held: boolean;
+  parts: boolean;
+}) {
   const { cycle, added, recurrence } = billing;
-  if (!cycle) return null;
+  const history = (
+    <BillingHistory
+      projectId={billing.projectId}
+      oneTime={false}
+      revision={billingRevision(billing)}
+    />
+  );
+  if (!cycle) return history;
   const period = periodWord(recurrence);
+  const split = revenueParts({ ...cycle, held });
   return (
     <>
       <div className={BILLING_FIGURES} data-slot="billing-cycle">
@@ -177,9 +460,35 @@ function RetainerRows({ billing }: { billing: RetainerBilling }) {
         <dl className={BILLING_FIGURES_GRID}>
           <Figure label="Potential" value={cycle.potential} slot="billing-potential" />
           <Figure label="Achieved" value={cycle.achieved} slot="billing-achieved" />
-          <Figure label="Remaining" value={cycle.remaining} slot="billing-remaining" />
+          {/* Only what is still open (owner, 3 Dec 2026): on hold and closed are said apart. */}
+          <Figure label="Remaining" value={split.open} slot="billing-remaining" />
         </dl>
+        {parts ? (
+          <p
+            className="text-muted-foreground text-xs break-words tabular-nums"
+            data-slot="billing-parts"
+          >
+            {held ? `On hold ${formatRupees(split.onHold)} · ` : null}
+            Closed, not achieved {formatRupees(split.closedNotAchieved)}
+          </p>
+        ) : null}
       </div>
+      <BilledRow
+        cycleId={cycle.cycleId}
+        mark={cycle.mark}
+        what={cycle.label ?? `this ${period}`}
+        today={today}
+      />
+      {canAdjust(billing) ? (
+        <AdjustRow scope="cycle" refId={cycle.cycleId} figures={cycle} closed={closedLine} />
+      ) : null}
+      <PlannedList
+        planned={billing.planned}
+        amount={cycle.amount}
+        recurrence={recurrence}
+        closed={closedLine}
+      />
+      {history}
       {/* Q1: a cycle from before the first amount is priced alone, here; the project's amount
           never reaches it. Its own row under the figures, so nothing above moves. Only once the
           project has an amount: before that, "Set amount" above is the one control. */}
@@ -197,6 +506,7 @@ function RetainerRows({ billing }: { billing: RetainerBilling }) {
               cycleId: cycle.cycleId,
               title: cycleAmountLabel(recurrence),
               note: cycleAmountNote(cycle.label, recurrence),
+              closed: closedLine,
             }}
           />
         </div>
@@ -230,6 +540,7 @@ function RetainerRows({ billing }: { billing: RetainerBilling }) {
                     title: item.title,
                     current: item.price,
                     period,
+                    closed: closedLine,
                   }}
                 />
               </li>
@@ -242,7 +553,19 @@ function RetainerRows({ billing }: { billing: RetainerBilling }) {
 }
 
 /** "Was due" / "Ready to complete" when true, then the advances. */
-function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: string }) {
+function OneTimeRows({
+  billing,
+  today,
+  closed,
+  closedLine,
+}: {
+  billing: OneTimeBilling;
+  today: string;
+  /** The closed months' first days, for the advances' sheets (the date picked decides). */
+  closed: readonly string[];
+  /** "September is closed. …" when the project's month is closed (v3.5 U5), else null. */
+  closedLine: string | null;
+}) {
   const { fixedAmount } = billing.billing;
   const status = [
     billing.wasDue ? `Was due ${shortDay(billing.wasDue)}` : null,
@@ -250,6 +573,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
   ].filter(Boolean);
   const summary = advanceSummary(fixedAmount, billing.advancesKept);
   const canRecord = fixedAmount !== null && fixedAmount > billing.advancesKept;
+  const { line } = billing;
   return (
     <>
       {status.length > 0 ? (
@@ -257,6 +581,14 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
           {status.join(" · ")}
         </p>
       ) : null}
+      {/* v2.5: Billed (through the project's one cycle), Adjust once completed, the history. */}
+      {line?.cycleId ? (
+        <BilledRow cycleId={line.cycleId} mark={line.mark} what="this project" today={today} />
+      ) : null}
+      {line && canAdjust(billing) ? (
+        <AdjustRow scope="project" refId={billing.projectId} figures={line} closed={closedLine} />
+      ) : null}
+      <BillingHistory projectId={billing.projectId} oneTime revision={billingRevision(billing)} />
       <div data-slot="billing-advances">
         <div className={BILLING_ROW}>
           <div className={BILLING_ROW_TEXT}>
@@ -271,7 +603,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
             <BillingSheetButton
               label="Record advance"
               slot="billing-advance-record"
-              sheet={{ kind: "advance", projectId: billing.projectId, today }}
+              sheet={{ kind: "advance", projectId: billing.projectId, today, closedMonths: closed }}
             />
           ) : null}
         </div>
@@ -283,7 +615,7 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
         {billing.advances.length > 0 ? (
           <ul className="divide-border border-border divide-y border-t">
             {billing.advances.map((advance) => (
-              <AdvanceRow key={advance.id} advance={advance} today={today} />
+              <AdvanceRow key={advance.id} advance={advance} today={today} closed={closed} />
             ))}
           </ul>
         ) : null}
@@ -292,7 +624,15 @@ function OneTimeRows({ billing, today }: { billing: OneTimeBilling; today: strin
   );
 }
 
-function AdvanceRow({ advance, today }: { advance: Advance; today: string }) {
+function AdvanceRow({
+  advance,
+  today,
+  closed,
+}: {
+  advance: Advance;
+  today: string;
+  closed: readonly string[];
+}) {
   const received = `${formatRupees(advance.amount)} received on ${longDay(advance.receivedOn)}`;
   return (
     <li className={BILLING_ROW} data-slot="billing-advance-row">
@@ -322,6 +662,7 @@ function AdvanceRow({ advance, today }: { advance: Advance; today: string }) {
             summary: received,
             receivedOn: advance.receivedOn,
             today,
+            closedMonths: closed,
           }}
         />
       )}

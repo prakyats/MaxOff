@@ -217,3 +217,29 @@ export async function listDays(memberId: string, month: Month): Promise<HistoryD
     ),
   }));
 }
+
+/**
+ * v3.12 a person's month calendar (`/people/[id]/month`): the clock time of each late start in a
+ * month, so the day's cell can say "10:42 am". Only the late days, two columns; the day's state
+ * comes from the day strips' read (`report_people_days_v2`), so the calendar and the Month row
+ * use the same words. Owner only (the page asks for `attendance.view_all`; RLS decides).
+ */
+export async function listLateStarts(
+  memberId: string,
+  month: Month,
+): Promise<{ date: string; startedAt: string }[]> {
+  const { first, last } = monthRange(month);
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("attendance_days")
+    .select("work_date, started_at")
+    .eq("member_id", memberId)
+    .gte("work_date", first)
+    .lte("work_date", last)
+    .gt("late_minutes", 0)
+    .not("started_at", "is", null);
+  if (error) throw error;
+  return data.flatMap((row) =>
+    row.started_at ? [{ date: row.work_date, startedAt: row.started_at }] : [],
+  );
+}

@@ -28,7 +28,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(185);
+select plan(186);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -80,6 +80,8 @@ delete from public.notification_deliveries;
 delete from public.notifications;
 delete from public.push_subscriptions;
 delete from public.member_reachability;
+-- v3.5 U4: a Playwright run can leave a closed month behind (closed_by -> members).
+delete from public.month_snapshots;
 delete from public.members;
 delete from auth.identities;
 delete from auth.users;
@@ -240,6 +242,19 @@ insert into fx values
 select pg_temp.as_member('owner');
 insert into fx values
   ('dlate', public.item_add((pg_temp.cycle_of('pd', null)).id, 'D late', app.today_ist() - 11));
+-- The two retainers' planned deliverables ("Reel 1", "Menu") get no date from project_create, and v3.0.2's
+-- no-date nudge tells the Admin on the first 08:00 IST inside the running cycle. The simulated mornings below
+-- are past days relative to today: from the 7th of a month s(-6) is inside this month's cycle, so the nudge
+-- would fire there, on a day that depends on the calendar (red from the 7th, found 7 Dec 2026). They carry
+-- today's date (never overdue on a past morning) until the real-time steps, where they lose it, so the nudge
+-- comes at the first real 08:00 IST (r), whatever the date.
+select pg_temp.as_member('admin');
+select public.item_update(pg_temp.item_in('pm', app.period_start('monthly', app.today_ist()), 'Reel 1'),
+  jsonb_build_object('planned_date', app.today_ist()));
+select pg_temp.as_member('admin2');
+select public.item_update(pg_temp.item_in('pb', app.period_start('monthly', app.today_ist()), 'Menu'),
+  jsonb_build_object('planned_date', app.today_ist()));
+select pg_temp.as_member('owner');
 select pg_temp.as_system();
 select pg_temp.clear();
 -- The fixture was made long ago: the 7A review's M1 arms an item's notice when it is added and a
@@ -526,6 +541,11 @@ select pg_temp.as_member('admin');
 select public.item_reopen(pg_temp.fx('backn'), 'Not finished');
 select pg_temp.as_member('owner');
 select public.client_assign_admin(pg_temp.fx('client_b'), pg_temp.fx('admin'));
+-- The retainers' planned deliverables lose their date now (see the fixtures): undated from here on.
+select public.item_update(pg_temp.item_in('pm', app.period_start('monthly', app.today_ist()), 'Reel 1'),
+  jsonb_build_object('planned_date', null));
+select public.item_update(pg_temp.item_in('pb', app.period_start('monthly', app.today_ist()), 'Menu'),
+  jsonb_build_object('planned_date', null));
 select pg_temp.as_system();
 select is((select reopened_at from public.project_items where id = pg_temp.fx('backr')), now(), 'Q8: the Owner''s send-back stamps reopened_at (amendment D3)');
 select is((select reopened_at from public.project_items where id = pg_temp.fx('backn')), now(), 'and so does the Admin''s reopen');
@@ -536,7 +556,10 @@ select is((select reopened_at from public.project_items where id = pg_temp.fx('l
 select pg_temp.clear();
 select is(app.client_work_alerts((select r from t) - interval '1 minute'), 0,
   'before 08:00 IST nobody is told: the notices after the send-back, the reopen and the new Admin wait for the morning');
-select is(app.client_work_alerts((select r from t)), 2, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice');
+-- v3.0.2: the run also nudges the Admin about the running cycles' undated deliverables, once per client.
+select is(app.client_work_alerts((select r from t)), 4, 'at 08:00 IST: the Admin''s overdue notice and their fresh E2 notice, and two no-date nudges');
+select is((select string_agg(m.role::text, ',') from public.notifications x join public.members m on m.id = x.recipient_id
+           where x.kind = 'deliverables_no_date'), 'admin,admin', 'v3.0.2: the no-date nudges, one per client, to the Admin only');
 select is(pg_temp.n('owner') + pg_temp.n('admin2'), 0::bigint,
   'no escalation: the Owner''s earlier one does not stand for the new round, and the old Admin''s notice does not count');
 select is((pg_temp.last('admin', 'items_to_decide')).title, '2 unfinished items to decide',

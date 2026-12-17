@@ -58,13 +58,13 @@ export async function GET(): Promise<Response> {
   const timed = <T>(read: Promise<T>) => read.then((value) => ({ value, ms: since() }));
   const quiet = <T>(read: Promise<T>) => timed(read.catch(() => null));
 
-  // The layout's wave, in its order (`src/app/(app)/layout.tsx`).
+  // The layout's wave, in its order (`src/app/(main)/(app)/layout.tsx`).
   const member = timed(getSessionState());
   const today = quiet(getOwnToday());
   const push = quiet(readOwnPushStatus());
   const counts = getSessionBundle();
   const bundle = quiet(counts);
-  // The page's reads, as it starts them (`src/app/(app)/approvals/page.tsx`, v2.0 X3): both task
+  // The page's reads, as it starts them (`src/app/(main)/(app)/approvals/page.tsx`, v2.0 X3): both task
   // steps in one read and the directory first, then the pending days (v2.0 X4: with the first
   // wave again); each of the other lists only once the counts say one is waiting (counts that
   // could not be read ask the usual way).

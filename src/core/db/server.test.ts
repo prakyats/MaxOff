@@ -6,7 +6,10 @@ import { toAppError } from "@/core/errors";
 import { systemClock } from "@/core/time";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 
 /** The request's cookies, as a Server Component sees them: readable, not writable. */
 const jar = new Map<string, string>();

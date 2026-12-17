@@ -1,36 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  approveWords,
   type BoardClient,
   boardBar,
   boardByAdmin,
+  clientKeyNumber,
   clientLines,
   clientTotals,
   daysWords,
   delayPatterns,
-  delayWords,
+  nextActionWords,
   type DelayFact,
   EMPTY_BOARD,
   isSettled,
-  medianWords,
   onTimeWords,
   openCount,
   outsideWords,
   overdueAll,
   paceStatus,
-  peopleRows,
   percentOf,
-  type PersonFacts,
-  personLines,
   stageReport,
   type StageFact,
   stageWords,
   sumBoard,
   summaryExtras,
-  trendArrow,
+  countTrend,
+  pointsTrend,
 } from "../domain/owner-reports";
 import {
   clippedWords,
+  clockWords,
+  daysLeftIn,
   monthOf,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
@@ -42,21 +43,6 @@ import {
 } from "../domain/work-report";
 
 const TODAY = "2026-11-25";
-
-function facts(over: Partial<PersonFacts> = {}): PersonFacts {
-  return {
-    memberId: "m1",
-    completed: 0,
-    onTime: 0,
-    ownedCompleted: 0,
-    revisionLoops: 0,
-    handInHours: null,
-    ackLagHours: null,
-    openNow: 0,
-    overdueNow: 0,
-    ...over,
-  };
-}
 
 describe("the Owner's report periods (v3.0, decision 12)", () => {
   it("a too-long custom range keeps its latest days: 366 for the Owner, 92 for the Admin", () => {
@@ -114,69 +100,6 @@ describe("the Owner's report periods (v3.0, decision 12)", () => {
   });
 });
 
-describe("the people report (decision 13)", () => {
-  const people = [
-    { id: "a", fullName: "Zara", engagement: "permanent" as const },
-    { id: "b", fullName: "Anil", engagement: "permanent" as const },
-    { id: "c", fullName: "Meera", engagement: "freelance" as const },
-    { id: "d", fullName: "Dev", engagement: "permanent" as const },
-  ];
-
-  it("splits by engagement, sorts by name (never by a number) and folds the quiet away", () => {
-    const { rows, quiet } = peopleRows(
-      [
-        facts({ memberId: "a", completed: 9 }),
-        facts({ memberId: "b", completed: 1 }),
-        facts({ memberId: "c", openNow: 2 }),
-        facts({ memberId: "d" }),
-      ],
-      people,
-    );
-    expect(rows.permanent.map((row) => row.fullName)).toEqual(["Anil", "Zara"]);
-    expect(rows.freelance.map((row) => row.fullName)).toEqual(["Meera"]);
-    expect(quiet.permanent.map((row) => row.fullName)).toEqual(["Dev"]);
-  });
-
-  it("someone the directory doesn't know keeps their facts", () => {
-    const { rows } = peopleRows([facts({ memberId: "x", completed: 1 })], people);
-    expect(rows.permanent[0]?.fullName).toBe("Someone");
-  });
-
-  it("always all seven facts, in the same order, in plain words", () => {
-    const lines = personLines(
-      facts({
-        completed: 3,
-        onTime: 1,
-        ownedCompleted: 2,
-        revisionLoops: 1,
-        handInHours: 30,
-        ackLagHours: 1.5,
-        openNow: 1,
-        overdueNow: 0,
-      }),
-    );
-    expect(lines.map((line) => [line.label, line.value])).toEqual([
-      ["Completed", "3 tasks"],
-      ["On time", "1 of 2"],
-      ["Revision loops", "1 send-back"],
-      ["To first hand-in", "Median 30 h"],
-      ["Acknowledgement lag", "Median 1.5 h"],
-      ["Open now", "1 task"],
-      ["Overdue now", "0 tasks"],
-    ]);
-    expect(personLines(facts()).map((line) => line.value)).toEqual([
-      "0 tasks",
-      "None of their own",
-      "None",
-      "No data",
-      "No data",
-      "0 tasks",
-      "0 tasks",
-    ]);
-    expect(medianWords(72)).toBe("Median 3 days");
-  });
-});
-
 describe("the delay patterns (decision 14)", () => {
   const delay = (over: Partial<DelayFact>): DelayFact => ({
     taskId: "t",
@@ -215,17 +138,6 @@ describe("the delay patterns (decision 14)", () => {
       ["Cafe", 3],
       ["No client label", 1],
     ]);
-  });
-
-  it("says how late, handed in or still open", () => {
-    const now = new Date("2026-11-08T12:30:00Z");
-    expect(delayWords(delay({ handedInAt: "2026-11-07T12:30:00Z" }), now)).toBe(
-      "Due 5 Nov · handed in 2 days late",
-    );
-    expect(delayWords(delay({}), now)).toBe("Due 5 Nov · still open, 3 days past");
-    expect(delayWords(delay({ handedInAt: "2026-11-05T13:30:00Z" }), now)).toBe(
-      "Due 5 Nov · handed in 1 day late",
-    );
   });
 });
 
@@ -293,6 +205,7 @@ describe("client work", () => {
     doneOnTime: 1,
     doneInPeriod: 2,
     overdueNow: 1,
+    noDate: 2,
     onHold: 0,
     projectsCompleted: 1,
   };
@@ -303,6 +216,7 @@ describe("client work", () => {
       ["On time", "1 of 2 done (50%)"],
       ["Done in the period", "2 deliverables"],
       ["Overdue now", "1 deliverable"],
+      ["No date now", "2 deliverables"],
       ["On hold now", "0 deliverables"],
       ["Projects completed", "1 project"],
     ]);
@@ -319,12 +233,13 @@ describe("client work", () => {
       clientName: "All clients",
       planned: 4,
       done: 4,
+      noDate: 4,
       projectsCompleted: 1,
     });
   });
 });
 
-describe("the client figures: four parts that add up (owner 30 Nov 2026)", () => {
+describe("the client figures: the parts add up (owner 30 Nov and 1 Dec 2026)", () => {
   const board = (over: Partial<BoardClient> = {}): BoardClient => ({
     ...EMPTY_BOARD,
     clientId: "c",
@@ -356,6 +271,30 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     expect(summaryExtras(board({ done: 0, doneOnTime: 0, held: 0 }))).toEqual([]);
   });
 
+  it("No date is its own part: the five add up to the planned (owner 1 Dec 2026)", () => {
+    const facts = board({ planned: 12, noDate: 3 });
+    const bar = boardBar(facts);
+    expect(bar.done + bar.overdue + bar.noDate + bar.onTrack + bar.held).toBeCloseTo(100);
+    expect(bar.noDate).toBeCloseTo(25);
+    expect(openCount(facts)).toBe(7);
+    const total = sumBoard([
+      facts,
+      board({ planned: 4, done: 1, overdue: 0, held: 0, onTrack: 1, noDate: 2 }),
+    ]);
+    expect(total).toMatchObject({
+      planned: 16,
+      done: 6,
+      overdue: 2,
+      noDate: 5,
+      onTrack: 2,
+      held: 1,
+    });
+    expect(total.done + total.overdue + total.noDate + total.onTrack + total.held).toBe(
+      total.planned,
+    );
+    expect(boardBar(EMPTY_BOARD)).toEqual({ done: 0, overdue: 0, noDate: 0, onTrack: 0, held: 0 });
+  });
+
   it("one on time everywhere: of those done", () => {
     expect(onTimeWords(3, 4)).toBe("3 of 4 done (75%)");
     expect(onTimeWords(0, 0)).toBe("Nothing done yet");
@@ -369,7 +308,7 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     expect(isSettled(board({ overdue: 0, held: 0, onTrack: 0 }))).toBe(true);
   });
 
-  it("By Admin: grouped, Yours apart, Behind → At risk → On track, then by overdue", () => {
+  it("By Admin: grouped, name order with Yours last; clients worst first", () => {
     const names: Record<string, string> = { a: "Asha", b: "Bina", c: "Chetan" };
     const groups = boardByAdmin(
       [
@@ -393,14 +332,16 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
       ],
       (id) => names[id] ?? "An Admin",
     );
+    // The approved card (owner 1 Dec 2026): name order, Yours last, no ranking.
     expect(groups.map((group) => [group.name, group.status])).toEqual([
-      ["Bina", "behind"],
-      ["Yours", "behind"],
       ["Asha", "at-risk"],
+      ["Bina", "behind"],
       ["Chetan", "on-track"],
+      ["Yours", "behind"],
     ]);
-    expect(groups[0]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
-    expect(groups[0]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
+    expect(groups[1]?.totals).toMatchObject({ overdue: 3, oldestOverdueDays: 9 });
+    // Inside a card, its clients worst first.
+    expect(groups[1]?.clients.map((client) => client.clientName)).toEqual(["Bakery", "Cafe"]);
     expect(sumBoard([]).oldestOverdueDays).toBeNull();
   });
 
@@ -415,22 +356,27 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
       "owner",
     );
     expect(groups.map((group) => [group.name, group.adminId])).toEqual([
-      ["Yours", null],
       ["Asha", "a"],
+      ["Yours", null],
     ]);
-    expect(groups[0]?.clients.map((client) => client.clientName).sort()).toEqual(["Mine", "Rao"]);
+    expect(groups[1]?.clients.map((client) => client.clientName).sort()).toEqual(["Mine", "Rao"]);
     expect(groups.some((group) => group.name === "Prakyat")).toBe(false);
   });
 
   it("trends, the today tick and the period before, in few words", () => {
-    expect(trendArrow(11, 3)).toBe("▲8");
-    expect(trendArrow(2, 5)).toBe("▼3");
-    expect(trendArrow(4, 4)).toBe("=");
+    expect(countTrend(30, 34, "Nov")).toEqual({ text: "4 fewer than Nov", tone: "better" });
+    expect(countTrend(5, 2, "Nov")).toEqual({ text: "3 more than Nov", tone: "worse" });
+    expect(countTrend(4, 4, "Nov")).toEqual({ text: "same as Nov", tone: "same" });
+    expect(pointsTrend(48, 42, "Nov")).toEqual({ text: "6 pts better than Nov", tone: "better" });
+    expect(pointsTrend(71, 80, "Nov")).toEqual({ text: "9 pts worse than Nov", tone: "worse" });
+    expect(pointsTrend(90, 88, null)).toEqual({ text: "2 pts better", tone: "better" });
+    expect(pointsTrend(91, 90, null)).toEqual({ text: "1 pt better", tone: "better" });
+    expect(pointsTrend(90, 90, "Nov")).toEqual({ text: "same as Nov", tone: "same" });
     expect(periodShare(monthOf(TODAY), TODAY)).toBeCloseTo((25 / 30) * 100);
     expect(periodShare(monthOf("2026-10-05"), TODAY)).toBe(100);
     expect(periodShare(monthOf("2026-12-05"), TODAY)).toBe(0);
-    expect(previousWords(monthOf(TODAY), TODAY)).toBe("vs Oct");
-    expect(previousWords(weekOf(TODAY), TODAY)).toBe("vs last week");
+    expect(previousWords(monthOf(TODAY), TODAY)).toBe("Oct");
+    expect(previousWords(weekOf(TODAY), TODAY)).toBe("last week");
     expect(periodPhrase(monthOf(TODAY), TODAY)).toBe("this month");
     expect(periodPhrase(monthOf("2026-10-05"), TODAY)).toBe("in October 2026");
     expect(periodPhrase({ kind: "custom", from: "2026-10-01", to: "2026-10-15" }, TODAY)).toBe(
@@ -439,5 +385,123 @@ describe("the client figures: four parts that add up (owner 30 Nov 2026)", () =>
     expect(periodHref(monthOf(TODAY), "/reports/client-work", "view=admin")).toBe(
       "/reports/client-work?period=month&at=2026-11-01&view=admin",
     );
+  });
+});
+
+describe("the By Admin card's words (owner 1 Dec 2026)", () => {
+  const facts = (over: Partial<BoardClient> = {}): BoardClient => ({
+    ...EMPTY_BOARD,
+    clientId: "c",
+    clientName: "Client",
+    adminId: "a",
+    ...over,
+  });
+
+  it("undated deliverables make a card At risk, never Behind", () => {
+    expect(paceStatus(facts({ planned: 4, noDate: 2, onTrack: 2 }))).toBe("at-risk");
+    expect(paceStatus(facts({ planned: 4, noDate: 2, overdue: 1, onTrack: 1 }))).toBe("behind");
+    expect(paceStatus(facts({ planned: 4, onTrack: 4 }))).toBe("on-track");
+  });
+
+  it("the month clock's days left and words", () => {
+    expect(daysLeftIn(monthOf(TODAY), TODAY)).toBe(6);
+    expect(daysLeftIn(monthOf("2026-10-05"), TODAY)).toBeNull();
+    expect(clockWords(monthOf(TODAY), TODAY)).toBe("this month");
+    expect(clockWords(monthOf("2026-10-05"), TODAY)).toBe("at month end");
+    expect(clockWords(weekOf(TODAY), TODAY)).toBe("this week");
+  });
+
+  it("each client's one key number, the worst thing first", () => {
+    expect(clientKeyNumber(facts({ planned: 9, overdue: 5, noDate: 1 }))).toEqual({
+      text: "5 overdue",
+      tone: "bad",
+    });
+    expect(clientKeyNumber(facts({ planned: 11, done: 5, noDate: 6 }))).toEqual({
+      text: "6 no date",
+      tone: "warn",
+    });
+    expect(clientKeyNumber(facts({ planned: 4, done: 4 }))).toEqual({
+      text: "All done",
+      tone: "good",
+    });
+    expect(clientKeyNumber(facts({ planned: 7, done: 3, held: 4 }))).toEqual({
+      text: "4 on hold",
+      tone: "quiet",
+    });
+    // Locked drawing: on hold before on track ("3 on hold" for Evergreen Realty).
+    expect(clientKeyNumber(facts({ planned: 9, done: 4, onTrack: 2, held: 3 }))).toEqual({
+      text: "3 on hold",
+      tone: "quiet",
+    });
+    expect(clientKeyNumber(facts({ planned: 7, done: 3, onTrack: 4 }))).toEqual({
+      text: "4 on track",
+      tone: "quiet",
+    });
+    expect(clientKeyNumber(facts())).toEqual({ text: "Nothing planned", tone: "warn" });
+  });
+
+  it("approves in, in hours under a day and days after", () => {
+    expect(approveWords(null)).toBe("—");
+    expect(approveWords(3.4)).toBe("3 h");
+    expect(approveWords(33.6)).toBe("1.4 d");
+  });
+});
+
+describe("the By Admin card's next action (v3.4, owner 2 Dec 2026)", () => {
+  const item = {
+    itemId: "i1",
+    projectId: "p1",
+    cycleId: "c1",
+    clientId: "k1",
+    title: "Reel 3",
+    clientName: "North Studio",
+  };
+  const none = { oldestOverdue: null, nextDue: null, dueThisWeek: 0 };
+
+  it("names the oldest overdue deliverable first, in red, opening it", () => {
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, days: 16 }, nextDue: { ...item, date: "2026-12-04" } },
+        { noDate: 2 },
+        "2026-12-02",
+      ),
+    ).toEqual({
+      text: "Oldest overdue: Reel 3 (North Studio), 16 days",
+      tone: "bad",
+      href: "/clients/k1/projects/p1?cycle=c1&item=i1",
+    });
+    expect(
+      nextActionWords(
+        { ...none, oldestOverdue: { ...item, cycleId: null, days: 1 } },
+        { noDate: 0 },
+        "2026-12-02",
+      ),
+    ).toMatchObject({
+      text: "Oldest overdue: Reel 3 (North Studio), 1 day",
+      href: "/clients/k1/projects/p1?item=i1",
+    });
+  });
+
+  it("else what is due this week and the next one, with its IST day", () => {
+    const at = (date: string, week = 2) =>
+      nextActionWords(
+        { ...none, dueThisWeek: week, nextDue: { ...item, date } },
+        { noDate: 0 },
+        "2026-12-02",
+      )?.text;
+    expect(at("2026-12-02")).toBe("Due this week: 2 · next Reel 3 (North Studio), today");
+    expect(at("2026-12-03")).toBe("Due this week: 2 · next Reel 3 (North Studio), tomorrow");
+    expect(at("2026-12-04")).toBe("Due this week: 2 · next Reel 3 (North Studio), Friday");
+    // Nothing due this week (advisor review, #199): the next one alone, never "Due this week: 0".
+    expect(at("2026-12-12", 0)).toBe("Next: Reel 3 (North Studio), 12 Dec");
+  });
+
+  it("asks for dates when every open deliverable is undated; nothing when nothing is open", () => {
+    expect(nextActionWords(none, { noDate: 3 }, "2026-12-02")).toEqual({
+      text: "Add dates to track deadlines",
+      tone: "warn",
+      href: null,
+    });
+    expect(nextActionWords(none, { noDate: 0 }, "2026-12-02")).toBeNull();
   });
 });

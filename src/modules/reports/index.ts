@@ -21,9 +21,16 @@ export {
   overdueNow,
   parsePeriod,
   periodHref,
+  clockWords,
+  daysLeftIn,
   periodPhrase,
   periodShare,
   previousWords,
+  periodClockCaption,
+  comparedPeriod,
+  comparedWords,
+  workingShare,
+  summaryPeriodLabel,
   periodLabel,
   previousPeriod,
   rework,
@@ -40,7 +47,31 @@ export {
 } from "./domain/work-report";
 export { ItemKpiCard, KpiCard, KpiCardSkeleton, LoadList } from "./components/work-report";
 /** The end-of-day report (6.5; PRODUCT §4.7, WORKFLOWS §8a): the Owner's, live and saved. */
-export { getEodReport, listEodReports, previewEodReport, type SavedEodReport } from "./data/eod";
+export {
+  firstEodDate,
+  getEodReport,
+  listEodDays,
+  listEodReports,
+  previewEodReport,
+  type SavedEodReport,
+} from "./data/eod";
+/** v3.13 End of day: the month calendar and the pace card. */
+export {
+  EOD_BAR_FULL,
+  eodBarHeight,
+  eodCalendar,
+  eodPaceAverage,
+  eodPaceNeeded,
+  neededWords,
+  paceNote,
+  paceWindowWords,
+  rateWords,
+  workingDaysAfter,
+  type EodBars,
+  type EodCalendarCell,
+  type EodPaceAverage,
+  type EodSavedDay,
+} from "./domain/eod-calendar";
 export {
   cutoffWords,
   EOD_PAGE_SIZE,
@@ -65,18 +96,82 @@ export { EodReportSkeleton, EodReportView } from "./components/eod-report";
  */
 export {
   getClientBoard,
+  getClientSummary,
+  getLandingWork,
+  type LandingWork,
+  getTasksMonth,
+  listPeopleDays,
+  listPeopleTasks,
+  listAdminFacts,
   listClientWork,
   listClientBoard,
+  listClientRows,
   listDelays,
-  listPeopleFacts,
   listStageDurations,
+  listWorkStuck,
+  listWorkWaiting,
 } from "./data/owner-reports";
+/** Where work is stuck (v3.3; replaces Stage durations): one read, `report_work_stuck`. */
 export {
+  ageBuckets,
+  AGE_LABELS,
+  barShare,
+  otherWords,
+  stageStuck,
+  stuckByAdmin,
+  type StuckByAdmin,
+  tomorrowWords,
+  type WaitingStage,
+  projectRows,
+  projectWords,
+  quickWords,
+  shortDays,
+  sortStuck,
+  splitSteps,
+  STUCK_LIMIT,
+  stuckCount,
+  stepWords,
+  STUCK_AMBER_DAYS,
+  STUCK_RED_DAYS,
+  stuckHref,
+  stuckTone,
+  stuckWhere,
+  waitingWords,
+  type ProjectRow,
+  type StepSplit,
+  type StuckItem,
+  type StuckTone,
+} from "./domain/stuck";
+export { ByClientRows, ByClientSkeleton } from "./components/by-client";
+export {
+  NoTicksCards,
+  OpenByStage,
+  ProjectStages,
+  WaitingByAge,
+  WaitingCardsSkeleton,
+  WAITING_GRID_CLASS,
+  SlowestSteps,
+  StuckCardSkeleton,
+  StuckNow,
+} from "./components/stuck";
+export {
+  type AdminFacts,
   boardBar,
   boardByAdmin,
   type BoardClient,
   type BoardFacts,
   type BoardGroup,
+  byNeed,
+  type ClientRow,
+  type ClientSummary,
+  isNothingPlanned,
+  nothingPlannedCount,
+  projectKindWords,
+  type ProjectPart,
+  type ProjectRecurrence,
+  rowKey,
+  sentBackWords,
+  stuckHereWords,
   summaryExtras,
   isSettled,
   onTimeWords,
@@ -86,38 +181,28 @@ export {
   paceStatus,
   percentOf,
   sumBoard,
-  trendArrow,
+  countTrend,
+  pointsTrend,
+  type Trend,
   clientLines,
   clientTotals,
   daysWords,
   delayPatterns,
-  delayWords,
-  medianWords,
-  peopleRows,
-  personLines,
   stageReport,
   stageWords,
   type ClientWorkFacts,
   type DelayFact,
   type DelayGroup,
   type FactLine,
-  type Person,
-  type PersonFacts,
-  type PersonRow,
   type StageFact,
   type StageProject,
 } from "./domain/owner-reports";
 export {
-  AttendanceFacts,
   AdminWorkSkeleton,
   CARD_GRID_CLASS,
   ClientDeliverablesSkeleton,
   ClientWorkCard,
   ClientWorkCardSkeleton,
-  DelayReport,
-  DelayReportSkeleton,
-  PersonCard,
-  PersonCardSkeleton,
   ReportHeading,
   ReportHeadingSkeleton,
   StageCardSkeleton,
@@ -131,4 +216,54 @@ export {
   type ClientWorkView,
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
-export { CompareBars, PacedAdminCard, TeamStrip } from "./components/by-admin";
+export { AdminCard, AdminJumpList, TeamStrip } from "./components/by-admin";
+/** The Reports landing (v3.7): the Work and Tasks cards (Team and Money are their modules'). */
+export { WorkCard, WorkCardSkeleton } from "./components/brief";
+export { TasksCard, TasksCardSkeleton } from "./components/tasks-card";
+export {
+  briefStuckWords,
+  clockCaption,
+  daysLeftWords,
+  unplannedWords,
+  workingDaysLeftWords,
+} from "./domain/brief";
+/** The Month report's day strips (v3.6, `report_people_days_v2`: one row per person). */
+export { calendarDays, stripLabel, stripsOf, stripTally } from "./domain/people-days";
+/** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
+export {
+  blockTotals,
+  parsePeopleSort,
+  peopleBlocks,
+  type PeopleBlock,
+  type PeopleSort,
+  PEOPLE_SORTS,
+  PEOPLE_SORT_LABELS,
+  type PersonTasks,
+  sortPeople,
+  sortQuery,
+  subtotal,
+  type Subtotal,
+} from "./domain/tasks-by-person";
+export {
+  PeopleBlockSkeleton,
+  PeopleBlockView,
+  PeopleSortControl,
+  type PersonLook,
+  SubtotalLine,
+} from "./components/tasks-by-person";
+/** Tasks by person's "Late and overdue tasks" (v3.11, as drawn; `report_task_delays`). */
+export { LateTasks, LateTasksSkeleton } from "./components/late-tasks";
+export {
+  chartBars,
+  daysPast,
+  freelancersApartWords,
+  isOverdue,
+  lateCharts,
+  lateCounts,
+  lateForRows,
+  lateHeadingWords,
+  lateRowWords,
+  type LateSplit,
+  sortLate,
+  splitLate,
+} from "./domain/late-tasks";

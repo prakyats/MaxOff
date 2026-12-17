@@ -138,8 +138,8 @@ const SCREENS = [
   // 6.5: the end-of-day reports, the list and today's live report.
   { path: "/reports/end-of-day", role: "owner" },
   { path: `/reports/end-of-day/${todayIST()}`, role: "owner" },
-  // v3.0: the Owner's People (week and month, the month with attendance), Stage durations and
-  // Client work.
+  // v3.0: the Owner's People (week and month, the month with attendance), Where work is stuck
+  // (v3.3, was Stage durations) and Client work.
   { path: "/reports/people", role: "owner" },
   { path: "/reports/people?period=month", role: "owner" },
   { path: "/reports/stages", role: "owner" },
@@ -782,13 +782,14 @@ test.describe("Settings is a list of rows", () => {
     await expect(page).toHaveURL(/\/settings\/company$/);
   });
 
-  test("a section still to come says so plainly and links nowhere (3c.3)", async ({ page }) => {
+  test("no section says Coming soon or how it is built (3c.3)", async ({ page }) => {
     await page.goto("/settings");
     const list = page.locator('[data-slot="settings-list"]');
-    // Stage presets were built in 7.4; Google Drive (8.3) is the one still to come.
-    const later = list.locator("li").filter({ hasText: "Google Drive" });
-    await expect(later).toContainText("Coming soon");
-    await expect(later.getByRole("link")).toHaveCount(0);
+    // Google Drive (8.3, v4.0) was the last section still to come: every row is now a link.
+    await expect(list).not.toContainText("Coming soon");
+    await expect(
+      list.locator("li").filter({ hasText: "Google Drive" }).getByRole("link"),
+    ).toHaveCount(1);
     await expect(list).not.toContainText(BUILD_WORDS);
   });
 

@@ -4,9 +4,259 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.5.2: Mark one claim paid
+
+**Not released yet.** Release candidate: `fix-v452-claim-mark-paid`, on top of v4.5.1.
+
+### What the Owner will notice (People → a person → Month)
+- **"Mark paid" is back on each approved claim**, so one claim can be paid on its own (it went missing in v3.12's redraw). "Mark paid" at the top still pays them all.
+- **Reports → Month:** the Expenses to pay card no longer sticks out at large text when an earlier month's claim is unpaid.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v4.5.1: Upload counts
+
+**Not released yet.** Release candidate: `fix-v451-upload-counts`, on top of v4.5.0.
+
+### What the Owner and Admins will notice
+- **A folder binned or deleted in the studio's Drive reads "Removed in Drive" for every file at once** on the uploader's sheet. Before, files looked at in the last 10 minutes could still say "Done" beside the ones already marked removed.
+- **The Uploads card counts only what Drive still has.** Files removed in Drive are left out of the totals and named apart: "1 person · 118 of 118 files · 363 MB · 118 removed in Drive" and, on the person's row, "118 of 118 done · 118 removed in Drive" (before: "236 of 236 files · 725 MB"). A stopped card's summary does the same.
+- A file sent again right after its folder was found binned goes into a folder made again, not into the bin.
+- **Totals across links count each person once** (one person who used two links was "2 people"), and the **All files received** box shows the same totals as the card, on every link (it read "0 files · 0 bytes from nobody yet" after Make a new link).
+- **A person's file list** shows the files Drive has first; the ones removed in Drive wait behind "Show the 118 removed in Drive".
+
+### What uploaders will notice (the upload page)
+- The total at the top moves with the file rows (it lagged them by about 20 MB on a big file); a file whose bytes have all gone says "Finishing…" while the studio checks it, instead of "Uploading 100%".
+- "1 file received", not "All 1 file received".
+
+### Every screen
+- **A script error on every page is gone** ("__name is not defined", seen in the browser console on the live app): the page's first script carried a helper the Cloudflare build adds. Nothing visible changed.
+
+### For the studio's tests
+- The staging round trip and pen test cancel the test tasks they make (with a reason), so they no longer sit in the Owner's Needs you. They run on staging only.
+
+### What the Crew will notice
+- Nothing.
+
+### Checked, not changed
+- Back after typing `/tasks` and then a task's address: not reproduced in 80 runs, and not caused by v4.5's dialog change (that rule needs a dialog closed with ✕, Escape, a swipe or a tap outside). Waiting on the walker's exact steps.
+- The tab keeps the previous task's title for a moment after a tap: as before v4.5 (the title arrives with the page's data); listed in IDEAS.
+
+## v4.5: Upload link
+
+**Released 10 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
+
+### What the Owner and Admins will notice
+- **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.
+  - **Get upload link** makes a private link; **Copy link** sends it to a freelancer or camera operator.
+  - They open it on a phone or laptop, type their name and send files, or whole folders, straight into the task's folder in the studio's Google Drive. There is no login, and the files never pass through MaxOff.
+  - Their page shows MaxOff and your company name from Settings → Company. Files go as fast as the person's line allows (owner, 10 Dec 2026): small files from six up to ten at a time while that helps, large ones three at a time in chunks that grow on a fast line; the page slows down only if MaxOff's flood guard answers, and the time left counts files when they are small.
+  - Folders: hidden and system files (.git, .DS_Store, Thumbs.db, __MACOSX, node_modules…) are left out and counted ("4 hidden system files skipped · See list"), with **Send these too**. After a close or a reload the page counts the whole batch ("369 of 757 arrived") and asks for the same files or folder again; what arrived is skipped.
+  - A link takes up to 3,000 new files an hour and 10,000 a day (owner, 10 Dec 2026).
+- **The card shows who is sending and how far they have got**, counting the whole batch they chose ("40 of 757 done · 713 still to send"). Tap a person to see their files: done, still uploading, "Removed in Drive" if someone deleted it there, and "Check before opening" on programs, web pages and archives (.zip, .rar, .7z…). A name typed with nothing sent is not shown. Whether a name matches someone on the task is never highlighted or notified (owner, 10 Dec 2026: most uploaders are outside freelancers); the person's list says "Name typed by the uploader, not checked". Files whose sender went away read "not finished", not "in progress". **Copy link** says "Copied".
+- **All files received** stops the link. On your own task it also completes the task. Otherwise the task's primary owner is told "Files received: mark it done".
+  - **Stop link** is in the card's ⋯ menu; a stopped card offers **Make a new link**.
+- **New notices:** a file waiting for room in the studio's Drive; Google's daily upload limit reached.
+- **The card, after the walk (10 Dec 2026):** the link shows masked ("app.maxoff.in/upload#…"); **Copy link** copies it whole. Uploaders show their initials. The header is two lines (Uploads and ⋯, then the chip and the totals). **All files received** appears once something has arrived. After **Make a new link**, people from the earlier link sit under "From the previous link", so the new link starts clean. The card always leads the Work view.
+- **Open folder in Drive, without the studio's Google account (owner, 10 Dec 2026).** Each task's Drive folder is shared as "anyone with the link can view", by the owner's decision, and the link is shown only on the task's Uploads card (the Owner and the task's Admins). MaxOff's top folder, Clients and the month folders are not shared this way.
+- **A person's files:** long names are cut in the middle so the ending shows ("VID_2026_…_01.mp4"); a received file has its own **Open in Drive** button. For the Owner: the browser in words ("Chrome on Windows", the full text under Details) and **Erase IP and device details now** as a button, confirmed in red.
+- **The upload page, after three independent reviews (10 Dec 2026):** a file's row moves while a piece is on its way (not only when Google confirms it); a piece that hangs for a minute is sent again by itself; a studio that can't be reached for a moment no longer turns the whole list to Failed (new files wait, failed ones are tried again by themselves); the same file chosen twice is sent once; a long list shows the first 100 with **Show more**; a dropped folder says "Reading the folder… N files found" while it is read; the file's check (MD5) is worked out off the page, so a big file no longer makes the page stutter. Photos and videos are sent exactly as the phone keeps them (the page asks for no format, so the phone has no reason to convert them). The task's Drive folder is made when the link is made, so the first file starts sooner; the time left appears once files are arriving (no more "9 min" for a one-minute job); and the card's person rows say "769 KB so far" while files are still to send, instead of a size that only counted files already started. Sizes now read as Google Drive shows them (1 KB = 1,024 bytes), on the upload page, the card, the person's sheet and Settings → Google Drive (a 2 TB plan reads "2 TB"). When every file left is waiting for room in the Drive, the page says "waiting for space" instead of a time. A new batch starts its own "hidden system files skipped" note. Long lists end with "Show the other 58" instead of "Show 58 more of 58". When the link is stopped, files that were waiting to try again say **Not sent** at once, and a new link pasted into the same tab opens that link. If someone deletes or bins a task's folder (or a person's folder) in the studio's Drive, the next file makes it again instead of going into the bin, and a remade task folder gets its link again.
+- **The owner's re-check walk (10 Dec 2026):** a file counts as "Already sent" only while the studio's Drive still has its copy; one deleted or in the Drive bin is sent again (before, it was skipped and lost). After a reload the page says "12 sent · 745 already received earlier" instead of "All 757 files received". With hundreds of files chosen, **Upload** and **Add more** stay on screen: the list shows its first 4 rows with "+ N more", and the button bar stays at the bottom on every width. The time left disappears at once when the link is stopped. On the card, a stopped link reads "93 not sent" (not "still to send"), the person row "751 KB received", and the headline totals every link ("286 files · 822 MB from 1 person"). Tapping **Keep it** or **Cancel** in the card's ⋯ dialogs no longer takes Back one step too far.
+- **Task folders in Drive start with the day (owner, 10 Dec 2026):** "Clients / Cafe Mocha / 2026-12 / 10 - Brand reel", the day the folder was first made (India time). Folders already made keep their names.
+- **Settings → Google Drive** says files from upload links are saved in the connected account, and reads a free Google account's space as "15 GB", as Google shows it.
+- **Every screen: a toast's ✕ sits inside the toast**, a full-size tap target, instead of hanging over the text above it.
+
+### What the Crew will notice
+- Nothing on their own screens. A Crew primary owner gets one new notice: "Files received for ‹task›: mark it done".
+
+### What happens on its own
+- **Error reports from the server now always arrive (every screen).** An unexpected error in an action or a background call was reported but often lost before it was sent, on the Worker; it is now sent before the answer. Nothing changes on screen.
+- **The studio's staging copy of the upload functions is brought up to date** (staging had an early form; production is unaffected).
+- A link stops by itself when the task is Done or cancelled.
+- MaxOff checks a file in Drive only when someone opens that uploader's list (at most once every 10 minutes), and when the same file is chosen again (to decide whether it is already sent).
+- Old rate-limit counters are cleared daily.
+
+### Before the tag (the Owner)
+- **Owner decisions (10 Dec 2026):** links stay on `app.maxoff.in/upload` (J9); a link has no time limit, it stops when the task is done or cancelled or someone stops it (A10); "Link active" stays blue.
+- **Owner decision (10 Dec 2026):** the MaxOff Drive folder stays "Anyone with the link can view", by the owner's choice. The risk, accepted: any file link that gets out can be opened without signing in. MaxOff itself never changes sharing.
+- **Duplicate folders from the walk (staging test Drive):** before this fix, files sent at the same moment could each make the same folder, so a level can appear two or three times (e.g. "Brand reel shoot" ×3). MaxOff never deletes, and from now on it keeps using one folder per level. To tidy the test Drive by hand: in each set of same-named folders, keep the one with the most files, move the files from the others into it, then delete the empty copies.
+- No Cloudflare rule for `/api/upload/*`: the zone is on the Free plan, whose one rate-limit rule guards sign-in, so the upload API relies on the app's own limits (10 bad links a minute block a network for 15 minutes; 60 opens and 6,000 calls a minute, raised from 1,200 on 10 Dec so the line is the only limit), proved by the staging pen test (`docs/runbooks/cloudflare-rate-limit.md`).
+- The leftover risks A9/E5, B3, D, B1 and S7: **accepted by the Owner in writing, 10 Dec 2026** (in chat, relayed by the advisor).
+- `UPLOAD_LINK_KEY`: **set in the production environment by the Owner, 10 Dec 2026.**
+- To confirm at the walk: J9 (keep `app.maxoff.in/upload`, the advisor's recommendation) and A10 (no time limit on a link).
+- Staging uses a test override of the space guard (S7); production ignores it.
+- **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
+
+## v4.0.0: Google Drive connected
+
+**Released 10 Dec 2026** (tag `v4.0.0` on `5d1cb72f`, PR #216).
+
+### What the Owner will notice (Settings → Google Drive)
+- A new Settings section, the Owner's only: Connect the studio's Google account. Google asks for access to the files MaxOff makes (`drive.file`) and nothing else; MaxOff makes one "MaxOff" folder and never sees the rest of the Drive.
+- The section shows the account, and the space left ("640 GB free of 2 TB") with a bar. MaxOff checks it every morning and notifies you once at 80 % full and once more at 90 %.
+- If Google stops letting MaxOff in, you get a notification and the section says "Needs reconnecting" with one Reconnect button.
+- "Use another account" switches accounts (nothing moved or deleted); "Disconnect" stops MaxOff using it, after a named red confirmation. Everything already in Drive stays.
+- Archiving client work into Drive (Clients → client → month → task) starts in a later update; this release only connects and watches the space.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### After the release
+- The Owner connects the studio account once on production (the Google Cloud consent screen and production redirect URI must be in place first). Until then the section says it is not connected; nothing else changes.
+
+## v3.13.0: End of day calendar and pace, pay-day reminder
+
+**Released 8 Dec 2026** (tag `v3.13.0` on `44e2b029`, PR #212). End of day opens on the month calendar with the day's pace; the pay-day reminder. Owner only.
+
+## v3.12.0: Month and Revenue, the rest
+
+**Released 8 Dec 2026** (tag `v3.12.0` on `17844fb6`, PR #214). A person's month calendar and Revenue's last six months, as the Owner's walk asked. Owner only.
+
+## v3.11.0: Tasks by person, one row per person
+
+**Released 8 Dec 2026** (tag `v3.11.0` on `2d5bc8f5`).
+
+### What the Owner will notice (Reports → Tasks by person)
+- One row per person instead of a card: what they completed (green on time, amber late, "+n helped" apart), how many of their own were on time, open tasks as dots (red = overdue), revision loops, first hand-in and "noted in" (working hours, 10 am to 6 pm on working days).
+- Every task counts once, for its primary owner; employees and freelancers each get a subtotal line. The employees' line matches the Tasks card on Reports.
+- Sort: Name (default) · Open · Overdue, beside the Employees heading. Back still returns to Reports.
+- Everyone is listed, even with no tasks in the period.
+- Late and overdue tasks: counts beside the heading, two small charts (by task type, by client label), then the list with red (overdue) and amber (late) dots and the late reason; "See all" opens the rest, freelancers last.
+- On the Reports landing, "Most open" counts each task once, for its primary owner, so it matches that person's row; the Tasks and Team cards' small lines wrap instead of being cut.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v3.10.0: Where work is stuck, who to ask
+
+**Released 8 Dec 2026** (tag `v3.10.0` on `fa75af21`, PR #211). Stuck now split by Admin, waiting by age (five buckets), open work by stage. Owner only.
+
+## v3.9.0: Client work by need
+
+**Released 7 Dec 2026** (tag `v3.9.0` on `6013c021`, PR #210). Reports → Client work: By client ordered by need (overdue, then no date, then stuck); the client page as locked. Owner only.
+
+## v3.5.0: Month close
+
+**Released 7 Dec 2026** (tag `v3.5.0` on `49ca6bb2`, PR #204). The Owner closes a month on Revenue; the Money card's close row. Owner only.
+
+## v3.8.0: Exports, everything for your AI assistant
+
+**Released 3 Dec 2026** (tag `v3.8.0` on `37d6b081`, PR #207). The master export. Owner only.
+
+## v3.7.1: Today's instant skeleton every morning
+
+**Released 3 Dec 2026** (tag `v3.7.1` on `6f83858c`, PR #206). Today's task rows prefetch after the bar, so the kept skeleton shows on a cold reopen; CI hardening. Everyone: no visible change except a steadier first open.
+
+## v3.7.0: Reports landing, final
+
+**Released 3 Dec 2026** (tag `v3.7.0` on `51caed43`, PR #205). Reports opens on four cards (Work, Tasks, Team, Money), each opening its page, and More reports. Owner only.
+
+## v3.6.0: Reports at a glance, part 2
+
+**Released 3 Dec 2026** (tag `v3.6.0` on `667ea463`, PR #202). Revenue's ring and last six months, Month decluttered with day strips, People renamed Tasks by person (tasks only). Owner only.
+
+## v3.4.0: Reports at a glance, part 1
+
+**Released 3 Dec 2026** (tag `v3.4.0` on `8de71a2e`, PR #199). The brief and the client page. Owner only.
+
+## v3.2.1: Today, readable on a phone
+
+**Released 3 Dec 2026** (tag `v3.2.1` on `c7584e6f`; the Owner checked staging and approved the deploy). A same-day fix for the live app, from the owner's phone (412 px) and his approved sample (2 Dec).
+
+### What the Owner will notice (Today)
+- **Needs you on two lines:** the name in full on the first line (cut with "…" only when it truly can't fit), and under it what it is and when ("Leave · Sat 6 Dec", "Task · due Wed 2 Dec, 6:00 pm"), then "1 day" in amber from a day of waiting, red from three. "Approvals ›" on the heading. The routine days: "3 days, all on time" over "Started on time · ready to approve".
+- **Attention** rows in the same two-line shape: "Ravi's clients" over "Deliverables overdue · By Admin", with the red "3 overdue" chip.
+- **Attendance is one card:** In · Not started · On leave in big numbers, then rows inside the card, each only above zero: "2 await your OK" (opens Approvals), "1 started late", "3 stayed past end time", and in red anyone absent or who didn't end yesterday. "Everyone ›" on the heading; nothing floats under the card.
+- **This month's revenue on one row:** "December · ₹ ••• of ₹ •••" over "Revenue achieved", the words open Revenue, and a real **Show** button reveals the figures in place (Hide hides them). Still the Owner's alone, read only on the tap.
+- **This week, one row per item:** the time ("Due 6 pm" for a deadline), the name or title, one chip: "On leave", "Half day", "Overdue", "Holiday". No more "Ravi on leave" beside an "On leave" chip.
+- At the largest text size the rows wrap instead of cutting a name to a letter.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+## v3.2: Today
+
+**Released 2 Dec 2026** (tag `v3.2.0` on `029ce7ca`).
+
+The Owner's Today, redesigned (owner-approved spec §A): four blocks, nothing twice, every number the same as everywhere else.
+
+### What the Owner will notice
+- **Needs you:** one line per thing waiting, its button at the end; how long it waited shows only from a day (amber; red from three). At most 5 rows, then "+N more · Approvals". The number beside "Needs you" is always the Approvals badge's.
+- **Approve the routine days together:** "3 days, all on time · Approve all…" opens a sheet listing each person and their start time; "Approve 3 days", then a 6-second Undo. You still decide each day; a tap on a row never approves.
+- **Your own tasks due today** are rows in Needs you, each with Open, in the same five rows (decisions first, the rest behind "+N more · My tasks"); an overdue one is under Attention instead, never both.
+- **Attention**, only when something is there: overdue tasks (a task handed in is never overdue), each Admin behind on deliverables ("Ravi's clients · 2 overdue", opening By Admin), tasks nobody has noted, a task due today or tomorrow whose person is on leave, someone who can't be reached, emails held back by the daily limit.
+- **Attendance:** "In 5 (2 await your OK) · Not started 3 · On leave 1". Someone who started but is not approved yet is In, never "Waiting · Present 0".
+- **This week:** a chip only for an exception (overdue, on leave, a holiday); on a laptop the arrow no longer drops onto its own line.
+- **Gone from Today** (nothing twice): the "Today's tasks" line and the "Client work" line (the Admins behind are under Attention).
+
+### What Admins will notice
+- Nothing.
+
+### Speed gate (every route, every role; paired with `main-maxoff-staging`, a build of `main` 005c7b34)
+The (app) layout changed (the badge's sum is one function now, no new read), so every route was probed for every role.
+
+| Role | Run | Verdict |
+|---|---|---|
+| Owner | 46747086863 | PASS (25 routes). Today: warm first byte 295 vs 445 ms, finished page 1196 vs 1284 (−88) |
+| Admin | 46808323078 → 46810979910 → 46811987089 → samples 10: 46822130059 | each run's reds were one-off, on screens v3.2 does not touch ("a person", /approvals, /settings, a client, a project); slow twice: /leave and /diagnostics/timing, settled by the A/B below. **Samples 10: PASS, all 25** (Today +22 last byte, /leave +26, /diagnostics/timing +23) |
+| Crew | 46812987003 | /my-day PASS (−19); /leave +110 (its second slow run), settled by the A/B below |
+
+**Same-machine A/B** (`main` 005c7b34 as A vs branch ab566c96 as B; production builds, each behind its own +150 ms logging proxy, measure seed, `perf-probe --pair`, 10 samples): /leave as Crew 182 vs 181 ms (+1), /diagnostics/timing as Admin 166 vs 166 (+0), every other route within ±4 ms (Admin Today 653 vs 652). **Reads identical**: Crew 1,353 each, Admin 2,870 each, the same by method and path.
+
+**A/A noise floor** (46813900172, `main` probed on its own): `main`'s /leave finished page moved from 347 ms (LAX) to 590 ms (PDX) between two runs, the same build.
+
+India check: **waived by the owner, 2 Dec** (replaced by real-phone timing in a later version).
+
+## v3.1.1: a live update never reloads the page
+
+**Released 2 Dec 2026** (tag `v3.1.1` on `c17187ad`).
+
+After you switch a view on a screen (a task's Details or Chat on a phone, a list's filter), a live update that arrived while you closed a sheet, or two updates close together, could reload the whole page: a white flash, your place and anything half-typed lost. Now the screen just refreshes in place. This is a fix inside the app's router, not in any screen (ADR-0018).
+
+### What everyone will notice
+- Nothing new on screen. The occasional full reload after a view switch, when a notification arrives, is gone.
+
+### Speed gate (every route, every role; paired with a fresh build of `main` 005c7b34, `main-maxoff-staging`)
+| Role | Run | Verdict |
+|---|---|---|
+| Crew | 46734175123 | PASS (16 routes) |
+| Owner | 46731801405 → re-probe 46736993104 | first run: /reports/people +110 ms, /settings +118 ms (most other routes faster, /clients −220); **re-probe PASS, all 25** (two-run rule: not slower) |
+| Admin | 46734961734 → re-probe 46738320051 | uniform +30–275 ms shift on server-only routes too (/login, /diagnostics/timing); slow twice: /approvals, /leave/expenses, a task, a person → **same-machine A/B PASS** |
+
+Same-machine A/B, Admin (`main` 005c7b34 as A vs branch a38f9483 as B; production builds, each behind its own +150 ms logging proxy, measure seeds, `perf-probe --pair`, 10 samples): every route within ±45 ms last byte (/approvals +25, /leave/expenses +1, a task −1, a person +1, /today −45). **Reads identical: 3,373 each, the same by method and path.** The patch is client-only router code; the CI shift was the runners. No India check (no read changed; Today, My Day and the shared layout untouched). First-load JS: /calendar 728,978 of 729,088 B, no budget raised.
+
+### How to check it (staging)
+- On a phone, open a task, tap Details, and open and close History while someone sends you a notification: the page stays on Details, with no reload.
+
+## v2.5: revenue every day
+
+**Released 2 Dec 2026** (tag `v2.5.0` on `22b27ad8`).
+
+The second part of Revenue (phase 9): the Owner keeps track of billing and sees the month's money every day. **Only the Owner sees any of it.**
+
+### What the Owner will notice
+- **Billed / Not billed** in each project's Billing section: for the month or week in view, or a one-time project as a whole. "Mark billed" (a day, today unless changed, and a note such as the invoice number) and "Mark not billed".
+- **Adjust what was achieved**: set the month's (or a completed one-time project's) Achieved by hand with a note; Billing then shows "Owner adjusted" with "System calculated" beside it. "Back to calculated" undoes it, with a note.
+- **A planned deliverable's own value**: under "Planned deliverables", give one deliverable its own value off the top of the month's amount (the others share the rest), or put it back to its share.
+- **Billing history** on every project: each change to its money, who made it and when, newest first, with "Show older".
+- **On the Revenue page**: "On hold ₹X" inside Remaining (work waiting on held projects, neither earned nor lost), "Billed" / "Not billed" and "Adjusted" on every line, and "Mark all N billed" for the month. "Mark all" counts only the lines not billed yet that have something to bill: a line with no amount set or at ₹0 is left out, a line on hold is included, and a line you billed on another screen meanwhile keeps its own date and note.
+- **The last line of Today's main list** (above "This week" on a phone): "November · ₹ ••• achieved of ₹ ••• · Show". The figures are fetched only when you tap it (they are never part of Today itself), then it reads "November · ₹45,000 achieved of ₹1,20,000 · On hold ₹12,000 · 2 not priced · Hide". Its figures are the Revenue page's own: "On hold" is the same amount as the Revenue page's On hold for the month (one truth). Tap again to hide them; they are hidden again whenever Today opens. "Open Revenue" opens the month. If the figures can't load, the line says "Revenue couldn't load" beside "Open Revenue".
+- **A notification when someone adds a deliverable to a priced month**: "‹project›: a deliverable isn't priced". It opens that month's Billing, where the deliverable waits for its price. It never shows an amount.
+
+### What Admins will notice
+- Nothing. No amount, no billing word and no new notification.
+
+### What the Crew will notice
+- Nothing.
+
+### Deploying
+- **Any time of day.** Three expand-only migrations: `20261125160001_revenue_every_day` (the "isn't priced" notification kind, two new Owner-only reads, three reads re-created with new keys), `20261125170001_revenue_every_day_review` ("Mark all billed", the history read on its index) and `20261125220000_billing_mark_unbilled_one_call` (one call, one transaction). Their timestamps sort before v3.0's and v3.1's; production applies them with `--include-all`, and no later migration touches the functions they define.
+- **Nothing happens on its own:** no job, no backfill.
+
 ## v3.1: one truth (numbers)
 
-**Not released yet.** Release candidate: `phase-v31-one-truth` (the head named in #89's READY FOR OWNER post). Ships after v3.0 and v3.0.1.
+**Released 1 Dec 2026** (tag `v3.1.0` on `db236cfc`).
 
 One number, one meaning, one place: every report, email and notification now counts "overdue", "waiting" and "done" the same way (the glossary in PRODUCT §2.1).
 
@@ -29,7 +279,7 @@ One number, one meaning, one place: every report, email and notification now cou
 
 ## v3.0: Reports
 
-**Not released yet.** Ships under its own tag once ready (lean workflow, owner 30 Nov 2026; the combined release is dropped).
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
 
 ### What the Owner will notice
 - **Three new reports under More → Reports: People, Stage durations and Client work.** Each one opens on this month and has Week · Month · Custom (up to a year). Back returns to Reports.
@@ -52,7 +302,7 @@ One number, one meaning, one place: every report, email and notification now cou
 
 ## v2.1: money in
 
-**Not released yet.** Release candidate: `phase-v21-money` (the head named in #89's READY FOR OWNER post).
+**Released 1 Dec 2026** inside `v3.0.1` (tag on `460059c5`).
 
 The first part of Revenue (phase 9): the Owner can enter what each project is worth and see the month's money. **Only the Owner sees any amount.** Admins and the Crew see no money anywhere.
 
@@ -133,6 +383,61 @@ Server Actions denial of service (high).
 
 ### Nothing happens on its own
 No job, no backfill: existing requests and days are untouched. A day already recorded keeps its status.
+
+### v3.5: month close
+
+**Part of the combined release above** (owner decision, #89: one production release covers v2.0.1 → v4.5; v3.5 merges after v3.0). Release candidate: `phase-v35` (built on `phase-v21-money`). The
+head named in #89's READY FOR OWNER post (full CI green, the speed gate passed, the guide's pictures retaken).
+
+The second part of Revenue (phase 9, 9.4): the Owner can **close a month**, which saves its revenue report as it
+is, and **correct** it later as a new version. **Only the Owner sees any of it.** Admins and the Crew are never
+told that a month is closed, and their work is never locked by a close.
+
+#### What the Owner will notice
+- **Revenue → an ended month → "Close month"** beside the month's name opens the new **Month close** screen
+  (`/reports/close/2026-10`). The current month has no link: it hasn't ended.
+- **What is still waiting.** The close screen lists, as counts with no amount, what is still open for the month:
+  attendance, leave, leaving early never answered, extra work, expense claims, open work, carry decisions, no
+  amount set and ready to complete. Each row opens the place it is settled. Until the 5th it also says
+  "Expense claims for October can still be added until 5 Nov."
+- **Nothing blocks the close.** The button says "Close October with 4 things still waiting"; a sheet asks once,
+  then the month reads **"Closed 26 Nov · v1"**, on the close screen and beside its name on Revenue.
+- **A closed month on Revenue shows the saved figures**, not today's. When today's figures differ, a line says
+  **"Changed since close · See Month close"**; the close screen lists what moved, before → after, and who changed
+  a deliverable ("Reopened by Ravi").
+- **Billing at close and now.** Each line of a closed month shows "Billed 3 Dec" or "Not billed" as it is today
+  (as every month does since v2.5), and adds how it was at the close when that differs: "Billed 3 Dec · Not billed
+  at close".
+- **Work goes on.** Amounts, prices and advances of a closed month stay editable; their sheets say "October is
+  closed. Its report changes only when you correct it."
+- **Correct October** rebuilds the month from today's data as version 2, with your note (10 to 500 characters,
+  "Corrected: …"); version 1 is kept. With nothing different it says "Nothing changed." and saves nothing.
+- **The reminder.** From the 6th of the next month, Reports shows "October isn't closed yet" (the oldest month not
+  closed, "and 1 more month" when there are several), opening its close screen; the weekly summary email has the
+  same line last under "Now". No push, and closing or correcting notifies nobody.
+- **Months can be closed from the first month with an amount.** A month before it has no "Close month" on Revenue,
+  and its close screen says "Nothing to close."
+- **What moved, in plain words.** Under "Changed since close", a line whose amount changed says "Amount changed";
+  one where only its figures moved (a deliverable reopened) says "Figures changed". The month's totals that moved
+  are one "Month total" row.
+- **The guide** has two new topics, "Close a month" and "Correct a closed month", and a note in "Read the Revenue
+  page".
+
+#### What Admins will notice
+- Nothing. They can still reopen or send back a deliverable of a closed month exactly as before, and nothing on
+  any screen, message or email says a month is closed.
+
+#### What the Crew will notice
+- Nothing.
+
+#### Not in this release
+The Month, People and Client-work reports reading a closed month's saved figures (later releases); the people
+report and client-work progress inside the saved month (after v3.0 "Reports"); the raw rows for the AI export
+(with exports).
+
+#### Also fixed
+- The Revenue page's Admin test waits for the page to settle before it looks for the period control (a test
+  timing fix; nothing changes in the app).
 
 ## v2.0: fast and settled
 
@@ -310,7 +615,7 @@ The v2.0 database stays; only the Worker goes back, and **nothing needs switchin
 
 ## v1.9.0: working hours, On hold, two kinds of Close, approval reminders, the calendar's day row
 
-**Not released yet** (branch `claude/lucid-turing-sfdv10` → `phase-6b-r4` → `main`; the Owner tags after his walk).
+**Released** (tag `v1.9.0` on `a7dafc62`, 5 Nov 2026).
 Written in W6 (2 Nov 2026); the speed-probe table and the CI run are added by the integrator in the READY post.
 
 ### What ships

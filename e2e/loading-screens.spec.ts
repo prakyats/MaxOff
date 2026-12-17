@@ -61,8 +61,13 @@ test.describe.configure({ mode: "parallel" });
  */
 const TRACE_TOLERANCE = 1;
 
-/** A point the skeleton must meet: its selector while held, and the page's once settled. */
-type Point = { held: string; settled: string };
+/**
+ * A point the skeleton must meet: its selector while held, and the page's once settled.
+ * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
+ * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
+ * is still traced on a phone.
+ */
+type Point = { held: string; settled: string; laptopOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -71,7 +76,8 @@ type Fixture =
   | "task to check"
   | "task page"
   | "notification"
-  | "client work";
+  | "client work"
+  | "revenue";
 
 type LoadingScreen = {
   role: SessionRole;
@@ -80,6 +86,8 @@ type LoadingScreen = {
    * the client-work fixture's client and its first project (X5+ M7).
    */
   path: string;
+  /** The test's name when one path has two entries (its own skeleton held by its own read). */
+  name?: string;
   /** An attribute of the route's loading screen, which marks it on screen. */
   marker: string;
   /** The PostgREST path of a read only the page makes, held until the checks are done. */
@@ -89,6 +97,11 @@ type LoadingScreen = {
   fixture?: Fixture;
   /** What the settled page waits for before it is measured (a sheet that slides in). */
   settle?: (page: Page) => Promise<void>;
+  /**
+   * What must have arrived before the held skeleton is measured: a section above it that streams
+   * in on its own read (not this entry's), so only this entry's skeleton is judged.
+   */
+  beforeMeasure?: (page: Page) => Promise<void>;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -216,12 +229,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-today"] > section > :first-child',
         settled: '[data-slot="owner-today"] > :first-child > :first-child',
       },
-      // The first row, whichever kind leads: a person's folded attendance days (a member with
-      // several waiting) come before the single rows.
+      // The first row, whichever kind leads: v3.2's routine days folded into one row, a person's
+      // folded attendance days (a member with several waiting), the single rows, or the Owner's
+      // own task due today (owner amendment 1 Dec).
       "first approval row": {
         held: '[data-slot="loading-approval-rows"] li',
         settled:
-          '[data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approvals-empty"]',
+          '[data-slot="today-approval-rows"] [data-slot="routine-days-row"], [data-slot="today-approval-rows"] [data-slot="approval-person-row"], [data-slot="today-approval-rows"] [data-slot="approval-row"], [data-slot="today-approval-rows"] [data-slot="today-my-task-row"], [data-slot="today-approvals-empty"]',
       },
     },
   },
@@ -325,22 +339,101 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v3.7: the Owner's Reports landing. Each card streams behind its own skeleton, held by the read
+  // only that card makes: its footer's last row ends where the skeleton's does, and the cards and
+  // "More reports" under it never move (every card has a fixed height).
+  {
+    role: "owner",
+    path: "/reports",
+    marker: 'data-slot="reports-brief-pending"',
+    hold: "/rest/v1/rpc/report_client_board_v2",
+    trace: {
+      "the Work card's last row": {
+        held: '[data-slot="reports-brief-pending"] [data-slot="landing-work-loading"] > :last-child > :last-child',
+        settled: '[data-slot="work-unplanned"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports?tasks",
+    marker: 'data-slot="landing-tasks-pending"',
+    hold: "/rest/v1/rpc/report_tasks_month",
+    trace: {
+      "the Tasks card's row": {
+        held: '[data-slot="landing-tasks-pending"] [data-slot="landing-tasks-loading"] > :last-child > :last-child',
+        settled: '[data-slot="tasks-most-open"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
+      },
+    },
+  },
+  {
+    role: "owner",
+    path: "/reports?team",
+    marker: 'data-slot="landing-team-pending"',
+    hold: "/rest/v1/rpc/month_summary_hours",
+    trace: {
+      "the Team card's row": {
+        held: '[data-slot="landing-team-pending"] [data-slot="landing-team-loading"] > :last-child > :last-child',
+        settled: '[data-slot="team-expenses"]',
+      },
+      "More reports": {
+        held: '[data-slot="reports-landing"] + section h2',
+        settled: '[data-slot="reports-landing"] + section h2',
+      },
+    },
+  },
+  // v3.5: the month close row, the Money card's footer (the box v3.7 kept for it), is always drawn
+  // in one box, streamed behind its own skeleton (held by its one read, `month_close_line`): the
+  // row and what follows the cards stay where they are, due or quiet.
+  {
+    role: "owner",
+    path: "/reports",
+    name: "/reports (the month close row)",
+    marker: 'data-slot="report-month-close-pending"',
+    hold: "/rest/v1/rpc/month_close_line",
+    // The Work, Tasks and Team cards stream on their own reads (each traced by its own entry); the
+    // row is measured once they are in.
+    beforeMeasure: async (page) => {
+      for (const card of ["landing-work", "landing-tasks", "landing-team"]) {
+        await expect(page.locator(`[data-slot="${card}"]`)).toBeVisible();
+      }
+    },
+    trace: {
+      "the month close row": {
+        held: '[data-slot="report-month-close-pending"]',
+        settled: '[data-slot="report-month-close"]',
+      },
+      "More reports": {
+        held: "#more-reports-title",
+        settled: "#more-reports-title",
+      },
+    },
+  },
   // v3.0: the Owner's reports. Each traces its period control and its first card, held by the
   // report function only that page calls.
   {
     role: "owner",
     path: "/reports/people",
     marker: 'data-slot="loading-people-report"',
-    hold: "/rest/v1/rpc/report_people",
+    hold: "/rest/v1/rpc/report_people_v2",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      // The employees' block label: every seeded employee has one (a card, or the quiet line).
-      "employees label": {
-        held: '[data-slot="loading-people-report"] h3',
-        settled: '[data-slot="people-block"] h3',
+      // The employees' block heading: every seeded employee has one (a card, or the quiet line).
+      // As drawn (advisor 3 Dec 2026): no wrapper heading, the blocks' own h2s head the section.
+      "employees heading": {
+        held: '[data-slot="loading-people-report"] h2',
+        settled: '[data-slot="people-block"] h2',
       },
     },
   },
@@ -348,15 +441,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/stages",
     marker: 'data-slot="loading-stages-report"',
-    hold: "/rest/v1/rpc/report_stage_durations",
+    // v3.3 Where work is stuck: one read; the first card (always Stuck now, with its rows or one
+    // quiet line) sits where the skeleton's first card does.
+    hold: "/rest/v1/rpc/report_work_stuck",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "first heading": {
-        held: '[data-slot="loading-stages-report"] h2',
-        settled: '[data-slot="stages-report"] h2',
+      "first card": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"]',
+        settled: '[data-slot="stages-report"] > :first-child',
+      },
+      // Stuck now's first line sits where the skeleton's one row does, both when nothing waits
+      // (the quiet line, the card then exactly the skeleton's) and when something does (the
+      // first row): the shared e2e database may hold either.
+      "Stuck now's first line": {
+        held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"] [data-slot="stuck-skeleton-row"]',
+        settled:
+          '[data-slot="stuck-now"] [data-slot="stuck-none"], [data-slot="stuck-now"] [data-slot="stuck-row"]',
       },
     },
   },
@@ -364,15 +467,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work",
     marker: 'data-slot="loading-client-work-report"',
-    hold: "/rest/v1/rpc/report_client_work",
+    hold: "/rest/v1/rpc/report_client_board_v3",
     trace: {
       "period control": {
         held: '[data-slot="report-period"]',
         settled: '[data-slot="report-period"]',
       },
-      "totals card": {
-        held: '[data-slot="loading-client-work-report"] [data-slot="client-work-card-skeleton"]',
-        settled: '[data-slot="client-work-card"]',
+      // v3.9: By client's rows card (the column row on a laptop, then the client rows).
+      "client rows": {
+        held: '[data-slot="loading-client-work-report"] [data-slot="by-client-rows-skeleton"]',
+        settled: '[data-slot="by-client-rows"], [data-slot="client-work-empty"]',
       },
     },
   },
@@ -381,12 +485,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/client-work?period=month&view=admin",
     marker: 'data-slot="loading-by-admin"',
-    hold: "/rest/v1/rpc/report_client_board",
+    hold: "/rest/v1/rpc/report_client_board_v2",
     fixture: "client work",
     trace: {
       "team strip": {
-        held: '[data-slot="loading-by-admin"] > div:nth-child(2)',
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2) > div:first-child',
         settled: '[data-slot="team-strip"]',
+      },
+      // The jump list under the tiles and their compared line (locked drawing, page 3).
+      "jump list": {
+        held: '[data-slot="loading-admin-jump"]',
+        settled: '[data-slot="admin-jump-list"]',
       },
       "view switch": {
         held: '[data-slot="client-work-view"]',
@@ -428,6 +537,24 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   // rows' read;
   // a day's report: the date line, then the first section's heading (Attendance, or the quiet
   // line on a day with nothing), held by the live builder's call.
+  // Reports → Exports (master export): the master card, its one read (export_state) held: the
+  // action and the last export's line land where the trace drew them.
+  {
+    role: "owner",
+    path: "/reports/exports",
+    marker: 'data-slot="loading-everything-card"',
+    hold: "/rest/v1/rpc/export_state",
+    trace: {
+      "the action": {
+        held: '[data-slot="loading-everything-card"] > :nth-child(4)',
+        settled: '[data-slot="everything-build"]',
+      },
+      "the last export's line": {
+        held: '[data-slot="loading-everything-card"] > :nth-child(5)',
+        settled: '[data-slot="everything-last"]',
+      },
+    },
+  },
   {
     role: "owner",
     path: "/reports/end-of-day",
@@ -443,15 +570,30 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-eod-list"] > li:nth-child(2)',
         settled: '[data-slot="eod-list"] > li:nth-child(2)',
       },
+      // v3.13: the pace card and the month calendar (its first day, past the weekday row and blanks).
+      "pace card": {
+        held: '[data-slot="loading-eod-pace"]',
+        settled: '[data-slot="eod-pace"]',
+      },
+      "the calendar": {
+        held: '[data-slot="loading-eod-calendar"]',
+        settled: '[data-slot="eod-calendar"]',
+      },
     },
   },
-  // Reports → Revenue (9.2, v2.1): the month row, the category filter and the month's three
-  // figures, held by the page's one read (started only after its permission check).
+  // Reports → Revenue (9.2, v2.1; v2.5 review M1): the month row, the category filter, the
+  // month's figures, then the summary card's height (its "Mark all N billed" row, the usual
+  // state: a line not billed yet) and the first section below it (its heading and first card:
+  // "By client", or "Needs a look" when another spec's line needs one, which sits in the same
+  // boxes), held by the page's one read (started only after its permission check). The fixture is
+  // a priced retainer in "Additional Work", shown alone through the filter; nothing in it is held,
+  // advanced or closed (the On hold, Advances and Closed lines show only then: not drawn).
   {
     role: "owner",
-    path: "/reports/revenue",
+    path: "/reports/revenue?category=additional_work",
     marker: 'data-slot="loading-revenue"',
     hold: "/rest/v1/rpc/revenue_month_read",
+    fixture: "revenue",
     trace: {
       "month row": {
         held: '[data-slot="loading-revenue-month"]',
@@ -464,6 +606,95 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "the month's figures": {
         held: '[data-slot="loading-revenue-summary"]',
         settled: '[data-slot="revenue-summary"]',
+      },
+      // The summary card's height: where the next box starts.
+      "below the summary": {
+        held: '[data-slot="loading-revenue-summary"] + *',
+        settled: '[data-slot="revenue-summary"] + *',
+      },
+      "first section's heading": {
+        held: '[data-slot="loading-revenue-summary"] + * > :first-child',
+        settled: '[data-slot="revenue-summary"] + section > h2',
+      },
+      "first section's first card": {
+        held: '[data-slot="loading-revenue-summary"] + * > :nth-child(2)',
+        settled: '[data-slot="revenue-summary"] + section > :nth-child(2)',
+      },
+    },
+  },
+  // Revenue → a month's close screen (v3.5 U4): the month's line and its first section, held by
+  // the page's one read (started only after its permission check). Last month, whatever its state:
+  // every state starts with the same two boxes.
+  {
+    role: "owner",
+    path: `/reports/close/${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
+    marker: 'data-slot="loading-month-close"',
+    hold: "/rest/v1/rpc/month_close_read",
+    trace: {
+      "month line": {
+        held: '[data-slot="loading-month-close-month"]',
+        settled: '[data-slot="month-close-month"]',
+      },
+      "first section": {
+        held: '[data-slot="loading-month-close-section"]',
+        settled: '[data-slot="month-close-section"]',
+      },
+    },
+  },
+  // v3.6: Revenue's last six months stream in at the page's end (the locked design), behind six rows
+  // of their own, held by their one read: the heading, and the first and last rows.
+  {
+    role: "owner",
+    path: "/reports/revenue",
+    marker: 'data-slot="revenue-months-pending"',
+    hold: "/rest/v1/rpc/revenue_months_summary",
+    trace: {
+      "the months' heading": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :first-child',
+        settled: '[data-slot="revenue-months"] > h2',
+      },
+      "the first month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :first-child',
+        settled: '[data-slot="revenue-month-row"]:first-child',
+      },
+      "the last month": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :last-child',
+        settled: '[data-slot="revenue-month-row"]:last-child',
+      },
+    },
+  },
+  // v3.6: the Month report opens on the team's month at a glance, then the rows; held by the
+  // month's summary read (the whole page waits on it).
+  {
+    role: "owner",
+    path: "/reports/month",
+    marker: 'data-slot="team-month-glance-loading"',
+    hold: "/rest/v1/rpc/month_summary_v2",
+    trace: {
+      "the team's month": {
+        held: '[data-slot="team-month-glance-loading"]',
+        settled: '[data-slot="team-month-glance"]',
+      },
+      // v3.12 (locked design): Expenses to pay beside it on a laptop, its people list a fixed four
+      // rows; on a phone it follows By person and sizes to its content (owner, 10 Dec 2026).
+      "expenses to pay": {
+        held: '[data-slot="loading-month-expenses"]',
+        settled: '[data-slot="month-expenses"]',
+        laptopOnly: true,
+      },
+      "the first person": {
+        held: '[data-slot="loading-team-month-rows"] > :first-child',
+        settled: '[data-slot="team-month-row"]:first-child',
+      },
+      // The locked design (3 Dec, decluttered): each row's day strip, moved here from People
+      // (under the name on a phone, its own column on a laptop).
+      "the first person's strip": {
+        held: '[data-slot="loading-team-month-rows"] > :first-child [data-slot="loading-team-month-strip"]',
+        settled: '[data-slot="team-month-row"]:first-child [data-slot="team-month-strip"]',
+      },
+      "the second person": {
+        held: '[data-slot="loading-team-month-rows"] > :nth-child(2)',
+        settled: '[data-slot="team-month-row"]:nth-child(2)',
       },
     },
   },
@@ -710,6 +941,20 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // v4.0: Settings → Google Drive. The card is traced (its height follows the connection's
+  // state, which drive-settings.spec.ts sets later in its own serial chain).
+  {
+    role: "owner",
+    path: "/settings/drive",
+    marker: 'data-slot="loading-drive"',
+    hold: "/rest/v1/rpc/drive_status",
+    trace: {
+      "the card": {
+        held: '[data-slot="loading-drive"]',
+        settled: '[data-slot="drive-connection"]',
+      },
+    },
+  },
   // 5.4: Settings → Notifications. The Owner always has someone the seed cannot reach; an
   // Admin's list depends on other specs' tasks, so theirs is traced to the heading.
   {
@@ -750,8 +995,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     trace: ALERTS,
   })),
   // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner): the deliverable summary and Key people under the two active projects, then the
-  // contacts under the tasks line.
+  // Owner; locked drawing, page 4): the deliverable summary first with Key people beside it, the
+  // two active projects under them, then the contacts.
   {
     role: "owner",
     path: "/clients/:client",
@@ -759,17 +1004,17 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
-      // v3.0 (owner 30 Nov 2026): the Owner's deliverable summary under the projects.
+      // The Owner's deliverable summary, first (locked drawing, page 4).
       "deliverables summary": {
         held: '[data-slot="loading-client-deliverables"]',
         settled: '[data-slot="client-deliverables"]',
       },
       "key people": {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(3)',
+        held: '[data-slot="loading-client-overview"] > div:first-child > div:last-child > div:first-child',
         settled: '[data-slot="client-glance"]',
       },
       contacts: {
-        held: '[data-slot="loading-client-overview"] > div:nth-child(5) ul',
+        held: '[data-slot="loading-client-overview"] > div:nth-child(3) ul',
         settled: '[data-slot="contact-list"]',
       },
     },
@@ -911,6 +1156,33 @@ async function makeFixture(
       ...(projects[0] ? { project: projects[0] } : {}),
     };
   }
+  if (fixture === "revenue") {
+    // One priced retainer in "Additional Work": its line is not billed yet, so the summary card
+    // has its "Mark all" row, and no "Needs a look" of its own.
+    const name = `Rv${shortTag(prefix)}`;
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(admin.email),
+    });
+    await rpcAs(owner.email, owner.password, "client_activate", { client_id: client.id });
+    const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
+      client_id: client.id,
+      name: `Reels${shortTag(prefix)}`,
+      recurrence: "monthly",
+      stages: ["Edit"],
+      items: ["Reel 1"],
+    });
+    await rpcAs(owner.email, owner.password, "billing_set_project", {
+      project_id: project,
+      amount: 30000,
+      set_amount: true,
+      category: "additional_work",
+    });
+    return { remove: () => removeClientFixture(name), client: client.id, project };
+  }
   if (fixture === "template") {
     await insertAs(owner.email, owner.password, "task_templates", {
       name: `${prefix}template`,
@@ -971,8 +1243,18 @@ async function topsOf(page: Page, selectors: Record<string, string>) {
   }, selectors);
 }
 
-function pick(trace: Readonly<Record<string, Point>>, side: keyof Point): Record<string, string> {
+function pick(
+  trace: Readonly<Record<string, Point>>,
+  side: "held" | "settled",
+): Record<string, string> {
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
+}
+
+/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
+  return Object.fromEntries(
+    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+  );
 }
 
 /** Every traced point that moved past `TRACE_TOLERANCE` (or is missing on either side). */
@@ -997,7 +1279,9 @@ for (const role of ["owner", "admin", "staff"] as const) {
     test.use({ storageState: storageStateFor(role) });
 
     for (const screen of LOADING_SCREENS.filter((entry) => entry.role === role)) {
-      test(`${screen.path}: fits at large text and traces its screen`, async ({ page }, info) => {
+      test(`${screen.name ?? screen.path}: fits at large text and traces its screen`, async ({
+        page,
+      }, info) => {
         const user = USERS[role];
         const phone = (page.viewportSize()?.width ?? 1280) < 768;
         const prefix = prefixOf(info, screen);
@@ -1028,7 +1312,9 @@ for (const role of ["owner", "admin", "staff"] as const) {
           await expect
             .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
             .toBe(true);
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          await screen.beforeMeasure?.(page);
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {
@@ -1048,11 +1334,10 @@ for (const role of ["owner", "admin", "staff"] as const) {
           // What the page settles to, hydrated: a control may still take its final size then.
           await hydrated(page);
           await screen.settle?.(page);
-          const settled = await topsOf(page, pick(screen.trace, "settled"));
-          expect(
-            movesOf(screen.trace, skeleton, settled),
-            "nothing moves when the data arrives",
-          ).toEqual([]);
+          const settled = await topsOf(page, pick(trace, "settled"));
+          expect(movesOf(trace, skeleton, settled), "nothing moves when the data arrives").toEqual(
+            [],
+          );
         } finally {
           held.release();
           await remove?.();
@@ -1196,7 +1481,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
           const loading = page.locator(`[${screen.marker}]`);
           await expect(loading).toBeVisible();
           await held.held;
-          const skeleton = await topsOf(page, pick(screen.trace, "held"));
+          const trace = tracedAt(screen.trace, phone);
+          const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {
             for (const scale of [100, 130, 200]) {
               await page.evaluate((percent) => {

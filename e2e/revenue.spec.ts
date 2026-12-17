@@ -143,6 +143,18 @@ async function revenueFixture(name: string) {
 const report = (page: Page) => page.locator('[data-slot="revenue"]');
 const card = (page: Page, client: string) =>
   page.locator('[data-slot="revenue-client"]', { hasText: client });
+/** v3.12 (owner 8 Dec): a By client row opens the client's lines in a sheet. */
+const sheetOf = (page: Page, client: string) => page.getByRole("dialog", { name: client });
+async function openClient(page: Page, client: string): Promise<Locator> {
+  await card(page, client).click();
+  const sheet = sheetOf(page, client);
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+async function closeClient(page: Page, client: string): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(sheetOf(page, client)).toBeHidden();
+}
 const line = (scope: Locator, project: string) =>
   scope.locator('[data-slot="revenue-line"]', { hasText: project });
 const exception = (page: Page, client: string, words: string | RegExp) =>
@@ -157,26 +169,37 @@ test.describe("the Owner's Revenue page", () => {
     const client = nameOf(info, "month");
     const made = await revenueFixture(client);
     try {
-      // Reports lists Revenue for the Owner; the row opens the page.
+      // Reports' Money card (v3.7): masked, no figure until Show; its header opens the page.
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await expect(page.locator('[data-slot="landing-money"] [data-slot="money-hero"]')).toHaveText(
+        "₹ ••• of ₹ •••",
+      );
+      await page.locator('[data-slot="landing-money-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
       await expectSettled(page);
       await expect(page.locator('[data-slot="revenue-month-label"]')).toHaveText(monthLabel(today));
 
       // The month's three figures and the advances, apart.
-      for (const figure of ["potential", "achieved", "remaining"]) {
+      // The locked design (3 Dec): the ring's four figures, then Potential under the bar.
+      for (const figure of ["achieved", "remaining", "on-hold", "closed"]) {
         await expect(page.locator(`[data-slot="revenue-${figure}"] dd`)).toHaveText(/^₹[\d,.]+$/);
       }
+      await expect(page.locator('[data-slot="revenue-potential"]')).toHaveText(
+        /^Potential ₹[\d,.]+/,
+      );
       await expect(page.locator('[data-slot="revenue-advances"]')).toContainText(
         /Advances received ₹[\d,]+/,
       );
 
-      // This client's card: its totals and its three lines.
-      const mine = card(page, client);
-      await expect(mine).toContainText("Potential ₹90,000 · Achieved ₹10,000 · Remaining ₹80,000");
+      // This client's row (v3.12, locked design): achieved of potential over the bar; the row
+      // opens its sheet with Remaining and the three lines.
+      await expect(card(page, client).locator('[data-slot="revenue-client-figure"]')).toHaveText(
+        "₹10,000 of ₹90,000",
+      );
+      const mine = await openClient(page, client);
+      await expect(mine).toContainText("Remaining ₹80,000");
       const reels = line(mine, "Rev reels");
       await expect(reels.locator('[data-slot="revenue-line-status"]')).toHaveText(
         `${made.cycle.label} · 1 of 4 done`,
@@ -196,6 +219,7 @@ test.describe("the Owner's Revenue page", () => {
       await expect(unpriced.locator('[data-slot="revenue-line-figure"]')).toHaveText(
         "No amount set",
       );
+      await closeClient(page, client);
 
       // Needs a look: each exception names the client and the project.
       await expect(page.getByRole("heading", { name: "Needs a look" })).toBeVisible();
@@ -216,6 +240,7 @@ test.describe("the Owner's Revenue page", () => {
       });
       await page.reload();
       await hydrated(page);
+      await openClient(page, client);
       await expect(reels.locator('[data-slot="revenue-line-notes"]')).toHaveText("+₹2,718 added");
       await expect(reels.locator('[data-slot="revenue-line-figure"]')).toHaveText("₹32,718");
       await expect(exception(page, client, /not priced/)).toHaveCount(0);
@@ -245,42 +270,52 @@ test.describe("the Owner's Revenue page", () => {
     try {
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await page.locator('[data-slot="landing-money-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
       await expectSettled(page);
       const entries = await page.evaluate(() => history.length);
       const filter = page.locator('[data-slot="revenue-filter"]');
-      const mine = card(page, client);
+      // Corrected locked design (3 Dec 2026, page 11): one line of chips, never wrapping; "Extra
+      // work" on the chip, "Additional Work" its accessible name.
+      const chips = filter.getByRole("link");
+      await expect(chips).toHaveCount(4);
+      await expect(chips.nth(3)).toHaveText("Extra work");
+      await expect(chips.nth(3)).toHaveAccessibleName("Additional Work");
+      const tops = await chips.evaluateAll((links) =>
+        links.map((link) => Math.round(link.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size, "the four chips on one line").toBe(1);
+      const row = card(page, client);
       await expect(filter.getByRole("link", { name: "All", exact: true })).toHaveAttribute(
         "aria-current",
         "page",
       );
 
-      // Project: only the one-time lines, and the card's totals are theirs.
+      // Project: only the one-time lines, and the row's totals are theirs.
       await filter.getByRole("link", { name: "Project", exact: true }).click();
       await expect(page).toHaveURL(/\/reports\/revenue\?category=project$/);
       await expect(filter.getByRole("link", { name: "Project", exact: true })).toHaveAttribute(
         "aria-current",
         "page",
       );
-      await expect(line(mine, "Rev film")).toBeVisible();
-      await expect(line(mine, "Rev reels")).toHaveCount(0);
-      await expect(mine).toContainText("Potential ₹60,000 · Achieved ₹0 · Remaining ₹60,000");
+      // v3.12 (locked design): achieved of potential on the row; Remaining and lines in its sheet
+      // (opened below, after the history count: a closed sheet leaves a forward entry).
+      await expect(row.locator('[data-slot="revenue-client-figure"]')).toHaveText("₹0 of ₹60,000");
       await expect(exception(page, client, /not priced/)).toHaveCount(0);
 
       // Retainer: the cycle alone; no advances line belongs to a retainer.
       await filter.getByRole("link", { name: "Retainer", exact: true }).click();
       await expect(page).toHaveURL(/\/reports\/revenue\?category=retainer$/);
-      await expect(line(mine, "Rev reels")).toBeVisible();
-      await expect(line(mine, "Rev film")).toHaveCount(0);
-      await expect(mine).toContainText("Potential ₹30,000 · Achieved ₹10,000 · Remaining ₹20,000");
+      await expect(row.locator('[data-slot="revenue-client-figure"]')).toHaveText(
+        "₹10,000 of ₹30,000",
+      );
       await expect(page.locator('[data-slot="revenue-advances"]')).toHaveCount(0);
 
-      // Additional Work: this client has none, so no card of its own.
+      // Additional Work: this client has none, so no row of its own.
       await filter.getByRole("link", { name: "Additional Work", exact: true }).click();
       await expect(page).toHaveURL(/category=additional_work$/);
-      await expect(mine).toHaveCount(0);
+      await expect(row).toHaveCount(0);
 
       // Last month, all categories: the cycle from before the first amount, "No amount set".
       await filter.getByRole("link", { name: "All", exact: true }).click();
@@ -292,10 +327,6 @@ test.describe("the Owner's Revenue page", () => {
       await expect(page.locator('[data-slot="revenue-month-label"]')).toHaveText(
         monthLabel(lastMonthStart),
       );
-      const earlier = line(mine, "Rev reels");
-      await expect(earlier.locator('[data-slot="revenue-line-figure"]')).toHaveText(
-        "No amount set",
-      );
       await expect(exception(page, client, "No amount set")).toContainText(
         `Rev reels · ${monthLabel(lastMonthStart)}`,
       );
@@ -303,8 +334,36 @@ test.describe("the Owner's Revenue page", () => {
       await expect(page.locator('[data-slot="revenue-month-label"]')).toHaveText(monthLabel(today));
       await expectNoHorizontalScroll(page);
 
-      // Seven view changes later: not one history entry more, and one back leaves the page.
+      // Seven view changes later: not one history entry more.
       expect(await page.evaluate(() => history.length)).toBe(entries);
+
+      // The lines, per category, in the client's sheet.
+      await filter.getByRole("link", { name: "Project", exact: true }).click();
+      await expect(page).toHaveURL(/category=project$/);
+      let mine = await openClient(page, client);
+      await expect(line(mine, "Rev film")).toBeVisible();
+      await expect(line(mine, "Rev reels")).toHaveCount(0);
+      await expect(mine).toContainText("Remaining ₹60,000");
+      await closeClient(page, client);
+      await filter.getByRole("link", { name: "Retainer", exact: true }).click();
+      await expect(page).toHaveURL(/category=retainer$/);
+      mine = await openClient(page, client);
+      await expect(line(mine, "Rev reels")).toBeVisible();
+      await expect(line(mine, "Rev film")).toHaveCount(0);
+      await expect(mine).toContainText("Remaining ₹20,000");
+      await closeClient(page, client);
+      await filter.getByRole("link", { name: "All", exact: true }).click();
+      await page.getByRole("link", { name: "Previous month" }).click();
+      await expect(page.locator('[data-slot="revenue-month-label"]')).toHaveText(
+        monthLabel(lastMonthStart),
+      );
+      mine = await openClient(page, client);
+      await expect(line(mine, "Rev reels").locator('[data-slot="revenue-line-figure"]')).toHaveText(
+        "No amount set",
+      );
+      await closeClient(page, client);
+
+      // One back still leaves the page.
       await page.goBack();
       await expect(page).toHaveURL(/\/reports$/);
     } finally {
@@ -322,7 +381,7 @@ test.describe("the Owner's Revenue page", () => {
     await expect(report(page).locator('[data-slot="empty-state"]')).toHaveText(
       "No revenue this month.",
     );
-    await expect(page.locator('[data-slot="revenue-potential"] dd')).toHaveText("₹0");
+    await expect(page.locator('[data-slot="revenue-potential"]')).toHaveText("Potential ₹0");
     await expect(page.getByRole("heading", { name: "By client" })).toHaveCount(0);
 
     // The read fails (answered with an error at the proxy, for this test's own session).
@@ -364,9 +423,12 @@ test.describe("installed: the Revenue page (§14.2)", () => {
       await page.goto("/today");
       await page.goto("/reports");
       await hydrated(page);
-      await page.locator('[data-slot="report-link"]', { hasText: "Revenue" }).first().click();
+      await page.locator('[data-slot="landing-money-open"]').click();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
       await hydrated(page);
+      // v3.12: a By category row sets the filter as a chip does, adding no history.
+      await page.locator('[data-slot="revenue-category"][data-category="retainer"]').click();
+      await expect(page).toHaveURL(/category=retainer$/);
       const filter = page.locator('[data-slot="revenue-filter"]');
       await filter.getByRole("link", { name: "Project", exact: true }).click();
       await expect(page).toHaveURL(/category=project$/);

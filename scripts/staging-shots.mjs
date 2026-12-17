@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Staging screenshots for design reviews (advisor, owner request 1 Dec 2026): signs in on STAGING
 // as one member (the probe's magic-link mint) and saves full-page screenshots of the given routes
-// at phone and laptop widths. Staging and its *.workers.dev previews only, never production.
+// at phone and laptop widths, light and dark. Staging and its *.workers.dev previews only, never production.
 //
 //   node scripts/staging-shots.mjs --base https://maxoff-staging.<sub>.workers.dev --role owner \
 //     --routes "/reports,/reports/client-work?view=admin,:client" --out shots
@@ -108,13 +108,15 @@ const widths = [
   { name: "375", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
   { name: "1280", viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false },
 ];
-for (const w of widths) {
+// Light and dark: approved samples show both (owner, 17 Dec: samples are the real screens).
+const schemes = ["light", "dark"];
+for (const scheme of schemes) for (const w of widths) {
   const context = await browser.newContext({
     viewport: w.viewport,
     deviceScaleFactor: 2,
     isMobile: w.isMobile,
     hasTouch: w.hasTouch,
-    colorScheme: "light",
+    colorScheme: scheme,
     timezoneId: "Asia/Kolkata",
   });
   await context.addCookies(cookies);
@@ -122,7 +124,7 @@ for (const w of widths) {
   for (const route of routes) {
     if (route.includes(":client") && !clientId) continue;
     const path = route.replace(":client", clientId ?? "");
-    const file = `${role}-${w.name}-${path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_") || "home"}.png`;
+    const file = `${role}-${scheme}-${w.name}-${path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_") || "home"}.png`;
     try {
       await page.goto(base + path, { waitUntil: "networkidle", timeout: 45_000 });
       await page.waitForTimeout(1500);

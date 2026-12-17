@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { FAKE_GOOGLE_PORT } from "../e2e/fake-google-config";
 import { HOLD_PROXY_PORT } from "../e2e/hold-proxy-config";
 
 /**
@@ -44,7 +45,7 @@ function stackPorts(): number[] {
   const config = [...read("supabase", "config.toml").matchAll(/^\w*port = (\d+)$/gm)].map((match) =>
     Number(match[1]),
   );
-  return [...config, HOLD_PROXY_PORT].filter(
+  return [...config, HOLD_PROXY_PORT, FAKE_GOOGLE_PORT].filter(
     (port) => port >= EPHEMERAL.from && port <= EPHEMERAL.to,
   );
 }
@@ -52,8 +53,8 @@ function stackPorts(): number[] {
 describe("the CI jobs that start the local stack", () => {
   const starting = Object.entries(jobs()).filter(([, job]) => job.includes("supabase start"));
 
-  it("are the pgTAP job and the Playwright shards", () => {
-    expect(starting.map(([id]) => id)).toEqual(["db", "e2e"]);
+  it("are the pgTAP job, the Playwright shards and the speed A/B", () => {
+    expect(starting.map(([id]) => id)).toEqual(["db", "e2e", "speed-ab"]);
   });
 
   it("reserve the stack's ports before it starts", () => {
@@ -64,9 +65,36 @@ describe("the CI jobs that start the local stack", () => {
     }
   });
 
+  it("reserve them first, before checkout or any connection (3 Dec 2026)", () => {
+    // A socket opened before the reservation keeps the port it was handed (open, or 60 s in
+    // TIME_WAIT), so a setup connection (checkout, setup-node, pnpm install, downloads) could
+    // still hold 54322 when the stack started: runs 47058394383 and 47115447677.
+    for (const [id, job] of starting) {
+      const firstStep = job.indexOf("\n      - ");
+      expect(firstStep, id).toBeGreaterThan(-1);
+      expect(job.search(RESERVE), `${id}: the reservation is the first step`).toBeLessThan(
+        job.indexOf("\n      - ", firstStep + 1),
+      );
+      expect(job.search(RESERVE), id).toBeLessThan(job.indexOf("actions/checkout"));
+    }
+  });
+
+  it("list any socket on those ports right before the stack starts, as evidence, never a retry", () => {
+    for (const [id, job] of starting) {
+      const evidence = job.indexOf("Nothing holds the local stack's ports");
+      expect(evidence, id).toBeGreaterThan(-1);
+      expect(evidence, id).toBeLessThan(job.indexOf("supabase start"));
+      expect(job.slice(evidence, job.indexOf("supabase start")), id).toContain(
+        "ss -tanpH '( sport >= :54320 and sport <= :54332 )'",
+      );
+    }
+  });
+
   it("cover every port of config.toml and the hold proxy inside the ephemeral range", () => {
     const ports = stackPorts();
-    expect(ports).toEqual(expect.arrayContaining([54321, 54322, HOLD_PROXY_PORT]));
+    expect(ports).toEqual(
+      expect.arrayContaining([54321, 54322, HOLD_PROXY_PORT, FAKE_GOOGLE_PORT]),
+    );
     for (const [id, job] of starting) {
       const held = reserved(job);
       expect(

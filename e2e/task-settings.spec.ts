@@ -93,6 +93,7 @@ test.describe("task types and per-type fields, the flows", () => {
     const name = `${prefix}Recce`;
 
     await page.goto("/settings");
+    await hydrated(page);
     await page.getByRole("link", { name: "Task types", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/task-types$/);
     await page.getByRole("button", { name: "Add task type" }).click();

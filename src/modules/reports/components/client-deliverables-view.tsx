@@ -4,38 +4,33 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import type { BoardBar } from "../domain/owner-reports";
+import { COMPACT_COUNTS, RING_SIZE } from "./glance";
 
 /**
  * The parts of the Owner's client deliverable summary (owner 30 Nov 2026) that the live section
  * (`ClientDeliverablesSummary`) and its skeleton (`ClientDeliverablesSkeleton`) share, so the
- * skeleton traces the section exactly: the card, its heading, the Week · Month · Custom switch,
- * the period's line, the bar and the lines. Server-safe (no hooks): the skeleton draws them on
+ * skeleton traces the section exactly: the card, its heading and "Custom range", the period's
+ * line, and the body's ring, counts and bar. Server-safe (no hooks): the skeleton draws them on
  * the server with nothing to tap.
  */
-
-export const SUMMARY_KINDS = [
-  { kind: "week", label: "Week" },
-  { kind: "month", label: "Month" },
-  { kind: "custom", label: "Custom" },
-] as const;
-
-export type SummaryKind = (typeof SUMMARY_KINDS)[number]["kind"];
 
 /**
  * The summary body's box: headline, bar, key and the extras line; the empty state and the
  * skeleton keep its height, so nothing below moves (owner 30 Nov 2026, the trimmed design).
  */
-export const SUMMARY_BODY_CLASS = "flex min-h-[7.5rem] flex-col gap-3";
+export const SUMMARY_BODY_CLASS = "flex min-h-[9.25rem] flex-col gap-3 sm:min-h-[10.25rem]";
 
 export function SummaryFrame({
   children,
   busy = false,
   slot = "client-deliverables",
+  action,
 }: {
   children: ReactNode;
   busy?: boolean;
   slot?: string;
+  /** The header's "Custom range" (v3.9; drawn, without a tap, by the skeleton). */
+  action?: ReactNode;
 }) {
   return (
     <section
@@ -44,50 +39,20 @@ export function SummaryFrame({
       data-slot={slot}
       className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-3 rounded-lg border px-4 py-3"
     >
-      <h2 id={`${slot}-title`} className="text-muted-foreground text-xs font-medium">
-        Deliverables summary
-      </h2>
+      <div className="-my-1.5 flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <h2 id={`${slot}-title`} className="min-w-0 text-base font-semibold">
+          Deliverables summary
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-/** Week · Month · Custom: a view control (it saves nothing and adds no history, §14.2 d). */
-export function SummarySwitch({
-  chosen,
-  onChoose,
-}: {
-  chosen: SummaryKind;
-  onChoose?: (kind: SummaryKind) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Summary period"
-      data-slot="summary-period"
-      className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-80"
-    >
-      {SUMMARY_KINDS.map(({ kind, label }) => (
-        // pending: none — a view control: it changes what the summary shows, saves nothing.
-        <button
-          key={kind}
-          type="button"
-          aria-pressed={chosen === kind}
-          disabled={onChoose === undefined}
-          onClick={onChoose ? () => onChoose(kind) : undefined}
-          className={cn(
-            "pressable focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 disabled:cursor-default",
-            chosen === kind
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground active:bg-background/60",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
+/** The header's "Custom range": a view control that opens the range sheet (no history of its own). */
+export const RANGE_LINK_CLASS =
+  "text-primary focus-visible:ring-ring -mr-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2 disabled:cursor-default";
 
 /** The pager row: back, the period's words, forward (each arrow only where it leads somewhere). */
 export function SummaryPager({
@@ -134,103 +99,79 @@ export function SummaryPager({
           <ChevronRightIcon className="size-4" aria-hidden />
         </button>
       ) : (
-        <span className="size-11" aria-hidden />
+        // No month after this one: the arrow stays, dimmed (locked drawing, `.pager .off`).
+        <span
+          className="text-muted-foreground flex size-11 items-center justify-center opacity-30"
+          aria-hidden
+          data-slot="summary-next-off"
+        >
+          <ChevronRightIcon className="size-4" />
+        </span>
       )}
     </div>
   );
 }
 
 /**
- * The period's planned deliverables as one bar of four parts that add up to it: done (green), on
- * track (neutral), on hold (a lighter neutral) and overdue (red, the only red on the card: the
- * colour rule). `label` is what assistive tech reads.
+ * The body while it loads: the ring beside its four counts, the bar and the extras line, at their
+ * sizes (the ring's own size at each width), so nothing moves when the figures arrive.
  */
-export function SummaryBar({
-  bar,
-  label,
-  className,
-}: {
-  bar: BoardBar;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <div
-      role="img"
-      aria-label={label}
-      data-slot="summary-bar"
-      className={cn("bg-neutral-soft flex h-2.5 w-full overflow-hidden rounded-full", className)}
-    >
-      <span className="bg-success h-full" style={{ width: `${bar.done}%` }} data-part="done" />
-      <span
-        className="bg-neutral/40 h-full"
-        style={{ width: `${bar.onTrack}%` }}
-        data-part="on-track"
-      />
-      <span className="bg-neutral/15 h-full" style={{ width: `${bar.held}%` }} data-part="held" />
-      <span className="bg-danger h-full" style={{ width: `${bar.overdue}%` }} data-part="overdue" />
-    </div>
-  );
-}
-
-/** The key under the bar: each part with its count (the counts add up to the planned). */
-export function SummaryKey({
-  done,
-  onTrack,
-  held,
-  overdue,
-}: {
-  done: number;
-  onTrack: number;
-  held: number;
-  overdue: number;
-}) {
-  const item = "flex items-center gap-1.5";
-  return (
-    <ul
-      className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
-      data-slot="summary-key"
-    >
-      <li className={item}>
-        <span aria-hidden className="bg-success size-2 rounded-full" />
-        {done} done
-      </li>
-      {overdue > 0 ? (
-        <li className={cn(item, "text-danger")}>
-          <span aria-hidden className="bg-danger size-2 rounded-full" />
-          {overdue} overdue
-        </li>
-      ) : null}
-      <li className={item}>
-        <span aria-hidden className="bg-neutral/40 size-2 rounded-full" />
-        {onTrack} on track
-      </li>
-      {held > 0 ? (
-        <li className={item}>
-          <span aria-hidden className="bg-neutral/15 size-2 rounded-full" />
-          {held} on hold
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
-/** The body while it loads: the headline, the bar, the key and the extras line, at their heights. */
 export function SummaryBodySkeleton() {
   return (
     <div aria-hidden className={SUMMARY_BODY_CLASS}>
-      <div className="flex min-h-8 items-center">
-        <Skeleton className="h-6 w-40" />
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <Skeleton className={cn("shrink-0 rounded-full", RING_SIZE)} />
+        <div className={COMPACT_COUNTS}>
+          {[0, 1, 2, 3].map((count) => (
+            <div key={count} className="flex h-7 items-center">
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </div>
       </div>
-      <Skeleton className="h-2.5 w-full rounded-full" />
-      <div className="flex h-4 items-center gap-4">
-        <Skeleton className="h-3 w-14" />
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="h-3 w-16" />
-      </div>
-      <div className="flex h-4 items-center">
-        <Skeleton className="h-3 w-56 max-w-full" />
-      </div>
+      <Skeleton className="h-3 w-full rounded-full" />
     </div>
   );
 }
+
+/** The card's lower half while it loads: "By project" over two rows, then the two footer rows. */
+export function SummaryMoreSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col">
+      <span className="pb-1 text-sm font-semibold">By project</span>
+      <div className="border-border -mx-4 border-t">
+        {[0, 1].map((row) => (
+          <div key={row} className={cn(PROJECT_ROW_CLASS, "border-border border-b")}>
+            <span className="flex min-w-0 flex-col">
+              <span className="flex h-5 items-center">
+                <Skeleton className="h-4 w-36 max-w-full" />
+              </span>
+              <span className="flex h-4 items-center">
+                <Skeleton className="h-3 w-24" />
+              </span>
+            </span>
+            <Skeleton className="h-3 w-16 md:hidden" />
+            <Skeleton className="col-span-2 h-2 w-full md:col-span-1" />
+            <Skeleton className="hidden h-3 w-16 justify-self-end md:block" />
+            <span className="hidden md:block" />
+          </div>
+        ))}
+      </div>
+      {[0, 1].map((row) => (
+        <div key={row} className={cn(FOOT_ROW_CLASS, "border-border border-b last:border-b-0")}>
+          <Skeleton className="h-4 w-56 max-w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A By project row (locked drawing, page 4): on a laptop the name and kind, the bar in the middle,
+ * the key number, the arrow; on a phone the key beside the name and the bar under them.
+ */
+export const PROJECT_ROW_CLASS =
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-sm md:grid-cols-[minmax(0,1fr)_12.5rem_7.5rem_1rem]";
+
+/** A footer row of the card (stuck here, sent back): 44 px, full width, a link. */
+export const FOOT_ROW_CLASS = "-mx-4 flex min-h-11 items-center gap-3 px-4 py-2 text-sm";
