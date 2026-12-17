@@ -16,7 +16,9 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 ## Checks (local)
 - typecheck, lint, format (changed files), unit 3586, pgTAP 165 files 9007 tests, build, budget (`/tasks/[id]` 817.1 KB): green.
 
+- e2e (local, fresh build against the hold proxy, CI=true): `handin` + `drive-settings` at working-hours 1280/375/430: 41 passed, 1 expected skip (the back gesture is a phone's). `task-page`, `task-settings`, `loading-screens`, `tasks` on desktop/mobile/mobile-lg: 302 passed, 77 skipped, 5 failed, all `/reports` loading traces ("More reports" moves 20 px). Same-machine check on `main` c5233bef (one worker, `-g /reports`): `/reports/end-of-day` fails there too; on this branch the same command fails only `/reports/end-of-day`. Not this release's (no reports file changed); reported to the advisor.
+- Guide: text for every role (Crew add files; Admin/Owner open files, Files vs Uploads note; Owner Has hand-in). Walk script and release notes updated for `phase-v50c` (phone, 375).
+- Design passes done by hand against DESIGN.md (no design plugins in this session); the screens are `phase-v50b`'s approved sample, unchanged apart from sitting under v4.5's Uploads card.
+
 ## Next
-1. e2e: handin, drive-settings, task page, approvals, settings task types (desktop/375/430).
-2. Guide text check, walk script for today's screens, release notes.
-3. Advisor approval → ONE push → PR (its run is the full run) → speed A/B → staging resumable upload if staging's Drive is connected → READY.
+1. Advisor approval → ONE push → PR (its run is the full run) → speed A/B → staging resumable upload if staging's Drive is connected → READY.
