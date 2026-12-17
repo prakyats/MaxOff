@@ -26,3 +26,11 @@ After v3.15a: merge `main` → check → ONE push on GO → PR full run + speed 
 - Provisional numbers (final only at the push-time `main` merge: pgTAP = main's highest + 1; migrations must sort after every migration on `main`): no new pgTAP file or migration of its own (carries v3.14's and v3.15a's through its merges).
 - Built: see "Built" above. Left: nothing to build; the IDEAS entry on staging speed / Sentry MAXOFF-6 is for a later pass (not this branch). Merge v3.15a / main first, then the push, PR run, speed A/B (Owner: stages, month, person month incl. its added report_people_v2 read, close, revenue, client page, exports, landing) and the owner's walk.
 - On resume: (1) read PROGRESS and the advisor's queue; (2) `git fetch origin main` and merge it (PROGRESS conflict: take main's, re-apply this branch's row); (3) renumber pgTAP / re-check migration timestamps and that `app.eod_report_payload` on main has not changed since 20261202101500 (v3.15a); (4) typecheck, lint, format, unit, build, budget (pgTAP + e2e: CI); (5) ONE push only on the advisor's GO, then the PR's full run + speed A/B, report the run id.
+
+## 17 Dec 2026 (rebuild): `phase-v315b-reports-polish` from main 84803b2f
+- Rebuilt by hand from the bundle (advisor plan approved): 055e777 (O2, M4, V2), e38b34d without O1/O3, 732e4ac (V1 key, M2 label); the IDEAS lines 56c56be (upload-flows.spec:460 flaky) and 62dd24f (staging Reports speed / Sentry MAXOFF-6) carried. The old local line is `old/phase-v315b-reports-polish` (never pushed).
+- O1/O3: shipped in v4.6.0. Their files were already the same on main, except `client-deliverables.tsx`, where e38b34d would have undone option A: main's file is kept.
+- M1 on the Expenses to pay card sits on top of v4.5.2's large-text fix (dc43249: the earlier-month span stays `inline-block max-w-full`).
+- Guide (owner.ts): merged per item; the person-month claims line keeps v4.5.2's "Mark paid on one approved claim" and adds M2's open / overdue words.
+- No migration, no pgTAP. One more read: the person month's `report_people_v2` (Owner only, `reports.all`), in the page's first `Promise.all` beside the existing reads; declared in the PR's `speed-ab-reads` block.
+- Admin impact: none (/reports/stages, /reports/month, /reports/exports, revenue and /people/[id]/month are the Owner's; DayCalendar is used only on the person month).
