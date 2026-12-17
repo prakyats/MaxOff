@@ -1,6 +1,6 @@
 # MaxOff v5.0: hand in your work (release notes, draft)
 
-**Not released yet.** Release candidate: `phase-v50` @ ‹sha at READY›. Released after v4.5 (it uses v4.5's upload to Drive). The Owner tags after his phone walk.
+**Not released yet.** Release candidate: `phase-v50c` @ ‹sha at READY›. Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after his phone walk.
 This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 
 ## What the team will notice
@@ -28,13 +28,13 @@ This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 ## Speed
 
 > **PLACEHOLDER: SPEED TABLE GOES HERE.**
-> From the release-candidate probes: the task page and Approvals for the Owner, an Admin and a Crew member, and Settings → Task types for the Owner, this release's preview beside a preview of `main`. The gate: no screen slower than today in two runs in a row, and the task page's first-load JS never raised (830.1 KB now). Do not mark READY until this table is in.
+> From the release-candidate probes: the task page and Approvals for the Owner, an Admin and a Crew member, and Settings → Task types for the Owner, this release's preview beside a preview of `main`. The gate: no screen slower than today in two runs in a row, and the task page's first-load JS never raised (817.1 KB on this branch). Do not mark READY until this table is in.
 
 ## Under the hood
 1. Files go from the browser straight to Google Drive through a resumable upload the server opens (the v4.5 mechanism); the server never holds a file. Each finished file is checked against Google's own record (size and checksum).
 2. Two new tables for the hand-in list, closed to every API role and read only through checked functions. Mark done waits for files still uploading and ties the version's files to it.
 3. A per-task-type setting, "Has hand-in" (on by default).
-4. Database changes are additions only. Nothing is removed or rewritten, so rolling back to v4.5 needs no extra step (the new tables simply go unused).
+4. Database changes are additions only. Nothing is removed or rewritten, so rolling back to the release before needs no extra step (the new tables simply go unused).
 
 ## The team message (WhatsApp, after the release)
 > MaxOff is updated (v5.0). You can now hand in your photos and videos inside MaxOff: open the task, tap Add photos and videos, wait until each says "In Drive", then Mark done. The files go straight to the studio's Google Drive at full quality. Keep MaxOff open while they upload. Everything is in Me → How MaxOff works → "Add your photos and videos".

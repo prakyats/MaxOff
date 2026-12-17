@@ -463,6 +463,10 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
+              text: 'Files is what the people on the task hand in. The Uploads card is different: it is the upload link for people outside MaxOff. Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
+            },
+            {
+              kind: "note",
               text: `Only the Owner and the task's Admins (its creator, its approving Admin, the Admin who coordinates a freelancer who owns it) get the Drive links; the ${CREW} see names and sizes only. A file deleted in Drive shows "Removed in Drive". "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file.`,
             },
           ],
