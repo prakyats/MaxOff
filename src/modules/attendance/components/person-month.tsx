@@ -74,8 +74,9 @@ export function PersonMonthGlance({
           {counts.map((count) => (
             <div
               key={count.key}
-              // v3.15 M2: the number and its word on one line, never the number over the word.
-              className="flex min-w-0 items-baseline gap-x-2 whitespace-nowrap"
+              // v3.15 M2: the number stays beside its word, never over it; the word itself wraps
+              // when even its own line is too narrow (large text), so it never widens the page.
+              className="flex min-w-0 items-baseline gap-x-2"
               data-part={count.key}
             >
               <span
@@ -84,13 +85,13 @@ export function PersonMonthGlance({
               />
               <dd
                 className={cn(
-                  "text-lg font-semibold tabular-nums",
+                  "shrink-0 text-lg font-semibold tabular-nums",
                   count.value > 0 ? count.tone : "text-muted-foreground",
                 )}
               >
                 {dayFigure(count.value)}
               </dd>
-              <dt className="text-muted-foreground">{count.label}</dt>
+              <dt className="text-muted-foreground min-w-0 break-words">{count.label}</dt>
             </div>
           ))}
         </dl>
