@@ -722,6 +722,9 @@ export async function streamedHeights(
  * own link or button, which the controls leave out.
  */
 export async function controlHits(row: Locator, opener: string): Promise<string[]> {
+  // A point outside the viewport hits nothing (`elementFromPoint` is null): the row is brought
+  // into view first, so what is measured is what covers a control, never the screen's edge.
+  await row.scrollIntoViewIfNeeded();
   return row.evaluate((li, openerSelector) => {
     const controls = [
       ...li.querySelectorAll<HTMLElement>("button, a[href], [role='checkbox']"),

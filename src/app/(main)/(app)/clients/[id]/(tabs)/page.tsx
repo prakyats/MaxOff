@@ -26,17 +26,14 @@ import { Card, CardContent } from "@/core/ui/primitives/card";
 import {
   clientUndated,
   itemView,
-  lastChangeOf,
   listClientOpenItems,
   listClientProjects,
   listCurrentCycleMeters,
-  listItemStages,
-  listLastChanges,
-  listReviews,
   nextUpByProject,
   projectSummaries,
   waitingWords,
   type ClientOpenItem,
+  type ItemStage,
   type ProjectSummary,
 } from "@/modules/client-work";
 import { ClientNeedsDates } from "@/modules/client-work/components/client-needs-dates";
@@ -99,10 +96,7 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
   // v2.0 X3: the contacts, the Owner's notes, the open labelled tasks and both sets of fields are
   // one read (`client_overview()`), so the first wave is six.
   const overview = readClientOverview(id);
-  // The revised Overview (owner 17 Dec 2026): the client's open deliverables, for each project's
-  // next one and "Needs a date" (RLS: the Owner, the client's Admin; nothing for anyone else).
-  const openItems = listClientOpenItems(id).catch(() => null);
-  startEarly(overview, openItems);
+  startEarly(overview);
   const today = todayIST();
   const [
     { viewer, client, canEdit },
@@ -134,7 +128,15 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
       ? overview.then((read) => read.ownerNotes)
       : Promise.resolve(null),
     manages ? readActiveProjects(id, today) : Promise.resolve(null),
-    manages ? openItems.then((items) => readOpenWork(items, today)) : Promise.resolve(null),
+    // The revised Overview (owner 17 Dec 2026): the client's open deliverables with their stages
+    // (one read, beside the active projects': the first wave stays six), for each project's next
+    // one and "Needs a date". RLS: the Owner, the client's Admin.
+    manages
+      ? listClientOpenItems(id).then(
+          (read) => openWork(read, today),
+          () => null,
+        )
+      : Promise.resolve(null),
   ]);
   const ownerView = can(viewer.role, "reports.all");
   // v3.16 "Needs a date": the client's Admin always; the Owner only on a client he runs (on an
@@ -156,8 +158,9 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
             names: people.names,
             ownerId: people.ownerId,
             stages: work.stages,
-            lastChanges: work.lastChanges(people.names),
-            reviews: work.reviews,
+            // The row opens the deliverable on its project page (its sheet reads these there).
+            lastChanges: {},
+            reviews: [],
             cycleLabels: {},
             cycleLabel: item.cycleLabel,
             recurrence: item.recurrence,
@@ -165,7 +168,7 @@ export default async function ClientOverviewPage({ params }: { params: Promise<{
           const entry: TodayItem = {
             view,
             where: item.projectName,
-            href: `/clients/${client.id}/projects/${item.projectId}?cycle=${item.cycleId}`,
+            href: `/clients/${client.id}/projects/${item.projectId}?cycle=${item.cycleId}&item=${item.id}`,
           };
           return [item.projectId, entry] as const;
         }),
@@ -514,32 +517,15 @@ async function readActiveProjects(clientId: string, today: string): Promise<Proj
 
 /**
  * The client's open deliverables for the revised Overview (owner 17 Dec 2026): what needs a date
- * (v3.16's one truth) and each working project's next deliverable, with that one's own stages,
- * reviews and last change (the item sheet's), read together. `null`: the first read failed, and
- * the Overview shows the projects without them.
+ * (v3.16's one truth) and each working project's next deliverable, with its stages.
  */
-async function readOpenWork(items: ClientOpenItem[] | null, today: string) {
-  if (!items) return null;
-  const next = [...nextUpByProject(items).values()];
-  const ids = next.map((item) => item.id);
-  const [stages, reviews, changes] = await Promise.all([
-    listItemStages(ids),
-    listReviews(ids),
-    listLastChanges(ids),
-  ]);
-  const titles = Object.fromEntries(next.map((item) => [item.id, item.title]));
+function openWork(read: { items: ClientOpenItem[]; stages: ItemStage[] }, today: string) {
+  const next = [...nextUpByProject(read.items).values()];
+  const ids = new Set(next.map((item) => item.id));
   return {
-    undated: clientUndated(items, today),
+    undated: clientUndated(read.items, today),
     next,
-    stages,
-    reviews,
-    lastChanges: (names: Readonly<Record<string, string>>) =>
-      Object.fromEntries(
-        changes.flatMap((entry) => {
-          const change = lastChangeOf(entry, { names, items: titles, stages: {} });
-          return change ? [[entry.entityId, change] as const] : [];
-        }),
-      ),
+    stages: read.stages.filter((stage) => ids.has(stage.itemId)),
   };
 }
 

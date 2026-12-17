@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 
+import { DrillLink } from "@/core/ui/composites/drill-link";
+
 import { cn } from "@/core/lib/utils";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ProgressBar } from "@/core/ui/progress/segmented-meter";
 
 import { itemMeter } from "../domain/progress";
 
-import { ItemSheet, type ItemPermissions } from "./item-sheet";
+import type { ItemPermissions } from "./item-sheet";
 import { PlannedWords } from "./planned-words";
 import { tickWithUndo } from "./tick-with-undo";
 import { RowAction, type TodayItem } from "./today-client-work";
@@ -19,8 +21,9 @@ import { MARK_DONE_URL, useUndoSends } from "./use-undo-sends";
  * revised Overview): the project's open deliverable with the earliest planned date (undated ones
  * after the dated ones), its planned words and stages in miniature, and the same one quiet action
  * as Today's Client work rows: **Next: ‹stage›** (a one-tap tick with Undo) while stages are left,
- * then **Mark done** with its 6-second Undo. A tap on it opens the item sheet, which offers the
- * project. No new rule: the actions are Today's and the project page's.
+ * then **Mark done** with its 6-second Undo. A tap on it opens the deliverable on its project page
+ * (one tap deeper, its sheet open there). No new rule: the actions are Today's and the project
+ * page's.
  */
 export function NextUpRow({
   item,
@@ -29,7 +32,6 @@ export function NextUpRow({
   item: TodayItem;
   permissions: ItemPermissions;
 }) {
-  const [open, setOpen] = useState(false);
   const [ticking, setTicking] = useState<string | null>(null);
   const { held, errors, start } = useUndoSends({
     url: MARK_DONE_URL,
@@ -51,10 +53,9 @@ export function NextUpRow({
         waiting && "opacity-50",
       )}
     >
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="pressable-row flex min-h-11 min-w-0 flex-[1_1_8rem] flex-col justify-center gap-0.5 text-left"
+      <DrillLink
+        href={item.href}
+        className="focus-visible:ring-ring flex min-h-11 min-w-0 flex-[1_1_8rem] flex-col justify-center gap-0.5 rounded-md text-left outline-none focus-visible:ring-2"
         data-slot="project-next-open"
       >
         <span className="text-sm font-medium break-words">{view.title}</span>
@@ -74,7 +75,7 @@ export function NextUpRow({
             </span>
           </span>
         ) : null}
-      </button>
+      </DrillLink>
       {permissions.tick ? (
         <RowAction
           view={view}
@@ -85,16 +86,6 @@ export function NextUpRow({
         />
       ) : null}
       {errors[view.id] ? <ErrorText className="basis-full">{errors[view.id]}</ErrorText> : null}
-      {open ? (
-        <ItemSheet
-          item={view}
-          permissions={permissions}
-          open
-          onOpenChange={(next) => (next ? null : setOpen(false))}
-          onMarkDone={(done) => start(done.id, done.title)}
-          projectHref={item.href}
-        />
-      ) : null}
     </div>
   );
 }

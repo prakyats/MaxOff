@@ -135,6 +135,10 @@ export function SummaryBodySkeleton() {
 }
 
 /** The card's lower half while it loads: "By project" over two rows, then the two footer rows. */
+/** A bar shaped like its words: it wraps where they wrap (the Projects tab's skeleton does so). */
+const TEXT_BAR =
+  "bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse";
+
 export function SummaryMoreSkeleton() {
   return (
     <div aria-hidden className="flex flex-col">
@@ -157,9 +161,26 @@ export function SummaryMoreSkeleton() {
           </div>
         ))}
       </div>
-      {[0, 1].map((row) => (
-        <div key={row} className={cn(FOOT_ROW_CLASS, "border-border border-b last:border-b-0")}>
-          <Skeleton className="h-4 w-56 max-w-full" />
+      {/* The stuck and sent-back rows as text-shaped bars of their usual words and their short
+          right labels (O1, owner 17 Dec 2026), so each wraps where the real row wraps. */}
+      {[
+        { text: "Nothing stuck over 3 days", short: "Stuck", to: "Where work is stuck" },
+        { text: "Not sent back this month", short: "Sent back", to: "Sent back" },
+      ].map((row) => (
+        <div
+          key={row.short}
+          className={cn(FOOT_ROW_CLASS, "border-border border-b last:border-b-0")}
+        >
+          <span className="min-w-0 flex-1">
+            <span className={TEXT_BAR}>{row.text}</span>
+          </span>
+          <span className="shrink-0 text-xs text-transparent select-none sm:hidden">
+            {row.short}
+          </span>
+          <span className="hidden shrink-0 text-xs text-transparent select-none sm:inline">
+            {row.to}
+          </span>
+          <span className="size-4 shrink-0" />
         </div>
       ))}
     </div>
