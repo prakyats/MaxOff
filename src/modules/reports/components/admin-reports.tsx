@@ -186,11 +186,11 @@ function NextAction({ action }: { action: NonNullable<ReturnType<typeof nextActi
 }
 
 /**
- * A client row: name, mini bar, key number. The name keeps at least 5rem (so a cut-short name still
+ * A client row: name, mini bar, key number. The name keeps at least 4rem (64 px at normal text) (so a cut-short name still
  * says what it is) and the key wraps between words at large system text (PR #223, 200%).
  */
 const CLIENT_ROW =
-  "grid min-h-11 grid-cols-[minmax(5rem,1fr)_3.5rem_minmax(0,auto)] items-center gap-2.5 text-sm";
+  "grid min-h-11 grid-cols-[minmax(4rem,1fr)_minmax(0,3.5rem)_minmax(0,auto)] items-center gap-2.5 text-sm";
 
 function ClientRow({ row }: { row: MyClientRow }) {
   const key = myRowKey(row);
@@ -217,7 +217,7 @@ export function MyClientsCardSkeleton({ periodName }: { periodName: string }) {
       slot="admin-my-clients"
       title={myClientsTitle(periodName)}
       sub={<Unseen>3 clients · 12 working days left, including today</Unseen>}
-      aside={<Skeleton className="h-5 w-16 rounded-full" />}
+      aside={<Skeleton className="h-5 w-16 max-w-full rounded-full" />}
       busy
       footer={<LandingRowSkeleton />}
     >
@@ -226,7 +226,7 @@ export function MyClientsCardSkeleton({ periodName }: { periodName: string }) {
         <div className={COMPACT_COUNTS}>
           {[0, 1, 2, 3].map((count) => (
             <div key={count} className="flex h-7 items-center">
-              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-20 max-w-full" />
             </div>
           ))}
         </div>
@@ -249,9 +249,9 @@ export function MyClientsCardSkeleton({ periodName }: { periodName: string }) {
       <ul aria-hidden className="border-border -mb-3 border-t">
         {[0, 1, 2].map((row) => (
           <li key={row} className={cn(CLIENT_ROW, "border-border border-b last:border-b-0")}>
-            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-28 max-w-full" />
             <Skeleton className="h-1.5 w-full rounded-full" />
-            <Skeleton className="h-3 w-14" />
+            <Skeleton className="h-3 w-14 max-w-full" />
           </li>
         ))}
       </ul>
@@ -344,15 +344,15 @@ export function DeliverablesSitSkeleton() {
     <section aria-hidden className={PLAIN_CARD} data-slot="admin-deliverables-sit-loading">
       <div className={HEAD}>
         <span className="text-sm font-semibold">Where your deliverables sit</span>
-        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-3 w-24 max-w-full" />
       </div>
       {[0, 1, 2].map((row) => (
         <div key={row} className={BAR_ROW}>
           <span className="flex flex-col gap-1">
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3.5 w-20 max-w-full" />
+            <Skeleton className="h-3 w-24 max-w-full" />
           </span>
-          <Skeleton className="h-3.5 w-4 md:order-last" />
+          <Skeleton className="h-3.5 w-4 max-w-full md:order-last" />
           <Skeleton className="col-span-full h-2 rounded-full md:col-span-1" />
         </div>
       ))}
@@ -436,9 +436,9 @@ export function TaskTilesSkeleton({ versus }: { versus: string }) {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
         {[0, 1, 2, 3].map((tile) => (
           <div key={tile} className={TILE}>
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="my-1 h-6 w-10" />
-            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3 w-20 max-w-full" />
+            <Skeleton className="my-1 h-6 w-10 max-w-full" />
+            <Skeleton className="h-3 w-24 max-w-full" />
           </div>
         ))}
       </div>
@@ -474,7 +474,7 @@ function Dots({ open, overdue }: { open: number; overdue: number }) {
 }
 
 const LOAD_ROW =
-  "border-border grid min-h-11 grid-cols-[minmax(5rem,1fr)_minmax(0,60%)] items-center gap-3 px-4 py-2.5 text-sm sm:px-5";
+  "border-border grid min-h-11 grid-cols-[minmax(4rem,1fr)_minmax(0,60%)] items-center gap-3 px-4 py-2.5 text-sm sm:px-5";
 
 export function LoadThisWeek({
   groups,
@@ -546,8 +546,8 @@ export function LoadThisWeekSkeleton() {
       </p>
       {[0, 1, 2, 3].map((row) => (
         <div key={row} className={LOAD_ROW}>
-          <Skeleton className="h-3.5 w-20" />
-          <Skeleton className="h-2 w-16 rounded-full" />
+          <Skeleton className="h-3.5 w-20 max-w-full" />
+          <Skeleton className="h-2 w-16 max-w-full rounded-full" />
         </div>
       ))}
     </section>
