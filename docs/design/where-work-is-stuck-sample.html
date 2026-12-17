@@ -1,0 +1,93 @@
+<title>MaxOff Where Work Is Stuck</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review for the owner, from the owner's own screens
+   IDEA a production board's "blocked" column: what is waiting, where, for how long, under whom
+   PICTURE the new page: Stuck now rows with day bars, then the few slow steps, then one row per project
+   COLOUR MaxOff paper ground, white cards, ink; red waiting too long, amber getting long, grey normal
+   TYPE Inter Tight + Inter
+   LAYOUT laptop: before (the owner's screenshots) left, after right; ledger below; phone: before, after, ledger */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#151514);--card:light-dark(#ffffff,#222220);--ink:light-dark(#1c1c1a,#f1f0ec);--mute:light-dark(#6b6a66,#a3a29d);--line:light-dark(#e4e2dc,#34332f);--green:light-dark(#1f7a3a,#4cbf6b);--grey:light-dark(#c9c7c1,#55534e);--red:light-dark(#c62828,#ff6b62);--amber:light-dark(#b26a00,#f0b24a);--redbg:light-dark(#fdecea,#3a1f1d);--ambg:light-dark(#fff3e0,#3a2e17);--gbg:light-dark(#e8f3eb,#1c2e21);--soft:light-dark(#efeee9,#2b2a27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,42px)}
+h3{font-size:18px}
+.lead{font-size:16px;max-width:72ch;color:var(--mute);margin:8px 0 0}
+section{border-top:1px solid var(--line)}
+.m{color:var(--mute)}.r{color:var(--red);font-weight:600}.a{color:var(--amber);font-weight:600}
+.lbl{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.lbl.after{background:var(--gbg);color:var(--green)}.lbl.ex{background:var(--ambg);color:var(--amber)}
+.pair{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;margin-top:16px;align-items:start}
+.shot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px}
+.shot img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}
+.after{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px;align-content:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card.hot{box-shadow:inset 4px 0 0 var(--red)}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:12px;align-items:center;min-height:48px;border-top:1px solid var(--line);font-size:14px}
+.cr:first-of-type{border-top:0}
+.cr .who{display:block;font-size:12.5px;color:var(--mute)}
+.mini{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--soft)}
+.mini span{height:100%}
+.v{white-space:nowrap;font-size:13px;text-align:right}
+.o{background:var(--red)}.w{background:var(--amber)}.t{background:var(--grey)}
+.quiet{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.ledger{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+.ledger th,.ledger td{text-align:left;padding:8px;border-top:1px solid var(--line);vertical-align:top}
+.ledger th{font-size:13px;color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.ask ol{margin:6px 0 0;padding-left:20px}
+@media(max-width:900px){.pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.cr{grid-template-columns:minmax(0,1fr) 54px auto}}
+</style>
+
+<div class="band"><div class="wrap">
+  <span class="lbl">Before: the owner's Stage durations screens, November 2026 (not stored here) · After: the same figures, redrawn</span>
+  <h1 style="margin-top:10px">Stage durations becomes "Where work is stuck"</h1>
+  <p class="lead">Your November page lists 30 stage names. 25 of them read "median under an hour", because stages are ticked together, so their times say nothing. Only three stages, done three or more times, typically take a day or more. The new page leads with what is waiting right now, then those few slow steps, then one row per project. The full list stays one tap deeper.</p>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <div class="pair">
+   <div class="shot"><span class="lbl">Before · the owner's November screens are kept out of the repo (real client names). Today's page: 30 stage names as text, then every stage of every project.</span></div>
+   <div class="after"><span class="lbl after">After · Reports → Where work is stuck · November figures from your screens</span>
+
+    <div class="card hot"><div class="hd"><h3>Stuck now · 3</h3><span class="lbl ex">Example rows: needs live data</span></div>
+     <div class="cr"><span>Client A · Reel 4<span class="who">At Ideation · Admin Ravi</span></span><div class="mini"><span class="o" style="width:100%"></span></div><span class="v r">waiting 9 d</span></div>
+     <div class="cr"><span>Client B · Launch film<span class="who">At Shoot · Admin Lata</span></span><div class="mini"><span class="o" style="width:67%"></span></div><span class="v r">waiting 6 d</span></div>
+     <div class="cr"><span>Client A · Reel 7<span class="who">At Script · Admin Ravi</span></span><div class="mini"><span class="w" style="width:45%"></span></div><span class="v a">waiting 4 d</span></div>
+     <p class="note">Open deliverables whose next stage has waited more than 3 days, oldest first. Tap opens the deliverable. Shown only when there are any; amber from 3 days, red from 5.</p></div>
+
+    <div class="card"><div class="hd"><h3>Slowest steps · November</h3><span class="m" style="font-size:13px">done 3+ times</span></div>
+     <div class="cr"><span>Script<span class="who">3 done · longest 22.4 d</span></span><div class="mini"><span class="o" style="width:100%"></span></div><span class="v r">13.7 d typical</span></div>
+     <div class="cr"><span>Shoot<span class="who">7 done · longest 23.5 d</span></span><div class="mini"><span class="t" style="width:76%"></span></div><span class="v">10.4 d typical</span></div>
+     <div class="cr"><span>Ideation<span class="who">3 done · longest 24.4 d</span></span><div class="mini"><span class="t" style="width:42%"></span></div><span class="v">5.7 d typical</span></div>
+     <div class="quiet"><span>2 slow steps done only once: Final Product Received 14 d, Revisions Round 1 5.7 d</span><span>›</span></div>
+     <div class="quiet"><span>25 quick steps, ticked together (under an hour)</span><span>›</span></div></div>
+
+    <div class="card"><div class="hd"><h3>Projects · November</h3></div>
+     <div class="cr"><span>Client A Reels<span class="who">Client A · slowest: Ideation 15.1 d</span></span><div class="mini"><span class="o" style="width:100%"></span></div><span class="v">15.1 d</span></div>
+     <div class="cr"><span>Launch<span class="who">Client B · every stage under an hour</span></span><div class="mini"><span class="t" style="width:3%"></span></div><span class="v m">&lt; 1 h</span></div>
+     <p class="note">One row per project with its slowest stage; tap for the full stage list you have today.</p></div>
+   </div>
+  </div>
+
+  <div class="scroll"><table class="ledger"><tr><th>Shown today</th><th>After</th></tr>
+   <tr><td>"Every project": 30 stage names, each "Median · longest · n done", slowest first</td><td>"Slowest steps": the stages done 3+ times with a typical time of a day or more (3 in November), as rows with a bar. The rest fold into two tappable lines: done once, and ticked together</td></tr>
+   <tr><td>"By project": every stage of every project as text</td><td>One row per project with its slowest stage; tap opens today's full list for that project</td></tr>
+   <tr><td>Week / Month / Custom and the month arrows</td><td>Kept, unchanged</td></tr>
+   <tr><td>—</td><td>New, "Stuck now": open deliverables waiting more than 3 days at their next stage, with client, Admin and days. Built from the stage ticks MaxOff already stores; no new data</td></tr>
+   <tr><td>Name "Stage durations"</td><td>"Where work is stuck", on the Reports brief as "‹n› stuck over 3 days"</td></tr></table></div>
+
+  <div class="card ask" style="margin-top:16px"><h3>What I need from you</h3><ol>
+   <li>Is "Stuck now" the right lead, with amber from 3 days and red from 5?</li>
+   <li>Slowest steps: is "done 3+ times, a day or more" the right cut?</li></ol>
+   <p class="note">The three Stuck now rows are examples, since your screens show finished stages only. The Slowest steps and Projects figures are yours from November.</p></div>
+</div></section>
