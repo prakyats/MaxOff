@@ -18,6 +18,7 @@ import {
   removeRequestsTitled,
   removeTasksTitled,
   removeTemplatesNamed,
+  revenueMonthsClient,
   rpcAs,
   serviceDelete,
   serviceInsert,
@@ -77,7 +78,8 @@ type Fixture =
   | "task page"
   | "notification"
   | "client work"
-  | "revenue";
+  | "revenue"
+  | "revenue months";
 
 type LoadingScreen = {
   role: SessionRole;
@@ -651,17 +653,24 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     path: "/reports/revenue",
     marker: 'data-slot="revenue-months-pending"',
     hold: "/rest/v1/rpc/revenue_months_summary",
+    // Six months with revenue (v3.15 V1 folds ₹0 months), so the last row is a month's.
+    fixture: "revenue months",
     trace: {
       "the months' heading": {
         held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :first-child',
         settled: '[data-slot="revenue-months"] > h2',
       },
+      // v3.15 V1: the key's line under the heading, then the card.
+      "the months' key": {
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2)',
+        settled: '[data-slot="revenue-months-key"]',
+      },
       "the first month": {
-        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :first-child',
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(3) > :first-child',
         settled: '[data-slot="revenue-month-row"]:first-child',
       },
       "the last month": {
-        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(2) > :last-child',
+        held: '[data-slot="revenue-months-pending"] [data-slot="loading-revenue-months"] > :nth-child(3) > :last-child',
         settled: '[data-slot="revenue-month-row"]:last-child',
       },
     },
@@ -1195,6 +1204,11 @@ async function makeFixture(
       client: client.id,
       ...(projects[0] ? { project: projects[0] } : {}),
     };
+  }
+  if (fixture === "revenue months") {
+    const name = `Rm${shortTag(prefix)}`;
+    await revenueMonthsClient(name);
+    return { remove: () => removeClientFixture(name) };
   }
   if (fixture === "revenue") {
     // One priced retainer in "Extra work": its line is not billed yet, so the summary card

@@ -145,9 +145,11 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await expect(summary.locator('[data-part="leave"] dd')).toHaveText("1");
   await expect(summary.locator('[data-part="absent"] dd')).toHaveText("1");
   await expect(summary.locator('[data-part="waiting"] dd')).toHaveText("1");
-  await expect(summary.locator('[data-slot="person-month-additional"]')).toContainText(
-    "2Additional leave = 1 leave + 1 absent",
-  );
+  // v3.15 M2 (owner, 17 Dec 2026): "Days away", the figure (leave + absent), with its parts.
+  const away = summary.locator('[data-slot="person-month-additional"]');
+  await expect(away.locator("b")).toHaveText("2");
+  await expect(away).toContainText("Days away");
+  await expect(away.locator('[data-part="detail"]')).toHaveText("1 leave + 1 absent");
   await expect(summary.locator('[data-slot="day-calendar"] [data-status="waiting"]')).toHaveCount(
     1,
   );

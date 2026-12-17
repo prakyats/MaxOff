@@ -4,19 +4,21 @@ import { cn } from "@/core/lib/utils";
 import { GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { dayFigure, type MonthSummary } from "../domain/summary";
+import { additionalLeaveWords, dayFigure, type MonthSummary } from "../domain/summary";
 
 const CARD =
   "border-border bg-card shadow-raised flex flex-col gap-4 rounded-xl border px-4 py-4 sm:px-5";
 const COUNTS = "grid min-w-0 flex-1 basis-48 grid-cols-2 items-start gap-x-3 gap-y-1.5 text-sm";
 const BOXES = "grid grid-cols-3 gap-2";
-const BOX = "bg-muted/60 text-muted-foreground min-h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs";
+// Three lines tall (the figure, its word, Days away's parts), so every box and its skeleton keep
+// one height whether or not the parts line shows.
+const BOX = "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
 
 /**
  * One person's month for the Owner (v3.12; the locked Reports design, "A person's month"): the ring
  * of days worked of the working days so far, Leave, Absent (red), Late starts and Not decided
  * (amber) beside it, then the month as a calendar (the page's `calendar`), then three small boxes:
- * additional leave with its sum, comp leave with the credits earned, overtime notes. Live: it reads
+ * Days away with its parts, comp leave with the days earned, overtime notes. Live: it reads
  * the days as they stand. A server component.
  */
 export function PersonMonthGlance({
@@ -101,9 +103,10 @@ export function PersonMonthGlance({
         <Box
           slot="person-month-additional"
           value={dayFigure(summary.additionalLeave)}
-          // v3.15 M2 (owner, 10 Dec 2026): plain words under the figure, not "Additional leave = 8
-          // absent"; the figure is not repeated.
-          label="Absent (unpaid)"
+          // v3.15 M2 (owner, 17 Dec 2026): "Days away", its parts on a line of their own ("1 leave
+          // + 1 absent", half days when there are some); the figure is not repeated.
+          label="Days away"
+          detail={additionalLeaveWords(summary)}
         />
         <Box
           slot="person-month-comp"
@@ -117,13 +120,28 @@ export function PersonMonthGlance({
   );
 }
 
-function Box({ value, label, slot }: { value: ReactNode; label: string; slot: string }) {
+function Box({
+  value,
+  label,
+  detail = null,
+  slot,
+}: {
+  value: ReactNode;
+  label: string;
+  detail?: string | null;
+  slot: string;
+}) {
   return (
     <div className={BOX} data-slot={slot}>
       <b className="text-foreground block text-base leading-tight font-semibold tabular-nums">
         {value}
       </b>
-      <span className="break-words">{label}</span>
+      <span className="block break-words">{label}</span>
+      {detail ? (
+        <span className="block break-words" data-part="detail">
+          {detail}
+        </span>
+      ) : null}
     </div>
   );
 }
