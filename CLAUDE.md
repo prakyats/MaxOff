@@ -87,6 +87,7 @@ MaxOff is the **internal operations and control system for Pixora Clips**. It co
 - If context gets heavy in the middle of a unit, run `/save-progress` before anything else. At every unit boundary, update your handoff file `docs/handoff/<branch>.md` so a stop can resume.
 - The real-phone gesture walk is **one per phase**, in `/review-phase`; the installed-mode Playwright specs stay per screen. Every Definition of Done item above is unchanged by this.
 - Design plugins (Impeccable, design:*) are used **where the session has them**; in a cloud session without them, do the same passes by hand against DESIGN.md and say so in the READY post.
+- **Design samples are the real screens (owner 2026-12-17: "take live or the staging app's exact screens and provide me the exact changes").** Any sample the Owner approves starts from MaxOff's current screen as it is today: the real components rendered with the built CSS (or a staging screenshot), at the size asked (laptop or phone), dark and light. The proposed change is drawn with the same `core/ui` primitives and tokens, beside the current screen, never a hand-drawn approximation with invented colours, spacing or navigation. The accuracy bar is the approved samples in `docs/design/` (for example `reports-final-locked.html`, `v45-upload-link-sample.html`).
 
 ## How we ship (owner 2026-11-30: "minimize tokens, ship proper fixes and versions quicker, never a broken release")
 Every quality gate above stays. What changed is how work flows, so finished work stops waiting:
