@@ -250,11 +250,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         settled: '[data-slot="attendance-strip"]',
       },
       // With nothing waiting, Needs you is one quiet line with no heading (V5b, FINAL 1), where
-      // the heading would start.
+      // the heading would start. v3.16: while any of the Admin's clients' deliverables has no
+      // date (other specs' fixtures run beside this one), "Date N deliverables" comes first, at the
+      // same place: the main column's first block starts where the skeleton's does.
       "needs you heading": {
         held: '[data-slot="loading-today"] > section > :first-child',
         settled:
-          '[data-slot="today-needs-you"] > :first-child, [data-slot="today-needs-you-empty"]',
+          '[data-slot="today-dates-card"], [data-slot="today-needs-you"] > :first-child, [data-slot="today-needs-you-empty"]',
       },
     },
   },

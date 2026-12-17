@@ -25,6 +25,7 @@ export {
   isWeekdayIndex,
   isWorkingDay,
   istWeekday,
+  nextWorkingDays,
   WEEK_START_MONDAY,
   WEEKDAY_INDEXES,
   WEEKDAY_NAMES,

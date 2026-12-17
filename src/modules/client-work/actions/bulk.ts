@@ -6,6 +6,7 @@ import { action, ok, type Result } from "@/core/errors";
 import { assertPermission } from "@/core/permissions/server";
 
 import * as repo from "../data/bulk";
+import { picksByDate } from "../domain/dates";
 import {
   type BulkGroupsInput,
   bulkGroupsSchema,
@@ -19,6 +20,8 @@ import {
   itemIdSchema,
   type KeepExtrasInput,
   keepExtrasSchema,
+  type SetDatesInput,
+  setDatesSchema,
 } from "../domain/schemas";
 
 /**
@@ -61,6 +64,26 @@ export const planItems = action(
     return ok({ count });
   },
 );
+
+/**
+ * v3.16 Set dates: the picked deliverables, each with its own date, through the existing
+ * `items_set_planned_date` (one call per date, earliest first). A refusal stops there and names the
+ * deliverable; the dates saved before it stay saved (each call is its own transaction).
+ */
+export const setDates = action(async (input: SetDatesInput): Promise<Result<{ count: number }>> => {
+  const data = setDatesSchema.parse(input);
+  await assertPermission("projects.manage");
+  const picks = Object.fromEntries(data.picks.map((pick) => [pick.itemId, pick.plannedDate]));
+  let count = 0;
+  try {
+    for (const group of picksByDate(picks)) {
+      count += await repo.setPlannedDates(group.itemIds, group.plannedDate);
+    }
+  } finally {
+    revalidate();
+  }
+  return ok({ count });
+});
 
 export const shiftItems = action(
   async (input: BulkShiftInput): Promise<Result<{ count: number }>> => {

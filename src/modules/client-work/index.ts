@@ -220,8 +220,20 @@ export {
   keepExtras,
   planItems,
   renameItems,
+  setDates,
   shiftItems,
 } from "./actions/bulk";
+export {
+  dateCardTitle,
+  deliverablesWords,
+  needsDate,
+  picksByDate,
+  saveDatesLabel,
+  undatedByClient,
+  type UndatedClient,
+  type UndatedDeliverable,
+} from "./domain/dates";
+export { listMyUndated } from "./data/dates";
 export {
   ACTIVITY_PAGE,
   readDeliverableTemplateOptions,

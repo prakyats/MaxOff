@@ -27,6 +27,7 @@ import {
   itemView,
   lastChangeOf,
   listCyclesById,
+  needsDate,
   listItems,
   listItemStages,
   listLastChanges,
@@ -47,6 +48,7 @@ import {
 import { CycleItems } from "@/modules/client-work/components/cycle-items";
 import { CycleProgress } from "@/modules/client-work/components/cycle-progress";
 import { KeepExtrasPrompt } from "@/modules/client-work/components/keep-extras-prompt";
+import { NeedsDateSection } from "@/modules/client-work/components/needs-date-section";
 import { ProjectHoldBanner } from "@/modules/client-work/components/project-hold-banner";
 import { ProjectActivityButton } from "@/modules/client-work/components/project-activity";
 import { ProjectMenu } from "@/modules/client-work/components/project-menu";
@@ -248,6 +250,20 @@ export default async function ProjectPage({
     }),
   );
   const ended = chosen ? cycleEnded(chosen, today) : false;
+  // v3.16 "Dates first": the shown cycle's deliverables with no planned date, first above the list,
+  // for whoever may edit the project (never while it is held).
+  const undated =
+    chosen && permissions.manage && !held
+      ? items
+          .filter((item) =>
+            needsDate(item, {
+              periodDate: chosen.periodEnd ?? project.deliveryDate,
+              working,
+              today,
+            }),
+          )
+          .map((item) => ({ id: item.id, title: item.title }))
+      : [];
   // A held project's ended months are settled by its resume, never the carry screen (W7).
   const toDecide = ended && !held ? items.filter((item) => item.state === "open").length : 0;
   const nextCycle = nextStartable(
@@ -479,6 +495,8 @@ export default async function ProjectPage({
             />
           ) : null}
         </div>
+
+        <NeedsDateSection rows={undated} />
 
         {chosen ? (
           <CycleItems

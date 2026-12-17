@@ -90,12 +90,13 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, Needs you, Client work, My tasks, My clients and Issues, then This week (a column on the right on a laptop). A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
+              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Client work, My tasks, My clients and Issues, then This week (a column on the right on a laptop). A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
             },
             {
               kind: "steps",
               steps: [
                 "Start with the attendance strip at the top: it is your own day.",
+                "If “Date 4 deliverables” shows, tap a client’s line (or Set dates for all of them), tap a day under each deliverable or pick another day, and tap Save. The card goes once each has a date.",
                 {
                   text: "Open Needs you (highlighted) and clear what is waiting for your check.",
                   shot: "admin/today",
@@ -1165,6 +1166,10 @@ export const ADMIN_GUIDE: Guide = {
               text: "Beside the ring, “Needs you” names what to look at: a red dot for a late deliverable (“Reel 1 is 1 day late”), an amber dot for one nearly done (“Interview 2: 1 stage left”, “Reel 3: ready to mark done”). Nothing is shown there when nothing is late or nearly done. On a laptop Deliverables is a table (Deliverable, Progress by group, Next, Planned): the name over “3 groups · 1 of 9 stages”, one line per group with its bar and “n/m” (a long list without groups shows one bar), the next stage as a chip or, once every stage is ticked, a green Mark done, the planned date (a late one with a red chip saying how late), then ⋯ and ›. On a phone each deliverable is a card with the same lines per group. Every part of the page uses the full width. An empty cycle says “No deliverables yet: add one or start from a template.” with Add deliverable. Details below is a grid: Client contact (the client’s primary contact), Repeats, the delivery date, Template (the template it started from, or Not added), Notes and the project fields.",
             },
             {
+              kind: "text",
+              text: "Under it, “Needs a date” (only while some have none) lists this cycle’s deliverables with no planned date, first above the list. Tap + Date beside one, tap a day (the next working days) or pick another day, and tap Save 1 date.",
+            },
+            {
               kind: "example",
               text: "A row reads “Reel 1 · Planned 18 Oct”, with a red “2 days late” chip. Planned today, Planned 21 Oct and Not planned are the other forms.",
             },
@@ -1227,7 +1232,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Give a Title, an optional Planned date and Notes. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
+              text: "Give a Title, a Planned date and Notes. Not sure of the date yet? Tick Not sure yet: the button reads Add without a date, and the deliverable waits under Needs a date until you give it one. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
             },
             {
               kind: "steps",
@@ -1235,8 +1240,8 @@ export const ADMIN_GUIDE: Guide = {
                 "Open the project and tap Add deliverable.",
                 "Enter the Title.",
                 "Choose Start from if you want a template’s stages.",
-                "Set a Planned date if it has one.",
-                "Save.",
+                "Pick its Planned date, or tick Not sure yet.",
+                "Tap Add deliverable (Add without a date when Not sure yet is ticked). With neither, the date field asks for one.",
               ],
             },
             {
@@ -1248,7 +1253,13 @@ export const ADMIN_GUIDE: Guide = {
               text: "It joins this cycle only. The Deliverables list for next month stays as it is, until the month-end question “Keep ‹Month›’s extra deliverables next month?”. The button is hidden once the cycle has ended.",
             },
           ],
-          keywords: ["add deliverable", "planned date", "extra"],
+          keywords: [
+            "add deliverable",
+            "planned date",
+            "extra",
+            "not sure yet",
+            "add without a date",
+          ],
         },
         {
           id: "admin-deliverable-sheet",
@@ -1474,7 +1485,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Deliverables with no planned date: once per cycle, at 8:00 am, you get “3 deliverables in ‹client› have no date”. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. Select them and use Set planned date… to give them one.",
+              text: "Deliverables with no planned date: every working morning at 8:00 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A project lists its own first, under Needs a date, each with + Date. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. You can also select them and use Set planned date….",
             },
           ],
           keywords: [

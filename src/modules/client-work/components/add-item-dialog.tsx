@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { getInBackground } from "@/core/http/background";
@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
+import { Checkbox } from "@/core/ui/primitives/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,7 @@ import {
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
 import { Input } from "@/core/ui/primitives/input";
+import { Label } from "@/core/ui/primitives/label";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
 import {
   Select,
@@ -42,7 +44,11 @@ import { ITEM_NOTES_MAX, ITEM_TITLE_MAX } from "../domain/schemas";
 const NO_TEMPLATE = "__none__";
 
 /**
- * "Add item" (decision 9): a title, an optional planned date and notes, into this cycle. **6b
+ * "Add item" (decision 9): a title, a planned date and notes, into this cycle. **v3.16 "Dates
+ * first"** (owner 17 Dec 2026, Option B): the planned date is asked for, and **Not sure yet** is the
+ * only way past it (the button then reads "Add without a date"); with neither, the date field says
+ * so. "Not sure yet" is not stored: the deliverable simply has no date, and the 08:00 notice and
+ * Today's card ask for one. **6b
  * Release 2:** "Start from" a deliverable template (read when the dialog opens): its stage groups
  * fill the deliverable, editable here before adding (`item_add_grouped`); none picked, it starts
  * with the project's default stages as before. Mounted
@@ -62,6 +68,8 @@ export function AddItemDialog({
 }) {
   const [title, setTitle] = useState("");
   const [planned, setPlanned] = useState("");
+  const [notSure, setNotSure] = useState(false);
+  const notSureId = useId();
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
@@ -69,7 +77,7 @@ export function AddItemDialog({
   const [templates, setTemplates] = useState<readonly DeliverableTemplateOption[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [groups, setGroups] = useState<StageGroup[]>([]);
-  const dirty = title !== "" || planned !== "" || notes !== "" || templateId !== "";
+  const dirty = title !== "" || planned !== "" || notSure || notes !== "" || templateId !== "";
 
   // The deliverable templates, once per opening; without them the dialog is as before.
   useEffect(() => {
@@ -101,6 +109,10 @@ export function AddItemDialog({
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!planned && !notSure) {
+      setError({ field: "plannedDate", message: "Pick a date, or tick Not sure yet." });
+      return;
+    }
     const problem = templateId ? stageGroupsIssue(groups) : null;
     if (problem) {
       setError({ message: problem });
@@ -110,7 +122,7 @@ export function AddItemDialog({
     const values = {
       cycleId,
       title,
-      ...(planned ? { plannedDate: planned } : {}),
+      ...(planned && !notSure ? { plannedDate: planned } : {}),
       ...(notes.trim() ? { notes } : {}),
     };
     const result = templateId
@@ -191,20 +203,39 @@ export function AddItemDialog({
                 />
               )}
             </FormField>
-            <FormField
-              label="Planned date"
-              hint="Optional. It shows on the calendar and is overdue once passed."
-              error={error?.field === "plannedDate" ? error.message : undefined}
-            >
-              {(control) => (
-                <DateInput
-                  {...control}
-                  name="plannedDate"
-                  value={planned}
-                  onChange={(event) => setPlanned(event.target.value)}
+            <div className="flex flex-col gap-1">
+              <FormField
+                label="Planned date"
+                hint="It shows on the calendar and is overdue once passed."
+                error={error?.field === "plannedDate" ? error.message : undefined}
+              >
+                {(control) => (
+                  <DateInput
+                    {...control}
+                    name="plannedDate"
+                    value={notSure ? "" : planned}
+                    disabled={notSure}
+                    onChange={(event) => {
+                      setPlanned(event.target.value);
+                      if (error?.field === "plannedDate") setError(null);
+                    }}
+                  />
+                )}
+              </FormField>
+              <div className="flex min-h-11 items-center gap-3" data-slot="add-item-not-sure">
+                <Checkbox
+                  id={notSureId}
+                  checked={notSure}
+                  onCheckedChange={(checked) => {
+                    setNotSure(checked === true);
+                    if (error?.field === "plannedDate") setError(null);
+                  }}
                 />
-              )}
-            </FormField>
+                <Label htmlFor={notSureId} className="leading-snug">
+                  Not sure yet
+                </Label>
+              </div>
+            </div>
             {templateId ? (
               <section
                 aria-label="Its stages"
@@ -244,7 +275,7 @@ export function AddItemDialog({
                 Cancel
               </Button>
               <Button type="submit" variant="primary" pending={pending} pendingLabel="Adding…">
-                Add deliverable
+                {notSure ? "Add without a date" : "Add deliverable"}
               </Button>
             </DialogFooter>
           </form>

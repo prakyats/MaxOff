@@ -1141,6 +1141,9 @@ export const OWNER_GUIDE: Guide = {
               shot: "owner/report-client-work-admin",
             }),
             note("This report counts deliverables only. It shows no amounts."),
+            note(
+              'Every deliverable is given a planned date when it is added (its Admin may tick "Not sure yet"). While an Admin\'s clients have undated ones, the Admin is reminded every working morning at 8:00 am. If one goes 2 working days without a date, you get one notice for that Admin at 8:00 am ("Lata: 3 deliverables with no date for 2 working days", naming the oldest), which opens Reports. Clients you run yourself are never chased.',
+            ),
           ],
           link: { href: "/reports/client-work", label: "Open Client work" },
           keywords: [
