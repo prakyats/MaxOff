@@ -110,30 +110,31 @@ const widths = [
 ];
 // Light and dark: approved samples show both (owner, 17 Dec: samples are the real screens).
 const schemes = ["light", "dark"];
-for (const scheme of schemes) for (const w of widths) {
-  const context = await browser.newContext({
-    viewport: w.viewport,
-    deviceScaleFactor: 2,
-    isMobile: w.isMobile,
-    hasTouch: w.hasTouch,
-    colorScheme: scheme,
-    timezoneId: "Asia/Kolkata",
-  });
-  await context.addCookies(cookies);
-  const page = await context.newPage();
-  for (const route of routes) {
-    if (route.includes(":client") && !clientId) continue;
-    const path = route.replace(":client", clientId ?? "");
-    const file = `${role}-${scheme}-${w.name}-${path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_") || "home"}.png`;
-    try {
-      await page.goto(base + path, { waitUntil: "networkidle", timeout: 45_000 });
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: join(out, file), fullPage: true });
-      console.error(`saved ${file}`);
-    } catch (error) {
-      console.error(`::warning::${path} at ${w.name}: ${error.message}`);
+for (const scheme of schemes)
+  for (const w of widths) {
+    const context = await browser.newContext({
+      viewport: w.viewport,
+      deviceScaleFactor: 2,
+      isMobile: w.isMobile,
+      hasTouch: w.hasTouch,
+      colorScheme: scheme,
+      timezoneId: "Asia/Kolkata",
+    });
+    await context.addCookies(cookies);
+    const page = await context.newPage();
+    for (const route of routes) {
+      if (route.includes(":client") && !clientId) continue;
+      const path = route.replace(":client", clientId ?? "");
+      const file = `${role}-${scheme}-${w.name}-${path.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_") || "home"}.png`;
+      try {
+        await page.goto(base + path, { waitUntil: "networkidle", timeout: 45_000 });
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: join(out, file), fullPage: true });
+        console.error(`saved ${file}`);
+      } catch (error) {
+        console.error(`::warning::${path} at ${w.name}: ${error.message}`);
+      }
     }
+    await context.close();
   }
-  await context.close();
-}
 await browser.close();
