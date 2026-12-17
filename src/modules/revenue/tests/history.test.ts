@@ -43,7 +43,7 @@ describe("historyWords: the project's own billing", () => {
         row({ action: "category_set", new: { billing_category: "additional_work" } }),
         retainer,
       ),
-    ).toBe("Category set to Additional Work");
+    ).toBe("Category set to Extra work");
     expect(
       historyWords(
         row({

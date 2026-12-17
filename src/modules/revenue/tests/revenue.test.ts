@@ -35,6 +35,8 @@ import {
   revenueParts,
   shortMonth,
   toMonthTotalsRows,
+  foldEmptyMonths,
+  noRevenueWords,
 } from "../domain/revenue";
 import { setCycleAmountSchema } from "../domain/schemas";
 
@@ -827,5 +829,40 @@ describe("v3.12 Last 6 months in lakhs, as the locked design", () => {
     expect(lakhs(3000)).toBe("₹3,000");
     expect(lakhs(3333.34)).toBe("₹3,333");
     expect(lakhs(0)).toBe("₹0");
+  });
+});
+
+describe("the last six months fold empty months (v3.15 V1)", () => {
+  const month = (m: string, potential: number, achieved = 0) => ({
+    month: `${m}-01`,
+    totals: { potential, achieved, remaining: 0, onHold: 0, closedNotAchieved: 0 },
+  });
+
+  it("folds two or more ₹0-of-₹0 months in a row into one line, never the month shown", () => {
+    const newest = [
+      month("2026-12", 50_000, 20_000),
+      month("2026-11", 0),
+      month("2026-10", 0),
+      month("2026-09", 0),
+      month("2026-08", 10_000, 10_000),
+      month("2026-07", 0),
+    ];
+    const folded = foldEmptyMonths(newest, "2026-12-01");
+    expect(folded.map((entry) => entry.kind)).toEqual(["month", "none", "month", "month"]);
+    expect(folded[1]).toEqual({ kind: "none", from: "2026-09-01", to: "2026-11-01", months: 3 });
+    // The month the page shows keeps its own row even at ₹0.
+    expect(foldEmptyMonths(newest, "2026-10-01").map((entry) => entry.kind)).toEqual([
+      "month",
+      "month",
+      "month",
+      "month",
+      "month",
+      "month",
+    ]);
+  });
+
+  it("names the folded months", () => {
+    expect(noRevenueWords("2026-07-01", "2026-09-01")).toBe("No revenue Jul–Sep");
+    expect(noRevenueWords("2025-11-01", "2026-01-01")).toBe("No revenue Nov 2025–Jan 2026");
   });
 });

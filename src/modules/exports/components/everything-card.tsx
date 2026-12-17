@@ -201,7 +201,8 @@ export function EverythingCard({
           pending={busy}
           pendingLabel={EVERYTHING_COPY.building}
           data-slot="everything-build"
-          className="w-full"
+          // v3.15 O2: a full-width, 44 px solid neutral button (the colour rule: Save/Create/Send).
+          className="min-h-11 w-full"
         >
           <DownloadIcon aria-hidden />
           {EVERYTHING_COPY.build}

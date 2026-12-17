@@ -208,18 +208,12 @@ export async function RevenueReport({
             href={href({ category: option })}
             scroll={false}
             aria-current={option === category ? "page" : undefined}
-            // "Extra work" on the chip; the full category name is what assistive tech reads.
-            aria-label={
-              CATEGORY_CHIP_LABELS[option] === CATEGORY_FILTER_LABELS[option]
-                ? undefined
-                : CATEGORY_FILTER_LABELS[option]
-            }
             className={cn(
               REVENUE_FILTER_CELL,
               "focus-visible:ring-ring outline-none select-none focus-visible:ring-2",
               option === category
-                ? "border-foreground bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground active:bg-muted/60",
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground active:bg-background/60",
             )}
           >
             {CATEGORY_CHIP_LABELS[option]}

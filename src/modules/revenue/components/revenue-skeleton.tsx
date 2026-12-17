@@ -59,7 +59,8 @@ export function RevenueSkeleton() {
         {/* The four chips, each its own word drawn unseen, so each is the page's width. */}
         {CATEGORY_FILTERS.map((option) => (
           <span key={option} className={REVENUE_FILTER_CELL}>
-            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+            {/* On the segmented track (v3.15 V2), so the ghost is the raised cell's colour. */}
+            <span className="bg-background rounded-md text-transparent select-none motion-safe:animate-pulse">
               {ghostText(CATEGORY_CHIP_LABELS[option])}
             </span>
           </span>

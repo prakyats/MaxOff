@@ -10,13 +10,15 @@ const CARD =
   "border-border bg-card shadow-raised flex flex-col gap-4 rounded-xl border px-4 py-4 sm:px-5";
 const COUNTS = "grid min-w-0 flex-1 basis-48 grid-cols-2 items-start gap-x-3 gap-y-1.5 text-sm";
 const BOXES = "grid grid-cols-3 gap-2";
-const BOX = "bg-muted/60 text-muted-foreground min-h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs";
+// Three lines tall (the figure, its word, Days away's parts), so every box and its skeleton keep
+// one height whether or not the parts line shows.
+const BOX = "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
 
 /**
  * One person's month for the Owner (v3.12; the locked Reports design, "A person's month"): the ring
  * of days worked of the working days so far, Leave, Absent (red), Late starts and Not decided
  * (amber) beside it, then the month as a calendar (the page's `calendar`), then three small boxes:
- * additional leave with its sum, comp leave with the credits earned, overtime notes. Live: it reads
+ * Days away with its parts, comp leave with the days earned, overtime notes. Live: it reads
  * the days as they stand. A server component.
  */
 export function PersonMonthGlance({
@@ -55,7 +57,6 @@ export function PersonMonthGlance({
       tone: "text-attention",
     },
   ] as const;
-  const leaveSum = additionalLeaveWords(summary);
   return (
     <section aria-label="Their month" data-slot="person-month" className={CARD}>
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
@@ -75,7 +76,9 @@ export function PersonMonthGlance({
           {counts.map((count) => (
             <div
               key={count.key}
-              className="flex min-w-0 flex-wrap items-baseline gap-x-2"
+              // v3.15 M2: the number stays beside its word, never over it; the word itself wraps
+              // when even its own line is too narrow (large text), so it never widens the page.
+              className="flex min-w-0 items-baseline gap-x-2"
               data-part={count.key}
             >
               <span
@@ -84,13 +87,13 @@ export function PersonMonthGlance({
               />
               <dd
                 className={cn(
-                  "text-lg font-semibold tabular-nums",
+                  "shrink-0 text-lg font-semibold tabular-nums",
                   count.value > 0 ? count.tone : "text-muted-foreground",
                 )}
               >
                 {dayFigure(count.value)}
               </dd>
-              <dt className="text-muted-foreground">{count.label}</dt>
+              <dt className="text-muted-foreground min-w-0 break-words">{count.label}</dt>
             </div>
           ))}
         </dl>
@@ -100,12 +103,16 @@ export function PersonMonthGlance({
         <Box
           slot="person-month-additional"
           value={dayFigure(summary.additionalLeave)}
-          label={leaveSum ? `Additional leave = ${leaveSum}` : "Additional leave"}
+          // v3.15 M2 (owner, 17 Dec 2026): "Days away", its parts on a line of their own ("1 leave
+          // + 1 absent", half days when there are some); the figure is not repeated.
+          label="Days away"
+          detail={additionalLeaveWords(summary)}
         />
         <Box
           slot="person-month-comp"
           value={dayFigure(summary.compLeaveDays)}
-          label={`Comp leave · ${dayFigure(summary.creditsGranted)} ${summary.creditsGranted === 1 ? "credit" : "credits"}`}
+          // v3.15 M2: comp leave earned, in days.
+          label={`Comp leave · ${dayFigure(summary.creditsGranted)} ${summary.creditsGranted === 1 ? "day" : "days"}`}
         />
         <Box slot="person-month-overtime" value={summary.overtimeNotes} label="Overtime notes" />
       </div>
@@ -113,13 +120,28 @@ export function PersonMonthGlance({
   );
 }
 
-function Box({ value, label, slot }: { value: ReactNode; label: string; slot: string }) {
+function Box({
+  value,
+  label,
+  detail = null,
+  slot,
+}: {
+  value: ReactNode;
+  label: string;
+  detail?: string | null;
+  slot: string;
+}) {
   return (
     <div className={BOX} data-slot={slot}>
       <b className="text-foreground block text-base leading-tight font-semibold tabular-nums">
         {value}
       </b>
-      <span className="break-words">{label}</span>
+      <span className="block break-words">{label}</span>
+      {detail ? (
+        <span className="block break-words" data-part="detail">
+          {detail}
+        </span>
+      ) : null}
     </div>
   );
 }

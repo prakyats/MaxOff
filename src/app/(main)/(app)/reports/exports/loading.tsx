@@ -56,7 +56,8 @@ export default function Loading() {
               </span>
             ))}
           </div>
-          <Skeleton className="h-11 w-full rounded-md sm:h-8" />
+          {/* v3.15 O2: the button is 44 px at every width. */}
+          <Skeleton className="h-11 w-full rounded-md" />
           <span className="flex h-4 items-center">
             <Skeleton className="h-3 w-32 max-w-full" />
           </span>

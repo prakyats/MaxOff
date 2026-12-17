@@ -32,7 +32,9 @@ const CELL: Record<DayStripStatus, string> = {
   waiting: "border-attention border-2",
   waiting_half:
     "border-attention border-2 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--success)_22%,transparent)_50%,transparent_50%)]",
-  off: "bg-transparent",
+  // v3.15 M2 (owner, 10 Dec 2026): a day off is muted like the other days nobody works, never
+  // brighter than a working day's cell.
+  off: "bg-muted/50 text-muted-foreground",
   none: "bg-card",
   ahead: "bg-transparent opacity-35",
 };

@@ -11,6 +11,7 @@ import {
   hydrated,
   memberIdOf,
   removeClientFixture,
+  revenueMonthsClient,
   rpcAs,
   runInstalled,
   serviceInsert,
@@ -599,6 +600,15 @@ test.describe("By Admin: the card's next action", () => {
  */
 test.describe("Reports at a glance, part 2", () => {
   test.use({ storageState: storageStateFor("owner") });
+  // One client per worker: two workers of a project each run this.
+  const monthsClient = (info: { project: { name: string }; workerIndex: number }) =>
+    `Glance months (${info.project.name} ${info.workerIndex})`;
+  test.beforeAll(async ({}, info) => {
+    await revenueMonthsClient(monthsClient(info));
+  });
+  test.afterAll(async ({}, info) => {
+    await removeClientFixture(monthsClient(info));
+  });
 
   test("Revenue: the ring and the bar add up; six months, each a view with no history", async ({
     page,
@@ -629,8 +639,38 @@ test.describe("Reports at a glance, part 2", () => {
       new RegExp(`^${tapped}:`),
     );
     expect(await page.evaluate(() => history.length), "a month is a view: no history").toBe(before);
+    await expect(page.locator('[data-slot="revenue-months-key"]')).toHaveText(
+      "Filled: earned · Mark: could have earned",
+    );
     await ringLabelsClear(page, "revenue-ring");
     await noScrollAtLargeText(page);
+
+    // v3.15 V1 (owner, 10 Dec 2026): two or more ₹0-of-₹0 months in a row are one line; the month
+    // shown keeps its row. Eight months back nothing is priced (no fixture reaches it), so its five
+    // months before fold into one "No revenue" line, oldest to newest.
+    const [y, m] = todayIST().split("-").map(Number) as [number, number];
+    const monthAt = (back: number) => {
+      const at = new Date(Date.UTC(y, m - 1 - back, 1));
+      return { iso: `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`, at };
+    };
+    const name = (at: Date) =>
+      ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][
+        at.getUTCMonth()
+      ];
+    const shown = monthAt(8);
+    await page.goto(`/reports/revenue?month=${shown.iso}`);
+    await hydrated(page);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first().locator("a")).toHaveAttribute("aria-current", "page");
+    const folded = page.locator('[data-slot="revenue-months-none"]');
+    await expect(folded).toHaveCount(1);
+    const oldest = monthAt(13).at;
+    const newest = monthAt(9).at;
+    await expect(folded).toHaveText(
+      oldest.getUTCFullYear() === newest.getUTCFullYear()
+        ? `No revenue ${name(oldest)}–${name(newest)}`
+        : `No revenue ${name(oldest)} ${oldest.getUTCFullYear()}–${name(newest)} ${newest.getUTCFullYear()}`,
+    );
   });
 
   test("Month: the team's ring, four counts and the bar; a day strip per person, the legend under", async ({
@@ -684,9 +724,18 @@ test.describe("Reports at a glance, part 2", () => {
     if (isPhone) {
       await expect(head).toBeHidden();
     } else {
+      // v3.15 M1 (owner, 10 Dec 2026): "Also" is a column only when some row has something for it.
+      const also = (await page.locator('[data-slot="team-month-also"]').count()) > 0;
       await expect(head).toHaveText(
-        /^Person\s*\d+–\d+ \w{3} · \d+ working days?\s*Worked\s*Also\s*To pay$/,
+        also
+          ? /^Person\s*\d+–\d+ \w{3} · \d+ working days?\s*Worked\s*Also\s*To pay$/
+          : /^Person\s*\d+–\d+ \w{3} · \d+ working days?\s*Worked\s*To pay$/,
       );
+      if (also) {
+        await expect(
+          page.locator('[data-slot="team-month-also"]').filter({ hasText: /\S/ }).first(),
+        ).toBeVisible();
+      }
     }
     // The legend sits inside the card, under the rows.
     await expect(
@@ -760,7 +809,11 @@ test.describe("Reports at a glance, part 2", () => {
     const months = page.locator('[data-slot="revenue-month-row"]');
     await expect(months).toHaveCount(6);
     await expect(months.first().locator("a")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator('[data-slot="revenue-month-state"]')).toHaveCount(0);
+    // A past month is never "So far"; a month with revenue may say where its close stands
+    // (v3.15 V1's months fixture prices the five months before this one).
+    await expect(
+      page.locator('[data-slot="revenue-month-state"]', { hasText: /so far/i }),
+    ).toHaveCount(0);
     await expect(main).not.toContainText(/so far/i);
   });
 

@@ -931,9 +931,9 @@ export const OWNER_GUIDE: Guide = {
               'Tap "Month" at the top right of the Team card.',
               'Read "Team · ‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
               "Under the bar, four small boxes: Late starts (and how many people), Left early, not answered (amber), Overtime notes, and Comp leave earned with how much was used. The last row says how many days still wait for your review and whose they are; tap it to open Approvals.",
-              'Beside it on a laptop (at the end of the page on a phone, after By person), "Expenses to pay" is every approved claim not paid yet, whatever month it is from ("7 claims · 2 from earlier months"), with one row per person (four, then "+ 3 more", which opens everyone in a sheet, each with Mark paid); tap the name to open their month. (A row of By person shows only the claims dated in the month you are looking at, "To pay".) Tap "Mark paid" on a person: the sheet lists each of their claims with its month and the total. Check "Paid on" (today unless you change it; not in the future) and tap "Mark ₹‹amount› paid". All of that person\'s approved claims are marked paid; they stay in the claim\'s history. If one cannot be marked, the sheet stays open and says exactly what happened ("2 of 3 paid · Taxi 12 Nov failed: …"), and Mark paid then offers only the claims still unpaid.',
+              'Beside it on a laptop (at the end of the page on a phone, after By person), "Expenses to pay" is every approved claim not paid yet, whatever month it is from ("7 claims · 2 from earlier months"; with nothing to pay it is one line, "₹0 · every approved claim is paid"), with one row per person (four, then "+ 3 more", which opens everyone in a sheet, each with Mark paid); tap the name to open their month. (A row of By person shows only the claims dated in the month you are looking at, "To pay".) Tap "Mark paid" on a person: the sheet lists each of their claims with its month and the total. Check "Paid on" (today unless you change it; not in the future) and tap "Mark ₹‹amount› paid". All of that person\'s approved claims are marked paid; they stay in the claim\'s history. If one cannot be marked, the sheet stays open and says exactly what happened ("2 of 3 paid · Taxi 12 Nov failed: …"), and Mark paid then offers only the claims still unpaid.',
               {
-                text: 'Under it, By person has a row for each person: their days worked out of the working days so far ("14 of 16"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none. The approved expenses of that month still to pay come last ("To pay").',
+                text: 'Under it, By person has a row for each person: their days worked out of the working days so far ("14 of 16"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none, and when nobody has any the column is left out. The approved expenses of that month still to pay come last ("To pay").',
                 shot: "owner/report-month-counts",
               },
               {
@@ -942,10 +942,10 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
-              'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Three boxes follow: Additional leave with its sum ("2 = 1 leave + 1 absent"), Comp leave with the credits earned, and Overtime notes.',
+              'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Days away (leave and absent days together) with its parts under it ("1 leave + 1 absent"), Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
             ),
             text(
-              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" opens Tasks by person at their row.',
+              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
             ),
             note("The Month report does not show salary."),
           ],
@@ -1003,7 +1003,7 @@ export const OWNER_GUIDE: Guide = {
               "Under More reports, tap Exports.",
               'Choose Full or Since my last export. Full is chosen for you on Mondays and on the first and last working day of the month; otherwise Since my last export. "What changed" then starts at your last export instead of 7 days back.',
               {
-                text: "Tap Export everything (.md) · as of now (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
+                text: "Tap Export everything (.md) (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.",
                 shot: "owner/exports",
               },
             ),
@@ -1874,7 +1874,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/billing-amount",
               },
               'Type the amount in whole rupees, such as 40000, and tap "Save amount".',
-              'To change the category, tap "Change" beside Category, pick Retainer, Project or Additional Work, and tap "Save category".',
+              'To change the category, tap "Change" beside Category, pick Retainer, Project or Extra work, and tap "Save category".',
             ),
             text(
               'A month or week that began before you entered the first amount stays "No amount set". To give one of them its own amount:',
@@ -1964,11 +1964,11 @@ export const OWNER_GUIDE: Guide = {
           summary: "One month of client work in rupees, client by client. Only you see it.",
           blocks: [
             steps("Open More, then Reports.", {
-              text: 'Tap Revenue at the top right of the Money card (its amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet, then one row per category (Retainer, Project, Additional Work): its achieved of its potential and a bar. The categories add up to the month, whichever chip is on.',
+              text: 'Tap Revenue at the top right of the Money card (its amounts stay hidden there until you tap Show). The page shows one month. At the top (highlighted), the ring shows how much of the month is achieved ("54% achieved"). Beside it are Achieved, Remaining (still open), On hold and Closed, not achieved; the bar under them splits Potential into those four, and they add up. Under the bar, Potential itself and how many lines are not priced yet, then one row per category (Retainer, Project, Extra work): its achieved of its potential and a bar. The categories add up to the month, whichever chip is on.',
               shot: "owner/revenue",
             }),
             text(
-              'At the end of the page (on a laptop, beside the month), "Last 6 months" has one row per month, newest first ("So far" on this one; an ended month says "Closed 4 Nov · v2", or "Not closed" in amber until you close it): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six, achieved filled and potential marked. Tap a month to open it.',
+              'At the end of the page (on a laptop, beside the month), "Last 6 months" has one row per month, newest first ("So far" on this one; an ended month says "Closed 4 Nov · v2", or "Not closed" in amber until you close it): "₹4.1 L of ₹7.6 L" achieved of potential, and a bar on one scale for all six ("Filled: earned · Mark: could have earned"). Two or more months in a row with nothing are one line, such as "No revenue Jul–Sep". Tap a month to open it.',
             ),
             text(
               "Potential is what the month can bring in: every monthly or weekly project's amount for the month, plus the priced extras, plus every one-time project due this month.",
@@ -2006,7 +2006,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               "To see another month, tap the arrows beside the month's name.",
-              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work (Additional Work), or tap a category's row under the bar. The figures and the lists then count only that category.",
+              "To see one kind of work, tap a chip in the row under the month: All, Retainer, Project or Extra work, or tap a category's row under the bar. The figures and the lists then count only that category.",
             ),
             note(
               'The phone\'s back button leaves the page in one step, however many months or categories you looked at. A month with nothing says "No revenue this month."',

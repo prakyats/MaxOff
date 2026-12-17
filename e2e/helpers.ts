@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
+import { addISTDays, todayIST } from "../src/core/time";
 
 /** The local sign-ins created by `supabase/seed.sql` (README → "Local sign-ins"). */
 export const USERS = {
@@ -1467,4 +1468,68 @@ export async function createFromNewProject(dialog: Locator): Promise<void> {
   await newProjectStep(dialog, 3);
   await expect(dialog.locator('[data-slot="deliverables-preview"]:visible')).toBeVisible();
   await dialog.getByRole("button", { name: "Create project" }).click();
+}
+
+/**
+ * v3.15 V1 (owner, 10 Dec 2026): Revenue folds two or more ₹0-of-₹0 months in a row into one line.
+ * So that the six months are six rows whatever other specs leave, a priced retainer of its own
+ * with a cycle in each of the five months before this one (the service role inserts past cycles,
+ * as the revenue specs do: no function makes one).
+ */
+export async function revenueMonthsClient(name: string): Promise<void> {
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const client = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name,
+    admin_id: await memberIdOf(USERS.admin.email),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+    client_id: client.id,
+  });
+  const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+    client_id: client.id,
+    name: `${name} retainer`,
+    recurrence: "monthly",
+    stages: [],
+    items: ["Months reel"],
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "billing_set_project", {
+    project_id: project,
+    amount: 10000,
+    set_amount: true,
+    category: null,
+  });
+  // Priced from five months back (a fixture's date moved back: the Owner's pricing starts this
+  // month), so the cycles inserted below carry the amount.
+  let end = addISTDays(`${todayIST().slice(0, 8)}01`, -1);
+  let from = end;
+  for (let back = 1; back <= 5; back += 1) from = addISTDays(`${from.slice(0, 8)}01`, -1);
+  await serviceUpdate(`project_billing?project_id=eq.${project}`, {
+    priced_from: `${addISTDays(from, 1).slice(0, 7)}-01`,
+  });
+  for (let back = 1; back <= 5; back += 1) {
+    const start = `${end.slice(0, 8)}01`;
+    const cycle = await serviceInsert<{ id: string }>("project_cycles", {
+      org_id: org?.id,
+      project_id: project,
+      period_start: start,
+      period_end: end,
+      label: `Months ${start.slice(0, 7)}`,
+      generated_by: "schedule",
+    });
+    // The month's potential is its cycle's deliverables, priced from the retainer: a plan item
+    // (one inserted after its cycle is recorded as added, unpriced, so it is marked plan).
+    const item = await serviceInsert<{ id: string }>("project_items", {
+      org_id: org?.id,
+      project_id: project,
+      cycle_id: cycle.id,
+      origin_cycle_id: cycle.id,
+      title: "Months reel",
+      position: "a",
+      state: "open",
+    });
+    await serviceUpdate(`item_billing?item_id=eq.${item.id}`, { added: false });
+    end = addISTDays(start, -1);
+  }
 }

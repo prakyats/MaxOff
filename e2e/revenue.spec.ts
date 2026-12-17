@@ -278,12 +278,12 @@ test.describe("the Owner's Revenue page", () => {
       await expectSettled(page);
       const entries = await page.evaluate(() => history.length);
       const filter = page.locator('[data-slot="revenue-filter"]');
-      // Corrected locked design (3 Dec 2026, page 11): one line of chips, never wrapping; "Extra
-      // work" on the chip, "Additional Work" its accessible name.
+      // Corrected locked design (3 Dec 2026, page 11): one line of chips, never wrapping; v3.15 V2:
+      // one name, "Extra work", on the chip and for assistive tech alike.
       const chips = filter.getByRole("link");
       await expect(chips).toHaveCount(4);
       await expect(chips.nth(3)).toHaveText("Extra work");
-      await expect(chips.nth(3)).toHaveAccessibleName("Additional Work");
+      await expect(chips.nth(3)).toHaveAccessibleName("Extra work");
       const tops = await chips.evaluateAll((links) =>
         links.map((link) => Math.round(link.getBoundingClientRect().top)),
       );
@@ -314,8 +314,8 @@ test.describe("the Owner's Revenue page", () => {
       );
       await expect(page.locator('[data-slot="revenue-advances"]')).toHaveCount(0);
 
-      // Additional Work: this client has none, so no row of its own.
-      await filter.getByRole("link", { name: "Additional Work", exact: true }).click();
+      // Extra work: this client has none, so no row of its own.
+      await filter.getByRole("link", { name: "Extra work", exact: true }).click();
       await expect(page).toHaveURL(/category=additional_work$/);
       await expect(row).toHaveCount(0);
 
