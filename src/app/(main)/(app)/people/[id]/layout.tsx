@@ -17,19 +17,24 @@ import { loadPerson, showsHistory } from "./person";
 
 /**
  * People is the parent; a person is opened from these screens too, and back returns to the one it
- * came from and names it (§14.2 k, 6b.12).
+ * came from and names it (§14.2 k, 6b.12). The person's own Month is one: a calendar day there
+ * opens the day in their Attendance (a drill-down, §14.2 b), so back from it returns to that month
+ * (owner, 17 Dec 2026). The tabs replace each other, so a tab switch never leaves Month beneath.
  */
-const BACK = {
-  href: "/people",
-  label: "People",
-  from: [
-    { path: "/today/people", label: "Everyone today" },
-    { path: "/today", label: "Today" },
-    { path: "/approvals", label: "Approvals" },
-    { path: "/reports/month", label: "Month" },
-    { path: "/reports/end-of-day/*", label: "End of day" },
-  ],
-};
+function backFor(id: string) {
+  return {
+    href: "/people",
+    label: "People",
+    from: [
+      { path: "/today/people", label: "Everyone today" },
+      { path: "/today", label: "Today" },
+      { path: "/approvals", label: "Approvals" },
+      { path: "/reports/month", label: "Month" },
+      { path: "/reports/end-of-day/*", label: "End of day" },
+      { path: `/people/${id}/month`, label: "Month" },
+    ],
+  };
+}
 
 /**
  * A person's page (kickoff 3, task 3.4): **Profile** for everyone with `team.view`, and for the
@@ -80,7 +85,7 @@ export default async function PersonLayout({
             <PersonJobTitle id={id} />
           </Suspense>
         }
-        back={BACK}
+        back={backFor(id)}
         status={
           <Suspense fallback={<Skeleton className="h-5 w-16 rounded-full" />}>
             <PersonStatus id={id} />
