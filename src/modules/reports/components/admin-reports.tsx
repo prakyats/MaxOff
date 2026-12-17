@@ -185,8 +185,12 @@ function NextAction({ action }: { action: NonNullable<ReturnType<typeof nextActi
   );
 }
 
+/**
+ * A client row: name, mini bar, key number. The name keeps at least 5rem (so a cut-short name still
+ * says what it is) and the key wraps between words at large system text (PR #223, 200%).
+ */
 const CLIENT_ROW =
-  "grid min-h-11 grid-cols-[minmax(0,1fr)_3.5rem_auto] items-center gap-2.5 text-sm";
+  "grid min-h-11 grid-cols-[minmax(5rem,1fr)_3.5rem_minmax(0,auto)] items-center gap-2.5 text-sm";
 
 function ClientRow({ row }: { row: MyClientRow }) {
   const key = myRowKey(row);
@@ -201,7 +205,7 @@ function ClientRow({ row }: { row: MyClientRow }) {
       >
         <span className="truncate">{row.clientName}</span>
         <PartsBar bar={boardBar(row)} className="h-1.5" />
-        <span className={cn("text-xs whitespace-nowrap", TONE_TEXT[key.tone])}>{key.text}</span>
+        <span className={cn("min-w-0 text-right text-xs", TONE_TEXT[key.tone])}>{key.text}</span>
       </DrillLink>
     </li>
   );
@@ -258,7 +262,8 @@ export function MyClientsCardSkeleton({ periodName }: { periodName: string }) {
 // Where your deliverables sit ---------------------------------------------------------------------
 
 const PLAIN_CARD = "border-border bg-card flex min-w-0 flex-col rounded-xl border py-1";
-const HEAD = "flex min-h-11 items-baseline justify-between gap-3 px-4 pt-3 pb-1 sm:px-5";
+const HEAD =
+  "flex min-h-11 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-4 pt-3 pb-1 sm:px-5";
 /** A bar row: the name (and its small line) and the value; the track under them on a phone. */
 const BAR_ROW =
   "border-border grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 [&+&]:border-t md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4rem] sm:px-5";
@@ -374,13 +379,14 @@ const TILE =
 export function TaskTiles({ tiles, versus }: { tiles: readonly TaskTile[]; versus: string }) {
   return (
     <section aria-labelledby="admin-tasks-title" data-slot="admin-task-tiles">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <h2 id="admin-tasks-title" className="text-sm font-semibold">
           Tasks you can see
         </h2>
         <span className="text-muted-foreground text-xs">{versus}</span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {/* Two tiles a row; one when two of 9rem do not fit (large system text, PR #223). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
         {tiles.map((tile) => {
           const body = (
             <>
@@ -422,11 +428,12 @@ export function TaskTiles({ tiles, versus }: { tiles: readonly TaskTile[]; versu
 export function TaskTilesSkeleton({ versus }: { versus: string }) {
   return (
     <section aria-hidden data-slot="admin-task-tiles-loading">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="text-sm font-semibold">Tasks you can see</span>
         <span className="text-muted-foreground text-xs">{versus}</span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      {/* Two tiles a row; one when two of 9rem do not fit (large system text, PR #223). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
         {[0, 1, 2, 3].map((tile) => (
           <div key={tile} className={TILE}>
             <Skeleton className="h-3 w-20" />
@@ -467,7 +474,7 @@ function Dots({ open, overdue }: { open: number; overdue: number }) {
 }
 
 const LOAD_ROW =
-  "border-border grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-sm sm:px-5";
+  "border-border grid min-h-11 grid-cols-[minmax(5rem,1fr)_minmax(0,60%)] items-center gap-3 px-4 py-2.5 text-sm sm:px-5";
 
 export function LoadThisWeek({
   groups,

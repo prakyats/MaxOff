@@ -63,22 +63,40 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
   // parity), so the Admin's card and the Owner's card for that Admin read one picture. The
   // business calendar is two small reads, only while the period runs.
   const running = today >= period.from && today <= period.to;
-  const calendar = running
-    ? await Promise.all([getSettings(), listHolidays()]).then(([settings, holidays]) => ({
-        weeklyOffDays: settings.weeklyOffDays,
-        holidays: holidays.map((holiday) => holiday.date),
-      }))
-    : null;
-  const before = calendar ? comparedPeriod(period, today, calendar).before : previousPeriod(period);
-  const [rows, facts, kpi, open, directory, current, openItems] = await Promise.all([
-    listMyClientRows(period.from, period.to, before.from, before.to),
-    getMyAdminFacts(period.from, period.to, before.from, before.to),
-    listKpiFacts(before.from, period.to),
-    readOpenTasks(),
-    readDirectory(),
-    readClientProgress(today),
-    listItemRows({ states: ["open"] }),
-  ]);
+  // Speed (PR #223's A/B): every read starts at once; only the two that need the period before's
+  // end wait for the calendar, and the stages wait for the items. So the page is two waves deep, as
+  // before v3.14 (calendar → board and facts, beside items → stages), never three.
+  // `comparedPeriod` only ever moves the end, so the period before's start is known now.
+  const start = previousPeriod(period).from;
+  const beforeRead = (
+    running
+      ? Promise.all([getSettings(), listHolidays()]).then(
+          ([settings, holidays]) =>
+            comparedPeriod(period, today, {
+              weeklyOffDays: settings.weeklyOffDays,
+              holidays: holidays.map((holiday) => holiday.date),
+            }).before,
+        )
+      : Promise.resolve(previousPeriod(period))
+  ).then((window) => ({ ...window, from: start }));
+  const progressRead = readClientProgress(today);
+  const itemsRead = listItemRows({ states: ["open"] });
+  const stagesRead = Promise.all([progressRead, itemsRead]).then(([cycles, items]) => {
+    const currentIds = new Set(cycles.map((cycle) => cycle.id));
+    const waiting = items.filter((item) => currentIds.has(item.cycleId));
+    return listItemStages(waiting.map((item) => item.id)).then((stages) => ({ waiting, stages }));
+  });
+  const [before, rows, facts, kpi, open, directory, current, { waiting, stages }] =
+    await Promise.all([
+      beforeRead,
+      beforeRead.then((window) => listMyClientRows(period.from, period.to, window.from, window.to)),
+      beforeRead.then((window) => getMyAdminFacts(period.from, period.to, window.from, window.to)),
+      listKpiFacts(start, period.to),
+      readOpenTasks(),
+      readDirectory(),
+      progressRead,
+      stagesRead,
+    ]);
   // The tiles compare with the same window.
   const same = { from: before.from, to: before.to };
   const now = systemClock();
@@ -98,10 +116,7 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
   const versus = formatIST(istDayStart(before.from), period.kind === "month" ? "MMM" : "d MMM");
   const oldest = oldestStuckClient(rows);
 
-  // Where the deliverables sit: the open items of the current cycles, by next stage.
-  const currentIds = new Set(current.map((cycle) => cycle.id));
-  const waiting = openItems.filter((item) => currentIds.has(item.cycleId));
-  const stages = await listItemStages(waiting.map((item) => item.id));
+  // Where the deliverables sit: the open items of the current cycles, by next stage (read above).
   const sits = sitLongest({ items: waiting, stages, cycles: current, now });
 
   // Tasks you can see, against the same point last period.
