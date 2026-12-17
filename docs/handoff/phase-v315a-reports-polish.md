@@ -30,3 +30,10 @@ Owner decision: O1 (client page phone line "Active · Admin ‹name›", the Del
 - O1 shipped as owner option A: the phone line "Active · Admin ‹name›" only; the Stuck / Sent back rows have **no** right label on a phone (laptops keep them). O3 shipped as built. Drop both from e38b34d when rebuilding v3.15a/b.
 - The IDEAS "Flaky on main" lines (push.spec:430, launch.spec:337, phone-inp.spec:91) reached main with branch `docs-after-admin-release`; nothing left to carry.
 - The local branches `phase-v315a-reports-polish` (46f8fd9 + this file) and `phase-v315b-reports-polish` (1c593c6) exist only in the old session's container; their code is on GitHub as the bundles on `hold/reports-v314-v315` (e41c7f2). Their migrations predate main's: renumber pgTAP to main's highest + 1 and give migrations timestamps after main's newest; re-check `app.eod_report_payload` is unchanged on main before E3's migration replaces it.
+
+## 17 Dec 2026 (rebuild): `phase-v315a-reports-polish` from main be7b8b0
+- Rebuilt by hand from the bundle (advisor plan approved): only 6cb003e (E1–E3, T1, T2) + 175871e's rename. Dropped: merge 8e6a376 (v3.14 and its stale migration copy), O1/O3 (shipped in v4.6.0; never in v3.15a). e38b34d is v3.15b-only, so nothing from it. The old local line is kept as `old/phase-v315a-reports-polish` (never pushed).
+- Migration `20261217130000_v315_eod_overdue_dates.sql` (after main's 20261217120000); `app.eod_report_payload`'s body on main is still 20261202101500's, the one E3 extends.
+- pgTAP: the E3 assertions moved to a new `185_v315a_eod_overdue_dates.test.sql` (4 tests: a dated overdue item's planned date, an undated one's period date, a done item with no date); 151 as on main.
+- Checks (local, Docker started in the container): `pnpm check` green (typecheck, lint, format, unit 3558, pgTAP 163 files / 8858 PASS, build, budget). Touched e2e (`eod-report.spec`, `owner-reports.spec`) not run locally (MinIO image pull rate-limited): CI.
+- Next: ONE push on the advisor's "push approved" → PR full run + same-machine A/B (Owner: EOD day + month, People) → owner walk on the preview.
