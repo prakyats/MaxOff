@@ -8,6 +8,7 @@ import {
   removeClientFixture,
   rpcAs,
   runInstalled,
+  signIn,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
@@ -379,22 +380,63 @@ test.describe("By Admin on a phone: no accidental taps (owner 30 Nov 2026)", () 
   });
 });
 
-test.describe("the client's Admin", () => {
+test.describe("the client's Admin (v3.14: their own client's card, without money)", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test("never gets the summary: not drawn, not in the page's data", async ({ page }, info) => {
+  test("sees the card for the client they run, with no money; another Admin and Crew get nothing", async ({
+    page,
+    browser,
+  }, info) => {
     const client = await summaryClient(info);
     try {
+      // The client's Admin (locked Reports design, page 4: "An Admin sees this card for their own
+      // clients, without the money line").
       const response = await page.goto(`/clients/${client.id}`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="client-overview"]')).toBeVisible();
-      await expect(summary(page)).toHaveCount(0);
-      await expect(page.locator('[data-slot="loading-client-deliverables"]')).toHaveCount(0);
-      // The streamed HTML carries the page's RSC payload too: neither names the summary.
+      await expect(summary(page)).toBeVisible();
+      await expect(summary(page).locator('[data-slot="done-ring"]')).toBeVisible();
+      // Never money (invariant 2): no amount, no revenue line, in the page or its payload.
+      await expect(summary(page)).not.toContainText("₹");
       const html = (await response?.text()) ?? "";
-      expect(html).not.toContain("Deliverables summary");
-      expect(html).not.toContain("client-deliverables");
-      expect(html).not.toContain("pendingOverdue");
+      expect(html).not.toContain("₹");
+      expect(html).not.toContain("revenue_month");
+      // Where work is stuck is the Owner's page: for an Admin the stuck line is words, not a link.
+      await expect(page.locator('[data-slot="summary-stuck"]')).toBeVisible();
+      await expect(page.locator('a[data-slot="summary-stuck"]')).toHaveCount(0);
+
+      // Another Admin: the read itself returns nothing for this client, and the page shows no card.
+      const gate = `gate-admin-${info.project.name}@maxoff.local`;
+      const rows = await rpcAs<unknown[]>(gate, "gate-local-password", "report_my_client_board", {
+        p_from: `${todayIST().slice(0, 8)}01`,
+        p_to: todayIST(),
+        p_prev_from: `${todayIST().slice(0, 8)}01`,
+        p_prev_to: todayIST(),
+        p_client_id: client.id,
+      });
+      expect(rows).toEqual([]);
+      const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+      try {
+        const otherPage = await other.newPage();
+        await signIn(otherPage, gate, "gate-local-password");
+        await otherPage.goto(`/clients/${client.id}`);
+        await hydrated(otherPage);
+        await expect(summary(otherPage)).toHaveCount(0);
+        await expect(otherPage.getByText(client.name)).toHaveCount(0);
+      } finally {
+        await other.close();
+      }
+
+      // Crew, as before: no client page, no card.
+      const crew = await browser.newContext({ storageState: storageStateFor("staff") });
+      try {
+        const crewPage = await crew.newPage();
+        await crewPage.goto(`/clients/${client.id}`);
+        await hydrated(crewPage);
+        await expect(summary(crewPage)).toHaveCount(0);
+        await expect(crewPage.getByText(client.name)).toHaveCount(0);
+      } finally {
+        await crew.close();
+      }
     } finally {
       await removeClientFixture(client.name);
     }
