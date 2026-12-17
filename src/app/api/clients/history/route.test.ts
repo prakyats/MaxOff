@@ -7,7 +7,10 @@ const reads = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember: reads.getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 vi.mock("./read", () => ({ readClientHistory: reads.readClientHistory }));
 
 import { AppError } from "@/core/errors";

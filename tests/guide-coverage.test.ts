@@ -10,7 +10,7 @@ import { guideFor } from "@/modules/guide/domain/guide";
  * Every screen, for every role that opens it, has a guide topic (v8.0 "finish the user guide"; owner
  * 2026-10-15: "it should be up-to-date, so I can tell the team to refer to it").
  *
- * - **The screens:** every `page.tsx` under `src/app/(app)`, route groups dropped.
+ * - **The screens:** every `page.tsx` under `src/app/(main)/(app)`, route groups dropped.
  * - **Who opens one:** the keys of the `requirePermission(…)` that guards it, in the page or the
  *   nearest `layout.tsx` above it (`requireMember()`: every role), mapped through `can()`.
  * - **Covered:** a topic of that role's guide links to the route (`link.href`, query dropped; a
@@ -21,7 +21,7 @@ import { guideFor } from "@/modules/guide/domain/guide";
  * been closed but is still listed. v8.0 empties the list.
  */
 
-const APP = path.join(process.cwd(), "src/app/(app)");
+const APP = path.join(process.cwd(), "src/app/(main)/(app)");
 const ROLES: readonly MemberRole[] = ["owner", "admin", "staff"];
 
 /** Routes that explain themselves or carry nothing to guide, each with its reason. */

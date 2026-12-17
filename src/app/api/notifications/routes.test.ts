@@ -10,7 +10,10 @@ const { getCurrentMember, readUnread, markRecord, appReport, upsert } = vi.hoist
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 vi.mock("@/core/notifications/inbox", () => ({
   readUnreadAlone: readUnread,
   rpcMarkRecordRead: markRecord,

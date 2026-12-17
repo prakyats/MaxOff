@@ -10,7 +10,10 @@ const reads = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember: reads.getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 // The module's own checks (zod, team.manage) are `modules/team/tests/background.test.ts`'s.
 vi.mock("@/modules/team", () => ({
   readClientHandover: reads.readClientHandover,

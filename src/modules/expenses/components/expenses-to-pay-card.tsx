@@ -112,8 +112,11 @@ export function ExpensesToPayCard({
           data-slot="month-expenses-count"
         >
           {claims.length === 0 ? "Nothing to pay" : claimsLabel(claims.length)}
-          {/* Kept on one line ("· 2 people" never splits; owner's phone walk). */}
-          {earlier ? <span className="whitespace-nowrap">{` · ${earlier}`}</span> : null}
+          {/* Kept together ("· 2 people" never splits; owner's phone walk): as one block it moves
+              to its own line when the line is short, and wraps inside only when even a whole line
+              is too narrow, so at large text it never sticks out past the card (v4.5.2; it was
+              whitespace-nowrap: " · 1 from earlier month" reached 1505 px on a 1280 px page). */}
+          {earlier ? <span className="inline-block max-w-full">{` · ${earlier}`}</span> : null}
         </p>
       </div>
       {groups.length === 0 ? (

@@ -24,8 +24,10 @@ import {
 /**
  * A person's claims dated in the month, for the Owner (the Expenses part of `/people/[id]/month`,
  * 3b.3 / 3b.4): the approved-and-unpaid total first (what to add to the salary), then each claim
- * with where it stands. **Mark paid** on one approved claim, or **Mark all paid** for the month's
- * approved claims at once, on a date (default today). Decisions themselves are made in Approvals.
+ * with where it stands. **Mark paid** at the top pays every approved claim shown, and **Mark paid**
+ * on an approved claim's row pays that one claim (v4.5.2: the row's button, lost in v3.12's
+ * redraw, is back), each on a date (default today) in the same confirm sheet. The top one is the
+ * page's one solid action; the rows' are secondary. Decisions themselves are made in Approvals.
  */
 export function MemberMonthClaims({
   groups,
@@ -117,6 +119,19 @@ export function MemberMonthClaims({
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums">{formatRupees(claim.amount)}</span>
+                {claim.state === "approved" ? (
+                  // 44 px on a phone without growing the 64 px row (the negative margin), 32 px
+                  // with a mouse.
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="-my-1 h-11 shrink-0 md:my-0 md:h-8"
+                    onClick={() => open([claim])}
+                    data-slot="month-claim-mark-paid"
+                  >
+                    Mark paid
+                  </Button>
+                ) : null}
               </li>
             )),
           ])}

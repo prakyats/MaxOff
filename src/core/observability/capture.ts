@@ -11,3 +11,17 @@ export const captureException = Sentry.captureException;
 
 /** A handled condition worth knowing about that is not an exception (same scrubber). */
 export const captureMessage = Sentry.captureMessage;
+
+/**
+ * Sends what is queued before the Worker answers, waiting at most `ms`. On a Worker an event
+ * still in flight when the response returns is dropped: an INTERNAL error an action turns into
+ * a 500 `Result` never reaches `onRequestError`, which flushes for itself, so it never arrived
+ * (walk, 10 Dec 2026: drive-check 500s on a preview with nothing in Sentry). Never throws.
+ */
+export async function flushCaptured(ms = 2000): Promise<void> {
+  try {
+    await Sentry.flush(ms);
+  } catch {
+    // Reporting must never turn an answer into a second failure.
+  }
+}

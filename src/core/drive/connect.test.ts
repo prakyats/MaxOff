@@ -15,6 +15,7 @@ vi.mock("@/core/observability/capture", () => ({
     captured.push(error);
     return "event-1";
   },
+  flushCaptured: async () => {},
 }));
 
 const jar = new Map<string, string>();
@@ -126,6 +127,8 @@ function databases(input: {
           },
         };
       }
+      if (call.name === "drive_folder_claim") return { data: { state: "yours" } };
+      if (call.name === "drive_folder_claim_done") return { data: call.args.p_drive_folder_id };
       if (call.name === "drive_record_quota") {
         return input.quotaError ? { error: { message: "boom" } } : { data: 0 };
       }

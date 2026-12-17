@@ -2,7 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const captured = vi.hoisted(() => vi.fn());
-vi.mock("@/core/observability/capture", () => ({ captureException: captured }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: captured,
+  flushCaptured: async () => {},
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 

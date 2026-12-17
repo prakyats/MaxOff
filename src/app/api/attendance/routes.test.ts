@@ -11,7 +11,10 @@ const { getCurrentMember, readReviewWeek, readLateRule, getCompBalance, compBala
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/auth/server", () => ({ getCurrentMember }));
-vi.mock("@/core/observability/capture", () => ({ captureException: () => "event-1" }));
+vi.mock("@/core/observability/capture", () => ({
+  captureException: () => "event-1",
+  flushCaptured: async () => {},
+}));
 // The module's own checks (zod, attendance.decide) are readReviewWeek's.
 vi.mock("@/modules/attendance", () => ({ readReviewWeek, readLateRule }));
 // The words are `modules/leave/tests/credits.test.ts`'s.
