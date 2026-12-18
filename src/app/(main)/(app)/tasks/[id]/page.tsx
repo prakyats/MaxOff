@@ -67,7 +67,6 @@ import { TaskNextStep } from "@/modules/tasks/components/task-next-step";
 import { TaskRemind } from "@/modules/tasks/components/task-remind";
 import { TaskStages } from "@/modules/tasks/components/task-stages";
 import { TaskTabs, TaskViewPanel, TaskViewProvider } from "@/modules/tasks/components/task-view";
-import { HandinCardSkeleton } from "@/modules/handin/components/handin-card-skeleton";
 import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { loadTaskFormSetup } from "../task-form-setup";
@@ -295,55 +294,55 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const reopenedLabel = reopenedAfter ? earlierHandInLabel(reopenedAfter) : null;
   // v5.0 (WORKFLOWS §5C): the hand-in files, streamed beside the rest of the Work view.
   const files = (
-    // It leads the Work view (v5.0 layout), so its skeleton holds the place whenever the panel
-    // shows: a type with hand-in, or the upload link's card.
-    <Suspense key="files" fallback={hasHandin || uploads ? <HandinCardSkeleton /> : null}>
-      <HandinFiles
-        read={handinRead}
-        uploads={
-          uploads
-            ? {
-                node: uploads,
-                stopped:
-                  uploadsCard?.kind === "card" && uploadsCard.card.state === "stopped"
-                    ? {
-                        files: uploadsCard.card.files,
-                        bytes: uploadsCard.card.bytes,
-                        people: uploadsCard.card.people,
-                      }
-                    : null,
-              }
-            : null
-        }
-        taskId={task.id}
-        hasHandin={hasHandin}
-        names={names}
-        viewerId={viewer.id}
-        viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
-        onBehalfOf={actions.done?.onBehalfOf ?? null}
-        primaryName={name(task.primaryOwnerId)}
-        notes={Object.fromEntries(
-          data.submissions.flatMap((submission) =>
-            submission.note ? [[submission.version, submission.note]] : [],
-          ),
-        )}
-        lateReason={task.lateReason}
-        reopenedLabel={reopenedLabel}
-        sentBack={Object.fromEntries(
-          Object.entries(sendBacksByVersion(data.submissions, data.reviews)).map(
-            ([version, request]) => [
-              version,
-              { by: name(request.reviewerId), reason: request.reason },
-            ],
-          ),
-        )}
-        changeReason={
-          changeRequest?.reason
-            ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
-            : null
-        }
-      />
-    </Suspense>
+    // It leads the Work view (v5.0 layout) and everything sits under it, so it is drawn with the
+    // page, never streamed after it: its read started beside the task's own (`handinRead`), and a
+    // panel arriving later moved the stages below it (uploads-card S16, a layout shift).
+    <HandinFiles
+      key="files"
+      read={handinRead}
+      uploads={
+        uploads
+          ? {
+              node: uploads,
+              stopped:
+                uploadsCard?.kind === "card" && uploadsCard.card.state === "stopped"
+                  ? {
+                      files: uploadsCard.card.files,
+                      bytes: uploadsCard.card.bytes,
+                      people: uploadsCard.card.people,
+                    }
+                  : null,
+            }
+          : null
+      }
+      taskId={task.id}
+      hasHandin={hasHandin}
+      names={names}
+      viewerId={viewer.id}
+      viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
+      onBehalfOf={actions.done?.onBehalfOf ?? null}
+      primaryName={name(task.primaryOwnerId)}
+      notes={Object.fromEntries(
+        data.submissions.flatMap((submission) =>
+          submission.note ? [[submission.version, submission.note]] : [],
+        ),
+      )}
+      lateReason={task.lateReason}
+      reopenedLabel={reopenedLabel}
+      sentBack={Object.fromEntries(
+        Object.entries(sendBacksByVersion(data.submissions, data.reviews)).map(
+          ([version, request]) => [
+            version,
+            { by: name(request.reviewerId), reason: request.reason },
+          ],
+        ),
+      )}
+      changeReason={
+        changeRequest?.reason
+          ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
+          : null
+      }
+    />
   );
   const work = workPanel({ data, task, actions, pair, files, filesHoldHandIn: hasHandin });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });

@@ -412,6 +412,11 @@ test.describe("the task's Admin", () => {
 
     await expect(uploads).toHaveAttribute("data-state", "stopped");
     await expect(uploads.locator('[data-slot="uploads-closed"]')).toContainText("Stopped by you");
+    // v5.0 layout: a stopped link's card folds to one row of the Hand-in panel ("Sent with the
+    // upload link · Link stopped"); it opens in place, and Make a new link is inside.
+    const fold = page.locator('details[data-slot="handin-uploads"]');
+    await expect(fold.locator("summary")).toContainText("Link stopped");
+    await fold.locator("summary").click();
     await uploads.getByRole("button", { name: "Make a new link" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
     await expect(uploads).toHaveAttribute("data-state", "active");

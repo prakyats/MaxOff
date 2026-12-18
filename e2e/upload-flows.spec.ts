@@ -767,6 +767,10 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await oldPage.goto(`${first.pathname}${first.hash}`);
   await expect(oldPage.locator('[data-slot="upload-bad"]')).toBeVisible();
   await old.close();
+  // v5.0 layout: the stopped link's card is folded in the Hand-in panel; it opens in place.
+  const fold = ownerPage.locator('details[data-slot="handin-uploads"]');
+  await expect(fold.locator("summary")).toContainText("Link stopped");
+  await fold.locator("summary").click();
   await card.getByRole("button", { name: "Make a new link" }).click();
   await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
   await expect(card).toHaveAttribute("data-state", "active");

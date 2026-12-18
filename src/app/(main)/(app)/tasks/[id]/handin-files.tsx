@@ -4,11 +4,11 @@ import { formatSize, type HandinRead, markDoneBlock } from "@/modules/handin";
 import { HandinView, type HandinViewProps } from "./handin-view";
 
 /**
- * v5.0 hand-in files on the task's Work view (WORKFLOWS §5C), streamed in its own Suspense
- * boundary: the task's first byte never waits on it, and its skeleton (`HandinCardSkeleton`)
- * holds the card's place. The page starts the read beside the task's own reads (`read`), so the
- * card's answer is not one database round trip behind the rest of the page. A task with nothing to show and nothing to add renders nothing. Times
- * are formatted here, so the card's client code carries no date library.
+ * v5.0 the Hand-in panel on the task's Work view (WORKFLOWS §5C), drawn with the page: it leads
+ * the Work view, so a panel streamed in later moved everything under it. The page starts its read
+ * beside the task's own reads (`read`), so it costs no extra round trip. A task with nothing to
+ * show and nothing to add renders nothing. Times are formatted here, so the panel's client code
+ * carries no date library.
  */
 export async function HandinFiles({
   read: reading,
