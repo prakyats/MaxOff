@@ -221,7 +221,7 @@ test.describe("Has hand-in, the Owner's per-type setting", () => {
     await box.click();
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Task type saved")).toBeVisible();
-    await expect(row).toContainText("Normal · no hand-in");
+    await expect(row).toContainText("Normal · no Files section");
 
     const staffId = await memberIdOf(staff.email);
     const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {

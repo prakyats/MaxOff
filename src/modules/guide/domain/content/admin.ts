@@ -447,7 +447,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them under "Files": the version (v1, v2…), who handed it in, when, and each file\'s name and size. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Files section.',
+              text: 'When a task is marked done with files, its page shows them under "Files": the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Files section.',
             },
             {
               kind: "steps",
@@ -527,7 +527,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work.',
+              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in stays in Files as its version (on a task with no Files section, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
             },
           ],
           keywords: ["edit task", "cancel task", "reopen task"],

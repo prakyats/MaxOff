@@ -15,6 +15,7 @@ import {
 } from "@/modules/handin";
 import { HandinDriveCheck, HandinLeaveOut } from "@/modules/handin/components/handin-card";
 import { HandinAdderLazy } from "@/modules/handin/components/handin-lazy";
+import { LinkedText } from "@/modules/tasks";
 
 /**
  * v5.0 "Hand in work" on the task's Work view (the approved sample §1, §5–§7; WORKFLOWS §5C), a
@@ -52,6 +53,20 @@ export type HandinViewProps = {
    * already holds files (added before the Owner turned it off), never "Handed in with a note only".
    */
   hasHandin: boolean;
+  /**
+   * Each handed-in version's Mark done note, by version (the approved sample: the note sits with
+   * its version's files; owner's walk, 18 Dec 2026: no second "Hand-in" card beside Files).
+   */
+  notes: Record<number, string>;
+  /** Why the latest hand-in was late, shown with it as the old Hand-in card did. */
+  lateReason: string | null;
+  /**
+   * B5: reopened after its hand-in, the last version is earlier work, not the state: folded away
+   * under "Earlier hand-in · reopened ‹date›: ‹reason›", as the old Hand-in card did.
+   */
+  reopenedLabel: string | null;
+  /** Each sent-back version's request, by version: who asked and what to fix (sample §7). */
+  sentBack: Record<number, { by: string; reason: string }>;
 };
 
 function nameOf(names: Record<string, string>, id: string | null): string {
@@ -83,9 +98,12 @@ export function HandinView(props: HandinViewProps) {
   if (!open && handedIn.length === 0 && !mayAddNow) return null;
   if (!props.hasHandin && !read.versions.some((version) => version.files.length > 0)) return null;
 
-  const latest = handedIn[0] ?? null;
-  const older = handedIn.slice(1);
-  const showOpen = read.taskOpen && (open !== null || mayAddNow);
+  // While a new version is open, every handed-in one is earlier work: folded, with its send-back
+  // reason (owner's walk, 18 Dec 2026). A reopened task keeps B5's own fold for its last one.
+  const foldAll = showOpenFor(read, open) && !props.reopenedLabel;
+  const latest = foldAll ? null : (handedIn[0] ?? null);
+  const older = foldAll ? handedIn : handedIn.slice(1);
+  const showOpen = showOpenFor(read, open);
 
   return (
     <section
@@ -146,6 +164,12 @@ export function HandinView(props: HandinViewProps) {
               alreadyInDrive={(open?.files ?? [])
                 .filter((file) => file.state === "done")
                 .map((file) => sameFileKey(file))}
+              listed={(open?.files ?? [])
+                .filter((file) => file.state === "done" || file.state === "uploading")
+                .map((file) => sameFileKey(file))}
+              leftOut={(open?.files ?? [])
+                .filter((file) => file.state === "left_out")
+                .map((file) => sameFileKey(file))}
             />
           ) : null}
           {mayAddNow && !props.viewerMarksDone ? (
@@ -161,19 +185,22 @@ export function HandinView(props: HandinViewProps) {
           className={cn("flex min-w-0 flex-col gap-2 p-3", showOpen && "border-border border-t")}
           data-slot="handin-latest"
         >
-          <VersionHead
-            version={latest}
-            names={props.names}
-            reviewer={read.reviewer}
-            at={props.handedInAt[latest.version] ?? null}
-          />
-          <VersionFiles
-            {...props}
-            version={latest}
-            openVersion={false}
-            summary={null}
-            emptyText="Handed in with a note only."
-          />
+          {props.reopenedLabel ? (
+            <details data-slot="task-hand-in-earlier" className="group min-w-0">
+              <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
+                <ChevronRightIcon
+                  aria-hidden
+                  className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                />
+                <span className="min-w-0">{props.reopenedLabel}</span>
+              </summary>
+              <div className="mt-2 flex min-w-0 flex-col gap-2">
+                <LatestVersion {...props} version={latest} />
+              </div>
+            </details>
+          ) : (
+            <LatestVersion {...props} version={latest} />
+          )}
         </div>
       ) : null}
 
@@ -191,6 +218,14 @@ export function HandinView(props: HandinViewProps) {
               <span className="text-muted-foreground text-xs">
                 Handed in {props.handedInAt[version.version] ?? ""}
               </span>
+              {props.sentBack[version.version] ? (
+                <span
+                  className="text-muted-foreground line-clamp-2 text-xs break-words"
+                  data-slot="handin-sent-back-line"
+                >
+                  Changes requested: {props.sentBack[version.version]?.reason}
+                </span>
+              ) : null}
             </span>
             <ChevronRightIcon
               aria-hidden
@@ -198,23 +233,73 @@ export function HandinView(props: HandinViewProps) {
             />
           </summary>
           <div className="flex min-w-0 flex-col gap-2 px-3 pb-3">
+            <SentBack request={props.sentBack[version.version] ?? null} />
             <VersionHead
               version={version}
               names={props.names}
               reviewer={read.reviewer}
               at={props.handedInAt[version.version] ?? null}
+              note={props.notes[version.version] ?? null}
             />
             <VersionFiles
               {...props}
               version={version}
               openVersion={false}
               summary={null}
-              emptyText="Handed in with a note only."
+              emptyText={
+                props.notes[version.version]
+                  ? "Handed in with a note only."
+                  : "Handed in without files."
+              }
             />
           </div>
         </details>
       ))}
     </section>
+  );
+}
+
+/** Who sent a version back and what to fix, inside its fold (the approved sample §7). */
+function SentBack({ request }: { request: { by: string; reason: string } | null }) {
+  if (!request) return null;
+  return (
+    <div
+      className="bg-attention-soft flex flex-col gap-1 rounded-md px-3 py-2 text-sm"
+      data-slot="handin-sent-back"
+    >
+      <span className="text-attention font-medium">Changes requested by {request.by}</span>
+      <span className="break-words">{request.reason}</span>
+    </div>
+  );
+}
+
+/** The open version shows while the task is open and there is one, or files may be added now. */
+function showOpenFor(read: HandinRead, open: HandinVersion | null): boolean {
+  return read.taskOpen && (open !== null || (read.taskOpen && read.canAdd));
+}
+
+/** The last handed-in version: who, when, the note (and why it was late), then its files. */
+function LatestVersion(props: HandinViewProps & { version: HandinVersion }) {
+  const { version } = props;
+  const note = props.notes[version.version] ?? null;
+  return (
+    <>
+      <VersionHead
+        version={version}
+        names={props.names}
+        reviewer={props.read.reviewer}
+        at={props.handedInAt[version.version] ?? null}
+        note={note}
+        lateReason={props.lateReason}
+      />
+      <VersionFiles
+        {...props}
+        version={version}
+        openVersion={false}
+        summary={null}
+        emptyText={note ? "Handed in with a note only." : "Handed in without files."}
+      />
+    </>
   );
 }
 
@@ -228,11 +313,15 @@ function VersionHead({
   names,
   reviewer,
   at,
+  note,
+  lateReason = null,
 }: {
   version: HandinVersion;
   names: Record<string, string>;
   reviewer: boolean;
   at: string | null;
+  note: string | null;
+  lateReason?: string | null;
 }) {
   const who = version.onBehalfOf
     ? `${nameOf(names, version.submittedBy)} for ${nameOf(names, version.onBehalfOf)}`
@@ -255,6 +344,19 @@ function VersionHead({
           Open the v{version.version} folder in Drive
           <ExternalLinkIcon aria-hidden className="size-3.5" />
         </a>
+      ) : null}
+      {note ? (
+        <LinkedText
+          text={note}
+          className="bg-muted basis-full rounded-md px-3 py-2 text-sm"
+          slot="handin-version-note"
+        />
+      ) : null}
+      {lateReason ? (
+        <p className="basis-full text-sm break-words" data-slot="task-late-reason">
+          <span className="text-muted-foreground">Late: </span>
+          {lateReason}
+        </p>
       ) : null}
     </div>
   );

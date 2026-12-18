@@ -385,7 +385,7 @@ function TaskTypeDialog({
               <span>Has hand-in</span>
             </Label>
             <span className="text-muted-foreground text-xs">
-              Its tasks show the Hand-in card, where the person doing it adds photos and videos to
+              Its tasks show the Files section, where the person doing it adds photos and videos to
               Google Drive. Files are never required to mark a task done. Turn it off for meetings,
               calls and site visits.
             </span>

@@ -14,6 +14,7 @@ import {
   parseTaskView,
   relativeDeadline,
   reopenAfterHandIn,
+  sendBacksByVersion,
   shownView,
   unreadCount,
   unreadLabel,
@@ -414,5 +415,47 @@ describe("a hand-in after a reopen (B5)", () => {
       entry("reopened", "2026-10-16T06:00:00Z"),
     ]);
     expect(reopen && earlierHandInLabel(reopen)).toBe("Earlier hand-in · reopened 16 Oct");
+  });
+});
+
+describe("sendBacksByVersion: each send-back on the version it sent back (v5.0)", () => {
+  const v1 = { version: 1, at: "2026-12-18T05:00:00Z" };
+  const v2 = { version: 2, at: "2026-12-18T07:00:00Z" };
+  const rejected = (at: string, reason: string | null) => ({
+    decision: "rejected" as const,
+    reason,
+    reviewerId: "admin",
+    at,
+  });
+
+  it("puts a request on the last hand-in made before it", () => {
+    expect(
+      sendBacksByVersion([v2, v1], [rejected("2026-12-18T06:00:00Z", "Re-export the video")]),
+    ).toEqual({ 1: { reviewerId: "admin", reason: "Re-export the video" } });
+  });
+
+  it("keeps each version's own request when there are several", () => {
+    expect(
+      sendBacksByVersion(
+        [v1, v2],
+        [rejected("2026-12-18T06:00:00Z", "First fix"), rejected("2026-12-18T08:00:00Z", "Second")],
+      ),
+    ).toEqual({
+      1: { reviewerId: "admin", reason: "First fix" },
+      2: { reviewerId: "admin", reason: "Second" },
+    });
+  });
+
+  it("leaves out approvals, requests without a reason and requests before any hand-in", () => {
+    expect(
+      sendBacksByVersion(
+        [v1],
+        [
+          { ...rejected("2026-12-18T06:00:00Z", "x"), decision: "approved" as const },
+          rejected("2026-12-18T06:30:00Z", null),
+          rejected("2026-12-18T04:00:00Z", "Too early"),
+        ],
+      ),
+    ).toEqual({});
   });
 });

@@ -284,10 +284,10 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     // From the Owner's Approvals row, as a reviewer meets it.
     await page.goto(`/tasks/${taskId}`);
     await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
-    // The hand-in leads Work once the task is handed in (decision 32).
+    // The hand-in leads Work once the task is handed in (decision 32): on a type with hand-in, Files.
     await expect(panel(page, "work").locator("> section").first()).toHaveAttribute(
       "data-slot",
-      "task-hand-in",
+      "handin-card",
     );
     // The colour plan (owner 2026-10-21): Approve is the Forest green approve, Request changes a
     // quiet outline (a second choice).
@@ -348,7 +348,9 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await expect(earlier.getByText("First cut")).toBeHidden();
       await earlier.locator("summary").click();
       await expect(earlier.getByText("First cut")).toBeVisible();
-      await expect(earlier).toContainText("Marked done by");
+      // On a type with hand-in, the fold holds the version from Files: v1, its note, no files.
+      await expect(earlier.locator('[data-slot="handin-version-note"]')).toHaveText("First cut");
+      await expect(earlier).toContainText("Handed in with a note only.");
     }
   });
 });

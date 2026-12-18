@@ -139,6 +139,7 @@ export {
   earlierHandInLabel,
   handInFirst,
   reopenAfterHandIn,
+  sendBacksByVersion,
   type HandInReopen,
   HISTORY_ARRIVAL,
   moreSteps,

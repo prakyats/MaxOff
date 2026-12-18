@@ -12,8 +12,8 @@ Each step: **do this → you should see this.**
 
 ## As Owner: the setting (about 3 minutes)
 
-1. **More → Settings → Task types** → every type's row reads as before; none says "no hand-in" (every type starts with "Has hand-in" on).
-2. **Open Meeting (Edit), untick "Has hand-in", Save** → "Task type saved"; Meeting's row now ends "· no hand-in". The line under the box says files are never required to mark a task done.
+1. **More → Settings → Task types** → every type's row reads as before; none says "no Files section" (every type starts with "Has hand-in" on).
+2. **Open Meeting (Edit), untick "Has hand-in", Save** → "Task type saved"; Meeting's row now says "· no Files section". The line under the box says files are never required to mark a task done.
 
 ## As the test Crew member: handing in (about 7 minutes)
 
@@ -28,7 +28,7 @@ Each step: **do this → you should see this.**
 ## As the test Admin: reviewing (about 5 minutes)
 
 10. **Open Approvals** → the task's row says **"v1 · 2 files"**.
-11. **Open the task** → if the task has an upload link, the **Uploads** card still leads the Work view as today; below it, Files shows **v1 handed in**, who and when, and each file's name and size. **Open in Drive** on a file opens it in Google Drive (the studio account); **Open the v1 folder in Drive** opens the folder. A risky type (if you added one) shows "Check before opening".
+11. **Open the task** → if the task has an upload link, the **Uploads** card still leads the Work view as today; below it, Files shows **v1 handed in**, who and when, the note, and each file's name and size (no separate "Hand-in" card). **Open in Drive** on a file opens it in Google Drive (the studio account); **Open the v1 folder in Drive** opens the folder. A risky type (if you added one) shows "Check before opening".
 12. **Tap Request changes** → the box asks to **"Name the files that need changes, and say what to fix."**, and says new files go into the next version. Write "Re-export the video" and send.
 13. **As Crew, open the task again** → the reason sits above **"v2 · not handed in yet"**; v1 is collapsed and unchanged. Add one file → it goes into v2. Mark done says "Hand-in v2 · 1 file".
 

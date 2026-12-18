@@ -38,6 +38,7 @@ export function DoneDialog({
   forName,
   completes = false,
   extra,
+  handin = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,6 +50,11 @@ export function DoneDialog({
   completes?: boolean;
   /** v5.0: shown above the note while the sheet is open (the hand-in's files, WORKFLOWS §5C). */
   extra?: ReactNode;
+  /**
+   * v5.0: the task's type takes a hand-in, so the files go in Files and the note is only what the
+   * reviewer should know (the approved sample; owner's walk, 18 Dec 2026).
+   */
+  handin?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [lateReason, setLateReason] = useState("");
@@ -138,7 +144,11 @@ export function DoneDialog({
           ) : null}
           <FormField
             label="Note (optional)"
-            hint="Paste a link to the work, such as a Drive folder: the reviewer can open it."
+            hint={
+              handin
+                ? "Anything the reviewer should know."
+                : "Paste a link to the work, such as a Drive folder: the reviewer can open it."
+            }
             error={errors.note}
           >
             {(control) => (

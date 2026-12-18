@@ -169,11 +169,17 @@ export function HandinAdder({
   taskId,
   onBehalfOf,
   alreadyInDrive,
+  listed = [],
+  leftOut = [],
 }: {
   taskId: string;
   onBehalfOf: string | null;
   /** `sameFileKey` of every file already in Drive for the open version. */
   alreadyInDrive: readonly string[];
+  /** `sameFileKey` of every file the card lists in the open version (uploading or in Drive). */
+  listed?: readonly string[];
+  /** `sameFileKey` of every file left out of the open version: no longer counted here. */
+  leftOut?: readonly string[];
 }) {
   const router = useRouter();
   const storeKey = `${taskId}:${onBehalfOf ?? ""}`;
@@ -193,6 +199,8 @@ export function HandinAdder({
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const inDrive = useMemo(() => new Set(alreadyInDrive), [alreadyInDrive]);
+  const onCard = useMemo(() => new Set(listed), [listed]);
+  const outOfHandin = useMemo(() => new Set(leftOut), [leftOut]);
   const known = useRef(inDrive);
   useEffect(() => {
     known.current = inDrive;
@@ -214,7 +222,9 @@ export function HandinAdder({
     };
   }, [storeKey, router, attached]);
 
-  const list = [...rows.values()];
+  const all = [...rows.values()];
+  // A file left out is no longer part of the hand-in: the counter matches Mark done's line.
+  const list = all.filter((row) => !outOfHandin.has(row.key));
   const busy = list.some((row) => row.state.state === "uploading" || row.state.state === "waiting");
   useEffect(() => {
     if (!busy) return;
@@ -254,8 +264,14 @@ export function HandinAdder({
     add(Array.from(event.dataTransfer.files));
   }
 
-  // Rows already in Drive leave this list once the card re-reads (they show there instead).
-  const visible = list.filter((row) => row.state.state !== "done" || !inDrive.has(row.key));
+  // A file the card already lists (uploading or in Drive) shows there once, not here too; a
+  // failed or paused one stays here, with its Retry.
+  const visible = list.filter((row) => {
+    const state = row.state.state;
+    if (state === "done") return !inDrive.has(row.key) && !onCard.has(row.key);
+    if (state === "uploading" || state === "waiting") return !onCard.has(row.key);
+    return true;
+  });
   const progress = {
     done: list.filter((row) => row.state.state === "done").length,
     total: list.filter((row) => row.state.state !== "refused").length,

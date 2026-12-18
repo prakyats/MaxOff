@@ -45,8 +45,8 @@ export const TASK_TYPE_KIND_LINES: Record<TaskTypeKind, string> = {
 
 /**
  * The line under a type's name: its kind and, for an event, where it shows and what it asks
- * ("Event · on the calendar · asks for a location"), then "no hand-in" when its tasks take no
- * files (v5.0). Only an event has the calendar and location switches: the task form asks for a
+ * ("Event · on the calendar · asks for a location"), then "no Files section" when its tasks take
+ * no files (v5.0; one name, Files, as the task page says it: owner's walk, 18 Dec 2026). Only an event has the calendar and location switches: the task form asks for a
  * location inside the event's fields. Every kind has "Has hand-in".
  */
 export function taskTypeLine(
@@ -59,7 +59,7 @@ export function taskTypeLine(
     parts.push(type.showsOnCalendar ? "on the calendar" : "not on the calendar");
     if (type.hasLocation) parts.push("asks for a location");
   }
-  if (type.hasHandin === false) parts.push("no hand-in");
+  if (type.hasHandin === false) parts.push("no Files section");
   return parts.join(" · ");
 }
 

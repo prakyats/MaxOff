@@ -786,7 +786,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(done).toBeHidden();
       await expect(card).toContainText("Waiting for check");
 
-      const link = page.locator('[data-slot="task-hand-in-note"] a');
+      const link = page.locator('[data-slot="handin-version-note"] a');
       await expect(link).toHaveAttribute("href", "https://drive.google.com/drive/folders/abc123");
       await expect(link).toHaveAttribute("rel", "noopener noreferrer");
       await expect(link).toHaveAttribute("target", "_blank");
@@ -840,7 +840,7 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, admin.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="task-hand-in-note"] a')).toHaveAttribute(
+      await expect(page.locator('[data-slot="handin-version-note"] a')).toHaveAttribute(
         "href",
         "https://example.com/carousel",
       );

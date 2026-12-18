@@ -681,7 +681,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 'Open the task and tap "Mark done".',
                 {
-                  text: "Add a note (highlighted) if you like, such as a link to the work (a Drive folder, for example).",
+                  text: "Add a note (highlighted) if you like: anything the reviewer should know. On a task with no Files section, the note can carry a link to the work (a Drive folder, for example).",
                   shot: "staff/mark-done",
                 },
                 'If the task is overdue, answer "Why is it late?". It is required.',
@@ -690,11 +690,11 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "example",
-              text: 'Reel 1 edit is due at 6:00 pm and you finish at 6:40 pm. In the hand-in, link the folder and answer "Why is it late?" with the reason.',
+              text: 'Reel 1 edit is due at 6:00 pm and you finish at 6:40 pm. Add the export in Files, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.',
             },
             {
               kind: "next",
-              text: 'Your hand-in appears in the "Hand-in" section and the task goes for review. It is locked until then; comments stay open.',
+              text: 'Your hand-in appears in Files as the next version (v1, v2…) with your note, and the task goes for review. On a task with no Files section, it appears in the "Hand-in" section. It is locked until then; comments stay open.',
             },
             {
               kind: "note",
@@ -767,7 +767,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'If a finished task is reopened, it is back with you. Your old hand-in is folded away under "Earlier hand-in · reopened ‹date›: ‹reason›"; tap it to read it.',
+              text: 'If a finished task is reopened, it is back with you. Your old hand-in stays in Files as its version; on a task with no Files section it is folded away under "Earlier hand-in · reopened ‹date›: ‹reason›"; tap it to read it.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },

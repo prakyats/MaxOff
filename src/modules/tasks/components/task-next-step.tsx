@@ -184,6 +184,7 @@ export function TaskNextStep({
           forName={forName(done)}
           completes={done.completes}
           extra={doneExtra}
+          handin={handin}
         />
       ) : null}
 

@@ -10,11 +10,11 @@ This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 - **Mark done hands them in.** The sheet says what goes with it, for example "Hand-in v1 · 12 files". If changes are requested, new files go into v2. v1 stays exactly as it was.
 - **Keep MaxOff open until every file says "In Drive".** Uploads keep going while you move around MaxOff. A lost connection carries on by itself. Closing MaxOff stops them.
 - **Added the wrong file?** Tap **Leave out** on it before Mark done. It isn't counted. It stays in the studio Drive, because MaxOff never deletes files.
-- **Files are optional.** A task with nothing to hand in is marked done with a note, as before. Meetings, calls and other types the Owner sets to "no hand-in" show no Files section at all.
+- **Files are optional.** A task with nothing to hand in is marked done with a note, as before. Meetings, calls and other types the Owner sets to no hand-in ("no Files section" in Settings → Task types) show no Files section at all.
 - Everyone on the task can add files; only the primary owner marks it done.
 
 ### Admins
-- **See what was handed in.** On the task page, Files shows each version (v1, v2…): who handed it in, when, and each file's name and size. Approvals says it too ("v2 · 14 files").
+- **See what was handed in.** On the task page, Files shows each version (v1, v2…): who handed it in, when, the note, and each file's name and size; a sent-back version shows the reason. The old "Hand-in" card is gone on these tasks: everything is in Files. Approvals says it too ("v2 · 14 files").
 - **Open in Drive.** On the tasks you created, approve, or run for a freelancer you coordinate, each file has **Open in Drive**, and there's a link to the whole version's folder. They open in the studio's Google Drive, so use the studio's account in your browser.
 - **Request changes asks for the files by name.** The box now says "Name the files that need changes, and say what to fix."
 - **Flags, not blocks.** A file deleted in Drive shows "Removed in Drive". Programs and web pages show "Check before opening".

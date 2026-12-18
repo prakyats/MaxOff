@@ -33,6 +33,7 @@ import {
   holdLine,
   isOnHold,
   reopenAfterHandIn,
+  sendBacksByVersion,
   isFinal,
   isLocked,
   latestChangeRequest,
@@ -68,12 +69,11 @@ import { TaskRemind } from "@/modules/tasks/components/task-remind";
 import { TaskStages } from "@/modules/tasks/components/task-stages";
 import { TaskTabs, TaskViewPanel, TaskViewProvider } from "@/modules/tasks/components/task-view";
 import { HandinCardSkeleton } from "@/modules/handin/components/handin-card-skeleton";
-import { HandinDoneLineLazy } from "@/modules/handin/components/handin-lazy";
 import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { loadTaskFormSetup } from "../task-form-setup";
 
-import { HandinFiles } from "./handin-files";
+import { HandinDoneSummary, HandinFiles } from "./handin-files";
 import { loadNames, loadTask, TASK_BACK, UUID } from "./task";
 
 /**
@@ -243,7 +243,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       names={names}
       approverName={task.approvingAdminId ? name(task.approvingAdminId) : null}
       primaryName={name(task.primaryOwnerId)}
-      doneExtra={hasHandin ? <HandinDoneLineLazy taskId={task.id} /> : undefined}
+      doneExtra={
+        hasHandin ? (
+          <Suspense fallback={null}>
+            <HandinDoneSummary read={handinRead} />
+          </Suspense>
+        ) : undefined
+      }
       handin={hasHandin}
     />
   );
@@ -285,6 +291,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         ) : null}
       </UploadsCardLazy>
     ) : null;
+  // B5 on Files: reopened after its hand-in, the last version is earlier work, collapsed.
+  const reopenedAfter = reopenAfterHandIn(data.submissions[0] ?? null, data.activity);
+  const reopenedLabel = reopenedAfter ? earlierHandInLabel(reopenedAfter) : null;
   // v5.0 (WORKFLOWS §5C): the hand-in files, streamed beside the rest of the Work view.
   const files = (
     // Its skeleton only when a version was handed in (the card then always shows); otherwise the
@@ -302,6 +311,21 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
         onBehalfOf={actions.done?.onBehalfOf ?? null}
         primaryName={name(task.primaryOwnerId)}
+        notes={Object.fromEntries(
+          data.submissions.flatMap((submission) =>
+            submission.note ? [[submission.version, submission.note]] : [],
+          ),
+        )}
+        lateReason={task.lateReason}
+        reopenedLabel={reopenedLabel}
+        sentBack={Object.fromEntries(
+          Object.entries(sendBacksByVersion(data.submissions, data.reviews)).map(
+            ([version, request]) => [
+              version,
+              { by: name(request.reviewerId), reason: request.reason },
+            ],
+          ),
+        )}
         changeReason={
           changeRequest?.reason
             ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
@@ -310,7 +334,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       />
     </Suspense>
   );
-  const work = workPanel({ data, task, actions, pair, uploads, files });
+  const work = workPanel({ data, task, actions, pair, uploads, files, filesHoldHandIn: hasHandin });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });
   const activity = activityPanel({ data, names, viewerId: viewer.id });
   const details = detailsPanel({
@@ -549,6 +573,7 @@ function workPanel({
   pair,
   uploads,
   files,
+  filesHoldHandIn,
 }: {
   data: TaskReads;
   task: LoadedTask;
@@ -558,6 +583,11 @@ function workPanel({
   uploads: ReactNode;
   /** v5.0: the hand-in files (streamed), or nothing. */
   files: ReactNode;
+  /**
+   * v5.0: the task's type takes a hand-in, so Files shows each version with its note and the
+   * old Hand-in card is not drawn beside it (owner's walk, 18 Dec 2026; the approved sample).
+   */
+  filesHoldHandIn: boolean;
 }): ReactNode {
   const latest = data.submissions[0] ?? null;
   const locked = isLocked(task.state);
@@ -656,24 +686,25 @@ function workPanel({
       ) : null}
     </>
   ) : null;
-  const handIn = latest ? (
-    <Section key="hand-in" title="Hand-in" slot="task-hand-in">
-      {reopened ? (
-        <details data-slot="task-hand-in-earlier" className="group min-w-0">
-          <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
-            <ChevronRightIcon
-              aria-hidden
-              className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-            />
-            <span className="min-w-0">{earlierHandInLabel(reopened)}</span>
-          </summary>
-          <div className="mt-2 flex min-w-0 flex-col gap-2">{handInBody}</div>
-        </details>
-      ) : (
-        handInBody
-      )}
-    </Section>
-  ) : null;
+  const handIn =
+    latest && !filesHoldHandIn ? (
+      <Section key="hand-in" title="Hand-in" slot="task-hand-in">
+        {reopened ? (
+          <details data-slot="task-hand-in-earlier" className="group min-w-0">
+            <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+              />
+              <span className="min-w-0">{earlierHandInLabel(reopened)}</span>
+            </summary>
+            <div className="mt-2 flex min-w-0 flex-col gap-2">{handInBody}</div>
+          </details>
+        ) : (
+          handInBody
+        )}
+      </Section>
+    ) : null;
 
   // v5.0: the files sit with the hand-in once there is one, below the stages while it is open.
   const ordered = handInFirst(task.state)
