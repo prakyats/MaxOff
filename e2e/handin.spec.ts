@@ -2,7 +2,10 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
+import { encryptToken } from "../src/core/drive/token-crypto";
 import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
+
+import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 
 import {
   expectNoHorizontalScroll,
@@ -119,7 +122,8 @@ test.describe("the Crew primary", () => {
   test("the open version: files in Drive, Add, Leave out (back closes its confirm), Mark done's line", async ({
     page,
   }, info) => {
-    await driveRow("connected");
+    // The fake Google: Leave out moves a file in Drive to its trash (owner 18 Dec 2026).
+    await connectFakeDrive();
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}brand reel`);
     await fileInDrive(taskId, "C0041.MP4", 1_900_000_000, staff.email);
@@ -143,13 +147,13 @@ test.describe("the Crew primary", () => {
     await card(page).getByRole("button", { name: "Leave out IMG_2210.HEIC" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Leave out IMG_2210.HEIC?" });
     await expect(confirm).toBeVisible();
-    await expect(confirm).toContainText("MaxOff never deletes files");
+    await expect(confirm).toContainText("moves to Drive's trash");
     await page.goBack();
     await expect(confirm).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
 
     await card(page).getByRole("button", { name: "Leave out IMG_2210.HEIC" }).click();
-    await confirm.getByRole("button", { name: "Leave it out" }).click();
+    await confirm.getByRole("button", { name: "Move to trash" }).click();
     await expect(confirm).toBeHidden();
     await expect(card(page).locator('[data-slot="handin-file"]:visible')).toHaveCount(1);
     await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
@@ -299,13 +303,14 @@ test.describe("the approving Admin", () => {
     ).toContainText("Check before opening");
     await expect(card(page).locator('[data-slot="handin-add"]')).toHaveCount(0);
     await expectNoHorizontalScroll(page);
-    // Request changes asks for the files by name (the sample §6; Q5: the reason only).
+    // Request changes lists the version's files to tick for redo (owner 18 Dec 2026), then the reason.
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const reason = page.getByRole("dialog", { name: "Request changes" });
-    await expect(reason.getByRole("textbox")).toHaveAttribute(
-      "placeholder",
-      "Name the files that need changes, and say what to fix.",
+    await expect(reason.locator('[data-slot="task-redo-files"]')).toContainText(
+      "Which files need redoing?",
     );
+    await expect(reason.getByRole("checkbox")).toHaveCount(2);
+    await expect(reason.getByRole("textbox")).toHaveAttribute("placeholder", "Say what to fix.");
     await expect(reason).toContainText("New files go into the next version.");
     await page.keyboard.press("Escape");
     await expect(reason).toBeHidden();
@@ -430,6 +435,297 @@ test.describe("the Crew primary, uploading", () => {
     ).toHaveAttribute("data-state", "done");
     expect(await page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay)).toBe(
       true,
+    );
+  });
+});
+
+// =============================================================================================
+// Owner 18 Dec 2026 (ADR-0010 amendment; WORKFLOWS §5C): Leave out frees the space, one task
+// folder with "v‹n› - ‹name›", the files to redo, "Earlier versions". Against the fake Google
+// (e2e/fake-google.ts): real sessions, real trash and moves, and refusals to retry.
+// =============================================================================================
+
+const FAKE_ACCOUNT = "fake-account";
+
+async function fakeGoogle(path: string): Promise<unknown> {
+  const response = await fetch(`${FAKE_GOOGLE_URL}/__fake/${path}`);
+  return response.json();
+}
+
+type FakeFile = { id: string; name: string; trashed: boolean; parents: string[] };
+type FakeDriveState = {
+  cancelled: string[];
+  sessions: { name: string; done: boolean }[];
+  files: FakeFile[];
+};
+
+const fakeState = () => fakeGoogle("state") as Promise<FakeDriveState>;
+const fakeFile = async (name: string) => (await fakeState()).files.find((f) => f.name === name);
+
+/** The studio's Drive connected to the fake Google: a sealed refresh token and the root folder. */
+async function connectFakeDrive(): Promise<void> {
+  await fakeGoogle("reset");
+  const org = await orgId();
+  await serviceDelete("drive_folders?id=not.is.null");
+  await serviceDelete("drive_folder_claims?account_sub=not.is.null");
+  await serviceDelete("drive_account?org_id=not.is.null");
+  await serviceInsert("drive_account", {
+    org_id: org,
+    google_email: "test-drive@example.com",
+    google_sub: FAKE_ACCOUNT,
+    refresh_token_encrypted: await encryptToken("fake-refresh", E2E_DRIVE_TOKEN_KEY),
+    state: "connected",
+    connected_by: await memberIdOf(owner.email),
+    connected_at: systemClock().toISOString(),
+    quota_total_bytes: 2_000_000_000_000,
+    quota_used_bytes: 1_000_000_000_000,
+    quota_checked_at: systemClock().toISOString(),
+  });
+  await serviceInsert("drive_folders", {
+    org_id: org,
+    account_sub: FAKE_ACCOUNT,
+    kind: "root",
+    drive_folder_id: "fake-root",
+    name: "MaxOff",
+  });
+}
+
+/** Adds files through the Hand-in panel's own picker and waits until each says In Drive. */
+async function addThroughPanel(page: Page, files: { name: string; bytes: number }[]) {
+  const input = card(page).locator('[data-slot="handin-file-input"]');
+  await expect(input).toHaveCount(1);
+  await input.setInputFiles(
+    files.map((file) => ({
+      name: file.name,
+      mimeType: "image/jpeg",
+      buffer: Buffer.alloc(file.bytes, file.name.length),
+    })),
+  );
+}
+
+async function inDrive(page: Page, name: string) {
+  await expect(
+    card(page).locator('[data-slot="handin-file"]', { hasText: name }).first(),
+  ).toContainText("In Drive", { timeout: 20_000 });
+}
+
+test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
+  test.use({ storageState: storageStateFor("staff") });
+
+  test("one task folder, v1 - names; Leave out trashes, Put back restores, a refused trash is tried again", async ({
+    page,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}trash`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+
+    await addThroughPanel(page, [
+      { name: "photo1.jpg", bytes: 1200 },
+      { name: "photo2.jpg", bytes: 1300 },
+    ]);
+    await inDrive(page, "v1 - photo1.jpg");
+    await inDrive(page, "v1 - photo2.jpg");
+    // One task folder: the files sit straight in it, named with their version; no v1 folder.
+    const state = await fakeState();
+    expect(state.files.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["v1 - photo1.jpg", "v1 - photo2.jpg"]),
+    );
+    expect(state.files.some((f) => f.name === "v1")).toBe(false);
+    const one = await fakeFile("v1 - photo1.jpg");
+    const two = await fakeFile("v1 - photo2.jpg");
+    expect(one?.parents).toEqual(two?.parents);
+
+    // Leave out a file in Drive: a red confirm, then Drive's trash.
+    const row = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
+    await row.getByRole("button", { name: "Leave out v1 - photo2.jpg" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Leave out v1 - photo2.jpg?" });
+    await expect(confirm).toContainText("moves to Drive's trash");
+    await confirm.getByRole("button", { name: "Move to trash" }).click();
+    await expect(
+      page.getByText("Moved to Drive's trash. It can be restored there for 30 days.").first(),
+    ).toBeVisible();
+    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(true);
+
+    // Put back, from the left-out list.
+    await card(page).locator('[data-slot="handin-show-all"]').click();
+    const left = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
+    await expect(left.locator('[data-slot="handin-file-note"]')).toHaveText(
+      "Moved to Drive's trash. It can be restored there for 30 days.",
+    );
+    await left.getByRole("button", { name: "Put back v1 - photo2.jpg" }).click();
+    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(false);
+    await inDrive(page, "v1 - photo2.jpg");
+
+    // Drive refuses the next trash: the file is kept, the row says so, Try again trashes it.
+    await fakeGoogle("patch-fail/1");
+    const again = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
+    await again.getByRole("button", { name: "Leave out v1 - photo2.jpg" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Leave out v1 - photo2.jpg?" })
+      .getByRole("button", { name: "Move to trash" })
+      .click();
+    await expect(page.getByText(/Drive didn't move it to the trash/).first()).toBeVisible();
+    expect((await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(false);
+    const failed = card(page).locator('[data-slot="handin-file"]:visible', {
+      hasText: "v1 - photo2.jpg",
+    });
+    await expect(failed.locator('[data-slot="handin-file-note"]')).toHaveText(
+      "Drive didn't move it to the trash yet.",
+    );
+    await failed.getByRole("button", { name: "Try again for v1 - photo2.jpg" }).click();
+    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(true);
+    const [record] = await serviceSelect<{
+      state: string;
+      trashed_at: string | null;
+      cleanup: string | null;
+    }>(`handin_files?task_id=eq.${taskId}&name=eq.photo2.jpg&select=state,trashed_at,cleanup`);
+    expect(record).toMatchObject({ state: "left_out", cleanup: null });
+    expect(record?.trashed_at).not.toBeNull();
+    expect((await fakeState()).files.find((f) => f.name === "v1 - photo1.jpg")?.trashed).toBe(
+      false,
+    );
+  });
+
+  test("Leave out while uploading stops it at once: the session is cancelled, nothing is kept, it never starts again", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}cancel`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    // A slow line: the 6 MB file is still on its way when it is left out.
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addThroughPanel(page, [{ name: "big.jpg", bytes: 6 * 1024 * 1024 }]);
+    await expect
+      .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - big.jpg"))
+      .toBe(true);
+    // Around MaxOff and back: the server's row is drawn uploading, with its Leave out.
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    const row = card(page).locator('[data-slot="handin-file"][data-state="uploading"]', {
+      hasText: "big.jpg",
+    });
+    await row.getByRole("button", { name: /Leave out/ }).click();
+    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
+    await expect(confirm).toContainText("Nothing of it is kept");
+    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
+    await fakeGoogle("rate/0");
+    // Nothing kept, and the engine never opened a second session for it.
+    await page.waitForTimeout(1500);
+    const after = await fakeState();
+    expect(after.files.some((f) => f.name.includes("big.jpg"))).toBe(false);
+    expect(after.sessions.filter((s) => s.name === "v1 - big.jpg")).toHaveLength(0);
+    const rows = await serviceSelect<{ state: string; cleanup: string | null }>(
+      `handin_files?task_id=eq.${taskId}&select=state,cleanup`,
+    );
+    expect(rows).toEqual([{ state: "left_out", cleanup: null }]);
+  });
+});
+
+test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google)", () => {
+  test.use({ storageState: storageStateFor("admin") });
+
+  test("the reviewer ticks a file; the Crew read it; the next hand-in moves it into Earlier versions (a refused move is retried)", async ({
+    page,
+    browser,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}redo`);
+    await started(taskId);
+    // The Crew add two photos through the panel and mark it done.
+    const crew = await browser.newContext({ storageState: storageStateFor("staff") });
+    const crewPage = await crew.newPage();
+    await crewPage.goto(`/tasks/${taskId}`);
+    await taskReady(crewPage);
+    await addThroughPanel(crewPage, [
+      { name: "photo1.jpg", bytes: 1100 },
+      { name: "photo3.jpg", bytes: 1400 },
+    ]);
+    await inDrive(crewPage, "v1 - photo1.jpg");
+    await inDrive(crewPage, "v1 - photo3.jpg");
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: "v1" });
+
+    // The approving Admin: Request changes lists v1's files to tick.
+    const phone = (page.viewportSize()?.width ?? 0) < 768;
+    if (phone) await runInstalled(page);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await page.getByRole("button", { name: "Request changes" }).first().click();
+    const sheet = page.getByRole("dialog", { name: "Request changes" });
+    await expect(sheet.locator('[data-slot="task-redo-files"]')).toContainText("v1 - photo1.jpg");
+    if (phone) {
+      // The sheet is a layer: back closes it and the task stays (ARCHITECTURE §14.2).
+      await page.goBack();
+      await expect(sheet).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+      await page.getByRole("button", { name: "Request changes" }).first().click();
+    }
+    await sheet.getByRole("checkbox", { name: "v1 - photo3.jpg" }).check();
+    await sheet.getByRole("textbox").fill("The third photo is blurred");
+    await sheet.getByRole("button", { name: "Request changes" }).click();
+    await expect(sheet).toBeHidden();
+    const [review] = await serviceSelect<{ reason: string }>(
+      `task_reviews?task_id=eq.${taskId}&select=reason&order=at.desc&limit=1`,
+    );
+    expect(review?.reason).toBe("The third photo is blurred\nRedo: v1 - photo3.jpg");
+
+    // The Crew see it named, and marked on v1; they redo it as v2 and mark it done.
+    await crewPage.reload();
+    await taskReady(crewPage);
+    await expect(card(crewPage)).toContainText("Redo: v1 - photo3.jpg");
+    await addThroughPanel(crewPage, [{ name: "photo3.jpg", bytes: 1500 }]);
+    await inDrive(crewPage, "v2 - photo3.jpg");
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await crew.close();
+
+    // Drive refuses the first move: the file stays, the panel says it is on its way; the next
+    // look moves it into "Earlier versions".
+    await fakeGoogle("patch-fail/1");
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await expect
+      .poll(async () => {
+        const [redo] = await serviceSelect<{
+          move_failed_at: string | null;
+          moved_at: string | null;
+        }>(`handin_redo?task_id=eq.${taskId}&select=move_failed_at,moved_at`);
+        return redo?.move_failed_at !== null || redo?.moved_at !== null;
+      })
+      .toBe(true);
+    await expect(async () => {
+      await page.reload();
+      await taskReady(page);
+      const earlier = (await fakeState()).files.find((f) => f.name === "Earlier versions");
+      expect(earlier).toBeTruthy();
+      expect((await fakeFile("v1 - photo3.jpg"))?.parents).toEqual([earlier!.id]);
+    }).toPass({ timeout: 20_000 });
+    // The task folder's top is the final set: v1 - photo1 and v2 - photo3.
+    const top = (await fakeFile("v1 - photo1.jpg"))?.parents;
+    expect((await fakeFile("v2 - photo3.jpg"))?.parents).toEqual(top);
+    await page.reload();
+    await taskReady(page);
+    await page.locator('[data-slot="handin-version-option"]', { hasText: "v1" }).click();
+    const moved = card(page).locator('[data-slot="handin-file"]:visible', {
+      hasText: "v1 - photo3.jpg",
+    });
+    await expect(moved).toContainText("Redone in v2");
+    await expect(moved.locator('[data-slot="handin-file-note"]')).toHaveText(
+      'In "Earlier versions"',
+    );
+    await expect(card(page).locator('[data-slot="handin-folder-link"]').first()).toHaveText(
+      /Open the folder in Drive/,
     );
   });
 });

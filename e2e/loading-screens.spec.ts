@@ -76,6 +76,7 @@ type Fixture =
   | "template"
   | "task to check"
   | "task page"
+  | "meeting page"
   | "notification"
   | "client work"
   | "revenue"
@@ -189,6 +190,18 @@ const TASK_WORK: Record<string, Point> = {
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
   // stages are not known before the task, so nothing below it is drawn to move.
+};
+
+/**
+ * A task with no hand-in (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
+ * and the Brief starts where it did; nothing above it moves (the glance, the views' bar).
+ */
+const TASK_MEETING: Record<string, Point> = {
+  ...TASK_VIEWS,
+  "first block": {
+    held: '[data-slot="loading-task-handin"]',
+    settled: '[data-slot="task-brief"]',
+  },
 };
 
 const ME: Record<string, Point> = {
@@ -807,6 +820,15 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     // The Owner's "needed" line names the Staff member and may take two lines on a phone.
     trace: TASK_GLANCE,
   },
+  {
+    role: "staff",
+    path: "/tasks/:task",
+    name: "/tasks/:task (no hand-in)",
+    marker: 'aria-label="Loading the task"',
+    hold: "/rest/v1/rpc/task_page",
+    fixture: "meeting page",
+    trace: TASK_MEETING,
+  },
   // No ?tab=activity entry since V5a: the task's history is the header's History sheet, opened
   // by a tap after the page has arrived (an old ?tab=activity lands on Work, traced above).
   {
@@ -1264,6 +1286,38 @@ async function makeFixture(
       task_type_id: await taskTypeId("Normal"),
     });
     return { remove: () => removeTemplatesNamed(prefix) };
+  }
+  // A task whose type takes no hand-in (owner's walk 18 Dec, B4): its Brief takes the skeleton's
+  // first block, nothing above it moving. The type is made once and kept (nothing is deleted under
+  // a spec running beside this one).
+  if (fixture === "meeting page") {
+    const typeName = "Loading check (no hand-in)";
+    let [type] = await serviceSelect<{ id: string }>(
+      `task_types?name=eq.${encodeURIComponent(typeName)}&select=id`,
+    );
+    if (!type) {
+      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+      type = await serviceInsert<{ id: string }>("task_types", {
+        org_id: org!.id,
+        name: typeName,
+        kind: "normal",
+        has_handin: false,
+        position: 91,
+      });
+    }
+    const title = `${prefix.slice(0, 2)}${shortTag(prefix)}m`;
+    const meeting = await rpcAs<string>(owner.email, owner.password, "task_create", {
+      title,
+      description: "Agenda: the reel's music.",
+      task_type_id: type.id,
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+      assignee_ids: [await memberIdOf(staff.email)],
+      primary_owner_id: await memberIdOf(staff.email),
+      approving_admin_id: null,
+    });
+    return { remove: () => removeTasksTitled(title), task: meeting };
   }
   if (fixture === "task page") await studioDriveConnected();
   const staffId = await memberIdOf(staff.email);

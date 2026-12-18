@@ -12,6 +12,7 @@ export {
   openVersion,
   sameFileKey,
   typeLabel,
+  handinFolderPath,
   versionFolderName,
 } from "./domain/files";
 export type { FileState, LocalState, Progress, StatusTone } from "./domain/summary";
@@ -32,4 +33,5 @@ export {
   startHandinFile,
 } from "./actions/background";
 export type { HandinFile, HandinRead, HandinVersion, StartAnswer } from "./data/handin";
-export { countHandinFiles, readHandin, runHandinDailyCheck } from "./data/handin";
+export { countHandinFiles, moveRedoneFiles, readHandin, runHandinDailyCheck } from "./data/handin";
+export type { CleanupOutcome } from "./data/handin";

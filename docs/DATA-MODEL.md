@@ -2118,7 +2118,7 @@ upload_rate_hits     v4.5. bucket ('bad_link' | 'open'), key_hash bytea (HMAC of
 
 > **v5.0.** The owner's decisions of 25 Nov 2026 (#89 7161998756, 7163887745) and 10 Dec 2026 (files on hold; Has hand-in on), the plan `docs/handoff/v50-hand-in-plan.md` and ADR-0010's amendment of 2026-11-25; re-fitted on `main` after v4.5 on 17 Dec 2026. Migration `20261217165439_v50_handin_files` (pgTAP 186, 187). Expand-only: two new tables, new functions, one new kind, one `task_types` column, `task_submit_done` re-created with its signature and grants. Written idempotent because staging already holds the unreleased `20261125131800` / `20261125140522` of the same shape. "The task's Admins" are v4.5's `app.upload_manager`; `task_submit_done` keeps v4.5's `app.upload_stop_link` beside the hand-in lines; the `v‹n›` folder sits inside v4.5's day-prefixed task folder (`drive_folders`, `drive_folder_claims`).
 
-A task's **hand-in version** is the files that go with a Mark done. While the task is open, the people on it add files to the **open version** (`coalesce(max(task_submissions.version), 0) + 1`); each goes from the browser straight into `‹task folder›/v‹n›/…` in the studio Drive through a Google resumable session the Worker opened (no MaxOff copy). Mark done writes `task_submissions` version `n` as before and ties the version's files to it.
+A task's **hand-in version** is the files that go with a Mark done. While the task is open, the people on it add files to the **open version** (`coalesce(max(task_submissions.version), 0) + 1`); each goes from the browser straight into the task folder in the studio Drive as `v‹n› - ‹name›` (§8b.1; was `‹task folder›/v‹n›/…`) through a Google resumable session the Worker opened (no MaxOff copy). Mark done writes `task_submissions` version `n` as before and ties the version's files to it.
 
 ```
 handin_files         v5.0. id, org_id, task_id → tasks, version int (≥ 1), submission_id null →
@@ -2155,6 +2155,30 @@ handin_folders       v5.0. id, org_id, task_id → tasks, version, account_sub, 
 - **On hold** (owner 10 Dec 2026): `handin_file_start` takes files on a held task; Mark done stays refused by the hold guard.
 - **Money is untouched; Realtime is unchanged** (no hand-in table in the publication).
 - **Supersedes the unbuilt `submission_items`** (§6: R2 uploads, previews, retention, `drive_link`): never migrated; task hand-ins use `handin_files` (ADR-0010 amendment 2026-11-25).
+
+### 8b.1 Leave out frees the space; one folder (v5.0, owner 18 Dec 2026)
+
+> ADR-0010 amendment 2026-12-18. New expand-only migration `‹ts›_v50_handin_trash_one_folder` (pgTAP 188); `20261217165439` is untouched. v5.0 never shipped, so no production data moves.
+
+```
+handin_files (added) drive_name null (the name in Drive: "v‹n› - ‹name›", " (2)" on a clash within the
+                     version; set by handin_file_start), cleanup null ('cancel' | 'trash' | 'untrash': a
+                     Drive step owed after Leave out or Put back), cleanup_failed_at null, cleanup_error
+                     null (≤ 200), cancel_session_encrypted null (the sealed session address kept for the
+                     cancel only), trashed_at null
+handin_redo          id, org_id, task_id → tasks, review_id → task_reviews, file_id → handin_files,
+                     ticked_by → members, redone_in null (the version whose Mark done moves it),
+                     moved_at null, move_failed_at null, move_error null (≤ 200), move_claimed_at null
+                     (one mover at a time; a claim older than 2 minutes is taken again), created_at;
+                     unique (review_id, file_id)
+```
+
+- **RLS on `handin_redo`, no policy, every API privilege revoked** (as `handin_files`); read through `handin_versions`, which gains per file `drive_name`, `trashed_at`, `cleanup`, `cleanup_failed`, `redo` (ticked for redo) and `redone_in`.
+- **Leave out:** `handin_file_left_out` keeps its signature and checks; a file still uploading or failed keeps its sealed session in `cancel_session_encrypted` with `cleanup = 'cancel'`; a done file gets `cleanup = 'trash'`. The Worker then cancels the session or trashes the file and calls `handin_cleanup_done(file, ok, error)` (service role): ok → `cleanup` cleared (and `trashed_at` for a trash, history `handin_file_trashed`); not ok → `cleanup_failed_at`, `cleanup_error`, the step kept for Try again (`handin_cleanup_retry(file)`, the same people as Leave out).
+- **Put back:** `handin_file_put_back(file, on_behalf_of)`: a left-out, trashed file of the open version, the same people; `cleanup = 'untrash'`; on the Worker's ok the file is done again (left-out stamps and `trashed_at` cleared, history `handin_file_put_back`).
+- **Mark done** also refuses while a Put back is on its way (`cleanup = 'untrash'`): "A file is still being put back. Try again in a moment." A trash or a cancel never changes what is handed in, so it never holds Mark done, and Try again still works for it after Mark done.
+- **Request changes with files:** `task_review_files(task, reason, file_ids)`: `task_review(task, 'rejected', reason ‖ "\nRedo: v1 - a.jpg, …")` in the same transaction (its permission, step and notification), then one `handin_redo` row per ticked file (files of the latest handed-in version that are done; none is allowed). 
+- **The move:** `task_submit_done` sets `redone_in` on the open redo rows of the task. The Worker claims them in one statement (`handin_redo_claim(task)`, service role; two page views never move a file twice), moves each file into the task folder's "Earlier versions" (made once, `drive_folder_claims`) and calls `handin_redo_moved(redo, ok, error)`: ok → `moved_at`, history `handin_file_moved_earlier`; not ok → `move_failed_at` for a retry (the task page view and the daily pass).
 
 ## 9. Files, notifications, audit, reports
 ```

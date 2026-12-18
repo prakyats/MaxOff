@@ -9,6 +9,7 @@ import {
   PATH_DEPTH_MAX,
   sameFileKey,
   typeLabel,
+  handinFolderPath,
   versionFolderName,
 } from "../domain/files";
 import {
@@ -78,6 +79,12 @@ describe("versions", () => {
     expect(versionFolderName(1)).toBe("v1");
     expect(versionFolderName(12)).toBe("v12");
     expect(() => versionFolderName(0)).toThrow(RangeError);
+  });
+  it("puts a file at the task folder's top, a picked folder under its prefixed top (owner 18 Dec)", () => {
+    expect(handinFolderPath(1, "")).toBe("");
+    expect(handinFolderPath(2, "Day 1")).toBe("v2 - Day 1");
+    expect(handinFolderPath(2, "Day 1/Cam B")).toBe("v2 - Day 1/Cam B");
+    expect(() => handinFolderPath(0, "Day 1")).toThrow(RangeError);
   });
   it("opens the version after the last one handed in", () => {
     expect(openVersion([])).toBe(1);

@@ -891,6 +891,25 @@ export async function rpcReview(
   return data;
 }
 
+/**
+ * Request changes naming the handed-in files to redo (v5.0, owner 18 Dec 2026): `task_review_files`
+ * runs `task_review` (who, which step, the notification) and records the ticked files.
+ */
+export async function rpcReviewWithFiles(
+  taskId: string,
+  reason: string,
+  fileIds: readonly string[],
+): Promise<TaskState> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("task_review_files", {
+    p_task_id: taskId,
+    p_reason: reason,
+    p_file_ids: [...fileIds],
+  });
+  if (error) throw error;
+  return data;
+}
+
 /** Remind (6b.2): asks the task's people about it; returns when it can be used again. */
 export async function rpcRemind(taskId: string): Promise<string> {
   const supabase = await createServerSupabase();

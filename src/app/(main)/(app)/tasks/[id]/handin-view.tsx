@@ -14,7 +14,12 @@ import {
   typeLabel,
   versionSummary,
 } from "@/modules/handin";
-import { HandinDriveCheck, HandinLeaveOut } from "@/modules/handin/components/handin-card";
+import {
+  HandinDriveCheck,
+  HandinLeaveOut,
+  HandinPutBack,
+  HandinRetryCleanup,
+} from "@/modules/handin/components/handin-card";
 import { HandinAdderLazy } from "@/modules/handin/components/handin-lazy";
 import { HandinUploadingBadge } from "@/modules/handin/components/handin-live-badge";
 import {
@@ -89,8 +94,9 @@ function nameOf(names: Record<string, string>, id: string | null): string {
 
 function shown(files: HandinFile[]): { visible: HandinFile[]; leftOut: HandinFile[] } {
   return {
-    visible: files.filter((file) => file.state !== "left_out"),
-    leftOut: files.filter((file) => file.state === "left_out"),
+    // A left-out file Drive refused to trash stays in view, with its Try again (owner 18 Dec 2026).
+    visible: files.filter((file) => file.state !== "left_out" || file.cleanupFailed),
+    leftOut: files.filter((file) => file.state === "left_out" && !file.cleanupFailed),
   };
 }
 
@@ -406,7 +412,8 @@ function VersionHead({
           className="pressable inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4"
           data-slot="handin-folder-link"
         >
-          Open the v{version.version} folder in Drive
+          {/* One task folder (owner 18 Dec 2026): every version's files sit in it. */}
+          Open the folder in Drive
           <ExternalLinkIcon aria-hidden className="size-3.5" />
         </a>
       ) : null}
@@ -462,6 +469,8 @@ function VersionFiles({
       }
       reviewer={read.reviewer}
       canLeaveOut={!left && openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
+      canPutBack={openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
+      canRetry={file.mine || viewerMarksDone}
       onBehalfOf={file.mine ? null : onBehalfOf}
     />
   );
@@ -508,6 +517,8 @@ function FileRow({
   addedBy,
   reviewer,
   canLeaveOut,
+  canPutBack,
+  canRetry,
   onBehalfOf,
 }: {
   taskId: string;
@@ -515,11 +526,35 @@ function FileRow({
   addedBy: string | null;
   reviewer: boolean;
   canLeaveOut: boolean;
+  /** Owner 18 Dec 2026: the open version's own people put a trashed file back. */
+  canPutBack: boolean;
+  /** And try a refused Drive step again (also after Mark done, for a trash or a stop). */
+  canRetry: boolean;
   onBehalfOf: string | null;
 }) {
   const status = statusOf(file.state);
+  // Its name in Drive ("v1 - photo3.jpg") once known: the name a send-back's "Redo:" line uses.
+  const name = file.driveName ?? file.name;
   const where = [file.relativePath, formatSize(file.size), addedBy].filter(Boolean).join(" · ");
   const leaveable = canLeaveOut && file.state !== "left_out" && file.state !== "missing_in_drive";
+  const left = file.state === "left_out";
+  const note = left
+    ? file.cleanupFailed
+      ? file.cleanup === "untrash"
+        ? "Drive didn't put it back yet."
+        : file.cleanup === "cancel"
+          ? "Drive didn't stop its upload yet."
+          : "Drive didn't move it to the trash yet."
+      : file.cleanup === "untrash"
+        ? "Putting it back…"
+        : file.trashedAt
+          ? "Moved to Drive's trash. It can be restored there for 30 days."
+          : null
+    : file.redoneIn !== null
+      ? file.movedEarlier
+        ? `In "Earlier versions"`
+        : `Moving to "Earlier versions"…`
+      : null;
   return (
     <li
       className="border-border flex min-h-[60px] min-w-0 items-center gap-3 border-t py-2 first:border-t-0"
@@ -533,8 +568,13 @@ function FileRow({
         {typeLabel(file.name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium [overflow-wrap:anywhere]">{file.name}</span>
+        <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
         <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">{where}</span>
+        {note ? (
+          <span className="text-muted-foreground text-xs" data-slot="handin-file-note">
+            {note}
+          </span>
+        ) : null}
         {/* Under the name, not beside it: on a phone a third chip pushed Leave out past the
             card's edge (the v5.0 design pass). */}
         {isRiskyName(file.name) ? (
@@ -543,12 +583,17 @@ function FileRow({
           </span>
         ) : null}
       </span>
+      {file.redoneIn !== null ? (
+        <StatusBadge status="redone" tone="neutral" label={`Redone in v${file.redoneIn}`} />
+      ) : file.redo && file.state === "done" ? (
+        <StatusBadge status="redo" tone="info" label="To redo" />
+      ) : null}
       {file.state === "done" && reviewer && file.driveFileId ? (
         <a
           href={FILE_URL(file.driveFileId)}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Open ${file.name} in Drive`}
+          aria-label={`Open ${name} in Drive`}
           className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 text-sm underline underline-offset-4"
           data-slot="handin-open-file"
         >
@@ -559,11 +604,20 @@ function FileRow({
         <StatusBadge status="after" tone="neutral" label="Arrived after hand-in" />
       ) : file.state === "uploading" ? (
         <HandinUploadingBadge taskId={taskId} fileKey={sameFileKey(file)} />
-      ) : (
+      ) : file.state === "done" && file.redoneIn !== null ? null : (
         <StatusBadge status={file.state} tone={status.tone} label={status.label} />
       )}
       {leaveable ? (
-        <HandinLeaveOut fileId={file.id} name={file.name} onBehalfOf={onBehalfOf} />
+        <HandinLeaveOut
+          fileId={file.id}
+          name={name}
+          onBehalfOf={onBehalfOf}
+          uploading={file.state === "uploading" || file.state === "failed"}
+        />
+      ) : left && file.cleanupFailed && canRetry ? (
+        <HandinRetryCleanup fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
+      ) : left && file.trashedAt && file.cleanup === null && canPutBack ? (
+        <HandinPutBack fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
       ) : null}
     </li>
   );

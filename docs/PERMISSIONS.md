@@ -172,6 +172,7 @@
 - Only the service role marks a file done, failed by Google's answer, or Removed in Drive; no member can.
 - Invariant 4 holds: the list names files only. Money is untouched. Crew never get studio Drive access (ADR-0010).
 - pgTAP 186: each row above, allowed and denied.
+- **Owner 18 Dec 2026 (DATA-MODEL §8b.1, pgTAP 188):** **Leave out** (the same people as above) now also moves a file already in Drive to Drive's trash, or cancels one still uploading; **Put back** (`handin_file_put_back`) and **Try again** (`handin_cleanup_retry`) are the same people's, on the open version only. **Ticking files to redo** (`task_review_files`) is whoever may Request changes on the task at its step (`task_review`'s own check: the approving Admin at the Admin step, the Owner at the final step); only files of the latest handed-in version. Trash, untrash, cancel and the move into "Earlier versions" are the Worker's (service role) after the member's call; no member reaches Drive. Nothing handed in can be trashed or left out.
 
 ## 2. Visibility rules (RLS)
 

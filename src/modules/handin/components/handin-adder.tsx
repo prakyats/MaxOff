@@ -22,6 +22,8 @@ import {
 import type { StartAnswer } from "../data/handin";
 import { cleanRelativePath, sameFileKey, typeLabel } from "../domain/files";
 import { formatSize, progressLines, statusOf } from "../domain/summary";
+
+import { registerStopper } from "./stop-upload";
 import { markFinished } from "./live-status";
 
 /**
@@ -76,6 +78,7 @@ function rowStatus(state: ItemState): {
     case "failed":
       return statusOf("failed");
     case "refused":
+      if (state.refused === "left_out") return { label: "Left out", tone: "neutral" };
       return state.refused === "already_sent"
         ? statusOf("already_added")
         : { label: "Not added", tone: "neutral" };
@@ -90,6 +93,8 @@ function rowStatus(state: ItemState): {
  */
 type Store = {
   engine: UploadEngine;
+  /** The server's id of each file this engine sends, to its key (Leave out stops it by id). */
+  keyOf: Map<string, string>;
   rows: ReadonlyMap<string, Row>;
   meta: Map<string, { name: string; relativePath: string; size: number }>;
   listeners: Set<() => void>;
@@ -107,6 +112,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
   const store: Store = {
     rows: new Map(),
     meta: new Map(),
+    keyOf: new Map(),
     listeners: new Set(),
     settled: new Set(),
     engine: createUploadEngine({
@@ -130,6 +136,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         if (!result.ok) return { refused: "stopped" };
         const answer = result.data;
         if (answer.kind === "open") {
+          store.keyOf.set(answer.fileId, item.key);
           return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
         }
         return { refused: answer.kind === "already_added" ? "already_sent" : answer.refused };
@@ -167,6 +174,12 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
     for (const listener of store.settled) listener();
   }
   stores.set(id, store);
+  registerStopper((fileId) => {
+    const key = store.keyOf.get(fileId);
+    if (!key) return false;
+    store.engine.cancel(key);
+    return true;
+  });
   return store;
 }
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { DriveApiError, DriveAuthError, type Fetch } from "./google";
 import {
+  cancelSession,
   checkPolicy,
+  earlierName,
   fileSeen,
   filesSeen,
   fileStillThere,
@@ -295,5 +297,44 @@ describe("what Drive says of a file (v4.5, Q7)", () => {
     const seen = await filesSeen(slow, "token-1", ids);
     expect(seen.size).toBe(50);
     expect(most).toBe(8);
+  });
+});
+
+describe("cancelSession (v5.0 Leave out while uploading)", () => {
+  const answering = (status: number): Fetch =>
+    (async () => new Response(null, { status })) as unknown as Fetch;
+  it("sends a DELETE to the session address", async () => {
+    const calls: Array<{ url: string; method: string | undefined }> = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method });
+      return new Response(null, { status: 499 });
+    }) as unknown as Fetch;
+    await cancelSession(fetchImpl, { sessionUrl: "https://upload.example/s1" });
+    expect(calls).toEqual([{ url: "https://upload.example/s1", method: "DELETE" }]);
+  });
+  it("counts 499, 404 and 410 as cancelled", async () => {
+    for (const status of [499, 404, 410, 204]) {
+      await expect(
+        cancelSession(answering(status), { sessionUrl: "https://u/s" }),
+      ).resolves.toBeUndefined();
+    }
+  });
+  it("throws on another answer, so the step is kept for Try again", async () => {
+    await expect(
+      cancelSession(answering(503), { sessionUrl: "https://u/s" }),
+    ).rejects.toBeInstanceOf(DriveApiError);
+  });
+});
+
+describe("earlierName (v5.0 Earlier versions)", () => {
+  it("keeps a free name and adds (2), (3) before the extension on a clash", () => {
+    expect(earlierName("v1 - photo3.jpg", new Set())).toBe("v1 - photo3.jpg");
+    expect(earlierName("v1 - photo3.jpg", new Set(["v1 - photo3.jpg"]))).toBe(
+      "v1 - photo3 (2).jpg",
+    );
+    expect(
+      earlierName("v1 - photo3.jpg", new Set(["v1 - photo3.jpg", "v1 - photo3 (2).jpg"])),
+    ).toBe("v1 - photo3 (3).jpg");
+    expect(earlierName("notes", new Set(["notes"]))).toBe("notes (2)");
   });
 });

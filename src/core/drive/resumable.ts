@@ -171,6 +171,21 @@ export async function sessionStatus(
   throw new DriveApiError(`Upload status failed (${response.status})`, response.status);
 }
 
+/**
+ * Cancels a resumable session (a `DELETE` on its address; v5.0 Leave out while uploading, owner
+ * 18 Dec 2026): Google keeps nothing of it. Google answers 499 for a cancelled session; a session it
+ * no longer knows (404, 410) is as good as cancelled. Any other answer throws, so the caller keeps
+ * the step for a retry.
+ */
+export async function cancelSession(
+  fetchImpl: Fetch,
+  input: { sessionUrl: string },
+): Promise<void> {
+  const response = await fetchImpl(input.sessionUrl, { method: "DELETE" });
+  if ([200, 204, 404, 410, 499].includes(response.status)) return;
+  throw new DriveApiError(`Cancelling the upload failed (${response.status})`, response.status);
+}
+
 /** What Drive says of a file MaxOff made (v4.5 "Removed in Drive", Q7): there, gone, or in the bin. */
 export type FileSeen = "present" | "not_found" | "trashed";
 
@@ -353,7 +368,12 @@ export async function ensureSubfolders(
 /** `ensureSubfolders`, answering every folder of the path (the repair walks them; R3). */
 export async function ensureSubfolderChain(input: {
   parentDriveId: string;
-  top: string;
+  /**
+   * The first folder under the parent ("v2", an uploader's name). Null: none, the path's folders
+   * sit straight under the parent and a file with no path goes into the parent itself (v5.0 hand-in,
+   * owner 18 Dec 2026).
+   */
+  top: string | null;
   relativePath: string;
   store: SubfolderStore;
   make: (folder: { name: string; parentId: string }) => Promise<{ id: string }>;
@@ -373,8 +393,9 @@ export async function ensureSubfolderChain(input: {
 }): Promise<SubfolderChain> {
   const clean = cleanRelativePath(input.relativePath);
   const parts = clean === "" ? [] : clean.split("/");
-  const keys = ["", ...parts.map((_, i) => parts.slice(0, i + 1).join("/"))];
-  const names = [folderName(input.top), ...parts];
+  const pathKeys = parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+  const keys = input.top === null ? pathKeys : ["", ...pathKeys];
+  const names = input.top === null ? parts : [folderName(input.top), ...parts];
   let parent = input.parentDriveId;
   const ids: string[] = [];
   for (const [i, key] of keys.entries()) {
@@ -399,3 +420,17 @@ export async function ensureSubfolderChain(input: {
   }
   return { keys, names, ids };
 }
+
+/** The name the move gives a file in "Earlier versions" (" (2)" when the folder already holds it). */
+export function earlierName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) return name;
+  const ext = /(\.[^./ ]{1,12})$/.exec(name)?.[1] ?? "";
+  const stem = name.slice(0, name.length - ext.length);
+  for (let n = 2; ; n += 1) {
+    const candidate = `${stem} (${n})${ext}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** The task folder's "Earlier versions" subfolder (v5.0, owner 18 Dec 2026). */
+export const EARLIER_VERSIONS_FOLDER = "Earlier versions";

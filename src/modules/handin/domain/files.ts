@@ -69,6 +69,18 @@ export function versionFolderName(version: number): string {
   return `v${version}`;
 }
 
+/**
+ * Where a hand-in file goes inside the task folder (owner 18 Dec 2026: one folder, no `v‹n›/`): a
+ * file with no folder at the top ("v2 - clip.mp4", named by the database); a laptop's picked folder
+ * under its top folder with the version prefix ("v2 - Day 1/Cam B"), the file keeping its name.
+ */
+export function handinFolderPath(version: number, relativePath: string): string {
+  if (!Number.isInteger(version) || version < 1) throw new RangeError("A version starts at 1.");
+  if (relativePath === "") return "";
+  const [top, ...rest] = relativePath.split("/");
+  return [`v${version} - ${top}`, ...rest].join("/");
+}
+
 /** The version the next Mark done writes: one after the last handed-in version. */
 export function openVersion(handedInVersions: readonly number[]): number {
   return handedInVersions.reduce((max, v) => Math.max(max, v), 0) + 1;

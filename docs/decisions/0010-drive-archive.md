@@ -47,3 +47,19 @@ The owner decided on 25 Nov 2026 (#89 7161998756) that Crew hand in photos and v
 - **Code placement:** the Google half (opening a resumable session with a fixed name, parent and size; asking Google for a finished file's size, parent and MD5) sits in `core/drive` beside v4.0; the browser half (chunked upload to a session address, resume, a few files at a time, a per-file MD5) in a new `core/upload` with no database access. v5.0's hand-in ships them first; v4.5's upload page will use the same two. The hand-in's own rules, data, actions and screens are `modules/handin`.
 - **Gate before v5.0 is READY:** a real browser on the preview origin resumes a session it was handed (Google's 308 answers expose `Range` across origins), checked once against the real Google on staging; the e2e suite checks the same flow against a fake Google.
 - Unchanged: the account and its connection are the Owner's; tokens never reach the browser; Crew never get Drive access through MaxOff.
+
+## Amendment 2026-12-18: Leave out frees the space; one folder with version-prefixed names (owner 18 Dec)
+
+The owner decided on 18 Dec 2026, after the final v5.0 walk, two changes to the hand-in rules above, both in v5.0 before its release (v5.0 never shipped, so no production data moves):
+
+- **A. Leave out frees the space.** A wrong 5–6 GB file must not keep using the studio's Drive.
+  - Left out **while it uploads**: the Worker cancels its resumable session at Google (a `DELETE` on the session address), so nothing is kept; the row reads "Left out", with nothing to restore.
+  - Left out **once In Drive, before the version is handed in**: the Worker moves the file to **Drive's trash** (`files.update trashed=true`; `drive.file` covers files MaxOff made). It can be restored there for 30 days, and from MaxOff with **Put back** (`trashed=false`) until Mark done.
+  - **After Mark done a version's files are locked**: nothing handed in is ever trashed, deleted or left out.
+  - A trash or cancel that fails keeps the file and its record, says so, and can be tried again. History records who left out what, when, and that it went to the trash.
+- **B. One folder, version-prefixed names, "Earlier versions".** The final files of a task sit together.
+  - **No `v1/`, `v2/` subfolders.** Hand-in files go straight into the task folder, named `v‹n› - ‹original name›` (extension kept; a clash within a version gets " (2)"). A laptop's picked folder keeps its folders under a prefixed top folder (`v‹n› - ‹folder›/…`).
+  - **Request changes names the files to redo:** the reviewer ticks the latest version's files that need redoing (none is allowed, for "add one more photo") beside the reason (still required).
+  - **When the next version is handed in**, the ticked older files are **moved** (`addParents`/`removeParents`, no copy, no space) into one subfolder **"Earlier versions"** of the task folder. The task folder's top level is then the current final set. Moves are server-side, retried and audited.
+  - Upload-link uploads keep their own uploader folders (unchanged).
+- **This replaces two lines of the 2026-11-25 amendment:** "One subfolder per hand-in version" and "MaxOff never deletes, moves or trashes a hand-in file". What stays: originals are never re-encoded or renamed after upload, nothing handed in is deleted, MaxOff never deletes a file outright (the trash is Drive's, restorable), and the person's own file name follows the version prefix.

@@ -384,6 +384,8 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
 - **Neutral, always:** the focus ring (`ring` = `foreground`, 2 px with an offset), caret,
   `accent-color` and `::selection`, selected tabs, the active nav item, a selected radio or
   checkbox (`strong`), a ticked stage.
+- **An unticked checkbox** draws its edge in `control-border` (≥ 3:1 against the card, WCAG 1.4.11),
+  never the faint `input` line (owner's v5.0 walk, 18 Dec 2026).
 - **Enforcement:** the lint rule `BUTTON_COLOUR_SELECTORS` (no colour classes on a button outside
   `core/ui/primitives`), the lint rule `maxoff/design-tokens` (§8), and the e2e fixture
   (`e2e/fixtures.ts`, every spec) that fails a test whose layer ever shows two solid commits or a
@@ -411,7 +413,8 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
 
 ## 6. Spacing and layout
 - A 4 px grid (Tailwind's spacing scale); hairline borders; **dashed borders mean "empty" only**.
-- **The task page in two columns (v5.0 layout, owner 18 Dec 2026):** a container query on the content width, as Today's columns: **two columns from 56rem (896 px)**, the work on the left and, on the right (`w-64`, `lg:w-80`, sticky), the action box (what's needed, the role's one action, Remind) over Details. Below 56rem, from `md` up (a smaller laptop window, half a screen, a tablet), **one column in the phone's order**: the action box at the top of the work (not a sticky bar), then Hand-in, Brief, Stages, then People and About the task. Below `md`, the phone (the sticky bar). The column wrappers are `contents` below 56rem and each block is placed by `order-*`; resizing only reflows, nothing remounts. The skeleton uses the same query.
+- **The task page in two columns (v5.0 layout, owner 18 Dec 2026):** a container query on the content width, as Today's columns: **two columns from 56rem (896 px)**, the work on the left and, on the right (`w-64`, `lg:w-80`, sticky), the action box (what's needed, the role's one action, Remind) over Details. Below 56rem, from `md` up (a smaller laptop window, half a screen, a tablet), **one column in the phone's order**: the action box at the top of the work (not a sticky bar), then Hand-in, Brief, Stages, then People and About the task. Below `md`, the phone (the sticky bar). The column wrappers are `contents` below 56rem and each block is placed by `order-*`; resizing only reflows, nothing remounts. The skeleton uses the same query. **Its work column draws only the first block's head** (the Hand-in panel's head row and one line; owner's walk 18 Dec, B4): the task's type and stages are not known before the task is, so no button row and no stage rows are guessed; the page grows down from that block, a task with no hand-in shows its Brief in its place, and nothing above it moves (traced for both kinds in `loading-screens.spec`). The trade-off: a hand-in task's skeleton is less detailed below its first line.
+- **The right column sticks below the top bar** (`top: --app-top-bar-h + 1rem`), and the phone's sticky action row is `z-auto` from `md` (a flex item keeps its z-index; walk B2: it drew over the views' bar).
 - **A detail page in two columns (the client Overview, owner 17 Dec 2026):** from `lg`, the work on the left (`minmax(0,1.5fr)`) and the record on the right (`minmax(0,1fr)`); on a phone one column, each block placed by `order-*` in the order its role reads it (the column wrappers are `contents` below `lg`). The skeleton uses the same grid and order.
 - **One header bar on a phone (L4):** the page's own title bar (`PageHeader`), 44 px, sticky at
   the top edge: the back chevron (on a top-level tab instead the small MaxOff mark, which goes home

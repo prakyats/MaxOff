@@ -11,16 +11,21 @@ import {
   UploadPolicyError,
 } from "@/core/drive/resumable";
 import {
+  driveCancelSession,
   driveFileFacts,
   driveFilesSeen,
+  driveMoveToEarlier,
+  driveSetTrashed,
+  earlierName,
   openUploadSession,
   unsealSession,
 } from "@/core/drive/upload-session";
+import { captureException } from "@/core/observability/capture";
 import { AppError } from "@/core/errors";
 import { resolveAppOrigin } from "@/core/lib/app-url";
 import { systemClock, todayIST } from "@/core/time";
 
-import { versionFolderName } from "../domain/files";
+import { handinFolderPath } from "../domain/files";
 import type { FileState } from "../domain/summary";
 
 /**
@@ -48,6 +53,17 @@ export type HandinFile = {
   afterHandin: boolean;
   /** Only for the Owner and the task's Admins (Q6); null for everyone else. */
   driveFileId: string | null;
+  /** Owner 18 Dec 2026: its name in Drive ("v2 - clip.mp4"), once its session opened. */
+  driveName: string | null;
+  /** Left out and moved to Drive's trash (Put back restores it until Mark done). */
+  trashedAt: string | null;
+  /** A Drive step owed after Leave out or Put back, and whether Drive refused it (Try again). */
+  cleanup: "cancel" | "trash" | "untrash" | null;
+  cleanupFailed: boolean;
+  /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
+  redo: boolean;
+  redoneIn: number | null;
+  movedEarlier: boolean;
 };
 
 export type HandinVersion = {
@@ -87,6 +103,13 @@ type RawFile = {
   check_kind: "md5" | "size_only" | null;
   after_handin: boolean;
   drive_file_id: string | null;
+  drive_name?: string | null;
+  trashed_at?: string | null;
+  cleanup?: HandinFile["cleanup"];
+  cleanup_failed?: boolean;
+  redo?: boolean;
+  redone_in?: number | null;
+  moved_earlier?: boolean;
 };
 
 type RawVersion = {
@@ -127,6 +150,13 @@ function toFile(raw: RawFile): HandinFile {
     checkKind: raw.check_kind,
     afterHandin: raw.after_handin,
     driveFileId: raw.drive_file_id,
+    driveName: raw.drive_name ?? null,
+    trashedAt: raw.trashed_at ?? null,
+    cleanup: raw.cleanup ?? null,
+    cleanupFailed: raw.cleanup_failed ?? false,
+    redo: raw.redo ?? false,
+    redoneIn: raw.redone_in ?? null,
+    movedEarlier: raw.moved_earlier ?? false,
   };
 }
 
@@ -291,6 +321,12 @@ export async function startFile(input: {
   if (readError) throw readError;
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
+  // Owner 18 Dec 2026: its name in Drive, "v‹n› - ‹name›" (" (2)" on a clash), decided once.
+  const { data: driveRows, error: driveError } = await service.rpc("handin_file_drive", {
+    p_file_id: fileId,
+  });
+  if (driveError) throw driveError;
+  const driveName = driveRows?.[0]?.drive_name ?? file.name;
   if (raw.outcome === "resume" && file.session_uri_encrypted && !input.sessionGone) {
     return {
       kind: "open",
@@ -310,11 +346,12 @@ export async function startFile(input: {
       orgId: task.orgId,
       accountId: file.account_sub,
       task: task.folder,
-      top: versionFolderName(file.version),
-      relativePath: file.relative_path,
+      // One task folder (owner 18 Dec 2026): no version folder; a picked folder's top takes the prefix.
+      top: null,
+      relativePath: handinFolderPath(file.version, file.relative_path),
       subfolders: versionFolders(input.taskId, file.version, file.account_sub),
       file: {
-        name: file.name,
+        name: driveName,
         size: Number(file.size_bytes),
         mimeType: input.mimeType ?? "",
         description: `Handed in on MaxOff: ${origin}/tasks/${input.taskId} (v${file.version})`,
@@ -426,13 +463,201 @@ export async function finishFile(input: {
   return outcome === "done" ? "done" : "failed";
 }
 
-export async function leaveOut(fileId: string, onBehalfOf: string | null): Promise<void> {
+/** What a Leave out, a Put back or a Try again did in Drive (owner 18 Dec 2026). */
+export type CleanupOutcome =
+  { step: "none" } | { step: "cancel" | "trash" | "untrash"; ok: boolean };
+
+/**
+ * The Drive step a file is owed after Leave out or Put back (owner 18 Dec 2026), done by the Worker
+ * once the member's own call has decided: cancel a session still open, trash a file in Drive, or
+ * untrash it. The outcome is recorded either way; a failure keeps the step for Try again.
+ */
+async function runCleanup(fileId: string): Promise<CleanupOutcome> {
+  const service = createServiceSupabase();
+  const { data: rows, error } = await service.rpc("handin_file_drive", { p_file_id: fileId });
+  if (error) throw error;
+  const file = rows?.[0];
+  const step = file?.cleanup;
+  if (!file || (step !== "cancel" && step !== "trash" && step !== "untrash"))
+    return { step: "none" };
+  const { data: orgRow, error: orgError } = await service
+    .from("handin_files")
+    .select("org_id")
+    .eq("id", fileId)
+    .single();
+  if (orgError) throw orgError;
+  let ok = true;
+  let problem: string | null = null;
+  try {
+    if (step === "cancel") {
+      if (file.cancel_session_encrypted) {
+        await driveCancelSession({
+          sealedSession: file.cancel_session_encrypted,
+          fetchImpl: fetch,
+        });
+      }
+    } else if (file.drive_file_id) {
+      await driveSetTrashed({
+        service,
+        orgId: orgRow.org_id,
+        driveFileId: file.drive_file_id,
+        trashed: step === "trash",
+        fetchImpl: fetch,
+        now: systemClock(),
+      });
+    }
+  } catch (caught) {
+    ok = false;
+    problem = caught instanceof Error ? caught.message.slice(0, 200) : "Drive did not answer.";
+    captureException(caught);
+  }
+  const { error: doneError } = await service.rpc("handin_cleanup_done", {
+    p_file_id: fileId,
+    p_ok: ok,
+    ...(problem ? { p_error: problem } : {}),
+  });
+  if (doneError) throw doneError;
+  return { step, ok };
+}
+
+/**
+ * Leave out (owner 18 Dec 2026: it frees the space): the member's call decides and records it; then
+ * a file still uploading has its session cancelled and a file in Drive goes to Drive's trash.
+ */
+export async function leaveOut(fileId: string, onBehalfOf: string | null): Promise<CleanupOutcome> {
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc("handin_file_left_out", {
     p_file_id: fileId,
     ...(onBehalfOf ? { p_on_behalf_of: onBehalfOf } : {}),
   });
   if (error) throw error;
+  return runCleanup(fileId);
+}
+
+/** Put back a file moved to Drive's trash, until Mark done (owner 18 Dec 2026). */
+export async function putBack(fileId: string, onBehalfOf: string | null): Promise<CleanupOutcome> {
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("handin_file_put_back", {
+    p_file_id: fileId,
+    ...(onBehalfOf ? { p_on_behalf_of: onBehalfOf } : {}),
+  });
+  if (error) throw error;
+  return runCleanup(fileId);
+}
+
+/** Try again on a Drive step that failed (owner 18 Dec 2026). */
+export async function retryCleanup(
+  fileId: string,
+  onBehalfOf: string | null,
+): Promise<CleanupOutcome> {
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("handin_cleanup_retry", {
+    p_file_id: fileId,
+    ...(onBehalfOf ? { p_on_behalf_of: onBehalfOf } : {}),
+  });
+  if (error) throw error;
+  return runCleanup(fileId);
+}
+
+/**
+ * "Earlier versions" (owner 18 Dec 2026): the files ticked for redo whose next version is handed in
+ * move out of the task folder's top into its "Earlier versions" subfolder. The Worker, by service
+ * role; every outcome recorded (a failure stays due for the next look). Returns how many moved.
+ */
+export async function moveRedoneFiles(taskId: string): Promise<number> {
+  const service = createServiceSupabase();
+  const { data: due, error } = await service.rpc("handin_redo_claim", { p_task_id: taskId });
+  if (error) throw error;
+  if (!due || due.length === 0) return 0;
+  const accountSub = due[0]!.account_sub;
+  const [{ data: folder, error: folderError }, { data: moved, error: movedError }] =
+    await Promise.all([
+      service
+        .from("drive_folders")
+        .select("org_id, drive_folder_id")
+        .eq("kind", "task")
+        .eq("task_id", taskId)
+        .eq("account_sub", accountSub)
+        .maybeSingle(),
+      service
+        .from("handin_redo")
+        .select("handin_files(name, drive_name, relative_path, version)")
+        .eq("task_id", taskId)
+        .not("moved_at", "is", null),
+    ]);
+  if (folderError) throw folderError;
+  if (movedError) throw movedError;
+  if (!folder) return 0;
+  const nameIn = (f: {
+    name: string;
+    drive_name: string | null;
+    relative_path: string;
+    version: number;
+  }) => (f.relative_path === "" ? (f.drive_name ?? f.name) : `v${f.version} - ${f.name}`);
+  const taken = new Set<string>();
+  for (const row of moved ?? []) {
+    const f = row.handin_files as unknown as Parameters<typeof nameIn>[0] | null;
+    if (f) taken.add(nameIn(f));
+  }
+  const files = due
+    .filter((row) => row.account_sub === accountSub && row.drive_file_id && row.drive_parent_id)
+    .map((row) => {
+      const name = earlierName(
+        nameIn({
+          name: row.name,
+          drive_name: row.drive_name,
+          relative_path: "",
+          version: row.version,
+        }),
+        taken,
+      );
+      taken.add(name);
+      return {
+        key: row.redo_id,
+        driveFileId: row.drive_file_id,
+        fromFolderId: row.drive_parent_id,
+        name,
+      };
+    });
+  let count = 0;
+  await driveMoveToEarlier({
+    service,
+    orgId: folder.org_id,
+    taskFolderId: folder.drive_folder_id,
+    earlier: {
+      async find() {
+        const { data, error: findError } = await service.rpc("handin_earlier_folder_find", {
+          p_task_id: taskId,
+          p_account_sub: accountSub,
+        });
+        if (findError) throw findError;
+        return data ?? null;
+      },
+      async put(id, replace) {
+        const { data, error: putError } = await service.rpc("handin_earlier_folder_put", {
+          p_task_id: taskId,
+          p_account_sub: accountSub,
+          p_folder_id: id,
+          p_replace: replace,
+        });
+        if (putError) throw putError;
+        return data ?? id;
+      },
+    },
+    files,
+    async moved(key, outcome) {
+      if (outcome.ok) count += 1;
+      const { error: movedErr } = await service.rpc("handin_redo_moved", {
+        p_redo_id: key,
+        p_ok: outcome.ok,
+        ...(outcome.ok ? {} : { p_error: outcome.error }),
+      });
+      if (movedErr) throw movedErr;
+    },
+    fetchImpl: fetch,
+    now: systemClock(),
+  });
+  return count;
 }
 
 /** Approvals' "v2 · 14 files": per handed-in version id, its files in Drive (tasks the caller sees). */
@@ -529,7 +754,7 @@ async function recordSeen(
   return { checked, skipped: withIds.length - checked };
 }
 
-export type HandinDailyReport = { checked: number; skipped: number };
+export type HandinDailyReport = { checked: number; skipped: number; moved?: number };
 
 /**
  * The daily "Removed in Drive" pass (WORKFLOWS §5C), run after `drive_space_check`: handed-in
@@ -554,6 +779,17 @@ export async function runHandinDailyCheck(now: Date): Promise<HandinDailyReport>
     const part = await recordSeen(service, orgId, files, now);
     report.checked += part.checked;
     report.skipped += part.skipped;
+  }
+  // Owner 18 Dec 2026: files ticked for redo still waiting to move into "Earlier versions" (a move
+  // that failed on the task page) are moved again here; one task's failure never stops the rest.
+  const { data: redo, error: redoError } = await service.rpc("handin_redo_due", { p_limit: 50 });
+  if (redoError) throw redoError;
+  for (const row of redo ?? []) {
+    try {
+      report.moved = (report.moved ?? 0) + (await moveRedoneFiles(row.task_id));
+    } catch (caught) {
+      captureException(caught);
+    }
   }
   return report;
 }

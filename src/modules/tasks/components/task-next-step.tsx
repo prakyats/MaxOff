@@ -18,6 +18,7 @@ import { acknowledgeTask, reviewTask, setTaskApprover, startTask } from "../acti
 import type { NextStep } from "../domain/page";
 import type { ActingFor } from "../domain/task";
 
+import { type RedoChoice, TaskRedoFiles } from "./task-redo-files";
 import { useTaskView } from "./task-view";
 
 /**
@@ -61,6 +62,7 @@ export function TaskNextStep({
   primaryName,
   doneExtra,
   handin = false,
+  redoChoices = [],
 }: {
   taskId: string;
   dueAt: string;
@@ -79,8 +81,14 @@ export function TaskNextStep({
    * name the files (WORKFLOWS §5C, Q5: the reason only, no file ticks).
    */
   handin?: boolean;
+  /**
+   * v5.0 (owner 18 Dec 2026): the latest handed-in version's files in Drive, for the reviewer to
+   * tick the ones to redo in Request changes.
+   */
+  redoChoices?: readonly RedoChoice[];
 }) {
   const { dialog, setDialog } = useTaskView();
+  const [redo, setRedo] = useState<Set<string>>(() => new Set());
   const keyboard = isKeyboardOpen(useKeyboard());
   const [doneLoaded, setDoneLoaded] = useState(false);
   const action = useAction(async (work: () => Promise<unknown>) => {
@@ -211,7 +219,10 @@ export function TaskNextStep({
       />
       <ReasonDialog
         open={dialog === "reject"}
-        onOpenChange={(open) => setDialog(open ? "reject" : null)}
+        onOpenChange={(open) => {
+          if (!open) setRedo(new Set());
+          setDialog(open ? "reject" : null);
+        }}
         title="Request changes"
         description={
           handin
@@ -220,15 +231,29 @@ export function TaskNextStep({
         }
         label="What needs to change?"
         placeholder={
-          handin ? "Name the files that need changes, and say what to fix." : "Say what to fix."
+          handin && redoChoices.length > 0
+            ? "Say what to fix."
+            : handin
+              ? "Name the files that need changes, and say what to fix."
+              : "Say what to fix."
         }
         submitLabel="Request changes"
         onSubmit={async (reason) =>
-          toastResult(await reviewTask({ taskId, decision: "rejected", reason }), {
-            success: "Changes requested",
-          })
+          toastResult(
+            await reviewTask({
+              taskId,
+              decision: "rejected",
+              reason,
+              ...(handin && redoChoices.length > 0 ? { redoFileIds: [...redo] } : {}),
+            }),
+            { success: "Changes requested" },
+          )
         }
-      />
+      >
+        {handin ? (
+          <TaskRedoFiles files={redoChoices} ticked={redo} onTickedChange={setRedo} />
+        ) : null}
+      </ReasonDialog>
       <ConfirmDialog
         destructive
         open={dialog === "takeOver"}

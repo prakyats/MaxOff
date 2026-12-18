@@ -453,17 +453,17 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'Tap "Open in Drive" on a file, or "Open the v2 folder in Drive" for all of them. They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
-                'Approve, or tap "Request changes" and name the files that need changing.',
+                'Tap "Open in Drive" on a file, or "Open the folder in Drive" for the task folder. Every version\'s files sit in it, named "v1 - …", "v2 - …". They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
+                'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
               ],
             },
             {
               kind: "next",
-              text: "After Request changes, new files go into the next version's folder; earlier versions never change.",
+              text: 'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
             },
             {
               kind: "note",
-              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
+              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive: hand-ins straight in, named "v1 - …", "v2 - …" (redone files later move into "Earlier versions"); the upload link\'s in a folder per person.',
             },
             {
               kind: "note",

@@ -49,6 +49,7 @@ export function taskItem(
     note: submission?.note ?? null,
     lateReason,
     approvedLabel: owner ? `Approved ${row.title}` : `Checked ${row.title}: on to the Owner`,
+    hasFiles: submission ? (files?.[submission.id] ?? 0) > 0 : false,
   };
 }
 

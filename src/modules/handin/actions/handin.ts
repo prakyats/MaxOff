@@ -18,12 +18,39 @@ import * as repo from "../data/handin";
 
 const leaveOutSchema = z.object({ fileId: z.uuid(), onBehalfOf: z.uuid().nullable() });
 
+/**
+ * Leave out (owner 18 Dec 2026: it frees the space). The answer says what Drive did: a file in
+ * Drive moved to its trash (or not, when Drive refused: the file is kept and Try again shows), a
+ * file on its way cancelled.
+ */
 export const leaveOutFile = action(
-  async (input: z.input<typeof leaveOutSchema>): Promise<Result<null>> => {
+  async (input: z.input<typeof leaveOutSchema>): Promise<Result<repo.CleanupOutcome>> => {
     const data = leaveOutSchema.parse(input);
     await assertPermission("tasks.work");
-    await repo.leaveOut(data.fileId, data.onBehalfOf);
+    const outcome = await repo.leaveOut(data.fileId, data.onBehalfOf);
     revalidateScreens();
-    return ok(null);
+    return ok(outcome);
+  },
+);
+
+/** Put back a file moved to Drive's trash, until Mark done (owner 18 Dec 2026). */
+export const putBackFile = action(
+  async (input: z.input<typeof leaveOutSchema>): Promise<Result<repo.CleanupOutcome>> => {
+    const data = leaveOutSchema.parse(input);
+    await assertPermission("tasks.work");
+    const outcome = await repo.putBack(data.fileId, data.onBehalfOf);
+    revalidateScreens();
+    return ok(outcome);
+  },
+);
+
+/** Try again on a trash, a cancel or a put back Drive refused (owner 18 Dec 2026). */
+export const retryFileCleanup = action(
+  async (input: z.input<typeof leaveOutSchema>): Promise<Result<repo.CleanupOutcome>> => {
+    const data = leaveOutSchema.parse(input);
+    await assertPermission("tasks.work");
+    const outcome = await repo.retryCleanup(data.fileId, data.onBehalfOf);
+    revalidateScreens();
+    return ok(outcome);
   },
 );

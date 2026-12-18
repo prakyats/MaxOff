@@ -728,7 +728,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted, and it stays in the studio\'s Drive because MaxOff never deletes files. A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
+              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once and nothing of it is kept; one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -751,7 +751,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'If a reviewer wants changes, the task comes back to you as "Changes requested". Stages open up again. In the Hand-in panel your next version (v2, v3…) is open for files, under the line "Changes requested by ‹name› on v1" with their reason. The v2 · v1 switch above it shows your earlier version; the one sent back has a dot.',
+              text: 'If a reviewer wants changes, the task comes back to you as "Changes requested". Stages open up again. In the Hand-in panel your next version (v2, v3…) is open for files, under the line "Changes requested by ‹name› on v1" with their reason; the files they want redone are named in it ("Redo: v1 - photo3.jpg") and marked "To redo" on v1. The v2 · v1 switch above it shows your earlier version; the one sent back has a dot. When you hand in v2, the redone v1 files move into the task folder\'s "Earlier versions".',
             },
             {
               kind: "steps",

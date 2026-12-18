@@ -1,6 +1,7 @@
 import { CalendarClockIcon, ChevronRightIcon, CircleAlertIcon, FlagIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { type ReactNode, Suspense } from "react";
 
 import { ACTIVITY_LIMIT } from "@/core/activity";
@@ -8,6 +9,7 @@ import { CustomFieldsView } from "@/core/custom-fields/components/custom-fields-
 import { displayName } from "@/core/lib/display-name";
 import { startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
+import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { formatDateTime, formatIST, systemClock, todayIST } from "@/core/time";
@@ -57,7 +59,7 @@ import {
   type PeopleIndex,
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
-import { readHandin } from "@/modules/handin";
+import { moveRedoneFiles, readHandin } from "@/modules/handin";
 import { cardShown, readUploadCardForPage, UploadsCardBody } from "@/modules/uploads";
 import { UploadsCardLazy } from "@/modules/uploads/components/uploads-card-lazy";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
@@ -229,6 +231,24 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         reason: task.holdReason,
       })
     : null;
+  // v5.0 (owner 18 Dec 2026): the hand-in read is drawn with the page (the panel awaits it too):
+  // the reviewer ticks the latest version's files to redo, and files ticked in an earlier send-back
+  // whose next version is now handed in move into "Earlier versions" after the response.
+  const handinNow = hasHandin ? await handinRead : null;
+  const latestHandedIn = handinNow?.versions.find((version) => version.handedIn) ?? null;
+  const redoChoices =
+    actions.review && latestHandedIn
+      ? latestHandedIn.files
+          .filter((file) => file.state === "done")
+          .map((file) => ({ id: file.id, name: file.driveName ?? file.name }))
+      : [];
+  if (
+    handinNow?.versions.some((version) =>
+      version.files.some((file) => file.redoneIn !== null && !file.movedEarlier),
+    )
+  ) {
+    after(() => moveRedoneFiles(task.id).catch(captureException));
+  }
   // PP-crew-8: the one next step is the header's primary action on a laptop and the sticky bar
   // at a phone's foot: one element (`primaryOwnBar`), so its dialogs mount once.
   const stepBar = (
@@ -249,6 +269,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         ) : undefined
       }
       handin={hasHandin}
+      redoChoices={redoChoices}
     />
   );
 

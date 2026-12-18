@@ -183,7 +183,13 @@ const reason = z
 
 export const reviewSchema = z.discriminatedUnion("decision", [
   z.object({ taskId: z.uuid(), decision: z.literal("approved") }),
-  z.object({ taskId: z.uuid(), decision: z.literal("rejected"), reason }),
+  z.object({
+    taskId: z.uuid(),
+    decision: z.literal("rejected"),
+    reason,
+    // v5.0 (owner 18 Dec 2026): the handed-in files ticked to redo; none is allowed.
+    redoFileIds: z.array(z.uuid()).max(2000).optional(),
+  }),
 ]);
 export type ReviewInput = z.input<typeof reviewSchema>;
 
