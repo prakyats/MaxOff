@@ -54,7 +54,18 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
   - Reorder and review tests tap Edit stages; Remind uses `:visible`; hand-in "Handed in"; trace selectors updated.
 - Local results: check green (/tasks/[id] 829.9 KB, budget 835 KB, not raised). Handin 15/15. task-page, tasks, layout, loading-screens, approvals and back-gesture: 390 passed; 5 failed, all the known local `/reports` traces.
 
+## Final walk fixes (18 Dec, after c18c847; 18/20 passed)
+- B2: StickyActions kept z-30 as a flex item on md, drawing over the views bar (z-20) in one column: `md:z-auto`.
+- N1: the right column sticks at the top bar's height + 1rem (was 1.5rem, under the bar); the skeleton too.
+- B3: the "Sending…" bubble and the field clear ran inside useAction's transition (held until the send ended); they now run in the submit handler before `action.run(sent, takeBack)`.
+- B4: the type and stages can't be known at skeleton time; the work skeleton is the panel's head row and one line only (no buttons, no stages). The loading trace drops "first stage".
+- B6: guide admin.ts and crew.ts describe the v2 · v1 switch, its dot and "Changes requested by … on v1".
+- N2: Edit stages closes when the task's state moves on (lockedNote / held / completed change).
+- N3: rows say "Starting…" until the first byte leaves (core/drive and core/upload are unchanged from main).
+- N4: the shared checkbox's unchecked edge is `control-border` (3.66:1), not `input` (1.3:1).
+- B1: not reproduced on the v5.0 build (right title after each move, history and task → task); the known v2.0 lag during loading (IDEAS). B5: from main, in IDEAS. NOT NOW items: in IDEAS.
+- Spec: `e2e/task-walk-fixes.spec.ts` (B2 at 960, N1, B3 with the send held, N2, B4 no-hand-in skeleton).
+
 ## Next
-1. **READY sent to the advisor (18 Dec)** for head c18c847 (PR #230): run 50247906531 green; A/B PASS O/A/C; staging probes under 600 ms on the touched routes; 1024/900 shots shared; budget flag /tasks/[id] 829.0 of 835 KB. Waiting on the Owner's re-walk of `docs/handoff/v50-owner-walk-script.md` on the phase preview. No push until the advisor says so.
-2. Local docs commits for the follow-up docs PR after #230 merges (not on #230): 4ce2550, a2767be, f2d8908, 12da40c, 4874d5c, plus this handoff update.
-3. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).
+1. Commit the fixes, ask the advisor for ONE push with the full sha; the PR #230 run is the one full run; then the A/B and staging probes for the touched routes, and the Owner's re-walk (the walk script's "Re-walk of the 18 Dec fixes" section).
+2. Local docs commits for the follow-up docs PR after #230 merges (never on #230).

@@ -1,6 +1,6 @@
 # MaxOff v5.0 "Hand in work" and the new task page: the Owner's walk (about 30 minutes)
 
-Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `c18c8470` (any later commit is docs only)), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
+Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `5ab74ba8` (any later commit is docs only)), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
 You need three sign-ins: you (Owner), the test Admin, the test Crew member.
 Before you start, have ready:
 - the studio Drive connected on the preview (Settings → Google Drive says "Connected");
@@ -9,6 +9,18 @@ Before you start, have ready:
 - on the Crew member's phone, two photos and one short video.
 
 Each step: **do this → you should see this.** Anything that moves on its own, jumps, or looks different from this list is a bug: tell me.
+
+## Re-walk of the 18 Dec fixes only (about 10 minutes)
+The 18 steps that passed on 18 Dec are not walked again. On the new candidate:
+1. **Admin, laptop, window about 960 px wide (one column):** open a task waiting for your check, scroll down → the Work · Chat bar with the short title stays on top; Approve and Request changes slide under it, never over it.
+2. **Same, window wide (two columns), scroll down** → the right column's first line ("Check the hand-in…") stays below the top bar.
+3. **Crew, chat (any width, try a ~500 px window too):** type a message, tap Send → it shows at once in the chat as "Sending…" and the box empties; a moment later it is sent.
+4. **Open the Meeting task** (from Tasks, and once by its address) → while it loads, one short block is drawn where the Brief then appears; no Hand-in box, no stage rows, nothing jumps.
+5. **Admin, a task you tapped Edit stages on, then the Crew hands it in** → under "Locked while it's with the reviewers" there is no "Add stage" until you tap Edit stages.
+6. **Crew, add one photo** → the row says "Starting…" for a few seconds, then "Uploading" with a percentage, then "In Drive".
+7. **Owner, Settings → Task types → edit a type** → the unticked "Has hand-in" box has a clearly visible edge (every checkbox in MaxOff is the same).
+8. **Guide, as Admin and as Crew → Tasks** → it describes the v2 · v1 switch with its dot and the "Changes requested by … on v1" line.
+9. **Tab title:** after opening a task, the browser tab names that task once the page has loaded (for a moment during loading it can still show the previous page: a known lag since v2.0, in IDEAS). **/my-day as Owner** still opens the "no access" screen: from before v5.0, in IDEAS.
 
 ## As Owner: the setting (about 3 minutes)
 
