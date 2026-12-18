@@ -1,6 +1,6 @@
 # MaxOff v5.0: hand in your work (release notes, draft)
 
-**Not released yet.** Release candidate: `phase-v50c` @ `5ab74ba8` (any later commit is docs only). Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after the phone walk.
+**Not released yet.** Release candidate: `phase-v50c` @ `9ebd1a14` (any later commit is docs only). Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after the phone walk.
 This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 
 ## What the team will notice
@@ -19,14 +19,15 @@ This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 - **Mark done hands them in.** The sheet says what goes with it, for example "Hand-in v1 · 12 files". If changes are requested, new files go into v2. v1 stays exactly as it was.
 - **A file says "Starting…" for a few seconds** while Google gets ready for it (longer for a version's first file, while its folders are made), then "Uploading" with its percentage.
 - **Keep MaxOff open until every file says "In Drive".** Uploads keep going while you move around MaxOff. A lost connection carries on by itself. Closing MaxOff stops them.
-- **Added the wrong file?** Tap **Leave out** on it before Mark done. It isn't counted. It stays in the studio Drive, because MaxOff never deletes files.
+- **Added the wrong file?** Tap **Leave out** on it before Mark done. It isn't counted, and it doesn't use the studio Drive's space: one still uploading stops at once and nothing is kept; one already in Drive moves to Drive's trash (restorable there for 30 days), and **Put back** brings it back until you mark the task done.
+- **Your files are named with their version** in the task folder ("v1 - photo1.jpg", "v2 - …"): no v1/v2 folders. If changes are requested, the files to redo are named in the reason ("Redo: v1 - photo3.jpg").
 - **Files are optional.** A task with nothing to hand in is marked done with a note, as before. Meetings, calls and other types the Owner sets to "no hand-in" in Settings → Task types show no Hand-in panel at all.
 - Everyone on the task can add files; only the primary owner marks it done.
 
 ### Admins
 - **See what was handed in.** On the task page, the Hand-in panel shows each version (v1, v2…): who handed it in, when, the note, and each file's name and size; a sent-back version shows the reason. The old "Hand-in" card is gone on these tasks: everything is in Files. Approvals says it too ("v2 · 14 files").
-- **Open in Drive.** On the tasks you created, approve, or run for a freelancer you coordinate, each file has **Open in Drive**, and there's a link to the whole version's folder. They open in the studio's Google Drive, so use the studio's account in your browser.
-- **Request changes asks for the files by name.** The box now says "Name the files that need changes, and say what to fix."
+- **Open in Drive.** On the tasks you created, approve, or run for a freelancer you coordinate, each file has **Open in Drive**, and "Open the folder in Drive" opens the task folder (every version's files are in it). They open in the studio's Google Drive, so use the studio's account in your browser.
+- **Request changes: tick the files to redo.** The sheet lists the version's files with checkboxes (none is fine), beside the reason. When the redo is handed in, the ticked files move into the task folder's **"Earlier versions"** folder, so the task folder always holds the final set. In MaxOff they read "Redone in v2".
 - **Flags, not blocks.** A file deleted in Drive shows "Removed in Drive". Programs and web pages show "Check before opening".
 
 ### Owner

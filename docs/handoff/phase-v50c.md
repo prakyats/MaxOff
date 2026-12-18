@@ -58,13 +58,24 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - B2: StickyActions kept z-30 as a flex item on md, drawing over the views bar (z-20) in one column: `md:z-auto`.
 - N1: the right column sticks at the top bar's height + 1rem (was 1.5rem, under the bar); the skeleton too.
 - B3: the "Sending…" bubble and the field clear ran inside useAction's transition (held until the send ended); they now run in the submit handler before `action.run(sent, takeBack)`.
-- B4: the type and stages can't be known at skeleton time; the work skeleton is the panel's head row and one line only (no buttons, no stages). The loading trace drops "first stage".
+- B4: the type and stages can't be known at skeleton time; the work skeleton is the panel's head row and one line only (no buttons, no stages). The loading trace drops "first stage" and gains a no-hand-in entry ("first block" = the Brief). Trade-off (advisor-agreed): a hand-in task's skeleton is less detailed below its first line; nothing ever moves up or down.
 - B6: guide admin.ts and crew.ts describe the v2 · v1 switch, its dot and "Changes requested by … on v1".
 - N2: Edit stages closes when the task's state moves on (lockedNote / held / completed change).
 - N3: rows say "Starting…" until the first byte leaves (core/drive and core/upload are unchanged from main).
 - N4: the shared checkbox's unchecked edge is `control-border` (3.66:1), not `input` (1.3:1).
 - B1: not reproduced on the v5.0 build (right title after each move, history and task → task); the known v2.0 lag during loading (IDEAS). B5: from main, in IDEAS. NOT NOW items: in IDEAS.
 - Spec: `e2e/task-walk-fixes.spec.ts` (B2 at 960, N1, B3 with the send held, N2, B4 no-hand-in skeleton).
+
+
+### Spec A + B built (local, 18 Dec)
+- Migration `20261218142854_v50_handin_trash_one_folder` (pgTAP 188, 77 tests); 186 and 187 unchanged and green. Mark done waits only for a Put back in progress; a trash or cancel never blocks; Try again works after Mark done for a trash or cancel. A version's `folder_id` = the task folder (falls back to an old v‹n› folder for staging test data).
+- core/drive: `setTrashed`, `moveFile`, `cancelSession`, `driveSetTrashed`, `driveCancelSession`, `driveMoveToEarlier`, `earlierName`; subfolder chains can have no top folder.
+- core/upload: engine `cancel(key)`; `SessionRefusal` gains `left_out`.
+- handin: one task folder, `handinFolderPath`; `leaveOut` / `putBack` / `retryCleanup` (member RPC, then the Worker step, outcome recorded); `moveRedoneFiles` after the task page renders (`after()`) and in the daily pass; `stop-upload.ts` registry; file rows show the Drive name, trash note, Put back, Try again, To redo, Redone in vN.
+- tasks: Request changes tick list (`task-redo-files.tsx`), `rpcReviewWithFiles` → `task_review_files`; Approvals sheet hint.
+- e2e: handin.spec gains 3 fake-Google tests (5 runs across widths); fake-google: session DELETE, PATCH trashed/parents/name, patch-fail. loading-screens: no-hand-in entry.
+- Local e2e note: after ~20:00 IST, without the earlier projects, the start-day sheet opens for Crew/Admin; `e2e/zz-start-days.spec.ts` (LOCAL ONLY, never committed) starts their days first.
+- Budget: /tasks/[id] 831.0 of 835 KB.
 
 ## Next
 1. Commit the fixes, ask the advisor for ONE push with the full sha; the PR #230 run is the one full run; then the A/B and staging probes for the touched routes, and the Owner's re-walk (the walk script's "Re-walk of the 18 Dec fixes" section).
