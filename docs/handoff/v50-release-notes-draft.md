@@ -1,29 +1,37 @@
 # MaxOff v5.0: hand in your work (release notes, draft)
 
-**Not released yet.** Release candidate: `phase-v50c` @ `35b2e06f` (any later commit is docs only). Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after the phone walk.
+**Not released yet.** Release candidate: `phase-v50c` @ ‹sha at READY›. Built on v4.5's upload to Drive (live since v4.5.0). The Owner tags after the phone walk.
 This is the plain-words draft for `docs/RELEASE-NOTES.md`.
 
 ## What the team will notice
 
+### Everyone: a tidier task page
+- **One order on every task:** the Hand-in panel, then the brief, then the stages. Nothing changes place when a task is handed in.
+- **Your next step never hides.** On a laptop it sits in a box at the top of the right column (Mark done, Approve, Request changes, Remind), above who is on the task. In a narrower window that box sits at the top of the work. On a phone it is the bar at the bottom, as before. The title is shown in full.
+- **v2 / v1 switch** in the Hand-in panel: a version sent back has a dot, and its reason sits with it ("Changes requested by Asha on v1").
+- **Stage controls are behind "Edit stages"** (for the Owner, the person who created the task and the approving Admin). Ticking stays one tap.
+- **A finished task looks finished:** no due date, and the stages fold to one line ("3 of 6 ticked when the task was completed").
+- **Chat:** a message you send shows at once ("Sending…"), instead of after a pause. **Long file names** wrap instead of being cut.
+
 ### Crew
-- **Hand in photos and videos inside MaxOff.** An open task has a **Files** section. Tap **Add photos and videos** (on a laptop: choose files or a whole folder, or drop them in). Each file goes straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes your files.
+- **Hand in photos and videos inside MaxOff.** An open task has a **Hand-in** panel. Tap **Add photos and videos** (on a laptop: choose files or a whole folder, or drop them in). Each file goes straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes your files.
 - **Mark done hands them in.** The sheet says what goes with it, for example "Hand-in v1 · 12 files". If changes are requested, new files go into v2. v1 stays exactly as it was.
 - **Keep MaxOff open until every file says "In Drive".** Uploads keep going while you move around MaxOff. A lost connection carries on by itself. Closing MaxOff stops them.
 - **Added the wrong file?** Tap **Leave out** on it before Mark done. It isn't counted. It stays in the studio Drive, because MaxOff never deletes files.
-- **Files are optional.** A task with nothing to hand in is marked done with a note, as before. Meetings, calls and other types the Owner sets to no hand-in ("no Files section" in Settings → Task types) show no Files section at all.
+- **Files are optional.** A task with nothing to hand in is marked done with a note, as before. Meetings, calls and other types the Owner sets to "no hand-in" in Settings → Task types show no Hand-in panel at all.
 - Everyone on the task can add files; only the primary owner marks it done.
 
 ### Admins
-- **See what was handed in.** On the task page, Files shows each version (v1, v2…): who handed it in, when, the note, and each file's name and size; a sent-back version shows the reason. The old "Hand-in" card is gone on these tasks: everything is in Files. Approvals says it too ("v2 · 14 files").
+- **See what was handed in.** On the task page, the Hand-in panel shows each version (v1, v2…): who handed it in, when, the note, and each file's name and size; a sent-back version shows the reason. The old "Hand-in" card is gone on these tasks: everything is in Files. Approvals says it too ("v2 · 14 files").
 - **Open in Drive.** On the tasks you created, approve, or run for a freelancer you coordinate, each file has **Open in Drive**, and there's a link to the whole version's folder. They open in the studio's Google Drive, so use the studio's account in your browser.
 - **Request changes asks for the files by name.** The box now says "Name the files that need changes, and say what to fix."
 - **Flags, not blocks.** A file deleted in Drive shows "Removed in Drive". Programs and web pages show "Check before opening".
 
 ### Owner
 - Everything the Admins see, on every task.
-- **Settings → Task types → "Has hand-in".** It is on for every type. Untick it for types with nothing to hand in (meetings, calls, site visits): their tasks show no Files section. Files are never required to mark a task done.
+- **Settings → Task types → "Has hand-in".** It is on for every type. Untick it for types with nothing to hand in (meetings, calls, site visits): their tasks show no Hand-in panel. Files are never required to mark a task done.
 - **If the studio Drive is nearly full**, a file that would not fit is refused with "The studio's Drive is nearly full", and you're told once a day.
-- **If Google Drive needs reconnecting**, the Files section says so, and Mark done with a note still works.
+- **If Google Drive needs reconnecting**, the Hand-in panel says so, and Mark done with a note still works.
 
 ## Speed
 

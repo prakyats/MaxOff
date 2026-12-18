@@ -183,11 +183,13 @@ const TASK_VIEWS: Record<string, Point> = {
 const TASK_WORK: Record<string, Point> = {
   ...TASK_VIEWS,
   "first section": {
-    held: '[data-slot="loading-task-work"] > :first-child',
+    // The Hand-in panel's head row (inside its border) on both.
+    held: '[data-slot="loading-task-work"] > :first-child > :first-child',
     settled: '[data-slot="task-panel-work"] > section:first-child > :first-child',
   },
+  // v5.0 layout: the Hand-in panel's outline comes first, then the stages' heading and list.
   "first stage": {
-    held: '[data-slot="loading-task-work"] > :nth-child(2) > :first-child',
+    held: '[data-slot="loading-task-work"] > :nth-child(3) > :first-child',
     settled: '[data-slot="task-stage"]',
   },
 };

@@ -566,7 +566,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 'Open a task. The top shows its state as a chip (beside the title on a laptop) and its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
                 "Read the box under it. It says what is needed from you.",
-                'Switch between "Work" (the brief, "Stages" and the hand-in), "Chat" and "Details" (who is on it and about the task). The clock in the header opens the task\'s History, where your own changes read "You".',
+                'Switch between "Work" (the Hand-in panel, the brief and "Stages", always in that order), "Chat" and "Details" (who is on it and about the task). On a laptop window wide enough for two columns, Details sits on the right, under a box with what is needed from you and your next step (such as Mark done); a narrower window shows that box at the top of the work and Details at the end. On a phone your next step is the bar at the bottom. The clock in the header opens the task\'s History, where your own changes read "You".',
               ],
             },
             {
@@ -628,7 +628,7 @@ export const CREW_GUIDE: Guide = {
                   text: 'Tap "Task Noted" (highlighted).',
                   shot: "staff/task-noted",
                 },
-                'When you begin, tap "Start work". Only the primary owner starts the work.',
+                'When you begin, tap "Start work". Anyone on the task can start it; only the primary owner marks it done.',
                 "Tick the stages as you finish them.",
               ],
             },
@@ -681,7 +681,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 'Open the task and tap "Mark done".',
                 {
-                  text: "Add a note (highlighted) if you like: anything the reviewer should know. On a task with no Files section, the note can carry a link to the work (a Drive folder, for example).",
+                  text: "Add a note (highlighted) if you like: anything the reviewer should know. On a task with no Hand-in panel, the note can carry a link to the work (a Drive folder, for example).",
                   shot: "staff/mark-done",
                 },
                 'If the task is overdue, answer "Why is it late?". It is required.',
@@ -690,11 +690,11 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "example",
-              text: 'Reel 1 edit is due at 6:00 pm and you finish at 6:40 pm. Add the export in Files, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.',
+              text: 'Reel 1 edit is due at 6:00 pm and you finish at 6:40 pm. Add the export in the Hand-in panel, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.',
             },
             {
               kind: "next",
-              text: 'Your hand-in appears in Files as the next version (v1, v2…) with your note, and the task goes for review. On a task with no Files section, it appears in the "Hand-in" section. It is locked until then; comments stay open.',
+              text: 'Your hand-in appears in the Hand-in panel as the next version (v1, v2…) with your note, and the task goes for review. On a task with no Hand-in panel, it appears in the "Hand-in" section. It is locked until then; comments stay open.',
             },
             {
               kind: "note",
@@ -711,13 +711,13 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "An open task has a \"Files\" section, unless its type has nothing to hand in (a meeting or a call, for example). Files you add go straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes them.",
+              text: "An open task has a \"Hand-in\" panel, unless its type has nothing to hand in (a meeting or a call, for example). Files you add go straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes them.",
             },
             {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'Under Files, tap "Add photos and videos" on a phone, or "Choose files" or "Choose a folder" on a laptop (you can also drop files or folders there). A laptop keeps your folders as they are.',
+                'In the Hand-in panel, tap "Add photos and videos" on a phone, or "Choose files" or "Choose a folder" on a laptop (you can also drop files or folders there). A laptop keeps your folders as they are.',
                 'Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself.',
                 'When everything is in, the primary owner taps "Mark done". The sheet says what is handed in ("Hand-in v1 · 12 files").',
               ],
@@ -767,7 +767,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'If a finished task is reopened, it is back with you. Your old hand-in stays in Files as its version; on a task with no Files section it is folded away under "Earlier hand-in · reopened ‹date›: ‹reason›"; tap it to read it.',
+              text: 'If a finished task is reopened, it is back with you. Your old hand-in stays in the Hand-in panel as its version; on a task with no Hand-in panel it is folded away under "Earlier hand-in · reopened ‹date›: ‹reason›"; tap it to read it.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },

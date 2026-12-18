@@ -23,7 +23,7 @@ import {
 
 /**
  * v5.0 Hand in work, the screens (WORKFLOWS §5C; the sample `docs/design/v50-hand-in-sample.html`,
- * approved on autopilot #89 7162602164): the Files card on the task page for the Crew primary (the
+ * approved on autopilot #89 7162602164): the Hand-in panel on the task page for the Crew primary (the
  * open version, Add, Leave out, no Drive link), the reviewer (the version handed in, Open in Drive
  * and the version's folder, Q6), the Mark done sheet's line, the Approvals row's "v1 · 2 files",
  * and Drive needing a reconnect. Files are recorded rows (nothing reaches Google in the run): the
@@ -130,7 +130,7 @@ test.describe("the Crew primary", () => {
     await page.goto(`/tasks/${taskId}`);
     await taskReady(page);
 
-    await expect(card(page).getByRole("heading", { name: "Files" })).toBeVisible();
+    await expect(card(page).getByRole("heading", { name: "Hand-in" })).toBeVisible();
     await expect(card(page)).toContainText("v1 · not handed in yet");
     await expect(card(page).locator('[data-slot="handin-file"]:visible')).toHaveCount(2);
     await expect(card(page).locator('[data-slot="handin-file"]').first()).toContainText("In Drive");
@@ -189,7 +189,7 @@ test.describe("the Crew primary", () => {
 test.describe("Has hand-in, the Owner's per-type setting", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("turned off in Settings → Task types, its tasks show no Files card and still mark done", async ({
+  test("turned off in Settings → Task types, its tasks show no Hand-in panel and still mark done", async ({
     page,
     browser,
   }, info) => {
@@ -221,7 +221,7 @@ test.describe("Has hand-in, the Owner's per-type setting", () => {
     await box.click();
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Task type saved")).toBeVisible();
-    await expect(row).toContainText("Normal · no Files section");
+    await expect(row).toContainText("Normal · no hand-in");
 
     const staffId = await memberIdOf(staff.email);
     const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
@@ -282,8 +282,10 @@ test.describe("the approving Admin", () => {
 
     await page.goto(`/tasks/${taskId}`);
     await taskReady(page);
-    await expect(card(page)).toContainText("v1 handed in");
-    await expect(card(page).locator('[data-slot="handin-latest"]')).toContainText("2 files");
+    // v5.0 layout: the Hand-in panel's chip, then the version's own line.
+    await expect(card(page)).toContainText("Handed in");
+    await expect(card(page).locator('[data-slot="handin-version"]')).toContainText("v1 · ");
+    await expect(card(page).locator('[data-slot="handin-version"]')).toContainText("2 files");
     const open = card(page).getByRole("link", { name: "Open C0061.MP4 in Drive" });
     await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\/e2e-/);
     await expect(open).toHaveAttribute("target", "_blank");

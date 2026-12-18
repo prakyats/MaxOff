@@ -166,9 +166,13 @@ export function TaskNextStep({
   return (
     <>
       {buttons ? (
-        <StickyActions keyboardOpen={keyboard} className="md:justify-start">
-          <div data-slot="task-next-step" className="flex min-w-0 flex-col gap-2">
-            <div className="flex gap-2 *:flex-1 md:*:flex-none">{buttons}</div>
+        <StickyActions keyboardOpen={keyboard} className="md:w-full md:justify-start">
+          <div data-slot="task-next-step" className="flex min-w-0 flex-col gap-2 md:w-full">
+            {/* A laptop's right-column action box stacks them, full width, the solid one first
+                (v5.0 layout, owner 18 Dec 2026); a phone's bar keeps them side by side. */}
+            <div className="flex gap-2 *:flex-1 md:flex-col-reverse md:*:w-full md:*:flex-none">
+              {buttons}
+            </div>
             <ActionStatus action={action} />
           </div>
         </StickyActions>

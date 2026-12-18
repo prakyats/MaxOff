@@ -37,7 +37,7 @@ describe("Settings → Task types (4C)", () => {
     );
     expect(taskTypeLine(type({ kind: "event" }))).toBe("Event · not on the calendar");
     // v5.0 "Has hand-in": said only when off.
-    expect(taskTypeLine(type({ hasHandin: false }))).toBe("Normal · no Files section");
+    expect(taskTypeLine(type({ hasHandin: false }))).toBe("Normal · no hand-in");
   });
 
   it("keeps the last active type", () => {

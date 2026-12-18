@@ -340,6 +340,10 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await page.context().clearCookies();
       await signIn(page, who.email, who.password);
       await page.goto(`/tasks/${taskId}?tab=work`);
+      // v5.0 layout: the Crew member's open v2 leads the Hand-in panel; v1 is one tap on its
+      // switch (a view control), the Owner's only version is shown at once.
+      const v1 = page.locator('[data-slot="handin-version-option"]', { hasText: "v1" });
+      if ((await v1.count()) > 0) await v1.click();
       const earlier = panel(page, "work").locator('[data-slot="task-hand-in-earlier"]');
       await expect(earlier.locator("summary")).toHaveText(
         `Earlier hand-in · reopened ${day}: "simple"`,
@@ -348,7 +352,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await expect(earlier.getByText("First cut")).toBeHidden();
       await earlier.locator("summary").click();
       await expect(earlier.getByText("First cut")).toBeVisible();
-      // On a type with hand-in, the fold holds the version from Files: v1, its note, no files.
+      // On a type with hand-in, the fold holds the version from the Hand-in panel: v1, its note, no files.
       await expect(earlier.locator('[data-slot="handin-version-note"]')).toHaveText("First cut");
       await expect(earlier).toContainText("Handed in with a note only.");
     }
@@ -446,7 +450,8 @@ test.describe("the views are a view control (decisions 27, 32)", () => {
     const main = await page.locator('[data-slot="task-tabs"]').boundingBox();
     const details = await panel(page, "details").boundingBox();
     expect(details?.x ?? 0).toBeGreaterThan((main?.x ?? 0) + (main?.width ?? 0));
-    await expect(panel(page, "details")).toHaveCSS("position", "sticky");
+    // v5.0 layout: the right column (the action box over Details) is what sticks.
+    await expect(page.locator('[data-slot="task-side"]')).toHaveCSS("position", "sticky");
     await expect(panel(page, "details")).toContainText(person("staff", info).name);
     await expect(tab(page, "details")).toBeHidden();
     // Activity is the header's History now (V5a).
@@ -1278,6 +1283,7 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await hydrated(page);
     await live(page);
     await expect(page.getByRole("button", { name: "Add stage" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit stages" })).toHaveCount(0);
     await page.getByRole("checkbox", { name: "Stage 1", exact: true }).click();
     await expect(stageRow(page, "Stage 1")).toHaveAttribute("data-done", "true");
     await receiptsSettled(page);
@@ -1290,6 +1296,8 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
     await live(page);
+    // v5.0 layout: the editors' controls sit behind "Edit stages" (a view control).
+    await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.locator('[data-slot="reorder-handle"]')).toHaveCount(4);
     const handle = stageRow(page, "Stage 4").locator('[data-slot="reorder-handle"]');
     const box = await handle.boundingBox();
@@ -1322,7 +1330,9 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await expect.poll(() => stageOrder(page)).toEqual(["Stage 1", "Stage 4", "Stage 2", "Stage 3"]);
     await expect(stageRow(page, "Stage 1")).toHaveAttribute("data-done", "true");
 
-    // Move down from the row's ⋯ menu: the keyboard and screen-reader way.
+    // Move down from the row's ⋯ menu: the keyboard and screen-reader way (a reload closes
+    // "Edit stages": a view control, never kept in the address).
+    await page.getByRole("button", { name: "Edit stages" }).click();
     await stageRow(page, "Stage 4").getByRole("button", { name: "Move Stage 4" }).click();
     await page.getByRole("menuitem", { name: "Move down" }).click();
     await expect.poll(() => stageOrder(page)).toEqual(["Stage 1", "Stage 2", "Stage 4", "Stage 3"]);
@@ -1411,6 +1421,8 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await page.goto(`/tasks/${handedIn}`);
     await hydrated(page);
     await live(page);
+    // v5.0 layout: the editors' controls sit behind "Edit stages" (a view control).
+    await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.locator('[data-slot="reorder-handle"]')).toHaveCount(2);
     await expect(page.locator('[data-slot="task-stage-menu"]')).toHaveCount(2);
   });
@@ -1441,6 +1453,8 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await expect(page).toHaveURL(url);
     await hydrated(page);
     await live(page);
+    // v5.0 layout: the editors' controls sit behind "Edit stages" (a view control).
+    await page.getByRole("button", { name: "Edit stages" }).click();
 
     await stageRow(page, "Stage 2").getByRole("button", { name: "Move Stage 2" }).click();
     const menu = page.getByRole("menu");
@@ -1537,14 +1551,16 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
         Math.abs(priority.y + priority.height / 2 - (deadline.y + deadline.height / 2)),
       ).toBeLessThan(2);
       expect(deadline.x).toBeGreaterThan(priority.x + priority.width);
-      // Remind sits inside the next-step box, at its right end, a neutral outline (no solid).
-      const nextBox = await box(page.locator('[data-slot="task-next-box"]'));
-      const remind = page.locator('[data-slot="task-remind"] button');
+      // Remind sits inside the right column's action box (v5.0 layout), a neutral outline (no
+      // solid).
+      const nextBox = await box(page.locator('[data-slot="task-now"]'));
+      const remind = page.locator('[data-slot="task-now"] [data-slot="task-remind"] button');
       await expect(remind).toHaveText(/^Remind /);
       const remindBox = await box(remind);
       expect(remindBox.y).toBeGreaterThanOrEqual(nextBox.y);
       expect(remindBox.y + remindBox.height).toBeLessThanOrEqual(nextBox.y + nextBox.height);
-      expect(nextBox.x + nextBox.width - (remindBox.x + remindBox.width)).toBeLessThan(8);
+      expect(remindBox.x).toBeGreaterThanOrEqual(nextBox.x);
+      expect(remindBox.x + remindBox.width).toBeLessThanOrEqual(nextBox.x + nextBox.width);
       await expect(remind).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       // The People card stays in the right column.
       const tabsOnWork = await box(page.locator('[data-slot="task-tabs"]'));

@@ -1,4 +1,5 @@
 import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
@@ -16,6 +17,10 @@ import {
 import { HandinDriveCheck, HandinLeaveOut } from "@/modules/handin/components/handin-card";
 import { HandinAdderLazy } from "@/modules/handin/components/handin-lazy";
 import { HandinUploadingBadge } from "@/modules/handin/components/handin-live-badge";
+import {
+  type HandinVersionView,
+  HandinVersions,
+} from "@/modules/handin/components/handin-versions";
 import { LinkedText } from "@/modules/tasks";
 
 /**
@@ -68,6 +73,14 @@ export type HandinViewProps = {
   reopenedLabel: string | null;
   /** Each sent-back version's request, by version: who asked and what to fix (sample §7). */
   sentBack: Record<number, { by: string; reason: string }>;
+  /** The upload link's card (the Owner and the task's Admins), drawn at the panel's foot. */
+  uploads?: HandinUploads | null;
+};
+
+export type HandinUploads = {
+  node: ReactNode;
+  /** A stopped link's totals: the card folds to one row. Null while it is open. */
+  stopped: { files: number; bytes: number; people: number } | null;
 };
 
 function nameOf(names: Record<string, string>, id: string | null): string {
@@ -96,39 +109,37 @@ export function HandinView(props: HandinViewProps) {
   const handedIn = read.versions.filter((version) => version.handedIn);
   const mayAddNow = read.taskOpen && read.canAdd;
   const driveOff = mayAddNow && read.drive !== "connected";
-  if (!open && handedIn.length === 0 && !mayAddNow) return null;
-  if (!props.hasHandin && !read.versions.some((version) => version.files.length > 0)) return null;
+  const nothing =
+    (!open && handedIn.length === 0 && !mayAddNow) ||
+    (!props.hasHandin && !read.versions.some((version) => version.files.length > 0));
+  const uploads = props.uploads ?? null;
+  if (nothing && !uploads) return null;
 
-  // While a new version is open, every handed-in one is earlier work: folded, with its send-back
-  // reason (owner's walk, 18 Dec 2026). A reopened task keeps B5's own fold for its last one.
-  const foldAll = showOpenFor(read, open) && !props.reopenedLabel;
-  const latest = foldAll ? null : (handedIn[0] ?? null);
-  const older = foldAll ? handedIn : handedIn.slice(1);
-  const showOpen = showOpenFor(read, open);
+  const showOpen = !nothing && showOpenFor(read, open);
+  const latest = nothing ? null : (handedIn[0] ?? null);
+  const chip = showOpen ? (
+    <StatusBadge
+      status="handin_open"
+      tone="neutral"
+      label={
+        handedIn.length === 0 ? `v${read.openVersion} · not handed in yet` : "Not handed in yet"
+      }
+    />
+  ) : latest ? (
+    <StatusBadge status="handin_done" tone="success" label="Handed in" />
+  ) : (
+    <StatusBadge status="handin_none" tone="neutral" label="Nothing handed in yet" />
+  );
 
-  return (
-    <section
-      aria-labelledby="task-handin-files-title"
-      data-slot="handin-card"
-      className="border-border bg-card flex min-w-0 flex-col rounded-lg border"
-    >
-      {checks ? <HandinDriveCheck taskId={props.taskId} /> : null}
-      <header className="border-border flex min-h-11 flex-wrap items-center gap-2 border-b px-3 py-2">
-        <h2 id="task-handin-files-title" className="text-sm font-semibold">
-          Files
-        </h2>
-        {showOpen ? (
-          <StatusBadge
-            status="handin_open"
-            tone="neutral"
-            label={`v${read.openVersion} · not handed in yet`}
-          />
-        ) : latest ? (
-          <StatusBadge status="handin_done" tone="success" label={`v${latest.version} handed in`} />
-        ) : null}
-      </header>
-
-      {showOpen ? (
+  // One view per version, the open one first, then the handed-in ones, newest first (the approved
+  // layout, direction B: the reason pinned to the version it was given for).
+  const views: HandinVersionView[] = [];
+  if (showOpen) {
+    views.push({
+      key: `v${read.openVersion}`,
+      label: `v${read.openVersion}`,
+      sentBack: false,
+      body: (
         <div className="flex min-w-0 flex-col gap-3 p-3" data-slot="handin-open">
           {props.changeReason ? (
             <div
@@ -137,8 +148,9 @@ export function HandinView(props: HandinViewProps) {
             >
               <span className="text-attention font-medium">
                 Changes requested by {props.changeReason.by}
+                {latest ? ` on v${latest.version}` : ""}
               </span>
-              <span className="break-words">{props.changeReason.reason}</span>
+              <LinkedText text={props.changeReason.reason} />
             </div>
           ) : null}
           {driveOff ? (
@@ -179,15 +191,48 @@ export function HandinView(props: HandinViewProps) {
             </p>
           ) : null}
         </div>
-      ) : null}
-
-      {latest ? (
-        <div
-          className={cn("flex min-w-0 flex-col gap-2 p-3", showOpen && "border-border border-t")}
-          data-slot="handin-latest"
-        >
-          {props.reopenedLabel ? (
-            <details data-slot="task-hand-in-earlier" className="group min-w-0">
+      ),
+    });
+  }
+  if (!nothing) {
+    handedIn.forEach((version, index) => {
+      const body = (
+        <div className="flex min-w-0 flex-col gap-2 p-3" data-slot="handin-version">
+          <SentBack request={props.sentBack[version.version] ?? null} version={version.version} />
+          {index === 0 ? (
+            <LatestVersion {...props} version={version} />
+          ) : (
+            <>
+              <VersionHead
+                version={version}
+                names={props.names}
+                reviewer={read.reviewer}
+                at={props.handedInAt[version.version] ?? null}
+                note={props.notes[version.version] ?? null}
+              />
+              <VersionFiles
+                {...props}
+                version={version}
+                openVersion={false}
+                summary={null}
+                emptyText={
+                  props.notes[version.version]
+                    ? "Handed in with a note only."
+                    : "Handed in without files."
+                }
+              />
+            </>
+          )}
+        </div>
+      );
+      views.push({
+        key: `v${version.version}`,
+        label: `v${version.version}`,
+        sentBack: Boolean(props.sentBack[version.version]),
+        // B5: reopened after its hand-in, the last version is earlier work, folded under its label.
+        body:
+          index === 0 && props.reopenedLabel ? (
+            <details data-slot="task-hand-in-earlier" className="group min-w-0 px-3 pt-1">
               <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
                 <ChevronRightIcon
                   aria-hidden
@@ -195,81 +240,100 @@ export function HandinView(props: HandinViewProps) {
                 />
                 <span className="min-w-0">{props.reopenedLabel}</span>
               </summary>
-              <div className="mt-2 flex min-w-0 flex-col gap-2">
-                <LatestVersion {...props} version={latest} />
-              </div>
+              <div className="-mx-3">{body}</div>
             </details>
           ) : (
-            <LatestVersion {...props} version={latest} />
-          )}
-        </div>
-      ) : null}
+            body
+          ),
+      });
+    });
+  }
 
-      {older.map((version) => (
-        <details
-          key={version.version}
-          className="group border-border min-w-0 border-t"
-          data-slot="handin-older"
-        >
-          <summary className="focus-visible:ring-ring flex min-h-[52px] cursor-pointer items-center gap-2 px-3 text-sm outline-none focus-visible:ring-2">
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-medium">
-                v{version.version} · {versionSummary(...countPair(version.files))}
-              </span>
-              <span className="text-muted-foreground text-xs">
-                Handed in {props.handedInAt[version.version] ?? ""}
-              </span>
-              {props.sentBack[version.version] ? (
-                <span
-                  className="text-muted-foreground line-clamp-2 text-xs break-words"
-                  data-slot="handin-sent-back-line"
-                >
-                  Changes requested: {props.sentBack[version.version]?.reason}
-                </span>
-              ) : null}
-            </span>
-            <ChevronRightIcon
-              aria-hidden
-              className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-            />
-          </summary>
-          <div className="flex min-w-0 flex-col gap-2 px-3 pb-3">
-            <SentBack request={props.sentBack[version.version] ?? null} />
-            <VersionHead
-              version={version}
-              names={props.names}
-              reviewer={read.reviewer}
-              at={props.handedInAt[version.version] ?? null}
-              note={props.notes[version.version] ?? null}
-            />
-            <VersionFiles
-              {...props}
-              version={version}
-              openVersion={false}
-              summary={null}
-              emptyText={
-                props.notes[version.version]
-                  ? "Handed in with a note only."
-                  : "Handed in without files."
-              }
-            />
-          </div>
-        </details>
-      ))}
+  return (
+    <section
+      aria-labelledby="task-handin-title"
+      data-slot="handin-card"
+      className="border-border bg-card flex min-w-0 flex-col rounded-lg border"
+    >
+      {checks ? <HandinDriveCheck taskId={props.taskId} /> : null}
+      <HandinVersions
+        head={
+          <>
+            <h2 id="task-handin-title" className="text-sm font-semibold">
+              Hand-in
+            </h2>
+            {chip}
+          </>
+        }
+        views={views}
+      />
+      {uploads ? <UploadsSlot uploads={uploads} alone={views.length === 0} /> : null}
     </section>
   );
 }
 
+/**
+ * The upload link's files at the panel's foot (direction B): a stopped link folds to one row
+ * ("Sent with the upload link · 6 files · 37.3 MB from 1 person · Link stopped"), opening the
+ * card in place (native details: no history step); an active link, or the offer to make one,
+ * keeps its card open in that slot.
+ */
+function UploadsSlot({ uploads, alone }: { uploads: HandinUploads; alone: boolean }) {
+  if (!uploads.stopped) {
+    return (
+      <div
+        data-slot="handin-uploads"
+        // A phone gives the card the full width (its own padding is enough; at 200% text its
+        // buttons need every pixel); a laptop sets it in from the panel's edges.
+        className={cn("min-w-0 md:p-3", !alone && "border-border border-t")}
+      >
+        {uploads.node}
+      </div>
+    );
+  }
+  const { files, bytes, people } = uploads.stopped;
+  return (
+    <details
+      data-slot="handin-uploads"
+      className={cn("group min-w-0", !alone && "border-border border-t")}
+    >
+      <summary className="focus-visible:ring-ring flex min-h-[52px] cursor-pointer items-center gap-2 px-3 py-2 text-sm outline-none focus-visible:ring-2">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-medium">Sent with the upload link</span>
+          <span className="text-muted-foreground text-xs">
+            {files === 1 ? "1 file" : `${files} files`} · {formatSize(bytes)} from{" "}
+            {people === 1 ? "1 person" : `${people} people`}
+          </span>
+        </span>
+        <StatusBadge status="link_stopped" tone="neutral" label="Link stopped" />
+        <ChevronRightIcon
+          aria-hidden
+          className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        />
+      </summary>
+      <div className="min-w-0 md:px-3 md:pb-3">{uploads.node}</div>
+    </details>
+  );
+}
+
 /** Who sent a version back and what to fix, inside its fold (the approved sample §7). */
-function SentBack({ request }: { request: { by: string; reason: string } | null }) {
+function SentBack({
+  request,
+  version,
+}: {
+  request: { by: string; reason: string } | null;
+  version: number;
+}) {
   if (!request) return null;
   return (
     <div
       className="bg-attention-soft flex flex-col gap-1 rounded-md px-3 py-2 text-sm"
       data-slot="handin-sent-back"
     >
-      <span className="text-attention font-medium">Changes requested by {request.by}</span>
-      <span className="break-words">{request.reason}</span>
+      <span className="text-attention font-medium">
+        Changes requested by {request.by} on v{version}
+      </span>
+      <LinkedText text={request.reason} />
     </div>
   );
 }
@@ -469,8 +533,8 @@ function FileRow({
         {typeLabel(file.name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium">{file.name}</span>
-        <span className="text-muted-foreground truncate text-xs">{where}</span>
+        <span className="text-sm font-medium [overflow-wrap:anywhere]">{file.name}</span>
+        <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">{where}</span>
         {/* Under the name, not beside it: on a phone a third chip pushed Leave out past the
             card's edge (the v5.0 design pass). */}
         {isRiskyName(file.name) ? (

@@ -32,6 +32,7 @@ export function ChatFeed({
   loadingEarlier,
   earlierError,
   onLoadEarlier,
+  sending = [],
   className,
 }: {
   /** Every message held, oldest first. */
@@ -46,6 +47,11 @@ export function ChatFeed({
   loadingEarlier: boolean;
   earlierError: boolean;
   onLoadEarlier: () => void;
+  /**
+   * One's own messages on their way (v5.0, owner's walk 18 Dec 2026: a 2–3 s send showed nothing):
+   * drawn at the foot at once, faded and "Sending…", until the saved message replaces them.
+   */
+  sending?: readonly { id: string; body: string }[];
   className?: string;
 }) {
   const rows = useMemo(
@@ -95,6 +101,11 @@ export function ChatFeed({
     if (latest?.own || atFoot.current) toFoot();
     else setJump(true);
   }, [latest, toFoot]);
+
+  // One's own message on its way: follow it to the foot.
+  useLayoutEffect(() => {
+    if (sending.length > 0) toFoot();
+  }, [sending.length, toFoot]);
 
   // Load earlier: the page grows above; the message on screen stays where it was.
   const oldestId = messages[0]?.id ?? null;
@@ -152,7 +163,27 @@ export function ChatFeed({
         {rows.map((row) => (
           <Fragment key={row.key}>{rowView(row)}</Fragment>
         ))}
-        {messages.length === 0 ? (
+        {sending.length > 0 ? (
+          <div
+            data-slot="chat-group"
+            data-own="true"
+            className="mt-2 flex max-w-[75%] min-w-0 flex-col items-end gap-0.5 self-end"
+          >
+            {sending.map((message) => (
+              <div
+                key={message.id}
+                data-slot="task-comment-sending"
+                className="rounded-bubble bg-primary text-primary-foreground rounded-r-control first-of-type:rounded-tr-bubble w-max max-w-full min-w-0 px-3 py-2 text-sm opacity-70"
+              >
+                <LinkedText text={message.body} />
+              </div>
+            ))}
+            <span role="status" className="text-muted-foreground mx-2.5 mt-0.5 text-xs">
+              Sending…
+            </span>
+          </div>
+        ) : null}
+        {messages.length === 0 && sending.length === 0 ? (
           <p
             className="text-muted-foreground my-auto px-6 py-8 text-center text-sm"
             data-slot="task-comments-empty"

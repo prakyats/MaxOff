@@ -203,6 +203,10 @@ export function HandinAdder({
   );
   const [attached, setAttached] = useState(0);
   const [dragging, setDragging] = useState(false);
+  // v5.0 layout (the approved sample): with nothing added yet the add area is one row of buttons,
+  // so the brief stays on the first screen; the large drop area opens once a file is added or
+  // dragged over the page, and a drop anywhere on the page is taken.
+  const [expanded, setExpanded] = useState(false);
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const inDrive = useMemo(() => new Set(alreadyInDrive), [alreadyInDrive]);
@@ -230,6 +234,7 @@ export function HandinAdder({
   }, [storeKey, router, attached]);
 
   const all = [...rows.values()];
+  const compact = !expanded && !dragging && all.length === 0 && listed.length === 0;
   // A file left out is no longer part of the hand-in: the counter matches Mark done's line.
   const list = all.filter((row) => !outOfHandin.has(row.key));
   const busy = list.some((row) => row.state.state === "uploading" || row.state.state === "waiting");
@@ -264,6 +269,33 @@ export function HandinAdder({
   function retry(key: string) {
     stores.get(storeKey)?.engine.retry(key);
   }
+
+  // Files dragged anywhere over the page open the drop area; dropped anywhere, they are added.
+  const addRef = useRef(add);
+  useEffect(() => {
+    addRef.current = add;
+  });
+  useEffect(() => {
+    const carriesFiles = (event: globalThis.DragEvent) =>
+      Array.from(event.dataTransfer?.types ?? []).includes("Files");
+    const over = (event: globalThis.DragEvent) => {
+      if (!carriesFiles(event)) return;
+      event.preventDefault();
+      setExpanded(true);
+    };
+    const drop = (event: globalThis.DragEvent) => {
+      if (!carriesFiles(event) || event.defaultPrevented) return;
+      event.preventDefault();
+      setDragging(false);
+      addRef.current(Array.from(event.dataTransfer?.files ?? []));
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
 
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -351,8 +383,8 @@ export function HandinAdder({
                   {typeLabel(row.name)}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-sm font-medium">{row.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">
+                  <span className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</span>
+                  <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
                     {[row.relativePath, formatSize(row.size), reason].filter(Boolean).join(" · ")}
                   </span>
                 </span>
@@ -376,24 +408,36 @@ export function HandinAdder({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         data-slot="handin-drop"
+        data-compact={compact ? "true" : "false"}
         className={cn(
-          "md:border-control-border flex min-w-0 flex-col items-start gap-2 md:items-center md:rounded-lg md:border md:border-dashed md:p-5 md:text-center",
+          compact
+            ? "flex min-w-0 flex-wrap items-center gap-2"
+            : "md:border-control-border flex min-w-0 flex-col items-start gap-2 md:items-center md:rounded-lg md:border md:border-dashed md:p-5 md:text-center",
           dragging && "md:bg-muted",
         )}
       >
-        <span className="hidden md:flex md:flex-col md:items-center md:gap-1">
+        <span
+          className={cn(
+            "hidden md:flex md:flex-col md:items-center md:gap-1",
+            compact && "md:hidden",
+          )}
+        >
           <UploadIcon aria-hidden className="text-muted-foreground size-5" />
           <span className="text-sm">Drop files or folders here</span>
         </span>
-        <div className="flex flex-wrap gap-2 md:justify-center">
-          <Button onClick={() => filesInput.current?.click()} data-slot="handin-add">
+        <div className={cn("flex flex-wrap gap-2", !compact && "md:justify-center")}>
+          <Button
+            className="h-auto min-h-11 whitespace-normal md:h-8 md:min-h-0"
+            onClick={() => filesInput.current?.click()}
+            data-slot="handin-add"
+          >
             <span className="md:hidden">
               {progress.total > 0 ? "Add more" : "Add photos and videos"}
             </span>
             <span className="hidden md:inline">Choose files</span>
           </Button>
           <Button
-            className="hidden md:inline-flex"
+            className="hidden h-11 md:inline-flex md:h-8"
             onClick={() => folderInput.current?.click()}
             data-slot="handin-add-folder"
           >
@@ -401,7 +445,9 @@ export function HandinAdder({
           </Button>
         </div>
         <span className="text-muted-foreground hidden text-xs md:inline">
-          Any file, any size. Folders are kept as they are.
+          {compact
+            ? "or drop them anywhere on this page"
+            : "Any file, any size. Folders are kept as they are."}
         </span>
         <input
           ref={filesInput}

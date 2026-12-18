@@ -51,7 +51,7 @@ export function DoneDialog({
   /** v5.0: shown above the note while the sheet is open (the hand-in's files, WORKFLOWS §5C). */
   extra?: ReactNode;
   /**
-   * v5.0: the task's type takes a hand-in, so the files go in Files and the note is only what the
+   * v5.0: the task's type takes a hand-in, so the files go in the Hand-in panel and the note is only what the
    * reviewer should know (the approved sample; owner's walk, 18 Dec 2026).
    */
   handin?: boolean;

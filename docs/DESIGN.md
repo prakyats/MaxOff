@@ -62,7 +62,10 @@ a Dark/Light toggle).
    chip; a risk reason becomes a chip plus plain text.
 6. **Headers and navigation.** Detail header (`DetailHeader`): back · title · status chip, then on
    the right the History clock, then ⋯ (the person page too). Laptop: the page's one primary action
-   sits in the header's action area (e.g. Crew's Mark done); phone: a sticky bottom bar. The laptop
+   sits in the header's action area (e.g. a project's), except on a two-column detail page with a
+   right column, where it sits in the **action box at the top of the right column** (the task page:
+   what's needed, the one solid button, Remind; owner 18 Dec 2026, v5.0 layout), so the title stays
+   whole and the action never scrolls away; phone: a sticky bottom bar. The laptop
    top bar is slimmer (about 56 px): the bell, theme and avatar, no empty band. Help is reachable
    in two taps or fewer for every role: the laptop sidebar foot plus the profile menu; the phone's
    More / Me.
@@ -408,6 +411,7 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
 
 ## 6. Spacing and layout
 - A 4 px grid (Tailwind's spacing scale); hairline borders; **dashed borders mean "empty" only**.
+- **The task page in two columns (v5.0 layout, owner 18 Dec 2026):** a container query on the content width, as Today's columns: **two columns from 56rem (896 px)**, the work on the left and, on the right (`w-64`, `lg:w-80`, sticky), the action box (what's needed, the role's one action, Remind) over Details. Below 56rem, from `md` up (a smaller laptop window, half a screen, a tablet), **one column in the phone's order**: the action box at the top of the work (not a sticky bar), then Hand-in, Brief, Stages, then People and About the task. Below `md`, the phone (the sticky bar). The column wrappers are `contents` below 56rem and each block is placed by `order-*`; resizing only reflows, nothing remounts. The skeleton uses the same query.
 - **A detail page in two columns (the client Overview, owner 17 Dec 2026):** from `lg`, the work on the left (`minmax(0,1.5fr)`) and the record on the right (`minmax(0,1fr)`); on a phone one column, each block placed by `order-*` in the order its role reads it (the column wrappers are `contents` below `lg`). The skeleton uses the same grid and order.
 - **One header bar on a phone (L4):** the page's own title bar (`PageHeader`), 44 px, sticky at
   the top edge: the back chevron (on a top-level tab instead the small MaxOff mark, which goes home

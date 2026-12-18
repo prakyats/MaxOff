@@ -447,7 +447,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them under "Files": the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Files section.',
+              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel: the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Hand-in panel.',
             },
             {
               kind: "steps",
@@ -463,7 +463,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Files is what the people on the task hand in. The Uploads card is different: it is the upload link for people outside MaxOff. Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
+              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
             },
             {
               kind: "note",
@@ -480,12 +480,13 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Assignees tick stages as they go. The ticks lock once the task is marked done. A task with no stages says “No stages yet.” with Add stage beside it.",
+              text: "Assignees tick stages as they go. The ticks lock once the task is marked done. A task with no stages says “No stages yet.” with Add stage beside it. Once the task is complete, its stages fold to one line, such as “3 of 6 ticked when the task was completed”.",
             },
             {
               kind: "steps",
               steps: [
                 "Open the task.",
+                'Tap "Edit stages" beside the Stages heading. The controls appear on each stage, with "Add stage" under the list. Tap "Done editing" when you finish.',
                 "Add a stage, or open the menu on a stage to Remove it.",
                 {
                   text: "Use Move up and Move down to reorder, or drag the handle (highlighted).",
@@ -527,7 +528,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in stays in Files as its version (on a task with no Files section, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
             },
           ],
           keywords: ["edit task", "cancel task", "reopen task"],

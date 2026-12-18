@@ -458,10 +458,10 @@ export const OWNER_GUIDE: Guide = {
               'Tap "Remove stage" to take one out.',
             ),
             next(
-              "Stages can be set when you create the task, and managed later on the task page by those who may.",
+              'Stages can be set when you create the task, and managed later on the task page by those who may: tap "Edit stages" beside the Stages heading, then "Done editing" when you finish.',
             ),
             note(
-              'Ticks lock once the task is done. On the task page, a task with no stages says "No stages yet." with "Add stage" beside it.',
+              'Ticks lock once the task is done. On the task page, a task with no stages says "No stages yet." with "Add stage" beside it. A completed task shows no due date, and its stages fold to one line, such as "3 of 6 ticked when the task was completed".',
             ),
           ],
           keywords: ["stages", "checklist", "reorder", "tick"],
@@ -493,7 +493,9 @@ export const OWNER_GUIDE: Guide = {
           title: "Approve a task or ask for changes",
           summary: "At review, either Approve, or Request changes.",
           blocks: [
-            text('When a task waits for you, the task page shows "Request changes" and "Approve".'),
+            text(
+              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. The Hand-in panel comes first, so the files to check are on the first screen. A version sent back has a dot on its v1 / v2 switch, and its reason sits with it.',
+            ),
             steps(
               "Open the task.",
               {
@@ -519,7 +521,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them under "Files" (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files").',
+              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files").',
             },
             {
               kind: "steps",
@@ -535,7 +537,7 @@ export const OWNER_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Files is what the people on the task hand in. The Uploads card is different: it is the upload link for people outside MaxOff. Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
+              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive, each in its own folder ("v1", "v2" for hand-ins).',
             },
             {
               kind: "note",
@@ -622,7 +624,7 @@ export const OWNER_GUIDE: Guide = {
               '"Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.',
             ),
             note(
-              'A reopened task goes back to its people. Its old hand-in stays in Files as its version (on a task with no Files section, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              'A reopened task goes back to its people. Its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
             ),
           ],
           keywords: ["edit", "cancel", "reopen", "change approver", "menu"],
@@ -2822,7 +2824,7 @@ export const OWNER_GUIDE: Guide = {
               "Only you can change task types. They set the list in New task, and event types ask for a date, a location and a purpose.",
             ),
             text(
-              '"Has hand-in" is on for every type to start with: its tasks show the Files section, where the person doing it adds photos and videos to the studio\'s Drive. Open a type that never has anything to hand in, such as a meeting, a call or a site visit, untick "Has hand-in" and Save. Its tasks then show no Files section, and its row says "no Files section". Files are never required to mark a task done.',
+              '"Has hand-in" is on for every type to start with: its tasks show the Hand-in panel, where the person doing it adds photos and videos to the studio\'s Drive. Open a type that never has anything to hand in, such as a meeting, a call or a site visit, untick "Has hand-in" and Save. Its tasks then show no Hand-in panel, and its row says "no hand-in". Files are never required to mark a task done.',
             ),
           ],
           link: { href: "/settings/task-types", label: "Open Task types" },

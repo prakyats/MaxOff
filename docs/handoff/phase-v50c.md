@@ -40,6 +40,20 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - Local commits: e0e3995 (F1–F5, N1–N4), then the uploading fix once check is green. Nothing pushed.
 - Local e2e gotchas: run `pnpm check` before the e2e build (check's own build overwrites the proxy build). Run handin with `--workers=1` (two projects share the drive_account row). The `/reports` loading traces fail locally on main too.
 
+## Task page layout (v5.0, owner 18 Dec 2026), built locally
+- Reference: branch `origin/design-v50-task-layout` @83bd4a5 (`docs/design/v50-task-layout-sample.html`, the `after/B-*` pictures, `source/build.mjs`). Not merged here; it stays the reference.
+- Direction B with the owner's answers (kickoff-decisions, v5.0 task page layout block):
+  - **Columns:** two columns only from a 56rem content width (container query). Below it, one column in the phone's order. Phones get the sticky bar.
+  - **Right column:** `task-side`, holding the action box `task-now` over Details. Work / Chat as before.
+  - **Hand-in panel:** `HandinVersions`, with the v2 / v1 switch as a view control, reason pinned "on vN", the uploads slot at the foot, and the compact add area until a file is added or dragged.
+  - **Order:** Hand-in, Brief, Stages.
+  - **Stages:** "Edit stages", and the completed fold. A completed task shows no due date.
+  - **Chat:** the "Sending…" bubble. File names wrap. ⤢ closes where the page was. The skeleton is on the same query.
+- Specs:
+  - New `e2e/task-layout-back-gesture.spec.ts` (1280 / 1024 / 900 / 375 / 430).
+  - Reorder and review tests tap Edit stages; Remind uses `:visible`; hand-in "Handed in"; trace selectors updated.
+- Local results: check green (/tasks/[id] 829.9 KB, budget 835 KB, not raised). Handin 15/15. task-page, tasks, layout, loading-screens, approvals and back-gesture: 390 passed; 5 failed, all the known local `/reports` traces.
+
 ## Next
-1. **Owner decision (18 Dec): the task page layout redesign is folded into v5.0.** A design agent puts before/after samples on the docs-only branch `design-v50-task-layout`. Hold, with no push, until the advisor sends the approved layout spec. Then build it on top, run check and the specs, and ask for ONE push: one full run, then the speed probes and the re-walk.
+1. Built (see above): ask the advisor for ONE push, then the full run, staging probes for Owner, Admin and Crew, and the re-walk. **Owner decision (18 Dec): the task page layout redesign is folded into v5.0.** A design agent puts before/after samples on the docs-only branch `design-v50-task-layout`. Hold, with no push, until the advisor sends the approved layout spec. Then build it on top, run check and the specs, and ask for ONE push: one full run, then the speed probes and the re-walk.
 2. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green; A/B PASS; staging TTFB under the cap on the touched routes. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).

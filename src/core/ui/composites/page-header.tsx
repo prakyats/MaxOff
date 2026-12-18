@@ -79,9 +79,10 @@ export function PageHeader({
   /**
    * The phone bar's title lines: two (the default), or one with an ellipsis where the page's body
    * shows the full title (the task page, the design gate of 23 Oct: the truncation rule). A laptop
-   * always allows two.
+   * allows two, or the whole title with `"whole"` (one line on a phone; the task page, whose actions
+   * left the title row: v5.0 layout, owner 18 Dec 2026).
    */
-  titleLines?: 1 | 2;
+  titleLines?: 1 | 2 | "whole";
   className?: string;
 }) {
   return (
@@ -128,7 +129,11 @@ export function PageHeader({
             <h1
               className={cn(
                 "min-w-0 text-base font-semibold tracking-tight break-words md:text-2xl",
-                titleLines === 1 ? "line-clamp-1 md:line-clamp-2" : "line-clamp-2",
+                titleLines === "whole"
+                  ? "line-clamp-1 md:line-clamp-none"
+                  : titleLines === 1
+                    ? "line-clamp-1 md:line-clamp-2"
+                    : "line-clamp-2",
               )}
             >
               {title}
