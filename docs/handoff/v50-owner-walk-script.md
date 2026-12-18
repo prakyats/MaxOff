@@ -1,6 +1,6 @@
 # MaxOff v5.0 "Hand in work" and the new task page: the Owner's walk (about 30 minutes)
 
-Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate ‹sha at READY›), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
+Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `c18c8470` (any later commit is docs only)), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
 You need three sign-ins: you (Owner), the test Admin, the test Crew member.
 Before you start, have ready:
 - the studio Drive connected on the preview (Settings → Google Drive says "Connected");
