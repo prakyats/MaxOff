@@ -55,5 +55,6 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - Local results: check green (/tasks/[id] 829.9 KB, budget 835 KB, not raised). Handin 15/15. task-page, tasks, layout, loading-screens, approvals and back-gesture: 390 passed; 5 failed, all the known local `/reports` traces.
 
 ## Next
-1. Built (see above): ask the advisor for ONE push, then the full run, staging probes for Owner, Admin and Crew, and the re-walk. **Owner decision (18 Dec): the task page layout redesign is folded into v5.0.** A design agent puts before/after samples on the docs-only branch `design-v50-task-layout`. Hold, with no push, until the advisor sends the approved layout spec. Then build it on top, run check and the specs, and ask for ONE push: one full run, then the speed probes and the re-walk.
-2. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green; A/B PASS; staging TTFB under the cap on the touched routes. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).
+1. **READY sent to the advisor (18 Dec)** for head c18c847 (PR #230): run 50247906531 green; A/B PASS O/A/C; staging probes under 600 ms on the touched routes; 1024/900 shots shared; budget flag /tasks/[id] 829.0 of 835 KB. Waiting on the Owner's re-walk of `docs/handoff/v50-owner-walk-script.md` on the phase preview. No push until the advisor says so.
+2. Local docs commits for the follow-up docs PR after #230 merges (not on #230): 4ce2550, a2767be, f2d8908, 12da40c, 4874d5c, plus this handoff update.
+3. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).
