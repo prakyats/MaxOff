@@ -78,13 +78,6 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 - Budget: /tasks/[id] 831.0 of 835 KB.
 
 ## Next
-1. Commit the fixes, ask the advisor for ONE push with the full sha; the PR #230 run is the one full run; then the A/B and staging probes for the touched routes, and the Owner's re-walk (the walk script's "Re-walk of the 18 Dec fixes" section).
-2. Local docs commits for the follow-up docs PR after #230 merges (never on #230).
-
-## Spec A + B (owner approved 18 Dec, into v5.0; advisor spec in session messages)
-- Status: fixes commit 5ab74ba lives on local branch `phase-v50c-fix` (worktree /tmp/…/scratchpad/v50fix); NOT pushed (advisor HOLD). Build A + B on top of 5ab74ba, then ONE push request covering everything.
-- A: Leave out frees the space (abort the resumable session while uploading; trash after In Drive; Put back until Mark done; failures keep the record).
-- B: one task folder, "v<n> - <name>"; the reviewer ticks files to redo on Request changes (new table, RLS + pgTAP); on the next Mark done ticked files move into "Earlier versions" (addParents/removeParents); "Redone in v2".
-- Map of the current code: handin migration 20261217165439 (handin_file_left_out :519, task_submit_done :823), src/modules/handin/data/handin.ts (startFile :259, leaveOut :429), core/drive/google.ts (no trash/move/session-delete helpers yet), e2e/fake-google.ts (PATCH ignores trashed/parents; no DELETE).
-- Plan + 4 questions sent to the advisor (folder-pick prefix, who ticks, no Put back after a mid-upload leave-out, Approvals list stays reason-only).
-- B4 follow-up asked by the advisor: loading-screens traces for a hand-in task AND a Meeting task; DESIGN skeleton line + trade-off note.
+1. **READY sent (19 Dec, 00:37 IST)** for PR #230 head 69d567a (run 50361679094 all green, mergeable clean). Pushed on advisor approval: 5ab74ba (walk fixes), 9ebd1a1 (spec A + B), 70f163d (pgTAP 184 tiebreaker), 69d567a (uploads-card copy-history race). Waiting on the Owner's re-walk (walk script steps 1–18) and the advisor's merge.
+2. Local docs commits on `phase-v50c` (it diverged from the remote, never force-push): handoff, walk script, release notes, IDEAS. They go to a docs PR from `main` after #230 merges (cherry-pick the docs commits onto a fresh branch).
+3. The fix worktree is /tmp/…/scratchpad/v50fix on local branch `phase-v50c-fix` (= remote phase-v50c). `stash@{0}` in the main checkout is a duplicate working copy of 9ebd1a1 plus the local-only `e2e/zz-start-days.spec.ts`.
