@@ -29,6 +29,17 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 ## Fix after the staging probe (18 Dec)
 - The staging probes (Owner 50137961529, Crew 50137988969) showed the task page's last byte +114 / +143 ms against main; the A/B (local database) showed +4–8 ms. Cause: `readHandin` started only when `HandinFiles` rendered, after the page's own awaits, one Worker→Supabase round trip behind the rest. Fix: the page starts `readHandin(id)` beside `loadTask` (`startEarly`) and `HandinFiles` awaits the promise it is given. Same reads, same count. The advisor said ship it now; the speed table gets the new head's numbers.
 
+## Owner's walk on 35b2e06 (18 Dec), fixed locally
+- F1: Mark done's line is drawn on the server (`HandinDoneSummary` in `tasks/[id]/handin-files.tsx`), so it is in the sheet when it opens. The client `handin-done-line.tsx` is removed.
+- F2: on a type with hand-in, Files carries each version's note and late reason, and the old `task_submissions` Hand-in card is not drawn (`workPanel` `filesHoldHandIn`). B5's reopened fold moves into Files (`task-hand-in-earlier`). The note hint reads "Anything the reviewer should know." Guide updated for all roles.
+- F3: the add area no longer repeats files the card lists. F4: left-out files leave its counter.
+- F5: Task types say "no Files section"; the help text says "the Files section". The checkbox stays "Has hand-in" (the owner's name).
+- N1: each sent-back version shows its request (`sendBacksByVersion` in tasks/domain/page.ts, unit-tested). N2: while a new version is open, every handed-in one is folded.
+- N3: Approve's 3–5 s of stale status is not v5.0's; logged in IDEAS (18 Dec). N4: the add area's stand-in has its own idle layout.
+- A v2 file stayed "Uploading" after "2 of 2": the page re-read is now scheduled after finish or fail reaches the server. The Files row's chip is `HandinUploadingBadge` (`live-status.ts`): "In Drive" as soon as this browser has finished the file.
+- Local commits: e0e3995 (F1–F5, N1–N4), then the uploading fix once check is green. Nothing pushed.
+- Local e2e gotchas: run `pnpm check` before the e2e build (check's own build overwrites the proxy build). Run handin with `--workers=1` (two projects share the drive_account row). The `/reports` loading traces fail locally on main too.
+
 ## Next
-1. Fix pushed (35b2e06, advisor-approved). Full run 50147059782 green; A/B PASS; staging TTFB probes for Owner, Admin and Crew all under the cap on the touched routes (table in the release notes). Crew `/leave` was over the cap in two staging runs (772, 798 vs main 451, 543). A stream-trace probe (50159490309) showed the same segments and bytes as main, the gap entirely before the first byte, from different colos; nothing v5.0. Logged in IDEAS (18 Dec) to recheck in the day-after real-phone timing (advisor).
-2. This docs commit is local; it goes up with a walk fix or as a docs-only follow-up PR from main (advisor). Then the Owner's phone walk on the preview. The Owner's phone walk on the preview (`v50-owner-walk-script.md`), then the advisor merges and the Owner tags.
+1. **Owner decision (18 Dec): the task page layout redesign is folded into v5.0.** A design agent puts before/after samples on the docs-only branch `design-v50-task-layout`. Hold, with no push, until the advisor sends the approved layout spec. Then build it on top, run check and the specs, and ask for ONE push: one full run, then the speed probes and the re-walk.
+2. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green; A/B PASS; staging TTFB under the cap on the touched routes. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).

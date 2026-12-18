@@ -22,6 +22,7 @@ import {
 import type { StartAnswer } from "../data/handin";
 import { cleanRelativePath, sameFileKey, typeLabel } from "../domain/files";
 import { formatSize, progressLines, statusOf } from "../domain/summary";
+import { markFinished } from "./live-status";
 
 /**
  * v5.0: adding files to the open version (the approved sample §1, §3, §4). The phone's picker, or
@@ -142,20 +143,26 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
             driveFileId: event.driveFileId,
             localMd5: event.localMd5,
           });
+          settle();
         } else {
           await postInBackground("/api/handin/fail", { fileId: event.fileId, reason: "gave_up" });
+          settle();
         }
       },
       onChange: (key, state) => {
         const facts = store.meta.get(key);
         if (!facts) return;
         set(store, key, { key, ...facts, state });
-        if (state.state === "done" || state.state === "failed") {
-          for (const settle of store.settled) settle();
-        }
+        if (state.state === "done") markFinished(taskId, key);
       },
     }),
   };
+  // The page re-reads once the server has the file's end (finish or fail), not when the browser
+  // does: the finish checks the file with Google first, and a re-read before it showed the row
+  // still "Uploading" (owner's walk, 18 Dec 2026).
+  function settle() {
+    for (const listener of store.settled) listener();
+  }
   stores.set(id, store);
   return store;
 }

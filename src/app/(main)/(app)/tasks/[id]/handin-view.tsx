@@ -15,6 +15,7 @@ import {
 } from "@/modules/handin";
 import { HandinDriveCheck, HandinLeaveOut } from "@/modules/handin/components/handin-card";
 import { HandinAdderLazy } from "@/modules/handin/components/handin-lazy";
+import { HandinUploadingBadge } from "@/modules/handin/components/handin-live-badge";
 import { LinkedText } from "@/modules/tasks";
 
 /**
@@ -370,6 +371,7 @@ function VersionFiles({
   viewerMarksDone,
   onBehalfOf,
   read,
+  taskId,
 }: HandinViewProps & {
   version: HandinVersion;
   openVersion: boolean;
@@ -383,6 +385,7 @@ function VersionFiles({
   const row = (file: HandinFile, left = false) => (
     <FileRow
       key={file.id}
+      taskId={taskId}
       file={file}
       addedBy={
         left
@@ -436,12 +439,14 @@ function VersionFiles({
 }
 
 function FileRow({
+  taskId,
   file,
   addedBy,
   reviewer,
   canLeaveOut,
   onBehalfOf,
 }: {
+  taskId: string;
   file: HandinFile;
   addedBy: string | null;
   reviewer: boolean;
@@ -488,6 +493,8 @@ function FileRow({
         </a>
       ) : file.state === "done" && file.afterHandin ? (
         <StatusBadge status="after" tone="neutral" label="Arrived after hand-in" />
+      ) : file.state === "uploading" ? (
+        <HandinUploadingBadge taskId={taskId} fileKey={sameFileKey(file)} />
       ) : (
         <StatusBadge status={file.state} tone={status.tone} label={status.label} />
       )}
