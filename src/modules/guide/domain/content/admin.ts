@@ -447,7 +447,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel: the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Hand-in panel.',
+              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel: the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. A v2 · v1 switch above it shows one version at a time (it never adds a step to back); a version sent back has a dot, and the open version shows "Changes requested by ‹name› on v1" with the reason. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Hand-in panel.',
             },
             {
               kind: "steps",

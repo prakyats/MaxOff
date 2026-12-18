@@ -751,12 +751,12 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'If a reviewer wants changes, the task comes back to you as "Changes requested". Stages open up again.',
+              text: 'If a reviewer wants changes, the task comes back to you as "Changes requested". Stages open up again. In the Hand-in panel your next version (v2, v3…) is open for files, under the line "Changes requested by ‹name› on v1" with their reason. The v2 · v1 switch above it shows your earlier version; the one sent back has a dot.',
             },
             {
               kind: "steps",
               steps: [
-                "Open the task and read the box. It says who asked for changes and why.",
+                'Open the task and read the reason: on a task with a Hand-in panel, the "Changes requested by ‹name› on v1" line at the top of it; otherwise the box under the title. Tap v1 on the switch to see what you handed in.',
                 "Make the changes. Ask in the chat if something is unclear.",
                 'Tap "Mark done again".',
               ],

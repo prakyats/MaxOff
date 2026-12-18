@@ -71,11 +71,7 @@ export function ChatComposer({
   const laptop = useFinePointer();
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
-    async () => {
-      const sent = body;
-      // At once: the message in the feed as "Sending…", and the field cleared for the next one.
-      const takeBack = onSending?.(sent);
-      if (takeBack) onBodyChange("");
+    async (sent: string, takeBack?: () => void) => {
       const result = await addTaskComment({
         taskId,
         body: sent,
@@ -105,7 +101,13 @@ export function ChatComposer({
       setError("Write something first.");
       return;
     }
-    action.run();
+    // At once: the message in the feed as "Sending…", and the field cleared for the next one.
+    // Done here, before the run: a state update inside the action's transition would wait for
+    // the send to finish (walk 18 Dec: the text stayed greyed in the box until it was saved).
+    const sent = body;
+    const takeBack = onSending?.(sent);
+    if (takeBack) onBodyChange("");
+    action.run(sent, takeBack);
   }
 
   return (

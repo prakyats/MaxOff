@@ -568,7 +568,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             its sticky bottom bar and the needed line stays under the title. */}
           <div
             data-slot="task-side"
-            className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-6 @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
+            className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-[calc(var(--app-top-bar-h)+1rem)] @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
           >
             <section
               aria-label="What is needed now"

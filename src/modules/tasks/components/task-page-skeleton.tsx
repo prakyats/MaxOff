@@ -53,8 +53,11 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
         data-view={view}
         className="hidden min-w-0 flex-col gap-2 data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex @max-[56rem]:order-2"
       >
-        {/* v5.0 layout: one order, the Hand-in panel first (its head and one file row), then the
-            stages (the brief shares the heading and row shape). */}
+        {/* v5.0 layout: only the part every task page shares, its first block's head (the
+            Hand-in panel's head row and first line, traced). The type and the stages are not known
+            before the task is, so no button row and no stage rows: the page grows down from here,
+            and a task with no hand-in (a meeting) shows its Brief in this slot, nothing moving
+            (owner's walk 18 Dec, B4). */}
         <div
           data-slot="loading-task-handin"
           className="border-border bg-card @container mb-4 flex min-w-0 flex-col rounded-lg border"
@@ -63,41 +66,11 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
             <Skeleton className="h-4 w-14" />
             <Skeleton className="h-5 w-28 rounded-full" />
           </div>
-          {/* A new task's open version (the approved sample): the line about adding files, then
-              the add area's one row of buttons. */}
-          <div className="flex min-w-0 flex-col gap-3 p-3">
-            {/* The line wraps by the panel's width: three lines on a 375 phone, two on a wider
-                phone, one in a laptop's work column (measured). */}
-            <div className="flex min-w-0 flex-col">
-              <div className="flex h-5 min-w-0 items-center">
-                <Skeleton className="h-3.5 w-full max-w-full" />
-              </div>
-              <div className="hidden h-5 min-w-0 items-center @max-[39rem]:flex">
-                <Skeleton className="h-3.5 w-full max-w-full" />
-              </div>
-              <div className="hidden h-5 min-w-0 items-center @max-[22.5rem]:flex">
-                <Skeleton className="h-3.5 w-1/2 max-w-full" />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Skeleton className="h-11 w-48 rounded-lg md:h-8 md:w-24" />
-              <Skeleton className="hidden h-8 w-32 rounded-lg md:block" />
+          <div className="flex min-w-0 flex-col p-3">
+            <div className="flex h-5 min-w-0 items-center">
+              <Skeleton className="h-3.5 w-full max-w-full" />
             </div>
           </div>
-        </div>
-        <div className="flex h-5 min-w-0 items-center justify-between gap-3">
-          <Skeleton className="h-4 w-16" />
-          <Skeleton className="h-3 w-20" />
-        </div>
-        <div className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
-          {["w-40", "w-32"].map((width) => (
-            <div key={width} className="flex min-h-12 min-w-0 items-center gap-3 py-2 pl-3">
-              <Skeleton className="size-4 shrink-0 rounded-sm" />
-              <div className="flex h-5 min-w-0 items-center">
-                <Skeleton className={`h-4 ${width} max-w-full`} />
-              </div>
-            </div>
-          ))}
         </div>
       </div>
 
@@ -152,7 +125,7 @@ export function TaskDetailsSkeleton({ view: asked }: { view?: TaskView | undefin
     // action box tops the work and Details comes last (v5.0 layout).
     <div
       aria-hidden
-      className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-6 @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
+      className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-[calc(var(--app-top-bar-h)+1rem)] @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
     >
       {/* The action box (what's needed, the role's action), from md. */}
       <div

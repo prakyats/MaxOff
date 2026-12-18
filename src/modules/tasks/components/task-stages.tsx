@@ -89,6 +89,14 @@ export function TaskStages({
   // v5.0 layout: the editors' controls (move, remove, add) sit behind one "Edit stages" button, an
   // in-place view control (no history step, ARCHITECTURE §14.2 d).
   const [editing, setEditing] = useState(false);
+  // Edit mode ends when the task moves on (handed in, sent back, held, completed): the controls
+  // never stay open under "Locked while it's with the reviewers" (walk 18 Dec, N2).
+  const stateKey = `${lockedNote ?? ""}|${held ? 1 : 0}|${completed ? 1 : 0}`;
+  const [editedIn, setEditedIn] = useState(stateKey);
+  if (editedIn !== stateKey) {
+    setEditedIn(stateKey);
+    setEditing(false);
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const online = useOnline();
   // A tick or a move shows at once and holds until the saved stages arrive with the action's

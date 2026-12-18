@@ -62,6 +62,9 @@ function rowStatus(state: ItemState): {
     case "waiting":
       return statusOf("waiting");
     case "uploading":
+      // Before the first byte leaves: the file is read and Google's session is made (on a
+      // version's first file, its folders too), a wait of seconds (walk 18 Dec, N3).
+      if (state.sent === 0 && !state.inFlight) return { label: "Starting…", tone: "info" };
       return {
         label: `Uploading ${Math.floor((state.sent / Math.max(state.total, 1)) * 100)}%`,
         tone: "info",

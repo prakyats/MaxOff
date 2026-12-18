@@ -187,11 +187,8 @@ const TASK_WORK: Record<string, Point> = {
     held: '[data-slot="loading-task-work"] > :first-child > :first-child',
     settled: '[data-slot="task-panel-work"] > section:first-child > :first-child',
   },
-  // v5.0 layout: the Hand-in panel's outline comes first, then the stages' heading and list.
-  "first stage": {
-    held: '[data-slot="loading-task-work"] > :nth-child(3) > :first-child',
-    settled: '[data-slot="task-stage"]',
-  },
+  // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
+  // stages are not known before the task, so nothing below it is drawn to move.
 };
 
 const ME: Record<string, Point> = {
