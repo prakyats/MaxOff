@@ -69,3 +69,11 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
 ## Next
 1. Commit the fixes, ask the advisor for ONE push with the full sha; the PR #230 run is the one full run; then the A/B and staging probes for the touched routes, and the Owner's re-walk (the walk script's "Re-walk of the 18 Dec fixes" section).
 2. Local docs commits for the follow-up docs PR after #230 merges (never on #230).
+
+## Spec A + B (owner approved 18 Dec, into v5.0; advisor spec in session messages)
+- Status: fixes commit 5ab74ba lives on local branch `phase-v50c-fix` (worktree /tmp/…/scratchpad/v50fix); NOT pushed (advisor HOLD). Build A + B on top of 5ab74ba, then ONE push request covering everything.
+- A: Leave out frees the space (abort the resumable session while uploading; trash after In Drive; Put back until Mark done; failures keep the record).
+- B: one task folder, "v<n> - <name>"; the reviewer ticks files to redo on Request changes (new table, RLS + pgTAP); on the next Mark done ticked files move into "Earlier versions" (addParents/removeParents); "Redone in v2".
+- Map of the current code: handin migration 20261217165439 (handin_file_left_out :519, task_submit_done :823), src/modules/handin/data/handin.ts (startFile :259, leaveOut :429), core/drive/google.ts (no trash/move/session-delete helpers yet), e2e/fake-google.ts (PATCH ignores trashed/parents; no DELETE).
+- Plan + 4 questions sent to the advisor (folder-pick prefix, who ticks, no Put back after a mid-upload leave-out, Approvals list stays reason-only).
+- B4 follow-up asked by the advisor: loading-screens traces for a hand-in task AND a Meeting task; DESIGN skeleton line + trade-off note.
