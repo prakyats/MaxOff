@@ -215,6 +215,28 @@ const ME_WITH_PAGES: Record<string, Point> = {
   },
 };
 
+/**
+ * The task page traces its Hand-in panel (v5.0 layout) as the team meets it: the studio Drive
+ * connected, so the Crew's open version shows the add row. With no Drive the panel says handing in
+ * is off instead (a taller, rarer shape), and which one a run met depended on whether a Drive spec
+ * had run before it (CI run 50238129179). Added only when there is none (as `guide-shots.ts`);
+ * nothing is deleted under a spec running beside this one.
+ */
+async function studioDriveConnected(): Promise<void> {
+  const drive = await serviceSelect<{ org_id: string }>("drive_account?select=org_id");
+  if (drive.length > 0) return;
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  await serviceInsert("drive_account", {
+    org_id: org!.id,
+    google_email: "studio-drive@example.com",
+    google_sub: "loading-screens-account",
+    refresh_token_encrypted: "v1.placeholder.placeholder",
+    state: "connected",
+    connected_by: await memberIdOf(USERS.owner.email),
+    connected_at: new Date("2026-11-18T04:30:00Z").toISOString(),
+  });
+}
+
 const LOADING_SCREENS: readonly LoadingScreen[] = [
   // Today (6.2, 6.3): the Owner's attendance card, then the Approvals section; an Admin's strip
   // (2.3), then Needs you. Each held by a read only its page makes (a dashboard read).
@@ -1246,6 +1268,7 @@ async function makeFixture(
     });
     return { remove: () => removeTemplatesNamed(prefix) };
   }
+  if (fixture === "task page") await studioDriveConnected();
   const staffId = await memberIdOf(staff.email);
   const id = await rpcAs<string>(owner.email, owner.password, "task_create", {
     // The task page traces its title bar: a title that fits one line on a phone.
