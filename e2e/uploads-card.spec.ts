@@ -324,11 +324,17 @@ test.describe("the task's Admin", () => {
     const [row] = await serviceSelect<{ id: string }>(
       `upload_links?task_id=eq.${taskId}&select=id`,
     );
-    const history = await serviceSelect<{ action: string }>(
-      `activity_log?entity=eq.upload_links&entity_id=eq.${row!.id}&select=action,diff,meta&order=at.asc`,
-    );
-    // Two copies (light, then dark for the toast check): each leaves its own row.
-    expect(history.map((entry) => entry.action)).toEqual(["created", "copied", "copied"]);
+    const readHistory = () =>
+      serviceSelect<{ action: string }>(
+        `activity_log?entity=eq.upload_links&entity_id=eq.${row!.id}&select=action,diff,meta&order=at.asc`,
+      );
+    // Two copies (light, then dark for the toast check): each leaves its own row. The dark toast
+    // check can pass on the first copy's toast (re-themed in place) before the second copy's
+    // action has answered, so its row is waited for (PR #230 run 50344424714).
+    await expect
+      .poll(async () => (await readHistory()).map((entry) => entry.action))
+      .toEqual(["created", "copied", "copied"]);
+    const history = await readHistory();
     expect(JSON.stringify(history)).not.toContain(token);
   });
 
