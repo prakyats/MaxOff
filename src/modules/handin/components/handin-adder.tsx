@@ -453,24 +453,13 @@ export function HandinAdder({
                 )}
                 {/* Leave out on the row itself while it is on its way (owner's re-walk, 19 Dec). */}
                 {LEAVABLE.has(row.state.state) ? (
-                  fileOf(row.key) ? (
-                    <HandinLeaveOut
-                      fileId={fileOf(row.key)!}
-                      name={row.name}
-                      onBehalfOf={onBehalfOf}
-                      uploading
-                    />
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Leave out ${row.name}`}
-                      data-slot="handin-leave-out"
-                      onClick={() => leaveOutHere(row.key)}
-                    >
-                      Leave out
-                    </Button>
-                  )
+                  <HandinLeaveOut
+                    fileId={fileOf(row.key) ?? null}
+                    name={row.name}
+                    onBehalfOf={onBehalfOf}
+                    uploading
+                    onBeforeKnown={() => leaveOutHere(row.key)}
+                  />
                 ) : null}
               </li>
             );

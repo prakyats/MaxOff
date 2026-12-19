@@ -14,7 +14,7 @@ import { toastResult } from "@/core/ui/toast";
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
 
-import { markLeftOut } from "./live-status";
+import { markLeftOut, useLeftOut } from "./live-status";
 import { stopUploadOf } from "./stop-upload";
 
 /**
@@ -80,28 +80,39 @@ export function HandinLeaveOut({
   name,
   onBehalfOf,
   uploading = false,
+  onBeforeKnown,
 }: {
-  fileId: string;
+  /** Null while the server has not answered yet for a file just added: the tap stops it at once. */
+  fileId: string | null;
   name: string;
   onBehalfOf: string | null;
   /** Still on its way (or failed): the upload is cancelled; one that reached Drive at the last second goes to the trash. */
   uploading?: boolean;
+  /** A file not known to the server yet: stopped here, without a confirm (nothing was sent). */
+  onBeforeKnown?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const done = useCleanupToast();
+  // Left out on this device: the row's state says so from the tap, and its button goes with it
+  // (the Owner's check, 19 Dec 2026: "Left out" kept its Leave out for about 1.8 s).
+  const left = useLeftOut(fileId ?? "");
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setConfirm(true)}
-        aria-label={`Leave out ${name}`}
-        data-slot="handin-leave-out"
-      >
-        Leave out
-      </Button>
+      {/* One button whether or not the file is known yet: swapping it as the server's answer came
+          in lost a tap made at that instant (the Owner's check, 19 Dec 2026). */}
+      {uploading && left ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => (fileId === null ? onBeforeKnown?.() : setConfirm(true))}
+          aria-label={`Leave out ${name}`}
+          data-slot="handin-leave-out"
+        >
+          Leave out
+        </Button>
+      )}
       <ConfirmDialogLazy
-        open={confirm}
+        open={confirm && fileId !== null}
         onOpenChange={setConfirm}
         title={`Leave out ${name}?`}
         description={
@@ -114,6 +125,7 @@ export function HandinLeaveOut({
         pendingLabel="Leaving it out…"
         cancelLabel="Keep it"
         onConfirm={async () => {
+          if (fileId === null) return false;
           if (uploading) {
             // The row says "Left out" from this tap, not when the page re-reads it.
             markLeftOut(fileId, true);

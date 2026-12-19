@@ -31,7 +31,7 @@ Inside the working-hours step (blob reports), minutes at 1280 / 375 / 430: uploa
   - Dispatch: `gh api -X POST repos/prakyats/maxoff/actions/workflows/preview.yml/dispatches -f ref=<branch> -f inputs[job]=walk -f inputs[base_url]=https://<branch>-maxoff-staging.pixoraclips.workers.dev -f inputs[role]=owner -f inputs[also]=smoke`.
   - No new dispatch input (the form has 10; `also` is reused).
 
-## 3. Not built, on the numbers (advisor to confirm)
+## 3. Not built, on the numbers (advisor: dropped, 19 Dec; assume Free, so no 13th regular shard)
 
 - **Build once:** the build is 16 s per shard. A build job in front of every shard (setup + build + artifact) would add ~1.5–2 min to the wall clock, and it would need its own `supabase start` for the keys it inlines.
 - **DB snapshot:** `supabase start` is 57 s in parallel on every shard; a docker-image tarball restores in about the same, and a dump/restore still needs the stack's containers. At most ~0.5 min, for new moving parts in a gate.
