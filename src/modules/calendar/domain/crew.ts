@@ -17,7 +17,9 @@ import type { AvailabilitySource, CalendarScope, EventSource, LeaveSource } from
  * already reads, cut down to the same four facts.
  *
  * The Owner is named only when busy: never Free, never on leave (6b.2, unchanged). A pending leave
- * request is not leave. A completed or cancelled event is no booking. Pure (ADR-0011).
+ * request is not leave: its person stays Free, said "· Leave requested", and the day never reads
+ * "Everyone is available" while anyone has one (owner's audit, 19 Dec 2026). Only requests the
+ * viewer already reads count (the Owner's every request; an Admin's own). A completed or cancelled event is no booking. Pure (ADR-0011).
  *
  * The page builds one `CrewSource` for the range it read (`buildCrew`) and the screen asks it for
  * a day (`crewOn`); the source names each person once and lists only the days with a booking or
@@ -48,11 +50,18 @@ export type CrewSource = {
   people: readonly CrewPerson[];
   /** Named only when busy (the Owner). */
   busyOnly: readonly CrewPerson[];
-  /** Only the days with a booking or leave. `leave` is `[memberId, kind]`. */
+  /**
+   * Only the days with a booking, leave or a leave request. `leave` is `[memberId, kind]`;
+   * `requested` the people with a request still waiting (absent when none).
+   */
   days: Readonly<
     Record<
       ISODate,
-      { busy: readonly CrewBooking[]; leave: readonly (readonly [string, CrewLeaveKind])[] }
+      {
+        busy: readonly CrewBooking[];
+        leave: readonly (readonly [string, CrewLeaveKind])[];
+        requested?: readonly string[];
+      }
     >
   >;
 };
@@ -80,7 +89,8 @@ export type CrewBusyRow = {
 export type CrewDay = {
   busy: CrewBusyRow[];
   onLeave: { memberId: string; name: string; kind: CrewLeaveKind }[];
-  free: { memberId: string; name: string }[];
+  /** `requested`: a leave request still waiting that day ("· Leave requested"). */
+  free: { memberId: string; name: string; requested?: true }[];
   /** How many people could be free: everyone the viewer sees, the Owner apart. */
   people: number;
 };
@@ -113,7 +123,10 @@ export function buildCrew(input: {
   const seen = new Set(input.people.map((person) => person.id));
   if (ownerId) seen.add(ownerId);
   const typeOf = new Map(input.types.map((type) => [type.id, type]));
-  const days: Record<ISODate, { busy: CrewBooking[]; leave: [string, CrewLeaveKind][] }> = {};
+  const days: Record<
+    ISODate,
+    { busy: CrewBooking[]; leave: [string, CrewLeaveKind][]; requested?: string[] }
+  > = {};
   const dayOf = (date: ISODate) => (days[date] ??= { busy: [], leave: [] });
   const setLeave = (date: ISODate, memberId: string, kind: CrewLeaveKind) => {
     // The Owner is never on leave here; a whole day (leave or comp leave) wins over a half day.
@@ -123,6 +136,16 @@ export function buildCrew(input: {
     if (at < 0) day.leave.push([memberId, kind]);
     else if (kind !== "half" && day.leave[at]?.[1] === "half") day.leave[at] = [memberId, kind];
   };
+
+  // A request still waiting, in either scope: only the ones the viewer reads reach `leave`.
+  for (const span of input.leave) {
+    if (!span.pending || !seen.has(span.memberId) || span.memberId === ownerId) continue;
+    for (let date = span.startDate; date <= span.endDate; date = addISTDays(date, 1)) {
+      const day = dayOf(date);
+      day.requested ??= [];
+      if (!day.requested.includes(span.memberId)) day.requested.push(span.memberId);
+    }
+  }
 
   if (input.scope === "admin") {
     for (const row of input.availability ?? []) {
@@ -218,13 +241,20 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   rows.sort((a, b) => a.start - b.start || byName(a.row, b.row));
 
   const leave = new Map(day?.leave ?? []);
+  const requested = new Set(day?.requested ?? []);
   const onLeave: CrewDay["onLeave"] = [];
   const free: CrewDay["free"] = [];
   for (const person of [...source.people].sort(byName)) {
     if (onlyBusy.has(person.id)) continue;
     const kind = leave.get(person.id);
     if (kind !== undefined) onLeave.push({ memberId: person.id, name: person.name, kind });
-    else if (!booked.has(person.id)) free.push({ memberId: person.id, name: person.name });
+    else if (!booked.has(person.id)) {
+      free.push({
+        memberId: person.id,
+        name: person.name,
+        ...(requested.has(person.id) ? { requested: true as const } : {}),
+      });
+    }
   }
   return {
     busy: rows.map((entry) => entry.row),
@@ -234,9 +264,22 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   };
 }
 
-/** Whether nobody is busy or on leave: the only time the day says "Everyone is available". */
+/**
+ * Whether nobody is busy, on leave or waiting on a leave request: the only time the day says
+ * "Everyone is available".
+ */
 export function everyoneAvailable(crew: CrewDay): boolean {
-  return crew.busy.length === 0 && crew.onLeave.length === 0 && crew.free.length > 0;
+  return (
+    crew.busy.length === 0 &&
+    crew.onLeave.length === 0 &&
+    crew.free.length > 0 &&
+    !crew.free.some((person) => person.requested)
+  );
+}
+
+/** "Arjun Rao · Leave requested" / "Arjun Rao": a free person, as the Free lists name them. */
+export function freeName(person: { name: string; requested?: true }): string {
+  return person.requested ? `${person.name} · Leave requested` : person.name;
 }
 
 export const EVERYONE_AVAILABLE = "Everyone is available";
@@ -313,7 +356,8 @@ export function weekEvents(day: {
  */
 export function freeSummary(crew: CrewDay): string {
   if (crew.free.length === 0) return "Nobody";
-  if (crew.free.length === crew.people) return "Everyone";
-  if (crew.free.length <= 2) return crew.free.map((person) => person.name).join(", ");
+  const anyRequested = crew.free.some((person) => person.requested);
+  if (crew.free.length === crew.people && !anyRequested) return "Everyone";
+  if (crew.free.length <= 2) return crew.free.map(freeName).join(", ");
   return `${crew.free.length} people`;
 }

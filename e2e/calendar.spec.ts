@@ -1120,6 +1120,70 @@ async function agendaDay(info: TestInfo) {
 test.describe("the calendar, as the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
 
+  test('a day with leave requests still waiting never says "Everyone is available": each is Free, "· Leave requested" (owner\'s audit, 19 Dec 2026)', async ({
+    page,
+  }, info) => {
+    // Friday of the Crew week: nothing booked, nobody on approved leave, two requests waiting.
+    // They live only inside this test (a shard runs one test at a time on its own database), so
+    // no other spec's Approvals count ever meets them.
+    const week = await crewWeek(info);
+    const requests = await Promise.all(
+      [week.staffId, RESET_ID].map((memberId) =>
+        serviceInsert<{ id: string }>("leave_requests", {
+          member_id: memberId,
+          type: "leave",
+          start_date: week.fri,
+          end_date: week.fri,
+          state: "submitted",
+          source: "form",
+        }),
+      ),
+    );
+    try {
+      await page.goto(`/calendar?view=day&date=${week.fri}`);
+      await hydrated(page);
+      await expect(detail(page)).toHaveAttribute("data-date", week.fri);
+      const crew = crewOnScreen(page, info);
+      await expect(crew.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
+      const free = crew.locator('[data-slot="calendar-free"]');
+      await expect(free).toContainText("Local Staff · Leave requested");
+      await expect(free).toContainText("Reset Staff · Leave requested");
+      // A request is not leave: nobody is On leave, nobody is Busy.
+      await expect(crew.locator('[data-slot="calendar-on-leave"]')).toHaveText(
+        /^On leave( · )?Nobody$/,
+      );
+      await expect(crew.locator('[data-slot="calendar-booking"]')).toHaveCount(0);
+
+      // The Month's day (the laptop's popup, the phone's sheet) says the same.
+      await page.goto(`/calendar?date=${week.fri}`);
+      await hydrated(page);
+      if (isPhone(info)) await phoneSize(page, "3");
+      await dayBox(page, week.fri).click();
+      const sheet = daySheet(page);
+      await expect(sheet).toHaveAttribute("data-date", week.fri);
+      await expect(sheet.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
+      await expect(sheet.locator('[data-slot="calendar-free"]')).toContainText(
+        "Local Staff · Leave requested",
+      );
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+
+      if (!isPhone(info)) {
+        // The Week's Free cell never reads "Everyone" while a request waits.
+        await page.goto(`/calendar?view=week&date=${week.mon}`);
+        await hydrated(page);
+        const cell = page.locator(
+          `[data-slot="calendar-week-row"][data-date="${week.fri}"] [data-slot="calendar-week-free"]`,
+        );
+        await expect(cell).toBeVisible();
+        await expect(cell).not.toHaveText("Everyone");
+      }
+    } finally {
+      for (const row of requests) await serviceDelete(`leave_requests?id=eq.${row.id}`);
+      await week.remove();
+    }
+  });
+
   test("everything in full; the month's strip; + New task on the day opens the form on that day", async ({
     page,
   }, info) => {

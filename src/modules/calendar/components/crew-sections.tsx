@@ -6,6 +6,7 @@ import {
   type CrewDay,
   EVERYONE_AVAILABLE,
   everyoneAvailable,
+  freeName,
   hasCrew,
   leaveName,
 } from "../domain/crew";
@@ -54,7 +55,7 @@ function BusyRow({ row }: { row: CrewBusyRow }) {
 function Names({ crew, inline }: { crew: CrewDay; inline: boolean }) {
   const lists = [
     { slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) },
-    { slot: "calendar-free", label: "Free", names: crew.free.map((person) => person.name) },
+    { slot: "calendar-free", label: "Free", names: crew.free.map(freeName) },
   ];
   return (
     <dl

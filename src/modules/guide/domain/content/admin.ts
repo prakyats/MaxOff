@@ -822,7 +822,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Tap Filters to narrow by Client, Person, Type or Status.",
                 "Status can be Open and completed, Open, or Completed.",
                 {
-                  text: `On a laptop, choose Day: the ${CREW} panel (highlighted) says who is Busy, On leave and Free that day, or “Everyone is available” when nobody is busy or on leave.`,
+                  text: `On a laptop, choose Day: the ${CREW} panel (highlighted) says who is Busy, On leave and Free that day, or “Everyone is available” when nobody is busy, on leave or waiting on a leave request.`,
                   shot: "admin/calendar-people",
                 },
                 "Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
@@ -834,7 +834,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You see full detail on tasks you can open. For everyone’s time a day says who is Busy, with the task’s type, the time (“All day” when the task has only a date) and who booked it (“booked by you”, “booked by Owner” or the person’s name), never the task’s title, client or place. It also says who is On leave (“· Half day” for a half day) and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is busy or on leave.",
+              text: "You see full detail on tasks you can open. For everyone’s time a day says who is Busy, with the task’s type, the time (“All day” when the task has only a date) and who booked it (“booked by you”, “booked by Owner” or the person’s name), never the task’s title, client or place. It also says who is On leave (“· Half day” for a half day) and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is busy, on leave or waiting on a leave request.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
@@ -847,7 +847,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: `A day starts with “Tasks · n” (events and what is due; “Your tasks · n” on a phone), then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Busy · n” lists each booking (the person, the task’s type, the time and who booked it), and “On leave” and “Free” name everyone else. When nobody is busy or on leave it says “Everyone is available” instead. A leave request of yours that is still waiting shows as a chip, “You · On leave · requested”. On a phone the day sits under the calendar and the page scrolls, with “+ New task on ‹day›” in a bar at the bottom of the screen. A day of the full month opens in a sheet, with “+ New task on ‹day›” at the bottom of the sheet. On a laptop a day opens in a dialog, with “Open day”; in the Day view “+ New task on ‹day›” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              text: `A day starts with “Tasks · n” (events and what is due; “Your tasks · n” on a phone), then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Busy · n” lists each booking (the person, the task’s type, the time and who booked it), and “On leave” and “Free” name everyone else. When nobody is busy, on leave or waiting on a leave request it says “Everyone is available” instead. A leave request of yours that is still waiting shows as a chip, “You · On leave · requested”, and you stay under Free with “· Leave requested”. On a phone the day sits under the calendar and the page scrolls, with “+ New task on ‹day›” in a bar at the bottom of the screen. A day of the full month opens in a sheet, with “+ New task on ‹day›” at the bottom of the sheet. On a laptop a day opens in a dialog, with “Open day”; in the Day view “+ New task on ‹day›” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             },
             {
               kind: "steps",

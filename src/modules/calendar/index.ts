@@ -61,6 +61,7 @@ export {
   crewOn,
   EVERYONE_AVAILABLE,
   everyoneAvailable,
+  freeName,
   freeSummary,
   hasCrew,
   leaveName,

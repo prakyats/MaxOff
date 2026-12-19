@@ -8,6 +8,7 @@ import {
   buildCrew,
   crewOn,
   everyoneAvailable,
+  freeName,
   freeSummary,
   hasCrew,
   leaveName,
@@ -194,6 +195,44 @@ describe("the Crew on a day (v6.0)", () => {
     expect(everyoneAvailable(crew)).toBe(true);
     expect(crew.free).toHaveLength(5);
     expect(freeSummary(crew)).toBe("Everyone");
+  });
+
+  it("a leave request still waiting is no leave, but the day never says everyone is available (owner's audit, 19 Dec)", () => {
+    const build = (scope: "owner" | "admin", viewerId: string, pendingFor: string) =>
+      buildCrew({
+        scope,
+        viewerId,
+        owner: OWNER,
+        people,
+        types,
+        nameOf: () => null,
+        fallbackColor: "#2563eb",
+        events: [],
+        // Only the requests the viewer reads reach `leave`: the Owner's every request, an Admin's own.
+        leave: [
+          { memberId: pendingFor, type: "leave", startDate: DAY, endDate: NEXT, pending: true },
+        ],
+        availability: scope === "admin" ? [] : null,
+      });
+    for (const [scope, viewerId, pendingFor] of [
+      ["owner", "o", "k"],
+      ["admin", "n", "n"],
+    ] as const) {
+      const source = build(scope, viewerId, pendingFor);
+      if (!source) throw new Error("a Crew");
+      const crew = crewOn(source, DAY);
+      expect(crew.busy).toEqual([]);
+      expect(crew.onLeave).toEqual([]);
+      expect(crew.free).toHaveLength(5);
+      const asked = crew.free.find((person) => person.memberId === pendingFor);
+      expect(asked?.requested).toBe(true);
+      expect(freeName(asked ?? { name: "" })).toMatch(/ · Leave requested$/);
+      expect(everyoneAvailable(crew), scope).toBe(false);
+      expect(freeSummary(crew), scope).toBe("5 people");
+      // Both days of the request count; a day without one is everyone's again.
+      expect(everyoneAvailable(crewOn(source, NEXT))).toBe(false);
+      expect(everyoneAvailable(crewOn(source, "2026-11-16"))).toBe(true);
+    }
   });
 
   it("the Owner's Crew is built from the events and leave the Owner reads, with no title in it", () => {
