@@ -381,13 +381,13 @@ describe("the words", () => {
     expect(hasCrew(day(["a"], 1))).toBe(true);
   });
 
-  it("beside the Crew lists a day keeps only a leave request's chip; approved leave is 'On leave'", () => {
+  it("beside the Crew lists a day keeps no leave chip: 'On leave' and 'Leave requested' say it once (owner's walk, 19 Dec)", () => {
     const leave = [
       { memberId: "a", pending: false },
       { memberId: "k", pending: true },
     ];
     const day = { holiday: null, weeklyOff: false, leave, events: [], due: [], items: [] };
-    expect(besideCrew(day).leave).toEqual([{ memberId: "k", pending: true }]);
+    expect(besideCrew(day).leave).toEqual([]);
     // The month's bars read the day itself, which is untouched.
     expect(day.leave).toHaveLength(2);
     // A request is something on the day; someone's approved leave alone is not.

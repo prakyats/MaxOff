@@ -123,6 +123,9 @@ export function CrewSections({
       <span className="text-muted-foreground font-medium">· {count}</span>
     </h3>
   );
+  // Nobody busy: no Busy group at all (owner, 19 Dec 2026: an empty group is left out); who is
+  // away and who is free still say the day.
+  if (count === 0) return <Names crew={crew} />;
   return (
     <>
       <section
@@ -131,11 +134,7 @@ export function CrewSections({
         className="flex min-w-0 flex-col gap-2"
       >
         {heading}
-        {count === 0 ? (
-          <p data-slot="calendar-nobody-busy" className="text-muted-foreground text-sm">
-            Nobody busy
-          </p>
-        ) : look === "table" ? (
+        {look === "table" ? (
           <div className="border-border overflow-hidden rounded-lg border">
             <table className="w-full text-left text-sm">
               <thead className="sr-only">

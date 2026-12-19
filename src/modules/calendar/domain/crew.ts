@@ -1,7 +1,13 @@
 import { bookedByWord, bookingTime } from "@/core/lib/booking-words";
 import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
 
-import type { AvailabilitySource, CalendarScope, EventSource, LeaveSource } from "./calendar";
+import {
+  type AvailabilitySource,
+  type CalendarScope,
+  type EventSource,
+  joinHalves,
+  type LeaveSource,
+} from "./calendar";
 
 /**
  * The Crew on a day (v6.0 "Admin calendar"; owner 13 and 14 Nov 2026, #89 6847654724 and
@@ -200,7 +206,8 @@ export function buildCrew(input: {
         });
       }
     }
-    for (const span of input.leave) {
+    // Two approved halves of one day are a whole day away (owner's walk, 19 Dec 2026).
+    for (const span of joinHalves(input.leave)) {
       if (span.pending) continue;
       for (let date = span.startDate; date <= span.endDate; date = addISTDays(date, 1)) {
         setLeave(
@@ -309,11 +316,12 @@ export function hasCrew(crew: CrewDay): boolean {
 
 /**
  * A day as it is drawn beside the Crew lists (the Owner's and Admins' day, Day and day popup):
- * approved leave is said once, in "On leave", so only a request still waiting keeps its chip
- * ("· requested"). The month's bars are not this: they keep every leave.
+ * leave is said once, in the lists: approved leave in "On leave", a request still waiting in
+ * "Leave requested" (owner's walk, 19 Dec 2026: the chip said it a second time), so no leave chip
+ * stays. The month's bars are not this: they keep every leave.
  */
 export function besideCrew<Day extends { leave: readonly { pending: boolean }[] }>(day: Day): Day {
-  return { ...day, leave: day.leave.filter((item) => item.pending) };
+  return { ...day, leave: [] };
 }
 
 /**

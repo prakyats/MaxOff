@@ -212,7 +212,44 @@ export type LeaveSource = {
   endDate: ISODate;
   /** A request still waiting for the Owner: marked as requested (decision 13). */
   pending: boolean;
+  /** Which half of a half day is off; absent or null for a full day or an older half day. */
+  half?: "morning" | "afternoon" | null;
 };
+
+/**
+ * A person's two approved halves of one day (a "Full day: ½ comp + ½ leave" pair, or a morning and
+ * an afternoon half day) are a whole day away: one leave row, said "On leave", never "Half day"
+ * (owner's walk, 19 Dec 2026). A lone half, or a half whose other half still waits, stays a half
+ * day. `member_availability()` says the same for an Admin (migration v60_split_day_is_leave).
+ */
+export function joinHalves<T extends LeaveSource>(rows: readonly T[]): (T | LeaveSource)[] {
+  const halves = new Map<string, T[]>();
+  for (const row of rows) {
+    if (row.type !== "half_day" || row.pending || !row.half || row.startDate !== row.endDate) {
+      continue;
+    }
+    const key = `${row.memberId}|${row.startDate}`;
+    halves.set(key, [...(halves.get(key) ?? []), row]);
+  }
+  const joined = new Set<T>();
+  const whole: LeaveSource[] = [];
+  for (const group of halves.values()) {
+    const sides = new Set(group.map((row) => row.half));
+    if (sides.has("morning") && sides.has("afternoon")) {
+      for (const row of group) joined.add(row);
+      const [first] = group as [T, ...T[]];
+      whole.push({
+        memberId: first.memberId,
+        type: "leave",
+        startDate: first.startDate,
+        endDate: first.endDate,
+        pending: false,
+        half: null,
+      });
+    }
+  }
+  return [...rows.filter((row) => !joined.has(row)), ...whole];
+}
 
 /**
  * One busy block of `member_availability()` (v6.0): the time (no start = a date-only event, busy
@@ -522,7 +559,8 @@ export function buildCalendar(input: CalendarInput): CalendarDay[] {
   }
 
   // Leave the viewer reads in full (own, or everyone's for the Owner).
-  for (const span of input.leave) {
+  // Two approved halves of one day are one day of leave (owner's walk, 19 Dec 2026).
+  for (const span of joinHalves(input.leave)) {
     if (!personPasses(span.memberId)) continue;
     const first = span.startDate > range.from ? span.startDate : range.from;
     const last = span.endDate < range.to ? span.endDate : range.to;

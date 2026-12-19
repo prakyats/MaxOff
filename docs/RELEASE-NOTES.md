@@ -29,7 +29,7 @@ task it is first, then shows who is free at that time.
   A holiday, the weekly off and a leave request keep their chips. Leave reads "On leave", "Half day", "Comp leave"
   (you only) or "Leave requested" everywhere in the calendar; where a day is narrow the bar shows the name beside
   the leave icon, never a shorter word.
-- **From your audit of the live app (19 Dec):** the laptop's day popup is as wide as it needs: today's width, wider only when the Busy table's one-line rows need it (up to 720 px); what was not entered is left out (no "On leave" line when nobody is, a blank Week cell instead of "·");
+- **From your audit of the live app (19 Dec):** the laptop's day popup is as wide as it needs: today's width, wider only when the Busy table's one-line rows need it (up to 720 px); what was not entered is left out (no "On leave" line when nobody is, no Busy group when nobody is busy, a blank Week cell instead of "·"); a whole day off made of two approved halves reads "On leave", never "Half day"; a cut month strip shows its full words on hover; "Leave requested" is said once; New task on a weekly off or a holiday says so above Who's on it?;
   Filters apply the moment you choose (no more "Applied when you close this"); a deliverable on the laptop month
   still reads client first, "Client · Reel 1", as today (you read the month as which client is due when);
   the Week names what is due ("Due: Edit reel, Client · Reel 1") instead of "2 due"; the Crew's hour grid names each task due above the

@@ -1,4 +1,11 @@
-import { formatDateTime, formatIST, formatTime, type ISODate } from "@/core/time";
+import {
+  formatDateTime,
+  formatIST,
+  formatTime,
+  type ISODate,
+  istWeekday,
+  WEEKDAY_NAMES,
+} from "@/core/time";
 
 import {
   type AvailabilityDay,
@@ -342,4 +349,21 @@ export function chosenLine(names: readonly string[]): string {
 export function chosenOwnerLine(count: number, primaryName: string | null): string {
   if (count === 0) return "Nobody chosen yet";
   return `${count} chosen${primaryName ? ` · ${primaryName} (primary owner)` : ""}`;
+}
+
+/**
+ * The day's note above Who's on it? when the task's day is off for everyone (owner's walk, 19 Dec
+ * 2026: on a Sunday everyone read Free with no word why): "Sunday is a weekly off", or the
+ * holiday's "‹name› is a holiday". Null on a working day. The chips stay as they are.
+ */
+export function dayOffNote(
+  date: ISODate | null,
+  weeklyOffDays: readonly number[],
+  holidays: readonly { date: ISODate; name: string }[],
+): string | null {
+  if (!date) return null;
+  const holiday = holidays.find((item) => item.date === date);
+  if (holiday) return `${holiday.name} is a holiday`;
+  const weekday = istWeekday(date);
+  return weeklyOffDays.includes(weekday) ? `${WEEKDAY_NAMES[weekday].long} is a weekly off` : null;
 }

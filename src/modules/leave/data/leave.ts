@@ -219,6 +219,8 @@ export type LeaveSpan = {
   endDate: string;
   /** `submitted`: a pending request, marked as requested on the calendar. */
   state: "approved" | "submitted";
+  /** Which half of a half day is off ("morning" / "afternoon"; null for a full day or an old half). */
+  half: "morning" | "afternoon" | null;
 };
 
 /**
@@ -236,7 +238,7 @@ export async function listLeaveBetween(
   const supabase = await createServerSupabase();
   let query = supabase
     .from("leave_requests")
-    .select("id, member_id, type, start_date, end_date, state, requests_cancellation")
+    .select("id, member_id, type, start_date, end_date, state, requests_cancellation, half")
     .in("state", ["approved", "submitted"])
     .lte("start_date", to)
     .gte("end_date", from)
@@ -255,6 +257,7 @@ export async function listLeaveBetween(
             startDate: row.start_date,
             endDate: row.end_date,
             state: row.state === "approved" ? ("approved" as const) : ("submitted" as const),
+            half: row.half === "morning" || row.half === "afternoon" ? row.half : null,
           },
         ],
   );

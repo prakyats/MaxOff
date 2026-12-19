@@ -63,6 +63,16 @@ const LINE = {
  * One line at a fixed height, ellipsised, everywhere (SCOPE §6, "One line, always"): the day's
  * popup or sheet shows the full text.
  */
+/** A strip's whole words, shown on hover where its line is cut (owner's walk, 19 Dec 2026). */
+function wholeText(strip: Exclude<Strip, { kind: "leave" }>): string {
+  if (strip.kind === "item") {
+    return `${strip.label}${strip.late ? " · late" : ""}${strip.held ? " · On hold" : ""}`;
+  }
+  if (strip.kind === "due") return `${strip.label}${strip.held ? " · On hold" : ""}`;
+  if (strip.kind === "event") return strip.long;
+  return strip.label;
+}
+
 function StripLine({
   strip,
   density,
@@ -79,6 +89,7 @@ function StripLine({
       return (
         <span
           data-slot="calendar-strip"
+          title={wholeText(strip)}
           data-kind="tasks"
           data-tone="overdue"
           className={cn(
@@ -95,6 +106,7 @@ function StripLine({
     return (
       <span
         data-slot="calendar-strip"
+        title={wholeText(strip)}
         data-kind="tasks"
         data-tone="due"
         // Narrow side room and tight letters, so "12 due" reads whole in a seventh of a 375 px
@@ -116,6 +128,7 @@ function StripLine({
     return (
       <span
         data-slot="calendar-strip"
+        title={wholeText(strip)}
         data-kind="item"
         data-late={strip.late ? "" : undefined}
         className={cn(
@@ -141,6 +154,7 @@ function StripLine({
     return (
       <span
         data-slot="calendar-strip"
+        title={wholeText(strip)}
         data-kind="due"
         data-tone={strip.tone}
         data-held={strip.held ? "" : undefined}
@@ -168,6 +182,7 @@ function StripLine({
   return (
     <span
       data-slot="calendar-strip"
+      title={wholeText(strip)}
       data-kind={strip.kind}
       data-completed={done ? "" : undefined}
       className={cn(

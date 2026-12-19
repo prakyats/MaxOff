@@ -91,6 +91,7 @@ import {
   chosenOwnerLine,
   pickerList,
   pickerRowOf,
+  dayOffNote,
   pickerSubtitle,
   type PickerWhen,
 } from "../domain/people-picker";
@@ -124,6 +125,9 @@ export type TaskFormSetup = {
   viewerId: string;
   isOwner: boolean;
   today: ISODate;
+  /** `org_settings.weekly_off_days` and the holidays from today: Who's on it?'s day-off note. */
+  weeklyOffDays: number[];
+  holidays: { date: ISODate; name: string }[];
   /** `org_settings.workload_warning_threshold` (kickoff 4 decision 11). */
   threshold: number;
   types: TaskType[];
@@ -804,6 +808,7 @@ function TaskForm({
       chosen={draft.assigneeIds}
       faces={faces}
       check={check}
+      note={dayOffNote(eventDay ?? dueDay, loaded.weeklyOffDays, loaded.holidays)}
       onToggle={togglePerson}
       searchRef={search}
       className="flex-1"

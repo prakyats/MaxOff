@@ -104,6 +104,7 @@ export default async function CalendarPage({
     startDate: span.startDate,
     endDate: span.endDate,
     pending: span.state === "submitted",
+    half: span.half,
   }));
   const days = buildCalendar({
     range,

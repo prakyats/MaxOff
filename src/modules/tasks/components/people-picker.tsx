@@ -50,6 +50,7 @@ export function PeoplePicker({
   chosen,
   faces,
   check,
+  note,
   onToggle,
   searchRef,
   className,
@@ -58,6 +59,8 @@ export function PeoplePicker({
   chosen: readonly string[];
   faces: ReadonlyMap<string, PickerFace>;
   check: PickerCheck;
+  /** The day is off for everyone: "Sunday is a weekly off" or "‹holiday› is a holiday". */
+  note?: string | null;
   onToggle: (memberId: string, on: boolean) => void;
   searchRef?: Ref<HTMLInputElement>;
   className?: string;
@@ -102,6 +105,11 @@ export function PeoplePicker({
           }}
         />
       </div>
+      {note ? (
+        <p className="text-muted-foreground shrink-0 text-xs" data-slot="picker-day-off">
+          {note}
+        </p>
+      ) : null}
       {check === "failed" ? (
         <p className="text-muted-foreground shrink-0 text-xs" data-slot="picker-failed">
           Their day could not be checked. You can still pick people.

@@ -132,18 +132,26 @@ export function WeekTable({
                     {quiet ? (
                       NONE
                     ) : crew.busy.length === 0 ? (
-                      <span className="text-muted-foreground">Nobody busy</span>
+                      // A dash in a table cell, never words (owner, 19 Dec 2026); heard in full.
+                      <>
+                        <span aria-hidden className="text-muted-foreground">
+                          —
+                        </span>
+                        <span className="sr-only">Nobody busy</span>
+                      </>
                     ) : (
                       <ul className="flex flex-col gap-1">
                         {crew.busy.map((row, index) => (
                           <li key={`${row.memberId}-${index}`} data-slot="calendar-booking">
                             <span className="text-foreground font-medium">{row.name}</span>
+                            {/* A line never starts with "·" (a no-break space before each one) and a
+                                time never breaks (owner's walk, 19 Dec 2026). */}
                             <span className="text-muted-foreground">
-                              {" · "}
+                              {"\u00a0· "}
                               {row.typeName}
-                              {" · "}
-                              <span className="tabular-nums">{row.when}</span>
-                              {row.bookedBy ? ` · ${row.bookedBy}` : ""}
+                              {"\u00a0· "}
+                              <span className="whitespace-nowrap tabular-nums">{row.when}</span>
+                              {row.bookedBy ? `\u00a0· ${row.bookedBy}` : ""}
                             </span>
                           </li>
                         ))}

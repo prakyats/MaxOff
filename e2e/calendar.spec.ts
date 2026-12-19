@@ -261,9 +261,9 @@ async function expectCrew(scope: Locator): Promise<void> {
     await expect(lists).toHaveCount(0);
     return;
   }
-  await expect(scope.locator('[data-slot="calendar-bookings-title"]')).toHaveText(
-    /^(Crew busy|Busy) · \d+$/,
-  );
+  // The Busy group only when someone is busy (owner, 19 Dec 2026: an empty group is left out).
+  const title = scope.locator('[data-slot="calendar-bookings-title"]');
+  if ((await title.count()) > 0) await expect(title).toHaveText(/^(Crew busy|Busy) · [1-9]\d*$/);
   // "On leave" only when someone is (owner, 19 Dec 2026: nothing shown for an empty field).
   const onLeave = lists.locator('[data-slot="calendar-on-leave"]');
   if ((await onLeave.count()) > 0) await expect(onLeave).toHaveText(/^On leave/);
@@ -889,10 +889,8 @@ test.describe("the calendar, as an Admin", () => {
     await expect(crew.locator('[data-slot="calendar-on-leave"]')).toHaveText(
       /^On leave( · )?Local Staff, Reset Staff · Half day$/,
     );
-    await expect(crew.locator('[data-slot="calendar-bookings-title"]')).toHaveText(
-      isPhone(info) ? "Crew busy · 0" : "Busy · 0",
-    );
-    await expect(crew.locator('[data-slot="calendar-nobody-busy"]')).toHaveText("Nobody busy");
+    // Nobody busy: no Busy group at all (owner, 19 Dec 2026: an empty group is left out).
+    await expect(crew.locator('[data-slot="calendar-bookings"]')).toHaveCount(0);
     await expect(crew.locator('[data-slot="calendar-free"]')).not.toContainText("Local Staff");
     await expect(
       page.locator('[data-slot="calendar-detail"] [data-slot="calendar-leave"]'),
@@ -1007,7 +1005,9 @@ test.describe("the calendar, as an Admin", () => {
       `Local Staff · ${SHOOT_TYPE} · All day · booked by Owner`,
     ]);
     await expect(cell(week.tue, "events")).not.toContainText(week.allDay.title);
-    await expect(cell(week.wed, "busy")).toHaveText("Nobody busy");
+    // A dash in a table cell, never words (owner, 19 Dec 2026); a screen reader hears "Nobody busy".
+    await expect(cell(week.wed, "busy").locator("[aria-hidden]")).toHaveText("—");
+    await expect(cell(week.wed, "busy").locator(".sr-only")).toHaveText("Nobody busy");
     await expect(cell(week.wed, "free")).toHaveText("Everyone");
     await expect(cell(week.thu, "leave")).toHaveText("Local Staff, Reset Staff · Half day");
     await expect(page.locator('[data-slot="calendar-week-help"]')).toHaveText(
