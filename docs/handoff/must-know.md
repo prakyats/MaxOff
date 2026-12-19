@@ -2,7 +2,7 @@
 
 Distilled on 30 Nov 2026 from the archived PROGRESS ("Things the next session must know"). The archive (`docs/archive/PROGRESS-to-2026-11-30.md`, 1.2 MB) holds the full history: search it with `grep`, never read it whole. Facts older than the notes below were left out if unsure; check the code or docs before relying on a number.
 
-- Private data: real screenshots and real data shared between sessions go in the private repo prakyats/maxoff_data (add_repo, one folder per task, <date>-<topic>/); never in this repo, its PRs or issues; refer to it by path only (owner 19 Dec 2026).
+- Private data: real screenshots and real data shared between sessions go in the private repo prakyats/maxoff_data (add_repo, one folder per task, <date>-<topic>/); never in this repo, its PRs or issues; refer to it by path only (owner 19 Dec 2026). Every new screenshot of the live or staging app (any session, the Owner's Chrome walks included) is saved there in <date>-<topic>/ with an INDEX.md; check there for the latest real shots before building.
 
 ## Local stack and Docker
 - `pnpm check` needs Docker running and `pnpm db:start` done first (pgTAP is part of it). Playwright is outside `check`.

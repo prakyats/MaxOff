@@ -193,17 +193,11 @@ async function open(page: Page, path: string): Promise<void> {
 }
 
 /** One tap on the back control: it lands on `parent`, in one tap. */
-async function tapBack(
-  page: Page,
-  parent: string,
-  why: string,
-  /** The parent the screen's control links to, when it is not where the tap lands. */
-  linksTo: string = parent,
-): Promise<void> {
+async function tapBack(page: Page, parent: string, why: string): Promise<void> {
   // The screen itself is there, not the one before it (an address changes before its screen).
   await expect(backControl(page), `${why}: the screen's own back control`).toHaveAttribute(
     "href",
-    linksTo,
+    parent,
   );
   await backControl(page).click();
   await expect(page, why).toHaveURL(exactly(parent));
@@ -258,7 +252,9 @@ async function sweep(page: Page, screen: Screen, phone: boolean, fresh: () => Pr
   await open(page, "/today");
   await drillTo(page, screen.path);
   const landing = screen.fromToday ?? screen.parent;
-  await tapBack(page, landing, `${screen.path} (c) from Today`, screen.parent);
+  // The link carries the address of the page its label names (v4.7.2, the Owner's audit): Today
+  // when the tap goes back to Today, else the parent.
+  await tapBack(page, landing, `${screen.path} (c) from Today`);
   if (landing !== "/today") {
     // Replaced, not pushed: the next back is Today again.
     await page.goBack();
