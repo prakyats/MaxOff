@@ -21,13 +21,11 @@ import { dayLabel } from "../domain/strips";
 
 const HEAD = "px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
 const CELL = "px-3 py-3 align-top break-words";
-/** An empty cell, as the sample draws it; a screen reader hears "None". */
-const NONE = (
-  <>
-    <span aria-hidden>·</span>
-    <span className="sr-only">None</span>
-  </>
-);
+/**
+ * An empty cell is left empty (owner, 19 Dec 2026: no placeholder for what was not entered); a
+ * screen reader still hears "None".
+ */
+const NONE = <span className="sr-only">None</span>;
 
 export function WeekTable({
   days,

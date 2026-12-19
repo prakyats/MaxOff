@@ -58,13 +58,13 @@ export type Strip =
   | {
       /**
        * A client deliverable (SCOPE §6, the approved calendar sample): an outlined chip with the
-       * box icon, the deliverable first, "Reel 1 · Shetty" (owner's audit, 19 Dec 2026: with the
-       * client first a cut strip read "Client · Phas…", eight alike); red outlined when late (its
-       * planned day is past and it is still open).
+       * box icon, the client first, "Shetty · Reel 1" (the Owner reads the month as "which client
+       * is due when"; owner 19 Dec 2026, as live); red outlined when late (its planned day is past
+       * and it is still open).
        */
       kind: "item";
       key: string;
-      /** "Reel 1 · Shetty": the deliverable first. */
+      /** "Shetty · Reel 1": the client first. */
       label: string;
       client: string;
       title: string;
@@ -243,7 +243,7 @@ export function allStrips(day: CalendarDay, today: ISODate, mode: StripMode = "n
     strips.push({
       kind: "item",
       key: `item-${item.id}`,
-      label: `${item.title} · ${item.client}`,
+      label: `${item.client} · ${item.title}`,
       client: item.client,
       title: item.title,
       late: day.date < today && item.held !== true,

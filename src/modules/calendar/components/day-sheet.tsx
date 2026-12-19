@@ -67,9 +67,10 @@ export function DaySheet({
     >
       {desktop ? (
         <DialogContent
-          // At most 420 px, centred, for everyone (owner, 19 Dec 2026, approving the v6.0
-          // calendar sample: the popup spanned most of the screen); the Busy rows are two lines.
-          className="flex max-w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0 md:max-w-[min(420px,calc(100vw-2rem))] md:p-0"
+          // The width follows the content (owner, 19 Dec 2026): the live popup's 32 rem at least,
+          // wider only when the Busy table needs it, up to 45 rem (720 px). Only the table sets it:
+          // the agenda's wrapping text never widens it (`calendar-agenda`'s inline-size containment).
+          className="flex flex-col gap-0 overflow-hidden p-0 md:w-fit md:max-w-[min(45rem,calc(100vw-2rem))] md:min-w-[min(32rem,calc(100vw-2rem))] md:p-0"
           data-calendar="day-sheet"
           data-layout="laptop"
           data-date={day.date}

@@ -681,14 +681,14 @@ export function emptyDay(date: ISODate): CalendarDay {
 /**
  * What is due that day by name, for the timelines' all-day row (owner's audit, 19 Dec 2026: a
  * "Due · 4" chip made people open the day to learn what): the open tasks' titles, then the open
- * deliverables' "Reel 1 · Client" (the deliverable first). Held work is not due.
+ * deliverables' "Client · Reel 1" (the client first, as the month). Held work is not due.
  */
 export function dueNames(day: Pick<CalendarDay, "due" | "items">): string[] {
   return [
     ...day.due.filter((item) => item.held !== true).map((item) => item.title),
     ...day.items
       .filter((item) => !item.done && item.held !== true)
-      .map((item) => `${item.title} · ${item.client}`),
+      .map((item) => `${item.client} · ${item.title}`),
   ];
 }
 

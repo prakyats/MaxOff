@@ -29,10 +29,10 @@ task it is first, then shows who is free at that time.
   A holiday, the weekly off and a leave request keep their chips. Leave reads "On leave", "Half day", "Comp leave"
   (you only) or "Leave requested" everywhere in the calendar; where a day is narrow the bar shows the name beside
   the leave icon, never a shorter word.
-- **From your audit of the live app (19 Dec):** the laptop's day popup is narrower (at most 420 px, centred);
+- **From your audit of the live app (19 Dec):** the laptop's day popup is as wide as it needs: today's width, wider only when the Busy table's one-line rows need it (up to 720 px); what was not entered is left out (no "On leave" line when nobody is, a blank Week cell instead of "·");
   Filters apply the moment you choose (no more "Applied when you close this"); a deliverable on the laptop month
-  reads "Reel 1 · Client", its name first, so a cut strip still tells them apart; the Week names what is due
-  ("Due: Edit reel, Reel 1 · Client") instead of "2 due"; the Crew's hour grid names each task due above the
+  still reads client first, "Client · Reel 1", as today (you read the month as which client is due when);
+  the Week names what is due ("Due: Edit reel, Client · Reel 1") instead of "2 due"; the Crew's hour grid names each task due above the
   hours and opens at the start of the working day.
 - **The laptop's Day is a page, not an hour grid.** The week's seven days sit along the top as buttons. On the
   left, the day's **Events** (time, kind, title, place, then the client and the people), **Due · n** and

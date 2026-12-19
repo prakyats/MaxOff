@@ -265,7 +265,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "item",
         key: "item-i",
-        label: "Reel 2 · Acme",
+        label: "Acme · Reel 2",
         client: "Acme",
         title: "Reel 2",
         late: true,
@@ -415,7 +415,7 @@ describe("the hour timelines (decision 25 E)", () => {
     expect(openingMinute(TODAY, TODAY, 15 * 60, 10)).toBe(14 * 60);
   });
 
-  it("names what is due, tasks then deliverables (the deliverable first), never held work", () => {
+  it("names what is due, tasks then deliverables (the client first, as the month), never held work", () => {
     const base = {
       kind: "due" as const,
       dueAt: istInstant(TODAY, "18:00"),
@@ -434,7 +434,7 @@ describe("the hour timelines (decision 25 E)", () => {
           { ...item, id: "j", title: "Done one", client: "Acme", done: true },
         ],
       }),
-    ).toEqual(["Edit the reel", "Reel 1 · Acme"]);
+    ).toEqual(["Edit the reel", "Acme · Reel 1"]);
   });
 
   it("clamps an event crossing midnight to the day, and opens at now on today, else 08:00", () => {

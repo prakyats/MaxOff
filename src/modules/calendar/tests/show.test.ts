@@ -103,7 +103,7 @@ describe("a day's client work", () => {
       day({ events: [], due: [], busy: [], holiday: null, leave: [] }),
       TODAY,
     );
-    expect(today).toMatchObject({ kind: "item", label: "Reel 1 · Shetty", late: false });
+    expect(today).toMatchObject({ kind: "item", label: "Shetty · Reel 1", late: false });
     const [past] = allStrips(
       day({ date: "2026-10-21", events: [], due: [], busy: [], holiday: null, leave: [] }),
       TODAY,

@@ -426,11 +426,11 @@ describe("the words", () => {
         holiday: "Diwali",
         weeklyOff: true,
         events: [],
-        due: ["Post", "Reel 1 · Acme"],
+        due: ["Post", "Acme · Reel 1"],
       }),
     ).toEqual({
       titles: "",
-      due: "Due: Post, Reel 1 · Acme",
+      due: "Due: Post, Acme · Reel 1",
       off: "Diwali",
     });
   });

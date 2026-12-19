@@ -16,15 +16,16 @@ import { TypeDot } from "./calendar-chip";
  * §2 "Availability of others"): who is **Busy** (the person, the task's type with its colour's
  * dot, the time and who booked it, never a title, a client or a location: the data holds none),
  * who is **On leave**, who has a **Leave requested** and who is **Free**. "Everyone is available"
- * stands alone, and only when nobody is busy, on leave or waiting on a request. Two looks:
+ * stands alone, and only when nobody is busy, on leave or waiting on a request. Three looks:
+ * - `table`: the laptop's day popup, a bordered table of one-line rows (name · type · time · booked
+ *   by); the popup is as wide as the table needs, up to 720 px, and a cell wraps only past that;
  * - `card`: the laptop Day's side card, each booking on two lines, the names inline;
- * - `phone`: the phone's day and the laptop's day popup (at most 420 px since the owner's
- *   approval of 19 Dec 2026), "Crew busy · n" as a card of the same two-line rows, then
+ * - `phone`: the phone's day, "Crew busy · n" as a card of the same two-line rows, then
  *   "On leave · names", "Leave requested · names" and "Free · names".
  * Plain markup, no state: it renders on the server with the day it belongs to.
  */
 
-/** Nobody in a list: said in words, so it is never an empty cell. */
+/** Nobody free: said in words, because it matters before booking anyone (owner, 19 Dec 2026). */
 const NOBODY = "Nobody";
 
 /** A booking on two lines: the name and the time, then the type and who booked it. */
@@ -55,8 +56,12 @@ function BusyRow({ row }: { row: CrewBusyRow }) {
  * in both looks, so a two-word label never wraps in a narrow label column (owner's check, 19 Dec 2026).
  */
 function Names({ crew }: { crew: CrewDay }) {
+  // Only what is there (owner, 19 Dec 2026: an empty field is left out, never "Nobody"): "On
+  // leave" only when someone is; "Free · Nobody" stays, as nobody free is worth knowing.
   const lists = [
-    { slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) },
+    ...(crew.onLeave.length > 0
+      ? [{ slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) }]
+      : []),
     { slot: "calendar-free", label: "Free", names: crew.free.map((person) => person.name) },
   ];
   // Asked is not free (owner's audit, 19 Dec 2026): its own line, only when someone has asked.
@@ -93,7 +98,7 @@ export function CrewSections({
   headingId,
 }: {
   crew: CrewDay;
-  look: "card" | "phone";
+  look: "table" | "card" | "phone";
   headingId: string;
 }) {
   if (!hasCrew(crew)) return null;
@@ -130,6 +135,43 @@ export function CrewSections({
           <p data-slot="calendar-nobody-busy" className="text-muted-foreground text-sm">
             Nobody busy
           </p>
+        ) : look === "table" ? (
+          <div className="border-border overflow-hidden rounded-lg border">
+            <table className="w-full text-left text-sm">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Person</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Booked by</th>
+                </tr>
+              </thead>
+              <tbody className="divide-border divide-y">
+                {crew.busy.map((row, index) => (
+                  <tr
+                    key={`${row.memberId}-${index}`}
+                    data-slot="calendar-booking"
+                    data-member={row.memberId}
+                    className="align-baseline"
+                  >
+                    <th scope="row" className="py-2.5 pr-2 pl-3 font-medium break-words">
+                      {row.name}
+                    </th>
+                    <td className="px-2 py-2.5 break-words">
+                      <TypeDot color={row.color} className="mr-1.5 size-2" />
+                      {row.typeName}
+                    </td>
+                    <td className="px-2 py-2.5 text-xs whitespace-nowrap tabular-nums">
+                      {row.when}
+                    </td>
+                    <td className="text-muted-foreground py-2.5 pr-3 pl-2 break-words">
+                      {row.bookedBy}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <ul
             className={cn(

@@ -53,7 +53,9 @@ export function DayAgenda({
       aria-label="The day"
       data-slot="calendar-agenda"
       data-date={day.date}
-      className="flex min-w-0 flex-col gap-3"
+      // Every part wraps to the popup's width and never widens it, except the Busy table, whose
+      // one-line rows set it (owner, 19 Dec 2026: the width follows the content, up to 720 px).
+      className="flex min-w-0 flex-col gap-3 [&>*]:[contain:inline-size] [&>[data-slot=calendar-bookings]]:[contain:none]"
     >
       {(crew ? nothingBesideCrew(day) : isEmptyDay(day)) ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
@@ -153,7 +155,7 @@ export function DayAgenda({
         />
       ) : null}
       {crew ? (
-        <CrewSections crew={crew} look="phone" headingId={`agenda-${day.date}-people`} />
+        <CrewSections crew={crew} look="table" headingId={`agenda-${day.date}-people`} />
       ) : null}
     </section>
   );
