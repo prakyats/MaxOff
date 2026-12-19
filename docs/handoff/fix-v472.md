@@ -28,5 +28,9 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 6. **Every role, a task page.** A Medium task shows no priority. A High one shows "High priority".
 7. **Owner, People.** From Today → Everyone today, open a person. A long-press on "‹ Everyone today" previews Everyone today.
 
+## Walk rehearsed by the builder (19 Dec 2026)
+All steps passed, with a scripted browser (Playwright, real taps and waits) on a local production build (no staging credentials for builders; advisor, option c): steps 1, 2, 4, 5 and 7 as the Owner; step 3 as the Admin then the Owner; step 6 as Owner, Admin and Crew; each at 1280 and 375. 12/12.
+Local only: the client logo specs (clients.spec:364 and :814) need Supabase storage, which the local stack doesn't run; untouched here.
+
 ## Next
-Run the touched specs → pnpm check → walk rehearsal (local production build) → push approval with the full sha → PR → one full run → READY.
+Push approval with the full sha → PR → one full run → READY. Item 9 per the advisor.
