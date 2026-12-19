@@ -11,13 +11,13 @@ import { formatTime, type ISODate } from "@/core/time";
 import {
   type CalendarDay,
   dayHeading,
-  dueCount,
+  dueNames,
   EMPTY_DAY,
   type EventItem,
   isEmptyDay,
   timeWords,
 } from "../domain/calendar";
-import { HOLIDAY_COLOR } from "../domain/strips";
+import { HOLIDAY_COLOR, leaveWordFor } from "../domain/strips";
 import { allDayEvents, placeBlocks } from "../domain/timeline";
 import { DoneTick, HeldWord, LEAVE_TONE, LeaveIcon, TypeDot, typeTint } from "./calendar-chip";
 import { LEAVE_FIT_LABEL } from "./leave-fit";
@@ -47,14 +47,6 @@ export const eventLink: TimelineEventLink = (event, children, className, style) 
     {children}
   </OverlayLink>
 );
-
-/**
- * A leave chip's word (PP-phone-2, PP-crew-5, V5b): "On leave", as the month's bar says it ("You ·
- * On leave"), "Half day" and "Comp leave" as they are.
- */
-function leaveWord(label: string): string {
-  return label === "Leave" ? "On leave" : label;
-}
 
 /** "Asha" for "Asha Rao (freelancer)": a chip is one short line. */
 function firstName(name: string): string {
@@ -87,7 +79,10 @@ function Chip({
   );
 }
 
-/** The all-day line's chips: the holiday, the weekly off, leave, all-day events, "Due · N". */
+/** The timelines name up to this many things due in a day's all-day row, then "+N more due". */
+const DUE_NAMED = 3;
+
+/** The all-day line's chips: the holiday, the weekly off, leave, all-day events, what is due. */
 export function AllDayChips({
   day,
   today,
@@ -98,11 +93,11 @@ export function AllDayChips({
   fitLeave = false,
 }: {
   day: CalendarDay;
-  /** A past day's open tasks are overdue: their "Due · N" reads red (decision 25 C). */
+  /** A past day's open tasks are overdue: their chips read red (decision 25 C). */
   today: ISODate;
-  /** "Due · N" in the line (the timelines); the detail lists the tasks under it instead. */
+  /** What is due, by name, in the line (the timelines); the detail lists them under it instead. */
   dueAsChip: boolean;
-  /** The laptop's "Due · N" opens the day's popup. */
+  /** The laptop's due chips open the day's popup. */
   onDue?: () => void;
   /** The all-day events in the line; the laptop's agenda lists them with the others instead. */
   events?: boolean;
@@ -140,7 +135,7 @@ export function AllDayChips({
               item.pending && "border-leave/60 border border-dashed",
             )}
           >
-            {fitLeave && item.label === "Leave" ? (
+            {fitLeave && !item.half && !item.pending && item.label === "On leave" ? (
               <span
                 data-member={item.memberId}
                 data-leave-fit="long"
@@ -152,9 +147,10 @@ export function AllDayChips({
                 </span>
                 <span data-leave-word="short">
                   <LeaveIcon className="mr-1" />
-                  {item.own ? "You" : firstName(item.name)} · Leave
+                  {item.own ? "You" : firstName(item.name)}
                 </span>
-                {/* Where even "Name · Leave" has no room: their photo, "Leave" (owner 23 Oct). */}
+                {/* Where even the name has no room: their photo and the leave icon (owner 23 Oct);
+                    never another word for leave (owner's audit, 19 Dec 2026). */}
                 <span data-leave-word="photo">
                   <PersonAvatar
                     person={{
@@ -164,16 +160,14 @@ export function AllDayChips({
                     }}
                     size={20}
                   />
-                  Leave
+                  <LeaveIcon className="ml-1" />
                 </span>
-                {item.pending ? " · requested" : ""}
               </span>
             ) : (
               <>
                 <PalmtreeIcon className="size-3 shrink-0" aria-hidden />
                 <span data-member={item.memberId} className="min-w-0 truncate">
-                  {item.own ? "You" : firstName(item.name)} · {leaveWord(item.label)}
-                  {item.pending ? " · requested" : ""}
+                  {item.own ? "You" : firstName(item.name)} · {leaveWordFor(item)}
                 </span>
               </>
             )}
@@ -219,30 +213,51 @@ export function AllDayChips({
           typeTint(event.color),
         ),
       )}
-      {dueAsChip && dueCount(day) > 0 ? (
-        onDue ? (
-          <button
-            type="button"
-            onClick={onDue}
-            data-slot="calendar-due-chip"
-            className={cn(
-              "pressable focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset",
-              overdue ? "text-danger" : "text-attention",
-            )}
-          >
-            <ClockIcon className="size-3" aria-hidden />
-            Due · {dueCount(day)}
-          </button>
-        ) : (
-          <Chip
-            slot="calendar-due-chip"
-            className={cn("font-medium", overdue ? "text-danger" : "text-attention")}
-          >
-            <ClockIcon className="size-3" aria-hidden />
-            Due · {dueCount(day)}
-          </Chip>
-        )
-      ) : null}
+      {dueAsChip
+        ? (() => {
+            // Each one by name (owner's audit, 19 Dec 2026), at most three, then "+N more"; the
+            // laptop's chips open the day's popup, which lists them in full.
+            const names = dueNames(day);
+            if (names.length === 0) return null;
+            const shown = names.length > DUE_NAMED ? names.slice(0, DUE_NAMED - 1) : names;
+            const more = names.length - shown.length;
+            const tone = overdue ? "text-danger" : "text-attention";
+            const chip = (label: ReactNode, key: string, slot: string) =>
+              onDue ? (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={onDue}
+                  data-slot={slot}
+                  className={cn(
+                    "pressable focus-visible:ring-ring inline-flex min-h-6 max-w-full min-w-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                    tone,
+                  )}
+                >
+                  {label}
+                </button>
+              ) : (
+                <Chip key={key} slot={slot} className={cn("font-medium", tone)}>
+                  {label}
+                </Chip>
+              );
+            return (
+              <>
+                {shown.map((name, index) =>
+                  chip(
+                    <>
+                      <ClockIcon className="size-3 shrink-0" aria-hidden />
+                      <span className="min-w-0 truncate">{name}</span>
+                    </>,
+                    `due-${index}-${name}`,
+                    "calendar-due-chip",
+                  ),
+                )}
+                {more > 0 ? chip(`+${more} more due`, "due-more", "calendar-due-more") : null}
+              </>
+            );
+          })()
+        : null}
     </>
   );
 }

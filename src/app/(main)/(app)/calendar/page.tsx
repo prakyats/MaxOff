@@ -189,6 +189,8 @@ export default async function CalendarPage({
         grid={monthGrid(query.date)}
         days={days}
         crew={crew}
+        // The laptop's hours open at the working day's start (owner's audit, 19 Dec 2026).
+        openingHour={Number(settings.workStartTime.slice(0, 2))}
         choices={{
           // Crew filter by type only (decision 15): no one else's names are handed over.
           clients:

@@ -407,18 +407,30 @@ describe("the words", () => {
         holiday: null,
         weeklyOff: false,
         events: [{ title: "Brand reel shoot" }, { title: "Wedding shoot" }],
-        due: 1,
+        due: ["Edit the reel"],
       }),
-    ).toEqual({ titles: "Brand reel shoot, Wedding shoot", due: "1 due", off: null });
-    expect(weekEvents({ holiday: null, weeklyOff: true, events: [], due: 0 })).toEqual({
+    ).toEqual({
+      titles: "Brand reel shoot, Wedding shoot",
+      due: "Due: Edit the reel",
+      off: null,
+    });
+    expect(weekEvents({ holiday: null, weeklyOff: true, events: [], due: [] })).toEqual({
       titles: "",
       due: "",
       off: "Weekly off",
     });
     // A holiday on a weekly off is named as the holiday.
-    expect(weekEvents({ holiday: "Diwali", weeklyOff: true, events: [], due: 2 })).toEqual({
+    // What is due is named, never only counted (owner's audit, 19 Dec 2026).
+    expect(
+      weekEvents({
+        holiday: "Diwali",
+        weeklyOff: true,
+        events: [],
+        due: ["Post", "Reel 1 · Acme"],
+      }),
+    ).toEqual({
       titles: "",
-      due: "2 due",
+      due: "Due: Post, Reel 1 · Acme",
       off: "Diwali",
     });
   });

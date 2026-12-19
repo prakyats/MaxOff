@@ -893,7 +893,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'You do not see anyone else\'s leave. Your own request still waiting is marked "· requested".',
+              text: 'You do not see anyone else\'s leave. Your own request still waiting reads "You · Leave requested".',
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
@@ -919,7 +919,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You · On leave" ("You · Leave" where a laptop’s day is narrow; it is never cut short).',
+              text: 'Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You · On leave" (just "You" beside the leave icon where a laptop’s day is narrow; it is never cut short). On a laptop the Week and Day name each task due in the row above the hours, and the hours open at the start of the working day.',
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },

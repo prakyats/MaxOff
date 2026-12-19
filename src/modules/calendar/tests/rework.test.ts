@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { type ISODate, istInstant } from "@/core/time";
 
-import { type CalendarDay, dueCount, type EventItem, type LeaveItem } from "../domain/calendar";
+import {
+  type CalendarDay,
+  dueCount,
+  dueNames,
+  type EventItem,
+  type LeaveItem,
+} from "../domain/calendar";
 import {
   directionOf,
   grow,
@@ -143,7 +149,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
           kind: "leave",
           key: "leave",
           label: "Asha · On leave",
-          short: "Asha · Leave",
+          short: "Asha",
           person: { id: "a", name: "Asha", avatarFileId: null },
           spoken: "Asha, on leave",
           pending: false,
@@ -159,10 +165,10 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "leave",
         key: "leave",
-        label: "Asha · On leave",
-        short: "Asha · Leave",
+        label: "Asha · Half day",
+        short: "Asha",
         person: { id: "a", name: "Asha Rao", avatarFileId: null },
-        spoken: "Asha, on leave, half day",
+        spoken: "Asha, half day",
         pending: false,
       },
     ]);
@@ -188,23 +194,23 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "leave",
         key: "leave",
-        label: "You · On leave",
-        short: "You · Leave",
+        label: "You · Leave requested",
+        short: "You",
         person: { id: "m", name: "Me", avatarFileId: null },
-        spoken: "You, on leave",
+        spoken: "You, leave requested",
         pending: true,
       },
     ]);
   });
 
-  it("carries one person's photo for the laptop bar's last wording, [photo] Leave", () => {
+  it("carries one person's photo for the laptop bar's last wording, the photo and the leave icon", () => {
     const [line] = allStrips(
       day({ leave: [off("j", "Jayalakshmi Rao", { avatarFileId: "file-1" })] }),
       TODAY,
     );
     expect(line).toMatchObject({
       kind: "leave",
-      short: "Jayalakshmi · Leave",
+      short: "Jayalakshmi",
       person: { id: "j", name: "Jayalakshmi Rao", avatarFileId: "file-1" },
       spoken: "Jayalakshmi, on leave",
     });
@@ -259,7 +265,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "item",
         key: "item-i",
-        label: "Acme · Reel 2",
+        label: "Reel 2 · Acme",
         client: "Acme",
         title: "Reel 2",
         late: true,
@@ -329,7 +335,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
   it("tells a screen reader what the box holds", () => {
     expect(
       dayLabel(day({ weeklyOff: true, leave: [off("a", "Asha", { pending: true })] }), TODAY),
-    ).toBe("Thursday 8 October, today, weekly off, Asha, on leave, requested");
+    ).toBe("Thursday 8 October, today, weekly off, Asha, leave requested");
   });
 });
 
@@ -400,6 +406,35 @@ describe("the hour timelines (decision 25 E)", () => {
     expect(allDayEvents(day({ events: [event("d", { startAt: null })] })).map((e) => e.id)).toEqual(
       ["d"],
     );
+  });
+
+  it("opens another day at the working day's start when given (owner's audit, 19 Dec 2026)", () => {
+    expect(openingMinute("2026-10-09", TODAY, 15 * 60, 10)).toBe(10 * 60);
+    expect(openingMinute("2026-10-09", TODAY, 15 * 60, 9.5)).toBe(9 * 60);
+    // Today still opens at now, whatever the working day.
+    expect(openingMinute(TODAY, TODAY, 15 * 60, 10)).toBe(14 * 60);
+  });
+
+  it("names what is due, tasks then deliverables (the deliverable first), never held work", () => {
+    const base = {
+      kind: "due" as const,
+      dueAt: istInstant(TODAY, "18:00"),
+      owner: "Ravi",
+      color: "#f00",
+    };
+    const item = { kind: "item" as const, project: "Monthly", href: "/x", done: false };
+    expect(
+      dueNames({
+        due: [
+          { ...base, id: "a", title: "Edit the reel" },
+          { ...base, id: "b", title: "On hold one", held: true },
+        ],
+        items: [
+          { ...item, id: "i", title: "Reel 1", client: "Acme" },
+          { ...item, id: "j", title: "Done one", client: "Acme", done: true },
+        ],
+      }),
+    ).toEqual(["Edit the reel", "Reel 1 · Acme"]);
   });
 
   it("clamps an event crossing midnight to the day, and opens at now on today, else 08:00", () => {

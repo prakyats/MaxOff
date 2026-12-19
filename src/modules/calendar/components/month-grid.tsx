@@ -110,8 +110,9 @@ function StripLine({
     );
   }
   if (strip.kind === "item") {
-    // The approved calendar sample: an outlined chip, the box icon, the client first; red
-    // outlined when late, and it says so (never colour alone).
+    // The approved calendar sample: an outlined chip, the box icon, the deliverable first (owner's
+    // audit, 19 Dec 2026), then the client; red outlined when late, and it says so (never colour
+    // alone).
     return (
       <span
         data-slot="calendar-strip"
@@ -126,9 +127,9 @@ function StripLine({
       >
         <ItemIcon className="mr-0.5 size-2.5" />
         {/* One text flow cut once, at the line's end (v1.9 W10: one ellipsis at most, never "Ya… …";
-            the day's popup shows it whole): the client is plain inline text, never a block cut on
-            its own. */}
-        <span className="font-semibold">{strip.client}</span> · {strip.title}
+            the day's popup shows it whole): the deliverable is plain inline text, never a block cut
+            on its own. */}
+        <span className="font-semibold">{strip.title}</span> · {strip.client}
         {strip.late ? " · late" : ""}
         {strip.held ? " · On hold" : ""}
       </span>
@@ -419,12 +420,12 @@ export function MonthGrid({
                               <LeaveIcon className="mr-0.5 size-2.5" />
                               {leave.short}
                             </span>
-                            {/* Where even "Name · Leave" has no room: their photo, "Leave"
-                                    (owner 23 Oct); never an ellipsis. */}
+                            {/* Where even the name has no room: their photo and the leave
+                                    icon (owner 23 Oct; one set of words, 19 Dec 2026). */}
                             {leave.person ? (
                               <span data-leave-word="photo">
                                 <PersonAvatar person={leave.person} size={20} />
-                                Leave
+                                <LeaveIcon className="ml-0.5 size-2.5" />
                               </span>
                             ) : null}
                             {/* The phone's full month, where even that has no room: the photo

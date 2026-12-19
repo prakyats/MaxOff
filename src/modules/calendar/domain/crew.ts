@@ -343,18 +343,19 @@ export function shortDayName(date: ISODate): string {
 }
 
 /**
- * The Week table's "Events · due" cell: the titles of the events the viewer can see, how many are
- * due, and the day off it is ("Weekly off", or the holiday's name).
+ * The Week table's "Events · due" cell: the titles of the events the viewer can see, what is due
+ * by name ("Due: Edit reel, Reel 1 · Shetty"; owner's audit, 19 Dec 2026, never only a count),
+ * and the day off it is ("Weekly off", or the holiday's name).
  */
 export function weekEvents(day: {
   holiday: string | null;
   weeklyOff: boolean;
   events: readonly { title: string }[];
-  due: number;
+  due: readonly string[];
 }): { titles: string; due: string; off: string | null } {
   return {
     titles: day.events.map((event) => event.title).join(", "),
-    due: day.due > 0 ? `${day.due} due` : "",
+    due: day.due.length > 0 ? `Due: ${day.due.join(", ")}` : "",
     off: day.holiday ?? (day.weeklyOff ? "Weekly off" : null),
   };
 }

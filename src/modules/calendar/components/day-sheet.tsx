@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 
-import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import {
   Dialog,
@@ -68,11 +67,9 @@ export function DaySheet({
     >
       {desktop ? (
         <DialogContent
-          // The Owner's and Admins' is wider: the Busy table has four columns (v6.0).
-          className={cn(
-            "flex flex-col gap-0 overflow-hidden p-0 md:p-0",
-            onDay ? "max-w-2xl md:max-w-2xl" : "max-w-lg md:max-w-lg",
-          )}
+          // At most 420 px, centred, for everyone (owner, 19 Dec 2026, approving the v6.0
+          // calendar sample: the popup spanned most of the screen); the Busy rows are two lines.
+          className="flex max-w-[min(420px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0 md:max-w-[min(420px,calc(100vw-2rem))] md:p-0"
           data-calendar="day-sheet"
           data-layout="laptop"
           data-date={day.date}

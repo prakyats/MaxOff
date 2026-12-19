@@ -327,7 +327,7 @@ describe("what a day holds", () => {
         memberId: RAVI,
         name: "Ravi",
         date: "2026-10-05",
-        label: "Leave",
+        label: "On leave",
         half: false,
         pending: false,
         own: false,
@@ -393,7 +393,7 @@ describe("what a day holds", () => {
     ]);
     expect(today?.leave.map((l) => [l.name, l.label, l.pending, l.own])).toEqual([
       ["Asha (freelancer)", "On leave", false, false],
-      ["Me", "Leave", true, true],
+      ["Me", "On leave", true, true],
     ]);
     expect(days.find((day) => day.date === "2026-10-08")?.leave).toEqual([]);
     expect(days.find((day) => day.date === "2026-10-09")?.leave.map((l) => l.label)).toEqual([

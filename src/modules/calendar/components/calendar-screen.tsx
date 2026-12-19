@@ -152,6 +152,7 @@ export function CalendarScreen({
   days,
   crew,
   choices,
+  openingHour,
   dayAction,
   quickAdd,
 }: {
@@ -163,6 +164,11 @@ export function CalendarScreen({
   /** The Crew on each day read (the Owner and Admins: Busy, On leave, Free); null for Crew. */
   crew: CrewSource | null;
   choices: FilterChoices;
+  /**
+   * Where a laptop timeline opens on another day than today: the working day's start (owner's
+   * audit, 19 Dec 2026: the grid started at 8 am, two hours before anyone works).
+   */
+  openingHour: number;
   /**
    * The route's action for a day (New task on it, or Suggest a task), or none: a pill in Crew's
    * phone day and the laptop's day dialog, the pinned row (`true`) at the foot of Crew's laptop
@@ -180,6 +186,8 @@ export function CalendarScreen({
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The address when the filters opened: the close writes the page's entry only if it changed.
+  const filtersOpenedAt = useRef<string | null>(null);
   // A new address from the server (another month, a view, a filter) brings its own day.
   if (shownDate !== query.date) {
     setShownDate(query.date);
@@ -255,12 +263,26 @@ export function CalendarScreen({
     );
   }
 
-  /** The filters as the sheet closed with them, applied when they changed. */
+  /**
+   * A filter chosen in the sheet shows at once (owner's audit, 19 Dec 2026): the address is
+   * replaced on the sheet's entry (its marker survives a replace, `overlay-history.ts`).
+   */
+  function applyFilters(next: CalendarQuery) {
+    const href = calendarHref({ ...next, date: selected }, today);
+    startTransition(() => router.replace(href, { scroll: false }));
+  }
+
+  /** The filters as the sheet closed with them, written on the page's own entry when changed. */
   function closeFilters(next: CalendarQuery) {
     setFiltersOpen(false);
     const href = calendarHref({ ...next, date: selected }, today);
-    if (href === calendarHref({ ...query, date: selected }, today)) return;
+    if (href === filtersOpenedAt.current) return;
     replaceOnPageEntry(href);
+  }
+
+  function openFilters() {
+    filtersOpenedAt.current = calendarHref({ ...query, date: selected }, today);
+    setFiltersOpen(true);
   }
 
   /** "Open day" (the laptop's day dialog): the dialog backs out, then the Day view replaces. */
@@ -386,7 +408,7 @@ export function CalendarScreen({
   const filtersButton = (
     <button
       type="button"
-      onClick={() => setFiltersOpen(true)}
+      onClick={openFilters}
       data-slot="calendar-filters-button"
       data-count={count}
       data-narrowed={count > 0 ? "" : undefined}
@@ -406,7 +428,7 @@ export function CalendarScreen({
   const phoneFilters = (
     <button
       type="button"
-      onClick={() => setFiltersOpen(true)}
+      onClick={openFilters}
       data-slot="calendar-filters-button"
       data-count={count}
       data-narrowed={count > 0 ? "" : undefined}
@@ -787,6 +809,7 @@ export function CalendarScreen({
           <Timeline
             days={weekDays}
             today={today}
+            openingHour={openingHour}
             header={(day) => {
               const heading = weekdayHeading(day.date);
               return (
@@ -836,6 +859,7 @@ export function CalendarScreen({
             <Timeline
               days={[dayOf(selected)]}
               today={today}
+              openingHour={openingHour}
               allDay={(day) => (
                 <AllDayChips
                   day={day}
@@ -892,6 +916,7 @@ export function CalendarScreen({
           query={{ ...query, date: selected }}
           scope={scope}
           choices={choices}
+          onApply={applyFilters}
           onClose={closeFilters}
         />
       ) : null}

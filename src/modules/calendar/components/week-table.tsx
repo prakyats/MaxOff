@@ -5,7 +5,7 @@ import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
-import { type CalendarDay, dueCount } from "../domain/calendar";
+import { type CalendarDay, dueNames } from "../domain/calendar";
 import { awaySummary, type CrewDay, freeSummary, shortDayName, weekEvents } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
 
@@ -80,7 +80,7 @@ export function WeekTable({
           <tbody className="divide-border divide-y">
             {days.map((day) => {
               const crew = crewOf(day.date);
-              const cell = weekEvents({ ...day, due: dueCount(day) });
+              const cell = weekEvents({ ...day, due: dueNames(day) });
               // A day off with nobody booked or away: nothing to say about the Crew.
               const quiet =
                 cell.off !== null &&

@@ -79,12 +79,18 @@ export function allDayEvents(day: Pick<CalendarDay, "events">): EventItem[] {
 }
 
 /**
- * Where the timeline scrolls when it opens: 08:00, or on today the hour nearest to an hour above
- * now. Always a whole hour, so the timeline can open just above that hour's label and show it
- * whole (the owner's phone walk, 2026-10-08: "10:00" was cut in half at the top).
+ * Where the timeline scrolls when it opens: the working day's start (`fromHour`, 08:00 when none
+ * is given; owner's audit, 19 Dec 2026), or on today the hour nearest to an hour above now.
+ * Always a whole hour, so the timeline can open just above that hour's label and show it whole
+ * (the owner's phone walk, 2026-10-08: "10:00" was cut in half at the top).
  */
-export function openingMinute(date: ISODate, today: ISODate, nowMinute: number): number {
-  if (date !== today) return VISIBLE_FROM_HOUR * HOUR;
+export function openingMinute(
+  date: ISODate,
+  today: ISODate,
+  nowMinute: number,
+  fromHour: number = VISIBLE_FROM_HOUR,
+): number {
+  if (date !== today) return Math.max(0, Math.min(Math.floor(fromHour), 23)) * HOUR;
   const hour = Math.round((nowMinute - HOUR) / HOUR);
   return Math.max(0, Math.min(hour, VISIBLE_TO_HOUR - 1)) * HOUR;
 }

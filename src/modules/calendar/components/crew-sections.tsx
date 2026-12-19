@@ -15,12 +15,12 @@ import { TypeDot } from "./calendar-chip";
  * The Crew on a day, for the Owner and Admins (v6.0 "Admin calendar"; the approved samples; PERMISSIONS
  * §2 "Availability of others"): who is **Busy** (the person, the task's type with its colour's
  * dot, the time and who booked it, never a title, a client or a location: the data holds none),
- * who is **On leave** and who is **Free**. "Everyone is available" stands alone, and only when
- * nobody is busy or on leave. Three looks of the same facts:
- * - `table`: the day popup's bordered four-column table (name · type · time · booked by);
+ * who is **On leave**, who has a **Leave requested** and who is **Free**. "Everyone is available"
+ * stands alone, and only when nobody is busy, on leave or waiting on a request. Two looks:
  * - `card`: the laptop Day's side card, each booking on two lines;
- * - `phone`: the phone's day, "Crew busy · n" as a card of the same two-line rows, then
- *   "On leave · names" and "Free · names".
+ * - `phone`: the phone's day and the laptop's day popup (at most 420 px since the owner's
+ *   approval of 19 Dec 2026), "Crew busy · n" as a card of the same two-line rows, then
+ *   "On leave · names", "Leave requested · names" and "Free · names".
  * Plain markup, no state: it renders on the server with the day it belongs to.
  */
 
@@ -97,7 +97,7 @@ export function CrewSections({
   headingId,
 }: {
   crew: CrewDay;
-  look: "table" | "card" | "phone";
+  look: "card" | "phone";
   headingId: string;
 }) {
   if (!hasCrew(crew)) return null;
@@ -134,43 +134,6 @@ export function CrewSections({
           <p data-slot="calendar-nobody-busy" className="text-muted-foreground text-sm">
             Nobody busy
           </p>
-        ) : look === "table" ? (
-          <div className="border-border overflow-hidden rounded-lg border">
-            <table className="w-full text-left text-sm">
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Person</th>
-                  <th scope="col">Type</th>
-                  <th scope="col">Time</th>
-                  <th scope="col">Booked by</th>
-                </tr>
-              </thead>
-              <tbody className="divide-border divide-y">
-                {crew.busy.map((row, index) => (
-                  <tr
-                    key={`${row.memberId}-${index}`}
-                    data-slot="calendar-booking"
-                    data-member={row.memberId}
-                    className="align-baseline"
-                  >
-                    <th scope="row" className="py-2.5 pr-2 pl-3 font-medium break-words">
-                      {row.name}
-                    </th>
-                    <td className="px-2 py-2.5 break-words">
-                      <TypeDot color={row.color} className="mr-1.5 size-2" />
-                      {row.typeName}
-                    </td>
-                    <td className="px-2 py-2.5 text-xs whitespace-nowrap tabular-nums">
-                      {row.when}
-                    </td>
-                    <td className="text-muted-foreground py-2.5 pr-3 pl-2 break-words">
-                      {row.bookedBy}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         ) : (
           <ul
             className={cn(

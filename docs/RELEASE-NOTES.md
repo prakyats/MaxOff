@@ -25,8 +25,15 @@ task it is first, then shows who is free at that time.
   requested", never under Free. In New task's "Who's on it?" a request is under Busy then with a "Leave requested"
   chip, and a deadline type shows Free, Busy, On leave, Half day or Leave requested beside each name (Busy only
   from bookings, never from tasks due). (The owner's audit of the live app, 19 Dec.)
-- **Leave is said once.** Approved leave is in On leave and no longer also a chip in the day. A holiday, the
-  weekly off and a leave request ("· requested") keep their chips. The month's leave bars are unchanged.
+- **Leave is said once, in one set of words.** Approved leave is in On leave and no longer also a chip in the day.
+  A holiday, the weekly off and a leave request keep their chips. Leave reads "On leave", "Half day", "Comp leave"
+  (you only) or "Leave requested" everywhere in the calendar; where a day is narrow the bar shows the name beside
+  the leave icon, never a shorter word.
+- **From your audit of the live app (19 Dec):** the laptop's day popup is narrower (at most 420 px, centred);
+  Filters apply the moment you choose (no more "Applied when you close this"); a deliverable on the laptop month
+  reads "Reel 1 · Client", its name first, so a cut strip still tells them apart; the Week names what is due
+  ("Due: Edit reel, Reel 1 · Client") instead of "2 due"; the Crew's hour grid names each task due above the
+  hours and opens at the start of the working day.
 - **The laptop's Day is a page, not an hour grid.** The week's seven days sit along the top as buttons. On the
   left, the day's **Events** (time, kind, title, place, then the client and the people), **Due · n** and
   **Client work · n**. On the right, the **Crew** card ("Crew · Sat 14": Busy, On leave, Free) with

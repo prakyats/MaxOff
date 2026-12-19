@@ -153,7 +153,7 @@ export function DayAgenda({
         />
       ) : null}
       {crew ? (
-        <CrewSections crew={crew} look="table" headingId={`agenda-${day.date}-people`} />
+        <CrewSections crew={crew} look="phone" headingId={`agenda-${day.date}-people`} />
       ) : null}
     </section>
   );

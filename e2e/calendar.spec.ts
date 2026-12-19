@@ -669,7 +669,12 @@ test.describe("the calendar, as Crew", () => {
     const sheet = page.locator('[data-calendar="filters-sheet"]');
     await sheet.locator('[data-field="calendar-filter-type"]').click();
     await page.getByRole("option", { name: "Shoot / Site Visit" }).click();
+    // A choice shows at once, the sheet still open (owner's audit, 19 Dec 2026).
+    await expect(page).toHaveURL(/type=/);
+    await expect(sheet).toBeVisible();
+    await expect(sheet).not.toContainText("Applied when you close this");
     await sheet.locator('[data-slot="calendar-filters-done"]').click();
+    await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/type=/);
     await expect(
       page.locator('[data-slot="calendar-filters-button"]:visible'),
@@ -740,29 +745,17 @@ test.describe("the calendar, as an Admin", () => {
         row.locator('[data-slot="calendar-booking"]').filter({ hasText: "Local Staff" }).first(),
       ).toHaveText(`Local Staff · ${SHOOT_TYPE} · 10:00 am – 11:00 am · booked by Owner`);
       await expect(row).not.toContainText(shoot.title);
-      // The Month's day popup: the bordered table, a row a booking, a column a fact.
+      // The Month's day popup (at most 420 px wide, owner 19 Dec 2026): a booking on two lines.
       await page.goto("/calendar");
       await hydrated(page);
       await dayBox(page, todayIST()).click();
       const popup = daySheet(page);
       await expect(popup).toHaveAttribute("data-layout", "laptop");
       await expectCrew(popup);
-      const cells = bookingsOf(popup, staffId)
-        .filter({ hasText: "10:00 am – 11:00 am" })
-        .first()
-        .locator("th, td");
-      await expect(cells).toHaveText([
-        "Local Staff",
-        SHOOT_TYPE,
-        "10:00 am – 11:00 am",
-        "booked by Owner",
-      ]);
-      await expect(popup.getByRole("columnheader")).toHaveText([
-        "Person",
-        "Type",
-        "Time",
-        "Booked by",
-      ]);
+      await expect(
+        bookingsOf(popup, staffId).filter({ hasText: "10:00 am – 11:00 am" }).first(),
+      ).toHaveText(bookingWords("Local Staff", "10:00 am – 11:00 am", SHOOT_TYPE, "Owner"));
+      expect((await popup.boundingBox())?.width ?? 0).toBeLessThanOrEqual(420);
       await expect(popup).not.toContainText(shoot.title);
       await expect(popup.locator('[data-slot="calendar-open-day"]')).toBeVisible();
       await page.keyboard.press("Escape");
@@ -898,27 +891,20 @@ test.describe("the calendar, as an Admin", () => {
       return;
     }
 
-    // The Month's day popup: the same, as a table; a quiet day says "Everyone is available".
+    // The Month's day popup: the same two-line rows; a quiet day says "Everyone is available".
     await page.goto(`/calendar?date=${week.mon}`);
     await hydrated(page);
     await dayBox(page, week.mon).click();
     const popup = daySheet(page);
     await expect(popup).toHaveAttribute("data-date", week.mon);
-    await expect(popup.locator('[data-slot="calendar-bookings-title"]')).toHaveText("Busy · 2");
-    const rows = popup.locator('[data-slot="calendar-booking"]');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0).locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "2:00 pm – 4:00 pm",
-      "booked by you",
+    await expect(popup.locator('[data-slot="calendar-bookings-title"]')).toHaveText(
+      "Crew busy · 2",
+    );
+    await expect(popup.locator('[data-slot="calendar-booking"]')).toHaveText([
+      bookingWords("Local Staff", "2:00 pm – 4:00 pm", SHOOT_TYPE, "you"),
+      bookingWords("Reset Staff", "2:00 pm – 4:00 pm", SHOOT_TYPE, "you"),
     ]);
-    await expect(rows.nth(1).locator("th, td")).toHaveText([
-      "Reset Staff",
-      SHOOT_TYPE,
-      "2:00 pm – 4:00 pm",
-      "booked by you",
-    ]);
+    expect((await popup.boundingBox())?.width ?? 0).toBeLessThanOrEqual(420);
     await expect(popup.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
     // Tasks, then the Crew, in that order; "Open day" stays.
     const order = await popup
@@ -1349,22 +1335,16 @@ test.describe("the calendar, as the Owner", () => {
     // SCOPE §6: the Owner's popup is in two parts, "Tasks · n" (the events and what is due) first.
     await expect(popup.locator('[data-slot="calendar-tasks-title"]')).toContainText("Tasks · ");
     await expect(popup.locator('[data-slot="calendar-due-list"]')).toBeVisible();
-    // Then the Crew (v6.0): the two shoots as Busy rows, a table of person · type · time · booked by.
+    // Then the Crew (v6.0): the two shoots as Busy rows, each on two lines.
     await expectCrew(popup);
     const staffId = await memberIdOf(USERS.staff.email);
     const at = (when: string) => bookingsOf(popup, staffId).filter({ hasText: when }).first();
-    await expect(at("10:00 am – 11:00 am").locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "10:00 am – 11:00 am",
-      "booked by you",
-    ]);
-    await expect(at("1:00 pm – 3:30 pm").locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "1:00 pm – 3:30 pm",
-      "booked by you",
-    ]);
+    await expect(at("10:00 am – 11:00 am")).toHaveText(
+      bookingWords("Local Staff", "10:00 am – 11:00 am", SHOOT_TYPE, "you"),
+    );
+    await expect(at("1:00 pm – 3:30 pm")).toHaveText(
+      bookingWords("Local Staff", "1:00 pm – 3:30 pm", SHOOT_TYPE, "you"),
+    );
     // A Busy row never names the task, its client or its place.
     await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText(prefix);
     await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText("Studio C");
@@ -1411,10 +1391,12 @@ test.describe("the calendar, as the Owner", () => {
     await expect(page.locator('[data-fit-viewport="laptop"]')).toHaveCount(0);
     const row = week.locator(`[data-slot="calendar-week-row"][data-date="${day}"]`);
     const events = row.locator('[data-slot="calendar-week-events"]');
-    // The events the Owner sees, by title in time order, then how many are due (the Owner sees
-    // every spec's tasks, so the count is this test's one at least).
+    // The events the Owner sees, by title in time order, then what is due by name (owner's audit,
+    // 19 Dec 2026: never only a count; the Owner sees every spec's tasks, so this test's is one).
     await expect(events).toContainText(`${shootTitle}, ${prefix}long shoot`);
-    await expect(events).toHaveText(/ · [1-9]\d* due$/);
+    await expect(events).toContainText(" · Due: ");
+    await expect(events).toContainText(`${prefix}edit`);
+    await expect(events).not.toHaveText(/ · [1-9]\d* due$/);
     for (const when of ["10:00 am – 11:00 am", "1:00 pm – 3:30 pm"]) {
       await expect(
         row.locator('[data-slot="calendar-booking"]').filter({ hasText: when }).first(),
@@ -1814,12 +1796,14 @@ test.describe("the laptop's hour timelines, Crew's (the owner's 2026-10-08 chang
     await page.mouse.move(2, 2);
     await expect(details).toHaveCount(0);
 
-    // 6. "Due · N" in the all-day row opens that day's popup.
-    await week
-      .locator(
-        `[data-slot="calendar-all-day-row"] > [data-date="${day}"] [data-slot="calendar-due-chip"]`,
-      )
-      .click();
+    // 6. What is due is named in the all-day row (owner's audit, 19 Dec 2026: never only
+    // "Due · N"); a chip opens that day's popup.
+    const dueChips = week.locator(
+      `[data-slot="calendar-all-day-row"] > [data-date="${day}"] [data-slot="calendar-due-chip"]`,
+    );
+    await expect(dueChips.filter({ hasText: `${prefix}edit` })).toHaveCount(1);
+    await expect(week).not.toContainText(/Due · \d/);
+    await dueChips.first().click();
     await expect(popup).toBeVisible();
     await expect(
       popup.locator('[data-slot="calendar-due"]').filter({ hasText: `${prefix}edit` }),
@@ -1836,7 +1820,12 @@ test.describe("the laptop's hour timelines, Crew's (the owner's 2026-10-08 chang
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
 
-    // 7. → moves a week: a week without today opens at 08:00.
+    // 7. → moves a week: a week without today opens at the working day's start (owner's audit,
+    // 19 Dec 2026; 08:00 before).
+    const [settings] = await serviceSelect<{ work_start_time: string }>(
+      "org_settings?select=work_start_time&limit=1",
+    );
+    const workStart = Number(settings?.work_start_time.slice(0, 2) ?? "8");
     const beforeMoves = await historyLength();
     // Today is inactive on the week that holds today (the owner, 22 Oct), active a week later.
     const todayLaptop = page.locator('[data-slot="calendar-today-laptop"]');
@@ -1851,7 +1840,7 @@ test.describe("the laptop's hour timelines, Crew's (the owner's 2026-10-08 chang
           return Math.round(hours.scrollTop / hour);
         }),
       )
-      .toBe(8);
+      .toBe(workStart);
     // T comes back to today; D is the Day view, which fits too, its side panel beside it; ← and
     // → step a day there, to this test's day.
     await page.keyboard.press("t");
@@ -1890,8 +1879,11 @@ test.describe("the laptop's hour timelines, Crew's (the owner's 2026-10-08 chang
     expect(dayFit.pageScroll, "the page does not scroll").toBeLessThanOrEqual(0);
     expect(Math.abs(dayFit.timeline - dayFit.side), "the side panel is as tall").toBeLessThan(2);
     expect(Math.abs(dayFit.viewport - dayFit.mainPadding - dayFit.bottom)).toBeLessThan(2);
-    // "Due · N" in the Day's all-day row opens the popup too.
-    await page.locator('[data-slot="calendar-day-view"] [data-slot="calendar-due-chip"]').click();
+    // A due chip in the Day's all-day row opens the popup too.
+    await page
+      .locator('[data-slot="calendar-day-view"] [data-slot="calendar-due-chip"]')
+      .first()
+      .click();
     await expect(popup).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
@@ -2765,9 +2757,9 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
         expect(line.ellipses, `${line.kind} draws one "…"`).toBe(1);
         expect(line.text, `${line.kind}'s words are whole`).not.toContain("…");
       }
-      // The client first, outlined (not filled).
+      // The deliverable first (owner's audit, 19 Dec 2026), outlined (not filled).
       const item = box.locator('[data-slot="calendar-strip"][data-kind="item"]');
-      expect(lines[2]?.text.startsWith(fixture.client.trim().slice(0, 20))).toBe(true);
+      expect(lines[2]?.text.startsWith(fixture.item.trim().slice(0, 20))).toBe(true);
       await expect(item.locator('[data-slot="calendar-item-icon"]')).toHaveCount(1);
       expect(await item.evaluate((chip) => getComputedStyle(chip).backgroundColor)).toBe(
         "rgba(0, 0, 0, 0)",
@@ -3112,9 +3104,10 @@ async function expectToolbar(page: Page, label: string): Promise<number> {
  * The laptop's calendar toolbar (v1.8, owner 23 Oct): All · Tasks · Client work is one `All ▾`
  * menu beside Filters, the toolbar one row where it fits (Day/Week/Month · ‹ month › · Today ·
  * All ▾ · Filters), else All ▾ and Filters on a second row (owner #89, `expectToolbar`), and a
- * leave bar never truncates: "Name · On leave" where it fits, else "Name · Leave", never
- * "Name · On l…", else the photo and "Leave"; the phone's full-month bars the same, down to the
- * photo alone (owner, #89 comment 6370526089).
+ * leave bar never truncates: "Name · On leave" where it fits, else the name beside the leave
+ * icon, never "Name · On l…", else the photo and the icon; the phone's full-month bars the same,
+ * down to the photo alone (owner, #89 comment 6370526089). Never another word for leave (owner's
+ * audit, 19 Dec 2026: one set of words).
  */
 test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)", () => {
   test.use({ storageState: storageStateFor("owner") });
@@ -3166,7 +3159,7 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
   /**
    * A leave label as drawn: its visible words, whether it is cut (an overflow or an ellipsis),
    * whether the long and the short wordings would have fitted where it is, and whether the
-   * person's photo is showing (the last wording, `[photo] Leave`, owner 23 Oct).
+   * person's photo is showing (the last wording, the photo and the icon, owner 23 Oct).
    */
   async function leaveLabel(label: Locator) {
     // The server's HTML says `long` on every label until the calendar's own JavaScript has
@@ -3182,11 +3175,11 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
       };
       const longFits = fits("long");
       const shortFits = fits("short");
-      // "[photo] Leave"; a label without it (several people) has no photo wording.
+      // The photo and the icon; a label without it (several people) has no photo wording.
       const photoFits =
         element.querySelector('[data-leave-word="photo"]') !== null && fits("photo");
       if (shown !== null) element.setAttribute("data-leave-fit", shown);
-      // The face shown: "[photo] Leave"'s, or the phone's photo alone (`face`).
+      // The face shown: the photo wording's, or the phone's photo alone (`face`).
       const photo =
         [
           ...element.querySelectorAll<HTMLElement>(
@@ -3195,7 +3188,7 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
         ].find((face) => face.checkVisibility()) ?? null;
       const photoBox = photo?.getBoundingClientRect();
       const labelBox = element.getBoundingClientRect();
-      // The words, without the photo's initials (a decorative face beside "Leave").
+      // The words, without the photo's initials (a decorative face beside the icon).
       const display = photo?.style.display ?? "";
       if (photo) photo.style.display = "none";
       const text = (element as HTMLElement).innerText.trim();
@@ -3219,17 +3212,11 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
   }
 
   /**
-   * The words a leave label should show: the first wording that fits; "" for the phone's last,
-   * the photo alone, where even "[photo] Leave" has no room.
+   * The words a leave label should show: the first wording that fits; "" for the photo with the
+   * icon and for the phone's last, the photo alone.
    */
-  const fitted = (label: { longFits: boolean; shortFits: boolean; photoFits: boolean }) =>
-    label.longFits
-      ? `${FIRST} · On leave`
-      : label.shortFits
-        ? `${FIRST} · Leave`
-        : label.photoFits
-          ? "Leave"
-          : "";
+  const fitted = (label: { longFits: boolean; shortFits: boolean }) =>
+    label.longFits ? `${FIRST} · On leave` : label.shortFits ? FIRST : "";
 
   test("All ▾ beside Filters: whole at 1024 and 1280 in every view (one row, or two where one does not fit); the menu ticks the choice; a view control, remembered", async ({
     page,
@@ -3361,7 +3348,7 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
       const barHeight = (await bar.boundingBox())?.height;
       const month = await leaveLabel(bar);
       expect(month.text, `month at ${width}`).toMatch(
-        new RegExp(`^(${FIRST} · (On leave|Leave)|Leave${phoneRun ? "|" : ""})$`),
+        new RegExp(`^(${FIRST} · On leave|${FIRST}|)$`),
       );
       expect(month.cut, `month at ${width}: nothing cut`).toBe(false);
       expect(month.ellipsis, `month at ${width}: no ellipsis`).toBe(false);
@@ -3370,17 +3357,14 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
       );
       // The photo is the last wordings only: shown exactly when neither name wording fits.
       expect(month.photoShown, `month at ${width}: the photo only where no name fits`).toBe(
-        month.text === "Leave" || month.text === "",
+        month.text === "",
       );
       // The box's name says the first name in full, whichever wording the bar shows.
       await expect(box).toHaveAccessibleName(new RegExp(`, ${FIRST}, on leave(,|$)`));
-      if (width === 1024 || phoneRun) {
-        // Owner 23 Oct: "Jayalakshmi · Leave" has no room in a 1024 box, nor in a seventh of a
-        // phone: [photo] Leave; on the phone, where even that has no room, the photo alone.
-        expect(month.shortFits, `${width}: the short wording has no room`).toBe(false);
-        expect(month.text, `${width}: Leave beside the photo`).toBe(
-          phoneRun && !month.photoFits ? "" : "Leave",
-        );
+      if ((width === 1024 || phoneRun) && !month.shortFits) {
+        // Owner 23 Oct: where even "Jayalakshmi" has no room (a 1024 box, a seventh of a phone):
+        // the photo and the leave icon; on the phone, where even that has no room, the photo alone.
+        expect(month.text, `${width}: no word beside the photo`).toBe("");
         expect(month.photoShown, `${width}: the photo`).toBe(true);
         expect(month.photoInside, `${width}: the photo inside the bar's line`).toBe(true);
         const rung = phoneRun && !month.photoFits ? "face" : "photo";
