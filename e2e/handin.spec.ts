@@ -613,11 +613,16 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     // Staying on the page (the owner's re-walk, 19 Dec: the adder's own row had no Leave out): the
     // row on its way has its Leave out. Its session is open at Google before the answer reaches the
     // page, so wait for the row to know its file (data-known): only then does Leave out confirm.
-    const row = card(page).locator(
-      '[data-slot="handin-local-file"][data-state="uploading"][data-known]',
-      { hasText: "big.jpg" },
-    );
-    await row.getByRole("button", { name: "Leave out big.jpg" }).click();
+    // Once the card lists the file "Uploading", the adder hides its own row (v4.7.0, one row per
+    // file) and the card's row carries the same Leave out, so either is the file's one row (CI run
+    // 50492976015 shard 13: a re-read before the tap left it waiting for a row correctly gone).
+    const row = card(page)
+      .locator(
+        '[data-slot="handin-local-file"][data-state="uploading"][data-known], [data-slot="handin-file"][data-state="uploading"]',
+        { hasText: "big.jpg" },
+      )
+      .filter({ visible: true });
+    await row.getByRole("button", { name: /^Leave out (v1 - )?big\.jpg$/ }).click();
     const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
     await expect(confirm).toContainText("If it already reached Drive, it goes to Drive's trash");
     // One row for the file at every moment (the Owner's re-check, 19 Dec 2026: for about 1.5 s it

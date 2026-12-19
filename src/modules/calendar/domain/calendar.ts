@@ -168,6 +168,8 @@ export type EventSource = {
   clientId: string | null;
   taskTypeId: string;
   primaryOwnerId: string;
+  /** Who made the task ("booked by", v6.0); absent from an older read. */
+  createdById?: string | null;
   assigneeIds: readonly string[];
 };
 
@@ -212,12 +214,25 @@ export type LeaveSource = {
   pending: boolean;
 };
 
-/** One `member_availability()` row (an Admin's view of others): their leave and busy blocks. */
+/**
+ * One busy block of `member_availability()` (v6.0): the time (no start = a date-only event, busy
+ * all day), the task's type and who booked it. Never a title, a client or a location.
+ */
+export type AvailabilityBlock = {
+  startAt: string | null;
+  endAt: string | null;
+  typeId?: string | null;
+  typeName?: string | null;
+  bookedById?: string | null;
+  bookedByName?: string | null;
+};
+
+/** One `member_availability()` row (an Admin's view of everyone): their leave and busy blocks. */
 export type AvailabilitySource = {
   memberId: string;
   day: ISODate;
   leave: string | null;
-  blocks: readonly { startAt: string | null; endAt: string | null }[];
+  blocks: readonly AvailabilityBlock[];
 };
 
 export type PersonSource = {
@@ -296,7 +311,7 @@ export type LeaveItem = {
    */
   avatarFileId?: string | null;
   date: ISODate;
-  /** "Leave", "Half day", "Comp leave" in full detail; "On leave" / "Half day" for an Admin's others. */
+  /** "On leave", "Half day", "Comp leave" in full detail; "On leave" / "Half day" for an Admin's others. */
   label: string;
   /** A half day: "½" on its strip (decision 25). */
   half: boolean;
@@ -341,7 +356,7 @@ export type CalendarDay = {
 };
 
 const LEAVE_LABELS: Record<LeaveSource["type"], string> = {
-  leave: "Leave",
+  leave: "On leave",
   half_day: "Half day",
   comp_leave: "Comp leave",
 };
@@ -663,6 +678,20 @@ export function emptyDay(date: ISODate): CalendarDay {
  * not counted.
  */
 /** What is due that day: open tasks and deliverables, never held ones (v1.9 W8: never overdue). */
+/**
+ * What is due that day by name, for the timelines' all-day row (owner's audit, 19 Dec 2026: a
+ * "Due · 4" chip made people open the day to learn what): the open tasks' titles, then the open
+ * deliverables' "Client · Reel 1" (the client first, as the month). Held work is not due.
+ */
+export function dueNames(day: Pick<CalendarDay, "due" | "items">): string[] {
+  return [
+    ...day.due.filter((item) => item.held !== true).map((item) => item.title),
+    ...day.items
+      .filter((item) => !item.done && item.held !== true)
+      .map((item) => `${item.client} · ${item.title}`),
+  ];
+}
+
 export function dueCount(day: Pick<CalendarDay, "due" | "items">): number {
   return (
     day.due.filter((item) => item.held !== true).length +

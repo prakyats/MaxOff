@@ -110,8 +110,9 @@ function StripLine({
     );
   }
   if (strip.kind === "item") {
-    // The approved calendar sample: an outlined chip, the box icon, the client first; red
-    // outlined when late, and it says so (never colour alone).
+    // The approved calendar sample: an outlined chip, the box icon, the client first (the Owner
+    // reads the month as "which client is due when"; owner 19 Dec 2026, as live); red outlined when
+    // late, and it says so (never colour alone).
     return (
       <span
         data-slot="calendar-strip"
@@ -419,12 +420,12 @@ export function MonthGrid({
                               <LeaveIcon className="mr-0.5 size-2.5" />
                               {leave.short}
                             </span>
-                            {/* Where even "Name · Leave" has no room: their photo, "Leave"
-                                    (owner 23 Oct); never an ellipsis. */}
+                            {/* Where even the name has no room: their photo and the leave
+                                    icon (owner 23 Oct; one set of words, 19 Dec 2026). */}
                             {leave.person ? (
                               <span data-leave-word="photo">
                                 <PersonAvatar person={leave.person} size={20} />
-                                Leave
+                                <LeaveIcon className="ml-0.5 size-2.5" />
                               </span>
                             ) : null}
                             {/* The phone's full month, where even that has no room: the photo
