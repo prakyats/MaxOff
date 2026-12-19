@@ -974,6 +974,11 @@ describe("clientDueOf (v1.8 speed fix 3)", () => {
   it("is null when nothing open is dated, as dueByClient leaves the client out", () => {
     expect(clientDueOf({ late: 0, next: null })).toBeNull();
   });
+  it("v4.7.2: an undated leftover of an ended cycle (late from client_work_counts) reads late, never Nothing due", () => {
+    // client_work_counts counts it late by the Overview's rule (the cycle's end is its date).
+    expect(clientDueOf({ late: 1, next: null })).not.toBeNull();
+    expect(clientDueOf({ late: 1, next: null })?.late).toBe(1);
+  });
 });
 
 describe("dueByClient (PP-admin-10)", () => {

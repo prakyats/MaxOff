@@ -1204,7 +1204,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Filter by state or Admin, or search by name.",
           blocks: [
             text(
-              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". "Open" and "late" count every deliverable still open in its running projects, earlier months included (the same as a project\'s unfinished count); "9/12 done" is the current cycle\'s. It opens on Active; a client the filter hides but that still has open work is counted under the list ("+2 other clients with open work (1 Draft, 1 Paused)"), and a tap shows every state.',
+              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are overdue (past their planned date, or never dated in a cycle that has ended, as the client\'s page counts them), otherwise "Due Thu 22 Oct". "Open" and "late" count every deliverable still open in its running projects, earlier months included (the same as a project\'s unfinished count); "9/12 done" is the current cycle\'s. It opens on Active; a client the filter hides but that still has open work is counted under the list ("+2 other clients with open work (1 Draft, 1 Paused)"), and a tap shows every state.',
             ),
             steps(
               "Open Clients.",

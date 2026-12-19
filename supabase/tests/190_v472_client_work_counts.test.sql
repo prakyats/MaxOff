@@ -7,7 +7,7 @@
 -- out, a held project's late left out, a finished project left out. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -18,6 +18,7 @@ insert into fx values
   ('client_a', '00000000-0000-4000-8000-0000000190a1'),
   ('client_b', '00000000-0000-4000-8000-0000000190b1'),
   ('client_c', '00000000-0000-4000-8000-0000000190c1'),
+  ('client_d', '00000000-0000-4000-8000-0000000190d1'),
   ('client_e', '00000000-0000-4000-8000-0000000190e1');
 insert into fx select 'org', id from public.organizations limit 1;
 grant select, insert on fx to authenticated, anon;
@@ -55,6 +56,7 @@ insert into public.clients (id, org_id, name, state, admin_id, activated_at) val
   (pg_temp.fx('client_a'), pg_temp.fx('org'), 'Counts Alpha',   'active', pg_temp.fx('admin'),  now()),
   (pg_temp.fx('client_b'), pg_temp.fx('org'), 'Counts Bravo',   'active', pg_temp.fx('admin2'), now()),
   (pg_temp.fx('client_c'), pg_temp.fx('org'), 'Counts Charlie', 'active', pg_temp.fx('admin'),  now()),
+  (pg_temp.fx('client_d'), pg_temp.fx('org'), 'Counts Delta',   'active', pg_temp.fx('admin'),  now()),
   (pg_temp.fx('client_e'), pg_temp.fx('org'), 'Counts Echo',    'active', pg_temp.fx('admin'),  now());
 
 select pg_temp.as_member('admin');
@@ -66,6 +68,8 @@ select public.project_create(pg_temp.fx('client_c'), 'Charlie film', 'one_time',
   '{}'::text[], array['C one']);
 select public.project_create(pg_temp.fx('client_e'), 'Echo reels', 'monthly', null, null,
   '{}'::text[], array['E reel']);
+select public.project_create(pg_temp.fx('client_d'), 'Delta posts', 'monthly', null, null,
+  '{}'::text[], array['D undated']);
 select public.item_update(pg_temp.item('A late'),  jsonb_build_object('planned_date', app.today_ist() - 2));
 select public.item_update(pg_temp.item('A soon'),  jsonb_build_object('planned_date', app.today_ist() + 3));
 select public.item_update(pg_temp.item('A later'), jsonb_build_object('planned_date', app.today_ist() + 5));
@@ -91,6 +95,11 @@ update public.project_cycles
 set period_start = app.today_ist() - 60, period_end = app.today_ist() - 31
 where project_id = (select id from public.projects where name = 'Echo reels');
 update public.project_items set planned_date = app.today_ist() - 40 where title = 'E reel';
+-- Delta's monthly cycle ended last month with its one item still open and never dated: a forgotten,
+-- uncarried leftover (owner decision 19 Dec 2026: overdue everywhere).
+update public.project_cycles
+set period_start = app.today_ist() - 45, period_end = app.today_ist() - 15
+where project_id = (select id from public.projects where name = 'Delta posts');
 
 -- Who may call it ---------------------------------------------------------------------------------------
 select has_function('public', 'client_work_counts', array['date'], 'client_work_counts(date) exists');
@@ -110,8 +119,19 @@ select pg_temp.as_system();
 -- The Owner: every client ------------------------------------------------------------------------------
 select pg_temp.as_member('owner');
 select is(pg_temp.counts(),
-  array['client_a:5/1/1/4/1/' || (app.today_ist() + 3), 'client_b:1/0/0/1/0/-', 'client_e:0/0/0/1/1/-'],
+  array['client_a:5/1/1/4/1/' || (app.today_ist() + 3), 'client_b:1/0/0/1/0/' || (app.today_ist() + 20),
+        'client_d:0/0/0/1/1/-', 'client_e:0/0/0/1/1/-'],
   'Owner: every client; open and late over any cycle, done/total over the current ones');
+select is((select late from public.client_work_counts() where client_id = pg_temp.fx('client_d')), 1,
+  'an undated open item of an ended cycle is late: it takes its cycle''s end as its date (the Overview''s rule)');
+select is(
+  (select late from public.client_work_counts() where client_id = pg_temp.fx('client_d')),
+  (select sum(b.overdue_outside + b.overdue)::integer from public.report_client_board_v3(
+     date_trunc('month', app.today_ist())::date, app.today_ist(),
+     (date_trunc('month', app.today_ist()) - interval '1 month')::date,
+     (date_trunc('month', app.today_ist()) - interval '1 day')::date) b
+   where b.client_id = pg_temp.fx('client_d')),
+  'the list''s late equals the Overview''s overdue for that client (one definition)');
 select is((select open_items from public.client_work_counts() where client_id = pg_temp.fx('client_a')), 4,
   'open: the four open items (late, soon, later, undated); not the done, cancelled or carried one');
 select is((select total - done - closed from public.client_work_counts() where client_id = pg_temp.fx('client_a')), 3,
@@ -134,10 +154,10 @@ update public.projects set held_at = null, held_by = null, hold_reason = null wh
 
 -- An Admin: their own clients only --------------------------------------------------------------------
 select pg_temp.as_member('admin');
-select is(pg_temp.counts(), array['client_a:5/1/1/4/1/' || (app.today_ist() + 3), 'client_e:0/0/0/1/1/-'],
+select is(pg_temp.counts(), array['client_a:5/1/1/4/1/' || (app.today_ist() + 3), 'client_d:0/0/0/1/1/-', 'client_e:0/0/0/1/1/-'],
   'Admin: their own clients, counted the same; not another Admin''s');
 select pg_temp.as_member('admin2');
-select is(pg_temp.counts(), array['client_b:1/0/0/1/0/-'], 'the other Admin: their client only');
+select is(pg_temp.counts(), array['client_b:1/0/0/1/0/' || (app.today_ist() + 20)], 'the other Admin: their client only; an undated item is due on the delivery date');
 select pg_temp.as_system();
 update public.client_admin_assignments set to_at = now() where client_id = pg_temp.fx('client_b') and to_at is null;
 update public.clients set admin_id = null where id = pg_temp.fx('client_b');

@@ -247,8 +247,10 @@ export function dueByClient(
 }
 
 /**
- * A client's Due from its summed running deliverables (`client_work_summary()`, the Clients list):
- * the same answer `dueByClient` gives from the cycles, null when nothing open is dated.
+ * A client's Due from its summed open deliverables (`client_work_counts()`, the Clients list): late
+ * is every open item `app.deliverable_status` calls overdue in any cycle (an undated item takes its
+ * cycle's end as its date, the Overview's and the reports' rule, v4.7.2), next the earliest such date
+ * from today on; null when nothing open is late or due.
  */
 export function clientDueOf(summary: Pick<ClientWorkSummary, "late" | "next">): ClientDue | null {
   if (summary.late === 0 && summary.next === null) return null;

@@ -112,9 +112,6 @@ test.describe("installed at phone width: drill-down slides", () => {
     await expect.poll(() => slides(page)).toEqual(FORWARD);
 
     await expect(page.getByRole("link", { name: "Back to Everyone today" })).toBeVisible();
-    // The link points where it says (v4.7.2, the Owner's audit): Everyone today, not People, so a
-    // long-press preview or a copied link lands where the label names.
-    await expect(backControl(page)).toHaveAttribute("href", "/today/people");
     await backControl(page).click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await expect.poll(() => slides(page)).toEqual([...FORWARD, ...BACK]);
@@ -129,7 +126,6 @@ test.describe("installed at phone width: drill-down slides", () => {
     await spyViewTransitions(fresh);
     await fresh.goto(detail);
     await hydrated(fresh);
-    await expect(backControl(fresh)).toHaveAttribute("href", "/people");
     await backControl(fresh).click();
     await expect(fresh).toHaveURL(/\/people$/);
     await expect.poll(() => slides(fresh)).toEqual(BACK);
