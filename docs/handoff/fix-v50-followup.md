@@ -1,0 +1,16 @@
+# fix-v50-followup: handoff
+
+Branch `fix-v50-followup`, from `main` 1e78cce (v5.0 merged, #230). The advisor's brief of 19 Dec 2026: the Owner's re-check items, fixed before the v4.7.0 tag.
+
+## Items
+1. **Leave out while uploading: the confirm is honest for both outcomes.** Done. It now reads: "It stops uploading and isn't counted. If it already reached Drive, it goes to Drive's trash, where it can be restored for 30 days." (`handin-card.tsx`). The Admin and Crew guide text match.
+2. **One row after "Stop and leave out".** Done, at the cause. The adder's own row turned "Left out" (`engine.cancel`) while the file list still listed the file "Uploading", until the page re-read it, about 1.5 s. The adder now keeps a left-out row hidden while the list still lists that file (`handin-adder.tsx`, the `visible` filter). Spec: `handin.spec` "Leave out from the list's own Uploading row…" counts the file's visible rows on every frame for 3 s. It fails with 2 rows on the old code and passes with the fix. The same per-frame check is on the adder-row path.
+3. **Task-type dialog at about 499 px: a sliver of the colour dots below Cancel/Save.** Not reproduced. Checked at 1280/1366/1440 × 499, at 1× and 1.25× scale, Add and Edit dialogs, every scroll position, plus 390/430/700 × 499. The footer is solid (`bg-popover`, sticky, its bottom on the dialog's bottom edge), and nothing content-side is hit below it. Waiting on the Owner's exact dialog, size, zoom or a screenshot (asked the advisor).
+4. **The Owner opening /my-day lands on /forbidden.** Done. `my-day/page.tsx` checks the role from the same cached `requireMember()` read and redirects the Owner to `/today`. No new read; Admin and Crew are unchanged. Spec: `auth.spec` "the Owner opening My Day lands on Today…".
+5. **Tab title names another page after in-app navigation.** Cause found; it's not small and safe, so it's not in this fix (see IDEAS, under "Tab title lags one tap"). Reported to the advisor for the Owner.
+
+## Local test notes
+The local e2e recipe is the same as v5.0's (`docs/handoff/phase-v50c.md`). Docker can stop: run `setsid nohup dockerd &`, then `pnpm db:start`.
+
+## Next
+pnpm check + touched specs (handin at 1280/375/430, auth) → ask the advisor for push approval with the full sha → PR → one full run → Owner re-check → merge → the Owner tags v4.7.0.

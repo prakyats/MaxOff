@@ -619,8 +619,26 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     );
     await row.getByRole("button", { name: "Leave out big.jpg" }).click();
     const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
-    await expect(confirm).toContainText("Nothing of it is kept");
+    await expect(confirm).toContainText("If it already reached Drive, it goes to Drive's trash");
+    // One row for the file at every moment (the Owner's re-check, 19 Dec 2026: for about 1.5 s it
+    // showed twice, "Uploading" and "Left out"): counted on every frame for 3 s from the tap.
+    const most = page.evaluate(async () => {
+      const rows = () =>
+        [
+          ...document.querySelectorAll(
+            '[data-slot="handin-local-file"], [data-slot="handin-file"]',
+          ),
+        ].filter((row) => row.textContent?.includes("big.jpg") && row.checkVisibility()).length;
+      let highest = 0;
+      const end = performance.now() + 3000;
+      while (performance.now() < end) {
+        highest = Math.max(highest, rows());
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return highest;
+    });
     await confirm.getByRole("button", { name: "Stop and leave out" }).click();
+    expect(await most).toBeLessThanOrEqual(1);
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
     await fakeGoogle("rate/0");
     // Nothing kept, and the engine never opened a second session for it.
@@ -635,6 +653,61 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     // Out of the list being sent, and counted as left out (F4).
     await expect(
       card(page).locator('[data-slot="handin-local-file"]', { hasText: "big.jpg" }),
+    ).toHaveCount(0);
+    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+  });
+
+  test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}listed`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    // A slow line: the small file lands first and the page re-reads, so the list shows the big one
+    // "Uploading" (the Owner's re-check, 19 Dec 2026, where it then showed twice for a moment).
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addThroughPanel(page, [
+      { name: "small.jpg", bytes: 64 * 1024 },
+      { name: "big.jpg", bytes: 6 * 1024 * 1024 },
+    ]);
+    const listed = card(page).locator('[data-slot="handin-file"]', { hasText: "big.jpg" });
+    await expect(listed).toContainText("Uploading", { timeout: 20_000 });
+    await listed.getByRole("button", { name: "Leave out v1 - big.jpg" }).click();
+    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
+    await expect(confirm).toContainText("If it already reached Drive, it goes to Drive's trash");
+    const most = page.evaluate(async () => {
+      const rows = () =>
+        [
+          ...document.querySelectorAll(
+            '[data-slot="handin-local-file"], [data-slot="handin-file"]',
+          ),
+        ].filter((row) => row.textContent?.includes("big.jpg") && row.checkVisibility()).length;
+      let highest = 0;
+      const end = performance.now() + 3000;
+      while (performance.now() < end) {
+        highest = Math.max(highest, rows());
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      return highest;
+    });
+    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
+    expect(await most).toBeLessThanOrEqual(1);
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
+    await fakeGoogle("rate/0");
+    // Out of the list being sent (its "Left out" row waits folded under "1 left out").
+    await expect(
+      card(page)
+        .locator('[data-slot="handin-local-file"], [data-slot="handin-file"]', {
+          hasText: "big.jpg",
+        })
+        .filter({ visible: true }),
     ).toHaveCount(0);
     await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
   });

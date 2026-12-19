@@ -1,6 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
+import { requireMember } from "@/core/auth/server";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
@@ -65,11 +67,15 @@ export default async function MyDayPage() {
   startEarly(getOwnToday(), getOwnHours());
   const today = todayIST();
   const openRows = readOpenTasks();
-  const claimSetup = requirePermission("attendance.self")
-    .then(() => getClaimSetup())
-    .catch(() => null);
+  // The Owner has no day: an old link or a typed /my-day goes to Today, the Owner's home, never
+  // to No access (the Owner's re-check, 19 Dec 2026). The same cached member read, nothing new.
+  const allowed = requireMember().then((member) => {
+    if (member.role === "owner") redirect("/today");
+    return requirePermission("attendance.self");
+  });
+  const claimSetup = allowed.then(() => getClaimSetup()).catch(() => null);
   const [viewer, [rows, directory, labels, own, unread, weekRead]] = await checkThenRead(
-    requirePermission("attendance.self"),
+    allowed,
     Promise.all([
       openRows,
       readDirectory(),
