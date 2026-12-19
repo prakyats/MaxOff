@@ -51,36 +51,64 @@ const UNDER =
 const WHO = "min-w-0 md:order-4 md:max-w-[40%] md:text-right";
 const CHEVRON = "text-muted-foreground mt-0.5 size-4 shrink-0 self-center md:order-6 md:mt-0";
 
+/** Up to two names, else the count ("3 people"): the row's second line stays one line (owner's walk). */
+function peopleWords(people: readonly string[]): string {
+  return people.length > 2 ? `${people.length} people` : people.join(", ");
+}
+
+/**
+ * An event on two lines (owner's walk, 19 Dec 2026: the title was squeezed into a narrow column and
+ * wrapped into eleven lines): the title takes the row's width, at most two lines; under it, muted,
+ * the place, the client and the people. On a laptop the time is the first column; on a phone it
+ * leads the muted line and the place has a muted line of its own, never brighter than the title.
+ */
 function EventRow({ event }: { event: EventItem }) {
-  // The people, and the client where the event has one (the viewer reads both already).
-  const who = [event.clientName, event.people.join(", ")].filter(Boolean).join(" · ");
+  const people = peopleWords(event.people);
+  const time = agendaTime(event.startAt, event.endAt);
+  const laptopLine = [event.location, event.clientName, people].filter(Boolean).join(" · ");
+  const phoneLine = [time, event.clientName, people].filter(Boolean).join(" · ");
   return (
     <li>
       {eventLink(
         event,
         <>
+          <span className="hidden w-36 shrink-0 tabular-nums md:block">{time}</span>
           {event.completed ? (
-            <DoneTick className="mt-1 md:order-2 md:mt-0" />
+            <DoneTick className="mt-1 shrink-0" />
           ) : (
-            <TypeDot color={event.color} className={DOT} />
+            <TypeDot color={event.color} className="mt-1.5 size-2 shrink-0" />
           )}
-          <span className={WORDS}>
-            <span className={TITLE}>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span
+              data-slot="calendar-event-title"
+              title={event.title}
+              className="line-clamp-2 min-w-0 font-medium break-words"
+            >
               {event.title}
-              {event.location ? (
-                <span className="text-foreground/80 font-normal"> · {event.location}</span>
-              ) : null}
             </span>
-            <span className={UNDER}>
-              <span className={cn(TIME, "md:text-foreground")}>
-                {agendaTime(event.startAt, event.endAt)}
+            <span className="text-muted-foreground min-w-0 text-xs break-words md:hidden">
+              {phoneLine}
+            </span>
+            {event.location ? (
+              <span className="text-muted-foreground min-w-0 text-xs break-words md:hidden">
+                {event.location}
               </span>
-              {who ? <span className={WHO}>{who}</span> : null}
-            </span>
+            ) : null}
+            {laptopLine ? (
+              <span className="text-muted-foreground hidden min-w-0 text-sm break-words md:block">
+                {laptopLine}
+              </span>
+            ) : null}
           </span>
-          <ChevronRightIcon className={CHEVRON} aria-hidden />
+          <ChevronRightIcon
+            className="text-muted-foreground size-4 shrink-0 self-center"
+            aria-hidden
+          />
         </>,
-        cn(ROW, event.completed && "text-muted-foreground"),
+        cn(
+          "focus-visible:ring-ring flex min-h-14 items-start gap-3 px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset md:min-h-11",
+          event.completed && "text-muted-foreground",
+        ),
         {},
       )}
     </li>

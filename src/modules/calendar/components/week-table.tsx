@@ -50,11 +50,12 @@ export function WeekTable({
           className="w-full table-fixed text-sm"
         >
           <colgroup>
+            {/* Events the widest after Busy, On leave narrower (owner's walk, 19 Dec 2026). */}
             <col className="w-24" />
-            <col className="w-[26%]" />
+            <col className="w-[32%]" />
             <col />
-            <col className="w-[16%]" />
-            <col className="w-[14%]" />
+            <col className="w-[13%]" />
+            <col className="w-[13%]" />
           </colgroup>
           <thead className="bg-muted/50 text-muted-foreground">
             <tr>
@@ -119,10 +120,21 @@ export function WeekTable({
                     </button>
                   </th>
                   <td data-slot="calendar-week-events" className={CELL}>
-                    {what}
+                    {/* One event a line, cut with "…" and whole on hover (owner's walk, 19 Dec 2026:
+                        titles joined by commas ran into each other). */}
+                    {cell.off ? <span className="block truncate">{cell.off}</span> : null}
+                    {day.events.map((event) => (
+                      <span
+                        key={event.id}
+                        data-slot="calendar-week-event"
+                        title={event.title}
+                        className="block truncate"
+                      >
+                        {event.title}
+                      </span>
+                    ))}
                     {cell.due ? (
-                      <span className="text-muted-foreground">
-                        {what ? " · " : ""}
+                      <span className="text-muted-foreground block truncate" title={cell.due}>
                         {cell.due}
                       </span>
                     ) : null}
@@ -144,14 +156,12 @@ export function WeekTable({
                         {crew.busy.map((row, index) => (
                           <li key={`${row.memberId}-${index}`} data-slot="calendar-booking">
                             <span className="text-foreground font-medium">{row.name}</span>
-                            {/* A line never starts with "·" (a no-break space before each one) and a
-                                time never breaks (owner's walk, 19 Dec 2026). */}
-                            <span className="text-muted-foreground">
+                            {/* Name · time, no more (owner's walk, 19 Dec 2026): the type and who
+                                booked it are in the day; a time never breaks, a line never starts
+                                with "·". */}
+                            <span className="text-muted-foreground whitespace-nowrap tabular-nums">
                               {"\u00a0· "}
-                              {row.typeName}
-                              {"\u00a0· "}
-                              <span className="whitespace-nowrap tabular-nums">{row.when}</span>
-                              {row.bookedBy ? `\u00a0· ${row.bookedBy}` : ""}
+                              {row.when}
                             </span>
                           </li>
                         ))}
@@ -162,7 +172,19 @@ export function WeekTable({
                     {awaySummary(crew).length > 0 ? awaySummary(crew).join(", ") : NONE}
                   </td>
                   <td data-slot="calendar-week-free" className={CELL}>
-                    {quiet || crew.people === 0 ? NONE : freeSummary(crew)}
+                    {quiet || crew.people === 0 ? (
+                      NONE
+                    ) : crew.free.length === 0 ? (
+                      // Nobody free: a dash in a table cell, never words (owner, 19 Dec 2026).
+                      <>
+                        <span aria-hidden className="text-muted-foreground">
+                          —
+                        </span>
+                        <span className="sr-only">Nobody free</span>
+                      </>
+                    ) : (
+                      freeSummary(crew)
+                    )}
                   </td>
                 </tr>
               );

@@ -253,7 +253,8 @@ async function phoneLayout(page: Page) {
 async function expectCrew(scope: Locator): Promise<void> {
   const everyone = scope.locator('[data-slot="calendar-everyone-available"]');
   const lists = scope.locator('[data-slot="calendar-away-free"]');
-  await expect(everyone.or(lists).first()).toBeVisible();
+  const bookings = scope.locator('[data-slot="calendar-bookings"]');
+  await expect(everyone.or(lists).or(bookings).first()).toBeVisible();
   await expect(scope.locator('[data-slot="calendar-who-free"]')).toHaveCount(0);
   if ((await everyone.count()) > 0) {
     await expect(everyone).toHaveText("Everyone is available");
@@ -267,7 +268,9 @@ async function expectCrew(scope: Locator): Promise<void> {
   // "On leave" only when someone is (owner, 19 Dec 2026: nothing shown for an empty field).
   const onLeave = lists.locator('[data-slot="calendar-on-leave"]');
   if ((await onLeave.count()) > 0) await expect(onLeave).toHaveText(/^On leave/);
-  await expect(lists.locator('[data-slot="calendar-free"]')).toHaveText(/^Free/);
+  // "Free" only when someone is: every empty group is left out (owner, 19 Dec 2026).
+  const free = lists.locator('[data-slot="calendar-free"]');
+  if ((await free.count()) > 0) await expect(free).toHaveText(/^Free · /);
 }
 
 const SHOOT_TYPE = "Shoot / Site Visit";
@@ -773,7 +776,7 @@ test.describe("the calendar, as an Admin", () => {
       const row = page.locator(`[data-slot="calendar-week-row"][data-date="${todayIST()}"]`);
       await expect(
         row.locator('[data-slot="calendar-booking"]').filter({ hasText: "Local Staff" }).first(),
-      ).toHaveText(`Local Staff · ${SHOOT_TYPE} · 10:00 am – 11:00 am · booked by Owner`);
+      ).toHaveText("Local Staff · 10:00 am – 11:00 am");
       await expect(row).not.toContainText(shoot.title);
       // The Month's day popup: the bordered table, a row a booking, a column a fact, the popup as
       // wide as the table needs (owner, 19 Dec 2026).
@@ -995,14 +998,15 @@ test.describe("the calendar, as an Admin", () => {
       rowOf(date).locator(`[data-slot="calendar-week-${slot}"]`);
     await expect(rowOf(week.mon).getByRole("rowheader")).toHaveText(dayName(week.mon));
     await expect(cell(week.mon, "events")).toContainText(week.own.title);
+    // Week: name · time, no more (owner's walk, 19 Dec 2026); the type and who booked it are in the day.
     await expect(cell(week.mon, "busy").locator('[data-slot="calendar-booking"]')).toHaveText([
-      `Local Staff · ${SHOOT_TYPE} · 2:00 pm – 4:00 pm · booked by you`,
-      `Reset Staff · ${SHOOT_TYPE} · 2:00 pm – 4:00 pm · booked by you`,
+      "Local Staff · 2:00 pm – 4:00 pm",
+      "Reset Staff · 2:00 pm – 4:00 pm",
     ]);
-    await expect(cell(week.mon, "free")).toHaveText(/^(Nobody|\d+ people|[^,]+(, [^,]+)?)$/);
+    await expect(cell(week.mon, "free")).toHaveText(/^(—Nobody free|\d+ people|[^,]+(, [^,]+)?)$/);
     await expect(cell(week.mon, "free")).not.toHaveText("Everyone");
     await expect(cell(week.tue, "busy").locator('[data-slot="calendar-booking"]')).toHaveText([
-      `Local Staff · ${SHOOT_TYPE} · All day · booked by Owner`,
+      "Local Staff · All day",
     ]);
     await expect(cell(week.tue, "events")).not.toContainText(week.allDay.title);
     // A dash in a table cell, never words (owner, 19 Dec 2026); a screen reader hears "Nobody busy".
@@ -1182,9 +1186,13 @@ test.describe("the calendar, as the Owner", () => {
       await expect(detail(page)).toHaveAttribute("data-date", week.fri);
       const crew = crewOnScreen(page, info);
       await expect(crew.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
-      await expect(crew.locator('[data-slot="calendar-requested"]')).toHaveText(
-        /^Leave requested( · )?Local Staff, Reset Staff$/,
-      );
+      // Each request said once, as its amber chip on the day, never as a list line (owner's walk,
+      // 19 Dec 2026).
+      const chips = page.locator('[data-slot="calendar-leave"]:visible');
+      for (const name of ["Local Staff", "Reset Staff"]) {
+        await expect(chips.filter({ hasText: name })).toContainText("Leave requested");
+      }
+      await expect(crew.locator('[data-slot="calendar-requested"]')).toHaveCount(0);
       const free = crew.locator('[data-slot="calendar-free"]');
       await expect(free).not.toContainText("Local Staff");
       await expect(free).not.toContainText("Reset Staff");
@@ -1200,7 +1208,10 @@ test.describe("the calendar, as the Owner", () => {
       const sheet = daySheet(page);
       await expect(sheet).toHaveAttribute("data-date", week.fri);
       await expect(sheet.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
-      await expect(sheet.locator('[data-slot="calendar-requested"]')).toContainText("Local Staff");
+      await expect(
+        sheet.locator('[data-slot="calendar-leave"]').filter({ hasText: "Local Staff" }),
+      ).toContainText("Leave requested");
+      await expect(sheet.locator('[data-slot="calendar-requested"]')).toHaveCount(0);
       await expect(sheet.locator('[data-slot="calendar-free"]')).not.toContainText("Local Staff");
       await page.keyboard.press("Escape");
       await expect(sheet).toHaveCount(0);
@@ -1450,14 +1461,17 @@ test.describe("the calendar, as the Owner", () => {
     const events = row.locator('[data-slot="calendar-week-events"]');
     // The events the Owner sees, by title in time order, then what is due by name (owner's audit,
     // 19 Dec 2026: never only a count; the Owner sees every spec's tasks, so this test's is one).
-    await expect(events).toContainText(`${shootTitle}, ${prefix}long shoot`);
-    await expect(events).toContainText(" · Due: ");
+    // One event a line (owner's walk, 19 Dec 2026), in time order; then the due line.
+    const titles = await events.locator('[data-slot="calendar-week-event"]').allTextContents();
+    expect(titles.indexOf(shootTitle)).toBeGreaterThanOrEqual(0);
+    expect(titles.indexOf(shootTitle)).toBeLessThan(titles.indexOf(`${prefix}long shoot`));
+    await expect(events).toContainText("Due: ");
     await expect(events).toContainText(`${prefix}edit`);
     await expect(events).not.toHaveText(/ · [1-9]\d* due$/);
     for (const when of ["10:00 am – 11:00 am", "1:00 pm – 3:30 pm"]) {
       await expect(
         row.locator('[data-slot="calendar-booking"]').filter({ hasText: when }).first(),
-      ).toHaveText(`Local Staff · ${SHOOT_TYPE} · ${when} · booked by you`);
+      ).toHaveText(`Local Staff · ${when}`);
     }
     await expect(row.locator('[data-slot="calendar-week-free"]')).not.toHaveText("Everyone");
     await expectNoHorizontalScroll(page);
@@ -2156,10 +2170,14 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     );
     const first = eventOf(body, allDay);
     const second = eventOf(body, shoot);
-    await expect(first).toContainText(`${allDay.title} · Phone Studio`);
+    // The title on its own line, the place on a muted line of its own (owner's walk, 19 Dec 2026).
+    await expect(first.locator('[data-slot="calendar-event-title"]')).toHaveText(allDay.title);
+    await expect(first).toContainText("Phone Studio");
     await expect(first).toContainText("All day");
     await expect(first).toContainText("Local Staff");
-    await expect(second).toContainText(`${shoot.title} · Phone Studio`);
+    // The title on its own line, the place on a muted line of its own (owner's walk, 19 Dec 2026).
+    await expect(second.locator('[data-slot="calendar-event-title"]')).toHaveText(shoot.title);
+    await expect(second).toContainText("Phone Studio");
     await expect(second).toContainText("10:00 am – 11:00 am");
     const order = await body
       .locator('[data-slot="calendar-event"]')
@@ -2898,9 +2916,15 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
         `[data-slot="calendar-week-row"][data-date="${fixture.day}"] [data-slot="calendar-week-events"]`,
       );
       await expect(cell).toContainText(fixture.shootTitle.trim());
+      // One line, cut with "…" inside its cell, whole on hover (owner's walk, 19 Dec 2026).
+      await expect(
+        cell
+          .locator('[data-slot="calendar-week-event"]')
+          .filter({ hasText: fixture.shootTitle.trim() }),
+      ).toHaveAttribute("title", new RegExp(`^${escapeRegExp(fixture.shootTitle.trim())}\\s*$`));
       expect(
         await cell.evaluate((td) => td.scrollWidth <= td.clientWidth + 1),
-        "the title is whole inside its cell",
+        "the cell never overflows",
       ).toBe(true);
       await expectNoHorizontalScroll(page);
     }
