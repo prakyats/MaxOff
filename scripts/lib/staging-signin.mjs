@@ -3,9 +3,10 @@
 // CLAUDE.md "builder walks it first"). The probe's magic-link mint: the first active member of the
 // role, a magic link from the service key, verified, then the SSR cookies the app reads.
 // Staging and its *.workers.dev previews only, never production's Supabase project.
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+// Static imports, no `import.meta`: the walk's global setup loads this file through Playwright's
+// TypeScript loader, which compiles it to CommonJS (`import.meta` broke it there, 19 Dec 2026).
+import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 
 export const PRODUCTION_PROJECT_REF = "peshoflxypujbzecgwqq";
 export const ROLES = ["owner", "admin", "staff"];
@@ -35,8 +36,6 @@ export async function stagingSession({ base, role, supabaseUrl, publishableKey, 
   const hostname = assertStagingTarget({ base, supabaseUrl, role });
   if (!publishableKey || !secretKey) throw new Error("Staging Supabase env is missing.");
 
-  const { createClient } = require("@supabase/supabase-js");
-  const { createServerClient } = require("@supabase/ssr");
   const opts = {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   };
