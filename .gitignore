@@ -9,6 +9,8 @@ blob-report/
 blob-report-bulk/
 all-blob-reports/
 e2e/.auth/
+# The builder's walk on a branch preview (playwright.walk.config.ts)
+walk-report/
 test-results/
 .env
 .env.*

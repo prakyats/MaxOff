@@ -11,6 +11,8 @@ import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { stagingSession } from "./lib/staging-signin.mjs";
+
 const require = createRequire(import.meta.url);
 const argv = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -25,60 +27,13 @@ const routes = (arg("routes", "/reports") ?? "")
   .map((r) => r.trim())
   .filter(Boolean);
 
-const PRODUCTION_PROJECT_REF = "peshoflxypujbzecgwqq";
-const url = process.env.SUPABASE_URL;
-const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-const secretKey = process.env.SUPABASE_SECRET_KEY;
-const { protocol, hostname } = new URL(base);
-if (protocol !== "https:" || !hostname.endsWith(".workers.dev")) {
-  throw new Error(
-    `Screenshots go only to staging or its previews (*.workers.dev), not ${hostname}.`,
-  );
-}
-if (!url || !publishableKey || !secretKey) throw new Error("Staging Supabase env is missing.");
-if (new URL(url).hostname.startsWith(`${PRODUCTION_PROJECT_REF}.`)) {
-  throw new Error("Never sign in on production's Supabase project.");
-}
-if (!["owner", "admin", "staff"].includes(role)) throw new Error(`Unknown role ${role}.`);
-
-const { createClient } = require("@supabase/supabase-js");
-const { createServerClient } = require("@supabase/ssr");
-const opts = {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-};
-const anon = createClient(url, publishableKey, opts);
-const service = createClient(url, secretKey, opts);
-
-const members = await service
-  .from("members")
-  .select("email")
-  .eq("role", role)
-  .eq("status", "active")
-  .order("created_at", { ascending: true })
-  .limit(1);
-if (members.error) throw new Error(`members read failed: ${members.error.message}`);
-const email = members.data?.[0]?.email;
-if (!email) throw new Error(`no active ${role} on staging`);
-const link = await service.auth.admin.generateLink({ type: "magiclink", email });
-if (link.error) throw new Error(`generateLink failed: ${link.error.message}`);
-const verified = await anon.auth.verifyOtp({
-  token_hash: link.data.properties.hashed_token,
-  type: "magiclink",
+const { cookies, service } = await stagingSession({
+  base,
+  role,
+  supabaseUrl: process.env.SUPABASE_URL,
+  publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
+  secretKey: process.env.SUPABASE_SECRET_KEY,
 });
-if (verified.error) throw new Error(`verifyOtp failed: ${verified.error.message}`);
-
-const jar = new Map();
-const ssr = createServerClient(url, publishableKey, {
-  cookies: {
-    getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-    setAll: (cookies) => cookies.forEach(({ name, value }) => jar.set(name, value)),
-  },
-});
-const set = await ssr.auth.setSession({
-  access_token: verified.data.session.access_token,
-  refresh_token: verified.data.session.refresh_token,
-});
-if (set.error) throw new Error(`setSession failed: ${set.error.message}`);
 
 // `:client` is the first active client, so the client page is shot with real staging data.
 let clientId = null;
@@ -94,15 +49,6 @@ if (routes.some((r) => r.includes(":client"))) {
 
 const { chromium } = require("@playwright/test");
 const browser = await chromium.launch();
-const cookies = [...jar].map(([name, value]) => ({
-  name,
-  value: encodeURIComponent(value),
-  domain: hostname,
-  path: "/",
-  secure: true,
-  httpOnly: false,
-  sameSite: "Lax",
-}));
 mkdirSync(out, { recursive: true });
 const widths = [
   { name: "375", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
