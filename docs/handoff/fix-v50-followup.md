@@ -14,4 +14,6 @@ Branch `fix-v50-followup`, from `main` 1e78cce (v5.0 merged, #230). The advisor'
 The local e2e recipe is the same as v5.0's (`docs/handoff/phase-v50c.md`). Docker can stop: run `setsid nohup dockerd &`, then `pnpm db:start`.
 
 ## Next
+**Merged: PR #232 (19 Dec 2026, 15:49 IST), green on 2356eda, Owner check PASS. The Owner tags v4.7.0.** The Owner's two notes for the tab-title batch are in IDEAS.
+
 pnpm check + touched specs (handin at 1280/375/430, auth) → ask the advisor for push approval with the full sha → PR → one full run → Owner re-check → merge → the Owner tags v4.7.0.
