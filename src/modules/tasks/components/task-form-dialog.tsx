@@ -852,7 +852,7 @@ function TaskForm({
     <FormField
       label="Client (label)"
       hint={`${ROLE_LABELS.staff} see only the client's name and brand basics.`}
-      className="min-w-0 flex-1"
+      className="min-w-0"
     >
       {(control) => (
         <Select value={(clientOffered && draft.clientId) || NO_CLIENT} onValueChange={pickClient}>
@@ -1013,7 +1013,9 @@ function TaskForm({
                   )}
                 </FormField>
               </div>
-              <div className="flex flex-col gap-4 sm:flex-row">
+              {/* Beside Where the two share the row; in a deadline type the client field keeps its
+                  own height (a grow there stretched it to the people list's height). */}
+              <div className="flex flex-col gap-4 sm:flex-row sm:*:flex-1">
                 {type.hasLocation ? (
                   <FormField label="Where" error={errors.location} className="min-w-0 flex-1">
                     {(control) => (
