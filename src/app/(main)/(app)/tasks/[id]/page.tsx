@@ -13,6 +13,7 @@ import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { formatDateTime, formatIST, systemClock, todayIST } from "@/core/time";
+import { TabTitle } from "@/core/ui/composites/tab-title";
 import { HistorySheet } from "@/core/ui/composites/history-sheet";
 import { DetailHeader } from "@/core/ui/composites/page-header";
 import { AvatarStack, type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
@@ -388,6 +389,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <Suspense fallback={null}>
         <RecordReadReceipt entity="tasks" id={task.id} />
       </Suspense>
+      {/* The tab names this task as the page lands, never a page seen earlier (Owner, 19 Dec). */}
+      <TabTitle title={task.title} />
       {/* v5.0 layout (owner 18 Dec 2026): two columns only when the page's content is 56rem (896
           px) wide or more, a container query like Today's (DESIGN §Decisions): a 1280 laptop
           gets them; a smaller laptop window, half a screen or a tablet gets one column, read in
