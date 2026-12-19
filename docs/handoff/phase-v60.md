@@ -1,4 +1,13 @@
-# phase-v60: v6.0 Admin calendar (PR #154)
+# phase-v60: v6.0 Admin calendar + New task, type first
+
+## RE-FIT (19 Dec 2026, advisor brief): branch `phase-v60b`, local only
+- Bundle `hold/phase-v60` (096a539f) restored and merged onto main 8d8b948 at ec83f7c; conflicts: PERMISSIONS (v6.0 Calendar row + main's Upload row), PROGRESS (main's file + the v6.0 row), RELEASE-NOTES (v6.0 on top), `guide-screenshots.ts` (main's upload cleanup + the BOOKING removal). `src/app/(app)` → `(main)/(app)` came through by rename detection.
+- Renumbered: migration `20261219120000_v60_availability_bookings` (after main's 20261219042809; only `member_availability`), pgTAP `189_v60_availability_bookings`.
+- `pnpm typecheck` green; migration applies on `pnpm db:start`.
+- **First deliverable done:** `docs/design/v60-new-task-sample.html` on the docs-only branch `design-v60-new-task` (44d3193, from origin/main), real renders of before (main) and after (re-fit), laptop 1280 + phone 375, light + dark. Waiting for advisor push approval and owner approval.
+- **Found while rendering (fix next):** laptop, deadline type: the form column stretches to the picker's height, leaving a gap above "Who's on it?".
+- Next: fix the gap → `pnpm db:reset` → `pnpm check` → touched e2e (calendar, tasks, task-requests, type-first-tasks at desktop/mobile/mobile-lg) → hold. Push only on the advisor's GO after fix-v471 merges.
+
 
 Branch `phase-v60`, PR #154. The calendar says, for every day, who is busy, who is on leave and who is free; New task asks the type first and shows who is free at that time. Release notes: `docs/RELEASE-NOTES.md` "v6.0: Admin calendar". Walk: `docs/handoff/v6.0-owner-walk-script.md`.
 
