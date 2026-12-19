@@ -26,6 +26,12 @@ import { stopUploadOf } from "./stop-upload";
 
 /** What the toast says once Drive has done (or refused) the step (owner 18 Dec 2026). */
 function cleanupMessage(name: string, outcome: CleanupOutcome): { ok: boolean; text: string } {
+  if (outcome.step !== "none" && outcome.checkDrive) {
+    return {
+      ok: false,
+      text: `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
+    };
+  }
   if (outcome.step === "trash") {
     return outcome.ok
       ? { ok: true, text: "Moved to Drive's trash. It can be restored there for 30 days." }

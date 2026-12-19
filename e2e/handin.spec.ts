@@ -726,6 +726,39 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     expect(record?.trashed_at).not.toBeNull();
     expect((await fakeFile("v1 - race.jpg"))?.trashed).toBe(true);
   });
+
+  test("Google forgot the session and two files share its name and size: nothing trashed, 'check Drive'", async ({
+    page,
+  }, info) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}unsure`);
+    await started(taskId);
+    await finishedButUnknown(page, taskId, "dup.jpg");
+    // The session forgotten (so the folder is asked), and a second file with the same name and size.
+    await fakeGoogle(`forget-finished/${encodeURIComponent("v1 - dup.jpg")}`);
+    await fakeGoogle(`copy/${encodeURIComponent("v1 - dup.jpg")}`);
+    await leaveOutServerRow(page, "dup.jpg");
+    await expect(page.locator("[data-sonner-toast]", { hasText: "Check Drive" })).toBeVisible();
+    const named = (await fakeState()).files.filter((f) => f.name === "v1 - dup.jpg");
+    expect(named).toHaveLength(2);
+    expect(named.every((f) => !f.trashed)).toBe(true);
+    const [record] = await serviceSelect<{
+      state: string;
+      trashed_at: string | null;
+      cleanup_error: string | null;
+    }>(`handin_files?task_id=eq.${taskId}&select=state,trashed_at,cleanup_error`);
+    expect(record).toMatchObject({
+      state: "left_out",
+      trashed_at: null,
+      cleanup_error: "check_drive",
+    });
+    // The row says so, with no Try again (it would find the same).
+    const row = card(page).locator('[data-slot="handin-file"]:visible', { hasText: "dup.jpg" });
+    await expect(row.locator('[data-slot="handin-file-note"]')).toContainText("Check Drive");
+    await expect(row.getByRole("button", { name: /Try again/ })).toHaveCount(0);
+  });
 });
 
 test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google)", () => {

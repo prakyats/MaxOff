@@ -222,27 +222,30 @@ export async function renameFolder(
 }
 
 /**
- * A file MaxOff made, by its exact name in a folder, not in the trash (`files.list`; `drive.file`
- * lists only what MaxOff made). v5.0 Leave out (owner 18 Dec 2026): a session Google no longer knows
- * may have finished, so the folder is asked whether the file is there. Null when it is not.
+ * The files MaxOff made with this exact name in a folder, not in the trash, with their sizes
+ * (`files.list`; `drive.file` lists only what MaxOff made). v5.0 Leave out (owner's re-walk, 19 Dec
+ * 2026): a session Google no longer knows may have finished, so the folder is asked; the caller
+ * decides from the names and sizes (a few at most: more than one already means "check Drive").
  */
-export async function findFile(
+export async function filesNamed(
   fetchImpl: Fetch,
   accessToken: string,
   input: { parentId: string; name: string },
-): Promise<string | null> {
+): Promise<{ id: string; size: number | null }[]> {
   const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const query = new URLSearchParams({
     q: `name = '${quote(input.name)}' and '${quote(input.parentId)}' in parents and trashed = false`,
-    fields: "files(id)",
-    pageSize: "2",
+    fields: "files(id,size)",
+    pageSize: "5",
   });
-  const answer = await driveCall<{ files?: { id?: string }[] }>(
+  const answer = await driveCall<{ files?: { id?: string; size?: string }[] }>(
     fetchImpl,
     accessToken,
     `/files?${query.toString()}`,
   );
-  return answer.files?.[0]?.id ?? null;
+  return (answer.files ?? [])
+    .filter((file): file is { id: string; size?: string } => typeof file.id === "string")
+    .map((file) => ({ id: file.id, size: file.size === undefined ? null : Number(file.size) }));
 }
 
 /**

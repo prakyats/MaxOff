@@ -539,17 +539,19 @@ function FileRow({
   const leaveable = canLeaveOut && file.state !== "left_out" && file.state !== "missing_in_drive";
   const left = file.state === "left_out";
   const note = left
-    ? file.cleanupFailed
-      ? file.cleanup === "untrash"
-        ? "Drive didn't put it back yet."
-        : file.cleanup === "cancel"
-          ? "Drive didn't stop its upload yet."
-          : "Drive didn't move it to the trash yet."
-      : file.cleanup === "untrash"
-        ? "Putting it back…"
-        : file.trashedAt
-          ? "Moved to Drive's trash. It can be restored there for 30 days."
-          : null
+    ? file.checkDrive
+      ? "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash."
+      : file.cleanupFailed
+        ? file.cleanup === "untrash"
+          ? "Drive didn't put it back yet."
+          : file.cleanup === "cancel"
+            ? "Drive didn't stop its upload yet."
+            : "Drive didn't move it to the trash yet."
+        : file.cleanup === "untrash"
+          ? "Putting it back…"
+          : file.trashedAt
+            ? "Moved to Drive's trash. It can be restored there for 30 days."
+            : null
     : file.redoneIn !== null
       ? file.movedEarlier
         ? `In "Earlier versions"`
@@ -614,7 +616,7 @@ function FileRow({
           onBehalfOf={onBehalfOf}
           uploading={file.state === "uploading" || file.state === "failed"}
         />
-      ) : left && file.cleanupFailed && canRetry ? (
+      ) : left && file.cleanupFailed && !file.checkDrive && canRetry ? (
         <HandinRetryCleanup fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
       ) : left && file.trashedAt && file.cleanup === null && canPutBack ? (
         <HandinPutBack fileId={file.id} name={name} onBehalfOf={onBehalfOf} />

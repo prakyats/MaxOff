@@ -203,7 +203,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -220,6 +220,19 @@ const server = createServer(async (req, res) => {
     if (what === "fail") fails = Number(arg);
     if (what === "patch-fail") patchFails = Number(arg);
     if (what === "status-incomplete") statusIncomplete.add(decodeURIComponent(arg!));
+    // A second file with the same name, size and folder (the "check Drive" case, 19 Dec).
+    if (what === "copy") {
+      const name = decodeURIComponent(arg!);
+      const original = [...files.values()].find((file) => file.name === name);
+      if (original) {
+        const copy = {
+          ...original,
+          id: `copy-${randomUUID().slice(0, 12)}`,
+          parents: [...original.parents],
+        };
+        files.set(copy.id, copy);
+      }
+    }
     // The owner's re-walk (19 Dec): Google forgets a session once it has finished.
     if (what === "forget-finished") {
       const name = decodeURIComponent(arg!);
@@ -270,7 +283,9 @@ const server = createServer(async (req, res) => {
         (!notTrashed || !file.trashed) &&
         !removed.has(file.id),
     );
-    return json(res, 200, { files: found.map((file) => ({ id: file.id })) });
+    return json(res, 200, {
+      files: found.map((file) => ({ id: file.id, size: String(file.size) })),
+    });
   }
   if (path === "/drive/v3/files" && req.method === "POST") {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {

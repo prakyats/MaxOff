@@ -11,7 +11,7 @@ import {
   DriveApiError,
   DriveAuthError,
   type Fetch,
-  findFile,
+  filesNamed,
   folderUsable,
   moveFile,
   renameFolder,
@@ -21,11 +21,18 @@ import {
 import { markChecked, recentlyChecked, repairIfGone } from "./repair";
 
 export { forgetChecks as forgetFolderChecks } from "./repair";
-export { EARLIER_VERSIONS_FOLDER, earlierName } from "./resumable";
+export {
+  EARLIER_VERSIONS_FOLDER,
+  earlierName,
+  type LeftOutAtGoogle,
+  leftOutVerdict,
+} from "./resumable";
 import {
   cancelSession,
   EARLIER_VERSIONS_FOLDER,
   ensureSubfolderChain,
+  type LeftOutAtGoogle,
+  leftOutVerdict,
   type FileFacts,
   type SubfolderChain,
   fileFacts,
@@ -363,11 +370,12 @@ export async function driveSetTrashed(input: {
 
 /**
  * v5.0 Leave out of a file still marked as uploading (owner's re-walk, 19 Dec 2026): the upload may
- * have finished at Google already, so it is asked first. A finished session gives the file's id
- * (the caller trashes it); one still open is cancelled (nothing kept) and its folder checked
- * after, in case its last chunk landed meanwhile; one Google no longer knows is looked for by its
- * name in its folder (a session forgets itself once it has finished). Throws
- * when Google cannot be asked, so the caller keeps the step for Try again.
+ * have finished at Google already, so it is asked first. A finished session gives the file's own
+ * id. One still open is cancelled and its folder checked after, in case its last chunk landed
+ * meanwhile; one Google no longer knows is looked for in its folder. In the folder, only **exactly
+ * one** file with the exact Drive name **and** the expected size counts as it; none means nothing
+ * was kept; anything else is "check Drive" (nothing is trashed on a guess). Throws when Google
+ * cannot be asked, so the caller keeps the step for Try again.
  */
 export async function driveSettleLeftOut(input: {
   service: ServiceSupabase;
@@ -378,24 +386,25 @@ export async function driveSettleLeftOut(input: {
   name: string;
   fetchImpl: Fetch;
   now: Date;
-}): Promise<{ finishedFileId: string | null }> {
+}): Promise<LeftOutAtGoogle> {
   const sessionUrl = await unsealSession(input.sealedSession);
   const status = await sessionStatus(input.fetchImpl, { sessionUrl, size: input.size });
-  if (status.state === "complete") return { finishedFileId: status.file.id };
-  // An open session is cancelled. Its last chunk can still land while the cancel is on its way, so
-  // the folder is asked afterwards too, as for a session Google has already forgotten.
+  if (status.state === "complete") return { finished: status.file.id };
   if (status.state === "incomplete") await cancelSession(input.fetchImpl, { sessionUrl });
-  if (!input.parentId) return { finishedFileId: null };
+  if (!input.parentId || !input.name) return { nothingKept: true };
   const parentId = input.parentId;
   const row = await connectedAccount(input.service, input.orgId);
   const found = await withDrive(
     { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
     async (connection) => ({
-      id: await findFile(input.fetchImpl, connection.accessToken, { parentId, name: input.name }),
+      files: await filesNamed(input.fetchImpl, connection.accessToken, {
+        parentId,
+        name: input.name,
+      }),
     }),
   );
   if (!found) throw new DriveUnavailableError();
-  return { finishedFileId: found.id };
+  return leftOutVerdict(found.files, input.size);
 }
 
 /**

@@ -7,7 +7,7 @@
 -- Admins only, the redo facts); the new tables closed to every API role. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(85);
+select plan(87);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -274,6 +274,19 @@ select pg_temp.as_service();
 select is(public.handin_left_out_finished(pg_temp.file_of((select v from out where key = 'a')), 'drive-z'), false,
   'a file that is not left out is never touched');
 select pg_temp.as_system();
+-- The guard (19 Dec): a left-out upload that cannot be matched to exactly one file in Drive is
+-- recorded as "check Drive", nothing trashed; the read says so.
+insert into out values ('h', pg_temp.start('staff', 'task', 'unsure.mov', 700));
+select pg_temp.open_session(pg_temp.file_of((select v from out where key = 'h')));
+select pg_temp.as_member('staff');
+select public.handin_file_left_out(pg_temp.file_of((select v from out where key = 'h')));
+select pg_temp.as_system();
+select pg_temp.cleanup_done(pg_temp.file_of((select v from out where key = 'h')), false, 'check_drive');
+select is((select row(state, trashed_at, cleanup_error)::text from public.handin_files
+           where id = pg_temp.file_of((select v from out where key = 'h'))),
+  row('left_out', null::timestamptz, 'check_drive')::text, 'left out, nothing trashed, recorded as check Drive');
+select is((pg_temp.versions('staff', 'task') -> 'versions' -> 0 -> 'files') @> '[{"name":"unsure.mov","check_drive":true}]'::jsonb,
+  true, 'the read says check Drive');
 
 -- ===========================================================================================================
 -- 3. Leave out once in Drive: the trash, a failure, Try again, Put back

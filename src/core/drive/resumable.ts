@@ -434,3 +434,23 @@ export function earlierName(name: string, taken: ReadonlySet<string>): string {
 
 /** The task folder's "Earlier versions" subfolder (v5.0, owner 18 Dec 2026). */
 export const EARLIER_VERSIONS_FOLDER = "Earlier versions";
+
+/** What a Leave out found at Google for a file still marked as uploading. */
+export type LeftOutAtGoogle =
+  /** It had finished: its Drive id (the caller trashes it). */
+  | { finished: string }
+  /** Nothing of it is in Drive (the session cancelled, or none with its name in its folder). */
+  | { nothingKept: true }
+  /** Not certain: a file with its name but another size, or several with its name. Nothing is
+   * trashed; the person is told to check Drive (advisor's guard, 19 Dec 2026). */
+  | { checkDrive: true };
+
+/** The folder's answer for a left-out file: exactly one with its name and size, none, or unsure. */
+export function leftOutVerdict(
+  files: readonly { id: string; size: number | null }[],
+  size: number,
+): LeftOutAtGoogle {
+  if (files.length === 0) return { nothingKept: true };
+  if (files.length === 1 && files[0]!.size === size) return { finished: files[0]!.id };
+  return { checkDrive: true };
+}

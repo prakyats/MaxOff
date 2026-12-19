@@ -60,6 +60,8 @@ export type HandinFile = {
   /** A Drive step owed after Leave out or Put back, and whether Drive refused it (Try again). */
   cleanup: "cancel" | "trash" | "untrash" | null;
   cleanupFailed: boolean;
+  /** Left out while uploading, and MaxOff could not match it to exactly one file in Drive. */
+  checkDrive: boolean;
   /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
   redo: boolean;
   redoneIn: number | null;
@@ -107,6 +109,7 @@ type RawFile = {
   trashed_at?: string | null;
   cleanup?: HandinFile["cleanup"];
   cleanup_failed?: boolean;
+  check_drive?: boolean;
   redo?: boolean;
   redone_in?: number | null;
   moved_earlier?: boolean;
@@ -154,6 +157,7 @@ function toFile(raw: RawFile): HandinFile {
     trashedAt: raw.trashed_at ?? null,
     cleanup: raw.cleanup ?? null,
     cleanupFailed: raw.cleanup_failed ?? false,
+    checkDrive: raw.check_drive ?? false,
     redo: raw.redo ?? false,
     redoneIn: raw.redone_in ?? null,
     movedEarlier: raw.moved_earlier ?? false,
@@ -476,7 +480,16 @@ export async function finishFile(input: {
 
 /** What a Leave out, a Put back or a Try again did in Drive (owner 18 Dec 2026). */
 export type CleanupOutcome =
-  { step: "none" } | { step: "cancel" | "trash" | "untrash"; ok: boolean };
+  | { step: "none" }
+  | {
+      step: "cancel" | "trash" | "untrash";
+      ok: boolean;
+      /** A left-out upload MaxOff could not match to exactly one file: nothing trashed; check Drive. */
+      checkDrive?: true;
+    };
+
+/** The recorded reason of a Leave out that could not tell which file in Drive was it. */
+const CHECK_DRIVE = "check_drive";
 
 /**
  * The Drive step a file is owed after Leave out or Put back (owner 18 Dec 2026), done by the Worker
@@ -515,16 +528,27 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         fetchImpl: fetch,
         now: systemClock(),
       });
-      if (settled.finishedFileId) {
+      if ("checkDrive" in settled) {
+        // Not certain which file it is (advisor's guard): nothing is trashed on a guess; the record
+        // says "left out, check Drive" and the person is told so. Try again would find the same.
+        const { error: checkError } = await service.rpc("handin_cleanup_done", {
+          p_file_id: fileId,
+          p_ok: false,
+          p_error: CHECK_DRIVE,
+        });
+        if (checkError) throw checkError;
+        return { step: "cancel", ok: false, checkDrive: true };
+      }
+      if ("finished" in settled) {
         const { data: owed, error: owedError } = await service.rpc("handin_left_out_finished", {
           p_file_id: fileId,
-          p_drive_file_id: settled.finishedFileId,
+          p_drive_file_id: settled.finished,
         });
         if (owedError) throw owedError;
         // Another run (a late finish call) already owes or did the trash: it reports itself.
         if (!owed) return { step: "trash", ok: true };
         done = "trash";
-        driveFileId = settled.finishedFileId;
+        driveFileId = settled.finished;
       }
     }
     if (done !== "cancel" && driveFileId) {

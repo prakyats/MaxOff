@@ -5,6 +5,7 @@ import {
   cancelSession,
   checkPolicy,
   earlierName,
+  leftOutVerdict,
   fileSeen,
   filesSeen,
   fileStillThere,
@@ -336,5 +337,27 @@ describe("earlierName (v5.0 Earlier versions)", () => {
       earlierName("v1 - photo3.jpg", new Set(["v1 - photo3.jpg", "v1 - photo3 (2).jpg"])),
     ).toBe("v1 - photo3 (3).jpg");
     expect(earlierName("notes", new Set(["notes"]))).toBe("notes (2)");
+  });
+});
+
+describe("leftOutVerdict (v5.0 Leave out, the advisor's guard)", () => {
+  it("trashes only exactly one file with the exact name and the expected size", () => {
+    expect(leftOutVerdict([{ id: "f1", size: 3000 }], 3000)).toEqual({ finished: "f1" });
+  });
+  it("none with that name: nothing was kept", () => {
+    expect(leftOutVerdict([], 3000)).toEqual({ nothingKept: true });
+  });
+  it("one with another size, or several: check Drive, nothing trashed", () => {
+    expect(leftOutVerdict([{ id: "f1", size: 2999 }], 3000)).toEqual({ checkDrive: true });
+    expect(leftOutVerdict([{ id: "f1", size: null }], 3000)).toEqual({ checkDrive: true });
+    expect(
+      leftOutVerdict(
+        [
+          { id: "f1", size: 3000 },
+          { id: "f2", size: 3000 },
+        ],
+        3000,
+      ),
+    ).toEqual({ checkDrive: true });
   });
 });
