@@ -1,6 +1,6 @@
 # MaxOff v5.0 "Hand in work" and the new task page: the Owner's walk (about 30 minutes)
 
-Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `9ebd1a14` (any later commit is docs only)), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
+Use the **installed app on your phone** (a 375 px-wide phone is the size checked) and a **laptop browser**, on the **preview** of this release (`https://phase-v50c-maxoff-staging.pixoraclips.workers.dev`, release candidate `531e9825` (any later commit is docs only)), never on the live app. Opening files in Drive needs the **studio's Google account** in your browser.
 You need three sign-ins: you (Owner), the test Admin, the test Crew member.
 Before you start, have ready:
 - the studio Drive connected on the preview (Settings → Google Drive says "Connected");
@@ -26,7 +26,8 @@ The 18 steps that passed on 18 Dec are not walked again. On the new candidate:
 Open the studio Drive's task folder beside MaxOff (as Owner: the task → "Open the folder in Drive").
 10. **Crew, phone: add two photos** → each says In Drive, named **"v1 - ‹name›"**; in Drive they sit **straight in the task folder** (no "v1" folder).
 11. **Crew: Leave out one** → the sheet says it moves to Drive's trash; tap **Move to trash** (red) → "Moved to Drive's trash. It can be restored there for 30 days."; in Drive it is in the trash. Open "1 left out" → **Put back** → it is In Drive again, and back in the folder.
-12. **Crew: add a large video and Leave out while it is still uploading** → **Stop and leave out**: it stops at once; nothing of it appears in Drive (not even in the trash); it does not start again.
+12. **Crew: add a large video and, staying on the task, tap Leave out on its row while it is still uploading** → **Stop and leave out**: it stops at once; nothing of it appears in Drive (not even in the trash); it does not start again.
+12a. **Crew: add another large video and tap Leave out just as it reaches 100 %** → if it had finished, the message says "Moved to Drive's trash…" and the file is in Drive's trash, never left in the task folder.
 13. **Crew: Mark done** (one photo left in).
 14. **Admin, laptop: Request changes** → the sheet lists v1's files with checkboxes; **tick one**, write the reason → sent. On a phone the sheet closes with back and the task stays.
 15. **Crew: open the task** → the reason ends with **"Redo: v1 - ‹name›"**, and that file shows **To redo** on v1. The notification says the same.
