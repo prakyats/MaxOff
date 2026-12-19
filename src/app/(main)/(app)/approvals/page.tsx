@@ -14,7 +14,17 @@ import { ApprovalScreen } from "@/core/ui/composites/approval-group";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Button } from "@/core/ui/primitives/button";
-import { listEarlyLeaveRequests, listPendingDays, listPendingNotes } from "@/modules/attendance";
+import {
+  getHoursToday,
+  getTodayPeople,
+  listEarlyLeaveRequests,
+  listPendingDays,
+  listPendingNotes,
+  mayHaveRoutineDays,
+  routineSelection,
+  setHoursMembers,
+  type PendingDay,
+} from "@/modules/attendance";
 import { EarlyLeaveGroup } from "@/modules/attendance/components/early-leave-group";
 import { reachedAt, waitingFor, type Waiting } from "@/modules/dashboards";
 import { PendingDaysGroup } from "@/modules/attendance/components/pending-days-group";
@@ -64,6 +74,18 @@ export default async function ApprovalsPage() {
   const steps = withSessionUserId(listTasksAtBothSteps);
   const directoryRead = listDirectory();
   const daysRead = listPendingDays();
+  // v4.7.2: today's set hours, for the on-time days' "Approve all" (Today's rule, owner 19 Dec
+  // 2026). Read only when two or more of today's days could be on time, so most loads read nothing
+  // more; the same board read as Today's (one call for the hours and the day off).
+  const routineRead = daysRead
+    .then(async (pending) => {
+      const today = todayIST();
+      if (!mayHaveRoutineDays(pending, today)) return [];
+      const [hours, people] = await Promise.all([getHoursToday(), getTodayPeople()]);
+      return routineSelection(pending, today, setHoursMembers(hours, people.isDayOff)).routine;
+    })
+    // A refused board read (not the Owner) is no Approve all, never a broken page.
+    .catch((): PendingDay[] => []);
   const counts = getSessionBundle();
   const lists = Promise.all([
     daysRead,
@@ -80,23 +102,26 @@ export default async function ApprovalsPage() {
     "tasks.approve_final",
     "tasks.approve_admin",
   ]);
-  const [[days, requests, notes, pendingClaims, directory, earlyLeave], [toDecide, unread, files]] =
-    await Promise.all([
-      lists,
-      // The task rows' unread comments (Kickoff 4 decision 28), for these rows only (A-S4), and
-      // beside them (v5.0) each hand-in's files in Drive, for "v2 · 14 files".
-      steps
-        .then((both) => (can(viewer.role, "tasks.approve_final") ? both.final : both.check))
-        .then(async (items) => {
-          const [unreadCounts, fileCounts] = await Promise.all([
-            listUnreadCounts(items.map((item) => item.row.id)),
-            countHandinFiles(
-              items.flatMap((item) => (item.submission ? [item.submission.id] : [])),
-            ),
-          ]);
-          return [items, unreadCounts, fileCounts] as const;
-        }),
-    ]);
+  const [
+    [days, requests, notes, pendingClaims, directory, earlyLeave],
+    [toDecide, unread, files],
+    routine,
+  ] = await Promise.all([
+    lists,
+    // The task rows' unread comments (Kickoff 4 decision 28), for these rows only (A-S4), and
+    // beside them (v5.0) each hand-in's files in Drive, for "v2 · 14 files".
+    steps
+      .then((both) => (can(viewer.role, "tasks.approve_final") ? both.final : both.check))
+      .then(async (items) => {
+        const [unreadCounts, fileCounts] = await Promise.all([
+          listUnreadCounts(items.map((item) => item.row.id)),
+          countHandinFiles(items.flatMap((item) => (item.submission ? [item.submission.id] : []))),
+        ]);
+        return [items, unreadCounts, fileCounts] as const;
+      }),
+    // A refused board read (not the Owner) is no Approve all, never a broken page.
+    routineRead,
+  ]);
   const decidesAttendance = can(viewer.role, "attendance.decide");
   const decidesExpenses = can(viewer.role, "expenses.decide");
   const names = Object.fromEntries(directory.map((member) => [member.id, member.fullName]));
@@ -183,7 +208,12 @@ export default async function ApprovalsPage() {
               <>
                 {/* v1.9 W4: time-sensitive, so first (the working-hours sample §3). */}
                 <EarlyLeaveGroup requests={own.early} today={todayIST()} now={now.toISOString()} />
-                <PendingDaysGroup days={own.days} today={todayIST()} waiting={waiting.days} />
+                <PendingDaysGroup
+                  days={own.days}
+                  today={todayIST()}
+                  waiting={waiting.days}
+                  routine={routine}
+                />
                 <PendingLeaveGroup requests={own.requests} waiting={waiting.requests} />
                 <PendingNotesGroup notes={own.notes} waiting={waiting.notes} />
               </>

@@ -371,7 +371,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "What needs you first, then every open task by deadline.",
           blocks: [
             text(
-              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then ›. On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
+              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
             ),
             text(
               'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
@@ -781,7 +781,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("A toast appears with Undo. You have 6 seconds to take it back."),
             note(
-              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and "Open the task" and "Request changes…" for tasks.',
+              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and, for tasks, "Open the task", "Request changes…" and a green Approve, which closes the sheet with the same Undo.',
             ),
           ],
           keywords: ["approve", "undo", "review", "reject"],
@@ -803,8 +803,11 @@ export const OWNER_GUIDE: Guide = {
             note(
               "Use it only when you have looked at the group. For anything you are unsure of, approve rows one at a time so you keep the Undo.",
             ),
+            note(
+              'Attendance is different, as on Today: its button is "Approve all N on-time days…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve N days", and you can Undo for 6 seconds. A proposed absence, a late start, a half day or any other day stays its own row with Approve and Review. With fewer than two on-time days there is no Approve all.',
+            ),
           ],
-          keywords: ["bulk", "approve all", "undo"],
+          keywords: ["bulk", "approve all", "undo", "on time", "attendance"],
         },
       ],
     },
@@ -922,7 +925,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/reports",
               },
               {
-                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("84% by now in Nov"); then the revision loops. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
+                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("84% by now in Nov"); then how many were sent back for changes. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
                 shot: "owner/reports-tasks",
               },
               {
@@ -1089,7 +1092,7 @@ export const OWNER_GUIDE: Guide = {
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               'To change the order, tap Name, Open or Overdue after "Sort:" beside the Employees heading. Back still returns to Reports.',
               'Read a person\'s row: Done is what they completed as primary owner (on a wide screen with its on time · late split, and "+n helped" for tasks they helped on, never added up); Open is their open tasks with a dot, red when any is overdue; then Overdue, Sent back (how often their hand-ins came back with changes), First handed in (the typical days to the first hand-in) and Noted within (the typical working hours, 10 am to 6 pm on working days, before they tapped Task Noted). A dash means there is nothing to show. On a phone each person is a card: "0 done · 1 open · 1 overdue", then "Sent back 0 · First handed in 2 d · Noted within 3 h". What each column counts is also in the small note under the table. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
-              'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 revision loops") is the same as the Tasks card on Reports.',
+              'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 sent back for changes") is the same as the Tasks card on Reports.',
               'Scroll to "Late and overdue tasks": the employees\' tasks completed late in the period, and every task overdue now (a task handed in and waiting for you, or on hold, is never overdue), with how many of each beside the heading. From three of them, two small charts count them by task type and by client label; with fewer, there is just the list. In the list, a red dot is overdue now, an amber dot was completed late, with the late reason in quotes. Tap a task to open it. "See all" ("See the overdue task" for one, "See both tasks" for two) opens the rest in place, with the freelancers\' late tasks at the end.',
             ),
             note(
@@ -1201,7 +1204,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Filter by state or Admin, or search by name.",
           blocks: [
             text(
-              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
+              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are overdue (past their planned date, or never dated in a cycle that has ended, as the client\'s page counts them), otherwise "Due Thu 22 Oct". "Open" and "late" count every deliverable still open in its running projects, earlier months included (the same as a project\'s unfinished count); "9/12 done" is the current cycle\'s. It opens on Active; a client the filter hides but that still has open work is counted under the list ("+2 other clients with open work (1 Draft, 1 Paused)"), and a tap shows every state.',
             ),
             steps(
               "Open Clients.",
@@ -1335,7 +1338,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              'On a client\'s Overview, first (with Key people beside it on a laptop), "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports Work card. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. Overdue from earlier periods is a separate grey line ("+1 overdue from outside this period"). The arrows name the month ("December 2026"). Under it, "By project": one row per project ("Monthly · December 2026") with its own bar and its one key number ("3 overdue"); tap one to open the project. Then two lines: what is stuck here now ("2 stuck here · oldest 4 days at Client review"; tap it for Where work is stuck), and how often work was sent back in the period (tap "Sent back" to see each one, with its reason, in a sheet over the card; the card keeps its month). When there is nothing to say, a quiet line stands in its place ("Nothing stuck over 3 days"). Counts only, never amounts.',
+              'On a client\'s Overview, first (with Key people beside it on a laptop), "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports Work card. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. Overdue from earlier periods is a separate red line ("+1 overdue from outside this period"): late work still to do. The arrows name the month ("December 2026"). Under it, "By project": one row per project ("Monthly · December 2026") with its own bar and its one key number ("3 overdue"); tap one to open the project. Then two lines: what is stuck here now ("2 stuck here · oldest 4 days at Client review"; tap it for Where work is stuck), and how often work was sent back in the period (tap "Sent back" to see each one, with its reason, in a sheet over the card; the card keeps its month). When there is nothing to say, a quiet line stands in its place ("Nothing stuck over 3 days"). Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",

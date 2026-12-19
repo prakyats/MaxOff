@@ -131,3 +131,88 @@ test("opening a task from another task: the tab says 'Task', then that task, nev
   await expect(page).toHaveTitle(`${prefix}first · MaxOff`);
   await removeTasksTitled(prefix);
 });
+
+test("opening a lower row on All tasks after the rows were prefetched: the tab never names another listed task", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "a tab title: one check is enough");
+  // The Owner's audit of the live app (19 Dec 2026): opening a task from All tasks showed the name
+  // of a different task, never opened: a prefetched row's title, not only the page before.
+  const prefix = `Tabrows ${info.project.name} `;
+  await removeTasksTitled(prefix);
+  const ids: string[] = [];
+  for (let n = 1; n <= 6; n += 1) ids.push(await task(info, `${prefix}row ${n}`));
+  const names = new Map(ids.map((id, n) => [`/tasks/${id}`, `${prefix}row ${n + 1}`]));
+
+  await page.goto("/tasks/all");
+  await hydrated(page);
+  await page.getByRole("searchbox", { name: "Search tasks" }).fill(prefix);
+  for (const id of ids) {
+    await expect(
+      page.locator(`a[href="/tasks/${id}"]`).filter({ visible: true }).first(),
+    ).toBeVisible();
+  }
+  // Every row has been on screen long enough for its prefetch.
+  await page.waitForTimeout(2000);
+  const target = ids[4]!;
+  const seen = titles(page);
+  await page.locator(`a[href="/tasks/${target}"]`).filter({ visible: true }).first().click();
+  const others = [...names.entries()]
+    .filter(([path]) => path !== `/tasks/${target}`)
+    .map(([, name]) => `${name} · MaxOff`);
+  for (const step of await seen) {
+    // Never another listed task's name, whatever is on screen.
+    expect(others, JSON.stringify(step)).not.toContain(step.title);
+    if (step.screen === "other") continue;
+    const allowed = ["Task · MaxOff", `${names.get(`/tasks/${target}`)} · MaxOff`];
+    if (step.screen.startsWith("task:")) allowed.push(`${step.screen.slice(5)} · MaxOff`);
+    expect(allowed, JSON.stringify(step)).toContain(step.title);
+  }
+  await expect(page).toHaveTitle(`${names.get(`/tasks/${target}`)} · MaxOff`);
+  await removeTasksTitled(prefix);
+});
+
+test("opening a task from an alert (/open), and back to it: the tab is never empty, 'Task' while it loads", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "a tab title: one check is enough");
+  const prefix = `Tab alert ${info.project.name} `;
+  await removeTasksTitled(prefix);
+  const a = await task(info, `${prefix}first`);
+  const full = `${prefix}first · MaxOff`;
+  /** No frame has an empty tab; on the task's address, it says "Task" or the task (owner walk, 19 Dec). */
+  const check = async (seen: Promise<{ title: string; path: string; screen: string }[]>) => {
+    const steps = await seen;
+    for (const step of steps) {
+      expect(step.title, JSON.stringify(steps)).not.toBe("");
+      if (step.path === `/tasks/${a}` || step.screen !== "other") {
+        expect(["Task · MaxOff", full], JSON.stringify(steps)).toContain(step.title);
+      }
+    }
+  };
+
+  // The bell's history → an alert: the app's own /open entry, then the task over its list.
+  await page.goto("/notifications");
+  await hydrated(page);
+  let seen = titles(page);
+  await push(page, `/open?to=/tasks/${a}`);
+  await check(seen);
+  await expect(page).toHaveTitle(full);
+
+  // To another page and back to the task.
+  await push(page, "/tasks/all");
+  await expect(page).toHaveTitle("All tasks · MaxOff");
+  seen = titles(page);
+  await page.goBack();
+  await check(seen);
+  await expect(page).toHaveTitle(full);
+
+  // A push tap: the entry opened as a document load.
+  seen = (async () => {
+    await page.goto(`/open?to=/tasks/${a}`);
+    return titles(page);
+  })();
+  await check(seen);
+  await expect(page).toHaveTitle(full);
+  await removeTasksTitled(prefix);
+});

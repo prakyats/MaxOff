@@ -141,6 +141,9 @@ export function TaskListTable({
     {
       accessorKey: "title",
       header: "Task",
+      // A long title wraps, so the table fits its card and the last column (Type) is never cut
+      // at 1280 px (the Owner's audit, 19 Dec 2026).
+      meta: { cellClassName: "min-w-56 whitespace-normal" },
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <DrillLink

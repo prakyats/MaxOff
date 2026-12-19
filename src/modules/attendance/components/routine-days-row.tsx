@@ -13,6 +13,7 @@ import {
   APPROVAL_ROW_MIN_H,
   APPROVAL_ROW_WORDS,
   APPROVAL_ROW_WRAP,
+  CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
@@ -99,23 +100,9 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const confirmLabel = `Approve ${count} ${count === 1 ? "day" : "days"}`;
 
   function approveAll() {
-    // The snapshot: exactly the days the sheet listed (M1).
-    const listed = days.map((day) => day.id);
-    if (!batch.start(listed)) return false;
+    if (!startBatch(days)) return false;
     setError(null);
     setHeld(true);
-    const approved = `Approved ${listed.length} ${listed.length === 1 ? "day" : "days"}`;
-    toast(approved, {
-      id: TOAST,
-      duration: UNDO_MS,
-      action: {
-        label: "Undo",
-        onClick: () => {
-          if (!batch.undo())
-            toast("Already sent", { description: "Undo came too late: they were approved." });
-        },
-      },
-    });
     return true;
   }
 
@@ -192,25 +179,123 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
         approve
         onConfirm={approveAll}
       >
-        <ul data-slot="routine-days-list" className="divide-border flex flex-col divide-y text-sm">
-          {days.map((day) => (
-            <li key={day.id} className="flex min-h-11 items-center gap-2.5 py-1.5">
-              <PersonAvatar
-                person={{
-                  id: day.memberId,
-                  name: day.memberName,
-                  avatarFileId: day.memberAvatarFileId ?? null,
-                }}
-                size={20}
-              />
-              <span className="min-w-0 flex-1 truncate font-medium">{day.memberName}</span>
-              <span className="text-muted-foreground shrink-0 tabular-nums">
-                {day.startedAt ? `Started ${clockTime(day.startedAt)}` : "Started"}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <RoutineDaysList days={days} />
       </ConfirmDialog>
     </li>
+  );
+}
+
+/**
+ * Starts the batch for exactly the days the sheet listed (the snapshot, M1), with its one toast
+ * and Undo. False when a batch is already waiting.
+ */
+function startBatch(days: readonly PendingDay[]): boolean {
+  const listed = days.map((day) => day.id);
+  if (!batch.start(listed)) return false;
+  const approved = `Approved ${listed.length} ${listed.length === 1 ? "day" : "days"}`;
+  toast(approved, {
+    id: TOAST,
+    duration: UNDO_MS,
+    action: {
+      label: "Undo",
+      onClick: () => {
+        if (!batch.undo())
+          toast("Already sent", { description: "Undo came too late: they were approved." });
+      },
+    },
+  });
+  return true;
+}
+
+/** The confirm sheet's list: each person and their start time. */
+function RoutineDaysList({ days }: { days: readonly PendingDay[] }) {
+  return (
+    <ul data-slot="routine-days-list" className="divide-border flex flex-col divide-y text-sm">
+      {days.map((day) => (
+        <li key={day.id} className="flex min-h-11 items-center gap-2.5 py-1.5">
+          <PersonAvatar
+            person={{
+              id: day.memberId,
+              name: day.memberName,
+              avatarFileId: day.memberAvatarFileId ?? null,
+            }}
+            size={20}
+          />
+          <span className="min-w-0 flex-1 truncate font-medium">{day.memberName}</span>
+          <span className="text-muted-foreground shrink-0 tabular-nums">
+            {day.startedAt ? `Started ${clockTime(day.startedAt)}` : "Started"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Approvals → Attendance (owner 19 Dec 2026): "Approve all" as on the Owner's Today. It covers
+ * only the routine days (`routineSelection`: chose Present, started on time), opens the same
+ * sheet listing each person and their start time, and sends after the same 6-second Undo, by the
+ * same batch (each day its own approve call). Every other day stays its own row. The group shows
+ * it with two or more routine days. `onHeld` fades the rows the batch holds.
+ */
+export function RoutineApproveAll({
+  days,
+  onHeld,
+}: {
+  days: readonly PendingDay[];
+  onHeld: (ids: ReadonlySet<string>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // A batch waiting out its Undo (also one started before a refresh): the button waits with it.
+  const [held, setHeld] = useState(() => batch.waiting());
+  const router = useRouter();
+  useEffect(
+    () =>
+      batch.subscribe((outcome) => {
+        setHeld(false);
+        if ("undone" in outcome) {
+          onHeld(new Set());
+          return;
+        }
+        if (!outcome.ok) {
+          toast.error(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
+          onHeld(new Set());
+        }
+        router.refresh();
+      }),
+    [router, onHeld],
+  );
+  if (days.length < 2) return null;
+  const count = days.length;
+  return (
+    <>
+      <Button
+        variant="approve"
+        size="sm"
+        opens
+        onClick={() => setOpen(true)}
+        disabled={held}
+        data-slot="routine-approve-all"
+        className={CARD_ROW_TRAILING}
+      >
+        Approve all {count} on-time days…
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Approve ${count} attendance days?`}
+        description="Each person chose Present and started on time. You can undo for 6 seconds."
+        confirmLabel={`Approve ${count} days`}
+        approve
+        onConfirm={() => {
+          if (!startBatch(days)) return false;
+          setHeld(true);
+          onHeld(new Set(days.map((day) => day.id)));
+          return true;
+        }}
+      >
+        <RoutineDaysList days={days} />
+      </ConfirmDialog>
+    </>
   );
 }

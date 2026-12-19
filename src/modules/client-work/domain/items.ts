@@ -108,9 +108,12 @@ export function progressOf(items: readonly Pick<Item, "state">[]): Progress {
   return { total, done, closed };
 }
 
+/** A cycle's line when it holds nothing to count. */
+export const NO_DELIVERABLES_LINE = "No deliverables in this cycle.";
+
 /** "9/12 done · 1 closed" (decision 18, amendment D3); "No deliverables in this cycle." when empty. */
 export function progressLine(progress: Progress): string {
-  if (progress.total === 0 && progress.closed === 0) return "No deliverables in this cycle.";
+  if (progress.total === 0 && progress.closed === 0) return NO_DELIVERABLES_LINE;
   const parts = [`${progress.done}/${progress.total} done`];
   if (progress.closed > 0) parts.push(`${progress.closed} closed`);
   return parts.join(" · ");

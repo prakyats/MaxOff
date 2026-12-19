@@ -56,7 +56,11 @@ export type { NoteDay } from "./domain/notes";
 export {
   pendingDayRows,
   isRoutineDay,
+  mayHaveRoutineDays,
+  routineSelection,
+  setHoursMembers,
   routineDaysLabel,
+  type PendingDay,
   type PendingDayRow,
   type PendingPersonDays,
   summariseToday,
