@@ -1698,6 +1698,21 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     };
     const scrollIs = (top: number) =>
       expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(top);
+    // A close has settled once focus is back on ⤢ and the page's place restore (two frames after
+    // the layer unmounts, while no person can scroll yet) has run: only then does the test scroll
+    // again. PR #230's run 50455850081 scrolled sooner, so the first close's restore moved the
+    // page under the second ⤢.
+    const closeSettled = async () => {
+      await expect(enlarge).toBeFocused();
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            ),
+          ),
+      );
+    };
 
     // ⤢: a large panel over the dimmed page, with the chat, its composer and ✕.
     await scrollTo(60);
@@ -1718,6 +1733,7 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
 
     // Back closes it, and the page is where it was.
     await expectBackStack(page, [{ closes: enlarged, url }]);
+    await closeSettled();
     await scrollIs(60);
     await expect(panel(page, "chat").getByRole("textbox", { name: "Message" })).toBeVisible();
 
@@ -1727,17 +1743,17 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     await expect(enlarged).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(enlarged).toBeHidden();
-    await scrollIs(40);
     // Focus returns to ⤢ in the chat head.
-    await expect(enlarge).toBeFocused();
+    await closeSettled();
+    await scrollIs(40);
 
     // ✕ closes it.
     await enlarge.click();
     await expect(enlarged).toBeVisible();
     await enlarged.locator('[data-slot="task-chat-enlarged-close"]').click();
     await expect(enlarged).toBeHidden();
+    await closeSettled();
     await scrollIs(40);
-    await expect(enlarge).toBeFocused();
 
     // A draft typed in the large chat is still there in the panel.
     await enlarge.click();
