@@ -528,6 +528,8 @@ test.describe("staff tasks, the flows", () => {
 
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
+      // v5.0 layout: Add stage sits behind "Edit stages".
+      await page.getByRole("button", { name: "Edit stages" }).click();
       await page.getByRole("button", { name: "Add stage" }).click();
       const add = page.locator('[data-slot="task-stage-dialog"]');
       await add.getByLabel("Stage").fill("Captions");
@@ -786,7 +788,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(done).toBeHidden();
       await expect(card).toContainText("Waiting for check");
 
-      const link = page.locator('[data-slot="task-hand-in-note"] a');
+      const link = page.locator('[data-slot="handin-version-note"] a');
       await expect(link).toHaveAttribute("href", "https://drive.google.com/drive/folders/abc123");
       await expect(link).toHaveAttribute("rel", "noopener noreferrer");
       await expect(link).toHaveAttribute("target", "_blank");
@@ -840,7 +842,7 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, admin.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="task-hand-in-note"] a')).toHaveAttribute(
+      await expect(page.locator('[data-slot="handin-version-note"] a')).toHaveAttribute(
         "href",
         "https://example.com/carousel",
       );
@@ -898,7 +900,8 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, staff.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       const card = summary(page);
-      await expect(card.locator('[data-slot="task-change-request"]')).toContainText(
+      // v5.0 layout: on a type with hand-in the reason leads the Hand-in panel, pinned to v1.
+      await expect(page.locator('[data-slot="handin-change-reason"]')).toContainText(
         "Use the new logo colours",
       );
       await expect(card.locator('[data-slot="task-deadline"]')).toHaveAttribute(
@@ -1265,7 +1268,9 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(reject).toBeVisible();
       await expectBackStack(page, [{ closes: reject, url }]);
 
-      // Removing an unticked stage asks first, and back closes the question.
+      // Removing an unticked stage asks first, and back closes the question (v5.0 layout: behind
+      // "Edit stages", which adds no history step).
+      await page.getByRole("button", { name: "Edit stages" }).click();
       await page.getByRole("button", { name: "Remove stage Draft" }).click();
       const remove = page.getByRole("alertdialog", { name: "Remove this stage?" });
       await expect(remove).toBeVisible();
@@ -1633,7 +1638,8 @@ test.describe("tasks for the Owner", () => {
     await expect(
       page.getByText(`Reminder sent to ${staff.name} and ${person("helper", info).name}`),
     ).toBeVisible();
-    const waiting = page.locator('[data-slot="task-remind"] button[data-state="waiting"]');
+    // The one Remind on screen (a phone's under the needed line, a laptop's in the action box).
+    const waiting = page.locator('[data-slot="task-remind"] button[data-state="waiting"]:visible');
     await expect(waiting).toContainText(/Reminded · again at \d{1,2}:\d{2} [ap]m/);
     await expect(waiting).toBeDisabled();
     const asked = await serviceSelect<{ recipient_id: string; title: string }>(

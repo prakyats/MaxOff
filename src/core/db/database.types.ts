@@ -1777,6 +1777,368 @@ export type Database = {
           },
         ];
       };
+      handin_earlier_folders: {
+        Row: {
+          account_sub: string;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          org_id: string;
+          task_id: string;
+        };
+        Insert: {
+          account_sub: string;
+          created_at?: string;
+          drive_folder_id: string;
+          id?: string;
+          org_id: string;
+          task_id: string;
+        };
+        Update: {
+          account_sub?: string;
+          created_at?: string;
+          drive_folder_id?: string;
+          id?: string;
+          org_id?: string;
+          task_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "handin_earlier_folders_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_earlier_folders_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      handin_files: {
+        Row: {
+          account_sub: string;
+          added_by: string;
+          bytes_at_google: number;
+          bytes_reported: number;
+          cancel_session_encrypted: string | null;
+          check_kind: string | null;
+          cleanup: string | null;
+          cleanup_error: string | null;
+          cleanup_failed_at: string | null;
+          created_at: string;
+          done_at: string | null;
+          drive_checked_at: string | null;
+          drive_file_id: string | null;
+          drive_name: string | null;
+          drive_parent_id: string | null;
+          failed_reason: string | null;
+          id: string;
+          last_moved_at: string | null;
+          left_out_at: string | null;
+          left_out_by: string | null;
+          md5_drive: string | null;
+          md5_page: string | null;
+          mime_hint: string | null;
+          missing_seen_at: string | null;
+          name: string;
+          on_behalf_of: string | null;
+          org_id: string;
+          relative_path: string;
+          session_opened_at: string | null;
+          session_uri_encrypted: string | null;
+          size_bytes: number;
+          state: string;
+          submission_id: string | null;
+          task_id: string;
+          trashed_at: string | null;
+          updated_at: string;
+          version: number;
+        };
+        Insert: {
+          account_sub: string;
+          added_by: string;
+          bytes_at_google?: number;
+          bytes_reported?: number;
+          cancel_session_encrypted?: string | null;
+          check_kind?: string | null;
+          cleanup?: string | null;
+          cleanup_error?: string | null;
+          cleanup_failed_at?: string | null;
+          created_at?: string;
+          done_at?: string | null;
+          drive_checked_at?: string | null;
+          drive_file_id?: string | null;
+          drive_name?: string | null;
+          drive_parent_id?: string | null;
+          failed_reason?: string | null;
+          id?: string;
+          last_moved_at?: string | null;
+          left_out_at?: string | null;
+          left_out_by?: string | null;
+          md5_drive?: string | null;
+          md5_page?: string | null;
+          mime_hint?: string | null;
+          missing_seen_at?: string | null;
+          name: string;
+          on_behalf_of?: string | null;
+          org_id: string;
+          relative_path?: string;
+          session_opened_at?: string | null;
+          session_uri_encrypted?: string | null;
+          size_bytes: number;
+          state?: string;
+          submission_id?: string | null;
+          task_id: string;
+          trashed_at?: string | null;
+          updated_at?: string;
+          version: number;
+        };
+        Update: {
+          account_sub?: string;
+          added_by?: string;
+          bytes_at_google?: number;
+          bytes_reported?: number;
+          cancel_session_encrypted?: string | null;
+          check_kind?: string | null;
+          cleanup?: string | null;
+          cleanup_error?: string | null;
+          cleanup_failed_at?: string | null;
+          created_at?: string;
+          done_at?: string | null;
+          drive_checked_at?: string | null;
+          drive_file_id?: string | null;
+          drive_name?: string | null;
+          drive_parent_id?: string | null;
+          failed_reason?: string | null;
+          id?: string;
+          last_moved_at?: string | null;
+          left_out_at?: string | null;
+          left_out_by?: string | null;
+          md5_drive?: string | null;
+          md5_page?: string | null;
+          mime_hint?: string | null;
+          missing_seen_at?: string | null;
+          name?: string;
+          on_behalf_of?: string | null;
+          org_id?: string;
+          relative_path?: string;
+          session_opened_at?: string | null;
+          session_uri_encrypted?: string | null;
+          size_bytes?: number;
+          state?: string;
+          submission_id?: string | null;
+          task_id?: string;
+          trashed_at?: string | null;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "handin_files_added_by_fkey";
+            columns: ["added_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_added_by_fkey";
+            columns: ["added_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_left_out_by_fkey";
+            columns: ["left_out_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_left_out_by_fkey";
+            columns: ["left_out_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_on_behalf_of_fkey";
+            columns: ["on_behalf_of"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_on_behalf_of_fkey";
+            columns: ["on_behalf_of"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "task_submissions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_files_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      handin_folders: {
+        Row: {
+          account_sub: string;
+          created_at: string;
+          drive_folder_id: string;
+          id: string;
+          org_id: string;
+          relative_path: string;
+          task_id: string;
+          version: number;
+        };
+        Insert: {
+          account_sub: string;
+          created_at?: string;
+          drive_folder_id: string;
+          id?: string;
+          org_id: string;
+          relative_path?: string;
+          task_id: string;
+          version: number;
+        };
+        Update: {
+          account_sub?: string;
+          created_at?: string;
+          drive_folder_id?: string;
+          id?: string;
+          org_id?: string;
+          relative_path?: string;
+          task_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "handin_folders_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_folders_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      handin_redo: {
+        Row: {
+          created_at: string;
+          file_id: string;
+          id: string;
+          move_claimed_at: string | null;
+          move_error: string | null;
+          move_failed_at: string | null;
+          moved_at: string | null;
+          org_id: string;
+          redone_in: number | null;
+          review_id: string;
+          task_id: string;
+          ticked_by: string;
+        };
+        Insert: {
+          created_at?: string;
+          file_id: string;
+          id?: string;
+          move_claimed_at?: string | null;
+          move_error?: string | null;
+          move_failed_at?: string | null;
+          moved_at?: string | null;
+          org_id: string;
+          redone_in?: number | null;
+          review_id: string;
+          task_id: string;
+          ticked_by: string;
+        };
+        Update: {
+          created_at?: string;
+          file_id?: string;
+          id?: string;
+          move_claimed_at?: string | null;
+          move_error?: string | null;
+          move_failed_at?: string | null;
+          moved_at?: string | null;
+          org_id?: string;
+          redone_in?: number | null;
+          review_id?: string;
+          task_id?: string;
+          ticked_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "handin_redo_file_id_fkey";
+            columns: ["file_id"];
+            isOneToOne: false;
+            referencedRelation: "handin_files";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_review_id_fkey";
+            columns: ["review_id"];
+            isOneToOne: false;
+            referencedRelation: "task_reviews";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_ticked_by_fkey";
+            columns: ["ticked_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_ticked_by_fkey";
+            columns: ["ticked_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       holidays: {
         Row: {
           created_at: string;
@@ -4721,6 +5083,7 @@ export type Database = {
           color: string | null;
           created_at: string;
           default_reminders: Json;
+          has_handin: boolean;
           has_location: boolean;
           icon: string | null;
           id: string;
@@ -4737,6 +5100,7 @@ export type Database = {
           color?: string | null;
           created_at?: string;
           default_reminders?: Json;
+          has_handin?: boolean;
           has_location?: boolean;
           icon?: string | null;
           id?: string;
@@ -4753,6 +5117,7 @@ export type Database = {
           color?: string | null;
           created_at?: string;
           default_reminders?: Json;
+          has_handin?: boolean;
           has_location?: boolean;
           icon?: string | null;
           id?: string;
@@ -6634,6 +6999,189 @@ export type Database = {
       };
       file_fail: { Args: { file_id: string }; Returns: string };
       file_mark_deleted: { Args: { file_id: string }; Returns: string };
+      handin_cleanup_done: {
+        Args: { p_error?: string; p_file_id: string; p_ok: boolean };
+        Returns: undefined;
+      };
+      handin_cleanup_retry: {
+        Args: { p_file_id: string; p_on_behalf_of?: string };
+        Returns: string;
+      };
+      handin_counts: {
+        Args: { p_submission_ids: string[] };
+        Returns: {
+          bytes: number;
+          files: number;
+          submission_id: string;
+        }[];
+      };
+      handin_drive_check_claim: {
+        Args: { p_file_ids: string[] };
+        Returns: {
+          account_sub: string;
+          drive_file_id: string;
+          file_id: string;
+        }[];
+      };
+      handin_drive_check_daily: {
+        Args: { p_limit?: number; p_now: string };
+        Returns: {
+          drive_file_id: string;
+          file_id: string;
+          org_id: string;
+        }[];
+      };
+      handin_drive_seen: {
+        Args: { p_file_id: string; p_seen: string };
+        Returns: string;
+      };
+      handin_earlier_folder_find: {
+        Args: { p_account_sub: string; p_task_id: string };
+        Returns: string;
+      };
+      handin_earlier_folder_put: {
+        Args: {
+          p_account_sub: string;
+          p_folder_id: string;
+          p_replace?: boolean;
+          p_task_id: string;
+        };
+        Returns: string;
+      };
+      handin_file_done: {
+        Args: {
+          p_drive_file_id: string;
+          p_file_id: string;
+          p_md5_drive: string;
+          p_md5_page?: string;
+          p_parent_id: string;
+          p_size: number;
+        };
+        Returns: string;
+      };
+      handin_file_drive: {
+        Args: { p_file_id: string };
+        Returns: {
+          account_sub: string;
+          cancel_session_encrypted: string;
+          cleanup: string;
+          drive_file_id: string;
+          drive_name: string;
+          drive_parent_id: string;
+          state: string;
+          task_id: string;
+          trashed_at: string;
+          version: number;
+        }[];
+      };
+      handin_file_failed: {
+        Args: { p_file_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      handin_file_left_out: {
+        Args: { p_file_id: string; p_on_behalf_of?: string };
+        Returns: undefined;
+      };
+      handin_file_put_back: {
+        Args: { p_file_id: string; p_on_behalf_of?: string };
+        Returns: undefined;
+      };
+      handin_file_start: {
+        Args: {
+          p_mime_hint?: string;
+          p_name: string;
+          p_on_behalf_of?: string;
+          p_relative_path: string;
+          p_size_bytes: number;
+          p_task_id: string;
+        };
+        Returns: Json;
+      };
+      handin_folder_find: {
+        Args: {
+          p_account_sub: string;
+          p_relative_path: string;
+          p_task_id: string;
+          p_version: number;
+        };
+        Returns: string;
+      };
+      handin_folder_put: {
+        Args: {
+          p_account_sub: string;
+          p_drive_folder_id: string;
+          p_relative_path: string;
+          p_task_id: string;
+          p_version: number;
+        };
+        Returns: string;
+      };
+      handin_folder_replace: {
+        Args: {
+          p_account_sub: string;
+          p_drive_folder_id: string;
+          p_relative_path: string;
+          p_task_id: string;
+          p_version: number;
+        };
+        Returns: string;
+      };
+      handin_left_out_finished: {
+        Args: { p_drive_file_id: string; p_file_id: string };
+        Returns: boolean;
+      };
+      handin_progress: {
+        Args: { p_bytes: number; p_file_id: string };
+        Returns: undefined;
+      };
+      handin_redo_claim: {
+        Args: { p_task_id: string };
+        Returns: {
+          account_sub: string;
+          drive_file_id: string;
+          drive_name: string;
+          drive_parent_id: string;
+          file_id: string;
+          name: string;
+          redo_id: string;
+          task_id: string;
+          version: number;
+        }[];
+      };
+      handin_redo_due: {
+        Args: { p_limit?: number };
+        Returns: {
+          task_id: string;
+        }[];
+      };
+      handin_redo_moved: {
+        Args: { p_error?: string; p_ok: boolean; p_redo_id: string };
+        Returns: undefined;
+      };
+      handin_session_get: {
+        Args: { p_file_id: string };
+        Returns: {
+          account_sub: string;
+          drive_parent_id: string;
+          name: string;
+          relative_path: string;
+          session_uri_encrypted: string;
+          size_bytes: number;
+          state: string;
+          task_id: string;
+          version: number;
+        }[];
+      };
+      handin_session_set: {
+        Args: {
+          p_account_sub: string;
+          p_drive_parent_id: string;
+          p_file_id: string;
+          p_session_uri_encrypted: string;
+        };
+        Returns: undefined;
+      };
+      handin_versions: { Args: { p_task_id: string }; Returns: Json };
       holiday_delete: { Args: { holiday_id: string }; Returns: undefined };
       item_add: {
         Args: {
@@ -7850,6 +8398,10 @@ export type Database = {
           reason?: string;
           task_id: string;
         };
+        Returns: Database["public"]["Enums"]["task_state"];
+      };
+      task_review_files: {
+        Args: { p_file_ids?: string[]; p_reason: string; p_task_id: string };
         Returns: Database["public"]["Enums"]["task_state"];
       };
       task_set_approver: {

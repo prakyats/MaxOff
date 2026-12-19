@@ -154,10 +154,23 @@ export function TaskChat({
   // deleted, so nothing held goes stale). Follows the props as they change.
   const [held, setHeld] = useState<ChatMessage[]>(latest);
   const [heldLatest, setHeldLatest] = useState(latest);
+  // One's own messages on their way (v5.0): shown at once, gone when the saved one arrives.
+  const [sending, setSending] = useState<{ id: string; body: string }[]>([]);
+  const sendingCount = useRef(0);
   if (heldLatest !== latest) {
     setHeldLatest(latest);
     setHeld(mergeMessages(held, latest));
+    const arrived = new Set(latest.filter((message) => message.own).map((m) => m.body.trim()));
+    if (sending.some((message) => arrived.has(message.body.trim()))) {
+      setSending(sending.filter((message) => !arrived.has(message.body.trim())));
+    }
   }
+  const showSending = useCallback((text: string) => {
+    sendingCount.current += 1;
+    const id = `sending-${sendingCount.current}`;
+    setSending((current) => [...current, { id, body: text }]);
+    return () => setSending((current) => current.filter((message) => message.id !== id));
+  }, []);
   const [more, setMore] = useState(latestMore);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [earlierError, setEarlierError] = useState(false);
@@ -209,6 +222,7 @@ export function TaskChat({
       loadingEarlier={loadingEarlier}
       earlierError={earlierError}
       onLoadEarlier={loadEarlier}
+      sending={sending}
     />
   );
   const composer = (
@@ -221,16 +235,18 @@ export function TaskChat({
       forOptions={forOptions}
       solid={phone || big || solidSend}
       placeholder={placeholder}
+      onSending={showSending}
     />
   );
   // The large chat has no Radix trigger, so focus is handed back to ⤢ by hand on closing.
   const enlargeRef = useRef<HTMLButtonElement>(null);
+  const openedAt = useRef(0);
   const typing = isKeyboardOpen(keyboard);
   const [spaceRef, panelRef] = useChatSpace(desktop === true && chatVisible && !big);
 
   return (
     <>
-      <TaskViewPanel name="chat" className="gap-0">
+      <TaskViewPanel name="chat" className="gap-0 @max-[56rem]:order-2">
         {/* The room the page keeps for the panel once the bar is stuck (`useChatSpace`). */}
         <div ref={spaceRef} data-slot="task-chat-space" className="flex min-w-0 flex-col">
           <div
@@ -244,7 +260,10 @@ export function TaskChat({
                   people={people}
                   stuck={stuck}
                   enlargeRef={enlargeRef}
-                  onEnlarge={() => setEnlarged(true)}
+                  onEnlarge={() => {
+                    openedAt.current = window.scrollY;
+                    setEnlarged(true);
+                  }}
                 />
                 {big ? (
                   <div className="min-h-0 flex-1" />
@@ -275,7 +294,14 @@ export function TaskChat({
           data-slot="task-chat-enlarged"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            enlargeRef.current?.focus();
+            enlargeRef.current?.focus({ preventScroll: true });
+            // Closed where the page was, however it closed (back, Esc, ✕): the inline chat sizes
+            // itself again as the feed moves back, and for a frame the page can be too short to
+            // keep the place (v5.0 layout's shorter main column).
+            const top = openedAt.current;
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" })),
+            );
           }}
           aria-describedby="task-chat-enlarged-description"
           className="bg-card border-border rounded-sheet mx-auto max-w-6xl gap-0 overflow-hidden border p-0 shadow-lg data-[side=bottom]:inset-x-15 data-[side=bottom]:top-6 data-[side=bottom]:bottom-6 data-[side=bottom]:h-auto"

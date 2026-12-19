@@ -222,6 +222,76 @@ export async function renameFolder(
 }
 
 /**
+ * The files MaxOff made with this exact name in a folder, not in the trash, with their sizes
+ * (`files.list`; `drive.file` lists only what MaxOff made). v5.0 Leave out (owner's re-walk, 19 Dec
+ * 2026): a session Google no longer knows may have finished, so the folder is asked; the caller
+ * decides from the names and sizes (a few at most: more than one already means "check Drive").
+ */
+export async function filesNamed(
+  fetchImpl: Fetch,
+  accessToken: string,
+  input: { parentId: string; name: string },
+): Promise<{ id: string; size: number | null }[]> {
+  const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const query = new URLSearchParams({
+    q: `name = '${quote(input.name)}' and '${quote(input.parentId)}' in parents and trashed = false`,
+    fields: "files(id,size)",
+    pageSize: "5",
+  });
+  const answer = await driveCall<{ files?: { id?: string; size?: string }[] }>(
+    fetchImpl,
+    accessToken,
+    `/files?${query.toString()}`,
+  );
+  return (answer.files ?? [])
+    .filter((file): file is { id: string; size?: string } => typeof file.id === "string")
+    .map((file) => ({ id: file.id, size: file.size === undefined ? null : Number(file.size) }));
+}
+
+/**
+ * Moves a file MaxOff made to Drive's trash, or out of it (v5.0 Leave out and Put back, owner
+ * 18 Dec 2026; `drive.file` covers it). Drive keeps a trashed file 30 days; MaxOff never deletes one.
+ */
+export async function setTrashed(
+  fetchImpl: Fetch,
+  accessToken: string,
+  input: { fileId: string; trashed: boolean },
+): Promise<void> {
+  await driveCall(fetchImpl, accessToken, `/files/${encodeURIComponent(input.fileId)}?fields=id`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ trashed: input.trashed }),
+  });
+}
+
+/**
+ * Moves a file MaxOff made from one folder to another (v5.0 "Earlier versions", owner 18 Dec 2026):
+ * the parents change, nothing is copied and no space is used. Optionally renames it on the way (a
+ * clash in the folder it moves to).
+ */
+export async function moveFile(
+  fetchImpl: Fetch,
+  accessToken: string,
+  input: { fileId: string; toFolderId: string; fromFolderId: string; name?: string },
+): Promise<void> {
+  const query = new URLSearchParams({
+    addParents: input.toFolderId,
+    removeParents: input.fromFolderId,
+    fields: "id",
+  });
+  await driveCall(
+    fetchImpl,
+    accessToken,
+    `/files/${encodeURIComponent(input.fileId)}?${query.toString()}`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input.name ? { name: input.name } : {}),
+    },
+  );
+}
+
+/**
  * Lets anyone with the folder's link view it (owner, 10 Dec 2026: the task's Admins open the
  * received files from the task without the studio's Google account). The task folder only: the
  * files and folders in it inherit it; never MaxOff's top folder, Clients or a month. Not findable

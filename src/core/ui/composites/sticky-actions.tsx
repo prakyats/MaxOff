@@ -71,7 +71,7 @@ export function StickyActions({
       className={cn(
         "border-border bg-card/95 supports-[backdrop-filter]:bg-card/85 shadow-floating fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-h)+var(--app-safe-bottom)+var(--app-bands-h,0px))] z-30 flex gap-2 border-t py-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur",
         "*:flex-1",
-        "md:static md:justify-end md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none md:*:flex-none",
+        "md:static md:z-auto md:justify-end md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none md:*:flex-none",
         "max-md:data-[keyboard=open]:hidden",
         className,
       )}

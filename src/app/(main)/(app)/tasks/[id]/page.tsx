@@ -1,6 +1,7 @@
 import { CalendarClockIcon, ChevronRightIcon, CircleAlertIcon, FlagIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { type ReactNode, Suspense } from "react";
 
 import { ACTIVITY_LIMIT } from "@/core/activity";
@@ -8,6 +9,7 @@ import { CustomFieldsView } from "@/core/custom-fields/components/custom-fields-
 import { displayName } from "@/core/lib/display-name";
 import { startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
+import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { formatDateTime, formatIST, systemClock, todayIST } from "@/core/time";
@@ -26,13 +28,13 @@ import {
   earlierHandInLabel,
   firstUnreadId,
   getTaskTitle,
-  handInFirst,
   HELD_WORK_NOTE,
   HISTORY_ARRIVAL,
   holdActions,
   holdLine,
   isOnHold,
   reopenAfterHandIn,
+  sendBacksByVersion,
   isFinal,
   isLocked,
   latestChangeRequest,
@@ -57,6 +59,7 @@ import {
   type PeopleIndex,
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
+import { moveRedoneFiles, readHandin } from "@/modules/handin";
 import { cardShown, readUploadCardForPage, UploadsCardBody } from "@/modules/uploads";
 import { UploadsCardLazy } from "@/modules/uploads/components/uploads-card-lazy";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
@@ -70,6 +73,7 @@ import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { loadTaskFormSetup } from "../task-form-setup";
 
+import { HandinDoneSummary, HandinFiles } from "./handin-files";
 import { loadNames, loadTask, TASK_BACK, UUID } from "./task";
 
 /**
@@ -117,6 +121,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   // card (WORKFLOWS §5B.3).
   const uploadsRead = can(viewer.role, "uploads.manage") ? readUploadCardForPage(id) : null;
   if (uploadsRead) startEarly(uploadsRead);
+  // v5.0: the hand-in files, read beside the task (keyed by the URL like the task's reads), so the
+  // streamed Files card does not wait one more round trip after the page's own reads.
+  const handinRead = readHandin(id);
+  startEarly(handinRead);
   const data = await reads;
   const { task } = data;
   if (!task) notFound();
@@ -159,6 +167,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     (a, b) => Number(b.isPrimary) - Number(a.isPrimary),
   );
   const type = data.types.find((option) => option.id === task.taskTypeId) ?? null;
+  // v5.0 "Has hand-in": the type's setting decides the card and Mark done's files line.
+  const hasHandin = type?.hasHandin ?? true;
   const client = task.clientId
     ? (data.labels.find((label) => label.id === task.clientId) ?? null)
     : null;
@@ -221,6 +231,24 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         reason: task.holdReason,
       })
     : null;
+  // v5.0 (owner 18 Dec 2026): the hand-in read is drawn with the page (the panel awaits it too):
+  // the reviewer ticks the latest version's files to redo, and files ticked in an earlier send-back
+  // whose next version is now handed in move into "Earlier versions" after the response.
+  const handinNow = hasHandin ? await handinRead : null;
+  const latestHandedIn = handinNow?.versions.find((version) => version.handedIn) ?? null;
+  const redoChoices =
+    actions.review && latestHandedIn
+      ? latestHandedIn.files
+          .filter((file) => file.state === "done")
+          .map((file) => ({ id: file.id, name: file.driveName ?? file.name }))
+      : [];
+  if (
+    handinNow?.versions.some((version) =>
+      version.files.some((file) => file.redoneIn !== null && !file.movedEarlier),
+    )
+  ) {
+    after(() => moveRedoneFiles(task.id).catch(captureException));
+  }
   // PP-crew-8: the one next step is the header's primary action on a laptop and the sticky bar
   // at a phone's foot: one element (`primaryOwnBar`), so its dialogs mount once.
   const stepBar = (
@@ -233,6 +261,15 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       names={names}
       approverName={task.approvingAdminId ? name(task.approvingAdminId) : null}
       primaryName={name(task.primaryOwnerId)}
+      doneExtra={
+        hasHandin ? (
+          <Suspense fallback={null}>
+            <HandinDoneSummary read={handinRead} />
+          </Suspense>
+        ) : undefined
+      }
+      handin={hasHandin}
+      redoChoices={redoChoices}
     />
   );
 
@@ -273,7 +310,62 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         ) : null}
       </UploadsCardLazy>
     ) : null;
-  const work = workPanel({ data, task, actions, pair, uploads });
+  // B5 on Files: reopened after its hand-in, the last version is earlier work, collapsed.
+  const reopenedAfter = reopenAfterHandIn(data.submissions[0] ?? null, data.activity);
+  const reopenedLabel = reopenedAfter ? earlierHandInLabel(reopenedAfter) : null;
+  // v5.0 (WORKFLOWS §5C): the hand-in files, streamed beside the rest of the Work view.
+  const files = (
+    // It leads the Work view (v5.0 layout) and everything sits under it, so it is drawn with the
+    // page, never streamed after it: its read started beside the task's own (`handinRead`), and a
+    // panel arriving later moved the stages below it (uploads-card S16, a layout shift).
+    <HandinFiles
+      key="files"
+      read={handinRead}
+      uploads={
+        uploads
+          ? {
+              node: uploads,
+              stopped:
+                uploadsCard?.kind === "card" && uploadsCard.card.state === "stopped"
+                  ? {
+                      files: uploadsCard.card.files,
+                      bytes: uploadsCard.card.bytes,
+                      people: uploadsCard.card.people,
+                    }
+                  : null,
+            }
+          : null
+      }
+      taskId={task.id}
+      hasHandin={hasHandin}
+      names={names}
+      viewerId={viewer.id}
+      viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
+      onBehalfOf={actions.done?.onBehalfOf ?? null}
+      primaryName={name(task.primaryOwnerId)}
+      notes={Object.fromEntries(
+        data.submissions.flatMap((submission) =>
+          submission.note ? [[submission.version, submission.note]] : [],
+        ),
+      )}
+      lateReason={task.lateReason}
+      reopenedLabel={reopenedLabel}
+      sentBack={Object.fromEntries(
+        Object.entries(sendBacksByVersion(data.submissions, data.reviews)).map(
+          ([version, request]) => [
+            version,
+            { by: name(request.reviewerId), reason: request.reason },
+          ],
+        ),
+      )}
+      changeReason={
+        changeRequest?.reason
+          ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
+          : null
+      }
+    />
+  );
+  const work = workPanel({ data, task, actions, pair, files, filesHoldHandIn: hasHandin });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });
   const activity = activityPanel({ data, names, viewerId: viewer.id });
   const details = detailsPanel({
@@ -296,201 +388,239 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       <Suspense fallback={null}>
         <RecordReadReceipt entity="tasks" id={task.id} />
       </Suspense>
-      <div
-        data-slot="task-page"
-        className="flex min-w-0 flex-col gap-4 md:flex-row md:items-start md:gap-8"
-      >
-        {/* The main column; on a phone its parts sit straight in the page, so the title bar and
-            the views' bar stick for the whole page. */}
-        <div className="max-md:contents md:flex md:min-w-0 md:flex-1 md:flex-col md:gap-4">
-          <DetailHeader
-            back={TASK_BACK}
-            title={task.title}
-            status={state}
-            primary={stepBar}
-            primaryOwnBar
-            titleLines={1}
-            menu={
-              <>
-                {/* History, then ⋯: the one detail-header anatomy (v1.8 consistency sweep). */}
-                <HistorySheet arrival={HISTORY_ARRIVAL} description="Every change to this task">
-                  {activity}
-                </HistorySheet>
-                <TaskMenu
-                  task={task}
-                  assignees={data.assignees}
-                  clientName={client?.name ?? null}
-                  setup={actions.manage.edit ? loadTaskFormSetup(viewer).catch(() => null) : null}
-                  admins={admins}
-                  manage={actions.manage}
-                  changeApprover={actions.changeApprover}
-                  more={more}
-                  doneLabel={doneLabel}
-                  hold={{ ...holds, told: holdTold, facts: resumeFacts }}
-                />
-              </>
-            }
-            // Two header buttons (History and ⋯) beside the bell: at very large text the bell
-            // wraps to a second row rather than pushing the bar past the screen's edge.
-            className="mb-0 flex-wrap md:mb-0"
-          />
-          <section
-            aria-label="Where the task stands"
-            data-slot="task-summary"
-            className="flex min-w-0 flex-col gap-2"
-          >
-            {/* A phone's bar keeps the title to one line with an ellipsis; the full title is here,
+      {/* v5.0 layout (owner 18 Dec 2026): two columns only when the page's content is 56rem (896
+          px) wide or more, a container query like Today's (DESIGN §Decisions): a 1280 laptop
+          gets them; a smaller laptop window, half a screen or a tablet gets one column, read in
+          the phone's order (the action box, then Hand-in, Brief, Stages, then Details). Resizing
+          only reflows: nothing is remounted. */}
+      <div className="@container min-w-0">
+        <div
+          data-slot="task-page"
+          className="flex min-w-0 flex-col gap-4 @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-8"
+        >
+          {/* The main column; in one column its parts sit straight in the page, so the title bar
+            and the views' bar stick for the whole page. */}
+          <div className="contents @min-[56rem]:flex @min-[56rem]:min-w-0 @min-[56rem]:flex-1 @min-[56rem]:flex-col @min-[56rem]:gap-4">
+            <DetailHeader
+              back={TASK_BACK}
+              title={task.title}
+              // v5.0 layout (owner 18 Dec 2026): the title whole on a laptop, the state chip on the
+              // line under it, and the role's action in the right column (a phone's sticky bar).
+              titleLines="whole"
+              menu={
+                <>
+                  {/* History, then ⋯: the one detail-header anatomy (v1.8 consistency sweep). */}
+                  <HistorySheet arrival={HISTORY_ARRIVAL} description="Every change to this task">
+                    {activity}
+                  </HistorySheet>
+                  <TaskMenu
+                    task={task}
+                    assignees={data.assignees}
+                    clientName={client?.name ?? null}
+                    setup={actions.manage.edit ? loadTaskFormSetup(viewer).catch(() => null) : null}
+                    admins={admins}
+                    manage={actions.manage}
+                    changeApprover={actions.changeApprover}
+                    more={more}
+                    doneLabel={doneLabel}
+                    hold={{ ...holds, told: holdTold, facts: resumeFacts }}
+                  />
+                </>
+              }
+              // Two header buttons (History and ⋯) beside the bell: at very large text the bell
+              // wraps to a second row rather than pushing the bar past the screen's edge.
+              className="mb-0 flex-wrap md:mb-0"
+            />
+            <section
+              aria-label="Where the task stands"
+              data-slot="task-summary"
+              className="flex min-w-0 flex-col gap-2"
+            >
+              {/* A phone's bar keeps the title to one line with an ellipsis; the full title is here,
                 wrapped (the truncation rule; the design gate, 23 Oct). Drawn from its data
                 attribute, so the page's text and its accessible name hold the title once (the
                 bar's heading). */}
-            <p
-              aria-hidden
-              data-slot="task-title-full"
-              data-title={task.title}
-              className="text-lg leading-7 font-semibold tracking-tight break-words before:content-[attr(data-title)] md:hidden"
-            />
-            {/* PP-task-1: the state as a chip (in the header on a laptop), the priority a quiet
+              <p
+                aria-hidden
+                data-slot="task-title-full"
+                data-title={task.title}
+                className="text-lg leading-7 font-semibold tracking-tight break-words before:content-[attr(data-title)] md:hidden"
+              />
+              {/* PP-task-1: the state as a chip (in the header on a laptop), the priority a quiet
                 label, and the deadline on a line of its own, red once it has passed. On a laptop
                 the priority and the deadline share one line (task chat height, owner 23 Oct);
                 a phone keeps its two lines (`max-md:contents`). */}
-            <div
-              data-slot="task-meta"
-              className="max-md:contents md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-3.5 md:gap-y-1"
-            >
-              <p
-                data-slot="task-glance"
-                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
-              >
-                <span className="md:hidden">{state}</span>
-                <span
-                  data-slot="task-priority"
-                  className="text-muted-foreground inline-flex items-center gap-1 text-xs"
-                >
-                  <FlagIcon aria-hidden className="size-3.5 shrink-0" />
-                  {PRIORITY_LABELS[task.priority]} priority
-                </span>
-              </p>
-              <p
-                data-slot="task-deadline"
-                data-overdue={deadline.overdue ? "true" : "false"}
-                className={cn(
-                  "flex min-w-0 items-center gap-1.5 text-sm break-words md:gap-1 md:text-xs",
-                  deadline.overdue ? "text-destructive font-medium" : "text-foreground",
-                )}
-              >
-                {deadline.overdue ? (
-                  <CircleAlertIcon aria-hidden className="size-4 shrink-0 md:size-3.5" />
-                ) : (
-                  <CalendarClockIcon
-                    aria-hidden
-                    className="text-muted-foreground size-4 shrink-0 md:size-3.5"
-                  />
-                )}
-                <span className="min-w-0">
-                  {deadline.label}
-                  {deadline.relative ? ` · ${deadline.relative}` : ""}
-                </span>
-              </p>
-            </div>
-            {/* PP-task-2: what is needed now, as a calm callout above the actions. On a laptop
-                Remind sits inside it, at its right end (task chat height); a phone keeps Remind
-                on its own row under it (`max-md:contents`). One Remind either way. */}
-            {hold ? (
-              <TaskHoldLine
-                title={hold.title}
-                reason={
-                  task.holdReason
-                    ? { by: task.heldBy ? name(task.heldBy) : null, text: `"${task.holdReason}"` }
-                    : null
-                }
-                // v2.0 X1 (the owner's walk): why the work waits shows to everyone who opens it.
-                note={HELD_WORK_NOTE}
-                facts={resumeFacts}
-                canResume={holds.resume}
-                solid={next === null}
-              />
-            ) : null}
-            {/* The hold line replaces "Nothing needed from you now" (the sample §1); a step the
-                viewer still has on a held task (Task Noted) keeps its line. */}
-            {hold && next === null ? null : (
               <div
-                data-slot="task-next-box"
-                className={cn(
-                  "md:border-border md:bg-muted/50 max-md:contents md:flex md:min-h-[2.875rem] md:min-w-0 md:items-center md:gap-2.5 md:rounded-lg md:border md:py-0 md:pl-3",
-                  actions.remind ? "md:pr-1" : "md:pr-3",
-                )}
+                data-slot="task-meta"
+                className="max-md:contents md:flex md:min-w-0 md:flex-wrap md:items-center md:gap-x-3.5 md:gap-y-1"
               >
                 <p
-                  data-slot="task-needed"
-                  className="border-border bg-muted/50 rounded-lg border px-3 py-2.5 text-sm font-medium break-words md:min-w-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-1.5"
+                  data-slot="task-glance"
+                  className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                 >
-                  {needed}
+                  <span>{state}</span>
+                  <span
+                    data-slot="task-priority"
+                    className="text-muted-foreground inline-flex items-center gap-1 text-xs"
+                  >
+                    <FlagIcon aria-hidden className="size-3.5 shrink-0" />
+                    {PRIORITY_LABELS[task.priority]} priority
+                  </span>
                 </p>
-                {actions.remind ? (
+                {/* A completed task looks finished: no due date (v5.0 layout, owner 18 Dec 2026). */}
+                {task.state === "completed" ? null : (
+                  <p
+                    data-slot="task-deadline"
+                    data-overdue={deadline.overdue ? "true" : "false"}
+                    className={cn(
+                      "flex min-w-0 items-center gap-1.5 text-sm break-words md:gap-1 md:text-xs",
+                      deadline.overdue ? "text-destructive font-medium" : "text-foreground",
+                    )}
+                  >
+                    {deadline.overdue ? (
+                      <CircleAlertIcon aria-hidden className="size-4 shrink-0 md:size-3.5" />
+                    ) : (
+                      <CalendarClockIcon
+                        aria-hidden
+                        className="text-muted-foreground size-4 shrink-0 md:size-3.5"
+                      />
+                    )}
+                    <span className="min-w-0">
+                      {deadline.label}
+                      {deadline.relative ? ` · ${deadline.relative}` : ""}
+                    </span>
+                  </p>
+                )}
+              </div>
+              {/* PP-task-2: what is needed now, as a calm callout above the actions. On a laptop
+                Remind sits inside it, at its right end (task chat height); a phone keeps Remind
+                on its own row under it (`max-md:contents`). One Remind either way. */}
+              {hold ? (
+                <TaskHoldLine
+                  title={hold.title}
+                  reason={
+                    task.holdReason
+                      ? { by: task.heldBy ? name(task.heldBy) : null, text: `"${task.holdReason}"` }
+                      : null
+                  }
+                  // v2.0 X1 (the owner's walk): why the work waits shows to everyone who opens it.
+                  note={HELD_WORK_NOTE}
+                  facts={resumeFacts}
+                  canResume={holds.resume}
+                  solid={next === null}
+                />
+              ) : null}
+              {/* The hold line replaces "Nothing needed from you now" (the sample §1); a step the
+                viewer still has on a held task (Task Noted) keeps its line. */}
+              {hold && next === null ? null : (
+                // A phone's "what's needed" line and Remind; a laptop has them in the right column's
+                // action box (v5.0 layout).
+                <div data-slot="task-next-box" className="max-md:contents md:hidden">
+                  <p
+                    data-slot="task-needed"
+                    className="border-border bg-muted/50 rounded-lg border px-3 py-2.5 text-sm font-medium break-words md:min-w-0 md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-1.5"
+                  >
+                    {needed}
+                  </p>
+                  {actions.remind ? (
+                    <TaskRemind
+                      taskId={task.id}
+                      againAt={remindAt}
+                      againLabel={remindAt ? remindAgainLabel(remindAt) : null}
+                      who={remindTo}
+                    />
+                  ) : null}
+                </div>
+              )}
+              {/* On a type with hand-in the reason leads the Work view, pinned to its version in the
+                Hand-in panel; a type with no Files section keeps it here (v5.0 layout). */}
+              {changeRequest?.reason && !hasHandin ? (
+                <div
+                  data-slot="task-change-request"
+                  className="bg-attention-soft flex flex-col gap-1 rounded-lg px-3 py-2 text-sm"
+                >
+                  <span className="text-attention text-xs font-medium">
+                    {reviewerName(changeRequest, names)} asked for changes
+                  </span>
+                  <LinkedText text={changeRequest.reason} />
+                </div>
+              ) : null}
+              {task.state === "cancelled" && task.cancelledReason ? (
+                <p
+                  className="text-muted-foreground text-sm break-words"
+                  data-slot="task-cancel-reason"
+                >
+                  Cancelled: {task.cancelledReason}
+                </p>
+              ) : null}
+            </section>
+            <TaskTabs
+              context={{
+                title: task.title,
+                relative: deadline.relative,
+                overdue: deadline.overdue,
+              }}
+            />
+            <TaskViewPanel name="work" className="@max-[56rem]:order-2">
+              {work}
+            </TaskViewPanel>
+            <TaskChat
+              taskId={task.id}
+              taskTitle={task.title}
+              messages={chat.messages}
+              events={chat.events}
+              more={data.earlierComments}
+              firstUnread={chat.firstUnread}
+              newestAt={newestCommentAt(data.comments)}
+              people={chat.people}
+              // One solid commit a screen: Send is solid on a laptop only without a next step.
+              solidSend={next === null}
+              placeholder={chat.placeholder}
+              forOptions={commentFor}
+              defaultFor={selfOnTask ? null : (commentFor[0]?.id ?? null)}
+              // The enlarged chat's head (⤢, a laptop's): "Edit · chat with Asha", the state and
+              // the deadline ("In progress · Overdue 4 days").
+              enlargedLine={enlargedLine(stateWords, deadline.relative)}
+            />
+          </div>
+          {/* v5.0 layout, direction B (owner 18 Dec 2026): on a laptop the right column holds the
+            action box (what's needed, the role's one action, Remind) and Details; Work and Chat
+            switch in the main column as before. On a phone the box dissolves: the step bar keeps
+            its sticky bottom bar and the needed line stays under the title. */}
+          <div
+            data-slot="task-side"
+            className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-[calc(var(--app-top-bar-h)+1rem)] @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
+          >
+            <section
+              aria-label="What is needed now"
+              data-slot="task-now"
+              className={cn(
+                // A phone: its parts dissolve (the sticky bar). One column from md: the box tops the
+                // work (order 1; the work, then Details, after it). Two columns: the right column's top.
+                "md:border-border md:bg-muted/50 max-md:contents md:flex md:min-w-0 md:flex-col md:gap-2.5 md:rounded-lg md:border md:p-3 @max-[56rem]:order-1",
+                hold && next === null && !actions.remind && "md:hidden",
+              )}
+            >
+              {hold && next === null ? null : (
+                <p className="text-sm font-medium break-words max-md:hidden">{needed}</p>
+              )}
+              {stepBar}
+              {actions.remind ? (
+                <div className="max-md:hidden md:*:w-full">
                   <TaskRemind
                     taskId={task.id}
                     againAt={remindAt}
                     againLabel={remindAt ? remindAgainLabel(remindAt) : null}
                     who={remindTo}
                   />
-                ) : null}
-              </div>
-            )}
-            {changeRequest?.reason ? (
-              <div
-                data-slot="task-change-request"
-                className="bg-attention-soft flex flex-col gap-1 rounded-lg px-3 py-2 text-sm"
-              >
-                <span className="text-attention text-xs font-medium">
-                  {reviewerName(changeRequest, names)} asked for changes
-                </span>
-                <LinkedText text={changeRequest.reason} />
-              </div>
-            ) : null}
-            {task.state === "cancelled" && task.cancelledReason ? (
-              <p
-                className="text-muted-foreground text-sm break-words"
-                data-slot="task-cancel-reason"
-              >
-                Cancelled: {task.cancelledReason}
-              </p>
-            ) : null}
-          </section>
-          <TaskTabs
-            context={{
-              title: task.title,
-              relative: deadline.relative,
-              overdue: deadline.overdue,
-            }}
-          />
-          <TaskViewPanel name="work">{work}</TaskViewPanel>
-          <TaskChat
-            taskId={task.id}
-            taskTitle={task.title}
-            messages={chat.messages}
-            events={chat.events}
-            more={data.earlierComments}
-            firstUnread={chat.firstUnread}
-            newestAt={newestCommentAt(data.comments)}
-            people={chat.people}
-            // One solid commit a screen: Send is solid on a laptop only without a next step.
-            solidSend={next === null}
-            placeholder={chat.placeholder}
-            forOptions={commentFor}
-            defaultFor={selfOnTask ? null : (commentFor[0]?.id ?? null)}
-            // The enlarged chat's head (⤢, a laptop's): "Edit · chat with Asha", the state and
-            // the deadline ("In progress · Overdue 4 days").
-            enlargedLine={enlargedLine(stateWords, deadline.relative)}
-          />
+                </div>
+              ) : null}
+            </section>
+            <TaskViewPanel name="details" className="md:min-w-0 @max-[56rem]:order-3">
+              {details}
+            </TaskViewPanel>
+          </div>
         </div>
-        <TaskViewPanel
-          name="details"
-          // Beside Chat it scrolls away with the header (task chat height, owner 23 Oct): the chat
-          // head keeps its key line ("Asha · Noted").
-          className="md:sticky md:top-6 md:w-64 md:shrink-0 md:self-start md:data-[view=chat]:static lg:w-80"
-        >
-          {details}
-        </TaskViewPanel>
       </div>
     </TaskViewProvider>
   );
@@ -510,14 +640,20 @@ function workPanel({
   task,
   actions,
   pair,
-  uploads,
+  files,
+  filesHoldHandIn,
 }: {
   data: TaskReads;
   task: LoadedTask;
   actions: ReturnType<typeof taskActions>;
   pair: Pair;
-  /** v4.5: the Uploads card (the Owner and the task's Admins only), or null. */
-  uploads: ReactNode;
+  /** v5.0: the Hand-in panel (streamed; it holds the upload link's card too), or nothing. */
+  files: ReactNode;
+  /**
+   * v5.0: the task's type takes a hand-in, so Files shows each version with its note and the
+   * old Hand-in card is not drawn beside it (owner's walk, 18 Dec 2026; the approved sample).
+   */
+  filesHoldHandIn: boolean;
 }): ReactNode {
   const latest = data.submissions[0] ?? null;
   const locked = isLocked(task.state);
@@ -577,6 +713,7 @@ function workPanel({
         canManage={actions.manage.stages}
         lockedNote={lockedNote}
         held={held}
+        completed={task.state === "completed"}
       />
     ) : null;
 
@@ -616,37 +753,38 @@ function workPanel({
       ) : null}
     </>
   ) : null;
-  const handIn = latest ? (
-    <Section key="hand-in" title="Hand-in" slot="task-hand-in">
-      {reopened ? (
-        <details data-slot="task-hand-in-earlier" className="group min-w-0">
-          <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
-            <ChevronRightIcon
-              aria-hidden
-              className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-            />
-            <span className="min-w-0">{earlierHandInLabel(reopened)}</span>
-          </summary>
-          <div className="mt-2 flex min-w-0 flex-col gap-2">{handInBody}</div>
-        </details>
-      ) : (
-        handInBody
-      )}
-    </Section>
-  ) : null;
+  const handIn =
+    latest && !filesHoldHandIn ? (
+      <Section key="hand-in" title="Hand-in" slot="task-hand-in">
+        {reopened ? (
+          <details data-slot="task-hand-in-earlier" className="group min-w-0">
+            <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2">
+              <ChevronRightIcon
+                aria-hidden
+                className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+              />
+              <span className="min-w-0">{earlierHandInLabel(reopened)}</span>
+            </summary>
+            <div className="mt-2 flex min-w-0 flex-col gap-2">{handInBody}</div>
+          </details>
+        ) : (
+          handInBody
+        )}
+      </Section>
+    ) : null;
 
-  const ordered = handInFirst(task.state) ? [handIn, brief, stages] : [brief, stages, handIn];
-  // The card always leads the Work view, open or closed, so the order never shifts between visits
-  // (walk, 10 Dec 2026; was: first while open, last once closed).
-  const parts = [uploads, ...ordered];
-  if (parts.every((part) => part === null)) {
-    return (
-      <p className="text-muted-foreground text-sm" data-slot="task-work-empty">
+  // v5.0 layout (owner 18 Dec 2026): one order for every role and every state, Hand-in, Brief,
+  // Stages. Sections fold; they never move (was: the hand-in led only once handed in).
+  if ([brief, stages].every((part) => part === null)) {
+    return [
+      handIn,
+      files,
+      <p key="empty" className="text-muted-foreground text-sm" data-slot="task-work-empty">
         No brief or stages on this task.
-      </p>
-    );
+      </p>,
+    ];
   }
-  return parts;
+  return [handIn, files, brief, stages];
 }
 
 /**

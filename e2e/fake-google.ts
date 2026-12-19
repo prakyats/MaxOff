@@ -66,6 +66,13 @@ let dailyLimit = false;
 let drops = 0;
 /** The next n chunk PUTs answer 503 (`fail/:n`). */
 let fails = 0;
+/** v5.0 (owner 18 Dec): the next N file updates (trash, untrash, move) answer 500, as a Drive outage. */
+let patchFails = 0;
+/** Sessions cancelled with a DELETE (Leave out while uploading), by name. */
+let cancelled: string[] = [];
+/** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
+ * the last chunk lands while a cancel is on its way (the owner's re-walk, 19 Dec). */
+let statusIncomplete = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
 const KIB256 = 256 * 1024;
@@ -165,6 +172,9 @@ const server = createServer(async (req, res) => {
     dailyLimit = false;
     drops = 0;
     fails = 0;
+    patchFails = 0;
+    cancelled = [];
+    statusIncomplete = new Set();
     violations = [];
     slowMs = 0;
     lineRate = 0;
@@ -174,6 +184,7 @@ const server = createServer(async (req, res) => {
   if (path === "/__fake/state") {
     return json(res, 200, {
       violations,
+      cancelled,
       sessions: [...sessions.values()].map((s) => ({
         name: s.name,
         size: s.size,
@@ -192,7 +203,9 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|fail)\/(.+)$/.exec(path);
+    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+      path,
+    );
   if (control) {
     const [, what, arg] = control;
     if (what === "remove") removed.add(arg!);
@@ -205,6 +218,28 @@ const server = createServer(async (req, res) => {
     if (what === "slow") slowMs = Number(arg);
     if (what === "rate") lineRate = Number(arg);
     if (what === "fail") fails = Number(arg);
+    if (what === "patch-fail") patchFails = Number(arg);
+    if (what === "status-incomplete") statusIncomplete.add(decodeURIComponent(arg!));
+    // A second file with the same name, size and folder (the "check Drive" case, 19 Dec).
+    if (what === "copy") {
+      const name = decodeURIComponent(arg!);
+      const original = [...files.values()].find((file) => file.name === name);
+      if (original) {
+        const copy = {
+          ...original,
+          id: `copy-${randomUUID().slice(0, 12)}`,
+          parents: [...original.parents],
+        };
+        files.set(copy.id, copy);
+      }
+    }
+    // The owner's re-walk (19 Dec): Google forgets a session once it has finished.
+    if (what === "forget-finished") {
+      const name = decodeURIComponent(arg!);
+      for (const [id, session] of sessions) {
+        if (session.name === name && session.fileId) sessions.delete(id);
+      }
+    }
     if (what === "forget-session") {
       const name = decodeURIComponent(arg!);
       for (const [id, session] of sessions) {
@@ -233,6 +268,23 @@ const server = createServer(async (req, res) => {
     return json(res, 200, {
       user: { emailAddress: "test-drive@example.com", permissionId: "fake-account" },
       storageQuota: { limit: "2000000000000", usage: "1000000000000" },
+    });
+  }
+  // files.list by name in a folder (v5.0: a finished session's file, looked for by its name).
+  if (path === "/drive/v3/files" && req.method === "GET") {
+    const q = url.searchParams.get("q") ?? "";
+    const name = /name = '((?:[^'\\]|\\.)*)'/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
+    const parent = /'((?:[^'\\]|\\.)*)' in parents/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
+    const notTrashed = q.includes("trashed = false");
+    const found = [...files.values()].filter(
+      (file) =>
+        (name === undefined || file.name === name) &&
+        (parent === undefined || file.parents.includes(parent)) &&
+        (!notTrashed || !file.trashed) &&
+        !removed.has(file.id),
+    );
+    return json(res, 200, {
+      files: found.map((file) => ({ id: file.id, size: String(file.size) })),
     });
   }
   if (path === "/drive/v3/files" && req.method === "POST") {
@@ -284,7 +336,28 @@ const server = createServer(async (req, res) => {
   if (one) {
     const id = decodeURIComponent(one[1]!);
     if (req.method === "PATCH") {
-      await body(req);
+      // As Google's files.update: a rename, the trash (v5.0 Leave out / Put back) and a move
+      // (addParents / removeParents, v5.0 "Earlier versions"); `patch-fail/:n` answers 500.
+      const change = JSON.parse((await body(req)).toString() || "{}") as {
+        name?: string;
+        trashed?: boolean;
+      };
+      if (patchFails > 0) {
+        patchFails -= 1;
+        return json(res, 500, { error: { code: 500, message: "Backend Error" } });
+      }
+      const file = files.get(id);
+      if (file) {
+        if (typeof change.name === "string") file.name = change.name;
+        if (typeof change.trashed === "boolean") file.trashed = change.trashed;
+        const add = url.searchParams.get("addParents");
+        const drop = url.searchParams.get("removeParents");
+        if (add || drop) {
+          // As Google: a parent the file already has is not added twice.
+          const kept = file.parents.filter((p) => p !== drop);
+          file.parents = add && !kept.includes(add) ? [...kept, add] : kept;
+        }
+      }
       return json(res, 200, { id });
     }
     // The studio's top folder (connectFakeDrive's "fake-root"): there unless a spec removed it.
@@ -341,11 +414,24 @@ const server = createServer(async (req, res) => {
     });
     return void res.end();
   }
+  // v5.0 Leave out while uploading (owner 18 Dec): a DELETE cancels the session; Google answers 499.
+  if (path === "/upload/drive/v3/files" && req.method === "DELETE") {
+    const id = url.searchParams.get("upload_id") ?? "";
+    const session = sessions.get(id);
+    if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    sessions.delete(id);
+    cancelled.push(session.name);
+    return void res.writeHead(499).end();
+  }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
     const session = sessions.get(url.searchParams.get("upload_id") ?? "");
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     const range = String(req.headers["content-range"] ?? "");
     const answerStatus = () => {
+      if (session.fileId && statusIncomplete.has(session.name)) {
+        res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
+        return void res.end();
+      }
       if (session.fileId) {
         const file = files.get(session.fileId)!;
         return json(res, 200, { id: file.id, size: String(file.size), md5Checksum: file.md5 });

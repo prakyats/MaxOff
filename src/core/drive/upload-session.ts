@@ -11,21 +11,35 @@ import {
   DriveApiError,
   DriveAuthError,
   type Fetch,
+  filesNamed,
   folderUsable,
+  moveFile,
   renameFolder,
+  setTrashed,
   shareWithLink,
 } from "./google";
 import { markChecked, recentlyChecked, repairIfGone } from "./repair";
 
 export { forgetChecks as forgetFolderChecks } from "./repair";
+export {
+  EARLIER_VERSIONS_FOLDER,
+  earlierName,
+  type LeftOutAtGoogle,
+  leftOutVerdict,
+} from "./resumable";
 import {
+  cancelSession,
+  EARLIER_VERSIONS_FOLDER,
   ensureSubfolderChain,
+  type LeftOutAtGoogle,
+  leftOutVerdict,
   type FileFacts,
   type SubfolderChain,
   fileFacts,
   type FileSeen,
   filesSeen,
   openResumableSession,
+  sessionStatus,
   type SubfolderStore,
   type UploadPolicy,
 } from "./resumable";
@@ -82,8 +96,8 @@ export async function openUploadSession(input: {
   /** The account the caller recorded for this upload: a switch in between refuses it. */
   accountId: string | null;
   task: TaskFolderInput;
-  /** The first folder under the task's ("v2", or an uploader's name). */
-  top: string;
+  /** The first folder under the task's (an uploader's name); null for none (v5.0 hand-ins). */
+  top: string | null;
   /** The folder path inside what the person chose, as the browser reported it (cleaned here). */
   relativePath: string;
   subfolders: SubfolderStore;
@@ -325,4 +339,145 @@ export async function driveFilesSeen(input: {
     (connection) => filesSeen(input.fetchImpl, connection.accessToken, input.driveFileIds),
   );
   return seen ?? new Map();
+}
+
+/**
+ * v5.0 Leave out and Put back (owner 18 Dec 2026): a file MaxOff made goes to Drive's trash, or out
+ * of it, on the organisation's connected account. Throws when there is no usable connection or Drive
+ * refuses, so the caller keeps the step for a retry.
+ */
+export async function driveSetTrashed(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  driveFileId: string;
+  trashed: boolean;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<void> {
+  const row = await connectedAccount(input.service, input.orgId);
+  const done = await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => {
+      await setTrashed(input.fetchImpl, connection.accessToken, {
+        fileId: input.driveFileId,
+        trashed: input.trashed,
+      });
+      return true;
+    },
+  );
+  if (!done) throw new DriveUnavailableError();
+}
+
+/**
+ * v5.0 Leave out of a file still marked as uploading (owner's re-walk, 19 Dec 2026): the upload may
+ * have finished at Google already, so it is asked first. A finished session gives the file's own
+ * id. One still open is cancelled and its folder checked after, in case its last chunk landed
+ * meanwhile; one Google no longer knows is looked for in its folder. In the folder, only **exactly
+ * one** file with the exact Drive name **and** the expected size counts as it; none means nothing
+ * was kept; anything else is "check Drive" (nothing is trashed on a guess). Throws when Google
+ * cannot be asked, so the caller keeps the step for Try again.
+ */
+export async function driveSettleLeftOut(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  sealedSession: string;
+  size: number;
+  parentId: string | null;
+  name: string;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<LeftOutAtGoogle> {
+  const sessionUrl = await unsealSession(input.sealedSession);
+  const status = await sessionStatus(input.fetchImpl, { sessionUrl, size: input.size });
+  if (status.state === "complete") return { finished: status.file.id };
+  if (status.state === "incomplete") await cancelSession(input.fetchImpl, { sessionUrl });
+  if (!input.parentId || !input.name) return { nothingKept: true };
+  const parentId = input.parentId;
+  const row = await connectedAccount(input.service, input.orgId);
+  const found = await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => ({
+      files: await filesNamed(input.fetchImpl, connection.accessToken, {
+        parentId,
+        name: input.name,
+      }),
+    }),
+  );
+  if (!found) throw new DriveUnavailableError();
+  return leftOutVerdict(found.files, input.size);
+}
+
+/**
+ * v5.0 Leave out while uploading (owner 18 Dec 2026): the file's resumable session is cancelled, so
+ * Google keeps nothing. The address is its own credential; no account call is needed.
+ */
+export async function driveCancelSession(input: {
+  sealedSession: string;
+  fetchImpl: Fetch;
+}): Promise<void> {
+  const sessionUrl = await unsealSession(input.sealedSession);
+  await cancelSession(input.fetchImpl, { sessionUrl });
+}
+
+/**
+ * v5.0 "Earlier versions" (owner 18 Dec 2026): moves files ticked for redo out of their folder into
+ * the task folder's "Earlier versions" (made once, one maker across runs through the folder claims;
+ * cached by the caller). Nothing is copied. Each file's outcome is reported through `moved`; a
+ * failure never stops the others.
+ */
+export async function driveMoveToEarlier(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  taskFolderId: string;
+  earlier: {
+    find: () => Promise<string | null>;
+    put: (id: string, replace: boolean) => Promise<string>;
+  };
+  files: readonly { key: string; driveFileId: string; fromFolderId: string; name: string }[];
+  moved: (key: string, outcome: { ok: true } | { ok: false; error: string }) => Promise<void>;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<void> {
+  if (input.files.length === 0) return;
+  const row = await connectedAccount(input.service, input.orgId);
+  const done = await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => {
+      const claim = folderClaims(input.service, input.orgId, connection.accountId, () => input.now);
+      const make = async () => {
+        const made = await claim(`earlier:${input.taskFolderId}`, () =>
+          createFolder(input.fetchImpl, connection.accessToken, {
+            name: EARLIER_VERSIONS_FOLDER,
+            parentId: input.taskFolderId,
+          }),
+        );
+        return made.id;
+      };
+      let folderId = await input.earlier.find();
+      if (folderId && !(await folderUsable(input.fetchImpl, connection.accessToken, folderId))) {
+        // Binned or deleted in Drive: made again, and the cache points at the new one.
+        folderId = await input.earlier.put(await make(), true);
+      }
+      if (!folderId) folderId = await input.earlier.put(await make(), false);
+      for (const file of input.files) {
+        try {
+          await moveFile(input.fetchImpl, connection.accessToken, {
+            fileId: file.driveFileId,
+            toFolderId: folderId,
+            fromFolderId: file.fromFolderId,
+            name: file.name,
+          });
+          await input.moved(file.key, { ok: true });
+        } catch (error) {
+          if (error instanceof DriveAuthError) throw error;
+          await input.moved(file.key, {
+            ok: false,
+            error: error instanceof Error ? error.message.slice(0, 200) : "Drive refused the move.",
+          });
+        }
+      }
+      return true;
+    },
+  );
+  if (!done) throw new DriveUnavailableError();
 }

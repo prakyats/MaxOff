@@ -183,7 +183,13 @@ const reason = z
 
 export const reviewSchema = z.discriminatedUnion("decision", [
   z.object({ taskId: z.uuid(), decision: z.literal("approved") }),
-  z.object({ taskId: z.uuid(), decision: z.literal("rejected"), reason }),
+  z.object({
+    taskId: z.uuid(),
+    decision: z.literal("rejected"),
+    reason,
+    // v5.0 (owner 18 Dec 2026): the handed-in files ticked to redo; none is allowed.
+    redoFileIds: z.array(z.uuid()).max(2000).optional(),
+  }),
 ]);
 export type ReviewInput = z.input<typeof reviewSchema>;
 
@@ -343,6 +349,9 @@ const taskTypeSwitches = {
   hasLocation: z.boolean().default(false),
 };
 
+/** Its tasks take hand-in files (v5.0 "Has hand-in", owner 25 Nov 2026): every kind, default on. */
+const taskTypeHasHandin = z.boolean().default(true);
+
 /** The type's calendar colour (Kickoff 6 decision 25): one of the palette, never red. */
 const taskTypeColorSchema = z
   .string()
@@ -359,6 +368,7 @@ export const addTaskTypeSchema = z
       error: "Choose what kind of task it is.",
     }),
     ...taskTypeSwitches,
+    hasHandin: taskTypeHasHandin,
     color: taskTypeColorSchema,
     /** Its tasks' default reminders (5.3); `[]` = the organisation's. */
     defaultReminders: reminderRulesSchema.default([]),
@@ -373,6 +383,7 @@ export const editTaskTypeSchema = z.object({
   taskTypeId: z.uuid(),
   name: taskTypeName,
   ...taskTypeSwitches,
+  hasHandin: z.boolean(),
   color: taskTypeColorSchema,
   defaultReminders: reminderRulesSchema,
 });

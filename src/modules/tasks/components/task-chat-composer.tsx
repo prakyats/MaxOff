@@ -48,6 +48,7 @@ export function ChatComposer({
   forOptions,
   solid,
   placeholder,
+  onSending,
 }: {
   taskId: string;
   body: string;
@@ -59,23 +60,32 @@ export function ChatComposer({
   solid: boolean;
   /** "Message Asha…": who the message reaches. */
   placeholder: string;
+  /**
+   * Shows the message in the feed at once while it is sent; returns how to take it back when the
+   * send fails (the saved message replaces it once the page re-reads).
+   */
+  onSending?: (body: string) => () => void;
 }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const laptop = useFinePointer();
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
-    async () => {
+    async (sent: string, takeBack?: () => void) => {
       const result = await addTaskComment({
         taskId,
-        body,
+        body: sent,
         onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
       });
       if (!result.ok) {
+        takeBack?.();
+        onBodyChange(sent);
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }
       onBodyChange("");
+      // The saved message replaces it as the page re-reads; never left behind if that is slow.
+      if (takeBack) window.setTimeout(takeBack, 5000);
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
       // keyboard is never opened again by itself.
       if (finePointer()) field.current?.focus();
@@ -91,7 +101,13 @@ export function ChatComposer({
       setError("Write something first.");
       return;
     }
-    action.run();
+    // At once: the message in the feed as "Sending…", and the field cleared for the next one.
+    // Done here, before the run: a state update inside the action's transition would wait for
+    // the send to finish (walk 18 Dec: the text stayed greyed in the box until it was saved).
+    const sent = body;
+    const takeBack = onSending?.(sent);
+    if (takeBack) onBodyChange("");
+    action.run(sent, takeBack);
   }
 
   return (

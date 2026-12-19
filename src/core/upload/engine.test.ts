@@ -262,6 +262,23 @@ describe("the upload engine", () => {
     });
   });
 
+  it("cancel stops one file for good: no more chunks, no new session, refused as left out (v5.0)", async () => {
+    const h = harness();
+    const size = 8 * KIB256;
+    h.engine.add([itemOf("a", size), itemOf("b", KIB256)]);
+    await until(() => h.last("a")?.state === "uploading");
+    h.engine.cancel("a");
+    expect(h.last("a")).toEqual({ state: "refused", refused: "left_out" });
+    await until(() => h.last("b")?.state === "done");
+    const sentForA = h.google.requests.length;
+    for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(h.last("a")).toEqual({ state: "refused", refused: "left_out" });
+    expect(h.google.requests.length).toBe(sentForA);
+    expect(h.opened.length).toBe(2);
+    h.engine.cancel("b");
+    expect(h.last("b")?.state).toBe("done");
+  });
+
   it("rounds the chunk size down to 256 KiB and defaults to 8 MiB", async () => {
     const h = harness({ chunkBytes: KIB256 + 5 });
     h.engine.add([itemOf("a", KIB256 + 10)]);

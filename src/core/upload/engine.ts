@@ -840,6 +840,18 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       queue.push(key);
       pump();
     },
+    cancel(key) {
+      const entry = entries.get(key);
+      if (disposed || !entry) return;
+      if (entry.state.state === "done" || entry.state.state === "refused") return;
+      entry.gen += 1;
+      entry.controller?.abort();
+      entry.controller = null;
+      active.delete(key);
+      forget(entry);
+      setState(entry, { state: "refused", refused: "left_out" });
+      pump();
+    },
     pause() {
       if (disposed || pausedByPerson) return;
       pausedByPerson = true;

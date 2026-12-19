@@ -324,11 +324,17 @@ test.describe("the task's Admin", () => {
     const [row] = await serviceSelect<{ id: string }>(
       `upload_links?task_id=eq.${taskId}&select=id`,
     );
-    const history = await serviceSelect<{ action: string }>(
-      `activity_log?entity=eq.upload_links&entity_id=eq.${row!.id}&select=action,diff,meta&order=at.asc`,
-    );
-    // Two copies (light, then dark for the toast check): each leaves its own row.
-    expect(history.map((entry) => entry.action)).toEqual(["created", "copied", "copied"]);
+    const readHistory = () =>
+      serviceSelect<{ action: string }>(
+        `activity_log?entity=eq.upload_links&entity_id=eq.${row!.id}&select=action,diff,meta&order=at.asc`,
+      );
+    // Two copies (light, then dark for the toast check): each leaves its own row. The dark toast
+    // check can pass on the first copy's toast (re-themed in place) before the second copy's
+    // action has answered, so its row is waited for (PR #230 run 50344424714).
+    await expect
+      .poll(async () => (await readHistory()).map((entry) => entry.action))
+      .toEqual(["created", "copied", "copied"]);
+    const history = await readHistory();
     expect(JSON.stringify(history)).not.toContain(token);
   });
 
@@ -412,6 +418,11 @@ test.describe("the task's Admin", () => {
 
     await expect(uploads).toHaveAttribute("data-state", "stopped");
     await expect(uploads.locator('[data-slot="uploads-closed"]')).toContainText("Stopped by you");
+    // v5.0 layout: a stopped link's card folds to one row of the Hand-in panel ("Sent with the
+    // upload link · Link stopped"); it opens in place, and Make a new link is inside.
+    const fold = page.locator('details[data-slot="handin-uploads"]');
+    await expect(fold.locator("summary")).toContainText("Link stopped");
+    await fold.locator("summary").click();
     await uploads.getByRole("button", { name: "Make a new link" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
     await expect(uploads).toHaveAttribute("data-state", "active");

@@ -41,6 +41,8 @@ export type TaskApprovalItem = {
   unread: number;
   /** Whoever handed it in (else the primary owner): their 20 px photo leads the row (#89). */
   avatar?: AvatarPerson;
+  /** v5.0: the version handed in holds files (the ticks to redo are on the task page). */
+  hasFiles?: boolean;
 };
 
 /**
@@ -156,7 +158,14 @@ export function TaskApprovalGroup({
           if (done) setReviewId(null);
           return done;
         }}
-      />
+      >
+        {/* Owner 18 Dec 2026: the files to redo are ticked on the task page (no read here). */}
+        {rejecting?.hasFiles ? (
+          <p className="text-muted-foreground text-xs" data-slot="task-review-redo-hint">
+            To mark which files to redo, open the task.
+          </p>
+        ) : null}
+      </ReasonDialog>
     </>
   );
 }

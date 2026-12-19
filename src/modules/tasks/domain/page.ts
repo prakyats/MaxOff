@@ -1,7 +1,7 @@
 import { formatIST, formatTime, overdueWords, spanWords, toISTDate } from "@/core/time";
 
 import { isFinal, isLocked, statusLine, type ActingFor, type TaskActions } from "./task";
-import type { Task, TaskAssignee, TaskState } from "./types";
+import type { Task, TaskAssignee, TaskReview, TaskState, TaskSubmission } from "./types";
 import { parseTaskView, TASK_VIEWS, type TaskView } from "./views";
 
 export { parseTaskView, TASK_VIEWS, type TaskView };
@@ -282,4 +282,26 @@ export function chatLabel(unread: number): string {
 /** A list row's unread marker, spoken: "1 new comment", "3 new comments". */
 export function unreadLabel(unread: number): string {
   return unread === 1 ? "1 new comment" : `${unread} new comments`;
+}
+
+/**
+ * v5.0: each send-back by the version it sent back, the last hand-in made at or before the
+ * request (a review answers the version waiting for it; owner's walk, 18 Dec 2026). A request
+ * without a reason, or before any hand-in, is left out.
+ */
+export function sendBacksByVersion(
+  submissions: readonly Pick<TaskSubmission, "version" | "at">[],
+  reviews: readonly Pick<TaskReview, "decision" | "reason" | "reviewerId" | "at">[],
+): Record<number, { reviewerId: string; reason: string }> {
+  const byVersion: Record<number, { reviewerId: string; reason: string }> = {};
+  const newestFirst = [...submissions].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  for (const review of reviews) {
+    if (review.decision !== "rejected" || !review.reason) continue;
+    const answered = newestFirst.find(
+      (submission) => Date.parse(submission.at) <= Date.parse(review.at),
+    );
+    if (answered)
+      byVersion[answered.version] = { reviewerId: review.reviewerId, reason: review.reason };
+  }
+  return byVersion;
 }

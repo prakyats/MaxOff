@@ -45,7 +45,9 @@ export type SessionRefusal = {
     | "limit"
     | "no_space"
     /** The same path, name and size is already in Drive from this sender (plan B4): "Already added". */
-    | "already_sent";
+    | "already_sent"
+    /** Stopped by the person while it was on its way (v5.0 Leave out, owner 18 Dec 2026). */
+    | "left_out";
 };
 
 /** Asks the module's server for a session for this file (or the module's refusal). */
@@ -167,6 +169,11 @@ export type UploadEngine = {
   /** Pauses everything (the person's choice) or resumes it. */
   pause(): void;
   resume(): void;
+  /**
+   * Stops one file for good (v5.0 Leave out, owner 18 Dec 2026): nothing more is sent, it never
+   * opens a new session, and it reads as refused (`left_out`). A file already done is left as it is.
+   */
+  cancel(key: string): void;
   /** Stops sending; what Google holds stays (the session can be resumed until Google drops it). */
   dispose(): void;
   /** The current state of every file. */

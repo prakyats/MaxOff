@@ -167,7 +167,8 @@ select is((select count(*)::integer from public.notifications n
 select results_eq(
   $$ select n.recipient_id, n.title from public.notifications n
      where n.kind = 'deliverables_need_dates' and n.recipient_id in (pg_temp.fx('admin'), pg_temp.fx('admin2'))
-     order by n.title $$,
+     -- Both titles are the same: the recipient breaks the tie (the order was arbitrary, run 50334227577).
+     order by n.title, n.recipient_id $$,
   $$ values (pg_temp.fx('admin'), '2 deliverables need a date'::text),
             (pg_temp.fx('admin2'), '2 deliverables need a date') $$,
   'and each Admin their own daily notice (the held project''s left out)');

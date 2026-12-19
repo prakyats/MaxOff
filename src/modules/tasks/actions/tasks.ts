@@ -142,11 +142,17 @@ export const submitDone = action(async (input: SubmitDoneInput): Promise<Result<
 export const reviewTask = action(async (input: ReviewInput): Promise<Result<null>> => {
   const data = reviewSchema.parse(input);
   await assertPermission(["tasks.approve_admin", "tasks.approve_final"]);
-  await repo.rpcReview(
-    data.taskId,
-    data.decision,
-    data.decision === "rejected" ? data.reason : null,
-  );
+  // A send-back with files ticked to redo (v5.0, owner 18 Dec 2026) goes through task_review_files,
+  // which runs task_review itself; any other review is task_review as before.
+  if (data.decision === "rejected" && data.redoFileIds !== undefined) {
+    await repo.rpcReviewWithFiles(data.taskId, data.reason, data.redoFileIds);
+  } else {
+    await repo.rpcReview(
+      data.taskId,
+      data.decision,
+      data.decision === "rejected" ? data.reason : null,
+    );
+  }
   refresh();
   dispatchPushSoon();
   return ok(null);

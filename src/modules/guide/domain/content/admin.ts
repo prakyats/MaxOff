@@ -441,18 +441,56 @@ export const ADMIN_GUIDE: Guide = {
           keywords: ["tasks to check", "approve", "undo", "request changes"],
         },
         {
+          id: "admin-handin-files",
+          title: "Open the files handed in",
+          summary: "See what was handed in with a task and open it in the studio's Drive.",
+          blocks: [
+            {
+              kind: "text",
+              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel: the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. A v2 · v1 switch above it shows one version at a time (it never adds a step to back); a version sent back has a dot, and the open version shows "Changes requested by ‹name› on v1" with the reason. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Hand-in panel.',
+            },
+            {
+              kind: "text",
+              text: 'Before a version is handed in, the person who added a file (or the primary owner) can "Leave out" a wrong one. One still uploading stops at once and nothing of it is kept; one already in Drive moves to Drive\'s trash ("Moved to Drive\'s trash. It can be restored there for 30 days.") and "Put back" brings it back until the task is marked done. Nothing handed in is ever left out or trashed. When you request changes and tick files to redo, those files move into an "Earlier versions" folder inside the task folder once the next version is handed in, so the task folder\'s top always holds the final set.',
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Open the task.",
+                'Tap "Open in Drive" on a file, or "Open the folder in Drive" for the task folder. Every version\'s files sit in it, named "v1 - …", "v2 - …". They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
+                'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
+              ],
+            },
+            {
+              kind: "next",
+              text: 'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
+            },
+            {
+              kind: "note",
+              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive: hand-ins straight in, named "v1 - …", "v2 - …" (redone files later move into "Earlier versions"); the upload link\'s in a folder per person.',
+            },
+            {
+              kind: "note",
+              text: `Only the Owner and the task's Admins (its creator, its approving Admin, the Admin who coordinates a freelancer who owns it) get the Drive links; the ${CREW} see names and sizes only. A file deleted in Drive shows "Removed in Drive". "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file.`,
+            },
+          ],
+          link: { href: "/approvals", label: "Open Approvals" },
+          keywords: ["files", "drive", "hand-in", "version", "photos", "videos", "open", "review"],
+        },
+        {
           id: "admin-task-stages",
           title: "Stages on a task",
           summary: "Add, remove and reorder a task’s stages.",
           blocks: [
             {
               kind: "text",
-              text: "Assignees tick stages as they go. The ticks lock once the task is marked done. A task with no stages says “No stages yet.” with Add stage beside it.",
+              text: "Assignees tick stages as they go. The ticks lock once the task is marked done. A task with no stages says “No stages yet.” with Add stage beside it. Once the task is complete, its stages fold to one line, such as “3 of 6 ticked when the task was completed”.",
             },
             {
               kind: "steps",
               steps: [
                 "Open the task.",
+                'Tap "Edit stages" beside the Stages heading. The controls appear on each stage, with "Add stage" under the list. Tap "Done editing" when you finish.',
                 "Add a stage, or open the menu on a stage to Remove it.",
                 {
                   text: "Use Move up and Move down to reorder, or drag the handle (highlighted).",
@@ -494,7 +532,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work.',
+              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
             },
           ],
           keywords: ["edit task", "cancel task", "reopen task"],

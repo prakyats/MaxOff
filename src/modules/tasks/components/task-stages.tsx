@@ -1,6 +1,13 @@
 "use client";
 
-import { Loader2Icon, MoreHorizontalIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ChevronRightIcon,
+  Loader2Icon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { useOptimistic, useState } from "react";
 
@@ -60,6 +67,7 @@ export function TaskStages({
   canManage,
   lockedNote,
   held = false,
+  completed = false,
 }: {
   taskId: string;
   stages: StageRow[];
@@ -72,7 +80,23 @@ export function TaskStages({
    * design pass). Editors still add, remove and move stages.
    */
   held?: boolean;
+  /**
+   * The task is complete (v5.0 layout, owner 18 Dec 2026): the checklist folds to one row, "3 of 6
+   * ticked when the task was completed", with no edit controls.
+   */
+  completed?: boolean;
 }) {
+  // v5.0 layout: the editors' controls (move, remove, add) sit behind one "Edit stages" button, an
+  // in-place view control (no history step, ARCHITECTURE §14.2 d).
+  const [editing, setEditing] = useState(false);
+  // Edit mode ends when the task moves on (handed in, sent back, held, completed): the controls
+  // never stay open under "Locked while it's with the reviewers" (walk 18 Dec, N2).
+  const stateKey = `${lockedNote ?? ""}|${held ? 1 : 0}|${completed ? 1 : 0}`;
+  const [editedIn, setEditedIn] = useState(stateKey);
+  if (editedIn !== stateKey) {
+    setEditedIn(stateKey);
+    setEditing(false);
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const online = useOnline();
   // A tick or a move shows at once and holds until the saved stages arrive with the action's
@@ -109,7 +133,7 @@ export function TaskStages({
       const next = moveItem(shown, from, to);
       moving.run(stage.id, to === 0 ? null : (next[to - 1]?.id ?? null), from, to);
     },
-    disabled: !canManage || pending || !online,
+    disabled: !canManage || !editing || pending || !online,
   });
   const [adding, setAdding] = useState(false);
   // Mounted from the first Add stage on, so its typed name survives a back (4B review L6).
@@ -128,6 +152,51 @@ export function TaskStages({
     setAdding(true);
   };
   const empty = shown.length === 0;
+  const edit = canManage && editing;
+
+  if (completed && !empty) {
+    return (
+      <details
+        data-slot="task-stages"
+        className="group border-border bg-card min-w-0 rounded-lg border"
+      >
+        <summary className="focus-visible:ring-ring flex min-h-[52px] cursor-pointer items-center gap-2 px-3 text-sm outline-none focus-visible:ring-2">
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">Stages</span>
+            <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
+              {done} of {stages.length} ticked when the task was completed
+            </span>
+          </span>
+          <ChevronRightIcon
+            aria-hidden
+            className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          />
+        </summary>
+        <ul className="border-border border-t" aria-label="Stages">
+          {shown.map((stage) => (
+            <li
+              key={stage.id}
+              data-slot="task-stage"
+              data-done={stage.done ? "true" : "false"}
+              className="border-border flex min-h-12 flex-col justify-center border-t px-3 py-2 first:border-t-0"
+            >
+              <span
+                className={cn(
+                  "text-sm break-words",
+                  stage.done && "text-muted-foreground line-through",
+                )}
+              >
+                {stage.name}
+              </span>
+              {stage.doneLine ? (
+                <span className="text-muted-foreground text-xs break-words">{stage.doneLine}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  }
 
   return (
     <section
@@ -151,17 +220,30 @@ export function TaskStages({
           No stages yet.
         </EmptyRow>
       ) : null}
-      <div
-        className={cn("flex flex-wrap items-baseline justify-between gap-x-3", empty && "hidden")}
-      >
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-3", empty && "hidden")}>
         <h2 id="task-stages-title" className="text-sm font-semibold">
           Stages
         </h2>
-        {stages.length > 0 ? (
-          <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
-            {done} of {stages.length} done
-          </span>
-        ) : null}
+        <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2">
+          {stages.length > 0 ? (
+            <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
+              {done} of {stages.length} done
+            </span>
+          ) : null}
+          {canManage && !empty ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
+              aria-pressed={editing}
+              data-slot="task-stages-edit"
+              onClick={() => setEditing((now) => !now)}
+            >
+              {editing ? null : <PencilIcon aria-hidden className="size-3.5" />}
+              {editing ? "Done editing" : "Edit stages"}
+            </Button>
+          ) : null}
+        </span>
       </div>
       {!empty ? (
         <ReorderList
@@ -216,7 +298,7 @@ export function TaskStages({
                   ) : null}
                 </span>
               </label>
-              {canManage && shown.length > 1 ? (
+              {edit && shown.length > 1 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -236,7 +318,7 @@ export function TaskStages({
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : null}
-              {canManage && !stage.done ? (
+              {edit && !stage.done ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -249,7 +331,7 @@ export function TaskStages({
                   <XIcon aria-hidden />
                 </Button>
               ) : null}
-              {canManage ? <DragHandle reorder={reorder} index={index} /> : null}
+              {edit ? <DragHandle reorder={reorder} index={index} /> : null}
             </ReorderItem>
           ))}
         </ReorderList>
@@ -261,7 +343,7 @@ export function TaskStages({
           {lockedNote}
         </p>
       ) : null}
-      {canManage && !empty ? (
+      {edit && !empty ? (
         <Button type="button" variant="secondary" className="h-11 self-start" onClick={addStage}>
           <PlusIcon aria-hidden />
           Add stage

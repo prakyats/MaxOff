@@ -18,6 +18,7 @@ import { acknowledgeTask, reviewTask, setTaskApprover, startTask } from "../acti
 import type { NextStep } from "../domain/page";
 import type { ActingFor } from "../domain/task";
 
+import { type RedoChoice, TaskRedoFiles } from "./task-redo-files";
 import { useTaskView } from "./task-view";
 
 /**
@@ -59,6 +60,9 @@ export function TaskNextStep({
   names,
   approverName,
   primaryName,
+  doneExtra,
+  handin = false,
+  redoChoices = [],
 }: {
   taskId: string;
   dueAt: string;
@@ -70,8 +74,21 @@ export function TaskNextStep({
   names: Record<string, string>;
   approverName: string | null;
   primaryName: string;
+  /** v5.0: what the Mark done sheet shows above the note (the hand-in's files), from the page. */
+  doneExtra?: ReactNode;
+  /**
+   * v5.0 (the sample §6): the task's type takes a hand-in, so Request changes asks the reviewer to
+   * name the files (WORKFLOWS §5C, Q5: the reason only, no file ticks).
+   */
+  handin?: boolean;
+  /**
+   * v5.0 (owner 18 Dec 2026): the latest handed-in version's files in Drive, for the reviewer to
+   * tick the ones to redo in Request changes.
+   */
+  redoChoices?: readonly RedoChoice[];
 }) {
   const { dialog, setDialog } = useTaskView();
+  const [redo, setRedo] = useState<Set<string>>(() => new Set());
   const keyboard = isKeyboardOpen(useKeyboard());
   const [doneLoaded, setDoneLoaded] = useState(false);
   const action = useAction(async (work: () => Promise<unknown>) => {
@@ -157,9 +174,13 @@ export function TaskNextStep({
   return (
     <>
       {buttons ? (
-        <StickyActions keyboardOpen={keyboard} className="md:justify-start">
-          <div data-slot="task-next-step" className="flex min-w-0 flex-col gap-2">
-            <div className="flex gap-2 *:flex-1 md:*:flex-none">{buttons}</div>
+        <StickyActions keyboardOpen={keyboard} className="md:w-full md:justify-start">
+          <div data-slot="task-next-step" className="flex min-w-0 flex-col gap-2 md:w-full">
+            {/* A laptop's right-column action box stacks them, full width, the solid one first
+                (v5.0 layout, owner 18 Dec 2026); a phone's bar keeps them side by side. */}
+            <div className="flex gap-2 *:flex-1 md:flex-col-reverse md:*:w-full md:*:flex-none">
+              {buttons}
+            </div>
             <ActionStatus action={action} />
           </div>
         </StickyActions>
@@ -174,6 +195,8 @@ export function TaskNextStep({
           onBehalfOf={done.onBehalfOf}
           forName={forName(done)}
           completes={done.completes}
+          extra={doneExtra}
+          handin={handin}
         />
       ) : null}
 
@@ -196,18 +219,41 @@ export function TaskNextStep({
       />
       <ReasonDialog
         open={dialog === "reject"}
-        onOpenChange={(open) => setDialog(open ? "reject" : null)}
+        onOpenChange={(open) => {
+          if (!open) setRedo(new Set());
+          setDialog(open ? "reject" : null);
+        }}
         title="Request changes"
-        description={`${primaryName} sees this reason and marks it done again once it's fixed.`}
+        description={
+          handin
+            ? `${primaryName} sees this reason and marks it done again once it's fixed. New files go into the next version.`
+            : `${primaryName} sees this reason and marks it done again once it's fixed.`
+        }
         label="What needs to change?"
-        placeholder="Say what to fix."
+        placeholder={
+          handin && redoChoices.length > 0
+            ? "Say what to fix."
+            : handin
+              ? "Name the files that need changes, and say what to fix."
+              : "Say what to fix."
+        }
         submitLabel="Request changes"
         onSubmit={async (reason) =>
-          toastResult(await reviewTask({ taskId, decision: "rejected", reason }), {
-            success: "Changes requested",
-          })
+          toastResult(
+            await reviewTask({
+              taskId,
+              decision: "rejected",
+              reason,
+              ...(handin && redoChoices.length > 0 ? { redoFileIds: [...redo] } : {}),
+            }),
+            { success: "Changes requested" },
+          )
         }
-      />
+      >
+        {handin ? (
+          <TaskRedoFiles files={redoChoices} ticked={redo} onTickedChange={setRedo} />
+        ) : null}
+      </ReasonDialog>
       <ConfirmDialog
         destructive
         open={dialog === "takeOver"}
