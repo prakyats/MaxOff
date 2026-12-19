@@ -417,7 +417,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Approvals shows one group for you: Tasks to check. Each row has Review and Approve; with one task waiting its Approve is the green one, with two or more “Approve all” is. With nothing to check, Approvals offers “Tasks to check”, which opens All tasks on its “With the reviewers” filter.",
+              text: "Approvals shows one group for you: Tasks to check. Each row has Review and Approve; with one task waiting its Approve is the green one, with two or more “Approve all” is. Review opens the hand-in with “Open the task”, “Request changes…” and a green Approve, with the same Undo. With nothing to check, Approvals offers “Tasks to check”, which opens All tasks on its “With the reviewers” filter.",
             },
             {
               kind: "steps",

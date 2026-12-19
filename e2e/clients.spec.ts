@@ -128,6 +128,45 @@ test.describe("the Owner", () => {
     await expect(page).not.toHaveURL(/q=/);
   });
 
+  test("a paused client with open work is named under the Active list, and a tap shows it (v4.7.2)", async ({
+    page,
+  }, info) => {
+    const paused = nameOf(info, "Paused work");
+    const id = await seedClient(paused, USERS.admin.email);
+    await activateAsOwner(id);
+    await rpcAs(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: id,
+      name: "Monthly posts",
+      recurrence: "monthly",
+      stages: [],
+      items: ["Post", "Reel"],
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_pause", { client_id: id });
+
+    await page.goto("/clients");
+    await hydrated(page);
+    const search = page.locator('[data-slot="data-search"] input');
+    await search.fill(`(${info.project.name})`);
+    const list = page.locator(
+      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
+    );
+    await expect(list).not.toContainText(paused);
+    // The Active list says a client it hides still has open work, never out of sight (the
+    // Owner's audit, 19 Dec 2026). Other tests' clients may count too, so the number is a pattern.
+    const hidden = page.locator('[data-slot="clients-hidden-with-work"]');
+    await expect(hidden).toHaveText(/^\+\d+ other clients? with open work \(.*\d+ Paused.*\)$/);
+    await hidden.click();
+    await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
+    await expect(page).toHaveURL(/state=all/);
+    await expect(hidden).toBeHidden();
+    // Its line counts the open deliverables of every cycle: two, none done.
+    const row =
+      info.project.name === "desktop"
+        ? list.locator("tr", { hasText: paused })
+        : list.locator('[data-slot="data-card"]', { hasText: paused });
+    await expect(row).toContainText("2 open");
+  });
+
   test("edits the details through the edit pattern, naming each change", async ({ page }, info) => {
     const name = nameOf(info, "Details");
     const id = await seedClient(name);

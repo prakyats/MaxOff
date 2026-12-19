@@ -781,7 +781,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("A toast appears with Undo. You have 6 seconds to take it back."),
             note(
-              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and "Open the task" and "Request changes…" for tasks.',
+              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and, for tasks, "Open the task", "Request changes…" and a green Approve, which closes the sheet with the same Undo.',
             ),
           ],
           keywords: ["approve", "undo", "review", "reject"],
