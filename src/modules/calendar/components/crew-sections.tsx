@@ -17,7 +17,7 @@ import { TypeDot } from "./calendar-chip";
  * dot, the time and who booked it, never a title, a client or a location: the data holds none),
  * who is **On leave**, who has a **Leave requested** and who is **Free**. "Everyone is available"
  * stands alone, and only when nobody is busy, on leave or waiting on a request. Two looks:
- * - `card`: the laptop Day's side card, each booking on two lines;
+ * - `card`: the laptop Day's side card, each booking on two lines, the names inline;
  * - `phone`: the phone's day and the laptop's day popup (at most 420 px since the owner's
  *   approval of 19 Dec 2026), "Crew busy · n" as a card of the same two-line rows, then
  *   "On leave · names", "Leave requested · names" and "Free · names".
@@ -50,8 +50,11 @@ function BusyRow({ row }: { row: CrewBusyRow }) {
   );
 }
 
-/** "On leave", "Leave requested" (when anyone has asked) and "Free", each with its names. */
-function Names({ crew, inline }: { crew: CrewDay; inline: boolean }) {
+/**
+ * "On leave · names", "Leave requested · names" (when anyone has asked) and "Free · names", inline
+ * in both looks, so a two-word label never wraps in a narrow label column (owner's check, 19 Dec 2026).
+ */
+function Names({ crew }: { crew: CrewDay }) {
   const lists = [
     { slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) },
     { slot: "calendar-free", label: "Free", names: crew.free.map((person) => person.name) },
@@ -65,21 +68,14 @@ function Names({ crew, inline }: { crew: CrewDay; inline: boolean }) {
     });
   }
   return (
-    <dl
-      data-slot="calendar-away-free"
-      className={cn(
-        "text-sm",
-        inline ? "flex flex-col gap-2" : "grid grid-cols-[5.5rem_minmax(0,1fr)] gap-y-2",
-      )}
-    >
+    <dl data-slot="calendar-away-free" className="flex flex-col gap-2 text-sm">
       {lists.map((list) => (
-        <div key={list.slot} data-slot={list.slot} className={inline ? "min-w-0" : "contents"}>
-          <dt className={cn("font-semibold", inline && "inline")}>{list.label}</dt>
-          {inline ? <span className="text-muted-foreground"> · </span> : null}
+        <div key={list.slot} data-slot={list.slot} className="min-w-0">
+          <dt className="inline font-semibold">{list.label}</dt>
+          <span className="text-muted-foreground"> · </span>
           <dd
             className={cn(
-              "min-w-0 break-words",
-              inline && "inline",
+              "inline min-w-0 break-words",
               list.names.length === 0 && "text-muted-foreground",
             )}
           >
@@ -149,7 +145,7 @@ export function CrewSections({
           </ul>
         )}
       </section>
-      <Names crew={crew} inline={look === "phone"} />
+      <Names crew={crew} />
     </>
   );
 }
