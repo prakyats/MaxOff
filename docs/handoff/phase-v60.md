@@ -6,7 +6,10 @@
 - `pnpm typecheck` green; migration applies on `pnpm db:start`.
 - **First deliverable done:** `docs/design/v60-new-task-sample.html` on the docs-only branch `design-v60-new-task` (44d3193, from origin/main), real renders of before (main) and after (re-fit), laptop 1280 + phone 375, light + dark. Waiting for advisor push approval and owner approval.
 - **Found while rendering (fix next):** laptop, deadline type: the form column stretches to the picker's height, leaving a gap above "Who's on it?".
-- Next: fix the gap → `pnpm db:reset` → `pnpm check` → touched e2e (calendar, tasks, task-requests, type-first-tasks at desktop/mobile/mobile-lg) → hold. Push only on the advisor's GO after fix-v471 merges.
+- **19 Dec, later:** gap fixed (4ebe6f3); sample re-shot, pushed as design-v60-new-task @77d3fa8 (advisor-approved). **Owner approved the New task form** (recorded: kickoff-decisions, e37d6a3). `pnpm check` green on 4ebe6f3 (3634 unit, 9121 pgTAP); touched e2e green (212 passed, 0 failed); main 7e1ff16 merged (dee8720).
+- **Calendar sample:** `docs/design/v60-calendar-sample.html` on design-v60-new-task @891a2b9 (local; push needs advisor approval). Admin, before/after, 1280 + 375, light + dark.
+- Sample tooling (not committed): a Playwright script signing in, a local fixture (rename 7 seeded people, deactivate the rest, two bookings, leave; `org_settings.working_hours_on=false`). Rebuild it from the notes above if needed.
+- Old next line: fix the gap → `pnpm db:reset` → `pnpm check` → touched e2e (calendar, tasks, task-requests, type-first-tasks at desktop/mobile/mobile-lg) → hold. Push only on the advisor's GO after fix-v471 merges.
 
 
 Branch `phase-v60`, PR #154. The calendar says, for every day, who is busy, who is on leave and who is free; New task asks the type first and shows who is free at that time. Release notes: `docs/RELEASE-NOTES.md` "v6.0: Admin calendar". Walk: `docs/handoff/v6.0-owner-walk-script.md`.
