@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  ChevronRightIcon,
-  Loader2Icon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronRightIcon, Loader2Icon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useOptimistic, useState } from "react";
 
@@ -19,18 +12,17 @@ import { OFFLINE_BANNER_ID, useOnline } from "@/core/ui/connection/online";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/core/ui/primitives/dropdown-menu";
+import { AfterPage } from "@/core/ui/lazy/after-page";
+import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
 import { moveItem } from "@/core/ui/reorder/reorder-math";
-import { DragHandle, ReorderItem, ReorderList, ReorderMenuItems } from "@/core/ui/reorder/reorder";
-import { useReorder } from "@/core/ui/reorder/use-reorder";
+import { DragHandle, ReorderItem, ReorderList } from "@/core/ui/reorder/reorder";
+import { type Reorder, useReorder } from "@/core/ui/reorder/use-reorder";
 import { toastResult } from "@/core/ui/toast";
 
 import { moveTaskStage, removeTaskStage, tickStage } from "../actions/tasks";
 import type { ActingFor } from "../domain/task";
+
+import { StageMoveTrigger } from "./task-stage-move-trigger";
 
 /** Loaded on the first tap of Add stage, not with the page (4B review S12). */
 const AddStageDialog = dynamic(
@@ -299,24 +291,12 @@ export function TaskStages({
                 </span>
               </label>
               {edit && shown.length > 1 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-11 shrink-0"
-                      aria-label={`Move ${stage.name}`}
-                      data-slot="task-stage-menu"
-                      disabled={pending || !online}
-                    >
-                      <MoreHorizontalIcon aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-48" title={stage.name}>
-                    <ReorderMenuItems reorder={reorder} index={index} />
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <StageMove
+                  name={stage.name}
+                  disabled={pending || !online}
+                  reorder={reorder}
+                  index={index}
+                />
               ) : null}
               {edit && !stage.done ? (
                 <Button
@@ -375,5 +355,32 @@ export function TaskStages({
         }
       />
     </section>
+  );
+}
+
+/**
+ * A stage's ⋯ menu (Move up, Move down) loads **after the page** (ARCHITECTURE §19; it freed the
+ * task page's first load, the advisor's standing item of Dec 2026): until it arrives the same
+ * button stands in, and a tap opens the menu as soon as its code is there (`menuStandInPress`).
+ */
+const loadStageMove = () => import("./task-stage-move-menu").then((module) => module.StageMoveMenu);
+
+function StageMove(props: { name: string; disabled: boolean; reorder: Reorder; index: number }) {
+  const [wanted, setWanted] = useState(false);
+  return (
+    <AfterPage
+      load={loadStageMove}
+      props={{ ...props, defaultOpen: wanted }}
+      fallback={
+        <StageMoveTrigger
+          name={props.name}
+          disabled={props.disabled}
+          aria-haspopup="menu"
+          aria-expanded={false}
+          data-state="closed"
+          {...menuStandInPress(() => setWanted(true))}
+        />
+      }
+    />
   );
 }

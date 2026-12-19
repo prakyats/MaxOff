@@ -31,7 +31,8 @@ import {
 } from "@/core/ui/primitives/select";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { moveItem } from "@/core/ui/reorder/reorder-math";
-import { DragHandle, ReorderItem, ReorderList, ReorderMenuItems } from "@/core/ui/reorder/reorder";
+import { DragHandle, ReorderItem, ReorderList } from "@/core/ui/reorder/reorder";
+import { ReorderMenuItems } from "@/core/ui/reorder/reorder-menu";
 import { useReorder } from "@/core/ui/reorder/use-reorder";
 
 import {

@@ -12,7 +12,8 @@ import {
 } from "@/core/ui/primitives/dropdown-menu";
 import { Input } from "@/core/ui/primitives/input";
 
-import { DragHandle, ReorderItem, ReorderList, ReorderMenuItems } from "./reorder";
+import { DragHandle, ReorderItem, ReorderList } from "./reorder";
+import { ReorderMenuItems } from "./reorder-menu";
 import { moveItem } from "./reorder-math";
 import { useReorder } from "./use-reorder";
 
