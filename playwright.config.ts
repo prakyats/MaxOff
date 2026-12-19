@@ -33,7 +33,8 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * v1.9 W4: the working hours turn on an organisation-wide switch (`org_settings.working_hours_on`)
  * and set the day's start and end around the run's own clock, which every Start day and End day
  * of the other specs would feel. So the suite runs with the switch off (`global-setup.ts`) and
- * these specs run alone, one file at a time, after every other project (like owner-bulk).
+ * these specs run alone, one file at a time, after every other project (like owner-bulk); in CI,
+ * alone on their own runners and databases, one width each (ci.yml shards 13-15).
  * v4.0: Settings → Google Drive joins them for the same reason: the connection is one row per
  * organisation (`drive_account`), which its spec sets and clears; v5.0's hand-in spec sets it too.
  */
@@ -339,8 +340,8 @@ export default defineConfig({
     },
     {
       // v1.9 W4 (WORKING_HOURS_SPECS above): alone, after owner-bulk, one test at a time, at the
-      // laptop width, then 375 px, then 430 px. CI runs the three after push-cron with
-      // `--no-deps` (ci.yml).
+      // laptop width, then 375 px, then 430 px. CI runs each width alone on its own runner and
+      // database (shards 13-15), after the sign-ins, with `--no-deps` (ci.yml).
       name: "working-hours",
       dependencies: ["owner-bulk"],
       testMatch: WORKING_HOURS_SPECS,

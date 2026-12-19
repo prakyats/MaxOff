@@ -71,6 +71,7 @@ on:
           - upload-roundtrip
           - upload-pentest
           - staging-screenshots
+          - walk
       samples:
         description: "perf-probe: samples per route and connection kind"
         type: string
@@ -104,7 +105,7 @@ on:
         type: string
         default: ""
       also:
-        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record)"
+        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record). walk: the walk's name (e2e/walks/<name>.walk.ts)"
         type: string
         default: ""
       production:
@@ -1291,4 +1292,55 @@ jobs:
         with:
           name: staging-shots-${{ github.run_id }}
           path: ${{ runner.temp }}/shots
+          retention-days: 7
+
+  # The builder's walk (CLAUDE.md "builder walks it first", ci-speedup 19 Dec 2026): one named walk,
+  # `e2e/walks/<also>.walk.ts`, with real taps, at the laptop width and at 375 px, against a BRANCH
+  # PREVIEW (`base_url`, a *.workers.dev address), signed in as the first active staging member of
+  # `role` (the staging screenshots' sign-in, scripts/lib/staging-signin.mjs). Staging only: the
+  # walk's setup refuses any other host and production's Supabase project. Every step is traced
+  # and screenshotted; the report is the artifact.
+  walk:
+    name: walk
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'walk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Walk the branch preview
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          WALK_BASE: ${{ inputs.base_url }}
+          WALK_ROLE: ${{ inputs.role }}
+          WALK: ${{ inputs.also }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$WALK_BASE" | grep -Eqx 'https://[a-z0-9-]+-maxoff-staging\.[a-z0-9-]+\.workers\.dev/?'; then
+            echo "::error::base_url must be a branch preview of staging (https://<name>-maxoff-staging.<sub>.workers.dev)."
+            exit 1
+          fi
+          if ! printf '%s' "$WALK" | grep -Eqx '[a-z0-9-]{1,60}' || [ ! -f "e2e/walks/$WALK.walk.ts" ]; then
+            echo "::error::also must name a walk in e2e/walks (e.g. smoke for e2e/walks/smoke.walk.ts)."
+            exit 1
+          fi
+          pnpm exec playwright test --config playwright.walk.config.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-${{ inputs.also }}-${{ github.run_id }}
+          path: |
+            walk-report
+            test-results
+          if-no-files-found: ignore
           retention-days: 7

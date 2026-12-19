@@ -90,7 +90,7 @@ jobs:
       # Whether the Playwright shards run (owner 3 Dec 2026: faster CI). Always, except on a push to
       # main that is a merge commit whose tree is exactly its second parent's (the pull request's
       # head: nothing on main was missing from it, so the merge is the code the pull request's run
-      # tested) AND whose every shard check run on that head, `playwright (shard N/12)` for each N,
+      # tested) AND whose every shard check run on that head, `playwright (shard N/15)` for each N,
       # concluded `success`. Each shard is read by its own name, never the aggregate `playwright`
       # (which passes when the shards were skipped). Anything else (a squash, a tree that differs,
       # a shard missing, red, still running or unreadable) runs them in full. `check` and `pgTAP`
@@ -100,7 +100,7 @@ jobs:
         if: steps.diff.outputs.code == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SHARDS: "12"
+          SHARDS: "15"
         run: |
           set -euo pipefail
           run_them() { echo "e2e=true" >> "$GITHUB_OUTPUT"; echo "The Playwright shards run: $1"; exit 0; }
@@ -215,9 +215,15 @@ jobs:
   # rows), and a dependency chain is never split, so sharding it with the rest put ~98% of the
   # suite in shard 1. The shards therefore run every project but it, and the last shard (12) runs
   # it afterwards with `--no-deps`, alone, on its own database, then push-cron after it.
+  # The working hours (and the Drive, upload and hand-in specs that share their reason) ran after
+  # push-cron in shard 12 until 19 Dec 2026, 17-21 of its 25-32 minutes while every other shard
+  # took 8-15 (ci-speedup, owner 19 Dec: "reduce the time from built to live, but everything
+  # tested properly"). Since then three more runners take them, one width each, still alone on
+  # their own database and one worker: shard 13 at 1280 px, 14 at 375, 15 at 430. Shards 1-12
+  # split the rest exactly as before (`--shard=N/12`).
   # The required check is the `playwright` job below, not these.
   e2e:
-    name: playwright (shard ${{ matrix.shard }}/12)
+    name: playwright (shard ${{ matrix.shard }}/15)
     needs: changes
     # The full run: pull requests, pushes to main (before Deploy), and a dispatch with "full
     # tests" on. A push to a phase branch skips it; /run-phase dispatches it once per unit. A
@@ -238,7 +244,15 @@ jobs:
       # Every shard always finishes, so one red run shows every failure.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        # Shards 13-15: the working hours' projects, one width each (WORKING_HOURS_SPECS).
+        include:
+          - shard: 13
+            hours: working-hours
+          - shard: 14
+            hours: working-hours-375
+          - shard: 15
+            hours: working-hours-430
     steps:
       # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
       # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
@@ -320,7 +334,8 @@ jobs:
       - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
       # A blob report per shard (the `playwright` job merges them into one HTML report); the
       # github reporter keeps failures annotated on the run. One worker per shard, never more.
-      - run: >-
+      - if: matrix.shard <= 12
+        run: >-
           pnpm test:e2e --shard=${{ matrix.shard }}/12 --workers=1 --reporter=github,blob
           --project=setup --project=desktop --project=mobile --project=mobile-lg --project=production
       - name: Approve all (owner-bulk), alone, after the rest of shard 12
@@ -338,15 +353,24 @@ jobs:
         run: |
           pnpm test:e2e --project=push-cron --no-deps --reporter=github,blob
           mv blob-report-push-cron/*.zip blob-report/report-push-cron.zip
-      # v1.9 W4: the working hours switch the whole organisation's rules on, so alone, at the end,
-      # one test at a time at each width (playwright.config.ts WORKING_HOURS_SPECS).
-      - name: Working hours (working-hours at 1280, 375 and 430), alone, after push-cron
-        if: matrix.shard == 12
+      # v1.9 W4: the working hours switch the whole organisation's rules on, so alone, one test at
+      # a time, on a database nothing else uses: shards 13-15 run nothing else (see above). The
+      # sign-ins first (`setup`, which the sharded step runs everywhere else), then the one width.
+      - name: Sign-ins (setup), before the working hours
+        if: matrix.hours
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-setup
+        run: |
+          pnpm test:e2e --project=setup --workers=1 --reporter=github,blob
+          mkdir -p blob-report
+          mv blob-report-setup/*.zip "blob-report/report-setup-${{ matrix.shard }}.zip"
+      - name: Working hours (${{ matrix.hours }}), alone, after the sign-ins
+        if: matrix.hours
         env:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-working-hours
         run: |
-          pnpm test:e2e --project=working-hours --project=working-hours-375 --project=working-hours-430 --no-deps --workers=1 --reporter=github,blob
-          mv blob-report-working-hours/*.zip blob-report/report-working-hours.zip
+          pnpm test:e2e --project=${{ matrix.hours }} --no-deps --workers=1 --reporter=github,blob
+          mv blob-report-working-hours/*.zip "blob-report/report-${{ matrix.hours }}.zip"
       - if: always()
         run: pnpm supabase stop --no-backup
       - if: always()
@@ -358,10 +382,10 @@ jobs:
           path: blob-report
           retention-days: 7
 
-  # The required check keeps its name: green only when all twelve shards passed (or the e2e run was
+  # The required check keeps its name: green only when all fifteen shards passed (or the e2e run was
   # skipped by the rules above, which a required check counts as passed anyway). A matrix job's
-  # result is `success` only when every one of its twelve shards succeeded; a matrix job skipped
-  # by its `if` is one skipped job (`skipped`), which passes here. It also merges the twelve
+  # result is `success` only when every one of its fifteen shards succeeded; a matrix job skipped
+  # by its `if` is one skipped job (`skipped`), which passes here. It also merges the fifteen
   # shards' blob reports into the one HTML report, `playwright-report`.
   playwright:
     name: playwright
@@ -395,7 +419,7 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-      - name: All twelve shards passed
+      - name: All fifteen shards passed
         if: always()
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -406,7 +430,7 @@ jobs:
             echo "::error::The changes job did not succeed, so nothing was tested."; exit 1
           fi
           if [ "$SHARDS" != "success" ] && [ "$SHARDS" != "skipped" ]; then
-            echo "::error::One of the twelve Playwright shards did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
+            echo "::error::One of the fifteen Playwright shards did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
           fi
 
   # The speed A/B (owner 3 Dec 2026: the same-machine A/B the speed gate has used since v2.5, run
