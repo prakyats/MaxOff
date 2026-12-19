@@ -238,11 +238,14 @@ test.describe("Crew: My Day (6.1)", () => {
     await expect(page.locator('[data-slot="my-day-empty"]')).toHaveText("Nothing needs you today.");
   });
 
-  test("the Owner has no day: My Day is not theirs", async ({ page }, info) => {
+  test("the Owner has no day: My Day sends them to Today", async ({ page, reloadGuard }, info) => {
     test.skip(info.project.name !== "desktop", "one check is enough");
     await signIn(page, USERS.owner.email, USERS.owner.password);
+    // Today, the Owner's home, never No access (the Owner's re-check, 19 Dec 2026). The redirect is
+    // answered after the shell has streamed, so Next finishes it as a document load.
+    reloadGuard.allow(/\/today$/);
     await page.goto("/my-day");
-    await expect(page).toHaveURL(/\/forbidden(\?|$)/);
+    await expect(page).toHaveURL(/\/today$/);
   });
 
   test("a tap while My Day re-reads moves to its screen without loading the page in full", async ({
