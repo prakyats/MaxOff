@@ -10,7 +10,7 @@ import { WALK_STATE } from "./state";
  * refuses any address but a *.workers.dev preview and production's Supabase project.
  */
 export default async function signIn(): Promise<void> {
-  const { cookies, email } = await stagingSession({
+  const { cookies } = await stagingSession({
     base: process.env.WALK_BASE ?? "",
     role: process.env.WALK_ROLE ?? "owner",
     supabaseUrl: process.env.SUPABASE_URL,
@@ -19,7 +19,6 @@ export default async function signIn(): Promise<void> {
   });
   mkdirSync(dirname(WALK_STATE), { recursive: true });
   writeFileSync(WALK_STATE, JSON.stringify({ cookies, origins: [] }));
-  process.stderr.write(
-    `walk: signed in as the first active ${process.env.WALK_ROLE ?? "owner"} (${email.replace(/^(.).*@/, "$1…@")})\n`,
-  );
+  // No email, not even masked: the repository and its CI logs are public.
+  process.stderr.write(`walk: signed in as the first active ${process.env.WALK_ROLE ?? "owner"}\n`);
 }
