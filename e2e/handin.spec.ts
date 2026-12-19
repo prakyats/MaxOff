@@ -707,6 +707,11 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     ).toHaveText("Left out", {
       timeout: 500,
     });
+    // And its Leave out goes with it (the Owner's check, 19 Dec 2026: it stayed about 1.8 s).
+    // (The element itself: the open confirm hides the page from the accessibility tree.)
+    await expect(listed.locator('[data-slot="handin-leave-out"]')).toHaveCount(0, {
+      timeout: 500,
+    });
     expect(await most).toBeLessThanOrEqual(1);
     await fakeGoogle("slow/0");
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
@@ -720,6 +725,46 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
         .filter({ visible: true }),
     ).toHaveCount(0);
     await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+  });
+
+  test("the row's Leave out is one button from adding to sending: a tap as the server answers is never lost", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}onebutton`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    // The start answer is on its way; the row's Leave out is already there.
+    await fakeGoogle("slow/1500");
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addThroughPanel(page, [{ name: "swap.jpg", bytes: 6 * 1024 * 1024 }]);
+    const early = card(page).locator('[data-slot="handin-local-file"]:not([data-known])', {
+      hasText: "swap.jpg",
+    });
+    const before = await early.getByRole("button", { name: "Leave out swap.jpg" }).elementHandle();
+    await fakeGoogle("slow/0");
+    const known = card(page).locator('[data-slot="handin-local-file"][data-known]', {
+      hasText: "swap.jpg",
+    });
+    await expect(known).toHaveCount(1);
+    // The same button, not a new one put in its place as the file id arrived (the Owner's check,
+    // 19 Dec 2026: a tap at that instant opened nothing).
+    const after = await known.getByRole("button", { name: "Leave out swap.jpg" }).elementHandle();
+    expect(await before!.evaluate((node, other) => node === other && node.isConnected, after)).toBe(
+      true,
+    );
+    // Known now: it asks first.
+    await known.getByRole("button", { name: "Leave out swap.jpg" }).click();
+    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
+    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - swap.jpg");
+    await fakeGoogle("rate/0");
   });
 
   test("Leave out before the file is known stops it at once, without a confirm: left out, nothing kept, no second session", async ({
