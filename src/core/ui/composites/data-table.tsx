@@ -11,6 +11,7 @@ import {
   type RowSelectionState,
   type SortingState,
   useReactTable,
+  type RowData,
 } from "@tanstack/react-table";
 import {
   ArrowDownIcon,
@@ -71,6 +72,15 @@ import {
 import { DrillLink } from "./drill-link";
 import { EmptyState } from "./empty-state";
 import { LoadingState } from "./loading-state";
+
+declare module "@tanstack/react-table" {
+  // A column's own cell class, e.g. a long title that may wrap so the table fits its card
+  // (All tasks' Type column was cut at 1280 px, the Owner's audit of 19 Dec 2026).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generics must match TanStack's
+  interface ColumnMeta<TData extends RowData, TValue> {
+    cellClassName?: string;
+  }
+}
 
 /**
  * A checkbox column for row selection. Spread it first in `columns` and pass
@@ -399,7 +409,10 @@ export function DataTable<TData>({
                     className={cn(onRowClick && "cursor-pointer")}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell
+                        key={cell.id}
+                        className={cell.column.columnDef.meta?.cellClassName}
+                      >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}

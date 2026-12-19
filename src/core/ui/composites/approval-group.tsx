@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
 import type { Result } from "@/core/errors/result";
+import type { StatusTone } from "@/core/lib/status-tones";
 import { cn } from "@/core/lib/utils";
 import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
@@ -57,6 +58,8 @@ export type ApprovalRow = {
   /** The dot's status key and the word beside it (a dot plus a word, never colour alone). */
   status: string;
   statusLabel: string;
+  /** Overrides the status key's tone, e.g. an on-time Present waiting for the Owner (v4.7.2). */
+  statusTone?: StatusTone | undefined;
   /** The Undo toast's text, e.g. "Approved Asha's present". */
   approvedLabel: string;
   /** A marker beside the status, e.g. a task's unread comments (Kickoff 4 decision 28). */
@@ -355,6 +358,7 @@ export function ApprovalGroup<T>({
                 <StatusBadge
                   status={isHeld ? "approved" : row.status}
                   label={isHeld ? "Approved" : row.statusLabel}
+                  {...(!isHeld && row.statusTone ? { tone: row.statusTone } : {})}
                   className="max-w-full flex-none! self-center"
                 />
                 <Button variant="secondary" onClick={() => onReview(row.id)} disabled={isHeld}>

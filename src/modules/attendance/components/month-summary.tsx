@@ -427,7 +427,7 @@ export function TeamMonthGlance({
           value={facts.leftUnanswered}
           label="Left early, not answered"
         />
-        <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Overtime notes" />
+        <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Late finish notes" />
         <FactBox
           slot="team-month-comp"
           value={dayFigure(facts.compEarned)}
@@ -567,7 +567,7 @@ export function TeamMonthGlanceSkeleton() {
                 [
                   "Late starts · 4 people",
                   "Left early, not answered",
-                  "Overtime notes",
+                  "Late finish notes",
                   "Comp leave earned · 0 used",
                 ][box] ?? "",
               )}

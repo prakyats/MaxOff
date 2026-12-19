@@ -1,4 +1,5 @@
 import { formatIST, type ISODate } from "@/core/time";
+import { NO_DELIVERABLES_LINE } from "./items";
 
 import type { ItemState } from "./types";
 
@@ -120,7 +121,7 @@ export function meterLine(meter: CycleMeter, cancelledAt: string | null = null):
     if (closed === 0) return `${when} · ${done} ${noun(done)} done`;
     return `${when} · ${done} ${noun(done)} done, ${closed} closed`;
   }
-  if (meter.deliverables.total === 0) return "No deliverables in this cycle.";
+  if (meter.deliverables.total === 0) return NO_DELIVERABLES_LINE;
   const deliverables = `${meter.deliverables.done} of ${plural(meter.deliverables.total, "deliverable", "deliverables")} done`;
   if (meter.stages.total === 0) return deliverables;
   return `${meter.stages.done} of ${plural(meter.stages.total, "stage", "stages")} · ${deliverables}`;

@@ -82,7 +82,7 @@ export function TeamCard({
         <LandingCell
           slot="team-overtime"
           figure={team.overtime.notes}
-          label={team.overtime.notes === 1 ? "Overtime note" : "Overtime notes"}
+          label={team.overtime.notes === 1 ? "Late finish note" : "Late finish notes"}
           second={team.overtime.second}
         />
       </div>

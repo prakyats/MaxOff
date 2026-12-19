@@ -89,6 +89,23 @@ export function pendingLabel(day: PendingDay): string {
   return label;
 }
 
+/**
+ * An on-time Present waiting for the Owner reads neutral, not amber (owner 19 Dec 2026, v4.7.2):
+ * the person chose Present, started and wasn't late (no late minutes), and nothing about the day is odd
+ * (not proposed, not a day off, not on leave). A proposed absence, a late start, a half day and a
+ * leave choice keep the waiting amber. Only the pending row's chip; Present stays green elsewhere.
+ */
+export function pendingNeedsNoLook(day: PendingDay): boolean {
+  return (
+    day.submittedChoice === "present" &&
+    !day.proposedBySystem &&
+    day.startedAt !== null &&
+    (day.lateMinutes ?? null) === null &&
+    !day.isDayOff &&
+    !day.onApprovedLeave
+  );
+}
+
 /** The row's second line: the date, and when they started. */
 export function pendingSubtitle(day: PendingDay, today: string): string {
   const date = day.workDate === today ? "Today" : historyDate(day.workDate);

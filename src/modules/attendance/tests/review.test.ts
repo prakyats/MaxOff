@@ -9,6 +9,7 @@ import {
   pendingDayRows,
   pendingDetail,
   pendingLabel,
+  pendingNeedsNoLook,
   pendingOutcome,
   sortPending,
   isRoutineDay,
@@ -674,6 +675,22 @@ describe("v3.2 Today: the routine days and the In count", () => {
     );
     expect(isRoutineDay(pending({ startedAt: STARTED, isDayOff: true }), true)).toBe(false);
     expect(isRoutineDay(pending({ startedAt: STARTED, onApprovedLeave: true }), true)).toBe(false);
+  });
+
+  it("v4.7.2: only an on-time Present reads neutral on its pending chip; the rest stay amber", () => {
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED }))).toBe(true);
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, note: "Worked from home" }))).toBe(
+      true,
+    );
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, lateMinutes: 12 }))).toBe(false);
+    expect(pendingNeedsNoLook(pending({ startedAt: null }))).toBe(false);
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, proposedBySystem: true }))).toBe(false);
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, submittedChoice: null }))).toBe(false);
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, submittedChoice: "half_day" }))).toBe(
+      false,
+    );
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, isDayOff: true }))).toBe(false);
+    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, onApprovedLeave: true }))).toBe(false);
   });
 
   it("a day with no set hours is never routine: no late minutes does not mean on time (M5)", () => {

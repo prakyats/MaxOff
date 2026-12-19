@@ -564,7 +564,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open a task. The top shows its state as a chip (beside the title on a laptop) and its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
+                'Open a task. The top shows its state as a chip (beside the title on a laptop) and, for a High or Urgent task, its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
                 "Read the box under it. It says what is needed from you.",
                 'Switch between "Work" (the Hand-in panel, the brief and "Stages", always in that order), "Chat" and "Details" (who is on it and about the task). On a laptop window wide enough for two columns, Details sits on the right, under a box with what is needed from you and your next step (such as Mark done); a narrower window shows that box at the top of the work and Details at the end. On a phone your next step is the bar at the bottom. The clock in the header opens the task\'s History, where your own changes read "You".',
               ],

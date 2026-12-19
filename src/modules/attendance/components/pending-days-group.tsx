@@ -19,6 +19,7 @@ import {
   approvedLabel,
   pendingDetail,
   pendingLabel,
+  pendingNeedsNoLook,
   pendingOutcome,
   pendingStart,
   pendingSubtitle,
@@ -125,6 +126,8 @@ export function PendingDaysGroup({
               : pendingSubtitle(day, today),
           status: "pending_review",
           statusLabel: pendingLabel(day),
+          // An on-time Present reads neutral: nothing about it needs a look (v4.7.2).
+          statusTone: pendingNeedsNoLook(day) ? "neutral" : undefined,
           approvedLabel: approvedLabel(day),
           waiting: waiting?.[day.id],
         }))}

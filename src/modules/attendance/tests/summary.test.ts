@@ -61,7 +61,7 @@ describe("summaryLines (PRODUCT §4.18, in its order)", () => {
       "Comp leave used",
       "Additional leave",
       "Days off worked",
-      "Overtime notes",
+      "Late finish notes",
       "Comp leave credits",
     ]);
   });
@@ -199,7 +199,7 @@ describe("the Month report's declutter (owner, 3 Dec 2026)", () => {
     };
     expect(monthAlso({ hours, overtimeNotes: 2, creditsGranted: 1 })).toEqual([
       { key: "unanswered", words: "1 left early, not answered", tone: "attention" },
-      { key: "overtime", words: "2 overtime" },
+      { key: "overtime", words: "2 late finish" },
       { key: "comp", words: "1 comp leave" },
     ]);
     expect(

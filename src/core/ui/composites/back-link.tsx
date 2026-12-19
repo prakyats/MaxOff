@@ -30,21 +30,38 @@ function pathnameOf(href: string): string {
 }
 
 /**
- * The page one tap lands on, by `backSteps`: the label of the origin it is when it is one, else
- * the parent's own label (the parent, an ancestor of it, or the replace).
+ * The origin one tap lands on, by `backSteps`, with the address it lands on; null when the tap
+ * lands on the parent (the parent, an ancestor of it, or the replace).
  */
-function landingLabel(parent: string, label: string, from: readonly BackOrigin[]): string {
-  if (from.length === 0) return label;
+function landingOrigin(
+  parent: string,
+  from: readonly BackOrigin[],
+): { label: string; path: string } | null {
+  if (from.length === 0) return null;
   const paths = entryPaths();
   const steps = backSteps(
     paths,
     parent,
     from.map((origin) => origin.path),
   );
-  if (!paths || steps === 0) return label;
+  if (!paths || steps === 0) return null;
   const target = paths[paths.length - 1 - steps] ?? "";
-  if (target === parent || parent.startsWith(`${target}/`)) return label;
-  return from.find((origin) => originMatches(origin.path, target))?.label ?? label;
+  if (target === parent || parent.startsWith(`${target}/`)) return null;
+  const origin = from.find((candidate) => originMatches(candidate.path, target));
+  return origin ? { label: origin.label, path: target } : null;
+}
+
+/** The label the control shows: the origin's when it lands on one, else the parent's own. */
+function landingLabel(parent: string, label: string, from: readonly BackOrigin[]): string {
+  return landingOrigin(parent, from)?.label ?? label;
+}
+
+/**
+ * The address the link carries: the origin's when it lands on one, so "Everyone today" points at
+ * Everyone today and not at People (the Owner's audit, 19 Dec 2026), else the parent's.
+ */
+function landingHref(parent: string, href: string, from: readonly BackOrigin[]): string {
+  return landingOrigin(parent, from)?.path ?? href;
 }
 
 /**
@@ -85,9 +102,14 @@ export function BackLink({
     () => landingLabel(parent, label, from),
     () => label,
   );
+  const shownHref = useSyncExternalStore(
+    subscribeEntries,
+    () => landingHref(parent, href, from),
+    () => href,
+  );
   return (
     <Link
-      href={href}
+      href={shownHref}
       data-slot="page-back"
       {...(from.length > 0
         ? { [BACK_FROM_ATTRIBUTE]: from.map((origin) => origin.path).join(" ") }

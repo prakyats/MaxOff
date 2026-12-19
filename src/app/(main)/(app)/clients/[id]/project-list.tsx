@@ -6,7 +6,7 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
 import { OnHoldBadge, StatusBadge } from "@/core/ui/composites/status-badge";
 import { ProgressBar } from "@/core/ui/progress/segmented-meter";
-import { meterLine, type ProjectSummary } from "@/modules/client-work";
+import { meterLine, NO_DELIVERABLES_LINE, type ProjectSummary } from "@/modules/client-work";
 
 /**
  * A client's projects as rows (7.3, 6b.11 (5)): the name, its repeat, the current cycle's meter in
@@ -65,15 +65,22 @@ export function ProjectList({
                   </span>
                 </span>
               ) : null}
-              {project.meter ? (
-                <span className="text-xs break-words" data-slot="project-progress">
-                  {meterLine(project.meter)}
-                </span>
-              ) : project.progress ? (
-                <span className="text-xs break-words" data-slot="project-progress">
-                  {project.progress}
-                </span>
-              ) : null}
+              {(() => {
+                const line = project.meter ? meterLine(project.meter) : project.progress;
+                if (!line) return null;
+                // The row under it is the next open deliverable in any cycle: with nothing in this
+                // cycle, it is still open from another one, and the line says so instead of "No
+                // deliverables in this cycle" above a deliverable (the Owner's audit, 19 Dec 2026).
+                const words =
+                  line === NO_DELIVERABLES_LINE && below?.(project.id)
+                    ? "Nothing planned in this cycle yet · still open from another cycle:"
+                    : line;
+                return (
+                  <span className="text-xs break-words" data-slot="project-progress">
+                    {words}
+                  </span>
+                );
+              })()}
             </span>
             <span className={cn("flex items-center gap-2", CARD_ROW_TRAILING)}>
               {project.held ? (

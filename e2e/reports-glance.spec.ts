@@ -210,7 +210,9 @@ test.describe("Reports at a glance", () => {
         /^(\d+|None) completed late this month · employees, by primary owner$/,
       );
       await expect(tasks.locator('[data-slot="tasks-on-time"]')).toContainText(/(\d+%|—)On time/);
-      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(/\d+Revision loops?/);
+      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(
+        /\d+Sent back for changes/,
+      );
       await expect(tasks.locator('[data-slot="tasks-most-open"]')).toContainText(
         /^(Most open: .+ \d+|No open tasks)/,
       );
@@ -223,7 +225,7 @@ test.describe("Reports at a glance", () => {
         /^\S+ of \d+ days worked$/,
       );
       await expect(team.locator('[data-slot="team-late"]')).toContainText(/Late starts?/);
-      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Overtime notes?/);
+      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Late finish notes?/);
       await expect(team.locator('[data-slot="team-expenses"]')).toContainText(
         /expenses to pay|No expenses to pay/i,
       );

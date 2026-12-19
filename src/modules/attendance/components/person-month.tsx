@@ -114,7 +114,7 @@ export function PersonMonthGlance({
           // v3.15 M2: comp leave earned, in days.
           label={`Comp leave · ${dayFigure(summary.creditsGranted)} ${summary.creditsGranted === 1 ? "day" : "days"}`}
         />
-        <Box slot="person-month-overtime" value={summary.overtimeNotes} label="Overtime notes" />
+        <Box slot="person-month-overtime" value={summary.overtimeNotes} label="Late finish notes" />
       </div>
     </section>
   );
