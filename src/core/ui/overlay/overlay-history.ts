@@ -601,6 +601,46 @@ const pageEntryThen = createWhenOnPageEntry({
   pathname: () => (typeof window === "undefined" ? "" : window.location.pathname),
 });
 
+/** The browser side of `afterBackOut`, injectable so the logic is unit-tested. */
+export interface BackOutEnv {
+  /** True when no dismissed layer's back-out is owed or still landing. */
+  settled: () => boolean;
+  /** Calls `callback` on every popstate until the returned unsubscribe is called. */
+  onPopState: (callback: () => void) => () => void;
+}
+
+/**
+ * Runs `fn` once a dismissed layer's back-out has landed, for a caller that rewrites the address
+ * while a layer stays open under it (the calendar's filters apply each choice at once, owner's
+ * audit 19 Dec 2026): a select's sheet inside the filters backs its entry out as it closes, and a
+ * `router.replace` that ran before that back landed left the select counted as open, so the next
+ * Escape closed nothing (7 of 8 tries). With nothing owed, `fn` runs at once; `fn` runs once.
+ * It runs inside the popstate's dispatch: a caller that navigates defers itself out of it.
+ */
+export function createAfterBackOut(env: BackOutEnv): (fn: () => void) => void {
+  return (fn) => {
+    if (env.settled()) {
+      fn();
+      return;
+    }
+    const unsubscribe = env.onPopState(() => {
+      if (!env.settled()) return;
+      unsubscribe();
+      fn();
+    });
+  };
+}
+
+/** The app's instance; its listener runs after the controller's own `onPopState`. */
+export const afterBackOut = createAfterBackOut({
+  settled: () => !backOutOwed && !backPending && !backOutInFlight,
+  onPopState: (callback) => {
+    const listener = () => callback();
+    window.addEventListener("popstate", listener);
+    return () => window.removeEventListener("popstate", listener);
+  },
+});
+
 /**
  * Makes one overlay dismissible with the back gesture. `onClose` must close it; it is read
  * through a ref, so an inline arrow function will not re-run the effect.

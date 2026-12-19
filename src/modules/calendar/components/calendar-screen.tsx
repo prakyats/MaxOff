@@ -20,6 +20,7 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import {
+  afterBackOut,
   closeOverlaysThen,
   hasOpenOverlay,
   whenOnPageEntry,
@@ -269,7 +270,14 @@ export function CalendarScreen({
    */
   function applyFilters(next: CalendarQuery) {
     const href = calendarHref({ ...next, date: selected }, today);
-    startTransition(() => router.replace(href, { scroll: false }));
+    // After the choice's own select has closed and backed its entry out (its close is queued
+    // behind this call): replaced before that back landed, the select stayed counted as open.
+    // Each step out of the current dispatch, so Next's restore of an entry comes first.
+    window.setTimeout(() =>
+      afterBackOut(() =>
+        window.setTimeout(() => startTransition(() => router.replace(href, { scroll: false }))),
+      ),
+    );
   }
 
   /** The filters as the sheet closed with them, written on the page's own entry when changed. */
