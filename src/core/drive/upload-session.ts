@@ -11,6 +11,7 @@ import {
   DriveApiError,
   DriveAuthError,
   type Fetch,
+  findFile,
   folderUsable,
   moveFile,
   renameFolder,
@@ -31,6 +32,7 @@ import {
   type FileSeen,
   filesSeen,
   openResumableSession,
+  sessionStatus,
   type SubfolderStore,
   type UploadPolicy,
 } from "./resumable";
@@ -357,6 +359,43 @@ export async function driveSetTrashed(input: {
     },
   );
   if (!done) throw new DriveUnavailableError();
+}
+
+/**
+ * v5.0 Leave out of a file still marked as uploading (owner's re-walk, 19 Dec 2026): the upload may
+ * have finished at Google already, so it is asked first. A finished session gives the file's id
+ * (the caller trashes it); one still open is cancelled (nothing kept) and its folder checked
+ * after, in case its last chunk landed meanwhile; one Google no longer knows is looked for by its
+ * name in its folder (a session forgets itself once it has finished). Throws
+ * when Google cannot be asked, so the caller keeps the step for Try again.
+ */
+export async function driveSettleLeftOut(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  sealedSession: string;
+  size: number;
+  parentId: string | null;
+  name: string;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<{ finishedFileId: string | null }> {
+  const sessionUrl = await unsealSession(input.sealedSession);
+  const status = await sessionStatus(input.fetchImpl, { sessionUrl, size: input.size });
+  if (status.state === "complete") return { finishedFileId: status.file.id };
+  // An open session is cancelled. Its last chunk can still land while the cancel is on its way, so
+  // the folder is asked afterwards too, as for a session Google has already forgotten.
+  if (status.state === "incomplete") await cancelSession(input.fetchImpl, { sessionUrl });
+  if (!input.parentId) return { finishedFileId: null };
+  const parentId = input.parentId;
+  const row = await connectedAccount(input.service, input.orgId);
+  const found = await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => ({
+      id: await findFile(input.fetchImpl, connection.accessToken, { parentId, name: input.name }),
+    }),
+  );
+  if (!found) throw new DriveUnavailableError();
+  return { finishedFileId: found.id };
 }
 
 /**

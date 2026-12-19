@@ -70,6 +70,9 @@ let fails = 0;
 let patchFails = 0;
 /** Sessions cancelled with a DELETE (Leave out while uploading), by name. */
 let cancelled: string[] = [];
+/** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
+ * the last chunk lands while a cancel is on its way (the owner's re-walk, 19 Dec). */
+let statusIncomplete = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
 const KIB256 = 256 * 1024;
@@ -171,6 +174,7 @@ const server = createServer(async (req, res) => {
     fails = 0;
     patchFails = 0;
     cancelled = [];
+    statusIncomplete = new Set();
     violations = [];
     slowMs = 0;
     lineRate = 0;
@@ -199,7 +203,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -215,6 +219,14 @@ const server = createServer(async (req, res) => {
     if (what === "rate") lineRate = Number(arg);
     if (what === "fail") fails = Number(arg);
     if (what === "patch-fail") patchFails = Number(arg);
+    if (what === "status-incomplete") statusIncomplete.add(decodeURIComponent(arg!));
+    // The owner's re-walk (19 Dec): Google forgets a session once it has finished.
+    if (what === "forget-finished") {
+      const name = decodeURIComponent(arg!);
+      for (const [id, session] of sessions) {
+        if (session.name === name && session.fileId) sessions.delete(id);
+      }
+    }
     if (what === "forget-session") {
       const name = decodeURIComponent(arg!);
       for (const [id, session] of sessions) {
@@ -244,6 +256,21 @@ const server = createServer(async (req, res) => {
       user: { emailAddress: "test-drive@example.com", permissionId: "fake-account" },
       storageQuota: { limit: "2000000000000", usage: "1000000000000" },
     });
+  }
+  // files.list by name in a folder (v5.0: a finished session's file, looked for by its name).
+  if (path === "/drive/v3/files" && req.method === "GET") {
+    const q = url.searchParams.get("q") ?? "";
+    const name = /name = '((?:[^'\\]|\\.)*)'/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
+    const parent = /'((?:[^'\\]|\\.)*)' in parents/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
+    const notTrashed = q.includes("trashed = false");
+    const found = [...files.values()].filter(
+      (file) =>
+        (name === undefined || file.name === name) &&
+        (parent === undefined || file.parents.includes(parent)) &&
+        (!notTrashed || !file.trashed) &&
+        !removed.has(file.id),
+    );
+    return json(res, 200, { files: found.map((file) => ({ id: file.id })) });
   }
   if (path === "/drive/v3/files" && req.method === "POST") {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {
@@ -386,6 +413,10 @@ const server = createServer(async (req, res) => {
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     const range = String(req.headers["content-range"] ?? "");
     const answerStatus = () => {
+      if (session.fileId && statusIncomplete.has(session.name)) {
+        res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
+        return void res.end();
+      }
       if (session.fileId) {
         const file = files.get(session.fileId)!;
         return json(res, 200, { id: file.id, size: String(file.size), md5Checksum: file.md5 });

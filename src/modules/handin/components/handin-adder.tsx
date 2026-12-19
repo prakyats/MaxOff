@@ -23,6 +23,9 @@ import type { StartAnswer } from "../data/handin";
 import { cleanRelativePath, sameFileKey, typeLabel } from "../domain/files";
 import { formatSize, progressLines, statusOf } from "../domain/summary";
 
+import { leaveOutFile } from "../actions/handin";
+
+import { HandinLeaveOut } from "./handin-card";
 import { registerStopper } from "./stop-upload";
 import { markFinished } from "./live-status";
 
@@ -55,6 +58,14 @@ function folderOf(file: File): string {
   const cleaned = cleanRelativePath(parts);
   return cleaned.ok ? cleaned.path : "";
 }
+
+/** A row still on its way (or stopped short of Drive) can be left out from the row itself. */
+const LEAVABLE: ReadonlySet<ItemState["state"]> = new Set([
+  "waiting",
+  "uploading",
+  "paused",
+  "failed",
+]);
 
 function rowStatus(state: ItemState): {
   label: string;
@@ -95,6 +106,10 @@ type Store = {
   engine: UploadEngine;
   /** The server's id of each file this engine sends, to its key (Leave out stops it by id). */
   keyOf: Map<string, string>;
+  /** And back: each key's server id, once its session opened (the row's own Leave out). */
+  fileOf: Map<string, string>;
+  /** Keys left out before their session opened: left out on the server as soon as it does. */
+  leftOut: Set<string>;
   rows: ReadonlyMap<string, Row>;
   meta: Map<string, { name: string; relativePath: string; size: number }>;
   listeners: Set<() => void>;
@@ -113,6 +128,8 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
     rows: new Map(),
     meta: new Map(),
     keyOf: new Map(),
+    fileOf: new Map(),
+    leftOut: new Set(),
     listeners: new Set(),
     settled: new Set(),
     engine: createUploadEngine({
@@ -137,6 +154,13 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         const answer = result.data;
         if (answer.kind === "open") {
           store.keyOf.set(answer.fileId, item.key);
+          store.fileOf.set(item.key, answer.fileId);
+          if (store.leftOut.has(item.key)) {
+            // Left out while its session was opening (the owner's re-walk, 19 Dec 2026): the server
+            // leaves it out too, so it never holds Mark done; nothing is sent.
+            void leaveOutFile({ fileId: answer.fileId, onBehalfOf });
+            return { refused: "left_out" };
+          }
           return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
         }
         return { refused: answer.kind === "already_added" ? "already_sent" : answer.refused };
@@ -282,6 +306,18 @@ export function HandinAdder({
     if (items.length > 0) store.engine.add(items);
   }
 
+  /** A row not yet known to the server: stopped here; its session, if it opens, is left out. */
+  function leaveOutHere(key: string) {
+    const store = stores.get(storeKey);
+    if (!store) return;
+    store.leftOut.add(key);
+    store.engine.cancel(key);
+  }
+
+  function fileOf(key: string): string | undefined {
+    return stores.get(storeKey)?.fileOf.get(key);
+  }
+
   function retry(key: string) {
     stores.get(storeKey)?.engine.retry(key);
   }
@@ -411,6 +447,27 @@ export function HandinAdder({
                 ) : (
                   <StatusBadge status={row.state.state} tone={status.tone} label={status.label} />
                 )}
+                {/* Leave out on the row itself while it is on its way (owner's re-walk, 19 Dec). */}
+                {LEAVABLE.has(row.state.state) ? (
+                  fileOf(row.key) ? (
+                    <HandinLeaveOut
+                      fileId={fileOf(row.key)!}
+                      name={row.name}
+                      onBehalfOf={onBehalfOf}
+                      uploading
+                    />
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Leave out ${row.name}`}
+                      data-slot="handin-leave-out"
+                      onClick={() => leaveOutHere(row.key)}
+                    >
+                      Leave out
+                    </Button>
+                  )
+                ) : null}
               </li>
             );
           })}

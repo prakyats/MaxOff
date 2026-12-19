@@ -434,7 +434,9 @@ function TaskTypeDialog({
             error={remindersError}
           />
           <ActionStatus action={action} />
-          <DialogFooter>
+          {/* Sticky at every width (owner's re-walk, 19 Dec: "Has hand-in" made the dialog taller and
+              Cancel / Save went under the fold at 656 px): the dialog's own surface, no band. */}
+          <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[-1rem] md:py-2">
             <Button
               type="button"
               variant="secondary"

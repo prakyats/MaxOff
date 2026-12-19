@@ -2056,6 +2056,7 @@ export type Database = {
           created_at: string;
           file_id: string;
           id: string;
+          move_claimed_at: string | null;
           move_error: string | null;
           move_failed_at: string | null;
           moved_at: string | null;
@@ -2069,6 +2070,7 @@ export type Database = {
           created_at?: string;
           file_id: string;
           id?: string;
+          move_claimed_at?: string | null;
           move_error?: string | null;
           move_failed_at?: string | null;
           moved_at?: string | null;
@@ -2082,6 +2084,7 @@ export type Database = {
           created_at?: string;
           file_id?: string;
           id?: string;
+          move_claimed_at?: string | null;
           move_error?: string | null;
           move_failed_at?: string | null;
           moved_at?: string | null;
@@ -7122,6 +7125,10 @@ export type Database = {
           p_version: number;
         };
         Returns: string;
+      };
+      handin_left_out_finished: {
+        Args: { p_drive_file_id: string; p_file_id: string };
+        Returns: boolean;
       };
       handin_progress: {
         Args: { p_bytes: number; p_file_id: string };

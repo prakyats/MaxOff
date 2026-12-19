@@ -222,6 +222,30 @@ export async function renameFolder(
 }
 
 /**
+ * A file MaxOff made, by its exact name in a folder, not in the trash (`files.list`; `drive.file`
+ * lists only what MaxOff made). v5.0 Leave out (owner 18 Dec 2026): a session Google no longer knows
+ * may have finished, so the folder is asked whether the file is there. Null when it is not.
+ */
+export async function findFile(
+  fetchImpl: Fetch,
+  accessToken: string,
+  input: { parentId: string; name: string },
+): Promise<string | null> {
+  const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const query = new URLSearchParams({
+    q: `name = '${quote(input.name)}' and '${quote(input.parentId)}' in parents and trashed = false`,
+    fields: "files(id)",
+    pageSize: "2",
+  });
+  const answer = await driveCall<{ files?: { id?: string }[] }>(
+    fetchImpl,
+    accessToken,
+    `/files?${query.toString()}`,
+  );
+  return answer.files?.[0]?.id ?? null;
+}
+
+/**
  * Moves a file MaxOff made to Drive's trash, or out of it (v5.0 Leave out and Put back, owner
  * 18 Dec 2026; `drive.file` covers it). Drive keeps a trashed file 30 days; MaxOff never deletes one.
  */

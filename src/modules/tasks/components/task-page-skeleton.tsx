@@ -58,13 +58,15 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
             before the task is, so no button row and no stage rows: the page grows down from here,
             and a task with no hand-in (a meeting) shows its Brief in this slot, nothing moving
             (owner's walk 18 Dec, B4). */}
+        {/* Neutral (owner's re-walk, 19 Dec): a heading and a line, no chip and no panel border, so
+            a task with no hand-in never sees a Hand-in box; the same top and height as the panel's
+            head and first line (the borders are kept, transparent). */}
         <div
           data-slot="loading-task-handin"
-          className="border-border bg-card @container mb-4 flex min-w-0 flex-col rounded-lg border"
+          className="@container mb-4 flex min-w-0 flex-col rounded-lg border border-transparent"
         >
-          <div className="border-border flex min-h-11 items-center gap-2 border-b px-3 py-1.5">
-            <Skeleton className="h-4 w-14" />
-            <Skeleton className="h-5 w-28 rounded-full" />
+          <div className="flex min-h-11 items-center gap-2 border-b border-transparent px-3 py-1.5">
+            <Skeleton className="h-4 w-24" />
           </div>
           <div className="flex min-w-0 flex-col p-3">
             <div className="flex h-5 min-w-0 items-center">

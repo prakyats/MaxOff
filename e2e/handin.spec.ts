@@ -545,7 +545,9 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await expect(confirm).toContainText("moves to Drive's trash");
     await confirm.getByRole("button", { name: "Move to trash" }).click();
     await expect(
-      page.getByText("Moved to Drive's trash. It can be restored there for 30 days.").first(),
+      page.locator("[data-sonner-toast]", {
+        hasText: "Moved to Drive's trash. It can be restored there for 30 days.",
+      }),
     ).toBeVisible();
     await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(true);
 
@@ -608,14 +610,12 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await expect
       .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - big.jpg"))
       .toBe(true);
-    // Around MaxOff and back: the server's row is drawn uploading, with its Leave out.
-    await page.goto("/tasks");
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    const row = card(page).locator('[data-slot="handin-file"][data-state="uploading"]', {
+    // Staying on the page (the owner's re-walk, 19 Dec: the adder's own row had no Leave out): the
+    // row on its way has its Leave out.
+    const row = card(page).locator('[data-slot="handin-local-file"][data-state="uploading"]', {
       hasText: "big.jpg",
     });
-    await row.getByRole("button", { name: /Leave out/ }).click();
+    await row.getByRole("button", { name: "Leave out big.jpg" }).click();
     const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
     await expect(confirm).toContainText("Nothing of it is kept");
     await confirm.getByRole("button", { name: "Stop and leave out" }).click();
@@ -630,6 +630,101 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
       `handin_files?task_id=eq.${taskId}&select=state,cleanup`,
     );
     expect(rows).toEqual([{ state: "left_out", cleanup: null }]);
+    // Out of the list being sent, and counted as left out (F4).
+    await expect(
+      card(page).locator('[data-slot="handin-local-file"]', { hasText: "big.jpg" }),
+    ).toHaveCount(0);
+    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+  });
+
+  /**
+   * The owner's re-walk (19 Dec): a file left out while it still read "Uploading" had finished at
+   * Google; the whole file stayed in Drive. Two orders, both against the fake Google, the browser's
+   * finish call held back so the server still has the file as uploading.
+   */
+  async function finishedButUnknown(page: Page, taskId: string, name: string) {
+    let finishBody: string | null = null;
+    await page.route("**/api/handin/finish", async (route) => {
+      finishBody = route.request().postData();
+      await route.abort();
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await addThroughPanel(page, [{ name, bytes: 3000 }]);
+    await expect
+      .poll(async () => (await fakeState()).sessions.find((s) => s.name === `v1 - ${name}`)?.done)
+      .toBe(true);
+    await expect.poll(() => finishBody).not.toBeNull();
+    await page.unroute("**/api/handin/finish");
+    // A fresh page: this device no longer sends it; the server still has it as uploading.
+    await page.reload();
+    await taskReady(page);
+    return finishBody as unknown as string;
+  }
+
+  async function leaveOutServerRow(page: Page, name: string) {
+    const row = card(page).locator('[data-slot="handin-file"][data-state="uploading"]', {
+      hasText: name,
+    });
+    await row.getByRole("button", { name: /Leave out/ }).click();
+    await page
+      .getByRole("alertdialog", { name: /Leave out/ })
+      .getByRole("button", { name: "Stop and leave out" })
+      .click();
+  }
+
+  test("left out after it finished at Google: the file goes to the trash, never 'nothing kept'", async ({
+    page,
+  }, info) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}finished`);
+    await started(taskId);
+    await finishedButUnknown(page, taskId, "done.jpg");
+    await leaveOutServerRow(page, "done.jpg");
+    await expect(
+      page.locator("[data-sonner-toast]", {
+        hasText: "Moved to Drive's trash. It can be restored there for 30 days.",
+      }),
+    ).toBeVisible();
+    await expect.poll(async () => (await fakeFile("v1 - done.jpg"))?.trashed).toBe(true);
+    const [record] = await serviceSelect<{ state: string; trashed_at: string | null }>(
+      `handin_files?task_id=eq.${taskId}&select=state,trashed_at`,
+    );
+    expect(record?.state).toBe("left_out");
+    expect(record?.trashed_at).not.toBeNull();
+  });
+
+  test("the last chunk lands while the cancel is on its way, then the late finish call: still trashed", async ({
+    page,
+  }, info) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}race`);
+    await started(taskId);
+    const finishBody = await finishedButUnknown(page, taskId, "race.jpg");
+    // Google answers the status question as if still open: the Worker cancels, then checks the
+    // folder and finds the file that landed.
+    await fakeGoogle(`status-incomplete/${encodeURIComponent("v1 - race.jpg")}`);
+    await leaveOutServerRow(page, "race.jpg");
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - race.jpg");
+    await expect.poll(async () => (await fakeFile("v1 - race.jpg"))?.trashed).toBe(true);
+    // The browser's finish call, late: the file stays left out and trashed.
+    const late = await page.request.post("/api/handin/finish", {
+      data: JSON.parse(finishBody) as unknown,
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(late.ok()).toBe(true);
+    const [record] = await serviceSelect<{
+      state: string;
+      trashed_at: string | null;
+      cleanup: string | null;
+    }>(`handin_files?task_id=eq.${taskId}&select=state,trashed_at,cleanup`);
+    expect(record).toMatchObject({ state: "left_out", cleanup: null });
+    expect(record?.trashed_at).not.toBeNull();
+    expect((await fakeFile("v1 - race.jpg"))?.trashed).toBe(true);
   });
 });
 

@@ -7,7 +7,7 @@
 -- Admins only, the redo facts); the new tables closed to every API role. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(85);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -248,6 +248,31 @@ select is((select row(cleanup, cancel_session_encrypted, trashed_at)::text from 
 select pg_temp.as_member('staff');
 select is(pg_temp.raised(format('select public.handin_file_put_back(%L)', pg_temp.file_of((select v from out where key = 'e')))),
   'INVALID_STATE', 'no Put back for a file left out on its way (Q3)');
+select pg_temp.as_system();
+
+-- A file left out while it read "Uploading" but had already finished at Google (the owner's re-walk,
+-- 19 Dec; migration 20261219042809): the Worker learns its Drive id and the Leave out owes a trash.
+insert into out values ('g', pg_temp.start('staff', 'task', 'late.mov', 600));
+select pg_temp.open_session(pg_temp.file_of((select v from out where key = 'g')));
+select pg_temp.as_member('staff');
+select lives_ok(format('select public.handin_file_left_out(%L)', pg_temp.file_of((select v from out where key = 'g'))),
+  'left out while it still reads uploading');
+select is(pg_temp.raised(format('select public.handin_left_out_finished(%L, ''drive-g'')', pg_temp.file_of((select v from out where key = 'g')))),
+  'permission denied for function handin_left_out_finished', 'members cannot call the Worker''s handin_left_out_finished');
+select pg_temp.as_service();
+select is(public.handin_left_out_finished(pg_temp.file_of((select v from out where key = 'g')), 'drive-g'), true,
+  'found finished at Google: a trash is owed');
+select is(public.handin_left_out_finished(pg_temp.file_of((select v from out where key = 'g')), 'drive-g'), false,
+  'a second report changes nothing');
+select pg_temp.as_system();
+select is((select row(state, cleanup, drive_file_id, cancel_session_encrypted)::text from public.handin_files
+           where id = pg_temp.file_of((select v from out where key = 'g'))),
+  row('left_out', 'trash', 'drive-g', null::text)::text, 'still left out, with its Drive id, owing a trash, no session kept');
+select pg_temp.cleanup_done(pg_temp.file_of((select v from out where key = 'g')), true);
+select ok((pg_temp.f(pg_temp.file_of((select v from out where key = 'g')))).trashed_at is not null, 'trashed, never "nothing kept"');
+select pg_temp.as_service();
+select is(public.handin_left_out_finished(pg_temp.file_of((select v from out where key = 'a')), 'drive-z'), false,
+  'a file that is not left out is never touched');
 select pg_temp.as_system();
 
 -- ===========================================================================================================

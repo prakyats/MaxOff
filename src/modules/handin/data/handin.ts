@@ -11,11 +11,11 @@ import {
   UploadPolicyError,
 } from "@/core/drive/resumable";
 import {
-  driveCancelSession,
   driveFileFacts,
   driveFilesSeen,
   driveMoveToEarlier,
   driveSetTrashed,
+  driveSettleLeftOut,
   earlierName,
   openUploadSession,
   unsealSession,
@@ -430,6 +430,17 @@ export async function finishFile(input: {
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
   if (file.state === "done") return "done";
+  if (file.state === "left_out") {
+    // Left out while its last chunk was answering (the owner's re-walk, 19 Dec 2026): the file is in
+    // Drive, so the Leave out owes a trash; it is never part of the version.
+    const { data: owed, error: owedError } = await service.rpc("handin_left_out_finished", {
+      p_file_id: input.fileId,
+      p_drive_file_id: input.driveFileId,
+    });
+    if (owedError) throw owedError;
+    if (owed) await runCleanup(input.fileId);
+    return "failed";
+  }
   const { data: task, error: taskError } = await service
     .from("tasks")
     .select("org_id")
@@ -482,26 +493,46 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
     return { step: "none" };
   const { data: orgRow, error: orgError } = await service
     .from("handin_files")
-    .select("org_id")
+    .select("org_id, size_bytes")
     .eq("id", fileId)
     .single();
   if (orgError) throw orgError;
   let ok = true;
   let problem: string | null = null;
+  let done: "cancel" | "trash" | "untrash" = step;
+  let driveFileId = file.drive_file_id;
   try {
-    if (step === "cancel") {
-      if (file.cancel_session_encrypted) {
-        await driveCancelSession({
-          sealedSession: file.cancel_session_encrypted,
-          fetchImpl: fetch,
+    if (step === "cancel" && file.cancel_session_encrypted) {
+      // The owner's re-walk (19 Dec 2026): a file still marked as uploading may have finished at
+      // Google; a finished one is trashed (never "nothing kept"), an open session is cancelled.
+      const settled = await driveSettleLeftOut({
+        service,
+        orgId: orgRow.org_id,
+        sealedSession: file.cancel_session_encrypted,
+        size: Number(orgRow.size_bytes),
+        parentId: file.drive_parent_id,
+        name: file.drive_name ?? "",
+        fetchImpl: fetch,
+        now: systemClock(),
+      });
+      if (settled.finishedFileId) {
+        const { data: owed, error: owedError } = await service.rpc("handin_left_out_finished", {
+          p_file_id: fileId,
+          p_drive_file_id: settled.finishedFileId,
         });
+        if (owedError) throw owedError;
+        // Another run (a late finish call) already owes or did the trash: it reports itself.
+        if (!owed) return { step: "trash", ok: true };
+        done = "trash";
+        driveFileId = settled.finishedFileId;
       }
-    } else if (file.drive_file_id) {
+    }
+    if (done !== "cancel" && driveFileId) {
       await driveSetTrashed({
         service,
         orgId: orgRow.org_id,
-        driveFileId: file.drive_file_id,
-        trashed: step === "trash",
+        driveFileId,
+        trashed: done === "trash",
         fetchImpl: fetch,
         now: systemClock(),
       });
@@ -517,7 +548,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
     ...(problem ? { p_error: problem } : {}),
   });
   if (doneError) throw doneError;
-  return { step, ok };
+  return { step: done, ok };
 }
 
 /**
