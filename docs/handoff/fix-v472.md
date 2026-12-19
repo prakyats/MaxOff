@@ -34,8 +34,9 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 7. **Owner, People.** From Today → Everyone today, open a person. A long-press on "‹ Everyone today" previews Everyone today.
 
 ## Walk rehearsed by the builder (19 Dec 2026)
-All steps passed, with a scripted browser (Playwright, real taps and waits) on a local production build (no staging credentials for builders; advisor, option c): steps 1, 2, 4, 5 and 7 as the Owner; step 3 as the Admin then the Owner; step 6 as Owner, Admin and Crew; each at 1280 and 375. 12/12.
-Local only: the client logo specs (clients.spec:364 and :814) need Supabase storage, which the local stack doesn't run; untouched here.
+All steps passed, with a scripted browser (Playwright, real taps and waits) on a local production build (no staging credentials for builders; advisor, option c), each at 1280 and 375. Steps 1, 2, 4, 5 and 7 as the Owner; step 3 as the Admin then the Owner; step 6 as Owner, Admin and Crew (12/12 on 645be9f; untouched since). After the last items, on dce3897: steps 4 and 8 together (on-time grey, late amber; Approve all 2 on-time days lists only those two, the late day stays; Undo then nothing sent; again then both approved), step 5 ("Sent back for changes", "Overtime notes" kept), step 9 (a real tap on a bell row: the tab never blank, then the task): 8/8.
+Admin and a task they are not on (no approving Admin): "Page not found", correct by permissions.
+Local only: the client logo specs (clients.spec:364, :814) need Supabase storage (accepted as environment-only); `reports-glance.spec:522` "overdue from earlier months" is the known local instability (IDEAS, 15 Dec), 2 of 3 on a fresh database.
 
 ## Next
-Push approval with the full sha → PR → one full run → READY. Item 9 per the advisor.
+Push approval with the full sha → PR → one full run → READY.
