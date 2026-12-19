@@ -131,3 +131,43 @@ test("opening a task from another task: the tab says 'Task', then that task, nev
   await expect(page).toHaveTitle(`${prefix}first · MaxOff`);
   await removeTasksTitled(prefix);
 });
+
+test("opening a lower row on All tasks after the rows were prefetched: the tab never names another listed task", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "a tab title: one check is enough");
+  // The Owner's audit of the live app (19 Dec 2026): opening a task from All tasks showed the name
+  // of a different task, never opened: a prefetched row's title, not only the page before.
+  const prefix = `Tabrows ${info.project.name} `;
+  await removeTasksTitled(prefix);
+  const ids: string[] = [];
+  for (let n = 1; n <= 6; n += 1) ids.push(await task(info, `${prefix}row ${n}`));
+  const names = new Map(ids.map((id, n) => [`/tasks/${id}`, `${prefix}row ${n + 1}`]));
+
+  await page.goto("/tasks/all");
+  await hydrated(page);
+  await page.getByRole("searchbox", { name: "Search tasks" }).fill(prefix);
+  for (const id of ids) {
+    await expect(
+      page.locator(`a[href="/tasks/${id}"]`).filter({ visible: true }).first(),
+    ).toBeVisible();
+  }
+  // Every row has been on screen long enough for its prefetch.
+  await page.waitForTimeout(2000);
+  const target = ids[4]!;
+  const seen = titles(page);
+  await page.locator(`a[href="/tasks/${target}"]`).filter({ visible: true }).first().click();
+  const others = [...names.entries()]
+    .filter(([path]) => path !== `/tasks/${target}`)
+    .map(([, name]) => `${name} · MaxOff`);
+  for (const step of await seen) {
+    // Never another listed task's name, whatever is on screen.
+    expect(others, JSON.stringify(step)).not.toContain(step.title);
+    if (step.screen === "other") continue;
+    const allowed = ["Task · MaxOff", `${names.get(`/tasks/${target}`)} · MaxOff`];
+    if (step.screen.startsWith("task:")) allowed.push(`${step.screen.slice(5)} · MaxOff`);
+    expect(allowed, JSON.stringify(step)).toContain(step.title);
+  }
+  await expect(page).toHaveTitle(`${names.get(`/tasks/${target}`)} · MaxOff`);
+  await removeTasksTitled(prefix);
+});
