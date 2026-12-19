@@ -639,6 +639,48 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
   });
 
+  test("Leave out before the file is known stops it at once, without a confirm: left out, nothing kept, no second session", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}early`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    // A slow network: every Google call answers late, so the start answer is still on its way.
+    await fakeGoogle("slow/2500");
+    await addThroughPanel(page, [{ name: "early.jpg", bytes: 1024 * 1024 }]);
+    const row = card(page).locator('[data-slot="handin-local-file"]:not([data-known])', {
+      hasText: "early.jpg",
+    });
+    await row.getByRole("button", { name: "Leave out early.jpg" }).click();
+    // Nothing has been sent yet, so it stops at once: no confirm.
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await fakeGoogle("slow/0");
+    // The session the server was opening is left out too, then cancelled at Google.
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - early.jpg");
+    await expect
+      .poll(async () =>
+        serviceSelect<{ state: string; cleanup: string | null }>(
+          `handin_files?task_id=eq.${taskId}&select=state,cleanup`,
+        ),
+      )
+      .toEqual([{ state: "left_out", cleanup: null }]);
+    await page.waitForTimeout(1500);
+    const after = await fakeState();
+    expect(after.files.some((f) => f.name.includes("early.jpg"))).toBe(false);
+    expect(after.sessions.filter((s) => s.name === "v1 - early.jpg")).toHaveLength(0);
+    await expect(
+      card(page).locator('[data-slot="handin-local-file"]', { hasText: "early.jpg" }),
+    ).toHaveCount(0);
+    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+  });
+
   /**
    * The owner's re-walk (19 Dec): a file left out while it still read "Uploading" had finished at
    * Google; the whole file stayed in Drive. Two orders, both against the fake Google, the browser's
