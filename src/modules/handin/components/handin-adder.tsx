@@ -427,6 +427,7 @@ export function HandinAdder({
                 className="border-border flex min-h-[60px] min-w-0 items-center gap-3 border-t py-2 first:border-t-0"
                 data-slot="handin-local-file"
                 data-state={row.state.state}
+                data-known={fileOf(row.key) ? "" : undefined}
               >
                 <span
                   aria-hidden

@@ -611,10 +611,12 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
       .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - big.jpg"))
       .toBe(true);
     // Staying on the page (the owner's re-walk, 19 Dec: the adder's own row had no Leave out): the
-    // row on its way has its Leave out.
-    const row = card(page).locator('[data-slot="handin-local-file"][data-state="uploading"]', {
-      hasText: "big.jpg",
-    });
+    // row on its way has its Leave out. Its session is open at Google before the answer reaches the
+    // page, so wait for the row to know its file (data-known): only then does Leave out confirm.
+    const row = card(page).locator(
+      '[data-slot="handin-local-file"][data-state="uploading"][data-known]',
+      { hasText: "big.jpg" },
+    );
     await row.getByRole("button", { name: "Leave out big.jpg" }).click();
     const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
     await expect(confirm).toContainText("Nothing of it is kept");
