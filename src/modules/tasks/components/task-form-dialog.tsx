@@ -716,10 +716,12 @@ function TaskForm({
           showServerError(result.error);
           return;
         }
-        toast.success("Task created");
         onLeave();
         const href = `/tasks/${result.data.id}`;
         closeOverlaysThen(() => {
+          // Said once the dialog has closed, never over its "Creating…" (owner's v6.0 walk, 19 Dec
+          // 2026).
+          toast.success("Task created");
           nameSlide("forward");
           router.push(href, { transitionTypes: [NAV_FORWARD] });
         });
