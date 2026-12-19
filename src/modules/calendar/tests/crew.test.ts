@@ -272,6 +272,8 @@ describe("the Crew on a day (v6.0)", () => {
       ["Meera", "Shoot", "All day", "booked by you"],
       ["Owner One", "Shoot", "All day", "booked by you"],
       ["Asha", "Shoot", "2:00 pm – 4:00 pm", "booked by Nikhil Rao"],
+      // A completed event still books its day (owner's walk, 19 Dec 2026); the cancelled one never.
+      ["Kiran", "Shoot", "2:00 pm – 4:00 pm", "booked by Nikhil Rao"],
     ]);
     expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "full" }]);
     // Kiran's request is still waiting: not leave, not free.

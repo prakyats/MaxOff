@@ -70,3 +70,40 @@ describe("a day off made of two halves", () => {
     expect(joinHalves([half("morning"), other])).toEqual([half("morning"), other]);
   });
 });
+
+describe("a completed event (owner's walk, 19 Dec 2026)", () => {
+  it("still books its day: a shoot approved once it was done is Busy, never Everyone is available", () => {
+    const shoot = (state: string) => ({
+      id: state,
+      title: "Long title",
+      state,
+      eventDate: DAY,
+      eventStartAt: `${DAY}T04:30:00.000Z`,
+      eventEndAt: `${DAY}T07:30:00.000Z`,
+      taskTypeId: "shoot",
+      createdById: "o",
+      assigneeIds: ["a", "k"],
+    });
+    const build = (state: string) => {
+      const crew = buildCrew({
+        scope: "owner",
+        viewerId: "o",
+        owner: { id: "o", name: "Owner One" },
+        people: [
+          { id: "a", name: "Asha" },
+          { id: "k", name: "Kiran" },
+        ],
+        types: [{ id: "shoot", name: "Shoot", color: "#f5a524" }],
+        nameOf: () => null,
+        fallbackColor: "#2563eb",
+        events: [shoot(state)] as never,
+        leave: [],
+        availability: null,
+      });
+      if (!crew) throw new Error("the Owner has a Crew");
+      return crewOn(crew, DAY);
+    };
+    expect(build("completed").busy.map((row) => row.name)).toEqual(["Asha", "Kiran"]);
+    expect(build("cancelled").busy).toEqual([]);
+  });
+});

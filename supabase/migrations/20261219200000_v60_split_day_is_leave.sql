@@ -1,8 +1,9 @@
 -- v6.0, the owner's walk (19 Dec 2026): a whole day off made of two approved halves (a "Full day:
 -- ½ comp + ½ leave" pair, or two half days, morning and afternoon) read "Half day" for an Admin and
 -- in New task's people picker, because member_availability() returned one half's type. Now such a
--- day is `leave`. Expand-only: the same function and signature, one more rule ahead of the others;
--- grants are kept by create or replace. pgTAP: 190_v60_split_day_is_leave.
+-- day is `leave`. And a completed event still books its day (a shoot approved once it was done
+-- read as free on that day's calendar); a cancelled one never does. Expand-only: the same function
+-- and signature; grants are kept by create or replace. pgTAP: 190_v60_split_day_is_leave, 189.
 create or replace function public.member_availability(from_date date, to_date date, member_ids uuid[] default null)
 returns table (
   member_id uuid, engagement public.engagement, day date,
@@ -71,7 +72,9 @@ begin
     left join public.task_types tt on tt.id = t.task_type_id
     left join public.members cm on cm.id = t.created_by
     where t.org_id = v_org
-      and t.state not in ('completed', 'cancelled')
+      -- A completed event still books its day (the owner's walk, 19 Dec 2026: a shoot approved
+      -- after it was done read as free); a cancelled one never does.
+      and t.state <> 'cancelled'
       and t.event_date is not null
       and t.event_date between from_date and to_date
     group by a.member_id, t.event_date
@@ -111,7 +114,7 @@ comment on function public.member_availability(date, date, uuid[]) is
   'availability.view (the Owner and Admins; FORBIDDEN otherwise). Read only. One row per active '
   'member, the Owner too since 6b.2 with leave and present null (or the ids given) per IST day of '
   'the range (62 days at most): open_tasks_due (tasks not completed / cancelled due that day), '
-  'event_blocks (their event tasks that day, the caller''s own included: [{start_at, end_at, '
+  'event_blocks (their event tasks that day, completed ones included, never a cancelled one, the caller''s own included: [{start_at, end_at, '
   'all_day, type_id, type_name, booked_by, booked_by_name}]; no end = one hour; since v6.0 the '
   'task type and the task''s creator, and a date-only event as all_day true with no start or end; '
   'never a title, a client, a location or a task id), leave (the approved leave type covering the '

@@ -187,7 +187,8 @@ export function buildCrew(input: {
     }
   } else {
     for (const event of input.events) {
-      if (event.state === "cancelled" || event.state === "completed") continue;
+      // A completed event still books its day (owner's walk, 19 Dec 2026); a cancelled one never.
+      if (event.state === "cancelled") continue;
       const type = typeOf.get(event.taskTypeId);
       const creator = event.createdById ?? null;
       for (const memberId of event.assigneeIds) {
