@@ -41,5 +41,13 @@ Inside the working-hours step (blob reports), minutes at 1280 / 375 / 430: uploa
 
 This container has no Docker, so none could be reproduced or proved; each needs a trace or a local run. Open, for later: pgTAP `71` deadlock (apply `34`'s remedy), `client-work.spec.ts:1966` Undo held, `upload-flows.spec.ts:460` (now on shard 13), `phone-inp.spec.ts:91`, `push.spec.ts:430`, `launch.spec.ts:337`, pgTAP `81` test 21, `auth.spec.ts:80`, `instant-skeleton.spec.ts:635`, `eod-report.spec.ts:109` (push banner over the row), `eod-report.spec.ts:230` (strip counted before it streams in; seen twice), `complete-prompt.spec.ts:146`, `reports-glance.spec.ts:396`.
 
+## 5. Measured after (PR #235, run 50483314712, head 14c3ffb, merged → main 4187a7b)
+
+**Full run 17.3 min, green** (from 26–33). Job minutes: shard 10 **16.0** (the longest), s5 14.8, s9 13.8, s6 12.7, s1 11.7, s12 11.1 (slice + owner-bulk + push-cron), s2 10.7 (queued 2.4 min first: the Preview push run took runner slots), s7 10.1, s8 10.1, s11 9.8, s3 8.8, s4 8.8; **s13 9.6, s14 9.7, s15 10.1** (the working-hours set, one width each, fresh database: no 375/430 spec needed the 1280 run's rows); A/B 5.5–7.8; check 3.8; pgTAP 2.4; merge job 0.8. The next cut is the regular split (s10/s5 run 15–16 min while s3/s4 run 9), which needs a 13th regular shard (over the 20-job cap on Free) or moving slow specs; not done.
+
+## 6. The walk job's first run (Preview run 50485004963, 19 Dec)
+
+Red before any test: Playwright's TypeScript loader compiles `scripts/lib/staging-signin.mjs` to CommonJS for the walk's global setup, and its `createRequire(import.meta.url)` failed ("Cannot use 'import.meta' outside a module"). Fixed on `ci-speedup-docs`: static imports of `@supabase/ssr` and `@supabase/supabase-js`, no `import.meta`. Reproduced locally before the fix (the same SyntaxError) and after it the setup reaches its own refusal ("Staging Supabase env is missing"); `staging-shots.mjs` still loads under plain Node (it reaches the network). The walk needs one dispatch after this merges to prove the sign-in on staging.
+
 ## State
-See the PROGRESS row. Local commits only until the advisor's "push approved ci-speedup <sha>" (after v4.7.1 merges). The first full run on this branch is the proof: every shard green, shards 13–15 ≈9–10 min, total ≈16 min.
+Shard split merged (#235). The walk's sign-in fix is on `ci-speedup-docs` (advisor push approval, then its PR run); then one walk dispatch (`also=smoke`) proves it. See the PROGRESS row.
