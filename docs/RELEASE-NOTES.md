@@ -4,6 +4,24 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.7.2: The Owner's audit fixes
+
+**Not released yet.** Release candidate: `fix-v472`, on top of v4.7.1.
+
+### What the Owner will notice
+- **Clients:** each client's "N open" counts open deliverables in every cycle, not only this period's. Under the list, "+N other clients with open work (1 Paused)" names the clients the State filter hides; a tap shows every state.
+- **A client's page:** a project with nothing planned this cycle but work still open from another says "Nothing planned in this cycle yet · still open from another cycle:".
+- **Reports:** the outside-period line on Client deliverables is red; "Revision loops" is now "Sent back for changes".
+- **Approvals → Attendance:** "Approve all" works as on Today: "Approve all N on-time days…" covers only the days where the person chose Present and started on time, lists each person and their start time, and can be undone for 6 seconds. Every other day stays its own row. An on-time Present waiting reads grey, not amber.
+- **Approvals → Tasks:** the review sheet has a green Approve beside "Request changes…".
+- **Tasks:** a task waiting for your approval shows its state chip once (no extra "To approve" chip or note).
+- **Back links** point at the page they name (a long-press on "‹ Everyone today" previews Everyone today).
+
+### What Admins and the Crew will notice
+- **The task page shows the priority only for High and Urgent** tasks.
+- **Admins:** Approve in the task review sheet, as the Owner.
+- **The tab title** says "Task" while a task opens from an alert, never blank.
+
 ## v4.5.2: Mark one claim paid
 
 **Not released yet.** Release candidate: `fix-v452-claim-mark-paid`, on top of v4.5.1.

@@ -116,6 +116,8 @@ export function ApprovalGroup<T>({
   kind,
   approveHandle,
   onIntent,
+  headerAction,
+  heldOutside,
 }: {
   /** Stable id for tests and the heading's `aria-labelledby`. */
   id: string;
@@ -148,9 +150,19 @@ export function ApprovalGroup<T>({
    * group's Review reads its context now, so the panel opens complete (PP-approvals-2).
    */
   onIntent?: (id: string) => void;
+  /**
+   * In place of "Approve all n": the group's own batch control (Approvals → Attendance, v4.7.2:
+   * "Approve all n on-time days…", the Owner's Today rule). It decides itself when it shows.
+   */
+  headerAction?: ReactNode;
+  /** Rows a batch outside the group holds (approved, waiting out its Undo): shown faded. */
+  heldOutside?: ReadonlySet<string> | undefined;
 }) {
   // Faded rows: waiting to be sent, or sent and waiting for the refreshed list.
-  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [heldHere, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const held: ReadonlySet<string> = heldOutside?.size
+    ? new Set([...heldHere, ...heldOutside])
+    : heldHere;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [confirmAll, setConfirmAll] = useState(false);
   const router = useRouter();
@@ -305,7 +317,10 @@ export function ApprovalGroup<T>({
           >
             Approve all {count}
           </Button>
-        ) : null}
+        ) : (
+          // Its own rule for when it shows (it may hold rows of its own while its Undo runs).
+          (headerAction ?? null)
+        )}
       </div>
       <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
         {rows.map((row) => {

@@ -13,7 +13,8 @@ import {
   getTodayPeople,
   getUnendedYesterday,
   hoursTodayCounts,
-  isRoutineDay,
+  routineSelection,
+  setHoursMembers,
   pendingDayRows,
   summariseToday,
   TodayAttendanceCard,
@@ -180,17 +181,14 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
 
   // v3.2: the routine days (two or more) fold into one row; the others keep their own rows, and a
   // person's several waiting days are one row (L8).
-  // Who had set hours today: working hours on (`rulesOn`) on a working day (not the org's weekly off
-  // or a holiday). Only their days can be on time (M5); an older day waiting keeps its own row.
-  const setHoursToday = new Set(
-    people.isDayOff ? [] : hoursToday.filter((row) => row.rulesOn).map((row) => row.memberId),
+  // Only days of people with set hours today can be on time (M5, `setHoursMembers`); the one
+  // selection Approvals → Attendance shares (`routineSelection`, owner 19 Dec 2026).
+  const { routine, rest } = routineSelection(
+    days,
+    today,
+    setHoursMembers(hoursToday, people.isDayOff),
   );
-  const routineAll = days.filter((day) =>
-    isRoutineDay(day, day.workDate === today && setHoursToday.has(day.memberId)),
-  );
-  const routine = routineAll.length >= 2 ? routineAll : [];
-  const routineIds = new Set(routine.map((day) => day.id));
-  const dayRows = pendingDayRows(days.filter((day) => !routineIds.has(day.id)));
+  const dayRows = pendingDayRows(rest);
   // The one count: the tab badge's (`approvalsWaiting`, the shell's read).
   const count = approvalsWaiting(viewer.role, bundle);
   const total =

@@ -64,23 +64,43 @@ test.beforeAll(async () => {
   ).id;
 });
 
-test("Approve all days: confirmed with the count, every day approved", async ({ page }) => {
+test("Attendance has no plain Approve all: each day is decided on its own row (v4.7.2)", async ({
+  page,
+}) => {
+  // Only on-time days go together, by Today's rule (today-routine.spec); with the hours off here
+  // none is on time, so the group has no Approve all and each row keeps its own Approve.
   await page.goto("/approvals");
   const days = page.locator('[data-slot="approval-group"][data-group="attendance"]');
-  await days.getByRole("button", { name: /^Approve all \d+$/ }).click();
-  const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText(/Approve all \d+ days\?/);
-  await expect(confirm).toContainText("no undo");
-  await confirm.getByRole("button", { name: /^Approve \d+$/ }).click();
-  await expect(confirm).toBeHidden();
-  // Other specs' days are approved too; any of theirs that failed would add "· N need review".
-  await expect(page.getByText(/^\d+ approved/)).toBeVisible();
+  await expect(days.locator('[data-slot="approval-row"]').first()).toBeVisible();
+  await expect(days.getByRole("button", { name: /^Approve all \d+/ })).toHaveCount(0);
+  await expect(days.locator('[data-slot="routine-approve-all"]')).toHaveCount(0);
 
   for (const person of [A, B]) {
-    const [day] = await serviceSelect<{ state: string }>(
-      `attendance_days?member_id=eq.${person.id}&work_date=eq.${todayIST()}&select=state`,
+    const [member] = await serviceSelect<{ full_name: string }>(
+      `members?id=eq.${person.id}&select=full_name`,
     );
-    expect(day?.state).toBe("approved");
+    await days
+      .locator('[data-slot="approval-row"]')
+      .filter({ hasText: member?.full_name ?? "" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+  }
+  // The delayed sends go at once when the app goes to the background (as owner-review.spec).
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  for (const person of [A, B]) {
+    await expect
+      .poll(
+        async () =>
+          (
+            await serviceSelect<{ state: string }>(
+              `attendance_days?member_id=eq.${person.id}&work_date=eq.${todayIST()}&select=state`,
+            )
+          )[0]?.state,
+      )
+      .toBe("approved");
   }
 });
 

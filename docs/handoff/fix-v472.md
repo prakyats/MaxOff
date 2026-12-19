@@ -11,12 +11,15 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 6. **One-cycle line.** Done. A project with nothing planned this cycle but open work from another reads "Nothing planned in this cycle yet · still open from another cycle:".
 7. **Person summary spacing** before Review. Done.
 8. **The All tasks title column** keeps its words (min width, wraps). Done.
-9. **To-approve rows on Tasks.** Waiting on the advisor: (i) a copy fix in this release, (ii) a real-render sample for the layout.
+9. **To-approve rows on Tasks.** (i) Done: a task waiting for your approval shows its state chip only, no "To approve" chip or note. (ii) Deferred to the Owner's UI fixes pass (IDEAS).
+10. **Approvals → Attendance "Approve all" = Today's** (owner 19 Dec 2026). Done. `routineSelection` (domain, shared with Today): today's on-time Present days of people with set hours, two or more. "Approve all N on-time days…" (`RoutineApproveAll`) opens the same sheet (person and start time) and sends after the same 6 s Undo by the same `RoutineBatch`, one approve call per day. Every other day stays its own row; fewer than two on-time days, no Approve all. Approvals reads today's hours (Today's board read) only when two or more days could be on time.
+11. **The tab on an alert → task.** Done. `TabTitleKeeper` in the signed-in shell: "Task" on a task's address until the task page names itself, "Opening" on `/open`, the last title when the tab has none. It follows the Navigation API's entry change and the head. `tab-title.spec`: alert, back, and a push tap (document load).
 - (a) **Priority only for High and Urgent** on the task page. The skeleton drops its priority bar.
 - (b) **The pending attendance chip** on Approvals → Attendance is neutral for an on-time Present (`pendingNeedsNoLook`). A proposed absence, a late start, a half day, a day off or a leave choice keeps amber. The Today preview rows have no status chip. `status-tones.ts` is untouched.
 - (c) **Reports wording:** "Sent back for changes" for "Revision loops", with the Owner guide. "Overtime notes" stays everywhere (owner correction, 19 Dec 2026).
 
 ## Specs
+`today-routine.spec` (Approvals: only on-time days in the batch, an exception stays, Undo sends nothing, then the send; installed back closes the sheet at 375/430), `owner-bulk.spec` and `owner-review.spec` (no plain Approve all on Attendance), `dashboards.spec` (no "To approve" chip or note), `tab-title.spec` (alert → task, back, push tap).
 `clients.spec` (the hidden line, then a tap shows all states, then "2 open"), `task-lists.spec` (Approve from the sheet), `motion.spec` (the back link's href, both ways), `task-page.spec` (no priority on Medium; the layout test uses a High task), `reports-glance.spec` (the new words). Unit: client-work, clients, attendance review.
 
 ## Walk script (laptop 1280 and phone 375)
@@ -26,6 +29,8 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 4. **Owner, Approvals → Attendance.** An on-time Present reads grey. A late start or a proposed absence reads amber.
 5. **Owner, Reports.** The Tasks card says "Sent back for changes"; Team and Month still say "Overtime notes".
 6. **Every role, a task page.** A Medium task shows no priority. A High one shows "High priority".
+8. **Owner, Approvals → Attendance with two on-time days and a late one.** "Approve all 2 on-time days…" (green) lists both with start times; the late day stays its own row. Approve, then Undo: both back. Approve again: both approved, the late one waits.
+9. **Every role, an alert.** Open a task from the bell's history: the tab says "Task · MaxOff", then the task's name, never blank.
 7. **Owner, People.** From Today → Everyone today, open a person. A long-press on "‹ Everyone today" previews Everyone today.
 
 ## Walk rehearsed by the builder (19 Dec 2026)

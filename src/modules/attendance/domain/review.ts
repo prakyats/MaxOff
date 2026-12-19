@@ -59,6 +59,43 @@ export function isRoutineDay(day: PendingDay, setHours: boolean): boolean {
   );
 }
 
+/**
+ * Who had set hours today: working hours on (`rulesOn`) on a working day (not the org's weekly
+ * off or a holiday). Only their days can be on time (M5); an older day waiting keeps its own row.
+ */
+export function setHoursMembers(
+  hours: readonly { memberId: string; rulesOn: boolean }[],
+  isDayOff: boolean,
+): ReadonlySet<string> {
+  return new Set(isDayOff ? [] : hours.filter((row) => row.rulesOn).map((row) => row.memberId));
+}
+
+/**
+ * The routine days, one selection for the Owner's Today row and Approvals → Attendance's
+ * "Approve all n on-time days…" (owner 19 Dec 2026): today's on-time Present days (`isRoutineDay`)
+ * when there are two or more, else none; every other day stays its own row.
+ */
+export function routineSelection(
+  days: readonly PendingDay[],
+  today: string,
+  setHours: ReadonlySet<string>,
+): { routine: PendingDay[]; rest: PendingDay[] } {
+  const all = days.filter((day) =>
+    isRoutineDay(day, day.workDate === today && setHours.has(day.memberId)),
+  );
+  const routine = all.length >= 2 ? all : [];
+  const ids = new Set(routine.map((day) => day.id));
+  return { routine, rest: days.filter((day) => !ids.has(day.id)) };
+}
+
+/**
+ * Whether two or more days could be routine before the hours are known (the same rule with set
+ * hours assumed): Approvals reads today's hours only then.
+ */
+export function mayHaveRoutineDays(days: readonly PendingDay[], today: string): boolean {
+  return days.filter((day) => day.workDate === today && isRoutineDay(day, true)).length >= 2;
+}
+
 /** "3 days, all on time": the folded row's words. */
 export function routineDaysLabel(count: number): string {
   return `${count} ${count === 1 ? "day" : "days"}, all on time`;

@@ -803,8 +803,11 @@ export const OWNER_GUIDE: Guide = {
             note(
               "Use it only when you have looked at the group. For anything you are unsure of, approve rows one at a time so you keep the Undo.",
             ),
+            note(
+              'Attendance is different, as on Today: its button is "Approve all N on-time days…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve N days", and you can Undo for 6 seconds. A proposed absence, a late start, a half day or any other day stays its own row with Approve and Review. With fewer than two on-time days there is no Approve all.',
+            ),
           ],
-          keywords: ["bulk", "approve all", "undo"],
+          keywords: ["bulk", "approve all", "undo", "on time", "attendance"],
         },
       ],
     },

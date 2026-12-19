@@ -13,6 +13,9 @@ import {
   pendingOutcome,
   sortPending,
   isRoutineDay,
+  mayHaveRoutineDays,
+  routineSelection,
+  setHoursMembers,
   routineDaysLabel,
   summariseToday,
   TODAY_CARD_COUNTS,
@@ -725,5 +728,73 @@ describe("v3.2 Today: the routine days and the In count", () => {
     expect(summary.in).toEqual({ count: 2, awaiting: 1 });
     expect(summary.counts.present).toBe(1);
     expect(summary.counts.not_chosen).toBe(1);
+  });
+});
+
+describe("v4.7.2: the on-time days' Approve all, one selection for Today and Approvals", () => {
+  const TODAY = "2026-09-24";
+  const STARTED = "2026-09-24T04:00:00Z";
+  const onTime = (id: string, memberId: string) =>
+    pending({ id, memberId, startedAt: STARTED, workDate: TODAY });
+
+  it("takes only today's on-time Present days of people with set hours, two or more", () => {
+    const days = [
+      onTime("a", "m1"),
+      onTime("b", "m2"),
+      pending({ id: "late", memberId: "m3", startedAt: STARTED, workDate: TODAY, lateMinutes: 15 }),
+      pending({
+        id: "absent",
+        memberId: "m4",
+        submittedChoice: null,
+        finalStatus: "absent",
+        proposedBySystem: true,
+        workDate: TODAY,
+      }),
+      pending({
+        id: "half",
+        memberId: "m5",
+        submittedChoice: "half_day",
+        startedAt: STARTED,
+        workDate: TODAY,
+      }),
+      pending({
+        id: "older",
+        memberId: "m6",
+        startedAt: "2026-09-23T04:00:00Z",
+        workDate: "2026-09-23",
+      }),
+      onTime("nohours", "m7"),
+    ];
+    const set = new Set(["m1", "m2", "m3", "m4", "m5", "m6"]);
+    const { routine, rest } = routineSelection(days, TODAY, set);
+    expect(routine.map((day) => day.id)).toEqual(["a", "b"]);
+    expect(rest.map((day) => day.id)).toEqual(["late", "absent", "half", "older", "nohours"]);
+  });
+
+  it("fewer than two routine days: no batch, every day its own row", () => {
+    const days = [onTime("a", "m1"), onTime("b", "m2")];
+    const { routine, rest } = routineSelection(days, TODAY, new Set(["m1"]));
+    expect(routine).toEqual([]);
+    expect(rest).toHaveLength(2);
+  });
+
+  it("set hours only on a working day with the rules on; the hours read only when it could matter", () => {
+    const hours = [
+      { memberId: "m1", rulesOn: true },
+      { memberId: "m2", rulesOn: false },
+    ];
+    expect([...setHoursMembers(hours, false)]).toEqual(["m1"]);
+    expect([...setHoursMembers(hours, true)]).toEqual([]);
+    expect(mayHaveRoutineDays([onTime("a", "m1"), onTime("b", "m2")], TODAY)).toBe(true);
+    expect(mayHaveRoutineDays([onTime("a", "m1")], TODAY)).toBe(false);
+    expect(
+      mayHaveRoutineDays(
+        [
+          onTime("a", "m1"),
+          pending({ id: "b", startedAt: STARTED, workDate: TODAY, lateMinutes: 5 }),
+        ],
+        TODAY,
+      ),
+    ).toBe(false);
   });
 });

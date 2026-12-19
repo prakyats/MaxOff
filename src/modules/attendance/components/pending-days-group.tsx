@@ -12,7 +12,6 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { postKeepalive } from "@/core/ui/keepalive";
 import { displayName } from "@/core/lib/display-name";
 
-import { approveDays } from "../actions/review";
 import { historyDate } from "../domain/history";
 import { reviewWeek, type ReviewContext } from "../domain/review-context";
 import {
@@ -28,6 +27,7 @@ import {
 
 import { CorrectDayDialog, type CorrectTarget } from "./correct-day-dialog";
 import { ReviewWeek } from "./review-week";
+import { RoutineApproveAll } from "./routine-days-row";
 
 /** The route behind the delayed send (`app/api/approvals/approve`): it outlives the page. */
 const APPROVE_URL = "/api/approvals/approve";
@@ -50,9 +50,15 @@ export function PendingDaysGroup({
   today,
   preview = false,
   waiting,
+  routine = [],
 }: {
   days: PendingDay[];
   today: string;
+  /**
+   * The routine days among `days` (`routineSelection`, the Owner's Today rule): Approvals' one
+   * "Approve all n on-time days…" covers exactly these (owner 19 Dec 2026). None: no Approve all.
+   */
+  routine?: readonly PendingDay[];
   /**
    * The Owner's Today: compact rows for its one list (kind, name, detail, how long it waited,
    * Approve with Undo; a tap opens Review), no heading and no Approve all (owner 2026-10-09).
@@ -65,6 +71,8 @@ export function PendingDaysGroup({
   const [correct, setCorrect] = useState<CorrectTarget | null>(null);
   const [contexts, setContexts] = useState<Readonly<Record<string, Result<ReviewContext>>>>({});
   const approveHandle = useRef<((id: string) => void) | null>(null);
+  // The rows the on-time batch holds while its Undo runs.
+  const [batchHeld, setBatchHeld] = useState<ReadonlySet<string>>(() => new Set());
   const review = days.find((day) => day.id === reviewId) ?? null;
   const context = review ? contexts[review.id] : undefined;
 
@@ -132,7 +140,12 @@ export function PendingDaysGroup({
           waiting: waiting?.[day.id],
         }))}
         approve={(dayId) => postKeepalive<null>(APPROVE_URL, { kind: "day", id: dayId })}
-        approveAll={preview ? undefined : (dayIds) => approveDays({ dayIds })}
+        // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
+        // 2026); a proposed absence, a late start or a half day is decided on its own row.
+        headerAction={
+          preview ? undefined : <RoutineApproveAll days={routine} onHeld={setBatchHeld} />
+        }
+        heldOutside={batchHeld}
         onReview={openReview}
         layout={preview ? "rows" : "group"}
         // Today's rows (preview) say the state and day first, with no kind before them (v3.4).

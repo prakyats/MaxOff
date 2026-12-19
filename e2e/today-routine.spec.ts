@@ -216,3 +216,112 @@ test.describe("v3.2 the Owner's Today: the routine days", () => {
     expect(await states(ids)).toEqual(["pending_review", "pending_review"]);
   });
 });
+
+test.describe("v4.7.2 Approvals → Attendance: Approve all on-time days, as on Today", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  test.describe.configure({ mode: "serial" });
+
+  // Today is a working day here: the global setup pins it (e2e/calendar.ts `pinWorkingDay`).
+  test.beforeEach(async () => {
+    await serviceUpdate("org_settings?org_id=not.is.null", { working_hours_on: true });
+  });
+
+  test.afterEach(async ({}, info) => {
+    await hoursOff();
+    for (const n of [1, 2] as const) await removeFixturePerson(who(info, n));
+  });
+
+  test("only the on-time days go together; an exception stays its own row; Undo sends nothing", async ({
+    page,
+  }, info) => {
+    const ids = await routineDays(info);
+    // An exception for the same person: yesterday's proposed absence. Never in the batch.
+    const [first] = await serviceSelect<{ member_id: string }>(
+      `attendance_days?id=eq.${ids[0]}&select=member_id`,
+    );
+    const exception = await serviceInsert<{ id: string }>("attendance_days", {
+      member_id: first?.member_id,
+      work_date: addISTDays(todayIST(), -1),
+      state: "pending_review",
+      final_status: "absent",
+      proposed_by_system: true,
+    });
+    await page.goto("/approvals");
+    await hydrated(page);
+    const group = page.locator('[data-slot="approval-group"][data-group="attendance"]');
+    // No plain "Approve all n": only the on-time days' own button (the Owner's Today rule).
+    await expect(group.getByRole("button", { name: /^Approve all \d+$/ })).toHaveCount(0);
+    const all = group.locator('[data-slot="routine-approve-all"]');
+    await expect(all).toHaveText(/^Approve all \d+ on-time days…$/);
+    await expect(all).toHaveAttribute("data-variant", "approve");
+    const exceptionRow = group
+      .locator('[data-slot="approval-row"]')
+      .filter({ hasText: "Absent (proposed)" })
+      .filter({ hasText: nameOf(info, 1) });
+    await expect(exceptionRow.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(exceptionRow.getByRole("button", { name: "Review" })).toBeVisible();
+
+    // The same sheet as Today's: each person and their start time.
+    await all.click();
+    const sheet = page.getByRole("alertdialog");
+    await expect(sheet).toContainText(/Approve \d+ attendance days\?/);
+    const list = sheet.locator('[data-slot="routine-days-list"]');
+    for (const n of [1, 2] as const) await expect(list.getByText(nameOf(info, n))).toBeVisible();
+    await expect(list).toContainText("Started");
+    await sheet.getByRole("button", { name: /^Approve \d+ days$/ }).click();
+    await expect(sheet).toBeHidden();
+    const rowOf = (n: 1 | 2) =>
+      group
+        .locator('[data-slot="approval-row"]')
+        .filter({ hasText: nameOf(info, n) })
+        .filter({ hasNotText: "Absent (proposed)" });
+    await expect(rowOf(1)).toHaveAttribute("data-state", "approved");
+    await expect(rowOf(2)).toHaveAttribute("data-state", "approved");
+    await expect(exceptionRow).toHaveAttribute("data-state", "waiting");
+
+    // Undo within the 6 s: back to waiting, and past the 6 s nothing was sent.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(rowOf(1)).toHaveAttribute("data-state", "waiting");
+    await page.waitForTimeout(6500);
+    expect(await states([...ids, exception.id])).toEqual([
+      "pending_review",
+      "pending_review",
+      "pending_review",
+    ]);
+
+    // Again, and the page goes to the background (the batch sends at once): the on-time days are
+    // approved, each by its own call; the exception still waits.
+    await all.click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Approve \d+ days$/ })
+      .click();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(() => states(ids)).toEqual(["approved", "approved"]);
+    expect(await states([exception.id])).toEqual(["pending_review"]);
+  });
+
+  test("installed: back closes the on-time Approve all sheet on Approvals; nothing is approved", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the installed app is a phone");
+    const ids = await routineDays(info);
+    await runInstalled(page);
+    await page.goto("/today");
+    await hydrated(page);
+    await page.goto("/approvals");
+    await hydrated(page);
+    await page
+      .locator(
+        '[data-slot="approval-group"][data-group="attendance"] [data-slot="routine-approve-all"]',
+      )
+      .click();
+    const sheet = page.getByRole("alertdialog");
+    await expect(sheet).toBeVisible();
+    await expectBackStack(page, [{ closes: sheet, url: /\/approvals$/ }]);
+    expect(await states(ids)).toEqual(["pending_review", "pending_review"]);
+  });
+});
