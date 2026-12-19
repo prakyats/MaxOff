@@ -14,6 +14,7 @@ import { toastResult } from "@/core/ui/toast";
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
 
+import { markLeftOut } from "./live-status";
 import { stopUploadOf } from "./stop-upload";
 
 /**
@@ -113,8 +114,14 @@ export function HandinLeaveOut({
         pendingLabel="Leaving it out…"
         cancelLabel="Keep it"
         onConfirm={async () => {
-          if (uploading) stopUploadOf(fileId);
-          return done(name, await leaveOutFile({ fileId, onBehalfOf }));
+          if (uploading) {
+            // The row says "Left out" from this tap, not when the page re-reads it.
+            markLeftOut(fileId, true);
+            stopUploadOf(fileId);
+          }
+          const result = await leaveOutFile({ fileId, onBehalfOf });
+          if (uploading && !result.ok) markLeftOut(fileId, false);
+          return done(name, result);
         }}
       />
     </>

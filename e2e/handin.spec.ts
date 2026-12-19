@@ -697,8 +697,18 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
       }
       return highest;
     });
+    // Google answers the server's stop slowly, as on a real line: the page's re-read comes late.
+    await fakeGoogle("slow/1500");
     await confirm.getByRole("button", { name: "Stop and leave out" }).click();
+    // The row says "Left out" from the tap, not when the page re-reads it about 2 s later (the
+    // Owner's re-check, 19 Dec 2026).
+    await expect(
+      listed.locator('[data-status] [data-slot="status-badge-label"]').first(),
+    ).toHaveText("Left out", {
+      timeout: 500,
+    });
     expect(await most).toBeLessThanOrEqual(1);
+    await fakeGoogle("slow/0");
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
     await fakeGoogle("rate/0");
     // Out of the list being sent (its "Left out" row waits folded under "1 left out").

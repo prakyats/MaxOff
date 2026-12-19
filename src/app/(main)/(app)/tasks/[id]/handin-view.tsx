@@ -605,7 +605,7 @@ function FileRow({
       ) : file.state === "done" && file.afterHandin ? (
         <StatusBadge status="after" tone="neutral" label="Arrived after hand-in" />
       ) : file.state === "uploading" ? (
-        <HandinUploadingBadge taskId={taskId} fileKey={sameFileKey(file)} />
+        <HandinUploadingBadge taskId={taskId} fileKey={sameFileKey(file)} fileId={file.id} />
       ) : file.state === "done" && file.redoneIn !== null ? null : (
         <StatusBadge status={file.state} tone={status.tone} label={status.label} />
       )}
