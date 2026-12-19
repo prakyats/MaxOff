@@ -478,10 +478,14 @@ function FootRow({
   );
 }
 
-/** Overdue from outside the period: apart from the card's sum, muted (locked drawing, 8 Dec 2026). */
+/**
+ * Overdue from outside the period: apart from the card's sum (locked drawing, 8 Dec 2026), and red
+ * like the card's Overdue, since it is late work (the Owner's audit, 19 Dec 2026: grey under
+ * "0 Overdue", it read as nothing to do).
+ */
 function OutsideLine({ words }: { words: string }) {
   return (
-    <p className="text-muted-foreground text-sm" data-slot="summary-outside">
+    <p className="text-danger text-sm" data-slot="summary-outside">
       {words}
     </p>
   );

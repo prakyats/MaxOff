@@ -197,12 +197,18 @@ export function progressByClient(
 }
 
 /**
- * The Admin's Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2):
- * "3 open · 9/12 done" across the client's running cycles, or null when it has none now.
+ * The Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2): "3 open ·
+ * 9/12 done", null when the client has nothing now. Open is every open deliverable of its running
+ * projects in any cycle (`openItems`, v4.7.2), as the project's unfinished count; done/total are
+ * this cycle's. Without `openItems`, the current cycles' total − done: `total` already leaves out the
+ * cancelled ones (the Owner's audit, 19 Dec 2026: subtracting `closed` too counted them twice).
  */
-export function clientWorkLine(progress: ReturnType<typeof progressOf> | undefined): string | null {
-  if (!progress || progress.total === 0) return null;
-  const open = progress.total - progress.done - progress.closed;
+export function clientWorkLine(
+  progress: (ReturnType<typeof progressOf> & { openItems?: number }) | undefined,
+): string | null {
+  if (!progress) return null;
+  const open = progress.openItems ?? progress.total - progress.done;
+  if (progress.total === 0) return open > 0 ? `${open} open` : null;
   return `${open} open · ${progress.done}/${progress.total} done`;
 }
 

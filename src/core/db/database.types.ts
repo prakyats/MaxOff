@@ -6544,6 +6544,18 @@ export type Database = {
         Args: { client_id: string };
         Returns: Database["public"]["Enums"]["client_state"];
       };
+      client_work_counts: {
+        Args: { on_date?: string };
+        Returns: {
+          client_id: string;
+          closed: number;
+          done: number;
+          late: number;
+          next_planned: string;
+          open_items: number;
+          total: number;
+        }[];
+      };
       client_work_on_hold: {
         Args: { from_date?: string; to_date?: string };
         Returns: {

@@ -30,6 +30,7 @@ import {
   matchesAdmin,
   matchesState,
   NO_ADMIN,
+  otherClientsWithWorkLine,
 } from "../domain/clients";
 
 import { ClientLogo } from "./client-logo";
@@ -81,6 +82,7 @@ export function ClientList({
   canManage,
   work = null,
   due = {},
+  openWork = {},
   today,
 }: {
   /**
@@ -91,6 +93,8 @@ export function ClientList({
   work?: Readonly<Record<string, string | null>> | null;
   /** PP-admin-10: each client's late count and next date (absent: nothing open and dated). */
   due?: Readonly<Record<string, ClientDueCell>>;
+  /** Each client's open deliverables in any cycle (v4.7.2), for the line naming hidden ones. */
+  openWork?: Readonly<Record<string, number>>;
   /** The IST date, for the Due words. */
   today: string;
   clients: ClientSummary[];
@@ -337,6 +341,26 @@ export function ClientList({
         }}
         filters={filters}
         noMatchTitle="No clients match"
+        below={(view, setFilter) => {
+          // A client the State filter hides but whose projects still run is named here, never
+          // out of sight (the Owner's audit, 19 Dec 2026). A tap shows every state.
+          const line = otherClientsWithWorkLine(
+            clients,
+            view.filters.state ?? "active",
+            (id) => openWork[id] ?? 0,
+          );
+          return line ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start underline underline-offset-4"
+              data-slot="clients-hidden-with-work"
+              onClick={() => setFilter("state", ALL)}
+            >
+              {line}
+            </Button>
+          ) : null;
+        }}
         emptyState={
           <EmptyState
             icon={BriefcaseIcon}

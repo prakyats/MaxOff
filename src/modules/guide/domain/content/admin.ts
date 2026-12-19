@@ -937,7 +937,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Clients shows only the clients assigned to you. The list opens on Active. Another Admin’s client is not visible to you. Client deliverables, across all your clients, is one tap away on this screen. Beside each client it says what is running now, such as “3 open · 9/12 done”, and when work is due: a red “2 late” chip when deliverables are past their planned date, otherwise “Due Thu 22 Oct”.",
+              text: "Clients shows only the clients assigned to you. The list opens on Active. Another Admin’s client is not visible to you. Client deliverables, across all your clients, is one tap away on this screen. Beside each client it says what is running now, such as “3 open · 9/12 done”, and when work is due: a red “2 late” chip when deliverables are past their planned date, otherwise “Due Thu 22 Oct”. “Open” and “late” count every deliverable still open in its running projects, earlier months included (the same as a project’s unfinished count); “9/12 done” is the current cycle’s. A client the filter hides but that still has open work is counted under the list (“+2 other clients with open work (1 Draft, 1 Paused)”); tap it to see every state.",
             },
             {
               kind: "steps",
