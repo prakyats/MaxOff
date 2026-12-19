@@ -29,3 +29,29 @@ export function useFinished(taskId: string, fileKey: string): boolean {
     () => false,
   );
 }
+
+/**
+ * The files left out on this device while their row still reads "Uploading" (the Owner's
+ * re-check, 19 Dec 2026: the row said "Uploading" for about 2 s after "Stop and leave out", until
+ * the page re-read it). The row says "Left out" from the tap; a refused Leave out takes it back.
+ * Keyed by the file's id.
+ */
+const leftOut = new Set<string>();
+
+export function markLeftOut(fileId: string, out: boolean): void {
+  if (leftOut.has(fileId) === out) return;
+  if (out) leftOut.add(fileId);
+  else leftOut.delete(fileId);
+  for (const listener of listeners) listener();
+}
+
+export function useLeftOut(fileId: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+    () => leftOut.has(fileId),
+    () => false,
+  );
+}

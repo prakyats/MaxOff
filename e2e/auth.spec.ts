@@ -77,6 +77,31 @@ test.describe("signed out", () => {
 test.describe("signed in", () => {
   test.skip(({ isMobile }) => Boolean(isMobile), "the desktop path; the phone's is below");
 
+  test("the Owner opening My Day lands on Today, never on No access; an Admin and the Crew keep My Day", async ({
+    page,
+    reloadGuard,
+  }) => {
+    // The Owner has no day (the Owner's re-check, 19 Dec 2026): an old link or a typed /my-day.
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    await expect(page).toHaveURL(/\/today$/);
+    // The redirect is answered from inside the page after the shell has streamed, so Next finishes
+    // it as a document load, as it does the bounce to /forbidden it replaces.
+    reloadGuard.allow(/\/today$/);
+    await page.goto("/my-day");
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.getByRole("heading", { name: "No access" })).toHaveCount(0);
+    // A redirect, not a page in history: back leaves the Today it landed on, not for /my-day.
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/my-day/);
+
+    for (const who of [USERS.admin, USERS.staff]) {
+      await page.context().clearCookies();
+      await signIn(page, who.email, who.password);
+      await page.goto("/my-day");
+      await expect(page).toHaveURL(/\/my-day$/);
+    }
+  });
+
   test("Sign out of this device lives under Me only, asks first and closes the shell", async ({
     page,
   }) => {

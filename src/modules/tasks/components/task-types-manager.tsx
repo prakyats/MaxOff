@@ -435,8 +435,11 @@ function TaskTypeDialog({
           />
           <ActionStatus action={action} />
           {/* Sticky at every width (owner's re-walk, 19 Dec: "Has hand-in" made the dialog taller and
-              Cancel / Save went under the fold at 656 px): the dialog's own surface, no band. */}
-          <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[-1rem] md:py-2">
+              Cancel / Save went under the fold at 656 px): the dialog's own surface, no band. Its
+              surface reaches 2 px past its edge (the dialog clips it): at 150 % on Windows the
+              footer and the dialog end on a third of a pixel, and a 1 px line of the colour dots
+              painted below Cancel and Save where the two rounded apart (the Owner's re-check). */}
+          <DialogFooter className="md:bg-popover after:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-0.5 after:content-[''] md:bottom-[-1rem] md:py-2">
             <Button
               type="button"
               variant="secondary"

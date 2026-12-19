@@ -14,6 +14,7 @@ import { toastResult } from "@/core/ui/toast";
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
 
+import { markLeftOut } from "./live-status";
 import { stopUploadOf } from "./stop-upload";
 
 /**
@@ -83,7 +84,7 @@ export function HandinLeaveOut({
   fileId: string;
   name: string;
   onBehalfOf: string | null;
-  /** Still on its way (or failed): the upload is cancelled, nothing goes to the trash. */
+  /** Still on its way (or failed): the upload is cancelled; one that reached Drive at the last second goes to the trash. */
   uploading?: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -105,7 +106,7 @@ export function HandinLeaveOut({
         title={`Leave out ${name}?`}
         description={
           uploading
-            ? "It stops uploading and isn't counted. Nothing of it is kept in the studio's Drive."
+            ? "It stops uploading and isn't counted. If it already reached Drive, it goes to Drive's trash, where it can be restored for 30 days."
             : "It isn't counted and moves to Drive's trash, where it can be restored for 30 days. You can put it back here until the task is marked done."
         }
         destructive={!uploading}
@@ -113,8 +114,14 @@ export function HandinLeaveOut({
         pendingLabel="Leaving it out…"
         cancelLabel="Keep it"
         onConfirm={async () => {
-          if (uploading) stopUploadOf(fileId);
-          return done(name, await leaveOutFile({ fileId, onBehalfOf }));
+          if (uploading) {
+            // The row says "Left out" from this tap, not when the page re-reads it.
+            markLeftOut(fileId, true);
+            stopUploadOf(fileId);
+          }
+          const result = await leaveOutFile({ fileId, onBehalfOf });
+          if (uploading && !result.ok) markLeftOut(fileId, false);
+          return done(name, result);
         }}
       />
     </>
