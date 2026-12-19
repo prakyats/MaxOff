@@ -210,7 +210,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     expect(dateOnly.free.some((row) => row.memberId === "asha")).toBe(false);
   });
 
-  it("leave: a half day stays free, a full day is busy with On leave, a request stays free", () => {
+  it("leave: a half day stays free, a full day is busy with On leave, a request is not free (owner's audit, 19 Dec)", () => {
     const list = event(
       everyone({
         arjun: { leave: "half_day" },
@@ -219,16 +219,16 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
         meera: { leave: "comp_leave" },
       }),
     );
-    expect(list.free.map((row) => row.memberId)).toEqual(["arjun", "kiran", "zed"]);
-    expect(list.busy.map((row) => row.memberId)).toEqual(["asha", "meera"]);
+    expect(list.free.map((row) => row.memberId)).toEqual(["arjun", "zed"]);
+    expect(list.busy.map((row) => row.memberId)).toEqual(["asha", "kiran", "meera"]);
     expect(pickerRowOf(list, "arjun")).toMatchObject({
       lines: ["Half day that day"],
       chips: [],
       short: "Half day",
     });
     expect(pickerRowOf(list, "kiran")).toMatchObject({
-      lines: ["Leave requested"],
-      chips: [],
+      lines: ["Leave requested that day"],
+      chips: ["leave_requested"],
       short: "Leave requested",
     });
     // No reason and no type: comp leave reads as leave.
@@ -331,7 +331,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
   });
 });
 
-describe("Who's on it? for a deadline only (v6.0): one list, no groups, no Clashes", () => {
+describe("Who's on it? for a deadline only (v6.0): one list, no groups, a status beside each name", () => {
   const deadline = (rows: AvailabilityDay[], extra: Partial<PickerInput> = {}) =>
     pickerList({
       people: PEOPLE,
@@ -342,7 +342,7 @@ describe("Who's on it? for a deadline only (v6.0): one list, no groups, no Clash
       ...extra,
     });
 
-  it("each person with that day's lines: bookings, leave, the tasks already due", () => {
+  it("each person with that day's lines and a status: Busy only from bookings, never from tasks due (owner's audit, 19 Dec)", () => {
     const list = deadline(
       everyone({
         arjun: { openTasksDue: 4 },
@@ -357,8 +357,9 @@ describe("Who's on it? for a deadline only (v6.0): one list, no groups, no Clash
       memberId: "arjun",
       name: "Arjun Mehta",
       lines: ["4 tasks already due"],
-      chips: [],
-      short: "",
+      // Tasks due at 6 pm are no booking: still Free.
+      chips: ["free"],
+      short: "Free",
     });
     expect(pickerRowOf(list, "asha")?.lines).toEqual([
       "Shoot 2:00 pm – 4:00 pm · booked by Sana Khan",
@@ -366,15 +367,28 @@ describe("Who's on it? for a deadline only (v6.0): one list, no groups, no Clash
       "1 task already due",
     ]);
     expect(pickerRowOf(list, "kiran")?.lines).toEqual(["On leave that day"]);
-    expect(pickerRowOf(list, "meera")?.lines).toEqual(["Leave requested"]);
+    expect(pickerRowOf(list, "meera")?.lines).toEqual(["Leave requested that day"]);
     expect(pickerRowOf(list, "zed")?.lines).toEqual(["Nothing that day"]);
-    // The Owner's day is never claimed empty (their leave is not in the answer).
+    // The status beside each name: a booking is Busy (it wins over a half day); leave, a request.
+    const chips = (id: string) => pickerRowOf(list, id)?.chips;
+    expect(chips("asha")).toEqual(["busy"]);
+    expect(chips("kiran")).toEqual(["on_leave"]);
+    expect(chips("meera")).toEqual(["leave_requested"]);
+    expect(chips("zed")).toEqual(["free"]);
+    expect(chips(OWNER)).toEqual([]);
+    const halfOnly = deadline(everyone({ asha: { leave: "half_day" } }));
+    expect(pickerRowOf(halfOnly, "asha")).toMatchObject({ chips: ["half_day"], short: "Half day" });
+    // The Owner's day is never claimed empty (their leave is not in the answer), never Free.
     expect(pickerRowOf(list, OWNER)?.lines).toEqual([]);
     const busyOwner = deadline(everyone({ [OWNER]: { openTasksDue: 2 } }));
-    expect(pickerRowOf(busyOwner, OWNER)?.lines).toEqual(["2 tasks already due"]);
-    // Never a chip: a deadline clashes with nothing.
+    expect(pickerRowOf(busyOwner, OWNER)).toMatchObject({
+      lines: ["2 tasks already due"],
+      chips: [],
+      short: "",
+    });
+    // Never a Clashes chip: a deadline clashes with nothing.
     const rows = list.kind === "day" ? list.rows : [];
-    expect(rows.every((row) => row.chips.length === 0 && row.short === "")).toBe(true);
+    expect(rows.some((row) => row.chips.includes("clashes"))).toBe(false);
   });
 
   it("editing: the task itself is not in the person's count, nor its own booking in their day", () => {

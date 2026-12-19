@@ -970,13 +970,15 @@ function TaskForm({
           {type && isEvent ? (
             <>
               <div
-                className="grid grid-cols-2 gap-4 sm:grid-cols-[1.4fr_1fr_1fr]"
+                // From md up the form is half the dialog (the people list beside it), as narrow
+                // as a phone: When takes its own row there too, so "Choose a time" fits.
+                className="grid grid-cols-2 gap-4 sm:grid-cols-[1.4fr_1fr_1fr] md:grid-cols-2"
                 data-slot="task-event-fields"
               >
                 <FormField
                   label="When"
                   error={errors.eventDate}
-                  className="col-span-2 min-w-0 sm:col-span-1"
+                  className="col-span-2 min-w-0 sm:col-span-1 md:col-span-2"
                 >
                   {(control) => (
                     <DateInput

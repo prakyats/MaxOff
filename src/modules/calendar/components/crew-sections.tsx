@@ -6,7 +6,6 @@ import {
   type CrewDay,
   EVERYONE_AVAILABLE,
   everyoneAvailable,
-  freeName,
   hasCrew,
   leaveName,
 } from "../domain/crew";
@@ -51,12 +50,20 @@ function BusyRow({ row }: { row: CrewBusyRow }) {
   );
 }
 
-/** "On leave" and "Free", each with its names; nobody is said in words. */
+/** "On leave", "Leave requested" (when anyone has asked) and "Free", each with its names. */
 function Names({ crew, inline }: { crew: CrewDay; inline: boolean }) {
   const lists = [
     { slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) },
-    { slot: "calendar-free", label: "Free", names: crew.free.map(freeName) },
+    { slot: "calendar-free", label: "Free", names: crew.free.map((person) => person.name) },
   ];
+  // Asked is not free (owner's audit, 19 Dec 2026): its own line, only when someone has asked.
+  if (crew.requested.length > 0) {
+    lists.splice(1, 0, {
+      slot: "calendar-requested",
+      label: "Leave requested",
+      names: crew.requested.map((person) => person.name),
+    });
+  }
   return (
     <dl
       data-slot="calendar-away-free"

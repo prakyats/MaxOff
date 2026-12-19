@@ -18,6 +18,7 @@ import {
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
+  ATTENTION_CHIPS,
   FREE_LINE,
   PICKER_CHIP_LABELS,
   pickerCount,
@@ -199,8 +200,16 @@ function PickerRowItem({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm break-words">
+            {/* The dot stays on the name's line, so a wrapped title never starts with "·". */}
             <span className="font-medium">{row.name}</span>
-            {face?.meta ? <span className="text-muted-foreground"> · {face.meta}</span> : null}
+            {face?.meta ? (
+              <>
+                <span className="text-muted-foreground">{"\u00a0·"} </span>
+                <span className="text-muted-foreground" data-slot="picker-meta">
+                  {face.meta}
+                </span>
+              </>
+            ) : null}
           </span>
           {checking ? (
             <Skeleton className="mt-1 h-3 w-24" />
@@ -226,7 +235,14 @@ function PickerRowItem({
                 key={chip}
                 data-slot="picker-chip"
                 data-chip={chip}
-                className="bg-attention-soft text-attention shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                className={cn(
+                  "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+                  ATTENTION_CHIPS.has(chip)
+                    ? "bg-attention-soft text-attention"
+                    : chip === "free"
+                      ? "bg-success-soft text-success"
+                      : "bg-muted text-muted-foreground",
+                )}
               >
                 {PICKER_CHIP_LABELS[chip]}
               </span>

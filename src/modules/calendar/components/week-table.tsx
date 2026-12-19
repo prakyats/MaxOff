@@ -6,7 +6,7 @@ import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
 import { type CalendarDay, dueCount } from "../domain/calendar";
-import { type CrewDay, freeSummary, leaveName, shortDayName, weekEvents } from "../domain/crew";
+import { awaySummary, type CrewDay, freeSummary, shortDayName, weekEvents } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
 
 /**
@@ -83,7 +83,10 @@ export function WeekTable({
               const cell = weekEvents({ ...day, due: dueCount(day) });
               // A day off with nobody booked or away: nothing to say about the Crew.
               const quiet =
-                cell.off !== null && crew.busy.length === 0 && crew.onLeave.length === 0;
+                cell.off !== null &&
+                crew.busy.length === 0 &&
+                crew.onLeave.length === 0 &&
+                crew.requested.length === 0;
               const what = [cell.off, cell.titles].filter(Boolean).join(" · ");
               return (
                 <tr
@@ -150,7 +153,7 @@ export function WeekTable({
                     )}
                   </td>
                   <td data-slot="calendar-week-leave" className={CELL}>
-                    {crew.onLeave.length > 0 ? crew.onLeave.map(leaveName).join(", ") : NONE}
+                    {awaySummary(crew).length > 0 ? awaySummary(crew).join(", ") : NONE}
                   </td>
                   <td data-slot="calendar-week-free" className={CELL}>
                     {quiet || crew.people === 0 ? NONE : freeSummary(crew)}

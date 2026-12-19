@@ -21,8 +21,10 @@ task it is first, then shows who is free at that time.
   **Free** names everyone else. This replaces the one "Who's free" line.
 - **"Everyone is available" only when it is true.** It shows only when nobody is booked and nobody is away. With
   someone away and nobody booked, the day says "Nobody busy". An empty list says "Nobody". A leave request still waiting is
-  not leave, but the day never says "Everyone is available" while anyone has one: the person stays under Free as
-  "‹name› · Leave requested" (the owner's audit of the live app, 19 Dec).
+  not leave, but the day never says "Everyone is available" while anyone has one: the person is listed under "Leave
+  requested", never under Free. In New task's "Who's on it?" a request is under Busy then with a "Leave requested"
+  chip, and a deadline type shows Free, Busy, On leave, Half day or Leave requested beside each name (Busy only
+  from bookings, never from tasks due). (The owner's audit of the live app, 19 Dec.)
 - **Leave is said once.** Approved leave is in On leave and no longer also a chip in the day. A holiday, the
   weekly off and a leave request ("· requested") keep their chips. The month's leave bars are unchanged.
 - **The laptop's Day is a page, not an hour grid.** The week's seven days sit along the top as buttons. On the

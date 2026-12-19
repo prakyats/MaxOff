@@ -17,9 +17,11 @@ import type { AvailabilitySource, CalendarScope, EventSource, LeaveSource } from
  * already reads, cut down to the same four facts.
  *
  * The Owner is named only when busy: never Free, never on leave (6b.2, unchanged). A pending leave
- * request is not leave: its person stays Free, said "· Leave requested", and the day never reads
- * "Everyone is available" while anyone has one (owner's audit, 19 Dec 2026). Only requests the
- * viewer already reads count (the Owner's every request; an Admin's own). A completed or cancelled event is no booking. Pure (ADR-0011).
+ * request is not leave, and asked is not free (owner's audit, 19 Dec 2026): its person is listed
+ * under **Leave requested**, never Free, so the day never reads "Everyone is available" while
+ * anyone has one. Only requests the viewer already reads count (the Owner's every request; an
+ * Admin's through `member_availability()`). A completed or cancelled event is no booking. Pure
+ * (ADR-0011).
  *
  * The page builds one `CrewSource` for the range it read (`buildCrew`) and the screen asks it for
  * a day (`crewOn`); the source names each person once and lists only the days with a booking or
@@ -89,8 +91,9 @@ export type CrewBusyRow = {
 export type CrewDay = {
   busy: CrewBusyRow[];
   onLeave: { memberId: string; name: string; kind: CrewLeaveKind }[];
-  /** `requested`: a leave request still waiting that day ("· Leave requested"). */
-  free: { memberId: string; name: string; requested?: true }[];
+  free: { memberId: string; name: string }[];
+  /** A leave request still waiting that day: not leave, not free ("Leave requested"). */
+  requested: { memberId: string; name: string }[];
   /** How many people could be free: everyone the viewer sees, the Owner apart. */
   people: number;
 };
@@ -137,13 +140,18 @@ export function buildCrew(input: {
     else if (kind !== "half" && day.leave[at]?.[1] === "half") day.leave[at] = [memberId, kind];
   };
 
-  // A request still waiting, in either scope: only the ones the viewer reads reach `leave`.
+  const setRequested = (date: ISODate, memberId: string) => {
+    if (!seen.has(memberId) || memberId === ownerId) return;
+    const day = dayOf(date);
+    day.requested ??= [];
+    if (!day.requested.includes(memberId)) day.requested.push(memberId);
+  };
+  // A request still waiting: the Owner's reads hold every request; an Admin's come as
+  // `member_availability()`'s "requested" mark (decision 13) and their own in `leave`.
   for (const span of input.leave) {
-    if (!span.pending || !seen.has(span.memberId) || span.memberId === ownerId) continue;
+    if (!span.pending) continue;
     for (let date = span.startDate; date <= span.endDate; date = addISTDays(date, 1)) {
-      const day = dayOf(date);
-      day.requested ??= [];
-      if (!day.requested.includes(span.memberId)) day.requested.push(span.memberId);
+      setRequested(date, span.memberId);
     }
   }
 
@@ -154,6 +162,7 @@ export function buildCrew(input: {
         // An Admin reads the fact of leave, never its type.
         setLeave(row.day, row.memberId, "full");
       } else if (row.leave === "half_day") setLeave(row.day, row.memberId, "half");
+      else if (row.leave === "requested") setRequested(row.day, row.memberId);
       for (const block of row.blocks) {
         const type = block.typeId ? typeOf.get(block.typeId) : undefined;
         dayOf(row.day).busy.push({
@@ -244,22 +253,19 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   const requested = new Set(day?.requested ?? []);
   const onLeave: CrewDay["onLeave"] = [];
   const free: CrewDay["free"] = [];
+  const asked: CrewDay["requested"] = [];
   for (const person of [...source.people].sort(byName)) {
     if (onlyBusy.has(person.id)) continue;
     const kind = leave.get(person.id);
     if (kind !== undefined) onLeave.push({ memberId: person.id, name: person.name, kind });
-    else if (!booked.has(person.id)) {
-      free.push({
-        memberId: person.id,
-        name: person.name,
-        ...(requested.has(person.id) ? { requested: true as const } : {}),
-      });
-    }
+    else if (requested.has(person.id)) asked.push({ memberId: person.id, name: person.name });
+    else if (!booked.has(person.id)) free.push({ memberId: person.id, name: person.name });
   }
   return {
     busy: rows.map((entry) => entry.row),
     onLeave,
     free,
+    requested: asked,
     people: source.people.filter((person) => !onlyBusy.has(person.id)).length,
   };
 }
@@ -272,14 +278,17 @@ export function everyoneAvailable(crew: CrewDay): boolean {
   return (
     crew.busy.length === 0 &&
     crew.onLeave.length === 0 &&
-    crew.free.length > 0 &&
-    !crew.free.some((person) => person.requested)
+    crew.requested.length === 0 &&
+    crew.free.length > 0
   );
 }
 
-/** "Arjun Rao · Leave requested" / "Arjun Rao": a free person, as the Free lists name them. */
-export function freeName(person: { name: string; requested?: true }): string {
-  return person.requested ? `${person.name} · Leave requested` : person.name;
+/** The Week's On leave cell: who is away, then who has asked ("Arjun Rao · Leave requested"). */
+export function awaySummary(crew: CrewDay): string[] {
+  return [
+    ...crew.onLeave.map(leaveName),
+    ...crew.requested.map((person) => `${person.name} · Leave requested`),
+  ];
 }
 
 export const EVERYONE_AVAILABLE = "Everyone is available";
@@ -295,7 +304,7 @@ export function leaveName(person: { name: string; kind: CrewLeaveKind }): string
 
 /** Whether the day has anyone to say anything about: a booking, leave, or someone free. */
 export function hasCrew(crew: CrewDay): boolean {
-  return crew.busy.length + crew.onLeave.length + crew.free.length > 0;
+  return crew.busy.length + crew.onLeave.length + crew.requested.length + crew.free.length > 0;
 }
 
 /**
@@ -356,8 +365,7 @@ export function weekEvents(day: {
  */
 export function freeSummary(crew: CrewDay): string {
   if (crew.free.length === 0) return "Nobody";
-  const anyRequested = crew.free.some((person) => person.requested);
-  if (crew.free.length === crew.people && !anyRequested) return "Everyone";
-  if (crew.free.length <= 2) return crew.free.map(freeName).join(", ");
+  if (crew.free.length === crew.people) return "Everyone";
+  if (crew.free.length <= 2) return crew.free.map((person) => person.name).join(", ");
   return `${crew.free.length} people`;
 }

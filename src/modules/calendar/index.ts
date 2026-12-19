@@ -57,11 +57,11 @@ export {
   type StatusFilter,
 } from "./domain/calendar";
 export {
+  awaySummary,
   buildCrew,
   crewOn,
   EVERYONE_AVAILABLE,
   everyoneAvailable,
-  freeName,
   freeSummary,
   hasCrew,
   leaveName,

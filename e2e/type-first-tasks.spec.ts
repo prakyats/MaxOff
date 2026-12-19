@@ -535,17 +535,23 @@ test.describe("New task, type first: the flows", () => {
       await closePeoplePicker(page);
 
       await inPicker(page, dialog, async (picker) => {
-        // One list: no Free then or Busy then, and never a Clashes chip.
+        // One list: no Free then or Busy then, and never a Clashes chip; a status beside each
+        // name, Busy only from a booking (owner's audit, 19 Dec 2026).
         await expect(picker.locator('[data-slot="picker-day"]')).toBeVisible();
         await expect(picker.locator('[data-slot="picker-free"]')).toHaveCount(0);
         await expect(picker.locator('[data-slot="picker-busy"]')).toHaveCount(0);
-        await expect(picker.locator('[data-slot="picker-chip"]')).toHaveCount(0);
+        await expect(picker.locator('[data-chip="clashes"]')).toHaveCount(0);
+        const status = (name: string) =>
+          pickerRow(picker, name).locator('[data-slot="picker-chip"]');
         await expect(pickerRow(picker, staff.name)).toContainText(
           "Shoot / Site Visit 2:00 pm – 4:00 pm · booked by you",
         );
         await expect(pickerRow(picker, staff.name)).toContainText("1 task already due");
+        await expect(status(staff.name)).toHaveText("Busy");
         await expect(pickerRow(picker, coord.name)).toContainText("On leave that day");
+        await expect(status(coord.name)).toHaveText("On leave");
         await expect(pickerRow(picker, helper.name)).toContainText("Nothing that day");
+        await expect(status(helper.name)).toHaveText("Free");
         await expect(picker).not.toContainText("secret");
 
         // A search that finds nobody says so, and clearing it brings the list back.

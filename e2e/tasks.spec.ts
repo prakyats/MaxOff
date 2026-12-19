@@ -313,9 +313,13 @@ test.describe("staff tasks, the flows", () => {
       await expect(pickerRow(busy, staff.name).locator('[data-chip="clashes"]')).toHaveText(
         "Clashes",
       );
-      await expect(pickerRow(free, away.name)).toContainText("Leave requested");
+      // A request is not free (owner's audit, 19 Dec 2026): Busy then, with its own chip.
+      await expect(pickerRow(busy, away.name)).toContainText("Leave requested that day");
+      await expect(pickerRow(busy, away.name).locator('[data-chip="leave_requested"]')).toHaveText(
+        "Leave requested",
+      );
       await expect(pickerRow(free, helper.name)).toContainText("Free");
-      await expect(pickerRow(busy, away.name)).toHaveCount(0);
+      await expect(pickerRow(free, away.name)).toHaveCount(0);
       // Never a title of someone else's task.
       await expect(picker).not.toContainText(`${prefix}shoot`);
       await closePeoplePicker(page);

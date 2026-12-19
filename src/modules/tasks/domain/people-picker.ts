@@ -21,11 +21,14 @@ import {
  *   clashes with everything that day), said as on the calendar, "Shoot 2:00 pm – 4:00 pm · booked
  *   by Nikhil Rao" with a "Clashes" chip, and a full day of leave ("On leave", no reason and no
  *   type). A half day has no morning or afternoon, so the person stays under Free then with "Half
- *   day that day"; a pending request stays there too with "Leave requested". A booking that day
+ *   day that day". A pending request is not free (owner's audit, 19 Dec 2026): it is under Busy then
+ *   with "Leave requested that day" and a "Leave requested" chip, still pickable. A booking that day
  *   that does not clash is said under Free: "Free · earlier: Meeting 11:00 am – 1:00 pm · booked
  *   by Owner".
  * - **A deadline only**: one list, each person with that day's lines (their bookings, leave, how
- *   many tasks are already due), no groups and no Clashes chip.
+ *   many tasks are already due) and a status beside the name: **Free**, **Busy** (a booking that
+ *   day: events and booked hours only, never tasks due, or everyone would look busy at 6 pm),
+ *   **On leave**, **Half day** or **Leave requested**. No groups and no Clashes chip.
  * - **The Owner** (assignable since 6b.2) is never said to be Free (PERMISSIONS §2, v6.0:
  *   `member_availability()` answers the Owner's bookings only, never leave). With a booking that
  *   clashes, the Owner is under Busy then like anyone; otherwise in a small **Owner** group after
@@ -38,12 +41,24 @@ import {
 
 export type PickerPerson = { id: string; name: string };
 
-export type PickerChip = "clashes" | "on_leave";
+export type PickerChip = "clashes" | "on_leave" | "leave_requested" | "busy" | "half_day" | "free";
 
 export const PICKER_CHIP_LABELS: Record<PickerChip, string> = {
   clashes: "Clashes",
   on_leave: "On leave",
+  leave_requested: "Leave requested",
+  busy: "Busy",
+  half_day: "Half day",
+  free: "Free",
 };
+
+/** The chips drawn in the attention colour; the rest are calm ("Free" green, "Half day" plain). */
+export const ATTENTION_CHIPS: ReadonlySet<PickerChip> = new Set([
+  "clashes",
+  "on_leave",
+  "leave_requested",
+  "busy",
+]);
 
 export type PickerRow = {
   memberId: string;
@@ -92,12 +107,12 @@ export const FREE_LINE = "Free";
 
 const FULL_LEAVE: readonly LeaveMark[] = ["leave", "comp_leave"];
 
-/** A leave mark that leaves the person pickable as free: a half day, or a request not decided. */
+/** A half day leaves the person free then: leave does not record which half (owner Q2). */
 function softLeaveWords(leave: LeaveMark | null): string | null {
-  if (leave === "half_day") return "Half day that day";
-  if (leave === "requested") return "Leave requested";
-  return null;
+  return leave === "half_day" ? "Half day that day" : null;
 }
+
+const REQUESTED_LINE = "Leave requested that day";
 
 function eventRow(
   person: PickerPerson,
@@ -109,19 +124,25 @@ function eventRow(
   const blocks = withoutOwnBlock(row.eventBlocks, own);
   const clashes = blocks.filter((block) => blockClashes(block, window));
   const onLeave = row.leave !== null && FULL_LEAVE.includes(row.leave);
+  const requested = row.leave === "requested";
   const say = (block: EventBlock) => bookingLine(block, input.viewerId, input.ownerId);
 
-  if (clashes.length > 0 || onLeave) {
+  if (clashes.length > 0 || onLeave || requested) {
     const chips: PickerChip[] = [
       ...(clashes.length > 0 ? (["clashes"] as const) : []),
       ...(onLeave ? (["on_leave"] as const) : []),
+      ...(requested ? (["leave_requested"] as const) : []),
     ];
     return {
       group: "busy",
       row: {
         memberId: person.id,
         name: person.name,
-        lines: clashes.length > 0 ? clashes.map(say) : ["On leave that day"],
+        lines: [
+          ...clashes.map(say),
+          ...(clashes.length === 0 && onLeave ? ["On leave that day"] : []),
+          ...(requested ? [REQUESTED_LINE] : []),
+        ],
         chips,
         short: chips.map((chip) => PICKER_CHIP_LABELS[chip]).join(" · "),
       },
@@ -177,18 +198,35 @@ function dayRow(
   const lines = withoutOwnBlock(row.eventBlocks, own).map((block) =>
     bookingLine(block, input.viewerId, input.ownerId),
   );
-  if (row.leave !== null && FULL_LEAVE.includes(row.leave)) lines.push("On leave that day");
+  const booked = lines.length > 0;
+  const onLeave = row.leave !== null && FULL_LEAVE.includes(row.leave);
+  if (onLeave) lines.push("On leave that day");
   const soft = softLeaveWords(row.leave);
   if (soft) lines.push(soft);
+  if (row.leave === "requested") lines.push(REQUESTED_LINE);
   const due = Math.max(0, row.openTasksDue - ownCount);
   if (due > 0) lines.push(`${due} ${due === 1 ? "task" : "tasks"} already due`);
+  // The status beside the name. Busy is a booking only (events, booked hours): tasks due that
+  // day are said, never counted as busy. The Owner is never said to be Free (PERMISSIONS §2).
+  const isOwner = person.id === input.ownerId;
+  const chip: PickerChip | null = onLeave
+    ? "on_leave"
+    : row.leave === "requested"
+      ? "leave_requested"
+      : booked
+        ? "busy"
+        : row.leave === "half_day"
+          ? "half_day"
+          : isOwner
+            ? null
+            : "free";
   return {
     memberId: person.id,
     name: person.name,
     // The Owner's day is never claimed empty: their leave is not in the answer.
-    lines: lines.length > 0 || person.id === input.ownerId ? lines : ["Nothing that day"],
-    chips: [],
-    short: "",
+    lines: lines.length > 0 || isOwner ? lines : ["Nothing that day"],
+    chips: chip ? [chip] : [],
+    short: chip ? PICKER_CHIP_LABELS[chip] : "",
   };
 }
 

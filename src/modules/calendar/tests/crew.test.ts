@@ -4,11 +4,11 @@ import { istInstant } from "@/core/time";
 
 import type { AvailabilitySource, EventSource } from "../domain/calendar";
 import {
+  awaySummary,
   besideCrew,
   buildCrew,
   crewOn,
   everyoneAvailable,
-  freeName,
   freeSummary,
   hasCrew,
   leaveName,
@@ -109,8 +109,9 @@ describe("the Crew on a day (v6.0)", () => {
       },
     ]);
     expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "half" }]);
-    // A pending request is not leave; the viewer, with nothing on, is free too.
-    expect(crew.free.map((person) => person.name)).toEqual(["Kiran", "Nikhil Rao"]);
+    // A pending request is not leave, nor free; the viewer, with nothing on, is free.
+    expect(crew.free.map((person) => person.name)).toEqual(["Nikhil Rao"]);
+    expect(crew.requested.map((person) => person.name)).toEqual(["Kiran"]);
   });
 
   it("the viewer's own booking counts (the 'Everyone is available' bug, staging v2.0)", () => {
@@ -197,7 +198,7 @@ describe("the Crew on a day (v6.0)", () => {
     expect(freeSummary(crew)).toBe("Everyone");
   });
 
-  it("a leave request still waiting is no leave, but the day never says everyone is available (owner's audit, 19 Dec)", () => {
+  it("a leave request still waiting is no leave and not free: the day never says everyone is available (owner's audit, 19 Dec)", () => {
     const build = (scope: "owner" | "admin", viewerId: string, pendingFor: string) =>
       buildCrew({
         scope,
@@ -223,12 +224,15 @@ describe("the Crew on a day (v6.0)", () => {
       const crew = crewOn(source, DAY);
       expect(crew.busy).toEqual([]);
       expect(crew.onLeave).toEqual([]);
-      expect(crew.free).toHaveLength(5);
-      const asked = crew.free.find((person) => person.memberId === pendingFor);
-      expect(asked?.requested).toBe(true);
-      expect(freeName(asked ?? { name: "" })).toMatch(/ · Leave requested$/);
+      // Asked is not free: its own list, never Free, never On leave.
+      expect(crew.requested.map((person) => person.memberId)).toEqual([pendingFor]);
+      expect(crew.free).toHaveLength(4);
+      expect(crew.free.some((person) => person.memberId === pendingFor)).toBe(false);
       expect(everyoneAvailable(crew), scope).toBe(false);
-      expect(freeSummary(crew), scope).toBe("5 people");
+      expect(freeSummary(crew), scope).toBe("4 people");
+      expect(awaySummary(crew)).toEqual([
+        `${people.find((person) => person.id === pendingFor)?.name} · Leave requested`,
+      ]);
       // Both days of the request count; a day without one is everyone's again.
       expect(everyoneAvailable(crewOn(source, NEXT))).toBe(false);
       expect(everyoneAvailable(crewOn(source, "2026-11-16"))).toBe(true);
@@ -270,7 +274,9 @@ describe("the Crew on a day (v6.0)", () => {
       ["Asha", "Shoot", "2:00 pm – 4:00 pm", "booked by Nikhil Rao"],
     ]);
     expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "full" }]);
-    expect(crew.free.map((person) => person.name)).toEqual(["Kiran", "Nikhil Rao"]);
+    // Kiran's request is still waiting: not leave, not free.
+    expect(crew.free.map((person) => person.name)).toEqual(["Nikhil Rao"]);
+    expect(crew.requested.map((person) => person.name)).toEqual(["Kiran"]);
     expect(JSON.stringify(source)).not.toMatch(/secret/i);
     // The leave runs into the next day; nothing else is on it.
     expect(crewOn(source, NEXT).onLeave).toHaveLength(1);
@@ -362,6 +368,7 @@ describe("the words", () => {
     const day = (free: string[], total: number) => ({
       busy: [],
       onLeave: [],
+      requested: [],
       free: free.map((name) => ({ memberId: name, name })),
       people: total,
     });
