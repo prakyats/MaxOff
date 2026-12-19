@@ -85,6 +85,7 @@ export function DayView({
             today={today}
             scope={scope}
             crew={null}
+            crewBeside={crew}
             layout="laptop"
             headingId="calendar-laptop-day"
           />
@@ -97,7 +98,12 @@ export function DayView({
           <h2 id="calendar-people-title" className="text-base font-semibold">
             {ROLE_LABELS.staff} · {shortDayName(day.date)}
           </h2>
-          <CrewSections crew={crew} look="card" headingId="calendar-booking" />
+          <CrewSections
+            crew={crew}
+            look="card"
+            headingId="calendar-booking"
+            dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+          />
           {action}
         </aside>
       </div>

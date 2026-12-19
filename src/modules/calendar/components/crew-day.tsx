@@ -15,7 +15,7 @@ import {
   EMPTY_DAY,
   type EventItem,
 } from "../domain/calendar";
-import { besideCrew, type CrewDay, nothingBesideCrew } from "../domain/crew";
+import { besideCrew, type CrewDay, crewSaysSomething, nothingBesideCrew } from "../domain/crew";
 import { agendaEvents, agendaTime } from "../domain/laptop";
 import { DoneTick, HeldWord, TypeDot } from "./calendar-chip";
 import { ClientItemsList } from "./client-items-list";
@@ -134,6 +134,7 @@ export function CrewDayBody({
   layout,
   heading = true,
   headingId,
+  crewBeside = null,
 }: {
   day: CalendarDay;
   today: ISODate;
@@ -144,6 +145,9 @@ export function CrewDayBody({
   /** The day's heading; a sheet's title says it instead. */
   heading?: boolean;
   headingId: string;
+  /** The Crew drawn in a card beside this day (the laptop Day): "Nothing on this day." never
+   * contradicts it. */
+  crewBeside?: CrewDay | null;
 }) {
   const events = agendaEvents(day);
   const overdue = day.date < today;
@@ -171,7 +175,7 @@ export function CrewDayBody({
           {dayHeading(day.date, today)}
         </h2>
       ) : null}
-      {nothingBesideCrew(day) ? (
+      {nothingBesideCrew(day) && !crewSaysSomething(crew ?? crewBeside) ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
           {EMPTY_DAY}
         </p>
@@ -228,7 +232,14 @@ export function CrewDayBody({
       {day.items.length > 0 ? (
         <ClientItemsList items={day.items} headingId={`${headingId}-items`} late={overdue} />
       ) : null}
-      {crew ? <CrewSections crew={crew} look="phone" headingId={`${headingId}-people`} /> : null}
+      {crew ? (
+        <CrewSections
+          crew={crew}
+          look="phone"
+          headingId={`${headingId}-people`}
+          dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+        />
+      ) : null}
     </section>
   );
 }

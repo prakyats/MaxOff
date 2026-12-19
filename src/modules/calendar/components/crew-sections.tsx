@@ -25,9 +25,6 @@ import { TypeDot } from "./calendar-chip";
  * Plain markup, no state: it renders on the server with the day it belongs to.
  */
 
-/** Nobody free: said in words, because it matters before booking anyone (owner, 19 Dec 2026). */
-const NOBODY = "Nobody";
-
 /** A booking on two lines: the name and the time, then the type and who booked it. */
 function BusyRow({ row }: { row: CrewBusyRow }) {
   return (
@@ -52,40 +49,23 @@ function BusyRow({ row }: { row: CrewBusyRow }) {
 }
 
 /**
- * "On leave · names", "Leave requested · names" (when anyone has asked) and "Free · names", inline
- * in both looks, so a two-word label never wraps in a narrow label column (owner's check, 19 Dec 2026).
+ * "On leave · names" and "Free · names", inline in every look, each only when it has someone (owner,
+ * 19 Dec 2026: an empty group is left out). A request still waiting is said once, as its amber chip
+ * on the day (owner's walk, 19 Dec 2026), never here; it is never counted as free.
  */
 function Names({ crew }: { crew: CrewDay }) {
-  // Only what is there (owner, 19 Dec 2026: an empty field is left out, never "Nobody"): "On
-  // leave" only when someone is; "Free · Nobody" stays, as nobody free is worth knowing.
   const lists = [
-    ...(crew.onLeave.length > 0
-      ? [{ slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) }]
-      : []),
+    { slot: "calendar-on-leave", label: "On leave", names: crew.onLeave.map(leaveName) },
     { slot: "calendar-free", label: "Free", names: crew.free.map((person) => person.name) },
-  ];
-  // Asked is not free (owner's audit, 19 Dec 2026): its own line, only when someone has asked.
-  if (crew.requested.length > 0) {
-    lists.splice(1, 0, {
-      slot: "calendar-requested",
-      label: "Leave requested",
-      names: crew.requested.map((person) => person.name),
-    });
-  }
+  ].filter((list) => list.names.length > 0);
+  if (lists.length === 0) return null;
   return (
     <dl data-slot="calendar-away-free" className="flex flex-col gap-2 text-sm">
       {lists.map((list) => (
         <div key={list.slot} data-slot={list.slot} className="min-w-0">
           <dt className="inline font-semibold">{list.label}</dt>
           <span className="text-muted-foreground"> · </span>
-          <dd
-            className={cn(
-              "inline min-w-0 break-words",
-              list.names.length === 0 && "text-muted-foreground",
-            )}
-          >
-            {list.names.length > 0 ? list.names.join(", ") : NOBODY}
-          </dd>
+          <dd className="inline min-w-0 break-words">{list.names.join(", ")}</dd>
         </div>
       ))}
     </dl>
@@ -96,16 +76,21 @@ export function CrewSections({
   crew,
   look,
   headingId,
+  dayOff = null,
 }: {
   crew: CrewDay;
   look: "table" | "card" | "phone";
   headingId: string;
+  /** The day is off for everyone ("Weekly off", or the holiday): said instead of "Everyone is available". */
+  dayOff?: string | null;
 }) {
   if (!hasCrew(crew)) return null;
   if (everyoneAvailable(crew)) {
+    // On a day off for everyone, "Everyone is available" would contradict it (owner's walk, 19 Dec
+    // 2026): the day off is said instead.
     return (
       <p data-slot="calendar-everyone-available" className="text-muted-foreground text-sm">
-        {EVERYONE_AVAILABLE}
+        {dayOff ?? EVERYONE_AVAILABLE}
       </p>
     );
   }

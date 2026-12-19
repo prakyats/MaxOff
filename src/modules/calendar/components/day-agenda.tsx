@@ -7,7 +7,7 @@ import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
 import { type CalendarDay, type CalendarScope, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
-import { besideCrew, type CrewDay, nothingBesideCrew } from "../domain/crew";
+import { besideCrew, type CrewDay, crewSaysSomething, nothingBesideCrew } from "../domain/crew";
 import { agendaEvents, agendaTime } from "../domain/laptop";
 import { DoneTick, DUE_TONE, DueIcon, TypeDot, typeTint } from "./calendar-chip";
 import { ClientItemsList } from "./client-items-list";
@@ -57,7 +57,7 @@ export function DayAgenda({
       // one-line rows set it (owner, 19 Dec 2026: the width follows the content, up to 720 px).
       className="flex min-w-0 flex-col gap-3 [&>*]:[contain:inline-size] [&>[data-slot=calendar-bookings]]:[contain:none]"
     >
-      {(crew ? nothingBesideCrew(day) : isEmptyDay(day)) ? (
+      {(crew ? nothingBesideCrew(day) && !crewSaysSomething(crew) : isEmptyDay(day)) ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
           {EMPTY_DAY}
         </p>
@@ -155,7 +155,12 @@ export function DayAgenda({
         />
       ) : null}
       {crew ? (
-        <CrewSections crew={crew} look="table" headingId={`agenda-${day.date}-people`} />
+        <CrewSections
+          crew={crew}
+          look="table"
+          headingId={`agenda-${day.date}-people`}
+          dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+        />
       ) : null}
     </section>
   );

@@ -316,12 +316,20 @@ export function hasCrew(crew: CrewDay): boolean {
 
 /**
  * A day as it is drawn beside the Crew lists (the Owner's and Admins' day, Day and day popup):
- * leave is said once, in the lists: approved leave in "On leave", a request still waiting in
- * "Leave requested" (owner's walk, 19 Dec 2026: the chip said it a second time), so no leave chip
- * stays. The month's bars are not this: they keep every leave.
+ * approved leave is said once, in "On leave"; a request still waiting is said once, as its amber
+ * chip (owner's walk, 19 Dec 2026), never in the lists. The month's bars keep every leave.
  */
 export function besideCrew<Day extends { leave: readonly { pending: boolean }[] }>(day: Day): Day {
-  return { ...day, leave: [] };
+  return { ...day, leave: day.leave.filter((item) => item.pending) };
+}
+
+/**
+ * Whether the Crew lists say anything that day: someone busy, away or waiting on a request. Then
+ * "Nothing on this day." would contradict them (owner's walk, 19 Dec 2026: it showed above
+ * "Busy · 5" with a filter on), so it is not said.
+ */
+export function crewSaysSomething(crew: CrewDay | null): boolean {
+  return Boolean(crew && crew.busy.length + crew.onLeave.length + crew.requested.length > 0);
 }
 
 /**

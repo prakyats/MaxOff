@@ -164,6 +164,8 @@ function PickerGroup({
   children: React.ReactNode;
 }) {
   const id = useId();
+  // An empty group is left out (owner, 19 Dec 2026), never a heading over "Nobody".
+  if (count === 0) return null;
   return (
     <section aria-labelledby={id} data-slot={slot} data-count={count} className="flex flex-col">
       <h3
@@ -174,11 +176,7 @@ function PickerGroup({
         {/* The count beside the heading is the laptop's, as the sample. */}
         <span className="max-md:sr-only"> · {count}</span>
       </h3>
-      {count === 0 ? (
-        <p className="text-muted-foreground border-border border-b px-3 py-3 text-sm">Nobody</p>
-      ) : (
-        <ul className="divide-border border-border flex flex-col divide-y border-b">{children}</ul>
-      )}
+      <ul className="divide-border border-border flex flex-col divide-y border-b">{children}</ul>
     </section>
   );
 }

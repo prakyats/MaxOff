@@ -585,6 +585,21 @@ export function buildCalendar(input: CalendarInput): CalendarDay[] {
       if (row.memberId === input.viewerId || !personPasses(row.memberId)) continue;
       const day = dayOf(row.day);
       if (!day || !inRange(row.day)) continue;
+      // Someone else's request still waiting: its amber chip, the name only (owner 19 Dec 2026,
+      // PERMISSIONS: "Leave requested", no type, dates or reason), never free.
+      if (row.leave === "requested") {
+        day.leave.push({
+          kind: "leave",
+          memberId: row.memberId,
+          name: nameOf(row.memberId),
+          ...photoOf(row.memberId),
+          date: row.day,
+          label: LEAVE_LABELS.leave,
+          half: false,
+          pending: true,
+          own: false,
+        });
+      }
       const label = othersLeaveLabel(row.leave);
       if (label) {
         day.leave.push({
