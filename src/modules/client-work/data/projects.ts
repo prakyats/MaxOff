@@ -479,20 +479,23 @@ export async function listCurrentCycles(
 }
 
 /**
- * **Each client's running deliverables, added up in SQL** (v1.8 speed fix 3, DATA-MODEL §5
- * `client_work_summary()`): the Clients list's work column and Due, one row per client with items
- * in its current cycles (as `listCurrentCycles` picks them). Security invoker: RLS decides every
- * row (the Owner every client, an Admin their own, Crew none). Counts and dates, never money.
+ * **Each client's running deliverables, added up in SQL** (v4.7.2, DATA-MODEL §5
+ * `client_work_counts()`): the Clients list's work column and Due, one row per client. Done/total
+ * over its current cycles (as `listCurrentCycles` picks them); open, late and the next date over any
+ * cycle of its working projects, so earlier periods' open work counts (the Owner's audit, 19 Dec
+ * 2026). Security invoker: RLS decides every row (the Owner every client, an Admin their own, Crew
+ * none). Counts and dates, never money.
  */
 export async function listClientWorkSummaries(today: ISODate): Promise<ClientWorkSummary[]> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("client_work_summary", { on_date: today });
+  const { data, error } = await supabase.rpc("client_work_counts", { on_date: today });
   if (error) throw error;
   return data.map((row) => ({
     clientId: row.client_id,
     total: row.total,
     done: row.done,
     closed: row.closed,
+    openItems: row.open_items,
     late: row.late,
     // The generated type says string; the function returns null when nothing open is dated.
     next: (row.next_planned as string | null) ?? null,

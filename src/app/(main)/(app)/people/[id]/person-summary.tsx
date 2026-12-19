@@ -89,7 +89,11 @@ export function PersonSummary({
               </span>
               <span className="text-muted-foreground text-xs break-words">{cell.label}</span>
               {cell.key === "waiting" && waiting > 0 ? (
-                <span className="text-xs font-medium underline underline-offset-4">Review</span>
+                <>
+                  {/* A space between the label and Review, so the link reads "… for you Review"
+                      (the Owner's audit, 19 Dec 2026: "for youReview"); the column hides it. */}{" "}
+                  <span className="text-xs font-medium underline underline-offset-4">Review</span>
+                </>
               ) : null}
             </ViewLink>
           </li>

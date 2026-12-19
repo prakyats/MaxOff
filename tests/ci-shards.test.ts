@@ -7,9 +7,11 @@ import config from "../playwright.config";
 
 /**
  * CI shards Playwright over twelve runners by naming the projects each shard runs, and runs
- * `owner-bulk` (then `push-cron`) alone after the rest of the last shard (`.github/workflows/ci.yml`,
- * owner decisions 2026-09-28 and 2026-10-09, 6b.0). A project added to `playwright.config.ts` but
- * not to that list would silently never run in CI; this keeps the two in step.
+ * `owner-bulk` (then `push-cron`) alone after the rest of the twelfth shard (`.github/workflows/ci.yml`,
+ * owner decisions 2026-09-28 and 2026-10-09, 6b.0). Three more runners (13-15) run the working
+ * hours alone, one width each (ci-speedup, owner 19 Dec 2026). A project added to
+ * `playwright.config.ts` but not to that list would silently never run in CI; this keeps the two
+ * in step.
  */
 const CI = readFileSync(join(process.cwd(), ".github", "workflows", "ci.yml"), "utf8");
 const names = (config.projects ?? []).map((project) => project.name ?? "");
@@ -17,7 +19,7 @@ const names = (config.projects ?? []).map((project) => project.name ?? "");
 const SERIAL = [
   "owner-bulk",
   "push-cron",
-  // v1.9 W4: the working hours switch the organisation's rules, so alone, after push-cron.
+  // v1.9 W4: the working hours switch the organisation's rules, so alone, on shards 13-15.
   "working-hours",
   "working-hours-375",
   "working-hours-430",
@@ -39,9 +41,10 @@ function stepWith(needle: string): string {
 }
 
 describe("the CI Playwright shards", () => {
-  it("are twelve, each its own runner with one worker", () => {
-    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12\]$/m);
-    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/12)");
+  it("are fifteen, each its own runner with one worker; the first twelve split the suite", () => {
+    expect(CI).toMatch(/^\s+shard: \[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15\]$/m);
+    expect(CI).toContain("name: playwright (shard ${{ matrix.shard }}/15)");
+    expect(stepWith("pnpm test:e2e --shard=")).toContain("if: matrix.shard <= 12");
     expect(shardStep()).toContain("--shard=${{ matrix.shard }}/12");
     expect(shardStep()).toContain("--workers=1");
     expect(CI).not.toContain("}}/2");
@@ -70,18 +73,29 @@ describe("the CI Playwright shards", () => {
     expect(CI.indexOf(cron)).toBeGreaterThan(CI.indexOf(bulk));
   });
 
-  it("run the working hours alone after push-cron, at each width, one worker (v1.9 W4)", () => {
-    const hours =
-      "--project=working-hours --project=working-hours-375 --project=working-hours-430 --no-deps --workers=1";
-    expect(stepWith(hours)).toContain("if: matrix.shard == 12");
-    expect(CI.indexOf(hours)).toBeGreaterThan(CI.indexOf("--project=push-cron --no-deps"));
+  it("run the working hours alone on shards 13-15, one width each, one worker (v1.9 W4)", () => {
+    // Each width on its own runner and database, after the sign-ins and nothing else.
+    const widths = ["working-hours", "working-hours-375", "working-hours-430"];
+    const include = CI.match(/^ {8}include:\n((?: {10}- shard: \d+\n {12}hours: \S+\n)+)/m)?.[1];
+    expect(include, "ci.yml maps shards 13-15 to the working hours' widths").toBeDefined();
+    const mapped = [...(include ?? "").matchAll(/- shard: (\d+)\n {12}hours: (\S+)/g)].map(
+      ([, shard, hours]) => `${shard}:${hours}`,
+    );
+    expect(mapped).toEqual(widths.map((hours, i) => `${13 + i}:${hours}`));
+    const setup = "--project=setup --workers=1";
+    const hours = "--project=${{ matrix.hours }} --no-deps --workers=1";
+    expect(stepWith(setup)).toContain("if: matrix.hours");
+    expect(stepWith(hours)).toContain("if: matrix.hours");
+    expect(CI.indexOf(hours)).toBeGreaterThan(CI.indexOf(setup));
+    // Never on a shard that also runs the rest of the suite.
+    expect(CI).not.toMatch(/--project=working-hours/);
   });
 
   it("keep the required checks' names, and the merge job requires every shard", () => {
     expect(CI).toMatch(/^ {4}name: playwright$/m);
     expect(CI).toMatch(/^ {4}name: pgTAP$/m);
     expect(CI).toMatch(/^ {4}name: typecheck · lint · format · unit · build$/m);
-    expect(CI).toContain("name: All twelve shards passed");
+    expect(CI).toContain("name: All fifteen shards passed");
   });
 
   it("are skipped on main only by a check of every one of them, by the same count", () => {

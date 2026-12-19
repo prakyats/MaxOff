@@ -154,23 +154,17 @@ test("the Approvals badge counts what waits for the Owner", async ({ page }, inf
   expect(count).toBeGreaterThanOrEqual(3);
 });
 
-test("installed: back closes the Approve all confirmation and nothing is approved", async ({
+test("Attendance offers no plain Approve all: only on-time days go together (v4.7.2)", async ({
   page,
 }, info) => {
-  test.skip(!isPhone(info), "the installed app is a phone");
-  await runInstalled(page);
-  await page.goto("/today");
+  // This project's two days are not on-time Present days (the hours are off here), so the group
+  // has no Approve all; the on-time batch and its sheet are today-routine.spec's.
   await page.goto("/approvals");
-  // This project's two days are waiting, so the group offers Approve all.
-  await group(page, "attendance")
-    .getByRole("button", { name: /^Approve all \d+$/ })
-    .click();
-  const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText(/Approve all \d+ days\?/);
-
-  await expectBackStack(page, [{ closes: confirm, url: /\/approvals$/ }]);
+  await expect(approvalRow(page, "attendance", nameOf("day", info))).toBeVisible();
+  await expect(group(page, "attendance").getByRole("button", { name: /^Approve all/ })).toHaveCount(
+    0,
+  );
   expect((await dayOf(ids(info).day))?.state).toBe("pending_review");
-  expect((await dayOf(ids(info).fix))?.state).toBe("pending_review");
 });
 
 test("approve is a delayed send: Undo means nothing was recorded", async ({ page }, info) => {

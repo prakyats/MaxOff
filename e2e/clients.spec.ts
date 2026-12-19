@@ -13,9 +13,11 @@ import {
   serviceInsert,
   serviceRest,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   USERS,
 } from "./helpers";
+import { addISTDays, todayIST } from "../src/core/time";
 
 /**
  * The client screens (task 3.4, PRODUCT §4.4, kickoff 3 decisions 17-18): the list with its
@@ -126,6 +128,88 @@ test.describe("the Owner", () => {
     await expect(search).toHaveValue("");
     await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
     await expect(page).not.toHaveURL(/q=/);
+  });
+
+  test("a paused client with open work is named under the Active list, and a tap shows it (v4.7.2)", async ({
+    page,
+  }, info) => {
+    const paused = nameOf(info, "Paused work");
+    const id = await seedClient(paused, USERS.admin.email);
+    await activateAsOwner(id);
+    await rpcAs(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: id,
+      name: "Monthly posts",
+      recurrence: "monthly",
+      stages: [],
+      items: ["Post", "Reel"],
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_pause", { client_id: id });
+
+    await page.goto("/clients");
+    await hydrated(page);
+    const search = page.locator('[data-slot="data-search"] input');
+    await search.fill(`(${info.project.name})`);
+    const list = page.locator(
+      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
+    );
+    await expect(list).not.toContainText(paused);
+    // The Active list says a client it hides still has open work, never out of sight (the
+    // Owner's audit, 19 Dec 2026). Other tests' clients may count too, so the number is a pattern.
+    const hidden = page.locator('[data-slot="clients-hidden-with-work"]');
+    await expect(hidden).toHaveText(/^\+\d+ other clients? with open work \(.*\d+ Paused.*\)$/);
+    await hidden.click();
+    await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
+    await expect(page).toHaveURL(/state=all/);
+    await expect(hidden).toBeHidden();
+    // Its line counts the open deliverables of every cycle: two, none done.
+    const row =
+      info.project.name === "desktop"
+        ? list.locator("tr", { hasText: paused })
+        : list.locator('[data-slot="data-card"]', { hasText: paused });
+    await expect(row).toContainText("2 open");
+  });
+
+  test("a client whose only open work is undated in an ended cycle reads late, not Nothing due (v4.7.2)", async ({
+    page,
+  }, info) => {
+    const name = nameOf(info, "Leftover");
+    const id = await seedClient(name, USERS.admin.email);
+    await activateAsOwner(id);
+    const projectId = await rpcAs<string>(
+      USERS.admin.email,
+      USERS.admin.password,
+      "project_create",
+      {
+        client_id: id,
+        name: "Monthly posts",
+        recurrence: "monthly",
+        stages: [],
+        items: ["Undated post"],
+      },
+    );
+    // Its cycle ended last month with the item still open and never dated: a forgotten, uncarried
+    // leftover, overdue by the Overview's rule (owner decision 19 Dec 2026).
+    await serviceUpdate(`project_cycles?project_id=eq.${projectId}`, {
+      period_start: addISTDays(todayIST(), -45),
+      period_end: addISTDays(todayIST(), -15),
+    });
+    const [item] = await serviceSelect<{ planned_date: string | null }>(
+      `project_items?project_id=eq.${projectId}&select=planned_date`,
+    );
+    expect(item?.planned_date ?? null).toBeNull();
+
+    await page.goto("/clients");
+    await hydrated(page);
+    await page.locator('[data-slot="data-search"] input').fill(name);
+    const list = page.locator(
+      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
+    );
+    const row =
+      info.project.name === "desktop"
+        ? list.locator("tr", { hasText: name })
+        : list.locator('[data-slot="data-card"]', { hasText: name });
+    await expect(row).toContainText("1 late");
+    await expect(row).not.toContainText("Nothing due");
   });
 
   test("edits the details through the edit pattern, naming each change", async ({ page }, info) => {

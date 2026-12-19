@@ -940,9 +940,13 @@ test.describe("the Owner's Today (6.2)", () => {
       // exactly the rows the section shows (task rows and link rows).
       await page.goto("/tasks");
       const needs = section(page, "tasks-needs-you");
-      await expect(
-        needs.locator('[data-slot="task-row"]').filter({ hasText: `${prefix}checked` }),
-      ).toContainText("Waiting for your approval");
+      const needsRow = needs
+        .locator('[data-slot="task-row"]')
+        .filter({ hasText: `${prefix}checked` });
+      await expect(needsRow).toContainText("Admin approved · needs you");
+      // Item 9 (i), v4.7.2: the state chip says it once; no "To approve" chip, no note repeating it.
+      await expect(needsRow).not.toContainText("To approve");
+      await expect(needsRow).not.toContainText("Waiting for your approval");
       // Counted as rows, so the claim holds when Open tasks has nothing else and draws no section
       // at all (FINAL 1): the old `not.toContainText` on a missing section failed whenever the
       // database had no other open task (X5, dashboards:765).

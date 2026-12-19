@@ -276,10 +276,11 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
             {/* The priority and the deadline: two lines on a phone; one 16px line on a laptop
               (task chat height, owner 23 Oct), both 12px there. */}
             <div className="max-md:contents md:flex md:h-5 md:min-w-0 md:items-center md:gap-x-3.5">
-              {/* The state chip and the priority, 20px on both (v5.0: the chip is here on a laptop). */}
+              {/* The state chip, 20px on both (v5.0: the chip is here on a laptop). No priority bar:
+                  only High and Urgent show one (the Owner, 19 Dec 2026), and most tasks are
+                  neither, so the common page lands with nothing moving. */}
               <div className="flex h-5 min-w-0 flex-wrap items-center gap-2">
                 <Skeleton className="h-5 w-20 rounded-full" />
-                <Skeleton className="h-3 w-24" />
               </div>
               <div className="flex h-5 min-w-0 items-center gap-1.5 md:h-4 md:gap-1">
                 <Skeleton className="size-4 shrink-0 rounded-sm md:size-3.5" />

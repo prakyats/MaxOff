@@ -462,13 +462,17 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                 >
                   <span>{state}</span>
-                  <span
-                    data-slot="task-priority"
-                    className="text-muted-foreground inline-flex items-center gap-1 text-xs"
-                  >
-                    <FlagIcon aria-hidden className="size-3.5 shrink-0" />
-                    {PRIORITY_LABELS[task.priority]} priority
-                  </span>
+                  {/* Only High and Urgent say so; Medium and Low show nothing (the Owner, 19 Dec
+                      2026: a priority every task has is noise). */}
+                  {task.priority === "high" || task.priority === "urgent" ? (
+                    <span
+                      data-slot="task-priority"
+                      className="text-muted-foreground inline-flex items-center gap-1 text-xs"
+                    >
+                      <FlagIcon aria-hidden className="size-3.5 shrink-0" />
+                      {PRIORITY_LABELS[task.priority]} priority
+                    </span>
+                  ) : null}
                 </p>
                 {/* A completed task looks finished: no due date (v5.0 layout, owner 18 Dec 2026). */}
                 {task.state === "completed" ? null : (

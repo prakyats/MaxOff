@@ -51,6 +51,11 @@ export default async function ClientsPage() {
       return entry ? [[client.id, entry] as const] : [];
     }),
   );
+  // v4.7.2: each client's open deliverables in any cycle, for the line naming the clients the
+  // State filter hides that still have work (the same read).
+  const openWork = Object.fromEntries(
+    summaries.map((summary) => [summary.clientId, summary.openItems]),
+  );
   const definitions = canCreate ? allDefinitions : [];
 
   const description = canManage
@@ -90,6 +95,7 @@ export default async function ClientsPage() {
         canManage={canManage}
         work={work}
         due={due}
+        openWork={openWork}
         today={today}
       />
     </>

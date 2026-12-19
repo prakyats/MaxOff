@@ -11,6 +11,7 @@ import {
   type RowSelectionState,
   type SortingState,
   useReactTable,
+  type RowData,
 } from "@tanstack/react-table";
 import {
   ArrowDownIcon,
@@ -71,6 +72,15 @@ import {
 import { DrillLink } from "./drill-link";
 import { EmptyState } from "./empty-state";
 import { LoadingState } from "./loading-state";
+
+declare module "@tanstack/react-table" {
+  // A column's own cell class, e.g. a long title that may wrap so the table fits its card
+  // (All tasks' Type column was cut at 1280 px, the Owner's audit of 19 Dec 2026).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generics must match TanStack's
+  interface ColumnMeta<TData extends RowData, TValue> {
+    cellClassName?: string;
+  }
+}
 
 /**
  * A checkbox column for row selection. Spread it first in `columns` and pass
@@ -161,6 +171,12 @@ export type DataTableProps<TData> = {
   filters?: readonly DataTableFilter<TData>[];
   /** What to say when the search and filters leave nothing, e.g. "No clients match". */
   noMatchTitle?: string;
+  /**
+   * A line under the rows that reads the current view and may change a filter, e.g. the Clients
+   * list's "+2 other clients with open work (1 Draft, 1 Paused)" that shows every state (v4.7.2).
+   * Shown under the rows and under the no-match state alike.
+   */
+  below?: (view: DataTableView, setFilter: (id: string, value: string) => void) => ReactNode;
   className?: string;
 };
 
@@ -187,6 +203,7 @@ export function DataTable<TData>({
   search,
   filters = NO_FILTERS as readonly DataTableFilter<TData>[],
   noMatchTitle = "Nothing matches",
+  below,
   className,
 }: DataTableProps<TData>) {
   const params = useSearchParams();
@@ -261,6 +278,14 @@ export function DataTable<TData>({
   const toolbar = hasView ? (
     <ViewToolbar search={search} filters={filters} view={view} onChange={changeView} />
   ) : null;
+  const footer = below
+    ? below(view, (id, value) =>
+        changeView({
+          ...latestView.current,
+          filters: { ...latestView.current.filters, [id]: value },
+        }),
+      )
+    : null;
 
   if (hasView && rowsInView.length === 0) {
     return (
@@ -292,6 +317,7 @@ export function DataTable<TData>({
             ) : undefined
           }
         />
+        {footer}
       </div>
     );
   }
@@ -383,7 +409,10 @@ export function DataTable<TData>({
                     className={cn(onRowClick && "cursor-pointer")}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <TableCell
+                        key={cell.id}
+                        className={cell.column.columnDef.meta?.cellClassName}
+                      >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
@@ -425,6 +454,7 @@ export function DataTable<TData>({
           </div>
         </div>
       ) : null}
+      {footer}
     </div>
   );
 }

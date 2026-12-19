@@ -17,6 +17,7 @@ import { readPushEnv } from "@/core/notifications/env";
 import type { ServerUnread } from "@/core/notifications/read-receipts";
 import { readOwnPushStatus } from "@/core/notifications/push/subscriptions";
 import { can } from "@/core/permissions";
+import { TabTitleKeeper } from "@/core/ui/composites/tab-title";
 import { RouteTransition } from "@/core/ui/motion/route-transition";
 import { Toaster } from "@/core/ui/primitives/sonner";
 import { AppShell } from "@/core/ui/shell/app-shell";
@@ -134,6 +135,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <AppShell viewer={viewer} badges={badges} unread={unread}>
         <SentryUser id={viewer.id} />
         <RefreshOnReturn />
+        <TabTitleKeeper />
         {prompt}
         <PushSync publicKey={publicKey} endpoints={endpoints} />
         {live ? (

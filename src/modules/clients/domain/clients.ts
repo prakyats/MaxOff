@@ -155,6 +155,31 @@ export function matchesState(client: Pick<Client, "state">, value: string): bool
 }
 
 /**
+ * The clients the State filter hides that still have open work (v4.7.2, the Owner's audit of
+ * 19 Dec 2026: a Draft client with 11 overdue deliverables was out of sight under Active), as the
+ * line under the list: "+2 other clients with open work (1 Draft, 1 Paused)". Null when none.
+ * Only the State filter counts: the other filters and the search are the viewer's own choice.
+ */
+export function otherClientsWithWorkLine(
+  clients: readonly Pick<Client, "id" | "state">[],
+  stateFilter: string,
+  openOf: (clientId: string) => number,
+): string | null {
+  if (stateFilter === ALL) return null;
+  const byState = new Map<ClientState, number>();
+  for (const client of clients) {
+    if (matchesState(client, stateFilter) || openOf(client.id) <= 0) continue;
+    byState.set(client.state, (byState.get(client.state) ?? 0) + 1);
+  }
+  const count = [...byState.values()].reduce((sum, n) => sum + n, 0);
+  if (count === 0) return null;
+  const parts = CLIENT_STATES.filter((state) => byState.has(state)).map(
+    (state) => `${byState.get(state)} ${CLIENT_STATE_LABELS[state]}`,
+  );
+  return `+${count} other ${count === 1 ? "client" : "clients"} with open work (${parts.join(", ")})`;
+}
+
+/**
  * `NO_ADMIN` is the Owner's own clients, "Yours" (v3.0.1 one truth): those with no Admin and
  * those he runs himself (`ownerId`), one choice, never two.
  */

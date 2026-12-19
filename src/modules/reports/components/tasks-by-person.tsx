@@ -282,7 +282,7 @@ export function SubtotalLine({
       <span className={total.overdueNow > 0 ? "text-danger" : "text-muted-foreground"}>
         {total.overdueNow} overdue
       </span>
-      {engagement === "permanent" ? <span>{total.revisionLoops} revision loops</span> : null}
+      {engagement === "permanent" ? <span>{total.revisionLoops} sent back for changes</span> : null}
     </p>
   );
 }

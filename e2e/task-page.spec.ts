@@ -68,13 +68,14 @@ async function ownerCreates(args: {
   approver?: string | null;
   stages?: string[];
   description?: string | null;
+  priority?: "low" | "medium" | "high" | "urgent";
 }): Promise<string> {
   return rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
     title: args.title,
     description: args.description ?? null,
     task_type_id: await taskTypeId("Normal"),
     client_id: null,
-    priority: "medium",
+    priority: args.priority ?? "medium",
     due_at: istInstant(workingDay(args.day), "18:00"),
     assignee_ids: args.assignees,
     primary_owner_id: args.primary,
@@ -249,6 +250,8 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     );
     await expect(needed).toHaveText("Mark it done when the work is finished.");
     await expect(page.locator('[data-slot="task-glance"]')).toContainText("In progress");
+    // A Medium task says nothing about its priority: only High and Urgent show one (v4.7.2).
+    await expect(page.locator('[data-slot="task-priority"]')).toHaveCount(0);
 
     await step(page).getByRole("button", { name: "Mark done" }).click();
     const done = page.locator('[data-slot="task-done-dialog"]');
@@ -1498,6 +1501,9 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
       primary: staffId,
       day,
       stages: ["Rough cut", "Colour", "Export"],
+      // High, so the header shows its priority (only High and Urgent do, v4.7.2) and the layout
+      // checks measure it.
+      priority: "high",
     });
     await postComments(
       staff.email,

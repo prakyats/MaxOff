@@ -418,8 +418,17 @@ describe("the Projects tab", () => {
     expect(sums.get("k")).toEqual({ total: 3, done: 2, closed: 1 });
     expect(sums.get("m")).toEqual({ total: 0, done: 0, closed: 0 });
     // N4: the Admin's Clients list says what is open and done, never money.
-    expect(clientWorkLine(sums.get("k"))).toBe("0 open · 2/3 done");
-    expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("2 open · 9/12 done");
+    // One item is open (done, open and approved count; the cancelled one is closed): "1 open",
+    // where total − done − closed said 0 (the Owner's audit, 19 Dec 2026).
+    expect(clientWorkLine(sums.get("k"))).toBe("1 open · 2/3 done");
+    // total already leaves out the cancelled one: 12 − 9 = 3 open, never 2 (the Owner's audit).
+    expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("3 open · 9/12 done");
+    // v4.7.2: open counts every cycle's open work (earlier periods too), done/total this cycle's.
+    expect(clientWorkLine({ total: 12, done: 9, closed: 1, openItems: 5 })).toBe(
+      "5 open · 9/12 done",
+    );
+    expect(clientWorkLine({ total: 0, done: 0, closed: 0, openItems: 2 })).toBe("2 open");
+    expect(clientWorkLine({ total: 0, done: 0, closed: 1, openItems: 0 })).toBeNull();
     expect(clientWorkLine(sums.get("m"))).toBeNull();
     expect(clientWorkLine(undefined)).toBeNull();
   });
@@ -964,6 +973,11 @@ describe("clientDueOf (v1.8 speed fix 3)", () => {
   });
   it("is null when nothing open is dated, as dueByClient leaves the client out", () => {
     expect(clientDueOf({ late: 0, next: null })).toBeNull();
+  });
+  it("v4.7.2: an undated leftover of an ended cycle (late from client_work_counts) reads late, never Nothing due", () => {
+    // client_work_counts counts it late by the Overview's rule (the cycle's end is its date).
+    expect(clientDueOf({ late: 1, next: null })).not.toBeNull();
+    expect(clientDueOf({ late: 1, next: null })?.late).toBe(1);
   });
 });
 
