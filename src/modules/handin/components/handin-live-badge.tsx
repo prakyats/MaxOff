@@ -3,16 +3,26 @@
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 
 import { statusOf } from "../domain/summary";
-import { useFinished } from "./live-status";
+import { useFinished, useLeftOut } from "./live-status";
 
 /**
  * A Files row the server still reads as "Uploading": "In Drive" as soon as this browser has
- * finished sending it, as the add area's counter says, until the page's re-read catches up.
+ * finished sending it, as the add area's counter says, until the page's re-read catches up; "Left
+ * out" from the tap on "Stop and leave out".
  */
-export function HandinUploadingBadge({ taskId, fileKey }: { taskId: string; fileKey: string }) {
+export function HandinUploadingBadge({
+  taskId,
+  fileKey,
+  fileId,
+}: {
+  taskId: string;
+  fileKey: string;
+  fileId: string;
+}) {
   const finished = useFinished(taskId, fileKey);
-  const status = statusOf(finished ? "done" : "uploading");
-  return (
-    <StatusBadge status={finished ? "done" : "uploading"} tone={status.tone} label={status.label} />
-  );
+  // Left out on this device: "Left out" from the tap, not when the page re-reads it.
+  const left = useLeftOut(fileId);
+  const state = left ? "left_out" : finished ? "done" : "uploading";
+  const status = statusOf(state);
+  return <StatusBadge status={state} tone={status.tone} label={status.label} />;
 }

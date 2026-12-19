@@ -356,11 +356,14 @@ export function HandinAdder({
   }
 
   // A file the card already lists (uploading or in Drive) shows there once, not here too; a
-  // failed or paused one stays here, with its Retry.
+  // failed or paused one stays here, with its Retry. One left out while the card still lists it
+  // "Uploading" stays there alone until the page re-reads it as left out (the Owner's re-check,
+  // 19 Dec 2026: for a moment it showed twice, "Uploading" and "Left out").
   const visible = list.filter((row) => {
-    const state = row.state.state;
-    if (state === "done") return !inDrive.has(row.key) && !onCard.has(row.key);
-    if (state === "uploading" || state === "waiting") return !onCard.has(row.key);
+    const state = row.state;
+    if (state.state === "done") return !inDrive.has(row.key) && !onCard.has(row.key);
+    if (state.state === "uploading" || state.state === "waiting") return !onCard.has(row.key);
+    if (state.state === "refused" && state.refused === "left_out") return !onCard.has(row.key);
     return true;
   });
   const progress = {

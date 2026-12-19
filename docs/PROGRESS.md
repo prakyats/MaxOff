@@ -36,6 +36,7 @@
 | fix: phone INP | `fix-phone-inp` | (a)+(b) built, never merged; may fix the flaky `phone-inp.spec` | small fix-up after the Admin release | branch PROGRESS |
 | fix: held press back | `claude/lucid-turing-sfdv10` @ abd5a2f0 | one 430 px failure | small fix-up after the Admin release | branch PROGRESS |
 | fix: person month back | `fix-person-month-back` (local, from main 525c8ae8) | built: header back from a day opened on a person's Month returns to that month | pnpm check + month-summary e2e → push (advisor approval) → PR run → merge (advisor) | `docs/handoff/fix-person-month-back.md` |
+| fix: v5.0 follow-up (before v4.7.0) | `fix-v50-followup` (local, from main 1e78cce) | built: honest Leave-out confirm, one row after "Stop and leave out", Owner's /my-day → /today, the row says "Left out" from the tap, the task-type dialog's 1 px line at 150 %; tab title: its own fix after v4.7.0 (Owner) | pnpm check + touched specs → push (advisor approval) → PR full run → Owner re-check → merge → tag v4.7.0 | `docs/handoff/fix-v50-followup.md` |
 | ci: staging screenshots | `ci-staging-screenshots` (#181) | light + dark, `base_url` for a branch preview; main merged | PR run → merge (advisor) | PR body |
 
 ## Waiting on the owner (the advisor batches these into one message a day)

@@ -451,7 +451,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: 'Before a version is handed in, the person who added a file (or the primary owner) can "Leave out" a wrong one. One still uploading stops at once and nothing of it is kept; one already in Drive moves to Drive\'s trash ("Moved to Drive\'s trash. It can be restored there for 30 days.") and "Put back" brings it back until the task is marked done. Nothing handed in is ever left out or trashed. When you request changes and tick files to redo, those files move into an "Earlier versions" folder inside the task folder once the next version is handed in, so the task folder\'s top always holds the final set.',
+              text: 'Before a version is handed in, the person who added a file (or the primary owner) can "Leave out" a wrong one. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash ("Moved to Drive\'s trash. It can be restored there for 30 days.") and "Put back" brings it back until the task is marked done. Nothing handed in is ever left out or trashed. When you request changes and tick files to redo, those files move into an "Earlier versions" folder inside the task folder once the next version is handed in, so the task folder\'s top always holds the final set.',
             },
             {
               kind: "steps",

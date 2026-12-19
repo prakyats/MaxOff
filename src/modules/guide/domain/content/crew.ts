@@ -728,7 +728,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once and nothing of it is kept; one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
+              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
