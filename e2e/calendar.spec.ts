@@ -2094,7 +2094,8 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     // "Tasks · n": the events first (the all-day one, then by time), then what is due; a row says
     // its time, its place and its people, and opens its task.
     await expect(body.locator('[data-slot="calendar-tasks-title"]')).toHaveText(
-      /^Tasks · [2-9]\d*$/,
+      // Two at least: this test's own two, and any other spec's on the same day (10 or more too).
+      /^Tasks · ([2-9]|[1-9]\d+)$/,
     );
     const first = eventOf(body, allDay);
     const second = eventOf(body, shoot);
@@ -2113,7 +2114,7 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     // "Crew busy · n": the card's rows, the all-day booking first.
     await expectCrew(body);
     await expect(body.locator('[data-slot="calendar-bookings-title"]')).toHaveText(
-      /^Crew busy · [2-9]\d*$/,
+      /^Crew busy · ([2-9]|[1-9]\d+)$/,
     );
     await expect(bookingsOf(body, staffId).filter({ hasText: "All day" }).first()).toHaveText(
       bookingWords("Local Staff", "All day", SHOOT_TYPE, "you"),
@@ -2219,7 +2220,8 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     await expect(sheet).toHaveAttribute("data-date", day);
     await expect(sheet.locator('[data-slot="calendar-hours"]')).toHaveCount(0);
     await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toHaveText(
-      /^Tasks · [2-9]\d*$/,
+      // Two at least: this test's own two, and any other spec's on the same day (10 or more too).
+      /^Tasks · ([2-9]|[1-9]\d+)$/,
     );
     await expect(eventOf(sheet, shoot)).toContainText("10:00 am – 11:00 am");
     await expectCrew(sheet);
