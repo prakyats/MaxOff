@@ -2,6 +2,8 @@
 
 Distilled on 30 Nov 2026 from the archived PROGRESS ("Things the next session must know"). The archive (`docs/archive/PROGRESS-to-2026-11-30.md`, 1.2 MB) holds the full history: search it with `grep`, never read it whole. Facts older than the notes below were left out if unsure; check the code or docs before relying on a number.
 
+- Private data: real screenshots and real data shared between sessions go in the private repo prakyats/maxoff_data (add_repo, one folder per task, <date>-<topic>/); never in this repo, its PRs or issues; refer to it by path only (owner 19 Dec 2026).
+
 ## Local stack and Docker
 - `pnpm check` needs Docker running and `pnpm db:start` done first (pgTAP is part of it). Playwright is outside `check`.
 - `pnpm test:e2e` builds (`pnpm build && pnpm start --port 3100`, about 1.5 min) and needs the local stack up AND freshly reset (`pnpm db:start`, `pnpm db:reset`). On a database left by `pnpm db:test` or an earlier e2e run, seeded-data specs (`settings.spec`, `team.spec`) fail; that is never your diff.

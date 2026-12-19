@@ -14,7 +14,7 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 9. **To-approve rows on Tasks.** Waiting on the advisor: (i) a copy fix in this release, (ii) a real-render sample for the layout.
 - (a) **Priority only for High and Urgent** on the task page. The skeleton drops its priority bar.
 - (b) **The pending attendance chip** on Approvals → Attendance is neutral for an on-time Present (`pendingNeedsNoLook`). A proposed absence, a late start, a half day, a day off or a leave choice keeps amber. The Today preview rows have no status chip. `status-tones.ts` is untouched.
-- (c) **Reports wording:** "Sent back for changes" and "Late finish notes", with the Owner guide. Left for the advisor: the Crew's "overtime note" wording, the export header, the EOD "Overtime:" line.
+- (c) **Reports wording:** "Sent back for changes" for "Revision loops", with the Owner guide. "Overtime notes" stays everywhere (owner correction, 19 Dec 2026).
 
 ## Specs
 `clients.spec` (the hidden line, then a tap shows all states, then "2 open"), `task-lists.spec` (Approve from the sheet), `motion.spec` (the back link's href, both ways), `task-page.spec` (no priority on Medium; the layout test uses a High task), `reports-glance.spec` (the new words). Unit: client-work, clients, attendance review.
@@ -24,7 +24,7 @@ Branch `fix-v472`, from fix-v471 (a8ea1e5, the prefetched-rows tab-title test), 
 2. **Owner, a client page.** A project with nothing this cycle but open work from last month says "Nothing planned in this cycle yet · still open from another cycle:" over that work.
 3. **Admin and Owner, Approvals → Tasks.** Review a task: Approve (green) and Request changes… (neutral). Approve closes the sheet and offers Undo.
 4. **Owner, Approvals → Attendance.** An on-time Present reads grey. A late start or a proposed absence reads amber.
-5. **Owner, Reports.** The Tasks card says "Sent back for changes". Team and Month say "Late finish notes".
+5. **Owner, Reports.** The Tasks card says "Sent back for changes"; Team and Month still say "Overtime notes".
 6. **Every role, a task page.** A Medium task shows no priority. A High one shows "High priority".
 7. **Owner, People.** From Today → Everyone today, open a person. A long-press on "‹ Everyone today" previews Everyone today.
 

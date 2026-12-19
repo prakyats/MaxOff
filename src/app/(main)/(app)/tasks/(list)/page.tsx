@@ -418,14 +418,16 @@ function rowFlag(
 function reasonFlag(
   item: NeedsYouItem,
   now: Date,
-): { label: string; tone: "danger" | "attention" } {
+): { label: string; tone: "danger" | "attention" } | null {
   switch (item.reason) {
     case "overdue":
       return { label: lateLabel(item.row, now) ?? "Overdue", tone: "danger" };
     case "changes_requested":
       return { label: "Changes requested", tone: "attention" };
     case "to_approve":
-      return { label: "To approve", tone: "attention" };
+      // Item 9 (i), v4.7.2: the state chip already says it waits for you ("Admin approved ·
+      // needs you", "Waiting for your check"); a second chip and a note only repeated it.
+      return null;
     case "your_note":
       // PP-admin-13: their own note to give is the same chip as every row state.
       return { label: "Note it", tone: "attention" };
@@ -446,7 +448,7 @@ function needsNote(
     case "changes_requested":
       return "Back with you to fix";
     case "to_approve":
-      return "Waiting for your approval";
+      return null;
     case "overdue":
       // W5: the row's Overdue chip says it; no second line repeating it.
       return null;

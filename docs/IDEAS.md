@@ -362,3 +362,4 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   1. **Last-second Leave out: the confirm isn't honest for both outcomes.** It says "Nothing of it is kept in the studio's Drive". But when the upload finishes at Google just as it's left out, the file goes to Drive's trash. The wording must hold for both outcomes: nothing kept, or moved to Drive's trash.
   2. **The file shows twice for about 1.5 s after "Stop and leave out"**: once as "Uploading" (the adder's row) and once as "Left out" (the file list). It should show once.
   3. **Task-type dialog at about 499 px viewport height:** a sliver of the colour dots shows below Cancel/Save in the sticky footer.
+- **19 Dec 2026, v4.7.2 item 9 (ii), deferred (advisor):** the phone task row's anatomy (the title on its own line with one chip) goes to the Owner's screenshot-by-screenshot UI fixes pass. v4.7.2 only drops the repeated "To approve" chip and note.

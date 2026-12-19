@@ -225,7 +225,7 @@ test.describe("Reports at a glance", () => {
         /^\S+ of \d+ days worked$/,
       );
       await expect(team.locator('[data-slot="team-late"]')).toContainText(/Late starts?/);
-      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Late finish notes?/);
+      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Overtime notes?/);
       await expect(team.locator('[data-slot="team-expenses"]')).toContainText(
         /expenses to pay|No expenses to pay/i,
       );

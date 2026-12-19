@@ -82,7 +82,7 @@ export function summaryLines(summary: MonthSummary): SummaryLine[] {
     { key: "off", label: "Days off worked", value: dayFigure(summary.daysOffWorked) },
     {
       key: "overtime",
-      label: "Late finish notes",
+      label: "Overtime notes",
       value: String(summary.overtimeNotes),
       detail: `${summary.overtimeGranted} earned comp leave`,
     },
@@ -211,7 +211,7 @@ export function monthAlso(
     });
   }
   if (summary.overtimeNotes > 0) {
-    also.push({ key: "overtime", words: `${summary.overtimeNotes} late finish` });
+    also.push({ key: "overtime", words: `${summary.overtimeNotes} overtime` });
   }
   if (summary.creditsGranted > 0) {
     also.push({ key: "comp", words: `${dayFigure(summary.creditsGranted)} comp leave` });
