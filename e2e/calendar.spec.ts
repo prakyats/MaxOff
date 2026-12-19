@@ -2822,6 +2822,8 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
       // outlined (not filled).
       const item = box.locator('[data-slot="calendar-strip"][data-kind="item"]');
       expect(lines[2]?.text.startsWith(fixture.client.trim().slice(0, 20))).toBe(true);
+      // Its whole words on hover, where the line is cut (owner's walk, 19 Dec 2026).
+      await expect(item).toHaveAttribute("title", `${fixture.client} · ${fixture.item}`);
       await expect(item.locator('[data-slot="calendar-item-icon"]')).toHaveCount(1);
       expect(await item.evaluate((chip) => getComputedStyle(chip).backgroundColor)).toBe(
         "rgba(0, 0, 0, 0)",
@@ -3178,7 +3180,9 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
   const PHONE_WIDTHS = [375, 430] as const;
   /** A long first name: the bar shows the first name only. */
   const FIRST = "Jayalakshmi";
-  const surname = (info: TestInfo) => `Calv18 ${info.project.name}`;
+  // Ends in "end" so no project's name is a prefix of another's: the fixture is found and removed
+  // by prefix, and "mobile" once matched "mobile-lg" too, removing that project's leave mid-test.
+  const surname = (info: TestInfo) => `Calv18 ${info.project.name} end`;
 
   /** A freelancer with a long first name, on approved leave on a day of their own. */
   async function longNameOnLeave(info: TestInfo): Promise<{ day: string; id: string }> {

@@ -463,6 +463,28 @@ test.describe("New task, type first: the flows", () => {
   test.describe("as the Owner", () => {
     test.use({ storageState: storageStateFor("owner") });
 
+    test("on a weekly off Who's on it? says so above the list; a working day has no note (owner's walk, 19 Dec 2026)", async ({
+      page,
+    }) => {
+      // The seed's weekly off is Sunday: the first Sunday a week or more from today.
+      let sunday = addISTDays(todayIST(), 7);
+      while (istWeekday(sunday) !== 0) sunday = addISTDays(sunday, 1);
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "New task" }).click();
+      const dialog = formDialog(page);
+      await chooseTaskType(page, dialog, "Normal");
+      await field(dialog, "Deadline").fill(sunday);
+      await inPicker(page, dialog, async (picker) => {
+        await expect(picker.locator('[data-slot="picker-day-off"]')).toHaveText(
+          "Sunday is a weekly off",
+        );
+      });
+      await field(dialog, "Deadline").fill(addISTDays(sunday, 1));
+      await inPicker(page, dialog, async (picker) => {
+        await expect(picker.locator('[data-slot="picker-day-off"]')).toHaveCount(0);
+      });
+    });
+
     test("a deadline only: one list with each person's day and no Clashes; the list says when it is reading, finds nobody, or could not be read", async ({
       page,
     }, info) => {
