@@ -54,6 +54,31 @@ Owner 25 Nov and 10 Dec 2026, as in `phase-v50b`'s handoff: no previews; files m
   - Reorder and review tests tap Edit stages; Remind uses `:visible`; hand-in "Handed in"; trace selectors updated.
 - Local results: check green (/tasks/[id] 829.9 KB, budget 835 KB, not raised). Handin 15/15. task-page, tasks, layout, loading-screens, approvals and back-gesture: 390 passed; 5 failed, all the known local `/reports` traces.
 
+## Final walk fixes (18 Dec, after c18c847; 18/20 passed)
+- B2: StickyActions kept z-30 as a flex item on md, drawing over the views bar (z-20) in one column: `md:z-auto`.
+- N1: the right column sticks at the top bar's height + 1rem (was 1.5rem, under the bar); the skeleton too.
+- B3: the "Sending…" bubble and the field clear ran inside useAction's transition (held until the send ended); they now run in the submit handler before `action.run(sent, takeBack)`.
+- B4: the type and stages can't be known at skeleton time; the work skeleton is the panel's head row and one line only (no buttons, no stages). The loading trace drops "first stage" and gains a no-hand-in entry ("first block" = the Brief). Trade-off (advisor-agreed): a hand-in task's skeleton is less detailed below its first line; nothing ever moves up or down.
+- B6: guide admin.ts and crew.ts describe the v2 · v1 switch, its dot and "Changes requested by … on v1".
+- N2: Edit stages closes when the task's state moves on (lockedNote / held / completed change).
+- N3: rows say "Starting…" until the first byte leaves (core/drive and core/upload are unchanged from main).
+- N4: the shared checkbox's unchecked edge is `control-border` (3.66:1), not `input` (1.3:1).
+- B1: not reproduced on the v5.0 build (right title after each move, history and task → task); the known v2.0 lag during loading (IDEAS). B5: from main, in IDEAS. NOT NOW items: in IDEAS.
+- Spec: `e2e/task-walk-fixes.spec.ts` (B2 at 960, N1, B3 with the send held, N2, B4 no-hand-in skeleton).
+
+
+### Spec A + B built (local, 18 Dec)
+- Migration `20261218142854_v50_handin_trash_one_folder` (pgTAP 188, 77 tests); 186 and 187 unchanged and green. Mark done waits only for a Put back in progress; a trash or cancel never blocks; Try again works after Mark done for a trash or cancel. A version's `folder_id` = the task folder (falls back to an old v‹n› folder for staging test data).
+- core/drive: `setTrashed`, `moveFile`, `cancelSession`, `driveSetTrashed`, `driveCancelSession`, `driveMoveToEarlier`, `earlierName`; subfolder chains can have no top folder.
+- core/upload: engine `cancel(key)`; `SessionRefusal` gains `left_out`.
+- handin: one task folder, `handinFolderPath`; `leaveOut` / `putBack` / `retryCleanup` (member RPC, then the Worker step, outcome recorded); `moveRedoneFiles` after the task page renders (`after()`) and in the daily pass; `stop-upload.ts` registry; file rows show the Drive name, trash note, Put back, Try again, To redo, Redone in vN.
+- tasks: Request changes tick list (`task-redo-files.tsx`), `rpcReviewWithFiles` → `task_review_files`; Approvals sheet hint.
+- e2e: handin.spec gains 3 fake-Google tests (5 runs across widths); fake-google: session DELETE, PATCH trashed/parents/name, patch-fail. loading-screens: no-hand-in entry.
+- Local e2e note: after ~20:00 IST, without the earlier projects, the start-day sheet opens for Crew/Admin; `e2e/zz-start-days.spec.ts` (LOCAL ONLY, never committed) starts their days first.
+- Budget: /tasks/[id] 831.0 of 835 KB.
+
 ## Next
-1. Built (see above): ask the advisor for ONE push, then the full run, staging probes for Owner, Admin and Crew, and the re-walk. **Owner decision (18 Dec): the task page layout redesign is folded into v5.0.** A design agent puts before/after samples on the docs-only branch `design-v50-task-layout`. Hold, with no push, until the advisor sends the approved layout spec. Then build it on top, run check and the specs, and ask for ONE push: one full run, then the speed probes and the re-walk.
-2. Earlier: fix 35b2e06 was pushed (advisor-approved). Full run 50147059782 green; A/B PASS; staging TTFB under the cap on the touched routes. Crew `/leave` staging anomaly logged in IDEAS (not v5.0's).
+0. **Merged: PR #230 merged by the advisor (19 Dec 2026, 13:45 IST). The docs follow-up PR is branch `phase-v50c-docs`.** **19 Dec, 13:13 IST: PR #230 head 76536e6 is GREEN (run 50458815419, all 19 jobs).** Pushed today on advisor approval: 531e982 (re-walk R1–R4), fd39922 (check-Drive name guard), 6035c7c (the row's data-known; handin.spec:594 race), 0fe0b04 (the not-yet-known Leave out test), 76536e6 (task-page:1669 waits for each close to settle). The advisor confirmed green and is waiting on the owner's re-check. After the advisor merges and says so: open the docs-only follow-up PR from `main` with these local docs commits.
+1. **READY sent (19 Dec, 00:37 IST)** for PR #230 head 69d567a (run 50361679094 all green, mergeable clean). Pushed on advisor approval: 5ab74ba (walk fixes), 9ebd1a1 (spec A + B), 70f163d (pgTAP 184 tiebreaker), 69d567a (uploads-card copy-history race). Waiting on the Owner's re-walk (walk script steps 1–18) and the advisor's merge.
+2. Local docs commits on `phase-v50c` (it diverged from the remote, never force-push): handoff, walk script, release notes, IDEAS. They go to a docs PR from `main` after #230 merges (cherry-pick the docs commits onto a fresh branch).
+3. The fix worktree is /tmp/…/scratchpad/v50fix on local branch `phase-v50c-fix` (= remote phase-v50c). `stash@{0}` in the main checkout is a duplicate working copy of 9ebd1a1 plus the local-only `e2e/zz-start-days.spec.ts`.
