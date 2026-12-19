@@ -834,7 +834,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You see full detail on tasks you can open. For everyone’s time a day says who is Busy, with the task’s type, the time (“All day” when the task has only a date) and who booked it (“booked by you”, “booked by Owner” or the person’s name), never the task’s title, client or place. It also says who is On leave (“· Half day” for a half day) and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is busy, on leave or waiting on a leave request.",
+              text: "You see full detail on tasks you can open. For everyone’s time a day says who is Busy, with the task’s type, the time (“All day” when the task has only a date) and who booked it (“booked by you”, “booked by Owner” or the person’s name), never the task’s title, client or place. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (“Leave requested”, the name only: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is busy, on leave or waiting on a leave request.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
