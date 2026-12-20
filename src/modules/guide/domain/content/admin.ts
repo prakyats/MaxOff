@@ -157,7 +157,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (the full name on hover): booked first by start time, with the type's colour and who booked it (“Ravi · Shoot 2 – 4 pm · booked by Asha”), then free (“Free from 1 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover): booked first by start time, with the type's colour and who booked it (“Ravi · Shoot 2 – 4 pm · booked by Asha”), then free (“Free from 1 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
             },
             {
               kind: "steps",
