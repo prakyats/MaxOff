@@ -99,7 +99,11 @@ async function ownerCreatesShoot(info: TestInfo): Promise<{ id: string; title: s
   return { id, title };
 }
 
-async function ownerCreatesDue(info: TestInfo, date: string): Promise<string> {
+async function ownerCreatesDue(
+  info: TestInfo,
+  date: string,
+  time: "18:00" | "23:59" = "18:00",
+): Promise<string> {
   const staffId = await memberIdOf(USERS.staff.email);
   return rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
     title: `${prefixOf(info)}edit`,
@@ -107,7 +111,7 @@ async function ownerCreatesDue(info: TestInfo, date: string): Promise<string> {
     task_type_id: await taskTypeId("Normal"),
     client_id: null,
     priority: "medium",
-    due_at: istInstant(date, "18:00"),
+    due_at: istInstant(date, time),
     assignee_ids: [staffId],
     primary_owner_id: staffId,
     approving_admin_id: null,
@@ -1114,12 +1118,13 @@ async function agendaDay(info: TestInfo) {
   const free = week0.filter(
     (date) => !taken.has(date) && sameMonth(date) && !date.endsWith("-10-02"),
   );
-  // A later day first: an earlier one would make its deadline overdue on everyone's Today.
+  // A later day first: an earlier one would make its deadline overdue on everyone's Today, and
+  // task_create refuses a deadline already passed. On a Sunday no later day is left in the week,
+  // so the day is today, its deadline at 23:59 (never passed while today is today).
   const later = free.filter((date) => date > todayIST());
   const day =
     later.find((date) => istWeekday(date) !== 0 && istWeekday(date) !== 6) ??
     later[0] ??
-    free[0] ??
     todayIST();
   const staffId = await memberIdOf(USERS.staff.email);
   const event = async (title: string, from: string, to: string, clientId: string | null) =>
@@ -1141,7 +1146,8 @@ async function agendaDay(info: TestInfo) {
     });
   const shoot = { id: await event(`${prefix}agenda shoot`, "10:00", "11:00", null) };
   const shootTitle = `${prefix}agenda shoot`;
-  await ownerCreatesDue(info, day);
+  const dueTime = day === todayIST() ? "23:59" : "18:00";
+  await ownerCreatesDue(info, day, dueTime);
   // A long shoot with a client: room for the client under its title. The client is this
   // project's own, made once and kept (tasks once labelled with it keep their history).
   const clientName = `${prefix}client`;
@@ -1161,7 +1167,9 @@ async function agendaDay(info: TestInfo) {
   }
   const longShoot = await event(`${prefix}long shoot`, "13:00", "15:30", client.id);
 
-  return { prefix, day, shoot, shootTitle, longShoot, clientName };
+  // The due line's time, as the calendar says it.
+  const dueWords = dueTime === "23:59" ? "11:59 pm" : "6:00 pm";
+  return { prefix, day, shoot, shootTitle, longShoot, clientName, dueWords };
 }
 
 test.describe("the calendar, as the Owner", () => {
@@ -1374,7 +1382,8 @@ test.describe("the calendar, as the Owner", () => {
     page,
   }, info) => {
     test.skip(isPhone(info), "the laptop's views");
-    const { prefix, day, shoot, shootTitle, longShoot, clientName } = await agendaDay(info);
+    const { prefix, day, shoot, shootTitle, longShoot, clientName, dueWords } =
+      await agendaDay(info);
 
     await page.goto("/calendar");
     await hydrated(page);
@@ -1570,7 +1579,7 @@ test.describe("the calendar, as the Owner", () => {
       .locator('[data-slot="calendar-due"]')
       .filter({ hasText: `${prefix}edit` });
     await expect(due).toContainText(`${prefix}edit`);
-    await expect(due).toContainText("6:00 pm");
+    await expect(due).toContainText(dueWords);
     await expect(due).toContainText("Local Staff");
     const card = page.locator('[data-slot="calendar-people-card"]');
     await expect(card.locator("h2")).toHaveText(`Crew · ${dayName(day)}`);
