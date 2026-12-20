@@ -2,11 +2,12 @@ import Link from "next/link";
 
 import { cn } from "@/core/lib/utils";
 
-/** The MaxOff wordmark, linking to the viewer's home. */
+/** The MaxOff wordmark, linking to the viewer's home (the mark alone in the sidebar's rail). */
 export function Brand({ href, className }: { href: string; className?: string }) {
   return (
     <Link
       href={href}
+      data-tip="MaxOff"
       className={cn(
         "pressable",
         // A 44px target on a phone (ARCHITECTURE §14.1): it is the way home from every screen.
@@ -20,7 +21,9 @@ export function Brand({ href, className }: { href: string; className?: string })
       >
         M
       </span>
-      <span className="text-sm font-semibold tracking-tight">MaxOff</span>
+      <span className="text-sm font-semibold tracking-tight group-data-[state=rail]/sidebar:sr-only">
+        MaxOff
+      </span>
     </Link>
   );
 }

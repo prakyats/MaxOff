@@ -3,6 +3,7 @@ import { type Page, type Request, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { SIDEBAR_COOKIE } from "../src/core/ui/shell/sidebar-state";
 
 import {
   animationsSettled,
@@ -1166,8 +1167,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   },
 ];
 
-function prefixOf(info: TestInfo, screen: LoadingScreen): string {
-  return `Held ${info.project.name} ${screen.role} ${screen.path} `;
+function prefixOf(info: TestInfo, screen: LoadingScreen, rail = false): string {
+  return `Held ${info.project.name}${rail ? " rail" : ""} ${screen.role} ${screen.path} `;
 }
 
 /**
@@ -1408,72 +1409,86 @@ for (const role of ["owner", "admin", "staff"] as const) {
   test.describe(`${role}: loading screens, held`, () => {
     test.use({ storageState: storageStateFor(role) });
 
-    for (const screen of LOADING_SCREENS.filter((entry) => entry.role === role)) {
-      test(`${screen.name ?? screen.path}: fits at large text and traces its screen`, async ({
-        page,
-      }, info) => {
-        const user = USERS[role];
-        const phone = (page.viewportSize()?.width ?? 1280) < 768;
-        const prefix = prefixOf(info, screen);
-        if (screen.path === "/today" && role === "admin") {
-          // The strip reads the overtime note only while End day is its action: the seeded
-          // Admin's day is started by `auth.setup.ts` and never ended by a spec.
-          const [day] = await rpcAs<{ started_at: string | null; ended_at: string | null }[]>(
-            user.email,
-            user.password,
-            "attendance_own_today",
-            {},
-          );
-          expect(day?.started_at, "the seeded Admin's day is started (auth.setup)").toBeTruthy();
-          expect(day?.ended_at, "and not ended").toBeNull();
-        }
-        const made = screen.fixture ? await makeFixture(prefix, screen.fixture, role) : null;
-        const remove = made?.remove;
-        const path = screen.path
-          .replace(":task", made?.task ?? ":task")
-          .replace(":client", made?.client ?? ":client")
-          .replace(":project", made?.project ?? ":project");
-        const session = await ownSession(page, user.email, user.password);
-        const held = await holdReads(screen.hold, session);
-        try {
-          await page.goto(path, { waitUntil: "commit" });
-          const loading = page.locator(`[${screen.marker}]`);
-          await expect(loading).toBeVisible();
-          await expect
-            .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
-            .toBe(true);
-          await screen.beforeMeasure?.(page);
-          const trace = tracedAt(screen.trace, phone);
-          const skeleton = await topsOf(page, pick(trace, "held"));
-          if (phone) {
-            for (const scale of [100, 130, 200]) {
-              await page.evaluate((percent) => {
-                document.documentElement.style.fontSize = `${percent}%`;
-              }, scale);
-              await expectNoHorizontalScroll(page);
-            }
-            await page.evaluate(() => {
-              document.documentElement.style.fontSize = "";
-            });
+    // The laptop sidebar's two widths (owner 20 Dec 2026): every skeleton traces its screen
+    // beside the full sidebar and beside the icon-only rail (the device's cookie).
+    for (const sidebar of ["full", "rail"] as const)
+      for (const screen of LOADING_SCREENS.filter((entry) => entry.role === role)) {
+        const title = `${screen.name ?? screen.path}${sidebar === "rail" ? " (sidebar rail)" : ""}`;
+        test(`${title}: fits at large text and traces its screen`, async ({
+          page,
+          baseURL,
+        }, info) => {
+          const user = USERS[role];
+          const phone = (page.viewportSize()?.width ?? 1280) < 768;
+          test.skip(sidebar === "rail" && phone, "a phone has no sidebar");
+          if (sidebar === "rail") {
+            await page
+              .context()
+              .addCookies([
+                { name: SIDEBAR_COOKIE, value: "rail", url: baseURL ?? "http://localhost" },
+              ]);
           }
+          const prefix = prefixOf(info, screen, sidebar === "rail");
+          if (screen.path === "/today" && role === "admin") {
+            // The strip reads the overtime note only while End day is its action: the seeded
+            // Admin's day is started by `auth.setup.ts` and never ended by a spec.
+            const [day] = await rpcAs<{ started_at: string | null; ended_at: string | null }[]>(
+              user.email,
+              user.password,
+              "attendance_own_today",
+              {},
+            );
+            expect(day?.started_at, "the seeded Admin's day is started (auth.setup)").toBeTruthy();
+            expect(day?.ended_at, "and not ended").toBeNull();
+          }
+          const made = screen.fixture ? await makeFixture(prefix, screen.fixture, role) : null;
+          const remove = made?.remove;
+          const path = screen.path
+            .replace(":task", made?.task ?? ":task")
+            .replace(":client", made?.client ?? ":client")
+            .replace(":project", made?.project ?? ":project");
+          const session = await ownSession(page, user.email, user.password);
+          const held = await holdReads(screen.hold, session);
+          try {
+            await page.goto(path, { waitUntil: "commit" });
+            const loading = page.locator(`[${screen.marker}]`);
+            await expect(loading).toBeVisible();
+            await expect
+              .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
+              .toBe(true);
+            await screen.beforeMeasure?.(page);
+            const trace = tracedAt(screen.trace, phone);
+            const skeleton = await topsOf(page, pick(trace, "held"));
+            if (phone) {
+              for (const scale of [100, 130, 200]) {
+                await page.evaluate((percent) => {
+                  document.documentElement.style.fontSize = `${percent}%`;
+                }, scale);
+                await expectNoHorizontalScroll(page);
+              }
+              await page.evaluate(() => {
+                document.documentElement.style.fontSize = "";
+              });
+            }
 
-          held.release();
-          await expect(loading).toHaveCount(0);
-          if (Object.keys(screen.trace).length === 0) return;
-          await expectSettled(page);
-          // What the page settles to, hydrated: a control may still take its final size then.
-          await hydrated(page);
-          await screen.settle?.(page);
-          const settled = await topsOf(page, pick(trace, "settled"));
-          expect(movesOf(trace, skeleton, settled), "nothing moves when the data arrives").toEqual(
-            [],
-          );
-        } finally {
-          held.release();
-          await remove?.();
-        }
-      });
-    }
+            held.release();
+            await expect(loading).toHaveCount(0);
+            if (Object.keys(screen.trace).length === 0) return;
+            await expectSettled(page);
+            // What the page settles to, hydrated: a control may still take its final size then.
+            await hydrated(page);
+            await screen.settle?.(page);
+            const settled = await topsOf(page, pick(trace, "settled"));
+            expect(
+              movesOf(trace, skeleton, settled),
+              "nothing moves when the data arrives",
+            ).toEqual([]);
+          } finally {
+            held.release();
+            await remove?.();
+          }
+        });
+      }
   });
 }
 

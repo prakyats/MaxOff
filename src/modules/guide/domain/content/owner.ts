@@ -30,9 +30,12 @@ export const OWNER_GUIDE: Guide = {
             text(
               "Small counts sit on Approvals, Tasks and Alerts. They show how many items wait for you.",
             ),
+            text(
+              "To get more room on a laptop, click Collapse sidebar at the foot of the sidebar: it shrinks to its icons, and pointing at an icon shows its name. Expand sidebar brings the names back. MaxOff remembers your choice on that computer.",
+            ),
           ],
           link: { href: "/today", label: "Open Today" },
-          keywords: ["menu", "navigation", "sidebar", "home"],
+          keywords: ["menu", "navigation", "sidebar", "home", "collapse", "expand", "icons"],
         },
         {
           id: "owner-phone-bar",
