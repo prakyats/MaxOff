@@ -7442,7 +7442,7 @@ export type Database = {
       };
       member_invite_refresh: { Args: { member_id: string }; Returns: string };
       member_next_booking: {
-        Args: { after_date: string };
+        Args: { after_date: string; days?: number };
         Returns: {
           all_day: boolean;
           booked_by: string;
@@ -7456,7 +7456,7 @@ export type Database = {
         }[];
       };
       member_people_glance: {
-        Args: { after_date: string };
+        Args: { after_date: string; days?: number };
         Returns: {
           all_day: boolean;
           back_on: string;

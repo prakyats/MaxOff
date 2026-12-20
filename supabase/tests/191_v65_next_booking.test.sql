@@ -7,7 +7,7 @@
 -- signed-out caller read nothing. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(19);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -131,6 +131,12 @@ select is(pg_temp.next('lancer'), null,
 select is((pg_temp.next('admin2') ->> 'on_date')::date, pg_temp.d(200),
   'whatever is next, however far ahead: a booking 200 days out is answered');
 select is(pg_temp.next('nobody'), null, 'a person with no booking ahead: no row');
+select ok(not exists (select 1 from public.member_next_booking(pg_temp.d(-1), 30) n
+                      where n.member_id = pg_temp.fx('admin2')),
+  'days limits how far ahead it looks: the 200-day booking is not within 30 days');
+select is((select n.on_date from public.member_next_booking(pg_temp.d(-1), 30) n
+           where n.member_id = pg_temp.fx('staff')), pg_temp.d(),
+  'a booking within the days is answered as without them');
 select ok(not exists (select 1 from public.member_next_booking(pg_temp.d(-1)) n
                       where to_jsonb(n)::text ~ 'Secret'),
   'never a title, a client or a location');
@@ -153,7 +159,7 @@ select pg_temp.as_anon();
 select is(pg_temp.raised('select * from public.member_next_booking(current_date)'),
   'permission denied for function member_next_booking', 'anon: no EXECUTE');
 select pg_temp.as_system();
-select ok(not has_function_privilege('anon', 'public.member_next_booking(date)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.member_next_booking(date, integer)', 'execute'),
   'revoked from anon');
 
 select * from finish();

@@ -2,14 +2,17 @@
 -- 2026). The reads behind People for Admins: each person's **Next booked** and, for someone on leave
 -- today, the day they are **back** ("On leave · back Wed 23"), in one call.
 --
--- Re-fitted from the paused phase-v65 (its 25 Nov migrations never reached main and are not reused):
---   * Next booked is whatever is next, however far ahead (owner, 20 Dec 2026): no look-ahead limit;
+-- Re-fitted from the paused phase-v65 (its 25 Nov migrations never reached main, but staging ran them):
+--   * the same signatures as that branch's objects, with create or replace, so staging's are replaced in
+--     place and production gets them fresh; add-only, nothing dropped, one function per name for PostgREST;
+--   * Next booked is whatever is next, however far ahead (owner, 20 Dec 2026): `days` defaults to null,
+--     no look-ahead limit (a number looks only that many days ahead; the app passes none);
 --   * freelancers are never part of availability (owner, 20 Dec 2026): neither function answers for
 --     a freelancer;
 --   * app.member_back_on is internal from the start (service_role only, as app.leave_covering; the
 --     paused branch's review must-fix).
 --
--- Expand-only: three new functions; no table, column, policy or permission key. The same bookings
+-- Expand-only: three functions (new on production); no table, column, policy or permission key. The same bookings
 -- and rules as member_availability() (v60_availability_bookings, v60_done_event_frees_day): every
 -- booking of every active person, the caller's own and the Owner's too; a date-only event is all day;
 -- a completed or cancelled event is no booking; never a title, a client, a location or a task id
@@ -19,7 +22,7 @@
 -- The first day after `after_date` that `p_member_id` works: a working day for the organisation
 -- (app.is_working_day: not a weekly off, not a holiday) on which no approved full-day leave or comp
 -- leave covers them (a half day counts as back). Null when none in the next 366 days.
-create function app.member_back_on(p_member_id uuid, after_date date)
+create or replace function app.member_back_on(p_member_id uuid, after_date date)
 returns date
 language plpgsql
 stable
@@ -50,7 +53,7 @@ comment on function app.member_back_on(uuid, date) is
   'beyond 366 days. Internal (service_role only, like app.leave_covering): read by '
   'member_people_glance() only.';
 
-create function public.member_next_booking(after_date date)
+create or replace function public.member_next_booking(after_date date, days integer default null)
 returns table (
   member_id uuid, on_date date, start_at timestamptz, end_at timestamptz, all_day boolean,
   type_id uuid, type_name text, booked_by uuid, booked_by_name text)
@@ -93,15 +96,17 @@ begin
     and t.state not in ('completed', 'cancelled')
     and t.event_date is not null
     and t.event_date > member_next_booking.after_date
+    -- days: how far ahead to look; null (the default) is no horizon, whatever is next (owner 20 Dec 2026).
+    and (member_next_booking.days is null or t.event_date <= member_next_booking.after_date + member_next_booking.days)
   -- The first booking: the earliest day, an all-day one before a timed one that day, then by start.
   order by a.member_id, t.event_date, t.event_start_at nulls first, tt.name, t.created_at;
 end;
 $$;
 
-revoke all on function public.member_next_booking(date) from public, anon;
-grant execute on function public.member_next_booking(date) to authenticated, service_role;
+revoke all on function public.member_next_booking(date, integer) from public, anon;
+grant execute on function public.member_next_booking(date, integer) to authenticated, service_role;
 
-comment on function public.member_next_booking(date) is
+comment on function public.member_next_booking(date, integer) is
   'v6.5 (People for Admins: Next booked). availability.view (the Owner and Admins; FORBIDDEN '
   'otherwise). Read only. Per active employee of the caller''s organisation who has one (never a '
   'freelancer, owner 20 Dec 2026), their first booking after after_date, however far ahead: the '
@@ -110,7 +115,7 @@ comment on function public.member_next_booking(date) is
   'member_availability() (the caller''s own and the Owner''s included; completed and cancelled '
   'events are no booking); never a title, a client, a location or a task id.';
 
-create function public.member_people_glance(after_date date)
+create or replace function public.member_people_glance(after_date date, days integer default null)
 returns table (
   member_id uuid, on_date date, start_at timestamptz, end_at timestamptz, all_day boolean,
   type_id uuid, type_name text, booked_by uuid, booked_by_name text, back_on date)
@@ -137,7 +142,7 @@ begin
 
   return query
   with next_booking as (
-    select * from public.member_next_booking(member_people_glance.after_date)
+    select * from public.member_next_booking(member_people_glance.after_date, member_people_glance.days)
   ),
   away as (
     -- On approved full-day leave or comp leave on after_date (the Owner is never on leave here,
@@ -155,10 +160,10 @@ begin
 end;
 $$;
 
-revoke all on function public.member_people_glance(date) from public, anon;
-grant execute on function public.member_people_glance(date) to authenticated, service_role;
+revoke all on function public.member_people_glance(date, integer) from public, anon;
+grant execute on function public.member_people_glance(date, integer) to authenticated, service_role;
 
-comment on function public.member_people_glance(date) is
+comment on function public.member_people_glance(date, integer) is
   'v6.5 (People for Admins). availability.view (the Owner and Admins; FORBIDDEN otherwise). Read '
   'only. One row per active employee (never a freelancer) with a next booking or on full-day leave '
   'on after_date: member_next_booking()''s columns (null when none) and back_on, the first working day '

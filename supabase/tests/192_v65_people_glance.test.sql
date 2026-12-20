@@ -131,9 +131,9 @@ select pg_temp.as_anon();
 select is(pg_temp.raised('select * from public.member_people_glance(current_date)'),
   'permission denied for function member_people_glance', 'anon: no EXECUTE');
 select pg_temp.as_system();
-select ok(not has_function_privilege('anon', 'public.member_people_glance(date)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.member_people_glance(date, integer)', 'execute'),
   'revoked from anon');
-select ok(has_function_privilege('authenticated', 'public.member_people_glance(date)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.member_people_glance(date, integer)', 'execute'),
   'authenticated may call the read (the function decides)');
 select ok(not has_function_privilege('authenticated', 'app.member_back_on(uuid, date)', 'execute'),
   'the helper: no EXECUTE for authenticated (it checks no permission or organisation)');
