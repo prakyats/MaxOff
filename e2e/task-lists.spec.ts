@@ -688,6 +688,8 @@ test.describe("the task lists, the flows", () => {
     const myDayLine = metaOf("my-day-group-not_noted", `${prefix}team meeting`);
     await expect(myDayLine).toContainText(TEN_TO_ELEVEN);
     await expect(myDayLine).not.toContainText("Due");
+    // Leave no bookings behind: later specs read these days' Busy lists.
+    await removeTasksTitled(prefix);
   });
 });
 
@@ -753,6 +755,7 @@ test.describe("the task lists, installed: back and large text", () => {
       .click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
     await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
+    await removeTasksTitled(prefix);
   });
 
   test("Staff: the reviewers' count row and All my tasks are drill-downs; back goes to My Day", async ({
