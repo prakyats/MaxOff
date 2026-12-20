@@ -32,4 +32,4 @@ Sunday / Monday / time of day from day one (see the v6.0 audit, IDEAS 20 Dec).
    attendance-sheet idea; instant-skeleton:635 mobile-lg 313 ms run 50581298189), PROGRESS row.
 
 ## Status
-- [ ] 1 · [ ] 2 · [ ] 3 · [ ] 4 · [ ] 5 · [ ] 6 · [ ] check · [ ] e2e · [ ] self-compare · [ ] walk
+- [x] 1 · [x] 2 · [x] 3 · [ ] 4 · [ ] 5 · [ ] 6 · [ ] check · [ ] e2e · [ ] self-compare · [ ] walk

@@ -85,6 +85,7 @@ import {
   readUnreachable,
   eventsHorizon,
 } from "./reads";
+import { TeamTodayColumn } from "./team-today";
 import { TodayClientWorkLazy } from "./client-work-lazy";
 import { ClientWorkRowsSkeleton } from "./client-work-skeleton";
 
@@ -287,7 +288,13 @@ export async function AdminToday({
       <TodayAttendanceStrip endDayFollowUp={<EndDayClaims today={today} setup={claimSetup} />} />
       <DayColumns
         slot="admin-today"
-        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} waitForTab={TASKS_TAB} />}
+        week={
+          <>
+            {/* v6.5 S1: Team today above This week on a laptop (This week unchanged). */}
+            <TeamTodayColumn viewerId={viewer.id} today={today} />
+            <ThisWeek blocks={week.blocks} hidden={week.hidden} waitForTab={TASKS_TAB} />
+          </>
+        }
         main={
           <>
             {/* v3.16 "Dates first": at the top while any of their clients' deliverables has no date. */}
@@ -379,6 +386,9 @@ export async function AdminToday({
                 </div>
               </DashSection>
             )}
+
+            {/* v6.5 S1: Team today right after Needs you on a phone (beside it on a laptop). */}
+            <TeamTodayColumn viewerId={viewer.id} today={today} narrow />
 
             {/* PP-admin-4: an empty Client work collapses into one muted line under My clients. */}
             {work !== null && due.length > 0 ? (
