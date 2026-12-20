@@ -210,7 +210,9 @@ test.describe("Reports at a glance", () => {
         /^(\d+|None) completed late this month · employees, by primary owner$/,
       );
       await expect(tasks.locator('[data-slot="tasks-on-time"]')).toContainText(/(\d+%|—)On time/);
-      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(/\d+Revision loops?/);
+      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(
+        /\d+Sent back for changes/,
+      );
       await expect(tasks.locator('[data-slot="tasks-most-open"]')).toContainText(
         /^(Most open: .+ \d+|No open tasks)/,
       );
@@ -512,6 +514,18 @@ test.describe("By Admin: the card's next action", () => {
       await action.click();
       await expect(page).toHaveURL(
         /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}\?(cycle=[0-9a-f-]{36}&)?item=[0-9a-f-]{36}$/,
+      );
+      // The deliverable opens as a sheet over its project, a history layer of its own (§14.2):
+      // wait for it, then back closes the sheet (the project stays), and back again leaves for
+      // By Admin. A back sent before the sheet's layer was set raced it (CI run 50505700941).
+      const sheet = page.locator('[data-slot="review-sheet"]', {
+        has: page.locator('[data-slot="item-sheet"]'),
+      });
+      await expect(sheet).toBeVisible();
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(
+        /\/clients\/[0-9a-f-]{36}\/projects\/[0-9a-f-]{36}(\?cycle=[0-9a-f-]{36})?$/,
       );
       await page.goBack();
       await expect(page).toHaveURL(/view=admin$/);

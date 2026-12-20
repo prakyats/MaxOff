@@ -56,7 +56,8 @@ export {
   moveItem,
   pressOutcome,
 } from "./reorder/reorder-math";
-export { DragHandle, ReorderItem, ReorderList, ReorderMenuItems } from "./reorder/reorder";
+export { DragHandle, ReorderItem, ReorderList } from "./reorder/reorder";
+export { ReorderMenuItems } from "./reorder/reorder-menu";
 export { type Reorder, type ReorderHandleProps, useReorder } from "./reorder/use-reorder";
 export {
   addPresetGroup,

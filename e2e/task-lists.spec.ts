@@ -447,7 +447,17 @@ test.describe("the task lists, the flows", () => {
     // Approve: the row fades with Undo. The send waits out the Undo window, or goes at once when
     // the app goes to the background (2.4's delayed send, as owner-review.spec proves): the spec
     // sends it that way instead of waiting on the clock (4C review S4).
-    await row("one").getByRole("button", { name: "Approve" }).click();
+    // From the review sheet (v4.7.2, the Owner's audit: the task panel had no Approve): Forest
+    // Approve beside a neutral Request changes, and it takes the row's own path, Undo included.
+    await row("one").getByRole("button", { name: "Review" }).click();
+    await expect(sheet.getByRole("button", { name: "Request changes…" })).toHaveAttribute(
+      "data-variant",
+      "secondary",
+    );
+    const sheetApprove = sheet.locator('[data-slot="review-approve"]');
+    await expect(sheetApprove).toHaveAttribute("data-variant", "approve");
+    await sheetApprove.click();
+    await expect(sheet).toBeHidden();
     await expect(page.getByText(`Checked ${prefix}one: on to the Owner`)).toBeVisible();
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });

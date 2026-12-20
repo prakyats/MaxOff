@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ApprovalGroup, type ApprovalWaiting } from "@/core/ui/composites/approval-group";
 import type { AvatarPerson } from "@/core/ui/composites/person-avatar";
@@ -71,6 +71,9 @@ export function TaskApprovalGroup({
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
+  // The sheet's Approve takes the row's own path (instant, with Undo), as the attendance and
+  // expense panels do (the Owner's audit, 19 Dec 2026: the task panel had no Approve).
+  const approveHandle = useRef<((id: string) => void) | null>(null);
   const review = tasks.find((task) => task.id === reviewId) ?? null;
   const rejecting = tasks.find((task) => task.id === rejectId) ?? null;
 
@@ -98,6 +101,7 @@ export function TaskApprovalGroup({
         onReview={setReviewId}
         layout={preview ? "rows" : "group"}
         kind="Task"
+        approveHandle={approveHandle}
       />
       <ReviewSheet
         open={review !== null}
@@ -110,8 +114,21 @@ export function TaskApprovalGroup({
               <Button variant="ghost" asChild>
                 <OverlayLink href={`/tasks/${review.id}`}>Open the task</OverlayLink>
               </Button>
-              <Button variant="destructive" onClick={() => setRejectId(review.id)}>
+              {/* A second choice, neutral as on the task page (the colour rule, ADR-0015). */}
+              <Button variant="secondary" onClick={() => setRejectId(review.id)}>
                 Request changes…
+              </Button>
+              <Button
+                variant="approve"
+                commits
+                data-slot="review-approve"
+                onClick={() => {
+                  const id = review.id;
+                  setReviewId(null);
+                  approveHandle.current?.(id);
+                }}
+              >
+                Approve
               </Button>
             </>
           ) : null

@@ -33,8 +33,9 @@ import { DoneTick, TypeDot, typeTint } from "./calendar-chip";
 /**
  * The hour timeline (6.4b; Kickoff 6 decision 25 E): one column (the phone's day detail, the
  * laptop's Day) or seven (the laptop's Week). The all-day row on top holds what has no time (the
- * holiday, leave, all-day events, "Due · N"); under it the hours, 08:00–22:00 in view and the rest
- * a scroll away, scrolled to now on today, where a "now" line crosses the day. An event is a block
+ * holiday, leave, all-day events, each task due by name); under it the hours, opening at the
+ * working day's start (08:00 when none is given) with the rest a scroll away, scrolled to now on
+ * today, where a "now" line crosses the day. An event is a block
  * at its time (an hour when it has no end) in its type's colour, opening its task; an Admin's
  * others are grey dotted "Busy" blocks. An hour is `--hour` tall: 2.75rem on a phone (a block of
  * an hour is a 44px target), 3rem from `md` up.
@@ -94,6 +95,7 @@ export type TimelineEventLink = (
 export function Timeline({
   days,
   today,
+  openingHour,
   allDay,
   header,
   eventLink,
@@ -104,6 +106,8 @@ export function Timeline({
 }: {
   days: readonly CalendarDay[];
   today: ISODate;
+  /** The hour a timeline that scrolls opens at on another day (the working day's start). */
+  openingHour?: number;
   /**
    * Each day's all-day row content (holiday, leave, all-day events, "Due · N"); none where the
    * day's detail shows them above the timeline (the phone, the sheet).
@@ -146,7 +150,7 @@ export function Timeline({
     const grid = hoursGrid.current;
     if (!element || !grid || scrolledFor.current === key) return;
     if (showsToday && now === null) return;
-    const minute = openingMinute(showsToday ? today : first, today, now ?? 0);
+    const minute = openingMinute(showsToday ? today : first, today, now ?? 0, openingHour);
     const apply = (): boolean => {
       if (element.clientHeight === 0 || element.scrollHeight <= element.clientHeight) return false;
       scrolledFor.current = key;
@@ -162,7 +166,7 @@ export function Timeline({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [key, showsToday, now, today, first]);
+  }, [key, showsToday, now, today, first, openingHour]);
 
   // The laptop's look before the click: a mouse over a block (a touch never hovers), or the
   // keyboard's focus on it.

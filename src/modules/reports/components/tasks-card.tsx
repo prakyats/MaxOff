@@ -80,7 +80,7 @@ export function TasksCard({
         <LandingCell
           slot="tasks-loops"
           figure={month.revisionLoops}
-          label={month.revisionLoops === 1 ? "Revision loop" : "Revision loops"}
+          label="Sent back for changes"
         />
       </div>
     </LandingCard>

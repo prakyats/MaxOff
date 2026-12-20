@@ -197,12 +197,18 @@ export function progressByClient(
 }
 
 /**
- * The Admin's Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2):
- * "3 open · 9/12 done" across the client's running cycles, or null when it has none now.
+ * The Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2): "3 open ·
+ * 9/12 done", null when the client has nothing now. Open is every open deliverable of its running
+ * projects in any cycle (`openItems`, v4.7.2), as the project's unfinished count; done/total are
+ * this cycle's. Without `openItems`, the current cycles' total − done: `total` already leaves out the
+ * cancelled ones (the Owner's audit, 19 Dec 2026: subtracting `closed` too counted them twice).
  */
-export function clientWorkLine(progress: ReturnType<typeof progressOf> | undefined): string | null {
-  if (!progress || progress.total === 0) return null;
-  const open = progress.total - progress.done - progress.closed;
+export function clientWorkLine(
+  progress: (ReturnType<typeof progressOf> & { openItems?: number }) | undefined,
+): string | null {
+  if (!progress) return null;
+  const open = progress.openItems ?? progress.total - progress.done;
+  if (progress.total === 0) return open > 0 ? `${open} open` : null;
   return `${open} open · ${progress.done}/${progress.total} done`;
 }
 
@@ -241,8 +247,10 @@ export function dueByClient(
 }
 
 /**
- * A client's Due from its summed running deliverables (`client_work_summary()`, the Clients list):
- * the same answer `dueByClient` gives from the cycles, null when nothing open is dated.
+ * A client's Due from its summed open deliverables (`client_work_counts()`, the Clients list): late
+ * is every open item `app.deliverable_status` calls overdue in any cycle (an undated item takes its
+ * cycle's end as its date, the Overview's and the reports' rule, v4.7.2), next the earliest such date
+ * from today on; null when nothing open is late or due.
  */
 export function clientDueOf(summary: Pick<ClientWorkSummary, "late" | "next">): ClientDue | null {
   if (summary.late === 0 && summary.next === null) return null;

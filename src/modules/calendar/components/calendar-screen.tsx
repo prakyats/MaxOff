@@ -20,6 +20,7 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import {
+  afterBackOut,
   closeOverlaysThen,
   hasOpenOverlay,
   whenOnPageEntry,
@@ -42,6 +43,7 @@ import {
   weekLabel,
   weekOf,
 } from "../domain/calendar";
+import type { CrewSource } from "../domain/crew";
 import { shortcutFor } from "../domain/laptop";
 import {
   type CalendarSize,
@@ -72,6 +74,12 @@ import { Timeline, weekdayHeading } from "./timeline";
 const DaySheet = dynamic(() => import("./day-sheet").then((module) => module.DaySheet), {
   ssr: false,
 });
+/**
+ * The Owner's and Admins' day, Day and Week (v6.0: the Crew's Busy / On leave / Free) in their own
+ * chunk: in the server's HTML, so nothing moves, but outside the first-load JS, which Crew (who
+ * get none of it) share; the route's budget is never raised (ARCHITECTURE §19).
+ */
+const CrewViews = dynamic(() => import("./people-views").then((module) => module.CrewViews));
 const FiltersSheet = dynamic(
   () => import("./filters-sheet").then((module) => module.FiltersSheet),
   { ssr: false },
@@ -115,6 +123,12 @@ const ICON_BUTTON =
  * day under the calendar is part of the page, which scrolls (PP-light-4, V5b): its timeline draws
  * only the hours around the day's events and has no scroll of its own.
  *
+ * **The Owner and Admins since v6.0 ("Admin calendar"):** no hour timeline. The phone's day is
+ * rows with the Crew's Busy / On leave / Free under them and "+ New task on ‹day›" pinned above
+ * the bottom bar; the laptop's Day is the day beside a Crew card and its Week a table, one row a
+ * day (`CrewViews`, its own chunk); both are part of the page, which scrolls. What follows about
+ * timelines is Crew's.
+ *
  * **Laptop** (768px and up): Day · Week · Month, opening on Month; Week and Day are hour
  * timelines that fill the viewport below the page's header (no page scroll, one scroll inside:
  * `data-fit-viewport="laptop"`, globals.css), opening at 08:00 or now; a month day, a week's heading or a
@@ -129,14 +143,17 @@ const ICON_BUTTON =
  * Pull to refresh is off here (its swipes are the calendar's); refresh on return and Realtime
  * stay. Reduced motion: the size changes at once.
  */
+export type DayActionLook = boolean | "bar" | "card";
+
 export function CalendarScreen({
   today,
   query,
   scope,
   grid,
   days,
-  free,
+  crew,
   choices,
+  openingHour,
   dayAction,
   quickAdd,
 }: {
@@ -145,15 +162,21 @@ export function CalendarScreen({
   scope: CalendarScope;
   grid: Grid;
   days: readonly CalendarDay[];
-  /** Each day's "Who's free" line (the Owner and Admins); null for Crew. */
-  free: Readonly<Record<ISODate, string>> | null;
+  /** The Crew on each day read (the Owner and Admins: Busy, On leave, Free); null for Crew. */
+  crew: CrewSource | null;
   choices: FilterChoices;
   /**
-   * The route's action for a day (New task on it, or Suggest a task), or none: a pill in the
-   * phone's day and the laptop's day dialog, the pinned row (`row`) at the foot of the laptop's Day
-   * and a phone's day sheet (v1.9 W5).
+   * Where a laptop timeline opens on another day than today: the working day's start (owner's
+   * audit, 19 Dec 2026: the grid started at 8 am, two hours before anyone works).
    */
-  dayAction: ((date: ISODate, row?: boolean) => ReactNode) | null;
+  openingHour: number;
+  /**
+   * The route's action for a day (New task on it, or Suggest a task), or none: a pill in Crew's
+   * phone day and the laptop's day dialog, the pinned row (`true`) at the foot of Crew's laptop
+   * Day and a phone's day sheet (v1.9 W5); for the Owner and Admins (v6.0) the phone day's pinned
+   * bar (`"bar"`) and the laptop Day's Crew card (`"card"`).
+   */
+  dayAction: ((date: ISODate, look?: DayActionLook) => ReactNode) | null;
   /** The laptop month's "+" in a day's box (PP-calendar-13: New task on it), or none. */
   quickAdd: ((date: ISODate) => ReactNode) | null;
 }) {
@@ -164,6 +187,8 @@ export function CalendarScreen({
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The address when the filters opened: the close writes the page's entry only if it changed.
+  const filtersOpenedAt = useRef<string | null>(null);
   // A new address from the server (another month, a view, a filter) brings its own day.
   if (shownDate !== query.date) {
     setShownDate(query.date);
@@ -192,7 +217,8 @@ export function CalendarScreen({
   const count = filterCount(query);
   // Week and Day fit the viewport on a laptop (one scroll, inside the timeline). On the phone only
   // the full month fits it (`data-fit-viewport="phone"` below; PP-light-4).
-  const fit = view !== "month";
+  // The Owner's and Admins' Day and Week (v6.0) are part of the page, which scrolls.
+  const fit = view !== "month" && !crew;
   // The leave labels never truncate (v1.8, owner 23 Oct; the phone's full month too, owner #89
   // comment 6370526089): each picks its wording.
   const laptopRef = useRef<HTMLDivElement>(null);
@@ -238,12 +264,33 @@ export function CalendarScreen({
     );
   }
 
-  /** The filters as the sheet closed with them, applied when they changed. */
+  /**
+   * A filter chosen in the sheet shows at once (owner's audit, 19 Dec 2026): the address is
+   * replaced on the sheet's entry (its marker survives a replace, `overlay-history.ts`).
+   */
+  function applyFilters(next: CalendarQuery) {
+    const href = calendarHref({ ...next, date: selected }, today);
+    // After the choice's own select has closed and backed its entry out (its close is queued
+    // behind this call): replaced before that back landed, the select stayed counted as open.
+    // Each step out of the current dispatch, so Next's restore of an entry comes first.
+    window.setTimeout(() =>
+      afterBackOut(() =>
+        window.setTimeout(() => startTransition(() => router.replace(href, { scroll: false }))),
+      ),
+    );
+  }
+
+  /** The filters as the sheet closed with them, written on the page's own entry when changed. */
   function closeFilters(next: CalendarQuery) {
     setFiltersOpen(false);
     const href = calendarHref({ ...next, date: selected }, today);
-    if (href === calendarHref({ ...query, date: selected }, today)) return;
+    if (href === filtersOpenedAt.current) return;
     replaceOnPageEntry(href);
+  }
+
+  function openFilters() {
+    filtersOpenedAt.current = calendarHref({ ...query, date: selected }, today);
+    setFiltersOpen(true);
   }
 
   /** "Open day" (the laptop's day dialog): the dialog backs out, then the Day view replaces. */
@@ -259,10 +306,13 @@ export function CalendarScreen({
         ? addISTDays(selected, 7 * direction)
         : stepDate(selected, 2, direction, today);
 
-  /** A view of the laptop's, as view state (replace, never history; §14.2 d). */
-  function switchView(next: CalendarView) {
+  /**
+   * A view of the laptop's, as view state (replace, never history; §14.2 d); a row of the Week
+   * table opens the Day view on its day the same way.
+   */
+  function switchView(next: CalendarView, date: ISODate = selected) {
     if (next === view) return;
-    const href = calendarHref({ ...query, view: next, date: selected }, today);
+    const href = calendarHref({ ...query, view: next, date }, today);
     startTransition(() => router.replace(href, { scroll: false }));
   }
 
@@ -299,8 +349,8 @@ export function CalendarScreen({
     return () => window.removeEventListener("keydown", listener);
   }, [desktop]);
 
-  const action = (date: ISODate, row?: boolean) => (dayAction ? dayAction(date, row) : null);
-  const freeOf = (date: ISODate) => (free ? (free[date] ?? null) : null);
+  const action = (date: ISODate, look?: DayActionLook) =>
+    dayAction ? dayAction(date, look) : null;
 
   // The phone's swipes, on the calendar (the grid or the strip) and on the handle under it:
   // vertical grows or shrinks, sideways moves a week or a month. A swipe that starts on the day's
@@ -366,7 +416,7 @@ export function CalendarScreen({
   const filtersButton = (
     <button
       type="button"
-      onClick={() => setFiltersOpen(true)}
+      onClick={openFilters}
       data-slot="calendar-filters-button"
       data-count={count}
       data-narrowed={count > 0 ? "" : undefined}
@@ -386,7 +436,7 @@ export function CalendarScreen({
   const phoneFilters = (
     <button
       type="button"
-      onClick={() => setFiltersOpen(true)}
+      onClick={openFilters}
       data-slot="calendar-filters-button"
       data-count={count}
       data-narrowed={count > 0 ? "" : undefined}
@@ -619,18 +669,27 @@ export function CalendarScreen({
           <span aria-hidden className="bg-muted-foreground/50 h-1 w-10 rounded-full" />
           <span>{handleLabel(size)}</span>
         </button>
-        {size !== 3 ? (
+        {size === 3 ? null : crew ? (
+          <CrewViews
+            part="phone"
+            days={weekDays}
+            selected={selected}
+            today={today}
+            scope={scope}
+            crew={crew}
+            action={action(selected, "bar")}
+            onDay={go}
+          />
+        ) : (
           <DayDetail
             day={dayOf(selected)}
             today={today}
-            scope={scope}
-            free={freeOf(selected)}
             action={action(selected)}
             timeline
             inPage
             headingId="calendar-phone-day"
           />
-        ) : null}
+        )}
       </div>
 
       {/* Laptop ----------------------------------------------------------------------------- */}
@@ -743,10 +802,22 @@ export function CalendarScreen({
               else setSheetDate(date);
             }}
           />
+        ) : crew ? (
+          <CrewViews
+            part={view}
+            days={weekDays}
+            selected={selected}
+            today={today}
+            scope={scope}
+            crew={crew}
+            action={view === "day" ? action(selected, "card") : null}
+            onDay={view === "day" ? go : (date) => switchView("day", date)}
+          />
         ) : view === "week" ? (
           <Timeline
             days={weekDays}
             today={today}
+            openingHour={openingHour}
             header={(day) => {
               const heading = weekdayHeading(day.date);
               return (
@@ -796,6 +867,7 @@ export function CalendarScreen({
             <Timeline
               days={[dayOf(selected)]}
               today={today}
+              openingHour={openingHour}
               allDay={(day) => (
                 <AllDayChips
                   day={day}
@@ -817,8 +889,6 @@ export function CalendarScreen({
               <DayDetail
                 day={dayOf(selected)}
                 today={today}
-                scope={scope}
-                free={freeOf(selected)}
                 action={null}
                 timeline={false}
                 headingId="calendar-laptop-day"
@@ -833,7 +903,7 @@ export function CalendarScreen({
           day={dayOf(sheetDate)}
           today={today}
           scope={scope}
-          free={freeOf(sheetDate)}
+          crew={crew}
           action={action(sheetDate)}
           pinned={action(sheetDate, true)}
           footer={
@@ -854,6 +924,7 @@ export function CalendarScreen({
           query={{ ...query, date: selected }}
           scope={scope}
           choices={choices}
+          onApply={applyFilters}
           onClose={closeFilters}
         />
       ) : null}

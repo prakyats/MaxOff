@@ -7,6 +7,7 @@ import {
   matchesAdmin,
   NO_ADMIN,
   sortClients,
+  otherClientsWithWorkLine,
 } from "../domain/clients";
 import {
   archiveContactSchema,
@@ -174,5 +175,36 @@ describe("who may run a client (v3.0.1, owner 2026-11-30)", () => {
     expect(matchesAdmin({ adminId: "o" }, NO_ADMIN, "o")).toBe(true);
     expect(matchesAdmin({ adminId: "r" }, NO_ADMIN, "o")).toBe(false);
     expect(matchesAdmin({ adminId: "r" }, "r", "o")).toBe(true);
+  });
+});
+
+describe("otherClientsWithWorkLine (v4.7.2: the clients the State filter hides that still have work)", () => {
+  const clients = [
+    { id: "a", state: "active" as const },
+    { id: "d1", state: "draft" as const },
+    { id: "d2", state: "draft" as const },
+    { id: "p", state: "paused" as const },
+    { id: "i", state: "inactive" as const },
+  ];
+  const open: Record<string, number> = { a: 3, d1: 11, d2: 0, p: 2 };
+
+  it("names them by state, in the states' order, under Active", () => {
+    expect(otherClientsWithWorkLine(clients, "active", (id) => open[id] ?? 0)).toBe(
+      "+2 other clients with open work (1 Draft, 1 Paused)",
+    );
+  });
+
+  it("one client reads in the singular", () => {
+    expect(otherClientsWithWorkLine(clients, "draft", (id) => open[id] ?? 0)).toBe(
+      "+2 other clients with open work (1 Active, 1 Paused)",
+    );
+    expect(otherClientsWithWorkLine(clients.slice(0, 2), "active", (id) => open[id] ?? 0)).toBe(
+      "+1 other client with open work (1 Draft)",
+    );
+  });
+
+  it("says nothing on All states, or when every hidden client has no open work", () => {
+    expect(otherClientsWithWorkLine(clients, "all", (id) => open[id] ?? 0)).toBeNull();
+    expect(otherClientsWithWorkLine(clients, "active", () => 0)).toBeNull();
   });
 });

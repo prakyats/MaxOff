@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
 import type { Result } from "@/core/errors/result";
+import type { StatusTone } from "@/core/lib/status-tones";
 import { cn } from "@/core/lib/utils";
 import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
@@ -57,6 +58,8 @@ export type ApprovalRow = {
   /** The dot's status key and the word beside it (a dot plus a word, never colour alone). */
   status: string;
   statusLabel: string;
+  /** Overrides the status key's tone, e.g. an on-time Present waiting for the Owner (v4.7.2). */
+  statusTone?: StatusTone | undefined;
   /** The Undo toast's text, e.g. "Approved Asha's present". */
   approvedLabel: string;
   /** A marker beside the status, e.g. a task's unread comments (Kickoff 4 decision 28). */
@@ -113,6 +116,8 @@ export function ApprovalGroup<T>({
   kind,
   approveHandle,
   onIntent,
+  headerAction,
+  heldOutside,
 }: {
   /** Stable id for tests and the heading's `aria-labelledby`. */
   id: string;
@@ -145,9 +150,19 @@ export function ApprovalGroup<T>({
    * group's Review reads its context now, so the panel opens complete (PP-approvals-2).
    */
   onIntent?: (id: string) => void;
+  /**
+   * In place of "Approve all n": the group's own batch control (Approvals → Attendance, v4.7.2:
+   * "Approve all n on-time days…", the Owner's Today rule). It decides itself when it shows.
+   */
+  headerAction?: ReactNode;
+  /** Rows a batch outside the group holds (approved, waiting out its Undo): shown faded. */
+  heldOutside?: ReadonlySet<string> | undefined;
 }) {
   // Faded rows: waiting to be sent, or sent and waiting for the refreshed list.
-  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [heldHere, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const held: ReadonlySet<string> = heldOutside?.size
+    ? new Set([...heldHere, ...heldOutside])
+    : heldHere;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [confirmAll, setConfirmAll] = useState(false);
   const router = useRouter();
@@ -302,7 +317,10 @@ export function ApprovalGroup<T>({
           >
             Approve all {count}
           </Button>
-        ) : null}
+        ) : (
+          // Its own rule for when it shows (it may hold rows of its own while its Undo runs).
+          (headerAction ?? null)
+        )}
       </div>
       <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
         {rows.map((row) => {
@@ -355,6 +373,7 @@ export function ApprovalGroup<T>({
                 <StatusBadge
                   status={isHeld ? "approved" : row.status}
                   label={isHeld ? "Approved" : row.statusLabel}
+                  {...(!isHeld && row.statusTone ? { tone: row.statusTone } : {})}
                   className="max-w-full flex-none! self-center"
                 />
                 <Button variant="secondary" onClick={() => onReview(row.id)} disabled={isHeld}>

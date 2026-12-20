@@ -564,7 +564,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open a task. The top shows its state as a chip (beside the title on a laptop) and its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
+                'Open a task. The top shows its state as a chip (beside the title on a laptop) and, for a High or Urgent task, its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
                 "Read the box under it. It says what is needed from you.",
                 'Switch between "Work" (the Hand-in panel, the brief and "Stages", always in that order), "Chat" and "Details" (who is on it and about the task). On a laptop window wide enough for two columns, Details sits on the right, under a box with what is needed from you and your next step (such as Mark done); a narrower window shows that box at the top of the work and Details at the end. On a phone your next step is the bar at the bottom. The clock in the header opens the task\'s History, where your own changes read "You".',
               ],
@@ -886,14 +886,14 @@ export const CREW_GUIDE: Guide = {
                   text: "Open Calendar. Today’s date is a red circle on a lightly shaded box.",
                   shot: "staff/calendar",
                 },
-                "Read it: your own event tasks (name, then time) and your freelancers' tasks, each due task by name (amber, red when overdue; on a phone’s full month one count, “2 due”, or a red alert with the count when overdue), your own leave as a soft grey striped bar, holidays and weekly offs (grey). Done things are dimmed with a ✓ on a laptop, and struck through on a phone. A day with more than fits ends in “+N more”; tap it to see the whole day.",
+                "Read it: your own event tasks (name, then time) and your freelancers' tasks, each due task by name (amber, red when overdue; on a phone’s full month one count, “2 due”, or a red alert with the count when overdue), your own leave as a soft grey striped bar, holidays and weekly offs (grey). Done things are dimmed with a ✓, on a phone too. A day with more than fits ends in “+N more”; tap it to see the whole day.",
                 'Use the "Type" filter to show fewer things.',
                 'Open a day and tap "Suggest a task on ‹day›" at the bottom. The day is filled in for you. There is none on a past day, or on today after 11:59 pm.',
               ],
             },
             {
               kind: "note",
-              text: 'You do not see anyone else\'s leave. Your own request still waiting is marked "· requested".',
+              text: 'You do not see anyone else\'s leave. Your own request still waiting reads "You · Leave requested".',
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
@@ -919,7 +919,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You · On leave" ("You · Leave" where a laptop’s day is narrow; it is never cut short).',
+              text: 'Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You · On leave" (just "You" beside the leave icon where a laptop’s day is narrow; it is never cut short). On a laptop the Week and Day name each task due in the row above the hours, and the hours open at the start of the working day.',
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },

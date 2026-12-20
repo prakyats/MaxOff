@@ -371,7 +371,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "What needs you first, then every open task by deadline.",
           blocks: [
             text(
-              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then ›. On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
+              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
             ),
             text(
               'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
@@ -383,21 +383,32 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-new-task",
           title: "Create a task",
-          summary: "Fill in who, what and when, then Create task.",
+          summary: "Choose the type first, then say what, when and who.",
           blocks: [
             steps(
               'Tap "New task" (the round button on a phone).',
-              'Fill in "Title". In "Assign to", tap "Add a person" for each and pick one as the primary owner. You can assign yourself too.',
-              '"Deadline" and "Time (IST)" are required: an empty one reads "Choose a date" or "Choose a time"; tap it to open the picker. Times use the 12-hour clock, such as "6:00 pm". That is enough: tap "Create task".',
-              'For the rest, tap "More options": "Start from" (if task templates exist), "Type" (the first one by default; an event type asks for the event date and opens this by itself), "Priority" (Medium by default), "Reminders" (the default unless you change them).',
+              'Choose the "Type" first. The list says what each type asks for: "a deadline", or "date, time, place · on the calendar". Nothing else can be filled in until you choose one.',
+              'Fill in "Title".',
+              'An event type, such as a shoot or a meeting, asks "When", then "From" and "To" if it has a time, and "Where" if the type has a place. A date with no time counts as the whole day. "Done by" then shows the deadline: the end of the event. Tap "Change" to set a different deadline; from then on it stays as you set it.',
+              'Any other type asks one "Deadline" and "Time (IST)": an empty one reads "Choose a date" or "Choose a time"; tap it to open the picker. Times use the 12-hour clock, such as "6:00 pm".',
               {
-                text: 'Also under More options: "Client label" or "No client", "Checked first by" (highlighted): "Nobody: you approve it" or an Admin, a "Description", optional "Stages" and any custom fields.',
+                text: 'Under "Who\'s on it?" (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap "Add a person" to open it, then "Done". You can pick yourself too. With two or more people, choose the "Primary owner" under their names.',
+                shot: "owner/new-task-people",
+              },
+              'Add a "Client (label)" if it helps, then tap "Create task".',
+              {
+                text: 'For the rest, tap "More options": "Start from" (if task templates exist), "Priority" (Medium by default), "Reminders" (the default unless you change them), "Purpose" for an event, "Checked first by" (highlighted): "Nobody: you approve it" or an Admin, a "Description", optional "Stages" and any custom fields.',
                 shot: "owner/new-task",
               },
             ),
-            next('Each person you assigned taps "Task Noted" to say they have seen it.'),
+            text(
+              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. For an event the list has two parts. “Free then”: people with nothing at that time. A booking earlier or later that day is still mentioned, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2:00 pm – 4:00 pm · booked by Asha Rao”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
+            ),
+            next(
+              'The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.',
+            ),
             note(
-              "Workload and leave warnings appear beside each person. Saving records that you saw them. A client label is only a label: it does not link the task to client work.",
+              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2:00 pm – 4:00 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. A client label is only a label: it does not link the task to client work.",
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -412,8 +423,8 @@ export const OWNER_GUIDE: Guide = {
               `For a freelancer, the coordinator notes the task and marks it done on their behalf.`,
             ),
             steps(
-              'In the task form, tap "Add a person" under "Assign to" for each person.',
-              "Tap the radio button beside a name to make that person the primary owner.",
+              'In the task form, tick each person under "Who\'s on it?". The first person you pick is the primary owner.',
+              'With two or more people, a "Primary owner" list appears under their names: choose who marks the task done.',
             ),
             next(
               `Every person on the task taps "Task Noted" to say they have seen it. Only the primary owner can mark it done.`,
@@ -431,7 +442,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               {
-                text: 'In the task form, tap "Checked first by" (highlighted).',
+                text: 'In the New task form, choose a type, open "More options" and tap "Checked first by" (highlighted).',
                 shot: "owner/new-task",
               },
               'Choose an Admin, or "Nobody: you approve it".',
@@ -781,7 +792,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("A toast appears with Undo. You have 6 seconds to take it back."),
             note(
-              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and "Open the task" and "Request changes…" for tasks.',
+              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and, for tasks, "Open the task", "Request changes…" and a green Approve, which closes the sheet with the same Undo.',
             ),
           ],
           keywords: ["approve", "undo", "review", "reject"],
@@ -803,8 +814,11 @@ export const OWNER_GUIDE: Guide = {
             note(
               "Use it only when you have looked at the group. For anything you are unsure of, approve rows one at a time so you keep the Undo.",
             ),
+            note(
+              'Attendance is different, as on Today: its button is "Approve all N on-time days…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve N days", and you can Undo for 6 seconds. A proposed absence, a late start, a half day or any other day stays its own row with Approve and Review. With fewer than two on-time days there is no Approve all.',
+            ),
           ],
-          keywords: ["bulk", "approve all", "undo"],
+          keywords: ["bulk", "approve all", "undo", "on time", "attendance"],
         },
       ],
     },
@@ -821,10 +835,13 @@ export const OWNER_GUIDE: Guide = {
               "On a laptop the views are Day, Week and Month, opening on Month. ‹ and › on either side of the month’s name move back and forward, and Today just after them brings you back to today; Filters is at the right. Today is dimmed while the day, week or month on screen already holds today. Use the arrow keys to move, T for today, and D, W or M to switch view. On a phone there is no switch: swipe up or down, or use the handle, to change between a week strip, a compact month and a full month.",
             ),
             text(
-              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” (“Asha · Leave” where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and “Leave”, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). Done things are dimmed with a ✓ on a laptop, and struck through on a phone. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              `Week is a table with one row a day: the day’s events and what is due, by name, who is busy (“Asha Rao · Shoot · 2:00 pm – 4:00 pm · booked by you”), who is on leave and who is free (“Everyone”, one or two names, or how many people). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it), then the day’s events and what is due on the left and a ${CREW} panel on the right: who is Busy, On leave and Free that day.`,
             ),
             text(
-              "Tasks and client work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client · Reel 1”, outlined in red when it is late. Each day lists timed tasks first, then what is due, then client work. A long name ends in “…”; open the day to read it in full. The timelines show hours as “10 am” and “1 pm”.",
+              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave”, “Asha · Half day” or “Asha · Leave requested” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge and always says so: “Asha · Leave requested”, or “Asha · Requested” where a day is narrow, in the month, the day and New task alike. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+            ),
+            text(
+              "Tasks and client work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client · Reel 1”, outlined in red when it is late. Each day lists timed tasks first, then what is due, then client work. A long name ends in “…”; open the day to read it in full.",
             ),
             text(
               "On a laptop, the menu beside Filters reads “All ▾”: choose All, Tasks or Client work to show both kinds or only one. A tick marks the current choice. While it is not All, the button names it, “Client work ▾”, and has a red outline, so you can see the calendar is not showing everything. Filters works the same way: with filters on it reads “Filters · 2” (how many are on) with a red outline; with none it is a plain “Filters”. On a phone the same “All ▾” sits in the header, just before Filters, an icon that shows the count, “·2”, with a red outline while a filter is on. This phone or laptop remembers your All ▾ choice, and leave and holidays always show.",
@@ -836,20 +853,20 @@ export const OWNER_GUIDE: Guide = {
             note("You see everything on the calendar, until you filter it."),
           ],
           link: { href: "/calendar", label: "Open Calendar" },
-          keywords: ["month", "week", "day", "filters"],
+          keywords: ["month", "week", "day", "filters", "busy", "free", "on leave"],
         },
         {
           id: "owner-calendar-day",
           title: "Open a day and add a task to it",
-          summary: "See who is away and what is due, then add a task.",
+          summary: "See what is due and who is busy, on leave and free, then add a task.",
           blocks: [
             text(
-              'The day sheet is in two parts: "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then who is away: a chip for each person on leave, with their photo ("Asha · On leave"), and "Busy all day" when someone is. When nobody is away, it says "Everyone is available". On a phone the day sits under the calendar and the page scrolls; its timeline shows the hours around the day’s events. A day of the full month opens in a sheet with its timeline, and "+ New task on" the date stays at the bottom of the sheet while you scroll. On a laptop a day opens in the middle of the screen, with "Open day"; in the Day view "+ New task on" the date sits at the bottom of the day’s timeline. There is none on a past day, or on today after 11:59 pm.',
+              `A day starts with "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then the ${CREW}: "Busy · n" lists each booking: the person, the task’s type, the time ("All day" when the task has only a date) and who booked it ("booked by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is busy, on leave or waiting on a leave request it says "Everyone is available" instead. A leave request still waiting for you shows as a chip, "Asha · Leave requested", and its person is listed under "Leave requested", never under Free. On a phone the day sits under the calendar and the page scrolls, with "+ New task on" the date in a bar at the bottom of the screen. A day of the full month opens in a sheet, with "+ New task on" the date at the bottom of the sheet. On a laptop a day opens in the middle of the screen, with "Open day"; in the Day view "+ New task on" the date is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             ),
             steps(
               "Open Calendar and tap a day. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
               'Tap "+ New task on" the date at the bottom.',
-              "Fill in the New task form, which opens on that date.",
+              'Choose the type and fill in the New task form. For an event type the day you tapped is the event\'s date ("When"); for any other type it is the deadline.',
             ),
             next(
               'After you create it, the task page opens. Tap "Calendar" to go back to the same view and day.',
@@ -857,10 +874,20 @@ export const OWNER_GUIDE: Guide = {
             text(
               "On a laptop with a mouse or trackpad, point at an empty part of a day in the month: a small + appears in its corner. Click it (or Tab to it and press Enter) for the same New task form on that day.",
             ),
-            note("The New task form opens on the day you tapped."),
+            note(
+              'The New task form opens on the day you tapped, and its "Who\'s on it?" list shows who is free and busy that day.',
+            ),
           ],
           link: { href: "/calendar", label: "Open Calendar" },
-          keywords: ["day sheet", "free", "new task", "event"],
+          keywords: [
+            "day sheet",
+            "busy",
+            "free",
+            "on leave",
+            "everyone is available",
+            "new task",
+            "event",
+          ],
         },
       ],
     },
@@ -922,7 +949,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/reports",
               },
               {
-                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("84% by now in Nov"); then the revision loops. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
+                text: 'Tasks is your team\'s own tasks, never client work, and only employees\' (freelancers are on Tasks by person). "7 of 12 due this month done" counts the tasks whose deadline falls this month, leaving out cancelled and on-hold ones. Under it, how many employees completed late (counted for each task\'s primary owner). On time is the share handed in by the deadline ("50 of 56"), against last month at the same working day ("84% by now in Nov"); then how many were sent back for changes. Each figure is the sum of the employees\' rows on Tasks by person. At the bottom, the two people with the most open tasks; tap to open Tasks by person (highlighted).',
                 shot: "owner/reports-tasks",
               },
               {
@@ -1089,7 +1116,7 @@ export const OWNER_GUIDE: Guide = {
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               'To change the order, tap Name, Open or Overdue after "Sort:" beside the Employees heading. Back still returns to Reports.',
               'Read a person\'s row: Done is what they completed as primary owner (on a wide screen with its on time · late split, and "+n helped" for tasks they helped on, never added up); Open is their open tasks with a dot, red when any is overdue; then Overdue, Sent back (how often their hand-ins came back with changes), First handed in (the typical days to the first hand-in) and Noted within (the typical working hours, 10 am to 6 pm on working days, before they tapped Task Noted). A dash means there is nothing to show. On a phone each person is a card: "0 done · 1 open · 1 overdue", then "Sent back 0 · First handed in 2 d · Noted within 3 h". What each column counts is also in the small note under the table. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
-              'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 revision loops") is the same as the Tasks card on Reports.',
+              'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 sent back for changes") is the same as the Tasks card on Reports.',
               'Scroll to "Late and overdue tasks": the employees\' tasks completed late in the period, and every task overdue now (a task handed in and waiting for you, or on hold, is never overdue), with how many of each beside the heading. From three of them, two small charts count them by task type and by client label; with fewer, there is just the list. In the list, a red dot is overdue now, an amber dot was completed late, with the late reason in quotes. Tap a task to open it. "See all" ("See the overdue task" for one, "See both tasks" for two) opens the rest in place, with the freelancers\' late tasks at the end.',
             ),
             note(
@@ -1201,7 +1228,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Filter by state or Admin, or search by name.",
           blocks: [
             text(
-              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are past their planned date, otherwise "Due Thu 22 Oct". It opens on Active.',
+              'The list shows each client with its state, who runs it (your own read "‹your name› (yours)"), what is running now ("3 open · 9/12 done") and when work is due: a red "2 late" chip when deliverables are overdue (past their planned date, or never dated in a cycle that has ended, as the client\'s page counts them), otherwise "Due Thu 22 Oct". "Open" and "late" count every deliverable still open in its running projects, earlier months included (the same as a project\'s unfinished count); "9/12 done" is the current cycle\'s. It opens on Active; a client the filter hides but that still has open work is counted under the list ("+2 other clients with open work (1 Draft, 1 Paused)"), and a tap shows every state.',
             ),
             steps(
               "Open Clients.",
@@ -1335,7 +1362,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "This month's deliverables for one client: done, pending and overdue.",
           blocks: [
             text(
-              'On a client\'s Overview, first (with Key people beside it on a laptop), "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports Work card. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. Overdue from earlier periods is a separate grey line ("+1 overdue from outside this period"). The arrows name the month ("December 2026"). Under it, "By project": one row per project ("Monthly · December 2026") with its own bar and its one key number ("3 overdue"); tap one to open the project. Then two lines: what is stuck here now ("2 stuck here · oldest 4 days at Client review"; tap it for Where work is stuck), and how often work was sent back in the period (tap "Sent back" to see each one, with its reason, in a sheet over the card; the card keeps its month). When there is nothing to say, a quiet line stands in its place ("Nothing stuck over 3 days"). Counts only, never amounts.',
+              'On a client\'s Overview, first (with Key people beside it on a laptop), "Deliverables summary" shows that client\'s deliverables planned in the period, the same way as the Reports Work card. The ring shows how many are done of all planned ("6 of 9 done"); beside it are Overdue (red), No date (amber), On track and On hold. The bar splits the planned into done (green), overdue (red), no date (amber), on track (grey) and on hold, and they add up. A deliverable with no date counts in its cycle\'s period, and is overdue once that period has ended. Overdue from earlier periods is a separate red line ("+1 overdue from outside this period"): late work still to do. The arrows name the month ("December 2026"). Under it, "By project": one row per project ("Monthly · December 2026") with its own bar and its one key number ("3 overdue"); tap one to open the project. Then two lines: what is stuck here now ("2 stuck here · oldest 4 days at Client review"; tap it for Where work is stuck), and how often work was sent back in the period (tap "Sent back" to see each one, with its reason, in a sheet over the card; the card keeps its month). When there is nothing to say, a quiet line stands in its place ("Nothing stuck over 3 days"). Counts only, never amounts.',
             ),
             steps(
               "Open Clients and tap a client.",

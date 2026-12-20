@@ -5,8 +5,10 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  type BackOutEnv,
   carriedAddress,
   type CloseThenEnv,
+  createAfterBackOut,
   createCloseOverlaysThen,
   createWhenOnPageEntry,
   keepMarker,
@@ -409,5 +411,46 @@ describe("carriedAddress (an address written over the layer is the page's, §14.
     expect(carriedAddress("/tasks", "/tasks")).toBeNull();
     expect(carriedAddress(null, "/tasks")).toBeNull();
     expect(carriedAddress("/tasks?view=board", "/calendar")).toBeNull();
+  });
+});
+
+describe("afterBackOut (the calendar's filters apply at once, owner's audit 19 Dec 2026)", () => {
+  function harness(settledAtStart: boolean) {
+    let settled = settledAtStart;
+    const listeners = new Set<() => void>();
+    const env: BackOutEnv = {
+      settled: () => settled,
+      onPopState: (callback) => {
+        listeners.add(callback);
+        return () => listeners.delete(callback);
+      },
+    };
+    const pop = (nowSettled: boolean) => {
+      settled = nowSettled;
+      for (const listener of [...listeners]) listener();
+    };
+    return { run: createAfterBackOut(env), pop, listeners };
+  }
+
+  it("runs at once when nothing is owed", () => {
+    const { run, listeners } = harness(true);
+    const fn = vi.fn();
+    run(fn);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("waits for the back-out to land, past a popstate that leaves more owed, and runs once", () => {
+    const { run, pop, listeners } = harness(false);
+    const fn = vi.fn();
+    run(fn);
+    expect(fn).not.toHaveBeenCalled();
+    pop(false);
+    expect(fn).not.toHaveBeenCalled();
+    pop(true);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
+    pop(true);
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 });

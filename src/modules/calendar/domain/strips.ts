@@ -58,8 +58,9 @@ export type Strip =
   | {
       /**
        * A client deliverable (SCOPE §6, the approved calendar sample): an outlined chip with the
-       * box icon, the client first, "Shetty · Reel 1"; red outlined when late (its planned day is
-       * past and it is still open).
+       * box icon, the client first, "Shetty · Reel 1" (the Owner reads the month as "which client
+       * is due when"; owner 19 Dec 2026, as live); red outlined when late (its planned day is past
+       * and it is still open).
        */
       kind: "item";
       key: string;
@@ -87,16 +88,17 @@ export type Strip =
   | {
       kind: "leave";
       key: string;
-      /** "Asha · On leave" or "2 on leave": the bar's text. */
+      /** "Asha · On leave", "Asha · Half day", "Asha · Leave requested" or "2 on leave". */
       label: string;
       /**
-       * "Asha · Leave": the laptop bar's wording where "On leave" has no room (v1.8, owner 23 Oct:
-       * a leave bar never truncates); "2 on leave" stays as it is.
+       * "Asha": the laptop bar's wording where the words have no room (v1.8, owner 23 Oct: a leave
+       * bar never truncates), the leave icon beside it; "2 on leave" stays as it is. Never another
+       * word for leave (owner's audit, 19 Dec 2026: one set of words).
        */
       short: string;
       /**
-       * One person's photo for the laptop bar's last wording, `[photo] Leave`, where even "Asha ·
-       * Leave" has no room (owner 23 Oct); null for several people ("2 on leave" stays).
+       * One person's photo for the laptop bar's last wording, the photo and the leave icon, where
+       * even "Asha" has no room (owner 23 Oct); null for several people ("2 on leave" stays).
        */
       person: { id: string; name: string; avatarFileId: string | null } | null;
       /**
@@ -162,6 +164,16 @@ export function dueBadge(day: CalendarDay, today: ISODate): DueBadge | null {
     : { tone: "due", count, label: `${count} due` };
 }
 
+/**
+ * The calendar's one set of leave words (owner's audit, 19 Dec 2026): "On leave", "Half day",
+ * "Comp leave" (the Owner reads the type) and, for a request still waiting, "Leave requested".
+ */
+export function leaveWordFor(item: { label: string; half: boolean; pending: boolean }): string {
+  if (item.pending) return "Leave requested";
+  if (item.half) return "Half day";
+  return item.label === "Comp leave" ? "Comp leave" : "On leave";
+}
+
 /** The day's leave as one line: "Asha · On leave" for one person, "N on leave" for several. */
 export function leaveLine(day: CalendarDay): Extract<Strip, { kind: "leave" }> | null {
   const off = new Map<string, (typeof day.leave)[number]>();
@@ -174,21 +186,25 @@ export function leaveLine(day: CalendarDay): Extract<Strip, { kind: "leave" }> |
     return {
       kind: "leave",
       key: "leave",
-      label: `${who} · On leave`,
-      short: `${who} · Leave`,
+      label: `${who} · ${leaveWordFor(only)}`,
+      // A request still waiting keeps its status in every wording (owner's recheck, 20 Dec 2026):
+      // the name alone would read as approved leave; where the words have no room, "Requested".
+      short: only.pending ? `${who} · Requested` : who,
       person: { id: only.memberId, name: only.name, avatarFileId: only.avatarFileId ?? null },
-      spoken: only.half ? `${who}, on leave, half day` : `${who}, on leave`,
+      spoken: `${who}, ${leaveWordFor(only).toLowerCase()}`,
       pending: only.pending,
     };
   }
+  const pending = people.every((item) => item.pending);
+  const several = pending ? `${people.length} · Leave requested` : `${people.length} on leave`;
   return {
     kind: "leave",
     key: "leave",
-    label: `${people.length} on leave`,
-    short: `${people.length} on leave`,
+    label: several,
+    short: pending ? `${people.length} · Requested` : several,
     person: null,
-    spoken: `${people.length} on leave`,
-    pending: people.every((item) => item.pending),
+    spoken: pending ? `${people.length}, leave requested` : several,
+    pending,
   };
 }
 
@@ -297,8 +313,7 @@ export function dayLabel(day: CalendarDay, today: ISODate): string {
     if (strip.kind === "due" || strip.kind === "item" || strip.kind === "tasks") {
       if (!dueSaid && badge) parts.push(badge.label);
       dueSaid = true;
-    } else if (strip.kind === "leave")
-      parts.push(strip.pending ? `${strip.spoken}, requested` : strip.spoken);
+    } else if (strip.kind === "leave") parts.push(strip.spoken);
     else parts.push(strip.label);
   }
   return parts.join(", ");

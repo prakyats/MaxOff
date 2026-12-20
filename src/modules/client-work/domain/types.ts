@@ -197,15 +197,17 @@ export type ItemRow = Item & {
 };
 
 /**
- * A client's running deliverables, added up (`client_work_summary()`, v1.8 speed fix 3): across
- * its current cycles, the items counted (`progressOf`: not cancelled or carried), done (done or
- * approved), closed (cancelled), late (open, planned before today) and the next open planned date.
+ * A client's running deliverables, added up (`client_work_counts()`, v4.7.2): over its current
+ * cycles, the items counted (`progressOf`: not cancelled or carried), done (done or approved) and
+ * closed (cancelled); over any cycle of its working projects, the open ones, the late ones (open,
+ * planned before today, not on hold) and the next open planned date.
  */
 export type ClientWorkSummary = {
   clientId: string;
   total: number;
   done: number;
   closed: number;
+  openItems: number;
   late: number;
   next: string | null;
 };
