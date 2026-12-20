@@ -4,6 +4,28 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v6.5: Team view
+
+**Not released yet.** Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
+after the sidebar release. The Owner tags it after his phone walk (`docs/handoff/v6.5-owner-walk-script.md`).
+
+**What ships (the approved samples S1, S2 and S3, 19–20 Dec 2026):**
+- **Team today on Today** (the Owner and Admins): Free now, Booked today and On leave, then one line per person: who is
+  booked for what and when, who is free, who is away; "Leave requested" in amber, counted in no tile; five lines, then
+  "Show all"; "Calendar ›" opens today's Day. Bookings and leave only, never attendance. No freelancers.
+- **Tasks**: "Upcoming shoots and visits" for Admins and the Crew (today and the next six days, listed once); for
+  everyone, a shoot, visit or meeting row says its day, time and place instead of "Due …", on Tasks, All tasks (whose
+  column is now "When") and My Day.
+- **People for Admins**: Today in words ("Shoot … · booked by you", "Free all day", "On leave · back Wed 23", "Leave
+  requested") and Next booked, the next booking however far ahead. Freelancers show neither. The Owner's People page is
+  unchanged.
+
+**What the Crew will notice:** Upcoming shoots and visits on their Tasks (their own), and their shoots' rows saying the
+time and place, on Tasks and My Day. Nothing else changes for them.
+
+**After the release, on its own:** nothing runs; one expand-only migration (`v65_team_view_reads`) adds the two reads
+People uses.
+
 ## v6.0: Admin calendar
 
 **Not released yet.** Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its
