@@ -36,12 +36,34 @@ advisor's "push approved <branch> <sha>", one PR run, speed A/B (no read changes
    the check answered and the reminders summary moved up under the pointer. The line keeps its place
    now (`task-form-dialog.tsx`), spec in `e2e/tasks.spec.ts`; IDEAS "Flaky on main" entry added.
 
-## State
-Commits: d7ddeb1 (step 4), d800173 (step 2), 0713d81 (main merge), 28a75fa (step 1), step 3 + docs.
-`pnpm check` green (local pgTAP needs a `pnpm db:reset` after e2e runs). Touched specs green
-(stale-chunk, auth, sidebar-rail, tap-feedback; tap-feedback's 100 ms timing tests need `--workers=1`
-locally).
+## State (PAUSED 20 Dec 2026, owner: all builders pause after v6.5 / v4.10.0)
+- Branch `fix-startup-crash`, local only, never pushed. Main 2d438499 (v6.5, v4.10.0) merged in
+  0c8ce79 (one conflict: RELEASE-NOTES, both entries kept). `pnpm check` green on the merged head
+  (local pgTAP needs `pnpm db:reset` after any e2e run).
+- Commits on the branch: d7ddeb1 (step 4: form jump + spec + IDEAS "Flaky on main" tasks.spec:692),
+  d800173 (step 2: keep_names), 28a75fa (step 1: og patch, Sentry integrations, flush spec),
+  8173854 (step 3 + docs), merges 0713d81 and 0c8ce79, then this handoff.
+- Saved as a bundle in `prakyats/maxoff_data`: `wip/2026-12-20-fix-startup-crash.bundle`
+  (`origin/main..fix-startup-crash`).
+- Touched specs green locally: stale-chunk, auth, tasks (new spec + :692 ×5), sidebar-rail,
+  tap-feedback (its 100 ms timing tests need `--workers=1` locally: CPU load, not this change).
+- IDEAS owed on main: none. tasks.spec:692 is in this branch's IDEAS; the v6.5 builder's risk-detail
+  line ("Behind on deliverables", `span[data-slot="risk-detail"]`) is on main already (checked).
 
-## Next
-After v6.5 merges: merge main, `pnpm check`, ask the advisor for the push; PR body gets the bundle
-numbers, the preview upload's start-up time, and the A/B.
+## What's left
+push (advisor's "push approved fix-startup-crash <sha>") → PR (one full CI run, every shard) →
+speed A/B (no read changes expected) + the preview upload's "Worker Startup Time" and Total Upload
+in the PR body → no walk screens beyond /login and a stale-tab check (advisor decides) → merge → Owner tags.
+
+## Resume
+```
+cd maxoff                       # a fresh clone of prakyats/maxoff
+git clone <maxoff_data> ../maxoff_data   # private repo prakyats/maxoff_data
+git fetch ../maxoff_data/wip/2026-12-20-fix-startup-crash.bundle fix-startup-crash:fix-startup-crash
+git checkout fix-startup-crash
+git merge origin/main           # then fix conflicts in PROGRESS (take main's, re-add this row)
+pnpm install && pnpm db:start && pnpm db:reset && pnpm check
+pnpm exec playwright test e2e/stale-chunk.spec.ts e2e/auth.spec.ts --project=desktop --project=mobile --trace off
+pnpm build:worker && pnpm exec wrangler deploy --dry-run --outdir /tmp/dry --env staging   # expect ~28,9xx KiB
+```
+Then ask the advisor for the push.
