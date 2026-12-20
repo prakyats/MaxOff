@@ -18,6 +18,21 @@ import { wallClock } from "./run-state";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("signed out", () => {
+  test("the sign-in page runs its scripts without an error (no __name, 20 Dec 2026)", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    // The theme script ran: the page carries its theme class before anyone touches it.
+    await expect(page.locator("html")).toHaveAttribute("class", /\b(light|dark)\b/);
+    expect(errors).toEqual([]);
+  });
+
   test("a shell route redirects to sign in and comes back afterwards", async ({ page }) => {
     await page.goto("/people");
     await expect(page).toHaveURL(/\/login\?next=%2Fpeople$/);
