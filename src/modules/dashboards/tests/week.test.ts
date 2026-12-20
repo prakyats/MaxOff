@@ -26,7 +26,7 @@ function week(patch: Record<string, Partial<WeekDay>> = {}): WeekDay[] {
   });
 }
 
-/** `count` open tasks due at 6:00 pm IST on `date`, named "Task 1", "Task 2"… */
+/** `count` open tasks due at 6 pm IST on `date`, named "Task 1", "Task 2"… */
 function dueOn(date: string, count: number, prefix = "Task"): WeekDay["due"] {
   return Array.from({ length: count }, (_, i) => ({
     id: `${date}-due-${i}`,
@@ -131,7 +131,7 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
     });
     expect(text(blocks)).toEqual([
       // PP-today-4: each deadline by name and time, never "2 tasks due".
-      "Today: All day Fire Chandan 2.0 | 11:49 am cal test | 6:00 pm Task 1 | 6:00 pm Task 2",
+      "Today: All day Fire Chandan 2.0 | 11:49 am cal test | 6 pm Task 1 | 6 pm Task 2",
       "Tomorrow: All day Edit",
       "Mon 12 Oct: All day Holiday: Diwali",
       // PP-today-4: the block's heading names the first day; the row says only until when.
@@ -161,7 +161,7 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
     });
     expect(text(blocks)).toEqual([
       "Mon 12 Oct: All day Anna on leave · until Tue 13 | All day Ravi Kumar on a half day",
-      "Tue 13 Oct: 6:00 pm Test 1",
+      "Tue 13 Oct: 6 pm Test 1",
     ]);
   });
 
@@ -180,7 +180,7 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
     });
     expect(blocks[0]?.rows.map((row) => row.kind)).toEqual(["holiday", "leave", "event", "due"]);
     expect(text(blocks)).toEqual([
-      "Mon 12 Oct: All day Holiday: Diwali | All day Asha on comp leave | 11:00 am Shoot | 6:00 pm Task 1",
+      "Mon 12 Oct: All day Holiday: Diwali | All day Asha on comp leave | 11 am Shoot | 6 pm Task 1",
     ]);
   });
 
@@ -345,8 +345,8 @@ describe("weekBlocks v3.2.1: one row per item on the Owner's Today", () => {
   });
 
   it('says a deadline\'s time as "Due 6 pm", keeping the minutes when they are not :00', () => {
-    expect(dueWhen("6:00 pm")).toBe("Due 6 pm");
+    expect(dueWhen("6 pm")).toBe("Due 6 pm");
     expect(dueWhen("6:30 pm")).toBe("Due 6:30 pm");
-    expect(dueWhen("11:00 am")).toBe("Due 11 am");
+    expect(dueWhen("11 am")).toBe("Due 11 am");
   });
 });

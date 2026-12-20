@@ -483,13 +483,13 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
         id="client-work"
         title="Client work"
         summary={summaries["client-work"]}
-        description="The client's Admin is told first, at 8:00 am. If it still isn't done, you are told, naming the Admin."
+        description="The client's Admin is told first, at 8 am. If it still isn't done, you are told, naming the Admin."
         forceOpen={hasError(["itemOverdueEscalateHours", "cycleDecideEscalateDays"])}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             label="Overdue deliverable → you after (hours)"
-            hint="From the Admin's 8:00 am notice. 1 to 168."
+            hint="From the Admin's 8 am notice. 1 to 168."
             error={fieldErrors.itemOverdueEscalateHours}
           >
             {(control) => (
@@ -601,8 +601,8 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
               Weekly summary
             </h3>
             <p className="text-muted-foreground text-sm">
-              Your week by email, built from the saved end-of-day reports: at 8:00 am on this day,
-              or as soon as the last day&apos;s report is saved if that is later.
+              Your week by email, built from the saved end-of-day reports: at 8 am on this day, or
+              as soon as the last day&apos;s report is saved if that is later.
             </p>
           </div>
           <FormField label="Sent on" error={fieldErrors.weeklyDigestDay}>

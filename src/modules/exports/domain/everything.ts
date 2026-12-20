@@ -1,5 +1,11 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { formatDateTime, formatFileStamp, formatIST, formatTime, istDayStart } from "@/core/time";
+import {
+  formatDateTimeFull as formatDateTime,
+  formatFileStamp,
+  formatIST,
+  formatTimeFull as formatTime,
+  istDayStart,
+} from "@/core/time";
 
 /**
  * "Everything, for your AI assistant" (master export, advisor-approved plan 3 Dec 2026): the

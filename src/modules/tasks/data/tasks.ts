@@ -10,7 +10,7 @@ import { createServerSupabase } from "@/core/db/server";
 import { AppError } from "@/core/errors";
 import { nextPosition } from "@/core/lists";
 import { parseReminderRules } from "@/core/lib/reminder-rules";
-import { systemClock } from "@/core/time";
+import { type ISODate, systemClock } from "@/core/time";
 
 import { CHAT_PAGE } from "../domain/chat";
 import type { TaskChanges, TaskFields } from "../domain/form";
@@ -424,7 +424,7 @@ export async function readTaskPage(id: string) {
 // Lists (4.5) --------------------------------------------------------------------------------------
 
 const LIST_COLUMNS =
-  "id, title, state, admin_step, priority, due_at, client_id, task_type_id, primary_owner_id, approving_admin_id, created_by, submitted_at, created_at, held_at, hold_reason, task_assignees(member_id, is_primary, assigned_at, acknowledged_at, removed_at)";
+  "id, title, state, admin_step, priority, due_at, client_id, task_type_id, primary_owner_id, approving_admin_id, created_by, submitted_at, created_at, held_at, hold_reason, event_date, event_start_at, event_end_at, location, task_assignees(member_id, is_primary, assigned_at, acknowledged_at, removed_at)";
 
 type ListRowData = {
   id: string;
@@ -442,6 +442,11 @@ type ListRowData = {
   created_at: string;
   held_at: string | null;
   hold_reason: string | null;
+  // v6.5 S2: an event task's row leads with its day, time and place (no read more).
+  event_date: string | null;
+  event_start_at: string | null;
+  event_end_at: string | null;
+  location: string | null;
   task_assignees: {
     member_id: string;
     is_primary: boolean;
@@ -468,6 +473,14 @@ function toListRow(row: ListRowData): TaskListRow {
     createdAt: row.created_at,
     heldAt: row.held_at,
     holdReason: row.hold_reason,
+    event: row.event_date
+      ? {
+          date: row.event_date as ISODate,
+          startAt: row.event_start_at,
+          endAt: row.event_end_at,
+          location: row.location,
+        }
+      : null,
     assignees: row.task_assignees.map((a) => ({
       memberId: a.member_id,
       isPrimary: a.is_primary,

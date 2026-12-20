@@ -82,6 +82,8 @@ const REACHABILITY_SPECS = /reachability\.spec\.ts$/;
 const ONBOARDING_SPECS = /onboarding\.spec\.ts$/;
 const DASHBOARDS_SPECS = /dashboards\.spec\.ts$/;
 const CALENDAR_SPECS = /calendar\.spec\.ts$/;
+// v6.5 Team view: Team today and People for Admins (their installed specs run at 375 and 430 too).
+const TEAM_VIEW_SPECS = /(team-today|people-glance)\.spec\.ts$/;
 const EOD_REPORT_SPECS = /eod-report\.spec\.ts$/;
 const CLIENT_WORK_SPECS = /client-work\.spec\.ts$/;
 const DELIVERABLES_SPECS = /deliverables(-bulk|-list)?\.spec\.ts$/;
@@ -301,6 +303,7 @@ export default defineConfig({
         ONBOARDING_SPECS,
         DASHBOARDS_SPECS,
         CALENDAR_SPECS,
+        TEAM_VIEW_SPECS,
         EOD_REPORT_SPECS,
         CLIENT_WORK_SPECS,
         DELIVERABLES_SPECS,

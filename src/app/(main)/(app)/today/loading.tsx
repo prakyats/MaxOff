@@ -15,6 +15,8 @@ import {
 } from "@/modules/dashboards";
 import { TaskRowsSkeleton } from "@/modules/tasks";
 
+import { TeamTodaySkeleton } from "./team-today";
+
 /**
  * Today as it renders (6.2, 6.3), traced per role (ARCHITECTURE §14.1). **The Owner's** (v3.2, one
  * truth spec §A): "Needs you", its heading and two one-line approval rows (the same row height, the
@@ -32,6 +34,8 @@ export default async function Loading() {
   const member = await getCurrentMember();
   const owner = member !== null && can(member.role, "attendance.view_all");
   const strip = member !== null && can(member.role, "attendance.self");
+  // v6.5 S1: the Team today card, for whoever reads the team's availability (the Owner and Admins).
+  const team = member !== null && can(member.role, "availability.view");
   const today = todayIST();
   return (
     <>
@@ -41,7 +45,16 @@ export default async function Loading() {
       <DayColumns
         slot="loading-today"
         loading="Loading Today"
-        week={<ThisWeekSkeleton />}
+        week={
+          <>
+            {team ? (
+              <div className="hidden @min-[56rem]:mb-6 @min-[56rem]:block">
+                <TeamTodaySkeleton slot="team-today" />
+              </div>
+            ) : null}
+            <ThisWeekSkeleton />
+          </>
+        }
         main={
           <>
             <section className="flex min-w-0 flex-col gap-2">
@@ -52,6 +65,11 @@ export default async function Loading() {
                 <TaskRowsSkeleton rows={2} notes={2} label="Needs you" avatars />
               )}
             </section>
+            {team ? (
+              <div className="@min-[56rem]:hidden">
+                <TeamTodaySkeleton slot="team-today-narrow" />
+              </div>
+            ) : null}
             {/* v3.2 (M4): the Owner's attendance card after Needs you. Attention, only when something
                 is there, comes in between once the data arrives. */}
             {owner ? <TodayCardSkeleton /> : null}

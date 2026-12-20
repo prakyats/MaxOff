@@ -295,7 +295,7 @@ test.describe("staff tasks, the flows", () => {
       await dialog.getByLabel("From", { exact: true }).fill("11:00");
       // With a start and no end the event is an hour: the deadline is its end, noon.
       const doneBy = dialog.locator('[data-slot="task-done-by"]');
-      await expect(doneBy).toContainText(/Done by \w{3} \d{1,2} \w{3}, 12:00 pm/);
+      await expect(doneBy).toContainText(/Done by \w{3} \d{1,2} \w{3}, 12 pm/);
       await expect(doneBy).toContainText("an hour after the event starts");
 
       // The Owner is offered since 6b.2 (owner 2026-10-07: the Owner may be on a task).
@@ -308,7 +308,7 @@ test.describe("staff tasks, the flows", () => {
       const busy = picker.locator('[data-slot="picker-busy"]');
       const free = picker.locator('[data-slot="picker-free"]');
       await expect(pickerRow(busy, staff.name)).toContainText(
-        "Shoot / Site Visit 10:00 am – 12:00 pm · booked by you",
+        "Shoot / Site Visit 10 am – 12 pm · booked by you",
       );
       await expect(pickerRow(busy, staff.name).locator('[data-chip="clashes"]')).toHaveText(
         "Clashes",
@@ -336,7 +336,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(warning(helperId, "workload")).toContainText(helper.name);
       // A clash says the booking as the picker does: the type, the time and who booked it.
       await expect(warning(staffId, "overlap")).toHaveText(
-        `${staff.name} clashes with Shoot / Site Visit 10:00 am – 12:00 pm · booked by you`,
+        `${staff.name} clashes with Shoot / Site Visit 10 am – 12 pm · booked by you`,
       );
       await expect(warning(awayId, "on_leave")).toContainText("Leave requested");
       await expect(dialog.locator('[data-slot="task-warning"]')).toHaveCount(3);
@@ -499,7 +499,7 @@ test.describe("staff tasks, the flows", () => {
       await dialog.getByRole("button", { name: "Save changes" }).click();
       await expect(dialog).toBeHidden();
       await expect(summary(page)).toContainText("High");
-      await expect(summary(page)).toContainText("7:00 pm");
+      await expect(summary(page)).toContainText("7 pm");
       await expect(
         (await historyRows(page)).filter({ hasText: "changed the priority from Medium to High" }),
       ).toHaveCount(1);
@@ -1773,7 +1773,7 @@ test.describe("tasks for the Owner", () => {
     ).toBeVisible();
     // The one Remind on screen (a phone's under the needed line, a laptop's in the action box).
     const waiting = page.locator('[data-slot="task-remind"] button[data-state="waiting"]:visible');
-    await expect(waiting).toContainText(/Reminded · again at \d{1,2}:\d{2} [ap]m/);
+    await expect(waiting).toContainText(/Reminded · again at \d{1,2}(?::\d{2})? [ap]m/);
     await expect(waiting).toBeDisabled();
     const asked = await serviceSelect<{ recipient_id: string; title: string }>(
       `notifications?kind=eq.task_asked_about&entity_id=eq.${taskId}&select=recipient_id,title&order=recipient_id`,

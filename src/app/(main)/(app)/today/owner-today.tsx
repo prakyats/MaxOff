@@ -77,9 +77,11 @@ import {
   readHolidays,
   readLeaveDays,
   readNotNoted,
+  readTeamAvailability,
   readUnreachable,
   eventsHorizon,
 } from "./reads";
+import { TeamTodayColumn } from "./team-today";
 
 /**
  * The bar's Tasks tab: Today's task rows prefetch only once its own loading prefetch has left, so
@@ -115,6 +117,9 @@ const TASKS_TAB = "/tasks";
  */
 export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   const today = todayIST();
+  // Team today's read starts now, beside the page's own (it renders in its own Suspense boundary
+  // after them): React's cache hands TeamToday this same promise, so it adds no round trip.
+  readTeamAvailability(today).catch(() => undefined);
   const last = addISTDays(today, STRIP_DAYS - 1);
   const [
     people,
@@ -300,12 +305,16 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
       <DayColumns
         slot="owner-today"
         week={
-          <ThisWeek
-            blocks={week.blocks}
-            hidden={week.hidden}
-            chips="exceptions"
-            waitForTab={TASKS_TAB}
-          />
+          <>
+            {/* v6.5 S1: Team today above This week on a laptop (This week unchanged). */}
+            <TeamTodayColumn viewerId={viewer.id} today={today} />
+            <ThisWeek
+              blocks={week.blocks}
+              hidden={week.hidden}
+              chips="exceptions"
+              waitForTab={TASKS_TAB}
+            />
+          </>
         }
         main={
           <>
@@ -446,6 +455,9 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                 </div>
               </DashSection>
             )}
+
+            {/* v6.5 S1: Team today right after Needs you on a phone (beside it on a laptop). */}
+            <TeamTodayColumn viewerId={viewer.id} today={today} narrow />
 
             {/* 2. Attention: only when something is red. */}
             {attention ? (

@@ -226,7 +226,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
 
   it("puts the title, then the time and the client on a laptop's strip; never a red colour of its own", () => {
     expect(eventStripText(event("e", { title: "Brand reel", clientName: "Acme" }))).toBe(
-      "Brand reel · 10:00 am · Acme",
+      "Brand reel · 10 am · Acme",
     );
     expect(eventStripText(event("e", { title: "Posting", startAt: null }))).toBe("Posting");
     for (const strip of allStrips(day({ holiday: "Diwali", events: [event("e")] }), TODAY)) {

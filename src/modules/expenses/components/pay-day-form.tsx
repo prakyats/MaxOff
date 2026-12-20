@@ -56,7 +56,7 @@ export function PayDayForm({ payDay }: { payDay: number }) {
       ) : null}
       <FormField
         label="Pay day: day of the month"
-        hint="On this day at 8:00 am you are reminded who has approved claims to be paid. If it is a day off or a holiday, the reminder comes on the next working day."
+        hint="On this day at 8 am you are reminded who has approved claims to be paid. If it is a day off or a holiday, the reminder comes on the next working day."
         error={error?.fieldErrors?.payDay}
       >
         {(control) => (

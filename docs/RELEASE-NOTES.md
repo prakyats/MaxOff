@@ -21,6 +21,36 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - MaxOff's server is about a sixth smaller (29 MB instead of 34 MB), so it starts faster when it wakes up.
   Error reports to Sentry work as before.
 
+## v6.5: Team view
+
+**Not released yet.** Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
+after the sidebar release. The Owner tags it after the Owner's phone walk (`docs/handoff/v6.5-owner-walk-script.md`).
+
+**What ships (the approved samples S1, S2 and S3, 19–20 Dec 2026):**
+- **Team today on Today** (the Owner and Admins): Free now, Booked today and On leave, then one line per person: who is
+  booked and when ("Ravi · 2 – 4 pm · booked by Asha", the type shown by its colour dot), who is free, who is away; "Leave requested" in amber, counted in no tile; five lines, then
+  "Show all"; "Calendar ›" opens today's Day. Bookings and leave only, never attendance. No freelancers.
+- **Tasks**: "Upcoming shoots and visits" for Admins and the Crew (today and the next six days, listed once; the tasks each
+  person can already open, so an Admin never sees the Owner's own: those show only in People as "booked by Owner"); for
+  everyone, a shoot, visit or meeting row says its day, time and place instead of "Due …", on Tasks, All tasks (whose
+  column is now "When") and My Day.
+- **People for Admins**: Today in words ("Shoot … · booked by you", "Free all day", "On leave · back Wed 23", "Leave
+  requested") and Next booked, the next booking however far ahead. Freelancers show neither. The Owner's People page is
+  unchanged.
+- **First names in these short lists** (owner 20 Dec 2026): Team today, the Upcoming rows and People's Today and Next
+  booked name people by first name, with the last name's initial only when two people share it ("Ravi K"). Person
+  pages, reports and People's name column keep full names.
+- **Shorter times everywhere** (owner 20 Dec 2026): "6 pm", "2 – 4 pm", "11 am – 1 pm", "9:30 am": the minutes only
+  when not :00, am/pm once when a range shares it. Calendar, bookings, deadlines ("Due Sat 19 Dec, 6 pm"), attendance
+  ("work starts 10 am"), reminders, This week, notifications and chat. Time fields keep their usual picker, and the
+  master export keeps "6:00 pm". Alerts already sent keep their words.
+
+**What the Crew will notice:** Upcoming shoots and visits on their Tasks (their own), their shoots' rows saying the
+time and place, on Tasks and My Day, and shorter times everywhere ("Due 6 pm", "work starts 10 am").
+
+**After the release, on its own:** nothing runs; two expand-only migrations: `v65_team_view_reads` adds the two reads
+People uses, and `v65_compact_db_times` makes the times in new alerts short.
+
 ## Laptop sidebar: slimmer, with an icon rail (`sidebar-rail`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;

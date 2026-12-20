@@ -1,4 +1,4 @@
-import { formatTime } from "@/core/time";
+import { timeRange } from "@/core/time";
 
 import { displayName } from "./display-name";
 
@@ -22,10 +22,13 @@ export function bookedByWord(
   return creator.name ? displayName(creator.name) : null;
 }
 
-/** "2:00 pm – 4:00 pm" (the one time format, B1), "All day" with no start; no end is an hour. */
+/**
+ * "2 – 4 pm", "11 am – 1 pm" (the one booking time format, B1; compact since the owner's 20 Dec 2026
+ * decision), "All day" with no start; no end is an hour.
+ */
 export function bookingTime(booking: { startAt: string | null; endAt: string | null }): string {
   if (!booking.startAt) return "All day";
   const end =
     booking.endAt ?? new Date(new Date(booking.startAt).getTime() + HOUR_MS).toISOString();
-  return `${formatTime(booking.startAt)} – ${formatTime(end)}`;
+  return timeRange(booking.startAt, end);
 }

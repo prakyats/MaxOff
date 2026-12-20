@@ -2,10 +2,12 @@ export {
   IST_TIMEZONE,
   addISTDays,
   formatDateTime,
+  formatDateTimeFull,
   formatFileStamp,
   formatHour,
   formatIST,
   formatTime,
+  formatTimeFull,
   formatWallTime,
   isISODate,
   isISTTime,
@@ -21,6 +23,7 @@ export {
   type ISTTime,
   type Instant,
 } from "./ist";
+export { compactTime, timeRange } from "./compact";
 export {
   isWeekdayIndex,
   isWorkingDay,

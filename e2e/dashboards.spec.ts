@@ -206,14 +206,14 @@ test.describe("Crew: My Day (6.1)", () => {
       // The week is past its cap (five days, eight rows) with other work: "See the week".
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
     } else {
-      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("6:00 pm");
+      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("6 pm");
       await expect(upcomingRow.getByRole("link")).toHaveAttribute("href", `/tasks/${upcoming}`);
     }
     // Tomorrow's shoot as an event row in Tomorrow's block: the time, the title, the location.
     const event = week
       .locator(`[data-slot="week-day"][data-date="${tomorrow}"] [data-slot="week-row"]`)
       .filter({ hasText: `${prefix}shoot` });
-    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10:00 am");
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am");
     await expect(event.locator('[data-slot="week-row-detail"]')).toContainText("Studio 3");
     await expect(event.getByRole("link")).toHaveAttribute("href", `/tasks/${shoot}`);
     // PP-crew-2: Suggest a task is a quiet link at the foot; no sign-out row (decision 3).
@@ -528,7 +528,7 @@ test.describe("the Owner's Today (6.2)", () => {
     for (let index = 0; index < (await rows.count()); index++) {
       const row = rows.nth(index);
       await expect(row.locator('[data-slot="week-row-when"]')).toHaveText(
-        /^(All day|\d{1,2}:\d{2} (am|pm)|Due \d{1,2}(:\d{2})? (am|pm))$/,
+        /^(All day|\d{1,2}(?::\d{2})? (am|pm)|Due \d{1,2}(:\d{2})? (am|pm))$/,
       );
       await expect(row.locator('[data-slot="week-row-title"]')).toHaveText(/\S/);
       const kind = await row.getAttribute("data-kind");
@@ -1048,7 +1048,7 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(page).toHaveURL(/\/today\/people\?group=end_not_recorded$/);
       await expect(page.locator('[data-slot="people-yesterday"]')).toContainText("Yesterday");
       // Yesterday's state: waiting for the Owner, Present, started and no end.
-      await expect(row).toContainText("Started 9:00 am");
+      await expect(row).toContainText("Started 9 am");
       await expect(row).toContainText("End not recorded");
       await expect(row).toContainText("Present");
       await expect(

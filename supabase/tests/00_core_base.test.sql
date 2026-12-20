@@ -225,7 +225,10 @@ insert into app_internal values
   -- app.current_org_id), and the undated deliverables of an organisation (it reads past RLS; the API
   -- reaches it only through my_undated_deliverables, filtered to the caller) (migration
   -- v316_dates_first, pgTAP 184)
-  ('org_is_working_day'), ('org_working_days_after'), ('undated_deliverables');
+  ('org_is_working_day'), ('org_working_days_after'), ('undated_deliverables'),
+  -- v6.5: the day someone on leave is back (migration v65_team_view_reads, pgTAP 192), read by
+  -- member_people_glance() only, as app.leave_covering
+  ('member_back_on');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -246,7 +249,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 172::bigint,
+             and p.proname in (select name from app_internal)), 173::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

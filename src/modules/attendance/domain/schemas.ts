@@ -119,7 +119,7 @@ export const stayUntilSchema = z.object({
   until: z
     .string()
     .trim()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time, like 8:00 pm.")
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time, like 8 pm.")
     .nullable(),
 });
 export type StayUntilInput = z.input<typeof stayUntilSchema>;

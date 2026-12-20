@@ -56,7 +56,7 @@ import {
  * would be retaken at a time of day that changes them.
  *
  * It runs at any hour the demo working day fits (owner, 3 Dec 2026; `scripts/lib/guide-day.mjs`):
- * the day is built around the run, so a daytime run shows the usual 10:00 am to 6:00 pm, an
+ * the day is built around the run, so a daytime run shows the usual 10 am to 6 pm, an
  * evening run only a later end, and a run before about 8:40 am or after 10:30 pm IST is refused
  * with the hour to come back. `GUIDE_ANYTIME=1` is still accepted and changes nothing.
  */
@@ -637,7 +637,7 @@ async function buildDay(
   if (stage === "left_unanswered") await rpc(person, "attendance_end_day", {});
 }
 
-/** The Crew member's shoot at 3:00 pm today, there only while a picture needs it. */
+/** The Crew member's shoot at 3 pm today, there only while a picture needs it. */
 async function setShoot(on: boolean, staffId: string): Promise<void> {
   const shoots = await serviceSelect<{ id: string }>(
     `tasks?title=eq.${encodeURIComponent(SHOOT)}&select=id`,
@@ -668,7 +668,7 @@ async function setShoot(on: boolean, staffId: string): Promise<void> {
 }
 
 /**
- * v6.0: the Crew member's "Client meeting" (3:00 pm to 4:00 pm, booked by the Admin) today and on
+ * v6.0: the Crew member's "Client meeting" (3 pm to 4 pm, booked by the Admin) today and on
  * `bookingDay()`, there only while a picture needs someone Busy (`booking`), so no other picture
  * gains a task or an alert.
  */
@@ -707,7 +707,7 @@ async function setBooking(on: boolean, staffId: string): Promise<void> {
 }
 
 /**
- * The working hours: the run's day (`guideDay`: 10:00 am to 6:00 pm by day), except for the late
+ * The working hours: the run's day (`guideDay`: 10 am to 6 pm by day), except for the late
  * sheet's picture, where work starts 22 minutes and 10 seconds before now so the sheet reads
  * "You're starting 22 minutes late" like the strip's "Late 22 min" (the sheet's picture shows the
  * sheet alone, never the start time).

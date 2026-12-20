@@ -1,5 +1,12 @@
 import { isTaskOverdue } from "@/core/lib/one-truth";
-import { formatDateTime, formatIST, formatTime, lateWords } from "@/core/time";
+import {
+  compactTime,
+  formatDateTime,
+  formatIST,
+  formatTime,
+  lateWords,
+  timeRange,
+} from "@/core/time";
 
 import type {
   MemberRole,
@@ -105,8 +112,10 @@ export function eventLabel(
   if (!task.eventDate) return null;
   const day = formatIST(`${task.eventDate}T12:00:00+05:30`, "EEE d MMM");
   if (!task.eventStartAt) return day;
-  const start = formatTime(task.eventStartAt);
-  return task.eventEndAt ? `${day}, ${start} – ${formatTime(task.eventEndAt)}` : `${day}, ${start}`;
+  // Compact, as every event time (owner 20 Dec 2026): "Sat 3 Oct, 10 am – 12 pm".
+  return task.eventEndAt
+    ? `${day}, ${timeRange(task.eventStartAt, task.eventEndAt)}`
+    : `${day}, ${compactTime(task.eventStartAt)}`;
 }
 
 export function activeAssignees<T extends Pick<TaskAssignee, "removedAt">>(

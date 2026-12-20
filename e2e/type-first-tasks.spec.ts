@@ -252,13 +252,13 @@ test.describe("New task, type first: the flows", () => {
       await field(dialog, "From").fill("15:00");
       await field(dialog, "To").fill("17:00");
       const doneBy = dialog.locator('[data-slot="task-done-by"]');
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 5:00 pm`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 5 pm`);
       await expect(doneBy).toContainText("the end of the meeting");
       await expect(doneBy).toHaveAttribute("data-follows", "");
 
       await inPicker(page, dialog, async (picker) => {
         await expect(page.locator('[data-slot="people-subtitle"]:visible')).toHaveText(
-          `Meeting · ${dayWords(day)} · 3:00 pm – 5:00 pm`,
+          `Meeting · ${dayWords(day)} · 3 – 5 pm`,
         );
         const busy = picker.locator('[data-slot="picker-busy"]');
         const free = picker.locator('[data-slot="picker-free"]');
@@ -266,7 +266,7 @@ test.describe("New task, type first: the flows", () => {
         await expect(free.getByRole("heading")).toContainText("Free then");
         // A timed clash: the type, the time and who booked it; never the task's title.
         await expect(pickerRow(busy, staff.name)).toContainText(
-          "Shoot / Site Visit 2:00 pm – 4:00 pm · booked by Owner",
+          "Shoot / Site Visit 2 – 4 pm · booked by Owner",
         );
         await expect(pickerRow(busy, staff.name).locator('[data-slot="picker-chip"]')).toHaveText(
           "Clashes",
@@ -307,15 +307,15 @@ test.describe("New task, type first: the flows", () => {
       // as earlier that day; an all-day booking still clashes. Done by follows the new end.
       await field(dialog, "From").fill("16:30");
       await field(dialog, "To").fill("18:00");
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 6:00 pm`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 6 pm`);
       await inPicker(page, dialog, async (picker) => {
         await expect(page.locator('[data-slot="people-subtitle"]:visible')).toHaveText(
-          `Meeting · ${dayWords(day)} · 4:30 pm – 6:00 pm`,
+          `Meeting · ${dayWords(day)} · 4:30 – 6 pm`,
         );
         const busy = picker.locator('[data-slot="picker-busy"]');
         const free = picker.locator('[data-slot="picker-free"]');
         await expect(pickerRow(free, staff.name)).toContainText(
-          "Free · earlier: Shoot / Site Visit 2:00 pm – 4:00 pm · booked by Owner",
+          "Free · earlier: Shoot / Site Visit 2 – 4 pm · booked by Owner",
         );
         await expect(pickerRow(busy, staff.name)).toHaveCount(0);
         await expect(pickerRow(busy, away.name)).toContainText("Meeting all day");
@@ -328,11 +328,11 @@ test.describe("New task, type first: the flows", () => {
       await expect(field(dialog, "Deadline")).toHaveValue(day);
       await expect(field(dialog, "Time (IST)")).toHaveValue("18:00");
       await field(dialog, "Time (IST)").fill("19:00");
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 7:00 pm`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 7 pm`);
       await expect(doneBy).not.toContainText("the end of");
       await expect(doneBy).not.toHaveAttribute("data-follows", "");
       await field(dialog, "To").fill("17:30");
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 7:00 pm`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 7 pm`);
 
       // The people chosen are chips with what the list said of them; someone on leave or busy
       // can be picked, and the warning is kept and recorded as before. A clash says the booking
@@ -433,7 +433,7 @@ test.describe("New task, type first: the flows", () => {
       await expect(field(dialog, "From")).toHaveValue("10:00");
       await expect(field(dialog, "To")).toHaveValue("11:00");
       const doneBy = dialog.locator('[data-slot="task-done-by"]');
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 11:00 am`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 11 am`);
       await expect(doneBy).toContainText("the end of the meeting");
       await expect(
         dialog.locator(`[data-slot="task-assignee"][data-member="${staffId}"]`),
@@ -444,19 +444,19 @@ test.describe("New task, type first: the flows", () => {
         const free = picker.locator('[data-slot="picker-free"]');
         // The person already on it is free: this task's own hour is not said against it.
         await expect(pickerRow(free, staff.name)).toContainText(
-          "Free · later: Shoot / Site Visit 2:00 pm – 4:00 pm · booked by Owner",
+          "Free · later: Shoot / Site Visit 2 – 4 pm · booked by Owner",
         );
-        await expect(pickerRow(free, staff.name)).not.toContainText("10:00 am");
+        await expect(pickerRow(free, staff.name)).not.toContainText("10 am");
         await expect(pickerRow(free, staff.name).getByRole("checkbox")).toBeChecked();
         await expect(pickerRow(busy, helper.name)).toContainText(
-          "Meeting 10:30 am – 11:30 am · booked by you",
+          "Meeting 10:30 – 11:30 am · booked by you",
         );
         await expect(picker).not.toContainText("secret");
       });
 
       // A later end: the deadline follows it, and the save is an ordinary edit.
       await field(dialog, "To").fill("12:00");
-      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 12:00 pm`);
+      await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 12 pm`);
       await dialog.getByRole("button", { name: "Save changes" }).click();
       await expect(dialog).toBeHidden();
       const [saved] = await serviceSelect<Record<string, string | null>>(
@@ -615,7 +615,7 @@ test.describe("New task, type first: the flows", () => {
         const status = (name: string) =>
           pickerRow(picker, name).locator('[data-slot="picker-chip"]');
         await expect(pickerRow(picker, staff.name)).toContainText(
-          "Shoot / Site Visit 2:00 pm – 4:00 pm · booked by you",
+          "Shoot / Site Visit 2 – 4 pm · booked by you",
         );
         await expect(pickerRow(picker, staff.name)).toContainText("1 task already due");
         await expect(status(staff.name)).toHaveText("Busy");

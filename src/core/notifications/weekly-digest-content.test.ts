@@ -194,7 +194,7 @@ describe("the sections (decision 23: the week from the saved reports, now, the w
         text: "Sana has asked for a half day Thu 15 Oct",
         link: "/calendar?view=day&date=2026-10-15",
       },
-      { text: "Wed 14 Oct, 10:00 am: Shoot · Studio B", link: `/tasks/${TASK}` },
+      { text: "Wed 14 Oct, 10 am: Shoot · Studio B", link: `/tasks/${TASK}` },
     ]);
   });
 

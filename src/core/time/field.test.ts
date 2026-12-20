@@ -23,11 +23,11 @@ describe("date and time field labels", () => {
     expect(spokenDateField("2026-10-22")).toBe("Thursday 22 October 2026");
   });
 
-  it("reads a time as `6:00 pm`, seconds or not", () => {
-    expect(formatTimeField("18:00")).toBe("6:00 pm");
+  it("reads a time as `6 pm`, seconds or not", () => {
+    expect(formatTimeField("18:00")).toBe("6 pm");
     expect(formatTimeField("09:05")).toBe("9:05 am");
     expect(formatTimeField("00:30:15")).toBe("12:30 am");
-    expect(formatTimeField("12:00")).toBe("12:00 pm");
+    expect(formatTimeField("12:00")).toBe("12 pm");
   });
 
   it("labels each kind of field from its native value, nothing when empty or partial", () => {
@@ -37,11 +37,11 @@ describe("date and time field labels", () => {
       shown: "Fri 23 Oct",
       spoken: "Friday 23 October 2026",
     });
-    expect(fieldLabel("time", "18:00", today)).toEqual({ shown: "6:00 pm", spoken: "6:00 pm" });
+    expect(fieldLabel("time", "18:00", today)).toEqual({ shown: "6 pm", spoken: "6 pm" });
     expect(fieldLabel("time", "", today)).toBeNull();
     expect(fieldLabel("datetime", "2027-01-04T18:00", today)).toEqual({
-      shown: "Mon 4 Jan 2027, 6:00 pm",
-      spoken: "Monday 4 January 2027, 6:00 pm",
+      shown: "Mon 4 Jan 2027, 6 pm",
+      spoken: "Monday 4 January 2027, 6 pm",
     });
     expect(fieldLabel("datetime", "2026-10-22T", today)).toBeNull();
   });

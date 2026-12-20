@@ -456,7 +456,7 @@ select pg_temp.as_system();
 select is((pg_temp.today_of('staff2')).late_minutes, null, 'a morning half day is never Late');
 
 select pg_temp.as_member('staff1');
-select is((select o.late_reason_suggestion from public.attendance_own_hours() o), 'Shoot at 12:00 pm',
+select is((select o.late_reason_suggestion from public.attendance_own_hours() o), 'Shoot at 12 pm',
   'a shoot later that day pre-fills the reason');
 select throws_ok($$ select public.attendance_late_reason('   ') $$, 'P0001', 'VALIDATION', 'the reason cannot be empty');
 select lives_ok($$ select public.attendance_late_reason('Traffic') $$, 'the person adds the reason');

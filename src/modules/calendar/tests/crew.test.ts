@@ -101,7 +101,7 @@ describe("the Crew on a day (v6.0)", () => {
       {
         memberId: "a",
         name: "Asha",
-        when: "2:00 pm – 4:00 pm",
+        when: "2 – 4 pm",
         allDay: false,
         typeName: "Shoot",
         color: "#f5a524",
@@ -141,7 +141,7 @@ describe("the Crew on a day (v6.0)", () => {
       {
         memberId: "o",
         name: "Owner One",
-        when: "10:00 am – 11:00 am",
+        when: "10 – 11 am",
         allDay: false,
         typeName: "Meeting",
         color: "#b48cff",
@@ -175,8 +175,8 @@ describe("the Crew on a day (v6.0)", () => {
       DAY,
     );
     expect(crew.busy.map((row) => `${row.typeName} ${row.when}`)).toEqual([
-      "Meeting 9:00 am – 10:00 am",
-      "Shoot 3:00 pm – 4:00 pm",
+      "Meeting 9 – 10 am",
+      "Shoot 3 – 4 pm",
     ]);
   });
 
@@ -271,7 +271,7 @@ describe("the Crew on a day (v6.0)", () => {
     expect(crew.busy.map((row) => [row.name, row.typeName, row.when, row.bookedBy])).toEqual([
       ["Meera", "Shoot", "All day", "booked by you"],
       ["Owner One", "Shoot", "All day", "booked by you"],
-      ["Asha", "Shoot", "2:00 pm – 4:00 pm", "booked by Nikhil Rao"],
+      ["Asha", "Shoot", "2 – 4 pm", "booked by Nikhil Rao"],
     ]);
     expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "full" }]);
     // Kiran's request is still waiting: not leave, not free.
