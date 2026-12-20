@@ -42,11 +42,15 @@ import {
  *   Busy then, with no "Free" line (only what else they have that day: "Earlier: Meeting …").
  *   For a deadline the Owner's row says their bookings and tasks due, never "Nothing that day".
  *
+ * - **Freelancers** (owner, 20 Dec 2026: the app never tracks their availability) are their own
+ *   last group, **Freelancers**, names only: pickable, never a status, a line or a chip, never
+ *   under Free or Busy.
+ *
  * Never a title, a client or a location of someone else's task: the data holds none. Editing, the
  * task's own booking and its own count are no line against itself. Pure (ADR-0011).
  */
 
-export type PickerPerson = { id: string; name: string };
+export type PickerPerson = { id: string; name: string; freelance?: boolean };
 
 export type PickerChip = "clashes" | "on_leave" | "leave_requested" | "busy" | "half_day" | "free";
 
@@ -89,9 +93,11 @@ export type PickerList =
       busy: PickerRow[];
       /** The Owner when not busy then: never under Free then (PERMISSIONS §2). */
       owner: PickerRow[];
+      /** Freelancers, last, names only (owner, 20 Dec 2026). */
+      freelancers: PickerRow[];
     }
   /** A deadline only: one list. Also everyone, with no line, while no day is known. */
-  | { kind: "day"; rows: PickerRow[] };
+  | { kind: "day"; rows: PickerRow[]; freelancers: PickerRow[] };
 
 export type PickerInput = {
   /** In the order they are listed (by name). */
@@ -247,7 +253,10 @@ export function pickerList(input: PickerInput): PickerList {
     chips: [],
     short: "",
   });
-  if (!when || !availability) return { kind: "day", rows: input.people.map(unknown) };
+  // Freelancers are offered by name only, last; never with a status (owner, 20 Dec 2026).
+  const freelancers = input.people.filter((person) => person.freelance).map(unknown);
+  const people = input.people.filter((person) => !person.freelance);
+  if (!when || !availability) return { kind: "day", rows: people.map(unknown), freelancers };
 
   const rows = new Map<string, AvailabilityDay>();
   for (const row of availability) if (row.day === when.date) rows.set(row.memberId, row);
@@ -260,7 +269,8 @@ export function pickerList(input: PickerInput): PickerList {
   if (when.kind === "deadline") {
     return {
       kind: "day",
-      rows: input.people.map((person) => {
+      freelancers,
+      rows: people.map((person) => {
         const row = rows.get(person.id);
         if (!row) return unknown(person);
         const ownCount = current && wasOn(person.id) && current.dueDate === when.date ? 1 : 0;
@@ -270,7 +280,7 @@ export function pickerList(input: PickerInput): PickerList {
   }
 
   const groups: Record<"free" | "busy" | "owner", PickerRow[]> = { free: [], busy: [], owner: [] };
-  for (const person of input.people) {
+  for (const person of people) {
     const row = rows.get(person.id);
     // A person with no answer is offered, with nothing claimed about their day.
     if (!row) groups[person.id === input.ownerId ? "owner" : "free"].push(unknown(person));
@@ -279,7 +289,7 @@ export function pickerList(input: PickerInput): PickerList {
       groups[placed.group].push(placed.row);
     }
   }
-  return { kind: "event", ...groups };
+  return { kind: "event", ...groups, freelancers };
 }
 
 function fold(text: string): string {
@@ -293,19 +303,31 @@ export function searchPicker(list: PickerList, query: string): PickerList {
   const keep = (rows: readonly PickerRow[]) =>
     rows.filter((row) => fold(row.name).includes(needle));
   return list.kind === "event"
-    ? { kind: "event", free: keep(list.free), busy: keep(list.busy), owner: keep(list.owner) }
-    : { kind: "day", rows: keep(list.rows) };
+    ? {
+        kind: "event",
+        free: keep(list.free),
+        busy: keep(list.busy),
+        owner: keep(list.owner),
+        freelancers: keep(list.freelancers),
+      }
+    : { kind: "day", rows: keep(list.rows), freelancers: keep(list.freelancers) };
 }
 
 export function pickerCount(list: PickerList): number {
-  return list.kind === "event"
-    ? list.free.length + list.busy.length + list.owner.length
-    : list.rows.length;
+  return (
+    list.freelancers.length +
+    (list.kind === "event"
+      ? list.free.length + list.busy.length + list.owner.length
+      : list.rows.length)
+  );
 }
 
 /** A row by person, for the chips in the form. */
 export function pickerRowOf(list: PickerList, memberId: string): PickerRow | null {
-  const rows = list.kind === "event" ? [...list.free, ...list.busy, ...list.owner] : list.rows;
+  const rows = [
+    ...(list.kind === "event" ? [...list.free, ...list.busy, ...list.owner] : list.rows),
+    ...list.freelancers,
+  ];
   return rows.find((row) => row.memberId === memberId) ?? null;
 }
 

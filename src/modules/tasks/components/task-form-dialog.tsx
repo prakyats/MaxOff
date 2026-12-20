@@ -531,7 +531,11 @@ function TaskForm({
   const list = useMemo(
     () =>
       pickerList({
-        people: pickerPeople ?? [],
+        people: (pickerPeople ?? []).map((person) => ({
+          id: person.id,
+          name: person.name,
+          freelance: person.engagement === "freelance",
+        })),
         when,
         availability: answered && !answered.failed ? answered.rows : null,
         viewerId,

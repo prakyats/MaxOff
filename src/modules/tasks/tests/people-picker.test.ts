@@ -509,3 +509,44 @@ describe("Who's on it? in words", () => {
     expect(chosenOwnerLine(3, "Asha Rao")).toBe("3 chosen · Asha Rao (primary owner)");
   });
 });
+
+describe("Freelancers (owner, 20 Dec 2026: never part of availability)", () => {
+  const people = [...PEOPLE.slice(0, 5), { id: "zed", name: "Zed Freelance", freelance: true }];
+  const busyZed = { zed: { eventBlocks: [block("15:00", "16:00")] } };
+  const rows = PEOPLE.map((person) => day(person.id, busyZed[person.id as "zed"]));
+
+  it("an event: their own last group, names only, never under Free or Busy, even when booked", () => {
+    const list = event(rows, { people });
+    expect([...list.free, ...list.busy, ...list.owner].map((row) => row.memberId)).not.toContain(
+      "zed",
+    );
+    expect(list.freelancers).toEqual([
+      { memberId: "zed", name: "Zed Freelance", lines: [], chips: [], short: "" },
+    ]);
+  });
+
+  it("a deadline, and no day yet: the same last group, no status; found, counted and searched", () => {
+    const deadline = pickerList({
+      people,
+      when: { kind: "deadline", date: DAY },
+      availability: rows,
+      viewerId: VIEWER,
+      ownerId: OWNER,
+    });
+    expect(deadline.kind === "day" && deadline.rows.map((row) => row.memberId)).not.toContain(
+      "zed",
+    );
+    expect(deadline.freelancers.map((row) => row.chips)).toEqual([[]]);
+    expect(pickerRowOf(deadline, "zed")?.short).toBe("");
+    expect(pickerCount(deadline)).toBe(6);
+    expect(searchPicker(deadline, "zed").freelancers.map((row) => row.memberId)).toEqual(["zed"]);
+    const none = pickerList({
+      people,
+      when: null,
+      availability: null,
+      viewerId: VIEWER,
+      ownerId: OWNER,
+    });
+    expect(none.freelancers.map((row) => row.memberId)).toEqual(["zed"]);
+  });
+});

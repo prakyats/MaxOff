@@ -3506,35 +3506,22 @@ test.describe("the laptop calendar toolbar and leave bars (v1.8, owner 23 Oct)",
         continue;
       }
 
-      // The Owner's Week (v6.0) is a table: its "On leave" cell names them in full, the whole
-      // name wrapped inside the cell, never cut.
-      const fullName = `${FIRST} ${surname(info)} (freelancer)`;
+      // Freelancers are never part of availability (owner, 20 Dec 2026): the Week's "On leave"
+      // and the Day's Crew card leave this freelancer out, and no leave chip says it instead.
+      const fullName = `${FIRST} ${surname(info)}`;
       await page.goto(`/calendar?view=week&date=${day}`);
       await hydrated(page);
-      const cell = page.locator(
-        `[data-slot="calendar-week-row"][data-date="${day}"] [data-slot="calendar-week-leave"]`,
-      );
-      await expect(cell).toContainText(fullName);
-      const week = await cell.evaluate((td) => ({
-        cut: td.scrollWidth > td.clientWidth + 1,
-        ellipsis: getComputedStyle(td).textOverflow === "ellipsis",
-      }));
-      expect(week.cut, `week at ${width}: nothing cut`).toBe(false);
-      expect(week.ellipsis, `week at ${width}: no ellipsis`).toBe(false);
+      const row = page.locator(`[data-slot="calendar-week-row"][data-date="${day}"]`);
+      await expect(row).toBeVisible();
+      await expect(row.locator('[data-slot="calendar-week-leave"]')).not.toContainText(fullName);
+      await expect(row.locator('[data-slot="calendar-week-free"]')).not.toContainText(fullName);
       await expectNoHorizontalScroll(page);
 
-      // The Day (v6.0): the Crew card's "On leave" names them in full, and no leave chip says
-      // it a second time beside it.
       await page.goto(`/calendar?view=day&date=${day}`);
       await hydrated(page);
-      const onLeave = page.locator(
-        '[data-slot="calendar-people-card"] [data-slot="calendar-on-leave"]',
-      );
-      await expect(onLeave).toContainText(fullName);
-      expect(
-        await onLeave.locator("dd").evaluate((dd) => dd.scrollWidth <= dd.clientWidth + 1),
-        `day at ${width}: the name is whole`,
-      ).toBe(true);
+      const card = page.locator('[data-slot="calendar-people-card"]');
+      await expect(card).toBeVisible();
+      await expect(card).not.toContainText(fullName);
       await expect(
         page.locator('[data-slot="calendar-day-view"] [data-slot="calendar-leave"]'),
       ).toHaveCount(0);

@@ -162,11 +162,17 @@ export default async function CalendarPage({
       id: member.id,
       name: member.engagement === "freelance" ? `${member.fullName} (freelancer)` : member.fullName,
     }));
+  // Freelancers are never part of availability (owner, 20 Dec 2026: the app does not track it):
+  // not in Busy, On leave, Leave requested or Free, nor any count. Their events still show, and
+  // the people filter still has them.
+  const freelancers = new Set(
+    directory.filter((member) => member.engagement === "freelance").map((member) => member.id),
+  );
   const crew = buildCrew({
     scope,
     viewerId: viewer.id,
     owner: owner ? { id: owner.id, name: owner.fullName } : null,
-    people: visible,
+    people: visible.filter((person) => !freelancers.has(person.id)),
     types: typeRows,
     nameOf: (memberId) => directory.find((member) => member.id === memberId)?.fullName ?? null,
     fallbackColor: DEFAULT_EVENT_COLOR,

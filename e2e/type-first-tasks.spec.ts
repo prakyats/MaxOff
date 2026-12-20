@@ -501,6 +501,26 @@ test.describe("New task, type first: the flows", () => {
       });
     });
 
+    test("freelancers are their own last group in Who's on it?, names only, never a status (owner, 20 Dec 2026)", async ({
+      page,
+    }, info) => {
+      const name = `Test Task Freelancer (${info.project.name})`;
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "New task" }).click();
+      const dialog = formDialog(page);
+      await chooseTaskType(page, dialog, "Normal");
+      await field(dialog, "Deadline").fill(workingDay(10));
+      await inPicker(page, dialog, async (picker) => {
+        const group = picker.locator('[data-slot="picker-freelancers"]');
+        await expect(group.locator("h3")).toContainText("Freelancers");
+        const row = pickerRow(group, name);
+        await expect(row).toBeVisible();
+        await expect(row.locator('[data-slot="picker-chip"]')).toHaveCount(0);
+        await expect(row.locator('[data-slot="picker-line"]')).toHaveCount(0);
+        await expect(pickerRow(picker.locator('[data-slot="picker-day"]'), name)).toHaveCount(0);
+      });
+    });
+
     test("a deadline's day carries to When when the type moves to an event (owner's recheck, 20 Dec 2026)", async ({
       page,
     }) => {

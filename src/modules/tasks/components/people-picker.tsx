@@ -68,7 +68,7 @@ export function PeoplePicker({
   const [query, setQuery] = useState("");
   const searchId = useId();
   const found = useMemo(() => searchPicker(list, query), [list, query]);
-  const row = (person: PickerRow, group: "free" | "busy" | "owner" | "day") => (
+  const row = (person: PickerRow, group: "free" | "busy" | "owner" | "day" | "freelancers") => (
     <PickerRowItem
       key={person.memberId}
       row={person}
@@ -147,6 +147,16 @@ export function PeoplePicker({
             {found.rows.map((person) => row(person, "day"))}
           </ul>
         )}
+        {/* Freelancers last, names only: their availability is never tracked (owner, 20 Dec 2026). */}
+        {pickerCount(found) > 0 ? (
+          <PickerGroup
+            title="Freelancers"
+            count={found.freelancers.length}
+            slot="picker-freelancers"
+          >
+            {found.freelancers.map((person) => row(person, "freelancers"))}
+          </PickerGroup>
+        ) : null}
       </div>
     </div>
   );
@@ -190,7 +200,7 @@ function PickerRowItem({
   onToggle,
 }: {
   row: PickerRow;
-  group: "free" | "busy" | "owner" | "day";
+  group: "free" | "busy" | "owner" | "day" | "freelancers";
   face: PickerFace | undefined;
   checked: boolean;
   checking: boolean;
