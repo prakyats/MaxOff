@@ -11,9 +11,10 @@ import {
   deploymentChanged,
   isStaleDeployError,
 } from "@/core/ui/action/stale-deploy";
+import { LAZY_FAILED_EVENT } from "@/core/ui/lazy/lazy-failed";
 import { Button } from "@/core/ui/primitives/button";
 
-import { announceAppUpdated, useAppUpdated } from "./app-updated";
+import { announceAppUpdated, announceIfStale, useAppUpdated } from "./app-updated";
 
 /** The deployment check on return runs at most this often: a glance away costs nothing. */
 export const DEPLOYMENT_CHECK_MIN_INTERVAL_MS = 60_000;
@@ -28,8 +29,9 @@ export const DEPLOYMENT_CHECK_MIN_INTERVAL_MS = 60_000;
  *
  * It turns on from three places: `useAction` when an action was not found on the server; this
  * component's own listeners for a stale error that reached the window (a chunk load, an action
- * called outside `useAction`); and, when the tab comes back into view, a no-store
- * `GET /api/deployment` whose id differs from the page's `<html data-dpl-id>`. Not a layer and
+ * called outside `useAction`, or a lazy part's caught import told through `reportLazyFailure`);
+ * and, when the tab comes back into view, a no-store `GET /api/deployment` whose id differs from
+ * the page's `<html data-dpl-id>`. Not a layer and
  * never a history entry (§14.2): back still does what it did. It sits above every layer and
  * takes taps through a modal's blocked page (`pointer-events-auto`), so Reload works even with
  * the Save confirmation still open over the form.
@@ -44,6 +46,7 @@ export function AppUpdatedNotice() {
     const onRejection = (event: PromiseRejectionEvent) => {
       if (isStaleDeployError(event.reason)) announceAppUpdated();
     };
+    const onLazyFailed = (event: Event) => announceIfStale((event as CustomEvent<unknown>).detail);
     let lastCheck = 0;
     const check = async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -61,11 +64,13 @@ export function AppUpdatedNotice() {
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
+    window.addEventListener(LAZY_FAILED_EVENT, onLazyFailed);
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);
     return () => {
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
+      window.removeEventListener(LAZY_FAILED_EVENT, onLazyFailed);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("focus", check);
     };

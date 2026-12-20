@@ -4,6 +4,23 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Fewer error screens after updates (`fix-startup-crash`)
+
+**Not released yet.** Ships on its own tag after its PR run and speed gate. Nothing on screen is redesigned.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **Fewer error screens after an update.** A tab left open from before an update used to fail quietly when it
+  needed a new part of a screen (a menu, a sheet, the sidebar's names). Now it shows the same card as for a
+  saved form: "MaxOff was updated · Reload". Nothing reloads by itself; tap Reload when ready, and anything
+  typed stays until then.
+- **The sign-in page loads without an error** in the background (light and dark mode were already right).
+- **Making a task:** after picking people, the form no longer moves a line when "Checking their day…" finishes,
+  so a tap right then lands where it was aimed.
+
+### What happens on its own
+- MaxOff's server is about a sixth smaller (29 MB instead of 34 MB), so it starts faster when it wakes up.
+  Error reports to Sentry work as before.
+
 ## Laptop sidebar: slimmer, with an icon rail (`sidebar-rail`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;
