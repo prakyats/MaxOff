@@ -77,15 +77,19 @@ export function CrewSections({
   look,
   headingId,
   dayOff = null,
+  dayOffSaidAbove = false,
 }: {
   crew: CrewDay;
   look: "table" | "card" | "phone";
   headingId: string;
   /** The day is off for everyone ("Weekly off", or the holiday): said instead of "Everyone is available". */
   dayOff?: string | null;
+  /** The day's chips above already say the day off: it is not said twice (owner's recheck, 20 Dec). */
+  dayOffSaidAbove?: boolean;
 }) {
   if (!hasCrew(crew)) return null;
   if (everyoneAvailable(crew)) {
+    if (dayOff && dayOffSaidAbove) return null;
     // On a day off for everyone, "Everyone is available" would contradict it (owner's walk, 19 Dec
     // 2026): the day off is said instead.
     return (

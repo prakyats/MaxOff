@@ -501,6 +501,19 @@ test.describe("New task, type first: the flows", () => {
       });
     });
 
+    test("a deadline's day carries to When when the type moves to an event (owner's recheck, 20 Dec 2026)", async ({
+      page,
+    }) => {
+      const day = workingDay(9);
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "New task" }).click();
+      const dialog = formDialog(page);
+      await chooseTaskType(page, dialog, "Normal");
+      await field(dialog, "Deadline").fill(day);
+      await chooseTaskType(page, dialog, "Shoot / Site Visit");
+      await expect(field(dialog, "When")).toHaveValue(day);
+    });
+
     test("a deadline only: one list with each person's day and no Clashes; the list says when it is reading, finds nobody, or could not be read", async ({
       page,
     }, info) => {

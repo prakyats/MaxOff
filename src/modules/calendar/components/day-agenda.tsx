@@ -160,6 +160,7 @@ export function DayAgenda({
           look="table"
           headingId={`agenda-${day.date}-people`}
           dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+          dayOffSaidAbove
         />
       ) : null}
     </section>

@@ -21,6 +21,7 @@ import {
   removeAssignee,
   taskFromDraft,
   validateDraft,
+  withType,
 } from "../domain/form";
 import type { Task, TaskType } from "../domain/types";
 
@@ -478,5 +479,35 @@ describe("the deadline's own check while it is picked (kickoff 4 decision 4)", (
     // Nothing to say until both a date and a time are picked.
     expect(pick("", "09:00")).toBeNull();
     expect(pick("2026-09-30", "")).toBeNull();
+  });
+});
+
+describe("withType (owner's recheck, 20 Dec 2026)", () => {
+  const types = [NORMAL, SHOOT, POSTING];
+  const opened = {
+    ...emptyDraft(),
+    taskTypeId: NORMAL.id,
+    eventDate: "2026-12-21",
+    dueDate: "2026-12-22",
+    dueTime: "18:00",
+    dueFollowsEvent: false,
+  };
+
+  it("moving to an event type, the deadline's day becomes When, and the deadline follows the event", () => {
+    const next = withType(opened, SHOOT.id, types);
+    expect(next.taskTypeId).toBe(SHOOT.id);
+    expect(next.eventDate).toBe("2026-12-22");
+    expect(next.dueFollowsEvent).toBe(true);
+  });
+
+  it("between two event types, When is kept", () => {
+    const shoot = { ...opened, taskTypeId: SHOOT.id, eventDate: "2026-12-23" };
+    expect(withType(shoot, POSTING.id, types).eventDate).toBe("2026-12-23");
+  });
+
+  it("with no deadline day yet, or to a type that is not an event, only the type changes", () => {
+    expect(withType({ ...opened, dueDate: "" }, SHOOT.id, types).eventDate).toBe("2026-12-21");
+    const back = withType({ ...opened, taskTypeId: SHOOT.id }, NORMAL.id, types);
+    expect(back).toEqual({ ...opened, taskTypeId: NORMAL.id });
   });
 });

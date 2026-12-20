@@ -67,18 +67,32 @@ function EventRow({ event }: { event: EventItem }) {
   const time = agendaTime(event.startAt, event.endAt);
   const laptopLine = [event.location, event.clientName, people].filter(Boolean).join(" · ");
   const phoneLine = [time, event.clientName, people].filter(Boolean).join(" · ");
+  // The row's own width decides the time's place (owner's recheck, 20 Dec 2026): a time column
+  // only when the row is wide; a narrower row (the laptop Day beside its Crew card at 1100, 1024)
+  // puts the time above a full-width title, never a squeezed title column.
   return (
-    <li>
+    <li className="@container">
       {eventLink(
         event,
         <>
-          <span className="hidden w-36 shrink-0 tabular-nums md:block">{time}</span>
+          <span
+            data-slot="calendar-event-time"
+            className="hidden w-36 shrink-0 tabular-nums @lg:block"
+          >
+            {time}
+          </span>
           {event.completed ? (
             <DoneTick className="mt-1 shrink-0" />
           ) : (
             <TypeDot color={event.color} className="mt-1.5 size-2 shrink-0" />
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span
+              data-slot="calendar-event-time-above"
+              className="text-muted-foreground hidden text-xs tabular-nums md:@max-lg:block"
+            >
+              {time}
+            </span>
             <span
               data-slot="calendar-event-title"
               title={event.title}
@@ -266,6 +280,7 @@ export function CrewDayBody({
           look="phone"
           headingId={`${headingId}-people`}
           dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+          dayOffSaidAbove={chips}
         />
       ) : null}
     </section>

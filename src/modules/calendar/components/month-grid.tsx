@@ -22,6 +22,7 @@ import {
   DueIcon,
   ItemIcon,
   LEAVE_TONE,
+  REQUESTED_TONE,
   LeaveIcon,
   TypeDot,
   typeTint,
@@ -32,7 +33,7 @@ import { LEAVE_FIT_LABEL } from "./leave-fit";
  * The month (6.4b; Kickoff 6 decision 25 A, B, C, C amended 2026-10-08): Monday to Sunday, the
  * neighbouring months' days dimmed. Three densities: `compact` (the phone's opening size: the date,
  * a dot for due tasks, one thin bar per kind, no text), `full` (the phone's full month: v1.7.1's
- * day cells, the events by title, done struck through, and what is due as one count, "3 due" or the
+ * day cells, the events by title, done with a ✓, and what is due as one count, "3 due" or the
  * red overdue pill) and `laptop` (an event with its title then its time and client, what is due by
  * name). In a box, at most three
  * lines, the last "+N more" when there are more (PP-calendar-14): the events, what is due (amber,
@@ -41,7 +42,7 @@ import { LEAVE_FIT_LABEL } from "./leave-fit";
  * of the week row (`calendar-chip`: the day's dialog draws the same chips). V5b's polish
  * (PP-calendar-1, 4, 6, 7): today's date number is a filled red circle on a neutral tint, never
  * outlined, and any other selected day the outlined box; the weekly off's date number is muted grey and its box lightly tinted; the
- * weekdays read "Mon Tue …" on a laptop, single letters on a phone; done is dimmed with a ✓ (struck through on the phone's full month). Every
+ * weekdays read "Mon Tue …" on a laptop, single letters on a phone; done is dimmed with a ✓, on a phone too. Every
  * line is one line at a fixed height, ellipsised when it does not fit, never wrapped, clipped
  * mid-word or past its box (the owner's preview review; SCOPE §6). Client deliverables are outlined
  * chips with the client first, after the tasks (the approved calendar sample). Every box is one button: what a tap does is the caller's (select, or
@@ -176,9 +177,8 @@ function StripLine({
   const color =
     strip.kind === "event" ? strip.color : strip.kind === "holiday" ? HOLIDAY_COLOR : null;
   const done = strip.kind === "event" && strip.completed;
-  // Done: on a laptop dimmed with a ✓ (PP-calendar-7); on the phone's full month struck through
-  // and dimmed, as v1.7.1 (a seventh of a phone has no room for the ✓).
-  const struck = done && density === "full";
+  // Done: dimmed with a ✓ (PP-calendar-7), on the phone's full month too (owner's recheck, 20 Dec
+  // 2026: struck through read as cancelled).
   return (
     <span
       data-slot="calendar-strip"
@@ -196,11 +196,10 @@ function StripLine({
           ? "text-foreground"
           : "border-muted-foreground/70 text-muted-foreground border border-dotted",
         done && "opacity-60",
-        struck && "line-through",
       )}
       style={color ? typeTint(color) : undefined}
     >
-      {done && !struck ? (
+      {done ? (
         <DoneTick className="mr-0.5 size-2.5" />
       ) : color ? (
         <TypeDot color={color} className="mr-1" />
@@ -402,7 +401,9 @@ export function MonthGrid({
                         className={cn(
                           // Along the bottom, joined to its neighbours' bars, soft neutral with faint
                           // stripes (PP-calendar-3, 10), so a leave run reads at a glance.
-                          LEAVE_TONE,
+                          leave.pending
+                            ? cn(REQUESTED_TONE, "border-attention/60 border-t border-dashed")
+                            : LEAVE_TONE,
                           "mt-auto block px-1 font-medium",
                           // The bar never truncates: "Name · On leave", "Name · Leave" where that
                           // has no room, else "[photo] Leave" (v1.8, owner 23 Oct; on the phone's
@@ -419,7 +420,6 @@ export function MonthGrid({
                               ? "-mr-[7px]"
                               : "-mr-[5px]"
                             : "rounded-r-sm",
-                          leave.pending && "border-leave/60 border-t border-dashed",
                         )}
                       >
                         {/* The name once per run of the same people; the rest of the run is the bar. */}
@@ -440,7 +440,13 @@ export function MonthGrid({
                             {leave.person ? (
                               <span data-leave-word="photo">
                                 <PersonAvatar person={leave.person} size={20} />
-                                <LeaveIcon className="ml-0.5 size-2.5" />
+                                {/* A request still waiting says so beside the photo (owner's
+                                    recheck, 20 Dec 2026), never only the photo. */}
+                                {leave.pending ? (
+                                  <span className="ml-1">Requested</span>
+                                ) : (
+                                  <LeaveIcon className="ml-0.5 size-2.5" />
+                                )}
                               </span>
                             ) : null}
                             {/* The phone's full month, where even that has no room: the photo

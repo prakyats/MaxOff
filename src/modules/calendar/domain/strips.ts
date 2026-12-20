@@ -187,20 +187,24 @@ export function leaveLine(day: CalendarDay): Extract<Strip, { kind: "leave" }> |
       kind: "leave",
       key: "leave",
       label: `${who} · ${leaveWordFor(only)}`,
-      short: who,
+      // A request still waiting keeps its status in every wording (owner's recheck, 20 Dec 2026):
+      // the name alone would read as approved leave; where the words have no room, "Requested".
+      short: only.pending ? `${who} · Requested` : who,
       person: { id: only.memberId, name: only.name, avatarFileId: only.avatarFileId ?? null },
       spoken: `${who}, ${leaveWordFor(only).toLowerCase()}`,
       pending: only.pending,
     };
   }
+  const pending = people.every((item) => item.pending);
+  const several = pending ? `${people.length} · Leave requested` : `${people.length} on leave`;
   return {
     kind: "leave",
     key: "leave",
-    label: `${people.length} on leave`,
-    short: `${people.length} on leave`,
+    label: several,
+    short: pending ? `${people.length} · Requested` : several,
     person: null,
-    spoken: `${people.length} on leave`,
-    pending: people.every((item) => item.pending),
+    spoken: pending ? `${people.length}, leave requested` : several,
+    pending,
   };
 }
 

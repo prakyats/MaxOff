@@ -195,12 +195,20 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
         kind: "leave",
         key: "leave",
         label: "You · Leave requested",
-        short: "You",
+        // A request still waiting keeps its status in every wording (owner's recheck, 20 Dec 2026).
+        short: "You · Requested",
         person: { id: "m", name: "Me", avatarFileId: null },
         spoken: "You, leave requested",
         pending: true,
       },
     ]);
+    // Several requests, all waiting, say so too; one approved among them is "N on leave".
+    expect(
+      allStrips(
+        day({ leave: [off("a", "Asha", { pending: true }), off("b", "Bala", { pending: true })] }),
+        TODAY,
+      ),
+    ).toMatchObject([{ label: "2 · Leave requested", short: "2 · Requested", pending: true }]);
   });
 
   it("carries one person's photo for the laptop bar's last wording, the photo and the leave icon", () => {

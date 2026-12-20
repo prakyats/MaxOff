@@ -155,12 +155,16 @@ export function WeekTable({
                       <ul className="flex flex-col gap-1">
                         {crew.busy.map((row, index) => (
                           <li key={`${row.memberId}-${index}`} data-slot="calendar-booking">
-                            <span className="text-foreground font-medium">{row.name}</span>
                             {/* Name · time, no more (owner's walk, 19 Dec 2026): the type and who
-                                booked it are in the day; a time never breaks, a line never starts
-                                with "·". */}
+                                booked it are in the day. The name with its suffix and the "·" never
+                                break ("free (freelancer)" stays whole, owner's recheck 20 Dec), nor
+                                the time; the one break is after the "·", so a line never starts
+                                with it. */}
+                            <span className="whitespace-nowrap">
+                              <span className="text-foreground font-medium">{row.name}</span>
+                              <span className="text-muted-foreground">{"\u00a0·"}</span>
+                            </span>{" "}
                             <span className="text-muted-foreground whitespace-nowrap tabular-nums">
-                              {"\u00a0· "}
                               {row.when}
                             </span>
                           </li>

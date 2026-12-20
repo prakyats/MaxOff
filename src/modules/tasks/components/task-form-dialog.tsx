@@ -77,6 +77,7 @@ import {
   type TaskDraft,
   taskFromDraft,
   validateDraft,
+  withType,
 } from "../domain/form";
 import {
   DESCRIPTION_MAX,
@@ -626,6 +627,12 @@ function TaskForm({
     setFormError(null);
   }
 
+  function switchType(typeId: string, clear: (keyof DraftErrors)[]) {
+    change((currentDraft) => withType(currentDraft, typeId, loaded?.types ?? []));
+    clearErrors(clear);
+    setFormError(null);
+  }
+
   // The create function refuses a deadline not later than now (kickoff 4 decision 4): say so as
   // it is picked, not after the whole form is filled in. Set by hand, an event's deadline stops
   // following the event.
@@ -905,7 +912,7 @@ function TaskForm({
               <Select
                 value={type?.id ?? ""}
                 onValueChange={(value) =>
-                  update({ taskTypeId: value }, [
+                  switchType(value, [
                     "taskTypeId",
                     "dueDate",
                     "dueTime",

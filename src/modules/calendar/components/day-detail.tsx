@@ -19,7 +19,15 @@ import {
 } from "../domain/calendar";
 import { HOLIDAY_COLOR, leaveWordFor } from "../domain/strips";
 import { allDayEvents, placeBlocks } from "../domain/timeline";
-import { DoneTick, HeldWord, LEAVE_TONE, LeaveIcon, TypeDot, typeTint } from "./calendar-chip";
+import {
+  DoneTick,
+  HeldWord,
+  LEAVE_TONE,
+  LeaveIcon,
+  REQUESTED_TONE,
+  TypeDot,
+  typeTint,
+} from "./calendar-chip";
 import { LEAVE_FIT_LABEL } from "./leave-fit";
 import { Timeline, type TimelineEventLink } from "./timeline";
 
@@ -130,9 +138,9 @@ export function AllDayChips({
             key={`${item.memberId}-${item.label}-${item.pending}`}
             slot="calendar-leave"
             className={cn(
-              // Leave's neutral striped tone (PP-calendar-3, 10), the same as the month's bar.
-              LEAVE_TONE,
-              item.pending && "border-leave/60 border border-dashed",
+              // Leave's neutral striped tone (PP-calendar-3, 10), the same as the month's bar; a
+              // request still waiting is amber, as in New task (owner's recheck, 20 Dec 2026).
+              item.pending ? REQUESTED_TONE : LEAVE_TONE,
             )}
           >
             {fitLeave && !item.half && !item.pending && item.label === "On leave" ? (

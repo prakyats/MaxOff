@@ -170,6 +170,21 @@ export function chosenType(draft: TaskDraft, types: readonly TaskType[]): TaskTy
 }
 
 /**
+ * The draft with another type chosen. Moving to an event type from one that is not, the day
+ * already chosen for the deadline becomes the event's day ("When"), and the deadline follows the
+ * event from there (owner's recheck, 20 Dec 2026: a deadline set to 22 Dec, then Shoot, showed
+ * When on the day the form was opened). Between two event types, or with no deadline day yet,
+ * only the type changes.
+ */
+export function withType(draft: TaskDraft, typeId: string, types: readonly TaskType[]): TaskDraft {
+  const before = chosenType(draft, types);
+  const next = { ...draft, taskTypeId: typeId };
+  const after = chosenType(next, types);
+  if (after?.kind !== "event" || before?.kind === "event" || !isISODate(draft.dueDate)) return next;
+  return { ...next, eventDate: draft.dueDate, dueFollowsEvent: true };
+}
+
+/**
  * The deadline an event gives its task (v6.0, owner-approved sample "Done by Mon 16 Nov, 4:00 pm ·
  * the end of the shoot"): the event's end; with a start and no end, an hour after the start (the
  * busy rule, kickoff 4 decision 12); with a date and no time, that day at the time a new deadline

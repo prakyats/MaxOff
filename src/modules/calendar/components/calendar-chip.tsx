@@ -47,6 +47,13 @@ export const DUE_TONE: Record<DueTone, string> = {
 /** The leave chip's and bar's tone: neutral and striped, apart from the task types' colours. */
 export const LEAVE_TONE = "leave-stripes text-leave";
 
+/**
+ * A leave request still waiting: the same amber as New task's "Leave requested" chip, everywhere
+ * (owner's recheck, 20 Dec 2026), so it is never read as approved leave. The month's bar adds a
+ * dashed edge, so the tone is never colour alone (DESIGN.md §4).
+ */
+export const REQUESTED_TONE = "bg-attention-soft text-attention";
+
 /** Overdue's alert or due's clock: the tone is never colour alone (DESIGN.md §4). */
 export function DueIcon({ tone, className }: { tone: DueTone; className?: string }) {
   const Icon = tone === "overdue" ? CircleAlertIcon : ClockIcon;
