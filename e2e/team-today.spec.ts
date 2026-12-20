@@ -117,15 +117,17 @@ async function openCard(page: Page) {
   await expect(card.getByRole("heading", { name: "Team today" })).toBeVisible();
   const more = card.locator('[data-slot="team-today-more"]');
   const before = await page.evaluate(() => history.length);
-  await expect(more).toHaveText(/^Show all \d+$/);
+  await expect(more.locator("span:visible")).toHaveText(/^Show all \d+$/);
   await more.click();
-  await expect(more).toHaveText("Show fewer");
+  await expect(more.locator("span:visible")).toHaveText("Show fewer");
   expect(await page.evaluate(() => history.length), "Show all adds no history").toBe(before);
   await expect(page).toHaveURL(/\/today$/);
   return card;
 }
 
 test.describe("Team today (v6.5)", () => {
+  // One person and one leave request per project, so the tests take turns (each cleans up after itself).
+  test.describe.configure({ mode: "serial" });
   test("an Admin: the counts, a booking now, a request waiting, no freelancer, Show all in place, Calendar", async ({
     page,
   }, info) => {
@@ -187,7 +189,7 @@ test.describe("Team today, installed (§14.2)", () => {
     const more = card.locator('[data-slot="team-today-more"]');
     const before = await page.evaluate(() => history.length);
     await more.click();
-    await expect(more).toHaveText("Show fewer");
+    await expect(more.locator("span:visible")).toHaveText("Show fewer");
     expect(await page.evaluate(() => history.length)).toBe(before);
     await card.locator('[data-slot="team-today-calendar"]').click();
     await expect(page).toHaveURL(/\/calendar\?view=day&date=/);

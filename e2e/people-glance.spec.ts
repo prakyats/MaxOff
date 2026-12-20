@@ -1,7 +1,8 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  hydrated,
   removeTasksTitled,
   rpcAs,
   serviceSelect,
@@ -112,6 +113,21 @@ async function fixture(info: TestInfo) {
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
 
+/** The phone shows ten cards, then "Show more" (a view control): tap it until `card` is there. */
+async function revealCard(page: Page, card: Locator): Promise<void> {
+  // A tap before hydration does nothing: wait for the shell first.
+  await hydrated(page);
+  const more = page.locator('[data-slot="data-cards-more"]');
+  for (let tries = 0; tries < 20 && !(await card.isVisible()); tries += 1) {
+    if (!(await more.isVisible())) break;
+    const before = await page.locator('[data-slot="data-card"]').count();
+    await more.click();
+    await expect
+      .poll(() => page.locator('[data-slot="data-card"]').count())
+      .toBeGreaterThan(before);
+  }
+}
+
 test.describe("People for Admins (v6.5 S3)", () => {
   test.use({ storageState: storageStateFor("admin") });
 
@@ -147,6 +163,7 @@ test.describe("People for Admins (v6.5 S3)", () => {
     await page.goto("/people");
     const cards = page.locator('[data-slot="data-cards"]');
     const card = cards.locator('[data-slot="data-card"]').filter({ hasText: fx.person });
+    await revealCard(page, card);
     await expect(card.locator('[data-slot="people-today"]')).toHaveText(fx.today);
     await expect(card.locator('[data-slot="people-next"]')).toHaveText(`Next: ${fx.next}`);
     // The day lines replace the trailing status dot of an active person.
@@ -158,6 +175,7 @@ test.describe("People for Admins (v6.5 S3)", () => {
     expect(clipped, "the Next line wraps").toBe(false);
 
     const freelancer = cards.locator('[data-slot="data-card"]').filter({ hasText: fx.freelancer });
+    await revealCard(page, freelancer);
     await expect(freelancer).toBeVisible();
     await expect(freelancer.locator('[data-slot="people-today"]')).toHaveCount(0);
     await expect(freelancer.locator('[data-slot="people-next"]')).toHaveCount(0);
