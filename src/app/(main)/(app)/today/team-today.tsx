@@ -1,9 +1,9 @@
 import { ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { systemClock, type ISODate } from "@/core/time";
+import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
@@ -86,8 +86,8 @@ export async function TeamToday({
         <h2 id={titleId} className="text-sm font-semibold">
           Team today
         </h2>
-        {/* Never prefetched: the address carries a date, and the shell already prefetches /calendar. */}
-        <Link
+        {/* A drill-down to today's Day, never prefetched: the address carries a date, and the shell already prefetches /calendar. */}
+        <DrillLink
           href={`/calendar?view=day&date=${today}`}
           prefetch={false}
           data-slot="team-today-calendar"
@@ -95,7 +95,7 @@ export async function TeamToday({
         >
           Calendar
           <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-        </Link>
+        </DrillLink>
       </div>
       <dl className="grid grid-cols-3 gap-2 text-center" data-slot="team-today-counts">
         <Count label="Free now" value={team.freeNow} slot="free-now" />

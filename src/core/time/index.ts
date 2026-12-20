@@ -21,6 +21,7 @@ export {
   type ISTTime,
   type Instant,
 } from "./ist";
+export { compactTime, timeRange } from "./compact";
 export {
   isWeekdayIndex,
   isWorkingDay,

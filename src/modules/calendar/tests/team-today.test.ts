@@ -76,9 +76,9 @@ describe("Team today (v6.5 S1)", () => {
   it("orders booked by start, then free (free since earlier first), then away", () => {
     const team = teamToday(source(day), DAY, NOW);
     expect(team.lines.map((line) => [line.memberId, line.kind, line.text])).toEqual([
-      ["tara", "booked", "Shoot 1:00 pm – 3:00 pm · booked by Owner"],
-      ["ravi", "booked", "Shoot 2:00 pm – 4:00 pm · booked by Asha"],
-      ["kiran", "free", "Free from 11:00 am"],
+      ["tara", "booked", "Shoot 1 – 3 pm · booked by Owner"],
+      ["ravi", "booked", "Shoot 2 – 4 pm · booked by Asha"],
+      ["kiran", "free", "Free from 11 am"],
       ["meera", "free", "Free all day"],
       ["divya", "leave", "On leave"],
       ["isha", "half", "Half day"],
@@ -118,7 +118,7 @@ describe("Team today (v6.5 S1)", () => {
   it("full names on request (People), first names otherwise (the card)", () => {
     const team = teamToday(source(day), DAY, NOW, { fullNames: true });
     expect(team.lines.find((line) => line.memberId === "ravi")?.text).toBe(
-      "Shoot 2:00 pm – 4:00 pm · booked by Asha Nair",
+      "Shoot 2 – 4 pm · booked by Asha Nair",
     );
     expect(firstName("Asha Nair")).toBe("Asha");
   });
@@ -142,7 +142,7 @@ describe("People for Admins (v6.5 S3)", () => {
       ["divya", { memberId: "divya", next: null, backOn: "2026-11-18" }],
     ]);
     const today = peopleToday(team, glance, dayName);
-    expect(today.get("ravi")?.text).toBe("Shoot 2:00 pm – 4:00 pm · booked by you");
+    expect(today.get("ravi")?.text).toBe("Shoot 2 – 4 pm · booked by you");
     expect(today.get("divya")?.text).toBe("On leave · back Wed 18");
     expect(today.get("owner")).toBeUndefined();
   });
@@ -155,9 +155,7 @@ describe("People for Admins (v6.5 S3)", () => {
       typeName: "Shoot",
       by: "Owner",
     };
-    expect(nextBookedLine(timed, dayName)).toBe(
-      "Thu 19 · Shoot 11:00 am – 1:00 pm · booked by Owner",
-    );
+    expect(nextBookedLine(timed, dayName)).toBe("Thu 19 · Shoot 11 am – 1 pm · booked by Owner");
     expect(
       nextBookedLine({ ...timed, startAt: null, endAt: null, typeName: null, by: null }, dayName),
     ).toBe("Thu 19 · Event all day");

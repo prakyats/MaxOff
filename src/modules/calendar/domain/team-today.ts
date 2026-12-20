@@ -14,7 +14,7 @@
  * Pure (ADR-0011).
  */
 import { bookingTime } from "@/core/lib/booking-words";
-import { formatTime, type ISODate } from "@/core/time";
+import { compactTime, type ISODate } from "@/core/time";
 
 import { BOOKING_FALLBACK_TYPE, type CrewBooking, type CrewSource } from "./crew";
 
@@ -143,7 +143,7 @@ export function teamToday(
         line: {
           ...base,
           kind: "free",
-          text: last ? `Free from ${formatTime(new Date(from).toISOString())}` : "Free all day",
+          text: last ? `Free from ${compactTime(new Date(from).toISOString())}` : "Free all day",
           color: null,
         },
       });

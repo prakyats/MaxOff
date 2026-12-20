@@ -1,7 +1,8 @@
 import {
   addISTDays,
   formatIST,
-  formatTime,
+  compactTime,
+  timeRange,
   isISODate,
   type ISODate,
   istDayStart,
@@ -673,12 +674,10 @@ export function dayHeading(date: ISODate, today: ISODate): string {
     : full;
 }
 
-/** "10:00 am – 11:30 am", "10:00 am" for an hour, or "All day". */
+/** "10 – 11:30 am", "10 am" for an hour, or "All day" (compact, owner 20 Dec 2026). */
 export function timeWords(startAt: string | null, endAt: string | null): string {
   if (!startAt) return "All day";
-  const start = formatTime(startAt);
-  if (!endAt) return start;
-  return `${start} – ${formatTime(endAt)}`;
+  return endAt ? timeRange(startAt, endAt) : compactTime(startAt);
 }
 
 /** "6 – 12 Oct 2026", or "28 Sep – 4 Oct 2026" across a month end. */

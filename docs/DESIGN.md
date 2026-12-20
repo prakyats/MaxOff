@@ -140,6 +140,13 @@ a Dark/Light toggle).
    popover, no layout change (PP-forms-2 dropped; PP-forms-1 replaced). Keyboard entry and the
    native picker keep working; a screen reader hears the full date (`Thursday 22 October 2026`).
    Every date and time input in the app.
+7. **Booking and event times are compact** (B1 as changed by the owner, 20 Dec 2026: "shorter times
+   everywhere, calendar included"; `core/time` `compactTime` / `timeRange`, used by
+   `core/lib/booking-words` `bookingTime`): `2 – 4 pm`, `11 am – 1 pm` (am/pm once when both ends
+   share it), minutes only when not :00 (`10:30 – 11:45 am`), a single time `2 pm` / `2:30 pm`. On
+   the calendar (month, week, day, popup, sheet), New task's Who's on it?, Team today, People, task
+   rows' event time and the reports' event lines. Deadlines, attendance, notifications, chat, time
+   fields and exports keep `6:00 pm` (`formatTime`).
 7. **Reports summary strip** (PP-reports-1, PP-admin-5): this month's days worked against
    expected, decisions waiting, overtime notes and expenses to pay, from the existing month-report
    reads (no new tables); a metric with no data collapses into one muted line.

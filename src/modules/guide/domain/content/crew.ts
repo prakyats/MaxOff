@@ -540,7 +540,7 @@ export const CREW_GUIDE: Guide = {
                   shot: "staff/my-tasks",
                 },
                 'Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.',
-                'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2:00 pm – 4:00 pm · Riverside Cafe"), on Tasks and on My Day; a place that was not entered is left out.',
+                'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and on My Day; a place that was not entered is left out.',
                 'At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".',
                 'On a laptop, "This week" sits beside the list (below it on a narrow window), as on My Day: each of your deadlines by name and time, your events with their place, holidays and your own leave. A phone shows only the list.',
                 'Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title, such as a red "2 days late" or "3 h late" on a late task, and the task\'s state, then ›. On a small phone a long chip is shortened with “…”; the task\'s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',

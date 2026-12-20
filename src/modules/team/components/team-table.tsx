@@ -4,13 +4,14 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontalIcon, PencilIcon, UsersIcon } from "lucide-react";
 import { type MouseEvent, useMemo } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { formatIST } from "@/core/time";
 import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { StatusBadge, StatusDot, type StatusTone } from "@/core/ui/composites/status-badge";
+import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
 import { requestEdit } from "@/core/ui/edit/edit-requests";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -66,8 +67,55 @@ function nameLine(member: TeamRow): string | null {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** An Admin's "Today" for a person (PP-admin-10), worked out by the page. */
-export type TeamToday = { label: string; tone: StatusTone };
+/**
+ * An Admin's day for a person on People (v6.5 S3, approved 20 Dec 2026), worked out by the page:
+ * Today in words ("Shoot 2 – 4 pm · booked by you" with its type's colour, "Free all day", "On
+ * leave · back Wed 23", "Half day", "Leave requested") and Next booked ("Wed 23 · Shoot 11 am – 1
+ * pm · booked by Owner"). Either may be absent: "—" in the table, left out on a
+ * phone. A person with neither (a freelancer, owner 20 Dec 2026) has no entry.
+ */
+export type PeopleDay = {
+  today: {
+    text: string;
+    kind: "booked" | "free" | "away" | "requested";
+    /** A booking's type colour, for its dot; null for anything else. */
+    color: string | null;
+  } | null;
+  next: string | null;
+};
+
+/** The colour of a Today line: free in green, a waiting request in amber (v6.0), away muted. */
+const TODAY_TEXT: Record<NonNullable<PeopleDay["today"]>["kind"], string> = {
+  booked: "text-foreground",
+  free: "text-success",
+  away: "text-muted-foreground",
+  requested: "text-attention",
+};
+
+/** A Today line, wrapping, led by a booking's type-colour dot. */
+function TodayLine({ today }: { today: NonNullable<PeopleDay["today"]> }) {
+  return (
+    <span
+      data-slot="people-today"
+      data-kind={today.kind}
+      className={cn("flex min-w-0 items-baseline gap-1.5 break-words", TODAY_TEXT[today.kind])}
+    >
+      {today.color ? (
+        <span
+          aria-hidden
+          className="size-2 shrink-0 translate-y-[-1px] self-center rounded-full"
+          style={{ backgroundColor: today.color }}
+        />
+      ) : null}
+      <span className="min-w-0">{today.text}</span>
+    </span>
+  );
+}
+
+/** An empty table cell (owner rule 19 Dec 2026: "—" is fine, never "Nothing booked"). */
+function EmptyCell() {
+  return <span className="text-muted-foreground">—</span>;
+}
 
 /**
  * The team list (PERMISSIONS §2: Admins see no email). Every person opens their page
@@ -80,10 +128,13 @@ export function TeamTable({
   members,
   viewer,
   coordinators,
-  today = null,
+  days = null,
 }: {
-  /** PP-admin-10: an Admin's Today per active person (null: no column, the Owner's list). */
-  today?: Readonly<Record<string, TeamToday>> | null;
+  /**
+   * v6.5 S3: an Admin's Today and Next booked per active person (null: no columns, the Owner's
+   * list, unchanged).
+   */
+  days?: Readonly<Record<string, PeopleDay>> | null;
   members: TeamMember[];
   viewer: { id: string; canManage: boolean };
   /** A freelancer's current coordinator's name, by the freelancer's id (ADR-0013, 4C). */
@@ -159,19 +210,39 @@ export function TeamTable({
         size: 120,
       },
     ];
-    if (today) {
-      base.push({
-        id: "today",
-        header: "Today",
-        accessorFn: (member) => today[member.id]?.label ?? "",
-        cell: ({ row }) => {
-          const status = today[row.original.id];
-          return status ? (
-            <StatusDot status={status.label} tone={status.tone} label={status.label} />
-          ) : null;
+    if (days) {
+      // The cells wrap (`whitespace-normal`): a long booking line never widens the table past its
+      // card (the Name column's note), and is never cut.
+      base.push(
+        {
+          id: "today",
+          header: "Today",
+          accessorFn: (member) => days[member.id]?.today?.text ?? "",
+          cell: ({ row }) => {
+            const today = days[row.original.id]?.today;
+            return (
+              <div className="whitespace-normal" data-slot="people-today-cell">
+                {today ? <TodayLine today={today} /> : <EmptyCell />}
+              </div>
+            );
+          },
+          size: 220,
         },
-        size: 120,
-      });
+        {
+          id: "next-booked",
+          header: "Next booked",
+          accessorFn: (member) => days[member.id]?.next ?? "",
+          cell: ({ row }) => {
+            const next = days[row.original.id]?.next;
+            return (
+              <div className="break-words whitespace-normal" data-slot="people-next-cell">
+                {next ? <span data-slot="people-next">{next}</span> : <EmptyCell />}
+              </div>
+            );
+          },
+          size: 260,
+        },
+      );
     }
     if (viewer.canManage) {
       base.push(
@@ -274,7 +345,7 @@ export function TeamTable({
     return base;
     // The handlers only close over stable setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewer.id, viewer.canManage, today]);
+  }, [viewer.id, viewer.canManage, days]);
 
   /**
    * The phone shape (ARCHITECTURE §14.1). A card shows who someone is and where they stand, and
@@ -286,24 +357,43 @@ export function TeamTable({
     leading: (member) => <PersonAvatar person={faceOf(member)} size={40} />,
     href: (member) => (opensPersonPage(viewer, member) ? `/people/${member.id}` : null),
     moreLabel: (member) => `More for ${member.fullName}`,
-    subtitle: (member) =>
-      withJobTitle(
+    subtitle: (member) => {
+      const who = withJobTitle(
         member.engagement === "freelance"
           ? freelancerLine(member.coordinatorName)
           : roleLabel(member),
         member.jobTitle,
-      ),
-    // An Admin reads an active person's Today here (PP-admin-10); otherwise their status.
-    trailing: (member) => {
-      const status = member.status === "active" ? today?.[member.id] : undefined;
-      return status ? (
-        <StatusDot status={status.label} tone={status.tone} label={status.label} />
-      ) : (
-        <StatusDot status={member.status} label={STATUS_LABELS[member.status]} />
+      );
+      // v6.5 S3: an Admin's card says the day under the role line, Today (text-sm) then "Next:
+      // …", each wrapping (never cut; the card's own line is `truncate`); an empty one is left out.
+      const day = member.status === "active" ? days?.[member.id] : undefined;
+      if (!day) return who;
+      return (
+        <>
+          <span className="block truncate">{who}</span>
+          {day.today ? (
+            <span className="mt-0.5 block text-sm whitespace-normal">
+              <TodayLine today={day.today} />
+            </span>
+          ) : null}
+          {day.next ? (
+            <span className="block break-words whitespace-normal" data-slot="people-next">
+              Next: {day.next}
+            </span>
+          ) : null}
+        </>
       );
     },
+    // The status, except on an Admin's card for an active person: the day lines replace it
+    // (S3). The Owner's cards keep it.
+    trailing: (member) =>
+      days && member.status === "active" ? null : (
+        <StatusDot status={member.status} label={STATUS_LABELS[member.status]} />
+      ),
     detail: (member) => {
       const at = member.joinedAt ?? member.invitedAt ?? member.createdAt;
+      // v6.5 S3: an Admin's sheet adds Today and Next booked, each only when present.
+      const day = member.status === "active" ? days?.[member.id] : undefined;
       return (
         <dl className="flex flex-col gap-3">
           <div className="flex justify-between gap-4">
@@ -320,6 +410,20 @@ export function TeamTable({
             <dt className="text-muted-foreground">Job title</dt>
             <dd className="text-right">{member.jobTitle ?? "Not added"}</dd>
           </div>
+          {day?.today ? (
+            <div className="flex justify-between gap-4" data-slot="people-sheet-today">
+              <dt className="text-muted-foreground shrink-0">Today</dt>
+              <dd className="flex min-w-0 justify-end text-right">
+                <TodayLine today={day.today} />
+              </dd>
+            </div>
+          ) : null}
+          {day?.next ? (
+            <div className="flex justify-between gap-4" data-slot="people-sheet-next">
+              <dt className="text-muted-foreground shrink-0">Next booked</dt>
+              <dd className="min-w-0 text-right break-words">{day.next}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Status</dt>
             <dd className="text-right">
