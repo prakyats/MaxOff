@@ -6,6 +6,7 @@
 // is what `pnpm build:worker` produced.
 import openNext from "../.open-next/worker.js";
 import { canonicalRedirectUrl } from "../src/core/http/canonical-host.ts";
+import { withEntryReport } from "../src/core/observability/entry-report.ts";
 import { isImageOptimizerRequest } from "../src/core/http/image-optimizer.ts";
 
 export { BucketCachePurge, DOQueueHandler, DOShardedTagCache } from "../.open-next/worker.js";
@@ -110,4 +111,6 @@ const worker = {
   },
 };
 
-export default worker;
+// An exception that escapes either handler (the 1101) is reported to Sentry once and rethrown,
+// so Cloudflare answers as before (`core/observability/entry-report.ts`, issue #52).
+export default withEntryReport(worker);
