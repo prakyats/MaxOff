@@ -3,8 +3,7 @@
 -- WORKFLOWS §3.1 "Assignment warnings"). member_availability() for each role, allowed and denied:
 -- the Owner and an Admin read every booking with its type and who booked it, their own and the
 -- Owner's included, a date-only event as busy all day; a block never carries a title, a client, a
--- location or a task id; a cancelled event is no booking, a completed one still books its day (owner's
--- walk, 19 Dec 2026, migration v60_split_day_is_leave); Crew, a freelancer and a
+-- location or a task id; completed and cancelled events are no booking; Crew, a freelancer and a
 -- signed-out caller read nothing; another organisation's bookings never cross. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -95,7 +94,7 @@ select pg_temp.book('b', 'owner', array['staff2'], 'shoot', pg_temp.d());
 select pg_temp.book('c', 'owner', array['owner'], 'meeting', pg_temp.d(), pg_temp.at(0, 10));
 select pg_temp.book('d', 'admin', array['admin'], 'shoot', pg_temp.d(), pg_temp.at(0, 11), pg_temp.at(0, 13));
 -- Day 1: staff on a date-only meeting and a timed shoot (the all-day block comes first); a
--- completed event (still a booking) and a cancelled one (no booking).
+-- completed and a cancelled event that are no booking.
 select pg_temp.book('e', 'admin', array['staff'], 'shoot', pg_temp.d(1), pg_temp.at(1, 9), pg_temp.at(1, 10));
 select pg_temp.book('f', 'admin2', array['staff'], 'meeting', pg_temp.d(1));
 select pg_temp.book('g', 'admin', array['staff2'], 'shoot', pg_temp.d(1), pg_temp.at(1, 9), pg_temp.at(1, 10), 'completed');
@@ -151,7 +150,7 @@ select is(jsonb_array_length(pg_temp.blocks('staff', 1)), 2, 'two bookings on a 
 select is((pg_temp.blocks('staff', 1) -> 0 ->> 'all_day')::boolean, true, 'the all-day one first');
 select is(pg_temp.blocks('staff', 1) -> 0 ->> 'type_name', 'Meeting', 'with its own type');
 select is((pg_temp.blocks('staff', 1) -> 1 ->> 'start_at')::timestamptz, pg_temp.at(1, 9), 'then the timed one');
-select is(jsonb_array_length(pg_temp.blocks('staff2', 1)), 1, 'a completed event still books its day (owner''s walk, 19 Dec 2026); a cancelled one is no booking');
+select is(jsonb_array_length(pg_temp.blocks('staff2', 1)), 0, 'a completed and a cancelled event are no booking');
 select is((select count(*) from public.member_availability(pg_temp.d(), pg_temp.d()) a
            where a.member_id in (pg_temp.fx('b_owner'), pg_temp.fx('b_admin'), pg_temp.fx('b_staff'))), 0::bigint,
   'an Admin reads nobody of another organisation');

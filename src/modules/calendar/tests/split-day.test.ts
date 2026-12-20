@@ -71,8 +71,8 @@ describe("a day off made of two halves", () => {
   });
 });
 
-describe("a completed event (owner's walk, 19 Dec 2026)", () => {
-  it("still books its day: a shoot approved once it was done is Busy, never Everyone is available", () => {
+describe("a completed event (owner's decision, 20 Dec 2026: free once done)", () => {
+  it("frees its people, as a cancelled one does: neither is Busy", () => {
     const shoot = (state: string) => ({
       id: state,
       title: "Long title",
@@ -103,7 +103,7 @@ describe("a completed event (owner's walk, 19 Dec 2026)", () => {
       if (!crew) throw new Error("the Owner has a Crew");
       return crewOn(crew, DAY);
     };
-    expect(build("completed").busy.map((row) => row.name)).toEqual(["Asha", "Kiran"]);
+    expect(build("completed").busy).toEqual([]);
     expect(build("cancelled").busy).toEqual([]);
   });
 });
