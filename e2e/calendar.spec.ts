@@ -63,9 +63,9 @@ function prefixOf(info: TestInfo): string {
 
 const isPhone = (info: TestInfo) => info.project.name !== "desktop";
 
-/** A weekday (Mon–Fri) `offset` days from today, IST, never 2 Oct (a seeded holiday). */
-function workingDay(offset: number): string {
-  let day = addISTDays(todayIST(), offset);
+/** A weekday (Mon–Fri) `offset` days from today (or `from`), IST, never 2 Oct (a seeded holiday). */
+function workingDay(offset: number, from: string = todayIST()): string {
+  let day = addISTDays(from, offset);
   while (istWeekday(day) === 0 || istWeekday(day) === 6 || day.endsWith("-10-02")) {
     day = addISTDays(day, 1);
   }
@@ -546,8 +546,15 @@ test.describe("the calendar, as Crew", () => {
     await expect(detail(page).locator('[data-slot="calendar-empty-day"]')).toHaveCount(0);
     await expect(eventIn(detail(page), `${prefix}edit`)).toHaveCount(0);
 
-    // A day with nothing on it says so (decision 22).
-    await page.goto(`/calendar?view=day&date=${workingDay(400)}`);
+    // A day with nothing on it says so (decision 22). Not a weekly off: that day says "Weekly
+    // off" instead, and on a Sunday the global setup moves the seed's weekly off to Monday.
+    const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+      "org_settings?select=weekly_off_days&limit=1",
+    );
+    const offDays = settings?.weekly_off_days ?? [0];
+    let emptyDay = workingDay(400);
+    while (offDays.includes(istWeekday(emptyDay))) emptyDay = workingDay(1, emptyDay);
+    await page.goto(`/calendar?view=day&date=${emptyDay}`);
     await expect(detail(page).locator('[data-slot="calendar-empty-day"]')).toHaveText(
       "Nothing on this day.",
     );

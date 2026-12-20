@@ -2,7 +2,14 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { addISTDays, formatIST, istInstant, istWeekday, todayIST } from "../src/core/time";
+import {
+  addISTDays,
+  formatIST,
+  istInstant,
+  istWeekday,
+  todayIST,
+  WEEKDAY_NAMES,
+} from "../src/core/time";
 
 import {
   addTaskPeople,
@@ -466,20 +473,27 @@ test.describe("New task, type first: the flows", () => {
     test("on a weekly off Who's on it? says so above the list; a working day has no note (owner's walk, 19 Dec 2026)", async ({
       page,
     }) => {
-      // The seed's weekly off is Sunday: the first Sunday a week or more from today.
-      let sunday = addISTDays(todayIST(), 7);
-      while (istWeekday(sunday) !== 0) sunday = addISTDays(sunday, 1);
+      // The first weekly off a week or more from today, as configured now: the seed's is Sunday,
+      // but on a Sunday the global setup moves it to Monday (today is pinned as a working day).
+      const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+        "org_settings?select=weekly_off_days&limit=1",
+      );
+      const offDays = settings?.weekly_off_days ?? [0];
+      let offDay = addISTDays(todayIST(), 7);
+      while (!offDays.includes(istWeekday(offDay))) offDay = addISTDays(offDay, 1);
+      let onDay = addISTDays(offDay, 1);
+      while (offDays.includes(istWeekday(onDay))) onDay = addISTDays(onDay, 1);
       await page.goto("/tasks");
       await page.getByRole("button", { name: "New task" }).click();
       const dialog = formDialog(page);
       await chooseTaskType(page, dialog, "Normal");
-      await field(dialog, "Deadline").fill(sunday);
+      await field(dialog, "Deadline").fill(offDay);
       await inPicker(page, dialog, async (picker) => {
         await expect(picker.locator('[data-slot="picker-day-off"]')).toHaveText(
-          "Sunday is a weekly off",
+          `${WEEKDAY_NAMES[istWeekday(offDay)].long} is a weekly off`,
         );
       });
-      await field(dialog, "Deadline").fill(addISTDays(sunday, 1));
+      await field(dialog, "Deadline").fill(onDay);
       await inPicker(page, dialog, async (picker) => {
         await expect(picker.locator('[data-slot="picker-day-off"]')).toHaveCount(0);
       });
