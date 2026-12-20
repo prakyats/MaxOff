@@ -689,6 +689,36 @@ test.describe("staff tasks, the flows", () => {
       ).toHaveCount(1);
     });
 
+    test("their day's check never moves the form when it answers (tasks.spec:692 on run 50603928513)", async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== "desktop", "the laptop dialog");
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "New task" }).click();
+      const dialog = formDialog(page);
+      await chooseTaskType(page, dialog, "Normal");
+      await openMoreOptions(dialog);
+      await addTaskPeople(page, dialog, [person("staff", info).name]);
+      // Hold the form's server calls, so "Checking their day…" is on screen while we measure.
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route("**/tasks*", async (route) => {
+        if (route.request().method() === "POST") await held;
+        await route.continue();
+      });
+      await dialog.getByLabel("Deadline").fill(workingDay(22));
+      const summary = dialog.locator('[data-slot="reminder-summary"]');
+      await expect(dialog.locator('[data-slot="task-checking"]')).toBeVisible();
+      const before = (await summary.boundingBox())!.y;
+      release();
+      await expect(dialog.locator('[data-slot="task-checking"]')).toHaveCount(0);
+      // Answered: the line keeps its place, and what is below it stays where it was.
+      await expect.poll(async () => (await summary.boundingBox())!.y).toBe(before);
+      await summary.click();
+      await expect(summary).toHaveAttribute("aria-expanded", "true");
+      await page.unroute("**/tasks*");
+    });
+
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({
       page,
     }, info) => {

@@ -1176,19 +1176,27 @@ function TaskForm({
                   ))}
                 </ul>
               ) : null}
-              {draft.assigneeIds.length === 0 ? null : checking ? (
+              {/* Their day's check keeps its one line once it has begun, answered or not:
+                  "Checking their day…" leaving moved everything under it up as the answer
+                  landed, so a click aimed at Reminders hit the field below (20 Dec 2026). */}
+              {draft.assigneeIds.length === 0 || !needsCheck ? null : checking ? (
                 <p
-                  className="text-muted-foreground flex items-center gap-1.5 text-xs"
+                  className="text-muted-foreground flex min-h-4 items-center gap-1.5 text-xs"
                   data-slot="task-checking"
                 >
                   <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                   Checking their day…
                 </p>
               ) : answered?.failed ? (
-                <p className="text-muted-foreground text-xs" data-slot="task-check-failed">
+                <p
+                  className="text-muted-foreground flex min-h-4 items-center text-xs"
+                  data-slot="task-check-failed"
+                >
                   Their day could not be checked. You can still save.
                 </p>
-              ) : null}
+              ) : (
+                <p aria-hidden className="min-h-4" data-slot="task-checked" />
+              )}
             </fieldset>
           ) : null}
 
