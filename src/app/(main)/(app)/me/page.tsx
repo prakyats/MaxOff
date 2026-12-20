@@ -212,14 +212,14 @@ export default async function MePage({
               <MeRow
                 href="/leave"
                 slot="me-leave-link"
-                title="Attendance & leave"
+                title="Attendance"
                 body="Request leave and see how each day was recorded."
               />
               <Separator />
               <MeRow
                 href="/leave/extra-work"
                 slot="me-work-link"
-                title="Extra work & expenses"
+                title="Claims"
                 body="Note extra work and claim what you spent."
               />
             </Card>

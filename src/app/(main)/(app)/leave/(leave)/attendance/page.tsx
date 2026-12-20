@@ -10,7 +10,7 @@ import { getOwnMember } from "@/modules/team";
 
 import { LeavePager } from "../../leave-nav";
 
-export const metadata: Metadata = { title: "Attendance & leave" };
+export const metadata: Metadata = { title: "Attendance" };
 
 /**
  * The member's own attendance, one IST month at a time, from the month of their first

@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { formatIST, istDayStart, type ISODate } from "@/core/time";
+import { HourglassIcon } from "lucide-react";
+
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { markLive } from "@/core/ui/navigation/attributes";
 
@@ -356,12 +358,15 @@ export function MonthGrid({
                             key={bar.kind}
                             data-slot="calendar-bar"
                             data-kind={bar.kind}
+                            data-pending={bar.pending ? "" : undefined}
                             className={cn(
                               "block h-0.5 w-full rounded-full",
                               bar.color === null &&
                                 (bar.kind === "busy"
                                   ? "border-muted-foreground/70 h-0 border-t-2 border-dotted"
-                                  : "bg-muted-foreground/40"),
+                                  : bar.pending
+                                    ? "bg-attention"
+                                    : "bg-muted-foreground/40"),
                             )}
                             style={bar.color ? { backgroundColor: bar.color } : undefined}
                           />
@@ -449,12 +454,24 @@ export function MonthGrid({
                                 )}
                               </span>
                             ) : null}
+                            {/* A waiting request where the photo and the word have no room: the
+                                  word alone (owner's v6.0 walk, 20 Dec 2026). */}
+                            {leave.pending ? <span data-leave-word="status">Requested</span> : null}
                             {/* The phone's full month, where even that has no room: the photo
                                   alone (the bar's tone says leave, the box's name "Name, on
                                   leave"); never a cut word. */}
                             {leave.person && density === "full" ? (
                               <span data-leave-word="face">
                                 <PersonAvatar person={leave.person} size={20} />
+                                {/* A waiting request: the photo and an hourglass (owner's pick A,
+                                    20 Dec 2026); the words are in the day sheet and the box's name. */}
+                                {leave.pending ? (
+                                  <HourglassIcon
+                                    aria-hidden
+                                    data-slot="calendar-leave-waiting"
+                                    className="ml-0.5 inline size-2.5 align-middle"
+                                  />
+                                ) : null}
                               </span>
                             ) : null}
                           </>

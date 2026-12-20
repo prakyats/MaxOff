@@ -116,21 +116,25 @@ const settings = (permission: PermissionKey): NavItem => ({
 });
 
 /**
- * The member's own Attendance & leave (2.3; 5B decisions 1-2): two tabs, Leave requests (`/leave`)
+ * The member's own Attendance (named "Attendance & leave" until owner 20 Dec 2026; 2.3; 5B decisions
+ * 1-2): two tabs, Leave requests (`/leave`)
  * and Attendance. The Crew's phone bar calls it "Leave".
  */
 const leave: NavItem = {
   key: "leave",
-  label: "Attendance & leave",
+  label: "Attendance",
   barLabel: "Leave",
   href: "/leave",
   icon: "calendar-check",
   permission: "attendance.self",
 };
-/** Extra work & expenses (5B decision 3): two tabs, Extra work and Expenses; on a phone, from Me. */
+/**
+ * Claims (named "Extra work & expenses" until owner 20 Dec 2026; 5B decision 3): two tabs, Extra
+ * work and Expenses; on a phone, from Me.
+ */
 const work: NavItem = {
   key: "work",
-  label: "Extra work & expenses",
+  label: "Claims",
   href: "/leave/extra-work",
   icon: "receipt",
   permission: "attendance.self",

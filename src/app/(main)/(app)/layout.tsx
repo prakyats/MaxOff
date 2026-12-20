@@ -1,5 +1,6 @@
 import "sonner/dist/styles.css";
 
+import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -24,6 +25,7 @@ import { AppShell } from "@/core/ui/shell/app-shell";
 import { RefreshOnReturn } from "@/core/ui/shell/refresh-on-return";
 import type { NavBadges } from "@/core/ui/shell/nav";
 import { countsOrNone } from "@/core/ui/shell/nav-counts";
+import { SIDEBAR_COOKIE, sidebarStateFrom } from "@/core/ui/shell/sidebar-state";
 import { getOwnToday, promptDue } from "@/modules/attendance";
 import { StartDayPromptLazy } from "@/modules/attendance/components/start-day-prompt-lazy";
 
@@ -127,12 +129,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     getRealtimeAuth(),
   ]);
   const publicKey = pushEnv.mode === "on" ? pushEnv.publicKey : null;
+  // The laptop sidebar's width on this device (owner 20 Dec 2026): the request's own cookie, no
+  // database read, so the server draws the right width and nothing moves when the page loads.
+  const sidebar = sidebarStateFrom((await cookies()).get(SIDEBAR_COOKIE)?.value);
 
   return (
     // The sign-out confirmation lives above the shell, so the edit pattern's unsaved-changes
     // warning (2.9) reaches it from any screen.
     <LogoutProvider hasWorkingDay={can(viewer.role, "attendance.self")}>
-      <AppShell viewer={viewer} badges={badges} unread={unread}>
+      <AppShell viewer={viewer} badges={badges} unread={unread} sidebar={sidebar}>
         <SentryUser id={viewer.id} />
         <RefreshOnReturn />
         <TabTitleKeeper />
