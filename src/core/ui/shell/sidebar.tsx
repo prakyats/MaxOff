@@ -18,9 +18,9 @@ const FOOT_ROW =
 /**
  * Desktop sidebar for every role (hidden below `md`; the Crew's is 5B decision 5).
  *
- * **Two widths** (owner 20 Dec 2026): the full sidebar at the least the labels allow (11.5 rem,
- * 184 px: "Approvals" with a "99+" count, the widest row once "Attendance & leave" and "Extra work
- * & expenses" became "Attendance" and "Claims"; the logo row fits within it) and an icon-only
+ * **Two widths** (owner 20 Dec 2026): the full sidebar at the least the role's own rows allow
+ * (globals.css: 184 px for the Owner and Admins, "Approvals" with a "99+" count; 156 px for the
+ * Crew, "Tasks" with one; the logo row fits within either) and an icon-only
  * **rail** (4 rem); it never hides. Both are fixed: a window resized or zoomed never squeezes it. `state` comes from the
  * device's cookie (`sidebar-state.ts`), read by the layout, so the server draws the right width
  * and nothing moves when the page loads. The width lives in `--app-sidebar-w` (globals.css),

@@ -106,6 +106,8 @@ export function AppShell({
         data-slot="app-shell"
         // The laptop sidebar's width (`--app-sidebar-w`, globals.css), for it and the push band.
         data-sidebar={sidebar}
+        // Each role's full sidebar is as narrow as its own widest row (globals.css).
+        data-role={viewer.role}
         className="bg-background text-foreground flex min-h-dvh"
         // The page title bar reads this to decide whether to carry the bell: when the bottom bar
         // already has an Alerts destination, a second bell is noise. Since 5B decision 1 no

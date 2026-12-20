@@ -25,7 +25,8 @@ import {
  * bar, whatever the cookie says.
  */
 
-const FULL_PX = 184;
+/** Each role's full width (owner 20 Dec 2026): its own widest row with a "99+" count. */
+const FULL_BY_ROLE = { owner: 184, admin: 184, staff: 156 } as const;
 const RAIL_PX = 64;
 const TASK_PREFIX = "Rail badge";
 
@@ -76,6 +77,7 @@ const ROLES: readonly { role: SessionRole; home: string; labels: readonly string
 ];
 
 for (const { role, home, labels } of ROLES) {
+  const FULL_PX = FULL_BY_ROLE[role];
   test.describe(`${role} on a laptop`, () => {
     test.skip(({ isMobile }) => Boolean(isMobile), "the sidebar is the laptop's");
     test.use({ storageState: storageStateFor(role) });

@@ -1257,6 +1257,56 @@ test.describe("the calendar, as the Owner", () => {
     }
   });
 
+  test("phone: a waiting request is amber in the compact month and a photo with an hourglass in the full month (owner's pick A, 20 Dec 2026)", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "the phone's month");
+    const week = await crewWeek(info);
+    const request = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: week.staffId,
+      type: "leave",
+      start_date: week.fri,
+      end_date: week.fri,
+      state: "submitted",
+      source: "form",
+    });
+    try {
+      for (const width of [375, 430]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/calendar?date=${week.fri}`);
+        await hydrated(page);
+        await calendarReady(page);
+        // The compact month: the day's leave bar is amber, not grey.
+        const bar = dayBox(page, week.fri).locator('[data-slot="calendar-bar"][data-kind="leave"]');
+        await expect(bar).toHaveAttribute("data-pending", "");
+        expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toMatch(
+          /rgba?\((\d+), \1, \1/,
+        );
+        // The full month: the photo and the hourglass, whole inside the amber dashed bar.
+        await tapHandle(page);
+        await expect(phone(page)).toHaveAttribute("data-size", "3");
+        const strip = dayBox(page, week.fri).locator(
+          '[data-slot="calendar-leave-bar"][data-pending][data-leave-fit]',
+        );
+        await expect(strip.locator("xpath=ancestor::*[@data-leave-fitted]")).toHaveCount(1);
+        await expect(strip).toHaveAttribute("data-leave-fit", "face");
+        const glass = strip.locator('[data-slot="calendar-leave-waiting"]');
+        await expect(glass).toBeVisible();
+        const inside = await strip.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const icon = el.querySelector('[data-slot="calendar-leave-waiting"]')!;
+          return icon.getBoundingClientRect().right <= box.right + 0.5;
+        });
+        expect(inside, `${width}: the hourglass is whole`).toBe(true);
+        // The words: the box's name says it.
+        await expect(dayBox(page, week.fri)).toHaveAccessibleName(/leave requested/);
+      }
+    } finally {
+      await serviceDelete(`leave_requests?id=eq.${request.id}`);
+      await week.remove();
+    }
+  });
+
   test("everything in full; the month's strip; + New task on the day opens the form on that day", async ({
     page,
   }, info) => {

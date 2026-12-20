@@ -10,7 +10,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 phones keep their bottom bar.
 
 ### What everyone will notice (Owner, Admins, Crew)
-- **A slimmer sidebar.** 184 px instead of 240 (every label whole). Two names are shorter everywhere (sidebar,
+- **A slimmer sidebar.** As narrow as each role's own longest row allows, every label whole: 184 px for the
+  Owner and Admins, 156 px for the Crew (it was 240). Two names are shorter everywhere (sidebar,
   More, Me, page titles, the guide): **"Attendance & leave" is now "Attendance"** and **"Extra work &
   expenses" is now "Claims"**. Their tabs are unchanged (Leave requests · Attendance, Extra work · Expenses).
 - **Collapse it to icons.** A small panel button at the top right of the sidebar, beside "MaxOff", shrinks it
@@ -22,7 +23,9 @@ phones keep their bottom bar.
   no jump. With "reduce motion" on, it switches at once. The back button is unaffected.
 - **Fixed v6.0 walk items:** on a laptop, a page's top-right button (e.g. Attendance's Request leave) no longer
   covers the bell and photo when the page is scrolled; on a phone's month, a day with only a leave request
-  shows an amber bar, not a grey one.
+  shows an amber bar, not a grey one, and the full month shows the person's photo with an hourglass (the words
+  "Requested" where there is room, in the day sheet and for a screen reader). The Owner's tab title for one person's
+  attendance and leave says "Name · Attendance".
 
 ### What happens on its own
 - Nothing: no database change, no job.

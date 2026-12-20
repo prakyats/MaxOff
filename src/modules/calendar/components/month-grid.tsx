@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { formatIST, istDayStart, type ISODate } from "@/core/time";
+import { HourglassIcon } from "lucide-react";
+
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { markLive } from "@/core/ui/navigation/attributes";
 
@@ -461,6 +463,15 @@ export function MonthGrid({
                             {leave.person && density === "full" ? (
                               <span data-leave-word="face">
                                 <PersonAvatar person={leave.person} size={20} />
+                                {/* A waiting request: the photo and an hourglass (owner's pick A,
+                                    20 Dec 2026); the words are in the day sheet and the box's name. */}
+                                {leave.pending ? (
+                                  <HourglassIcon
+                                    aria-hidden
+                                    data-slot="calendar-leave-waiting"
+                                    className="ml-0.5 inline size-2.5 align-middle"
+                                  />
+                                ) : null}
                               </span>
                             ) : null}
                           </>
