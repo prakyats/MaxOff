@@ -20,9 +20,7 @@ describe("how a booking is said", () => {
     expect(
       bookingTime({ startAt: istInstant(DAY, "14:00"), endAt: istInstant(DAY, "16:00") }),
     ).toBe("2 – 4 pm");
-    expect(bookingTime({ startAt: istInstant(DAY, "10:00"), endAt: null })).toBe(
-      "10 – 11 am",
-    );
+    expect(bookingTime({ startAt: istInstant(DAY, "10:00"), endAt: null })).toBe("10 – 11 am");
     expect(bookingTime({ startAt: null, endAt: null })).toBe("All day");
   });
 });
