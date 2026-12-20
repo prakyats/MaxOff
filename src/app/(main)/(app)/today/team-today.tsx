@@ -86,7 +86,7 @@ export async function TeamToday({
       data-slot={slot}
       className="group/team border-border bg-card shadow-raised flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3"
     >
-      <div className="flex min-h-5 items-center justify-between gap-3">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id={titleId} className="text-sm font-semibold">
           Team today
         </h2>
@@ -101,7 +101,9 @@ export async function TeamToday({
           <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
         </DrillLink>
       </div>
-      <dl className="grid grid-cols-3 gap-2 text-center" data-slot="team-today-counts">
+      {/* Three across; at large text the tiles reflow onto more rows rather than push the card wider
+          (5rem grows with the text: 80 px at 100%, 160 px at 200%). The skeleton uses the same grid. */}
+      <dl className={cn(COUNTS_GRID, "text-center")} data-slot="team-today-counts">
         <Count label="Free now" value={team.freeNow} slot="free-now" />
         <Count label="Booked today" value={team.bookedToday} slot="booked-today" />
         <Count label="On leave" value={team.onLeave} slot="on-leave" />
@@ -142,6 +144,9 @@ export async function TeamToday({
   );
 }
 
+/** The count tiles' grid, the card's and its skeleton's. */
+const COUNTS_GRID = "grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2";
+
 function Count({ label, value, slot }: { label: string; value: number; slot: string }) {
   return (
     <div className="bg-muted flex flex-col rounded-md py-1.5" data-slot={`team-today-${slot}`}>
@@ -168,8 +173,9 @@ function Line({ line, short }: { line: TeamLine; short: (name: string) => string
         className="size-2 shrink-0 rounded-full"
         style={line.color ? { backgroundColor: line.color } : undefined}
       />
-      {/* The short name, then what they are on; the full name on hover (the sample). */}
-      <span className="shrink-0 font-medium" title={line.name}>
+      {/* The short name, then what they are on; the full name on hover (the sample). At large text a
+          long name wraps inside 60% of the line and the words wrap beside it, never past the card. */}
+      <span className="max-w-[60%] shrink-0 font-medium break-words" title={line.name}>
         {short(line.name)}
       </span>
       <span
@@ -226,11 +232,11 @@ export function TeamTodaySkeleton({ slot }: { slot: string }) {
       data-slot={`loading-${slot}`}
       className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3"
     >
-      <div className="flex min-h-5 items-center justify-between gap-3">
+      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-4 w-20" />
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className={COUNTS_GRID}>
         {[0, 1, 2].map((tile) => (
           <div
             key={tile}

@@ -82,6 +82,7 @@ import {
   readLeaveDays,
   readRequestsToDecide,
   readTodayFreelancers,
+  readTeamAvailability,
   readUnreachable,
   eventsHorizon,
 } from "./reads";
@@ -123,6 +124,9 @@ export async function AdminToday({
   datesOpen?: boolean;
 }) {
   const today = todayIST();
+  // Team today's read starts now, beside the page's own (it renders in its own Suspense boundary
+  // after them): React's cache hands TeamToday this same promise, so it adds no round trip.
+  readTeamAvailability(today).catch(() => undefined);
   const [
     rows,
     directory,

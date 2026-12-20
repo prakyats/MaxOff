@@ -77,6 +77,7 @@ import {
   readHolidays,
   readLeaveDays,
   readNotNoted,
+  readTeamAvailability,
   readUnreachable,
   eventsHorizon,
 } from "./reads";
@@ -116,6 +117,9 @@ const TASKS_TAB = "/tasks";
  */
 export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   const today = todayIST();
+  // Team today's read starts now, beside the page's own (it renders in its own Suspense boundary
+  // after them): React's cache hands TeamToday this same promise, so it adds no round trip.
+  readTeamAvailability(today).catch(() => undefined);
   const last = addISTDays(today, STRIP_DAYS - 1);
   const [
     people,
