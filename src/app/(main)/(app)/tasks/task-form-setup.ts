@@ -2,7 +2,7 @@ import "server-only";
 
 import type { CurrentMember } from "@/core/auth/server";
 import { todayIST } from "@/core/time";
-import { getSettings } from "@/modules/settings";
+import { getSettings, listHolidays } from "@/modules/settings";
 import { activeTemplates } from "@/modules/tasks";
 import type { TaskFormSetup } from "@/modules/tasks/components/task-form-dialog";
 
@@ -25,7 +25,7 @@ import {
  * promise, so the screen never waits for it.
  */
 export async function loadTaskFormSetup(viewer: CurrentMember): Promise<TaskFormSetup> {
-  const [types, directory, coordinators, clients, settings, definitions, templates] =
+  const [types, directory, coordinators, clients, settings, definitions, templates, holidays] =
     await Promise.all([
       readTaskTypes(),
       readDirectory(),
@@ -35,6 +35,8 @@ export async function loadTaskFormSetup(viewer: CurrentMember): Promise<TaskForm
       getSettings(),
       readTaskDefinitions(),
       readTaskTemplates(),
+      // Who's on it? says when the day is a holiday (owner's walk, 19 Dec 2026).
+      listHolidays(),
     ]);
   const names = new Map(directory.map((member) => [member.id, member.fullName]));
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
@@ -42,6 +44,10 @@ export async function loadTaskFormSetup(viewer: CurrentMember): Promise<TaskForm
     viewerId: viewer.id,
     isOwner: viewer.role === "owner",
     today: todayIST(),
+    weeklyOffDays: settings.weeklyOffDays,
+    holidays: holidays
+      .filter((holiday) => holiday.date >= todayIST())
+      .map((holiday) => ({ date: holiday.date, name: holiday.name })),
     threshold: settings.workloadWarningThreshold,
     types,
     // Only active people can be assigned; the Owner too since 6b.2 (owner 2026-10-07: the Owner
