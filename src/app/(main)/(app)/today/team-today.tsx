@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Suspense } from "react";
 
+import { keepTogether } from "@/core/lib/keep-together";
 import { nameShortener } from "@/core/lib/short-name";
 import { cn } from "@/core/lib/utils";
 import { systemClock, type ISODate } from "@/core/time";
@@ -191,7 +192,7 @@ function Line({ line, short }: { line: TeamLine; short: (name: string) => string
         )}
       >
         {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
-        {line.card}
+        {keepTogether(line.card)}
       </span>
     </li>
   );
@@ -213,7 +214,7 @@ export function TeamTodayColumn({
 }) {
   const slot = narrow ? "team-today-narrow" : "team-today";
   return (
-    <div className={narrow ? "@min-[56rem]:hidden" : "hidden @min-[56rem]:block"}>
+    <div className={narrow ? "@min-[56rem]:hidden" : "hidden @min-[56rem]:mb-6 @min-[56rem]:block"}>
       <Suspense fallback={<TeamTodaySkeleton slot={slot} />}>
         <TeamToday viewerId={viewerId} today={today} slot={slot} />
       </Suspense>

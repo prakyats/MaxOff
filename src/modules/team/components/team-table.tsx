@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontalIcon, PencilIcon, UsersIcon } from "lucide-react";
 import { type MouseEvent, useMemo } from "react";
 
+import { keepTogether } from "@/core/lib/keep-together";
 import { cn } from "@/core/lib/utils";
 import { formatIST } from "@/core/time";
 import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
@@ -107,7 +108,7 @@ function TodayLine({ today }: { today: NonNullable<PeopleDay["today"]> }) {
           style={{ backgroundColor: today.color }}
         />
       ) : null}
-      <span className="min-w-0">{today.text}</span>
+      <span className="min-w-0">{keepTogether(today.text)}</span>
     </span>
   );
 }
@@ -236,7 +237,7 @@ export function TeamTable({
             const next = days[row.original.id]?.next;
             return (
               <div className="break-words whitespace-normal" data-slot="people-next-cell">
-                {next ? <span data-slot="people-next">{next}</span> : <EmptyCell />}
+                {next ? <span data-slot="people-next">{keepTogether(next)}</span> : <EmptyCell />}
               </div>
             );
           },
@@ -378,7 +379,7 @@ export function TeamTable({
           ) : null}
           {day.next ? (
             <span className="block break-words whitespace-normal" data-slot="people-next">
-              Next: {day.next}
+              Next: {keepTogether(day.next)}
             </span>
           ) : null}
         </>
@@ -421,7 +422,7 @@ export function TeamTable({
           {day?.next ? (
             <div className="flex justify-between gap-4" data-slot="people-sheet-next">
               <dt className="text-muted-foreground shrink-0">Next booked</dt>
-              <dd className="min-w-0 text-right break-words">{day.next}</dd>
+              <dd className="min-w-0 text-right break-words">{keepTogether(day.next)}</dd>
             </div>
           ) : null}
           <div className="flex justify-between gap-4">

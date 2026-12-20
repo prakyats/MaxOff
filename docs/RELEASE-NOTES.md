@@ -13,7 +13,8 @@ after the sidebar release. The Owner tags it after the Owner's phone walk (`docs
 - **Team today on Today** (the Owner and Admins): Free now, Booked today and On leave, then one line per person: who is
   booked and when ("Ravi · 2 – 4 pm · booked by Asha", the type shown by its colour dot), who is free, who is away; "Leave requested" in amber, counted in no tile; five lines, then
   "Show all"; "Calendar ›" opens today's Day. Bookings and leave only, never attendance. No freelancers.
-- **Tasks**: "Upcoming shoots and visits" for Admins and the Crew (today and the next six days, listed once); for
+- **Tasks**: "Upcoming shoots and visits" for Admins and the Crew (today and the next six days, listed once; the tasks each
+  person can already open, so an Admin never sees the Owner's own: those show only in People as "booked by Owner"); for
   everyone, a shoot, visit or meeting row says its day, time and place instead of "Due …", on Tasks, All tasks (whose
   column is now "When") and My Day.
 - **People for Admins**: Today in words ("Shoot … · booked by you", "Free all day", "On leave · back Wed 23", "Leave

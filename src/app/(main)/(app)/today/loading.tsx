@@ -48,7 +48,7 @@ export default async function Loading() {
         week={
           <>
             {team ? (
-              <div className="hidden @min-[56rem]:block">
+              <div className="hidden @min-[56rem]:mb-6 @min-[56rem]:block">
                 <TeamTodaySkeleton slot="team-today" />
               </div>
             ) : null}

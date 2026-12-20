@@ -41,8 +41,9 @@ const PASSWORD = "list-local-password";
  * An event's time as the app says it (`bookingTime`): "2 – 4 pm" (compact, the owner's 20 Dec 2026
  * decision), or "2 – 4 pm" as before it.
  */
-const TWO_TO_FOUR = /2(:00)?( pm)? – 4(:00)? pm/;
-const TEN_TO_ELEVEN = /10(:00)?( am)? – 11(:00)? am/;
+// \s: a time range and "·" are held together with non-breaking spaces (keepTogether).
+const TWO_TO_FOUR = /2(:00)?(\spm)?\s–\s4(:00)?\spm/;
+const TEN_TO_ELEVEN = /10(:00)?(\sam)?\s–\s11(:00)?\sam/;
 /** A name as a literal inside a RegExp. */
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -595,12 +596,12 @@ test.describe("the task lists, the flows", () => {
       .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
     const cafeLine = metaOf("tasks-upcoming", `${prefix}cafe shoot`);
     await expect(cafeLine).toContainText(
-      new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe · ${escaped(who.staff.name)}`),
+      new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`),
     );
     await expect(cafeLine).not.toContainText("Due");
     // An empty place is left out.
     await expect(metaOf("tasks-upcoming", `${prefix}team meeting`)).toContainText(
-      new RegExp(`${TEN_TO_ELEVEN.source} · ${escaped(who.staff.name)}`),
+      new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
     );
     const needsBox = await section(page, "tasks-needs-you").boundingBox();
     const upcomingBox = await section(page, "tasks-upcoming").boundingBox();
@@ -629,7 +630,9 @@ test.describe("the task lists, the flows", () => {
       await expect(page.getByRole("columnheader", { name: "When" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Deadline" })).toHaveCount(0);
       const tableRow = page.getByRole("row").filter({ hasText: `${prefix}cafe shoot` });
-      await expect(tableRow).toContainText(new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe`));
+      await expect(tableRow).toContainText(
+        new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`),
+      );
       await expect(tableRow).toContainText("—");
       await expect(tableRow).not.toContainText("No client");
     } else {
@@ -638,7 +641,7 @@ test.describe("the task lists, the flows", () => {
           .getByRole("link")
           .filter({ hasText: `${prefix}cafe shoot` })
           .filter({ visible: true }),
-      ).toContainText(new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe`));
+      ).toContainText(new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`));
     }
 
     // The Owner: no section on Tasks; All tasks says the event's time and place all the same.

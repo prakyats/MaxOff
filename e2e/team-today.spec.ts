@@ -38,7 +38,9 @@ const seen = (line: Locator) =>
     [...el.childNodes]
       .filter((node) => !(node instanceof HTMLElement && node.classList.contains("sr-only")))
       .map((node) => node.textContent ?? "")
-      .join(""),
+      .join("")
+      // Non-breaking spaces keep a time range and "·" together (keepTogether); compare words.
+      .replace(/\u00a0/g, " "),
   );
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -45,7 +45,9 @@ test("Today: Team today for the Owner and Admins, none for the Crew; Show all in
       [...el.childNodes]
         .filter((node) => !(node instanceof HTMLElement && node.classList.contains("sr-only")))
         .map((node) => node.textContent ?? "")
-        .join(""),
+        .join("")
+        // Non-breaking spaces keep a time range and "·" together (keepTogether); compare words.
+        .replace(/\u00a0/g, " "),
     );
     expect(seen).toMatch(/^(All day|\d{1,2}(:\d\d)? ?(am|pm)?.*?(am|pm))( · booked by .+)?$/);
     expect(await words.locator(".sr-only").count()).toBe(1);

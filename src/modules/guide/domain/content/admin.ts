@@ -100,7 +100,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Client work, My tasks, My clients and Issues, then This week (a column on the right on a laptop). A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
+              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Team today (who is booked, free or away today), Client work, My tasks, My clients and Issues, then This week. On a laptop, Team today and This week are a column on the right. A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
             },
             {
               kind: "steps",
@@ -111,6 +111,7 @@ export const ADMIN_GUIDE: Guide = {
                   text: "Open Needs you (highlighted) and clear what is waiting for your check.",
                   shot: "admin/today",
                 },
+                "Glance at Team today to see who is booked and who is free (“See who's free today” explains it).",
                 "Look at Client work and My clients for deliverables due soon.",
                 "Check My tasks, then This week for what is coming.",
               ],

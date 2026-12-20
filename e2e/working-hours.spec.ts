@@ -311,7 +311,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^Leave at \d{1,2}(?::\d{2})? [ap]m · “Doctor's appointment at 5”$/,
+    /^Leave at \d{1,2}(?::\d{2})?\s[ap]m\s· “Doctor's appointment at 5”$/,
   );
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
