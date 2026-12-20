@@ -4,6 +4,153 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v6.0: Admin calendar
+
+**Not released yet.** Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its
+own tag in the one-at-a-time queue (after v5.5). The Owner tags it after his phone walk
+(`docs/handoff/v6.0-owner-walk-script.md`).
+
+The calendar now says, for every day, who is busy, who is away and who is free, and New task asks what kind of
+task it is first, then shows who is free at that time.
+
+### What the Owner will notice
+- **Every day says Busy, On leave and Free.** Open a day (a day of the month on a phone, a day box on a laptop):
+  under the day's own events and tasks come three lists. **Busy** names each booking: the person, the kind of
+  task with its colour, its time ("2:00 pm – 4:00 pm", or "All day" when it has a date but no time) and who
+  booked it ("booked by you", "booked by Asha"). **On leave** names who is away ("· Half day", "· Comp leave").
+  **Free** names everyone else. This replaces the one "Who's free" line.
+- **"Everyone is available" only when it is true.** It shows only when nobody is booked and nobody is away. With
+  someone away and nobody booked, the day says "Nobody busy". An empty list says "Nobody". A leave request still waiting is
+  not leave, but the day never says "Everyone is available" while anyone has one: the person is listed under "Leave
+  requested", never under Free. In New task's "Who's on it?" a request is under Busy then with a "Leave requested"
+  chip, and a deadline type shows Free, Busy, On leave, Half day or Leave requested beside each name (Busy only
+  from bookings, never from tasks due). (The owner's audit of the live app, 19 Dec.)
+- **Leave is said once, in one set of words.** Approved leave is in On leave and no longer also a chip in the day.
+  A holiday, the weekly off and a leave request keep their chips. Leave reads "On leave", "Half day", "Comp leave"
+  (you only) or "Leave requested" everywhere in the calendar; where a day is narrow the bar shows the name beside
+  the leave icon, never a shorter word.
+- **From your audit of the live app (19 Dec):** the laptop's day popup is as wide as it needs: today's width, wider only when the Busy table's one-line rows need it (up to 720 px); what was not entered is left out (no empty "On leave", "Free" or "Busy" group, a "—" in an empty Week cell); a whole day off made of two approved halves reads "On leave", never "Half day"; a shoot marked done frees its people that day (your decision, 20 Dec); freelancers are never in Busy, On leave, Leave requested or Free, nor any count (their events still show), and New task lists them last under "Freelancers", by name only (your decision, 20 Dec); a waiting leave request is the same amber everywhere and keeps its status in the month; a deadline's day carries to When when the type moves to Shoot; a done shoot has a ✓ on the phone's month; "Leave requested" is said once, as its amber chip; a weekly off says "Weekly off"; Day event rows are two lines (the title, then place · client · people); the Week lists one event a line and a booking as name · time; a cut month strip shows its full words on hover; New task on a weekly off or a holiday says so above Who's on it?;
+  Filters apply the moment you choose (no more "Applied when you close this"); a deliverable on the laptop month
+  still reads client first, "Client · Reel 1", as today (you read the month as which client is due when);
+  the Week names what is due ("Due: Edit reel, Client · Reel 1") instead of "2 due"; the Crew's hour grid names each task due above the
+  hours and opens at the start of the working day.
+- **The laptop's Day is a page, not an hour grid.** The week's seven days sit along the top as buttons. On the
+  left, the day's **Events** (time, kind, title, place, then the client and the people), **Due · n** and
+  **Client work · n**. On the right, the **Crew** card ("Crew · Sat 14": Busy, On leave, Free) with
+  "+ New task on Sat 14 Nov".
+- **The laptop's Week is a table.** One row a day: the events and what is due, who is booked, who is on leave and
+  who is free. Click a row to open that Day.
+- **The day on a phone is rows.** Under the week strip or the small month: "Tasks · n", "Client work · n", a
+  "Crew busy · n" card, "On leave" and "Free", and **"+ New task on ‹day›" pinned above the bottom bar**. A day of
+  the full month opens a sheet with the same rows.
+- **New task asks the type first.** Until a type is chosen the form shows only a greyed Title, and Create task
+  waits. Then it asks only what that kind of task needs:
+  - a **shoot, visit or meeting** (any type that goes on the calendar as an event) asks When, From and To, and
+    Where when the type has a place. Its deadline is the end of the event: "Done by Tue 15 Dec, 4:00 pm · the
+    end of the event" ("the end of the meeting" for a meeting). Tap **Change** to set it yourself;
+  - **any other type** asks one deadline, as before.
+  - Start from (a template), Purpose and Checked first by now sit under **More options**, after the type.
+- **"Who's on it?" shows who is free at that time.** On a phone, **Add a person** opens it as a sheet; on a
+  laptop it sits beside the form. It follows the date and time as you change them.
+  - For an event, two groups. **Free then**: nothing clashes (a booking earlier or later that day is still said;
+    a half day reads "Half day that day", a request "Leave requested"). **Busy then**: a booking at that time,
+    said by its kind, time and who booked it, with an amber **Clashes** chip; a full day away reads "On leave
+    that day" with an amber **On leave** chip.
+  - For a deadline only, one list with each person's day: their bookings, "2 tasks already due" or
+    "Nothing that day".
+  - It never stops you. Anyone can still be picked; the warning reads "Ravi clashes with Shoot 2:00 pm – 4:00 pm ·
+    booked by Asha" and is recorded as today.
+- **The people chosen are chips** with what the list said of them ("Free", "Clashes", "On leave"…). From two
+  people, a **Primary owner** list says who marks it done (it replaces the round buttons).
+- **Edit task uses the same form**, and "+ New task on ‹day›" from the calendar opens it on that day.
+- **A shoot with a date and no time is busy all day.** It now clashes with anything else that person has that
+  day, in the calendar's Busy ("All day"), in Who's on it? and in the clash warning ("Busy all day on 3 Oct").
+  Before, it clashed with nothing.
+
+### What Admins will notice
+- Everything in the Owner's list above, over the people they can see. **Other people's bookings say only the kind
+  of task, its time and who booked it, never its title, client or place.** The Owner's shoots read "booked by
+  Owner". The Owner is never listed as Free or On leave. An Admin reads "On leave" and "· Half day", never the
+  kind of leave.
+- **The bookings an Admin made count.** Before, an Admin who had booked two people for a day could read
+  "Everyone is available" on it.
+- Their Day says **"Your events"** on the left; the phone's day says "Your tasks · n".
+- **People:** someone with a shoot today that has no time shows Busy for the whole day.
+
+### What the Crew will notice
+- **Nothing changes.** Their calendar (with its hour grid), My Day and Suggest a task are as before, and they
+  still see nobody else's bookings. Crew never put anyone on a task, so the new clash rule reaches them only
+  through the Owner and Admins: someone booked for a whole-day shoot now shows as busy to whoever books them for
+  something else that day.
+
+### Not in this release
+- **Team today** on Today, **Upcoming shoots and visits** on Tasks and People's **Next booked**: v6.5.
+- The phone's calendar keeps its three sizes (week, small month, full month); there are no Day · Week · Month
+  tabs on a phone.
+- A half day has no morning or afternoon, so Who's on it? never says which half.
+- The Free list names everyone, with no "and 12 more".
+- The Owner's guide has no picture of the laptop's Day or Week; it describes them in words.
+- The faint dates of the next and previous month in the phone's month are unchanged (on the list for later).
+
+### Speed
+**The gate: closed by a same-machine comparison** (25 Nov). The paired CI probes beside a preview of `main`
+passed `/calendar` and `/tasks` for the Owner and an Admin (the screens this release changes), and failed a
+different set of other screens on each run, including screens with no v6.0 code. Both trees were then built and
+served side by side on one machine against one database, every database read logged:
+
+- **Every screen asks the database exactly the same things** for every role, except the calendar, where one read
+  also asks who created each event (one read either way).
+- **No screen finished later.** Last byte, `main` → v6.0, median ms, at local latency and with every read held
+  150 ms and six at a time (as the Worker does):
+
+| Screen (role) | Local | Reads held 150 ms |
+|---|---|---|
+| Calendar (Owner) | 64 → 52 | 650 → 645 |
+| Calendar (Admin) | 76 → 75 | 825 → 817 |
+| Tasks (Owner) | 46 → 45 | 498 → 500 |
+| Tasks (Admin) | 48 → 50 | 499 → 500 |
+| Leave (Admin) | 30 → 27 | 188 → 188 |
+| Approvals (Owner) | 23 → 27 | 179 → 176 |
+| Today (Owner) | 56 → 56 | 657 → 658 |
+| Today (Admin) | 63 → 58 | 662 → 665 |
+| Calendar (Crew) | 65 → 63 | · |
+| My Day (Crew) | 53 → 57 | · |
+
+  Leave (Admin) and Approvals (Owner) were the two screens slow in two CI runs; the same reads in the same order
+  and these numbers say that was preview-to-preview noise. The full table is in `PROGRESS.md` (25 Nov).
+- **First-load JS:** the calendar 709.1 KB (budget 712.0, was 711.8), Tasks 658.1 KB; no budget raised.
+
+### Under the hood
+1. One database change, an addition: the availability function keeps its name, columns and permissions, and
+   says for each booking its kind of task and who booked it; a date-only event counts as busy all day. It never
+   returns a title, client, place or task.
+2. No new read: the calendar builds Busy, On leave and Free from what it already reads, and Who's on it? asks
+   once for everyone per day, the same answer the clash warnings use.
+3. A flaky back-gesture test was fixed at its cause (it pressed back before the page was ready). No app change.
+
+### Deploying
+- **Any time of day.** The one migration re-creates `member_availability()` with the same signature, columns and
+  grants; no table, policy, index or data write.
+- **No new secret, variable, cron or Worker setting.**
+
+### Migrations (expand-only)
+1. `20261219120000_v60_availability_bookings`
+
+### Rolling back
+The new database stays; only the Worker goes back, and **nothing needs switching off first.** The release
+before reads each booking's start and end only and drops a booking with no start, so it shows what it showed
+before (a date-only event is not busy for it).
+
+### The Owner's phone walk
+`docs/handoff/v6.0-owner-walk-script.md`: the day's Busy / On leave / Free, Day and Week, Who's on it?, New task
+type first, Edit, the "Everyone is available" fix, the guide, back on each sheet, and the owner's choices to
+confirm.
+
+### The team message (WhatsApp, after the deploy)
+> MaxOff is updated (v6.0). Admins: the calendar now shows who is busy, on leave and free each day, and New task
+> asks the type first and shows who is free at that time. Crew: nothing changes for you. Everything is in
+> Me → How MaxOff works.
+
 ## v4.7.2: The Owner's audit fixes
 
 **Not released yet.** Release candidate: `fix-v472`, on top of v4.7.1.

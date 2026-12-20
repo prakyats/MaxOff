@@ -43,9 +43,10 @@ const ANY = "any";
 /**
  * The calendar's filters (6.4b; Kickoff 6 decision 25 F): one "Filters" button opens this sheet
  * (a bottom sheet on a phone, a dialog from `md` up): client, person, type and status for the
- * Owner and Admins, type only for Crew (decision 15). The choices apply when the sheet closes
- * (Done, back, a tap outside): view state, so the caller replaces the address once the sheet's
- * own history entry is backed out, never pushes (ARCHITECTURE §14.2 d). Each select is the app's own (its own sheet on a phone); a trigger keeps
+ * Owner and Admins, type only for Crew (decision 15). Each choice applies at once (owner's audit,
+ * 19 Dec 2026: "Applied when you close this" made people wait): view state, so the caller
+ * replaces the address, never pushes, and again on the page's own entry once the sheet closes
+ * (Done, back, a tap outside; ARCHITECTURE §14.2 d). Each select is the app's own (its own sheet on a phone); a trigger keeps
  * its `data-slot` (the phone's 44px and 16px rules) and is found by `data-field`. Loaded after the
  * page, on its first opening (§19).
  */
@@ -53,16 +54,22 @@ export function FiltersSheet({
   query: initial,
   scope,
   choices,
+  onApply,
   onClose,
 }: {
   query: CalendarQuery;
   scope: CalendarScope;
   choices: FilterChoices;
-  /** Closed, with the filters as chosen (the caller applies them when they changed). */
+  /** A choice changed: the caller shows it at once. */
+  onApply: (next: CalendarQuery) => void;
+  /** Closed, with the filters as chosen (the caller writes them on the page's entry). */
   onClose: (next: CalendarQuery) => void;
 }) {
   const [query, setQuery] = useState(initial);
-  const onChange = setQuery;
+  const onChange = (next: CalendarQuery) => {
+    setQuery(next);
+    onApply(next);
+  };
   // Closed once: Done unmounts the sheet, and a back that lands while it is still mounted
   // closes it through the dialog as well; the caller applies the filters one time.
   const closed = useRef(false);
@@ -118,7 +125,7 @@ export function FiltersSheet({
         <DialogHeader>
           <DialogTitle>Filters</DialogTitle>
           <DialogDescription>
-            {count > 0 ? `${count} on. ` : ""}What the calendar shows. Applied when you close this.
+            {count > 0 ? `${count} on. ` : ""}What the calendar shows. Each choice shows at once.
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-w-0 flex-col gap-4">

@@ -1,18 +1,11 @@
 "use client";
 
-import { MoreHorizontalIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
-import { Button } from "@/core/ui/primitives/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/core/ui/primitives/dropdown-menu";
+import { AfterPage } from "@/core/ui/lazy/after-page";
+import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
 import { toastResult } from "@/core/ui/toast";
 
 import { cancelTask, holdTask, reopenTask } from "../actions/tasks";
@@ -22,7 +15,16 @@ import type { AdminOption, Task, TaskAssignee } from "../domain/types";
 
 import type { TaskFormSetup } from "./task-form-dialog";
 import { type ResumeFacts, useResumeTask } from "./task-hold";
+import type { TaskMenuEntry, TaskMenuPick } from "./task-menu-dropdown";
+import { TaskMenuTrigger } from "./task-menu-trigger";
 import { useTaskView } from "./task-view";
+
+/**
+ * The dropdown itself (the Radix menu and its positioning) loads **after the page**
+ * (ARCHITECTURE §19): until it arrives the same ⋯ button stands in, and a tap on it opens the menu
+ * as soon as the code is there (`menuStandInPress`, the pattern of `ProjectMenu`).
+ */
+const loadDropdown = () => import("./task-menu-dropdown").then((module) => module.TaskMenuDropdown);
 
 const TaskFormDialog = dynamic(
   () => import("./task-form-dialog").then((module) => module.TaskFormDialog),
@@ -75,67 +77,63 @@ export function TaskMenu({
   hold: { hold: boolean; resume: boolean; told: string; facts: ResumeFacts };
 }) {
   const [open, setOpen] = useState<Open>(null);
+  // The stand-in was tapped before the dropdown's code arrived: it opens as soon as it does.
+  const [wanted, setWanted] = useState(false);
   const { setDialog } = useTaskView();
   const resume = useResumeTask(hold.facts);
   const managing =
     manage.edit || manage.cancel || manage.reopen || changeApprover || hold.hold || hold.resume;
   if (!managing && more.length === 0) return null;
 
+  const entries: TaskMenuEntry[] = [
+    ...(more.includes("done") ? [{ key: "done" as const, label: doneLabel }] : []),
+    ...(more.includes("takeOver")
+      ? [{ key: "takeOver" as const, label: "Decide it yourself" }]
+      : []),
+  ];
+  const managed: TaskMenuEntry[] = [
+    ...(manage.edit && setup ? [{ key: "edit" as const, label: "Edit task" }] : []),
+    ...(changeApprover ? [{ key: "approver" as const, label: "Change approver" }] : []),
+    ...(manage.reopen ? [{ key: "reopen" as const, label: "Reopen task" }] : []),
+    ...(hold.hold
+      ? [{ key: "hold" as const, label: "Put on hold…", action: "task-menu-hold" }]
+      : []),
+    ...(hold.resume
+      ? [
+          {
+            key: "resume" as const,
+            label: hold.facts.needsDeadline ? "Resume…" : "Resume",
+            action: "task-menu-resume",
+          },
+        ]
+      : []),
+  ];
+  // A line between the work and the managing (when both are there), and before Cancel.
+  if (entries.length > 0 && managed[0]) managed[0] = { ...managed[0], separated: true };
+  entries.push(...managed);
+  if (manage.cancel) {
+    entries.push({ key: "cancel", label: "Cancel task", separated: true, destructive: true });
+  }
+  const pick = (key: TaskMenuPick) => {
+    if (key === "done" || key === "takeOver") setDialog(key);
+    else if (key === "resume") resume.start();
+    else setOpen(key);
+  };
+
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Task actions"
-            data-slot="task-menu"
-            className="size-11 md:size-8"
-          >
-            <MoreHorizontalIcon aria-hidden />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-48" title={task.title}>
-          {more.includes("done") ? (
-            <DropdownMenuItem onSelect={() => setDialog("done")}>{doneLabel}</DropdownMenuItem>
-          ) : null}
-          {more.includes("takeOver") ? (
-            <DropdownMenuItem onSelect={() => setDialog("takeOver")}>
-              Decide it yourself
-            </DropdownMenuItem>
-          ) : null}
-          {more.length > 0 && managing ? <DropdownMenuSeparator /> : null}
-          {manage.edit && setup ? (
-            <DropdownMenuItem onSelect={() => setOpen("edit")}>Edit task</DropdownMenuItem>
-          ) : null}
-          {changeApprover ? (
-            <DropdownMenuItem onSelect={() => setOpen("approver")}>
-              Change approver
-            </DropdownMenuItem>
-          ) : null}
-          {manage.reopen ? (
-            <DropdownMenuItem onSelect={() => setOpen("reopen")}>Reopen task</DropdownMenuItem>
-          ) : null}
-          {hold.hold ? (
-            <DropdownMenuItem data-action="task-menu-hold" onSelect={() => setOpen("hold")}>
-              Put on hold…
-            </DropdownMenuItem>
-          ) : null}
-          {hold.resume ? (
-            <DropdownMenuItem data-action="task-menu-resume" onSelect={resume.start}>
-              {hold.facts.needsDeadline ? "Resume…" : "Resume"}
-            </DropdownMenuItem>
-          ) : null}
-          {manage.cancel ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => setOpen("cancel")}>
-                Cancel task
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <AfterPage
+        load={loadDropdown}
+        props={{ title: task.title, entries, onPick: pick, defaultOpen: wanted }}
+        fallback={
+          <TaskMenuTrigger
+            aria-haspopup="menu"
+            aria-expanded={false}
+            data-state="closed"
+            {...menuStandInPress(() => setWanted(true))}
+          />
+        }
+      />
 
       {open === "edit" && setup ? (
         <TaskFormDialog

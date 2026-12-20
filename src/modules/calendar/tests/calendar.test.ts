@@ -327,7 +327,7 @@ describe("what a day holds", () => {
         memberId: RAVI,
         name: "Ravi",
         date: "2026-10-05",
-        label: "Leave",
+        label: "On leave",
         half: false,
         pending: false,
         own: false,
@@ -348,7 +348,7 @@ describe("what a day holds", () => {
     expect(days.find((day) => day.date === "2026-10-08")?.leave).toEqual([]);
   });
 
-  it("an Admin sees others as Busy blocks and On leave / Half day, never a pending request, never an event twice", () => {
+  it("an Admin sees others as Busy blocks and On leave / Half day, a pending request as its chip with the name only, never an event twice", () => {
     const seen = shoot("a", TODAY, "10:00");
     const days = buildCalendar(
       input({
@@ -393,9 +393,12 @@ describe("what a day holds", () => {
     ]);
     expect(today?.leave.map((l) => [l.name, l.label, l.pending, l.own])).toEqual([
       ["Asha (freelancer)", "On leave", false, false],
-      ["Me", "Leave", true, true],
+      ["Me", "On leave", true, true],
     ]);
-    expect(days.find((day) => day.date === "2026-10-08")?.leave).toEqual([]);
+    // A request still waiting: its amber chip (owner 19 Dec 2026), the name only.
+    expect(
+      days.find((day) => day.date === "2026-10-08")?.leave.map((l) => [l.name, l.pending, l.own]),
+    ).toEqual([["Asha (freelancer)", true, false]]);
     expect(days.find((day) => day.date === "2026-10-09")?.leave.map((l) => l.label)).toEqual([
       "Half day",
     ]);

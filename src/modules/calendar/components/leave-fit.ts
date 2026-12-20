@@ -14,7 +14,7 @@ export const LEAVE_FIT_LABEL =
 /**
  * The wordings in the order they are tried: the first that fits on its one line wins. `face`, the
  * photo alone, is the phone's full month's last rung, where a seventh of the screen has no room
- * even for "[photo] Leave" (the bar's striped leave tone says leave; the box's name says it in
+ * even for the photo and the icon (the bar's striped leave tone says leave; the box's name says it in
  * words). A label without a rung's span skips it.
  */
 const RUNGS = ["long", "short", "photo", "face"] as const;
@@ -22,8 +22,8 @@ const RUNGS = ["long", "short", "photo", "face"] as const;
 /**
  * Picks each leave label's wording under `root` (v1.8, owner 23 Oct: a leave bar never truncates
  * to "Prakyat · On l…", and never shows an ellipsis): "Prakyat · On leave" where it fits on its
- * one line, else the short "Prakyat · Leave", else the person's photo and "Leave" (`[photo]
- * Leave`; the box's name still says "Prakyat, on leave"). A label is an element with
+ * one line, else the short "Prakyat" beside the leave icon, else the person's photo and the icon
+ * (the box's name still says "Prakyat, on leave"; one set of words, owner's audit 19 Dec 2026). A label is an element with
  * `data-leave-fit` holding a `data-leave-word="long"`, a `"short"` and, for one person, a
  * `"photo"` span; CSS shows the one its `data-leave-fit` names. All are set long first, then
  * read, then the ones that overflow move one rung down and are read again: the fit is measured,
