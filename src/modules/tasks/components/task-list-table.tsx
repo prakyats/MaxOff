@@ -32,7 +32,7 @@ export type TaskListItem = FilterableTask & {
   id: string;
   title: string;
   stateLabel: string;
-  /** "Due Thu 1 Oct, 6:00 pm". */
+  /** "Due Thu 1 Oct, 6:00 pm", or an event task's "Today · 2:00 pm – 4:00 pm · Studio" (S2). */
   dueLabel: string;
   dueAt: string;
   /** "3 h late", "2 days late" when overdue, at render (PP-tasks-2); else null. */
@@ -164,7 +164,8 @@ export function TaskListTable({
     },
     {
       accessorKey: "dueAt",
-      header: "Deadline",
+      // v6.5 S2 (owner, 19 Dec 2026): it holds deadlines and event times ("Today · 2:00 pm – …").
+      header: "When",
       cell: ({ row }) => (
         <span className="text-muted-foreground text-sm">
           {row.original.dueLabel.replace(/^Due /, "")}

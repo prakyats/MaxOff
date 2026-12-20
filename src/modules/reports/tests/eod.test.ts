@@ -375,7 +375,7 @@ describe("words", () => {
     ).toBe("Kiran · Not needed");
     expect(approvalDetail(report().approvals[0]!)).toBe("Approved 2 · Changes requested 1");
     expect(eventDetail(report().tomorrow.events[0]!)).toBe(
-      "10:00 am – 12:00 pm · Studio B · Kiran, Lata",
+      "10 am – 12 pm · Studio B · Kiran, Lata",
     );
   });
 

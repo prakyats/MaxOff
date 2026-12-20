@@ -10,10 +10,12 @@ import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyRow, EmptyState } from "@/core/ui/composites/empty-state";
+import type { AvatarPerson } from "@/core/ui/composites/person-avatar";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { DayColumns, ThisWeek } from "@/modules/dashboards";
 import {
   countTasks,
+  eventLead,
   forLabel,
   heldOpen,
   lateLabel,
@@ -32,7 +34,12 @@ import {
   type TaskListRow,
   TaskRow,
   TaskRowList,
+  type UpcomingEvent,
+  upcomingFromRows,
+  upcomingIds,
+  upcomingLine,
   waitedLabel,
+  withoutUpcoming,
 } from "@/modules/tasks";
 import { NewTaskButton } from "@/modules/tasks/components/new-task-button";
 import { SuggestTaskButton } from "@/modules/tasks/components/suggest-task-button";
@@ -64,7 +71,10 @@ const OPEN_ON_FIRST_SCREEN = 15;
  * their approval as one row into Approvals, the suggested tasks to decide), then the open tasks by
  * deadline, the full filtered list one tap deeper (`/tasks/all`). **Staff, "My tasks":** Not noted ·
  * Changes requested · Due today · Upcoming · Overdue, a coordinator's freelancers mixed in "for
- * Asha" (ADR-0013), the tasks with the reviewers as one count. Every row opens the task (a
+ * Asha" (ADR-0013), the tasks with the reviewers as one count. **Admins and the Crew** (never the
+ * Owner, the approved sample S2, 19 Dec 2026) also get "Upcoming shoots and visits": an Admin's
+ * between Needs you and Open tasks, the Crew's first in My tasks. An event task's row leads with
+ * its day, time and place instead of "Due …" for every role. Every row opens the task (a
  * drill-down); a tab root, so pull-to-refresh fetches it again (§14.2 i). In the `(list)` group so
  * its skeleton never wraps a task (the 2.9 rule).
  */
@@ -113,13 +123,21 @@ export default async function TasksPage() {
   const now = systemClock();
   // The Owner reads a task waiting for them as what it asks of them (owner 2026-10-09).
   const labelViewer = { finalApprover: can(viewer.role, "tasks.approve_final") };
+  // v6.5 S2: an event task's rows lead with its day, time and place (every role); the event
+  // columns ride in the list read, so no read more.
+  const lead = (row: TaskListRow) => eventLead(row, today);
+  // Upcoming shoots and visits (Admins and the Crew; the Owner gets none, S2): the open event
+  // tasks the viewer sees (RLS) from today to six days ahead, from the same rows.
+  const upcoming = viewer.role === "owner" ? [] : upcomingFromRows(rows, today);
+  const onUpcoming = upcomingIds(upcoming);
 
   if (!can(viewer.role, "tasks.create")) {
     // "Suggest a task" (4.6): a client label the suggester sees, Active or Paused (decision 22).
     const choices = labels
       .filter((label) => label.state === "active" || label.state === "paused")
       .map((label) => ({ id: label.id, name: label.name }));
-    const groups = myTaskGroups(rows, listViewer, now, today);
+    // Listed once: Upcoming's shoots leave the other groups, but stay under "Not noted" (S2).
+    const groups = withoutUpcoming(myTaskGroups(rows, listViewer, now, today), onUpcoming);
     const week = ownWeek({
       read: await weekRead,
       viewerId: viewer.id,
@@ -141,6 +159,16 @@ export default async function TasksPage() {
           now={now}
           clients={choices}
           unread={unread}
+          lead={lead}
+          upcoming={
+            <Upcoming
+              upcoming={upcoming}
+              line={(item) => upcomingLine(item, today, context.nameOf)}
+              labelOf={(row) => stateLabel(row)}
+              unread={unread}
+            />
+          }
+          hasUpcoming={upcoming.length > 0}
         />
       </>
     );
@@ -148,7 +176,13 @@ export default async function TasksPage() {
 
   const needs = needsYou(rows, listViewer, now, settings);
   const shown = new Set(needs.map((item) => item.row.id));
-  const open = openByDeadline(rows, shown);
+  // Listed once (S2): a shoot under Upcoming leaves Open tasks; one that needs the Admin stays
+  // under Needs you too.
+  const open = openByDeadline(rows, new Set([...shown, ...onUpcoming]));
+  // The open tasks only Upcoming lists (held ones are on their own line), for "See all N".
+  const upcomingOnly = upcoming.filter(
+    (item) => !shown.has(item.row.id) && !item.row.heldAt,
+  ).length;
   // B2: the heading counts the rows shown; the approvals link only for tasks not already rows (B3).
   const summary = needsYouSummary({ needs, toDecide: counts.toDecide, links: [requests] });
   const nothingNeeded = summary.count === 0;
@@ -207,7 +241,7 @@ export default async function TasksPage() {
                       key={item.row.id}
                       id={item.row.id}
                       title={item.row.title}
-                      meta={rowMeta(item.row, context)}
+                      meta={rowMeta(item.row, context, lead(item.row))}
                       status={item.row.state}
                       statusLabel={stateLabel(item.row, labelViewer)}
                       flag={reasonFlag(item, now)}
@@ -222,8 +256,16 @@ export default async function TasksPage() {
           </Section>
         )}
 
+        <Upcoming
+          upcoming={upcoming}
+          line={(item) => upcomingLine(item, today, context.nameOf)}
+          labelOf={(row) => stateLabel(row, labelViewer)}
+          unread={unread}
+          faceOf={faceOf}
+        />
+
         {/* PP-tasks-1: with every open task under Needs you, Open tasks is not drawn at all. */}
-        {open.length === 0 && needs.length === 0 ? (
+        {open.length === 0 && needs.length === 0 && upcoming.length === 0 ? (
           <EmptyState
             title="No open tasks"
             description="Give out work with New task. Each one opens on its own page, where people note it and you approve it."
@@ -237,7 +279,7 @@ export default async function TasksPage() {
                   key={row.id}
                   id={row.id}
                   title={row.title}
-                  meta={rowMeta(row, context)}
+                  meta={rowMeta(row, context, lead(row))}
                   status={row.state}
                   statusLabel={stateLabel(row, labelViewer)}
                   flag={rowFlag(row, now)}
@@ -257,7 +299,7 @@ export default async function TasksPage() {
           ) : null}
           <MoreLink href="/tasks/all" slot="tasks-see-all">
             {open.length > OPEN_ON_FIRST_SCREEN
-              ? `See all ${open.length + needs.length} open tasks, and finished ones`
+              ? `See all ${open.length + needs.length + upcomingOnly} open tasks, and finished ones`
               : "All tasks, with filters"}
           </MoreLink>
           <MoreLink href="/tasks/requests" slot="tasks-requests">
@@ -279,6 +321,9 @@ function MyTasks({
   now,
   clients,
   unread,
+  lead,
+  upcoming,
+  hasUpcoming,
 }: {
   groups: ReturnType<typeof myTaskGroups>;
   /** The viewer's own held tasks (v1.9 W8): left out of the groups, one line opens them. */
@@ -289,6 +334,11 @@ function MyTasks({
   now: Date;
   clients: { id: string; name: string }[];
   unread: Readonly<Record<string, number>>;
+  /** An event task's day, time and place, in place of "Due …" (S2). */
+  lead: (row: TaskListRow) => string | undefined;
+  /** Their shoots and visits ahead (S2), first in the main column. */
+  upcoming: ReactNode;
+  hasUpcoming: boolean;
 }) {
   const empty = MY_LIST_GROUPS.every((group) => groups[group].length === 0);
   const reviewing = groups.with_reviewers.length;
@@ -308,12 +358,15 @@ function MyTasks({
         week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />}
         main={
           <>
+            {upcoming}
             {empty ? (
-              <EmptyState
-                title={reviewing > 0 ? "Nothing to do right now" : "Nothing on your list"}
-                description="Tasks given to you appear here. Note each one when you see it."
-                size="compact"
-              />
+              hasUpcoming ? null : (
+                <EmptyState
+                  title={reviewing > 0 ? "Nothing to do right now" : "Nothing on your list"}
+                  description="Tasks given to you appear here. Note each one when you see it."
+                  size="compact"
+                />
+              )
             ) : (
               MY_LIST_GROUPS.map((group) =>
                 groups[group].length > 0 ? (
@@ -338,7 +391,7 @@ function MyTasks({
                             key={row.id}
                             id={row.id}
                             title={row.title}
-                            meta={rowMeta(row, context)}
+                            meta={rowMeta(row, context, lead(row))}
                             status={row.state}
                             statusLabel={stateLabel(row)}
                             flag={rowFlag(row, now)}
@@ -377,6 +430,46 @@ function MyTasks({
         }
       />
     </>
+  );
+}
+
+/**
+ * "Upcoming shoots and visits" (the approved sample S2, 19 Dec 2026): one row per open event task
+ * from today to six days ahead, soonest first, its one line the day, time, place and people, no
+ * deadline; a row opens the task. Nothing at all when there is none.
+ */
+function Upcoming({
+  upcoming,
+  line,
+  labelOf,
+  unread,
+  faceOf,
+}: {
+  upcoming: readonly UpcomingEvent[];
+  line: (item: UpcomingEvent) => string;
+  labelOf: (row: TaskListRow) => string;
+  unread: Readonly<Record<string, number>>;
+  faceOf?: (id: string) => AvatarPerson | undefined;
+}) {
+  if (upcoming.length === 0) return null;
+  return (
+    <Section title="Upcoming shoots and visits" slot="tasks-upcoming" count={upcoming.length}>
+      <TaskRowList label="Upcoming shoots and visits" slot="tasks-upcoming-rows">
+        {upcoming.map((item) => (
+          <TaskRow
+            key={item.row.id}
+            id={item.row.id}
+            title={item.row.title}
+            meta={line(item)}
+            status={item.row.state}
+            statusLabel={labelOf(item.row)}
+            onHold={Boolean(item.row.heldAt)}
+            unread={unread[item.row.id] ?? 0}
+            person={faceOf?.(item.row.primaryOwnerId)}
+          />
+        ))}
+      </TaskRowList>
+    </Section>
   );
 }
 

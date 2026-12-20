@@ -13,7 +13,7 @@ import {
   taskTypeId,
   USERS,
 } from "./helpers";
-import { addISTDays, formatTime, istInstant, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, timeRange, todayIST } from "../src/core/time";
 
 /**
  * Team today on Today (v6.5, the approved sample S1, 19 Dec 2026, amended 20 Dec): for the Owner and
@@ -100,7 +100,7 @@ async function fixture(info: TestInfo) {
     end_date: today,
     source: "form",
   });
-  const time = `${formatTime(istInstant(today, from as "10:00"))} – ${formatTime(istInstant(today, to as "11:00"))}`;
+  const time = timeRange(istInstant(today, from as "10:00"), istInstant(today, to as "11:00"));
   return {
     prefix,
     crewId: crewId as string,

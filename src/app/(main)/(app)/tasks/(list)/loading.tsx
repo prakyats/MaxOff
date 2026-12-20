@@ -8,8 +8,9 @@ import { TaskRowsSkeleton, TaskSectionHeadingSkeleton } from "@/modules/tasks";
 /**
  * The Tasks tab as it renders (4.5), traced per role (ARCHITECTURE §14.1). The Owner and Admins:
  * the header with "New task" (the FAB on a phone), "Needs you" with two rows that carry their
- * reason line, the open tasks, then the two links deeper. Staff, "My tasks" with "Suggest a task"
- * (the FAB on a phone, 4.6): two groups of rows (Not noted first, then a later one: the groups go
+ * reason line, for Admins only "Upcoming shoots and visits" (v6.5 S2: two rows of one line each,
+ * the Owner gets no section), the open tasks, then the two links deeper. Staff, "My tasks" with
+ * "Suggest a task" (the FAB on a phone, 4.6): their own shoots and visits first (one row), two groups of rows (Not noted first, then a later one: the groups go
  * Not noted · Changes requested · Overdue · Due today · Upcoming, Kickoff 4 decision 25) and the
  * links, with "This week" (`ThisWeekSkeleton`) beside them from an 896 px content width and under
  * them below it, from `md` only (`DayColumns`' `laptopOnly`, PP-crew-7): the phone is unchanged. Every row is a `TaskRow`'s height and lines (`TaskRowsSkeleton`). In the `(list)`
@@ -19,6 +20,8 @@ import { TaskRowsSkeleton, TaskSectionHeadingSkeleton } from "@/modules/tasks";
 export default async function Loading() {
   const member = await getCurrentMember();
   const team = member !== null && can(member.role, "tasks.create");
+  // v6.5 S2: the Owner's Tasks get no "Upcoming shoots and visits"; Admins' and the Crew's do.
+  const upcoming = member !== null && member.role !== "owner";
   return (
     <>
       {team ? (
@@ -46,9 +49,15 @@ export default async function Loading() {
             <TaskSectionHeadingSkeleton />
             <TaskRowsSkeleton rows={2} notes={2} label="Needs you" avatars />
           </section>
+          {upcoming ? (
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={2} label="Upcoming shoots and visits" avatars />
+            </section>
+          ) : null}
           <section className="flex min-w-0 flex-col gap-2">
             <TaskSectionHeadingSkeleton />
-            <TaskRowsSkeleton rows={4} label="Open tasks" avatars />
+            <TaskRowsSkeleton rows={upcoming ? 3 : 4} label="Open tasks" avatars />
           </section>
           <LinksSkeleton />
           <span className="sr-only">Loading tasks</span>
@@ -61,6 +70,10 @@ export default async function Loading() {
           week={<ThisWeekSkeleton />}
           main={
             <>
+              <section className="flex min-w-0 flex-col gap-2">
+                <TaskSectionHeadingSkeleton />
+                <TaskRowsSkeleton rows={1} label="Upcoming shoots and visits" />
+              </section>
               <section className="flex min-w-0 flex-col gap-2">
                 <TaskSectionHeadingSkeleton />
                 <TaskRowsSkeleton rows={2} label="Not noted" />

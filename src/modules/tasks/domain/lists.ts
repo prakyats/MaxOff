@@ -29,10 +29,23 @@ export type TaskListRow = {
   heldAt?: string | null;
   /** Why it is on hold, shown on the row (v1.9 W7). */
   holdReason?: string | null;
+  /**
+   * A shoot's, visit's or meeting's event (Kickoff 4; v6.5 S2: its row leads with the day, time
+   * and place instead of "Due …"); null or absent on a task with no event.
+   */
+  event?: TaskListEvent | null;
   assignees: Pick<
     TaskAssignee,
     "memberId" | "isPrimary" | "assignedAt" | "acknowledgedAt" | "removedAt"
   >[];
+};
+
+/** An event task's IST day, its start and end (instants; null when it has no time) and place. */
+export type TaskListEvent = {
+  date: ISODate;
+  startAt: string | null;
+  endAt: string | null;
+  location: string | null;
 };
 
 export type ListViewer = {

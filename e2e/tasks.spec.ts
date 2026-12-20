@@ -308,7 +308,7 @@ test.describe("staff tasks, the flows", () => {
       const busy = picker.locator('[data-slot="picker-busy"]');
       const free = picker.locator('[data-slot="picker-free"]');
       await expect(pickerRow(busy, staff.name)).toContainText(
-        "Shoot / Site Visit 10:00 am – 12:00 pm · booked by you",
+        "Shoot / Site Visit 10 am – 12 pm · booked by you",
       );
       await expect(pickerRow(busy, staff.name).locator('[data-chip="clashes"]')).toHaveText(
         "Clashes",
@@ -336,7 +336,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(warning(helperId, "workload")).toContainText(helper.name);
       // A clash says the booking as the picker does: the type, the time and who booked it.
       await expect(warning(staffId, "overlap")).toHaveText(
-        `${staff.name} clashes with Shoot / Site Visit 10:00 am – 12:00 pm · booked by you`,
+        `${staff.name} clashes with Shoot / Site Visit 10 am – 12 pm · booked by you`,
       );
       await expect(warning(awayId, "on_leave")).toContainText("Leave requested");
       await expect(dialog.locator('[data-slot="task-warning"]')).toHaveCount(3);

@@ -17,6 +17,7 @@ import {
   serviceUpdate,
   signIn,
   taskTypeId,
+  USERS,
 } from "./helpers";
 
 /**
@@ -36,6 +37,16 @@ import {
 test.describe.configure({ mode: "serial" });
 
 const PASSWORD = "list-local-password";
+/**
+ * An event's time as the app says it (`bookingTime`): "2 – 4 pm" (compact, the owner's 20 Dec 2026
+ * decision), or "2 – 4 pm" as before it.
+ */
+const TWO_TO_FOUR = /2(:00)?( pm)? – 4(:00)? pm/;
+const TEN_TO_ELEVEN = /10(:00)?( am)? – 11(:00)? am/;
+/** A name as a literal inside a RegExp. */
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 /** A late task's chip, in Today's words (PP-tasks-2): "3 h late", "2 days late". */
 const LATE_CHIP = /\d+ (min|h|days?) late/;
 
@@ -72,6 +83,25 @@ function workingDay(offset: number): string {
     day = addISTDays(day, 1);
   }
   return day;
+}
+
+/**
+ * The first `count` event days from today to six days ahead (v6.5 S2's window) that are working
+ * days: never the configured weekly off (the global setup keeps today a working day) nor 2 Oct (a
+ * seeded holiday). With at most two weekly offs a week there are always enough.
+ */
+async function eventDays(count: number): Promise<string[]> {
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const offDays = settings?.weekly_off_days ?? [0];
+  const days: string[] = [];
+  for (let offset = 0; offset <= 6 && days.length < count; offset += 1) {
+    const day = addISTDays(todayIST(), offset);
+    if (!offDays.includes(istWeekday(day)) && !day.endsWith("-10-02")) days.push(day);
+  }
+  if (days.length < count) throw new Error("not enough working days in the next week");
+  return days;
 }
 
 type Created = {
@@ -483,6 +513,182 @@ test.describe("the task lists, the flows", () => {
     await toCheck.click();
     await expect(page).toHaveURL(/\/tasks\/all\?state=review$/);
   });
+
+  test("Upcoming shoots and visits (S2): Admins and the Crew, never the Owner; listed once; each row its time and place", async ({
+    page,
+  }, info) => {
+    // v6.5 S2 (owner 19 Dec 2026): the open event tasks the viewer sees from today to six days
+    // ahead, soonest first; for Admins between Needs you and Open tasks, for the Crew first in My
+    // tasks; listed once (the Crew keep "Not noted"); for every role an event task's row says its
+    // day, time and place instead of "Due …"; All tasks' column is "When".
+    const prefix = prefixOf(info);
+    await removeTasksTitled(prefix);
+    const who = people(info);
+    const [staffId, coordId] = [
+      await memberIdOf(who.staff.email),
+      await memberIdOf(who.coord.email),
+    ];
+    const [first, second] = (await eventDays(2)) as [string, string];
+    const due = istInstant(workingDay(8), "18:00");
+    const shootType = await taskTypeId("Shoot / Site Visit");
+    const cafe = await adminCreates(who.admin.email, {
+      title: `${prefix}cafe shoot`,
+      assignees: [staffId],
+      due,
+      type: shootType,
+      more: {
+        event_date: first,
+        event_start_at: istInstant(first, "14:00"),
+        event_end_at: istInstant(first, "16:00"),
+        location: "Riverside Cafe",
+      },
+    });
+    // Noted: without the section it would sit under the Crew's Due today or Upcoming.
+    await rpcAs(who.staff.email, PASSWORD, "task_acknowledge", { task_id: cafe });
+    const meeting = await adminCreates(who.admin.email, {
+      title: `${prefix}team meeting`,
+      assignees: [staffId],
+      due,
+      type: await taskTypeId("Meeting"),
+      more: {
+        event_date: second,
+        event_start_at: istInstant(second, "10:00"),
+        event_end_at: istInstant(second, "11:00"),
+      },
+    });
+    // Not noted for five hours: past the Admin's escalation time, so it needs the Admin too.
+    await serviceUpdate(`task_assignees?task_id=eq.${meeting}`, {
+      assigned_at: new Date(systemClock().getTime() - 5 * 3_600_000).toISOString(),
+    });
+    await adminCreates(who.admin.email, {
+      title: `${prefix}site visit`,
+      assignees: [coordId],
+      due,
+      type: shootType,
+      more: { event_date: second, location: "Harbour Road" },
+    });
+    const far = workingDay(20);
+    await adminCreates(who.admin.email, {
+      title: `${prefix}far shoot`,
+      assignees: [staffId],
+      due: istInstant(far, "18:00"),
+      type: shootType,
+      more: { event_date: far, location: "Hill Studio" },
+    });
+    const titles = (slot: string) =>
+      section(page, slot)
+        .locator('[data-slot="task-row-title"]')
+        .allInnerTexts()
+        .then((texts) => texts.filter((text) => text.startsWith(prefix)));
+    const metaOf = (slot: string, title: string) =>
+      section(page, slot)
+        .locator('[data-slot="task-row"]')
+        .filter({ hasText: title })
+        .locator('[data-slot="task-row-meta"]');
+
+    // An Admin: the section between Needs you and Open tasks, soonest first (an all-day one
+    // before a timed one on its day); a row's one line is the time, place and people, no deadline.
+    await signIn(page, who.admin.email, PASSWORD);
+    await page.goto("/tasks");
+    await expect
+      .poll(() => titles("tasks-upcoming"))
+      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
+    const cafeLine = metaOf("tasks-upcoming", `${prefix}cafe shoot`);
+    await expect(cafeLine).toContainText(
+      new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe · ${escaped(who.staff.name)}`),
+    );
+    await expect(cafeLine).not.toContainText("Due");
+    // An empty place is left out.
+    await expect(metaOf("tasks-upcoming", `${prefix}team meeting`)).toContainText(
+      new RegExp(`${TEN_TO_ELEVEN.source} · ${escaped(who.staff.name)}`),
+    );
+    const needsBox = await section(page, "tasks-needs-you").boundingBox();
+    const upcomingBox = await section(page, "tasks-upcoming").boundingBox();
+    const openBox = await section(page, "tasks-open").boundingBox();
+    expect(needsBox!.y).toBeLessThan(upcomingBox!.y);
+    expect(upcomingBox!.y).toBeLessThan(openBox!.y);
+    // Listed once: Open tasks leaves Upcoming's out and keeps the shoot beyond six days, its row
+    // led by its day and place; the one that needs the Admin stays under Needs you, its time too.
+    const open = section(page, "tasks-open");
+    await expect(open).toContainText(`${prefix}far shoot`);
+    for (const title of ["cafe shoot", "team meeting", "site visit"]) {
+      await expect(open).not.toContainText(`${prefix}${title}`);
+    }
+    const farLine = metaOf("tasks-open", `${prefix}far shoot`);
+    await expect(farLine).toContainText("All day · Hill Studio");
+    await expect(farLine).not.toContainText("Due");
+    const needsLine = metaOf("tasks-needs-you", `${prefix}team meeting`);
+    await expect(needsLine).toContainText(TEN_TO_ELEVEN);
+    await expect(needsLine).not.toContainText("Due");
+
+    // All tasks: the column is "When", an event's cell its day, time and place; no client is "—".
+    await section(page, "tasks-see-all").click();
+    await expect(page).toHaveURL(/\/tasks\/all$/);
+    await page.getByRole("searchbox", { name: "Search tasks" }).fill(`${prefix}cafe shoot`);
+    if (info.project.name === "desktop") {
+      await expect(page.getByRole("columnheader", { name: "When" })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "Deadline" })).toHaveCount(0);
+      const tableRow = page.getByRole("row").filter({ hasText: `${prefix}cafe shoot` });
+      await expect(tableRow).toContainText(new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe`));
+      await expect(tableRow).toContainText("—");
+      await expect(tableRow).not.toContainText("No client");
+    } else {
+      await expect(
+        page
+          .getByRole("link")
+          .filter({ hasText: `${prefix}cafe shoot` })
+          .filter({ visible: true }),
+      ).toContainText(new RegExp(`${TWO_TO_FOUR.source} · Riverside Cafe`));
+    }
+
+    // The Owner: no section on Tasks; All tasks says the event's time and place all the same.
+    await page.context().clearCookies();
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    await page.goto("/tasks");
+    await expect(pageHeader(page)).toHaveText(/Tasks/);
+    await expect(section(page, "tasks-team")).toBeVisible();
+    await expect(page.locator('[data-slot="tasks-upcoming"]')).toHaveCount(0);
+    await page.goto("/tasks/all");
+    await page.getByRole("searchbox", { name: "Search tasks" }).fill(`${prefix}team meeting`);
+    await expect(
+      page
+        .locator(":is(tr, a):visible")
+        .filter({ hasText: `${prefix}team meeting` })
+        .first(),
+    ).toContainText(TEN_TO_ELEVEN);
+
+    // The Crew: their own shoots and visits first, the meeting also under "Not noted" (where they
+    // note it, its time in place of the deadline), the noted shoot nowhere else.
+    await page.context().clearCookies();
+    await signIn(page, who.staff.email, PASSWORD);
+    await page.goto("/tasks");
+    await expect
+      .poll(() => titles("tasks-upcoming"))
+      .toEqual([`${prefix}cafe shoot`, `${prefix}team meeting`]);
+    await expect(section(page, "tasks-group-not_noted")).toContainText(`${prefix}team meeting`);
+    const notNotedLine = metaOf("tasks-group-not_noted", `${prefix}team meeting`);
+    await expect(notNotedLine).toContainText(TEN_TO_ELEVEN);
+    await expect(notNotedLine).not.toContainText("Due");
+    for (const group of ["due_today", "upcoming", "overdue", "changes_requested"]) {
+      await expect(
+        page
+          .locator(`[data-slot="tasks-group-${group}"]`)
+          .filter({ hasText: `${prefix}cafe shoot` }),
+      ).toHaveCount(0);
+    }
+    // A row opens the task; back returns to My tasks, the section in place.
+    await rowOf(page, `${prefix}cafe shoot`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${cafe}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(section(page, "tasks-upcoming")).toBeVisible();
+
+    // My Day: the not-noted meeting's row says its time, not "Due …".
+    await page.goto("/my-day");
+    const myDayLine = metaOf("my-day-group-not_noted", `${prefix}team meeting`);
+    await expect(myDayLine).toContainText(TEN_TO_ELEVEN);
+    await expect(myDayLine).not.toContainText("Due");
+  });
 });
 
 test.describe("the task lists, installed: back and large text", () => {
@@ -517,6 +723,35 @@ test.describe("the task lists, installed: back and large text", () => {
     await pickFilter(page, "overdue", "Overdue");
     await expect(page).toHaveURL(/\/tasks\/all\?state=all&overdue=overdue$/);
     // The filters' select sheets and the view changes add nothing: one back leaves the list.
+    await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
+  });
+
+  test("Tasks: an Upcoming shoot's row is a drill-down; back returns to Tasks", async ({
+    page,
+  }, info) => {
+    // v6.5 S2: the section adds no layer and no view control; its row opens the task.
+    const prefix = prefixOf(info);
+    await removeTasksTitled(prefix);
+    const who = people(info);
+    const staffId = await memberIdOf(who.staff.email);
+    const [day] = (await eventDays(1)) as [string];
+    const taskId = await adminCreates(who.admin.email, {
+      title: `${prefix}upcoming shoot`,
+      assignees: [staffId],
+      due: istInstant(workingDay(8), "18:00"),
+      type: await taskTypeId("Shoot / Site Visit"),
+      more: { event_date: day, location: "Studio" },
+    });
+    await runInstalled(page);
+    await signIn(page, who.admin.email, PASSWORD);
+    await expect(page).toHaveURL(/\/today$/);
+    await page.locator('[data-slot="bottom-nav"] [data-nav="tasks"]').click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await section(page, "tasks-upcoming")
+      .locator('[data-slot="task-row"]')
+      .filter({ hasText: `${prefix}upcoming shoot` })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
     await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
   });
 

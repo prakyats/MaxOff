@@ -4,7 +4,9 @@ import {
   addISTDays,
   formatDateTime,
   formatIST,
+  compactTime,
   formatTime,
+  timeRange,
   formatWallTime,
   isISODate,
   type ISODate,
@@ -528,12 +530,12 @@ export function approvalDetail(row: EodReport["approvals"][number]): string {
   return parts.join(" · ") || "No decision";
 }
 
-/** "10:00 am – 12:00 pm · Studio B · Kiran, Lata". */
+/** "10 am – 12 pm · Studio B · Kiran, Lata" (compact event time, owner 20 Dec 2026). */
 export function eventDetail(event: EodReport["tomorrow"]["events"][number]): string {
   const time = event.start_at
     ? event.end_at
-      ? `${formatTime(event.start_at)} – ${formatTime(event.end_at)}`
-      : formatTime(event.start_at)
+      ? timeRange(event.start_at, event.end_at)
+      : compactTime(event.start_at)
     : "All day";
   return [time, event.location, event.people.join(", ")].filter(Boolean).join(" · ");
 }

@@ -2,8 +2,8 @@ import { bookingTime } from "@/core/lib/booking-words";
 import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
 
 import type { EventTask } from "./dashboards";
-import type { TaskListRow } from "./lists";
-import { isFinal } from "./task";
+import type { MyGroup, MyTaskItem, TaskListRow } from "./lists";
+import { activeAssignees, isFinal } from "./task";
 
 /**
  * The Tasks tab's "Upcoming shoots and visits" (v6.5; plan unit 11; the approved sample S2, 19 Dec
@@ -54,6 +54,85 @@ export function upcomingEvents(
         startOf(a.event) - startOf(b.event) ||
         a.row.title.localeCompare(b.row.title),
     );
+}
+
+/**
+ * A list row's event as the section reads it, from the row's own read (the event columns ride in
+ * the list read: no read more); null for a task with no event.
+ */
+export function eventOf(row: TaskListRow): EventTask | null {
+  if (!row.event) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    state: row.state,
+    eventDate: row.event.date,
+    eventStartAt: row.event.startAt,
+    eventEndAt: row.event.endAt,
+    location: row.event.location,
+    clientId: row.clientId,
+    taskTypeId: row.taskTypeId,
+    primaryOwnerId: row.primaryOwnerId,
+    assigneeIds: activeAssignees(row.assignees).map((assignee) => assignee.memberId),
+  };
+}
+
+/** "Upcoming shoots and visits" from the list's own rows (`upcomingEvents` over their events). */
+export function upcomingFromRows(rows: readonly TaskListRow[], today: ISODate): UpcomingEvent[] {
+  return upcomingEvents(
+    rows.flatMap((row) => {
+      const event = eventOf(row);
+      return event ? [event] : [];
+    }),
+    rows,
+    today,
+  );
+}
+
+/**
+ * What leads a normal task row (every role, every list: the approved sample S2): an event task's
+ * day, time and place in place of "Due …"; undefined for any other task (the deadline leads).
+ */
+export function eventLead(row: TaskListRow, today: ISODate): string | undefined {
+  const event = eventOf(row);
+  return event ? upcomingWhen(event, today) : undefined;
+}
+
+/**
+ * An Upcoming row's one line: "Today · 2:00 pm – 4:00 pm · Riverside Cafe · Ravi Kumar" (day,
+ * time, place, people; an empty part left out), no deadline.
+ */
+export function upcomingLine(
+  item: UpcomingEvent,
+  today: ISODate,
+  nameOf: (id: string) => string,
+): string {
+  return [upcomingWhen(item.event, today), upcomingPeople(item.event, nameOf)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The Crew's "My tasks" groups without the shoots and visits Upcoming already lists (Q3), except
+ * "Not noted": they note them there (the owner, 19 Dec 2026). "With the reviewers" is a count that
+ * opens All tasks on its filter, never a list of rows, so it keeps them.
+ */
+export function withoutUpcoming(
+  groups: Readonly<Record<MyGroup, MyTaskItem[]>>,
+  onUpcoming: ReadonlySet<string>,
+): Record<MyGroup, MyTaskItem[]> {
+  const keep = (group: MyGroup) =>
+    group === "not_noted" || group === "with_reviewers"
+      ? groups[group]
+      : groups[group].filter((item) => !onUpcoming.has(item.row.id));
+  return {
+    not_noted: keep("not_noted"),
+    changes_requested: keep("changes_requested"),
+    overdue: keep("overdue"),
+    due_today: keep("due_today"),
+    upcoming: keep("upcoming"),
+    with_reviewers: keep("with_reviewers"),
+  };
 }
 
 /** The ids the other lists leave out (Q3). */
