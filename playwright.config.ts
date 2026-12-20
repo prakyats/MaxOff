@@ -100,6 +100,8 @@ const REVENUE_SPECS = /revenue\.spec\.ts$/;
 // v2.5 "Revenue every day": Billed, Adjust, planned values, Billing history, the Revenue page's
 // On hold and Mark all billed, the Owner's Today line, and an Admin kept away from all of it.
 const REVENUE_DAILY_SPECS = /revenue-daily\.spec\.ts$/;
+// The laptop sidebar's rail (owner 20 Dec 2026): the phone's bar unchanged at both widths.
+const SIDEBAR_RAIL_SPECS = /sidebar-rail\.spec\.ts$/;
 // v2.1 (kickoff 9 R1): a one-time project's last deliverable, "Mark done and complete project".
 const COMPLETE_PROMPT_SPECS = /complete-prompt\.spec\.ts$/;
 // v3.5 U4: the Owner's close screen (close, correct, Changed since close), Admin and Crew kept away.
@@ -257,6 +259,7 @@ export default defineConfig({
       // And the Owner's Revenue page (v2.1, 9.2): its figures, controls and the Admin kept away.
       // And the Owner's close screen (v3.5 U4): close, correct, its sheets and back at both widths.
       // And v2.5's billing rows, sheets, Revenue additions and Today line, installed at both widths.
+      // And the laptop sidebar's rail (20 Dec 2026): its cookie leaves the phone's bar unchanged.
       name: "mobile-lg",
       dependencies: ["setup"],
       testMatch: [
@@ -317,6 +320,7 @@ export default defineConfig({
         COMPLETE_PROMPT_SPECS,
         MONTH_CLOSE_SPECS,
         REVENUE_DAILY_SPECS,
+        SIDEBAR_RAIL_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },

@@ -170,7 +170,7 @@ export function PushBanner({
         data-slot="push-banner"
         data-state={permission}
         data-reason={bandKey}
-        className="pressable bg-muted text-foreground border-border fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-h)+var(--app-safe-bottom)+var(--app-offline-h,0px))] z-30 grid min-h-11 border-t px-4 py-1.5 text-left text-sm md:left-60"
+        className="pressable bg-muted text-foreground border-border fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-h)+var(--app-safe-bottom)+var(--app-offline-h,0px))] z-30 grid min-h-11 border-t px-4 py-1.5 text-left text-sm md:left-(--app-sidebar-w)"
       >
         {BAND_KEYS.map((key) => {
           const shown = key === bandKey;

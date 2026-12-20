@@ -24,7 +24,10 @@ const CLASSES: Record<NavBadgePlace, string> = {
   // or the screen's edge. The 2 px ring is the bar's background, so it reads punched out in either theme.
   bell: BELL_PILL,
   topbar: BELL_PILL,
-  list: "bg-brand text-brand-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-none font-semibold tabular-nums",
+  // In the sidebar's rail (owner 20 Dec 2026) the count becomes a 16 px disc on the icon's
+  // corner, punched out of the rail like the bar's. While the sidebar changes width it is gone at
+  // once (it would cross the row), and fades back in where it lands.
+  list: "bg-brand text-brand-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-none font-semibold tabular-nums transition-opacity duration-[120ms] group-data-[quiet]/sidebar:opacity-0 group-data-[quiet]/sidebar:transition-none motion-reduce:transition-none group-data-[state=rail]/sidebar:ring-sidebar group-data-[state=rail]/sidebar:text-count group-data-[state=rail]/sidebar:absolute group-data-[state=rail]/sidebar:top-0.5 group-data-[state=rail]/sidebar:right-0.5 group-data-[state=rail]/sidebar:ml-0 group-data-[state=rail]/sidebar:h-4 group-data-[state=rail]/sidebar:min-w-4 group-data-[state=rail]/sidebar:px-[3px] group-data-[state=rail]/sidebar:ring-2",
   sheet:
     "bg-brand text-brand-foreground flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold",
 };

@@ -47,12 +47,12 @@ export default async function LeaveLayout({ children }: { children: ReactNode })
   return (
     <>
       <PageHeader
-        title="Attendance & leave"
+        title="Attendance"
         description={DESCRIPTION}
         help={DESCRIPTION}
         actions={<RequestLeaveButton today={todayIST()} balance={balance} />}
       />
-      <LeaveTabs tabs={LEAVE_TABS} label="Attendance and leave" />
+      <LeaveTabs tabs={LEAVE_TABS} label="Attendance" />
       {children}
     </>
   );

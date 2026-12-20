@@ -54,8 +54,8 @@ describe("navFor", () => {
       "My Day",
       "Tasks",
       "Calendar",
-      "Attendance & leave",
-      "Extra work & expenses",
+      "Attendance",
+      "Claims",
       "Me",
     ]);
     // Alerts is the bell at the top for every role since 5B decision 1.

@@ -17,8 +17,8 @@ const DESCRIPTION = "Note overtime and days off worked, and claim what you spent
 export default function WorkLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <PageHeader title="Extra work & expenses" description={DESCRIPTION} help={DESCRIPTION} />
-      <LeaveTabs tabs={WORK_TABS} label="Extra work and expenses" />
+      <PageHeader title="Claims" description={DESCRIPTION} help={DESCRIPTION} />
+      <LeaveTabs tabs={WORK_TABS} label="Claims" />
       {children}
     </>
   );

@@ -17,7 +17,7 @@ import { LeaveRequestList } from "@/modules/leave/components/leave-request-list"
 
 import { LeavePager } from "../leave-nav";
 
-export const metadata: Metadata = { title: "Attendance & leave" };
+export const metadata: Metadata = { title: "Attendance" };
 
 /**
  * The member's own leave requests, newest first, 20 at a time (the layout holds the header and
