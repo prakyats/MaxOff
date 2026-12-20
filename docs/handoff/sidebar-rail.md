@@ -28,7 +28,7 @@ Branch `sidebar-rail`, from `main` 480b468. Owner-approved 20 Dec 2026, no desig
 Built locally with the owner's direction (toggle at the logo row, fade-then-move, Ctrl/⌘+\\); specs green locally. Next: pnpm check → advisor push approval → PR run (A/B: every route, every role, shared layout changed) → builder walk at 1100/1280/1440 → READY.
 
 ## Watch items for the PR run (20 Dec 2026, local)
-- **First-load JS:** `/tasks/[id]` 834.7 KB of 835.0 (tightest); `/calendar` 698.6/712, `/today` 653.1/670. That's why the move, tooltips and shortcut live in `sidebar-rail.ts`, loaded on first use; only `sidebar-rail-boot.tsx` ships with the page.
+- **First-load JS (after merging main 5055dbe, v6.0):** `/calendar` 697.6/712 KB, `/today` 653.6/670, `/tasks/[id]` 775.0/835 (it was 834.7 before v6.0's merge; the move, tooltips and shortcut stay in `sidebar-rail.ts`, loaded on first use, and only `sidebar-rail-boot.tsx` ships with each screen).
 - **`tap-feedback.spec.ts:257` pressed state ≤ 100 ms** is noisy on this container: over 100 ms on main 10/30 runs, on the branch 15/30 (paired, same machine). Not a clear difference here; if the PR run shows it red, it's the first thing to look at.
-- **pgTAP `12_owner_review_lock_order` #20** fails locally on Sunday 20 Dec (start day on the weekly off day); the branch has no SQL.
+- **pgTAP:** all pass on the merged head (`12_owner_review_lock_order` #20 failed earlier on Sunday morning before the merge; the branch has no SQL).
 - Phone-width report specs (`mobile.spec:329` end-of-day/client-work, `loading-screens` /reports?tasks) went red only when run beside instant-skeleton's fixtures; the same command passes on the branch and on main.
