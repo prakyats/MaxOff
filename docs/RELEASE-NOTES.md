@@ -33,6 +33,32 @@ time and place, on Tasks and My Day, and shorter times everywhere ("Due 6 pm", "
 **After the release, on its own:** nothing runs; two expand-only migrations: `v65_team_view_reads` adds the two reads
 People uses, and `v65_compact_db_times` makes the times in new alerts short.
 
+## Laptop sidebar: slimmer, with an icon rail (`sidebar-rail`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;
+phones keep their bottom bar.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A slimmer sidebar.** As narrow as each role's own longest row allows, every label whole: 184 px for the
+  Owner and Admins, 156 px for the Crew (it was 240). Two names are shorter everywhere (sidebar,
+  More, Me, page titles, the guide): **"Attendance & leave" is now "Attendance"** and **"Extra work &
+  expenses" is now "Claims"**. Their tabs are unchanged (Leave requests · Attendance, Extra work · Expenses).
+- **Collapse it to icons.** A small panel button at the top right of the sidebar, beside "MaxOff", shrinks it
+  to a 64 px row of icons; the page gets the room. Point at an icon for its name; counts stay on the icons;
+  the screen you are on stays marked. Point at (or tab to) the M at the top and it becomes the expand button.
+  **Ctrl+\\ (⌘\\ on a Mac)** switches both ways, except while typing in a field.
+- **Smooth, and remembered.** The names fade, then the sidebar slides (about a fifth of a second); opening, it
+  slides, then the names fade in. Each computer remembers its choice, and pages load at the right width with
+  no jump. With "reduce motion" on, it switches at once. The back button is unaffected.
+- **Fixed v6.0 walk items:** on a laptop, a page's top-right button (e.g. Attendance's Request leave) no longer
+  covers the bell and photo when the page is scrolled; on a phone's month, a day with only a leave request
+  shows an amber bar, not a grey one, and the full month shows the person's photo with an hourglass (the words
+  "Requested" where there is room, in the day sheet and for a screen reader). The Owner's tab title for one person's
+  attendance and leave says "Name · Attendance".
+
+### What happens on its own
+- Nothing: no database change, no job.
+
 ## v6.0: Admin calendar
 
 **Not released yet.** Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its

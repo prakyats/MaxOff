@@ -19,7 +19,7 @@ import { LeavePager } from "../../../leave/leave-nav";
 import { assertMemberId, loadHistoryPerson } from "../person";
 
 /**
- * The tab names the person, then this view ("Prishit Shetty · Attendance & leave · MaxOff"), from
+ * The tab names the person, then this view ("Prishit Shetty · Attendance · MaxOff"), from
  * `loadHistoryPerson` (`loadPerson` and the session's member row).
  * Next resolves metadata on a prefetch too; the layout's header makes the same `cache()`d
  * `loadPerson` on it, so the title adds no read to a prefetch (P2 item 6).
@@ -30,7 +30,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const person = await loadHistoryPerson((await params).id);
-  return { title: `${displayName(person.fullName)} · Attendance & leave` };
+  return { title: `${displayName(person.fullName)} · Attendance` };
 }
 
 /**

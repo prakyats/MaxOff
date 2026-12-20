@@ -5,11 +5,11 @@ export const LEAVE_FIT = "data-leave-fit";
 
 /**
  * On a leave label (`data-leave-fit`): one line, clipped (never an ellipsis), and only the
- * wording its `data-leave-fit` names shown (long until measured): `long`, `short`, `photo` or
- * `face`.
+ * wording its `data-leave-fit` names shown (long until measured): `long`, `short`, `photo`,
+ * `status` (a waiting request's "Requested" alone) or `face`.
  */
 export const LEAVE_FIT_LABEL =
-  "overflow-hidden whitespace-nowrap [&:not([data-leave-fit=long])_[data-leave-word=long]]:hidden [&:not([data-leave-fit=short])_[data-leave-word=short]]:hidden [&:not([data-leave-fit=photo])_[data-leave-word=photo]]:hidden [&:not([data-leave-fit=face])_[data-leave-word=face]]:hidden";
+  "overflow-hidden whitespace-nowrap [&:not([data-leave-fit=long])_[data-leave-word=long]]:hidden [&:not([data-leave-fit=short])_[data-leave-word=short]]:hidden [&:not([data-leave-fit=photo])_[data-leave-word=photo]]:hidden [&:not([data-leave-fit=status])_[data-leave-word=status]]:hidden [&:not([data-leave-fit=face])_[data-leave-word=face]]:hidden";
 
 /**
  * The wordings in the order they are tried: the first that fits on its one line wins. `face`, the
@@ -17,7 +17,7 @@ export const LEAVE_FIT_LABEL =
  * even for the photo and the icon (the bar's striped leave tone says leave; the box's name says it in
  * words). A label without a rung's span skips it.
  */
-const RUNGS = ["long", "short", "photo", "face"] as const;
+const RUNGS = ["long", "short", "photo", "status", "face"] as const;
 
 /**
  * Picks each leave label's wording under `root` (v1.8, owner 23 Oct: a leave bar never truncates

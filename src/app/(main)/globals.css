@@ -381,6 +381,28 @@
     --app-safe-bottom: env(safe-area-inset-bottom, 0px);
     /* The top edge the navigation progress bar sits on (below the notch or status bar). */
     --app-safe-top: env(safe-area-inset-top, 0px);
+    /* The laptop sidebar's width (`Sidebar`, md up; owner 20 Dec 2026): full, or the icon-only
+     * rail below. Anything docked beside the sidebar (the push band) starts at its edge. */
+    --app-sidebar-w: 11.5rem;
+  }
+  /* The full width follows each role's own widest row (owner 20 Dec 2026): the Owner's and an
+   * Admin's "Approvals" with a "99+" count, 184 px; the Crew's "Tasks" with one (and "Attendance"),
+   * 156 px; the logo row with the toggle fits in either. The shell names the role (`AppShell`). */
+  [data-slot="app-shell"] {
+    --app-sidebar-full: 11.5rem;
+    --app-sidebar-w: var(--app-sidebar-full);
+  }
+  [data-slot="app-shell"][data-role="staff"] {
+    --app-sidebar-full: 9.75rem;
+  }
+  /* The rail: the shell carries the device's choice as the server drew it (`AppShell`), and once
+   * the page runs, the sidebar's own state on <html> (`sidebar-rail.ts`, after a toggle) wins over it. */
+  [data-slot="app-shell"][data-sidebar="rail"],
+  html[data-sidebar="rail"] [data-slot="app-shell"] {
+    --app-sidebar-w: 4rem;
+  }
+  html[data-sidebar="full"] [data-slot="app-shell"] {
+    --app-sidebar-w: var(--app-sidebar-full);
   }
   /* The offline banner's band (`OfflineBanner`): what is docked at the bottom sits above it. */
   html[data-offline] {

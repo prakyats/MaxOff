@@ -10,7 +10,7 @@ import { getClaimSetup, listOwnClaims } from "@/modules/expenses";
 import { AddExpenseButton } from "@/modules/expenses/components/add-expense-button";
 import { OwnClaimsList } from "@/modules/expenses/components/own-claims-list";
 
-export const metadata: Metadata = { title: "Extra work & expenses" };
+export const metadata: Metadata = { title: "Claims" };
 
 /**
  * The member's own expense claims (PRODUCT §4.18, WORKFLOWS §2a, 3b.3), the second view of

@@ -20,6 +20,7 @@ import {
 import type { NavBadgePlace } from "./nav-badge";
 import { NavCount } from "./nav-count";
 import { Sidebar } from "./sidebar";
+import type { SidebarState } from "./sidebar-state";
 import { TopBar } from "./top-bar";
 import type { ShellViewer } from "./viewer";
 
@@ -34,7 +35,8 @@ const NO_UNREAD: Promise<ServerUnread | null> = Promise.resolve(null);
  * the page's own title bar (L4: no brand bar above it). Nobody opens a drawer to reach a screen
  * they use every day.
  *
- * **Tablet and desktop** (`md` up): the sidebar, unchanged.
+ * **Tablet and desktop** (`md` up): the sidebar, full or the icon-only rail (`sidebar`, the
+ * device's choice read by the layout from its cookie; owner 20 Dec 2026).
  *
  * `logoutSheetItem` is an optional sign-out action in the More sheet (the laptop's account menu,
  * which took `logoutItem`, went in v3.4: the avatar links to Me). `core/auth` owns it and the app
@@ -55,6 +57,7 @@ export function AppShell({
   logoutSheetItem,
   badges = NO_BADGES,
   unread = NO_UNREAD,
+  sidebar = "full",
   children,
 }: {
   viewer: ShellViewer;
@@ -62,6 +65,8 @@ export function AppShell({
   badges?: Promise<NavBadges>;
   /** The bell's count with the server's clock (`readUnread()`); null when it could not be read. */
   unread?: Promise<ServerUnread | null>;
+  /** The laptop sidebar's width on this device (`sidebar-state.ts`). */
+  sidebar?: SidebarState;
   children: ReactNode;
 }) {
   const items = navFor(viewer.role);
@@ -99,6 +104,10 @@ export function AppShell({
     <BellCountProvider count={bell}>
       <div
         data-slot="app-shell"
+        // The laptop sidebar's width (`--app-sidebar-w`, globals.css), for it and the push band.
+        data-sidebar={sidebar}
+        // Each role's full sidebar is as narrow as its own widest row (globals.css).
+        data-role={viewer.role}
         className="bg-background text-foreground flex min-h-dvh"
         // The page title bar reads this to decide whether to carry the bell: when the bottom bar
         // already has an Alerts destination, a second bell is noise. Since 5B decision 1 no
@@ -113,7 +122,12 @@ export function AppShell({
           Skip to content
         </a>
         <MobileChrome />
-        <Sidebar home={home} items={items} badges={byKey(items, (key) => count([key], "list"))} />
+        <Sidebar
+          home={home}
+          items={items}
+          state={sidebar}
+          badges={byKey(items, (key) => count([key], "list"))}
+        />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar
             viewer={viewer}
