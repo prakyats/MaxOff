@@ -152,12 +152,16 @@ function Count({ label, value, slot }: { label: string; value: number; slot: str
 }
 
 function Line({ line, short }: { line: TeamLine; short: (name: string) => string }) {
+  // A booking reads its time and who booked it; the type's colour dot says the type, and its name
+  // is in the tooltip and for screen readers (owner 20 Dec 2026). If the words still do not fit,
+  // they wrap to a second line: the time and "booked by" are never cut.
+  const said = line.typeName ? `${line.typeName} ${line.card}` : line.card;
   return (
     <li
       data-slot="team-today-line"
       data-kind={line.kind}
       data-member={line.memberId}
-      className="flex h-9 min-w-0 items-center gap-2 text-sm"
+      className="flex min-h-9 min-w-0 items-center gap-2 py-1.5 text-sm"
     >
       <span
         aria-hidden
@@ -169,9 +173,10 @@ function Line({ line, short }: { line: TeamLine; short: (name: string) => string
         {short(line.name)}
       </span>
       <span
-        title={`${line.name} · ${line.text}`}
+        data-slot="team-today-words"
+        title={`${line.name} · ${said}`}
         className={cn(
-          "min-w-0 truncate text-xs",
+          "min-w-0 text-xs",
           line.kind === "free"
             ? "text-success"
             : line.kind === "requested"
@@ -179,7 +184,8 @@ function Line({ line, short }: { line: TeamLine; short: (name: string) => string
               : "text-muted-foreground",
         )}
       >
-        {line.text}
+        {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
+        {line.card}
       </span>
     </li>
   );

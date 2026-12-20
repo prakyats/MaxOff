@@ -116,6 +116,17 @@ describe("Team today (v6.5 S1)", () => {
     expect(TEAM_FIRST_LINES).toBe(5);
   });
 
+  it("the card's words leave the type out; its name stays for the tooltip (owner 20 Dec 2026)", () => {
+    const team = teamToday(source(day), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
+    const ravi = team.lines.find((line) => line.memberId === "ravi");
+    expect(ravi?.card).toBe("2 – 4 pm · booked by Asha");
+    expect(ravi?.typeName).toBe("Shoot");
+    expect(ravi?.text).toBe("Shoot 2 – 4 pm · booked by Asha");
+    const kiran = team.lines.find((line) => line.memberId === "kiran");
+    expect(kiran?.card).toBe(kiran?.text);
+    expect(kiran?.typeName).toBeNull();
+  });
+
   it("names who booked it by the short name it is given (owner 20 Dec 2026)", () => {
     const clash = teamToday(source(day), DAY, NOW, {
       shortName: nameShortener(["Asha Nair", "Asha Rao"]),

@@ -23,8 +23,15 @@ export type TeamLine = {
   /** The full name: the line shows the first name, the full name on hover. */
   name: string;
   kind: "booked" | "free" | "leave" | "half" | "requested";
-  /** "Shoot 2:00 pm – 4:00 pm · booked by Asha", "Free from 1:00 pm", "On leave". */
+  /** "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). */
   text: string;
+  /**
+   * The card's words: a booking without its type, "2 – 4 pm · booked by Asha" (owner 20 Dec 2026:
+   * the type's colour dot says it; the type name goes to the tooltip and screen readers); else `text`.
+   */
+  card: string;
+  /** A booking's type name ("Shoot / Site Visit"), for the card's tooltip; null for anything else. */
+  typeName: string | null;
   /** The booking type's colour, for its dot; null for anything else. */
   color: string | null;
 };
@@ -111,6 +118,10 @@ export function teamToday(
           ]
             .filter(Boolean)
             .join(" · "),
+          card: [bookingTime(named), byWords(named.by, options.shortName ?? asGiven)]
+            .filter(Boolean)
+            .join(" · "),
+          typeName: named.typeName ?? BOOKING_FALLBACK_TYPE,
           color: named.color,
         },
       });
@@ -127,22 +138,48 @@ export function teamToday(
     // The Owner is named only while booked (6b.2).
     if (owner.has(person.id)) continue;
     if (kind === "half") {
-      away.push({ ...base, kind: "half", text: "Half day", color: null });
+      away.push({
+        ...base,
+        kind: "half",
+        text: "Half day",
+        card: "Half day",
+        typeName: null,
+        color: null,
+      });
     } else if (kind !== undefined) {
-      away.push({ ...base, kind: "leave", text: "On leave", color: null });
+      away.push({
+        ...base,
+        kind: "leave",
+        text: "On leave",
+        card: "On leave",
+        typeName: null,
+        color: null,
+      });
     } else if (requested.has(person.id)) {
-      away.push({ ...base, kind: "requested", text: "Leave requested", color: null });
+      away.push({
+        ...base,
+        kind: "requested",
+        text: "Leave requested",
+        card: "Leave requested",
+        typeName: null,
+        color: null,
+      });
     } else {
       // Booked earlier today and done: free from the end of the last one.
       const last = bookings.at(-1);
       const from = last ? endOf(last) : Number.NEGATIVE_INFINITY;
       freeNow += 1;
+      const freeWords = last
+        ? `Free from ${compactTime(new Date(from).toISOString())}`
+        : "Free all day";
       free.push({
         from,
         line: {
           ...base,
           kind: "free",
-          text: last ? `Free from ${compactTime(new Date(from).toISOString())}` : "Free all day",
+          text: freeWords,
+          card: freeWords,
+          typeName: null,
           color: null,
         },
       });
@@ -195,7 +232,11 @@ export function peopleToday(
     out.set(
       line.memberId,
       line.kind === "leave" && backOn
-        ? { ...line, text: `On leave · back ${dayName(backOn)}` }
+        ? {
+            ...line,
+            text: `On leave · back ${dayName(backOn)}`,
+            card: `On leave · back ${dayName(backOn)}`,
+          }
         : line,
     );
   }

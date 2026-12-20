@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -31,6 +31,17 @@ import { addISTDays, istInstant, systemClock, timeRange, todayIST } from "../src
 const SHOOT = "Shoot / Site Visit";
 
 const prefixOf = (info: TestInfo) => `Team v65 ${info.project.name} `;
+
+/** A line's words as seen: without the screen-reader-only type name. */
+const seen = (line: Locator) =>
+  line.locator('[data-slot="team-today-words"]').evaluate((el) =>
+    [...el.childNodes]
+      .filter((node) => !(node instanceof HTMLElement && node.classList.contains("sr-only")))
+      .map((node) => node.textContent ?? "")
+      .join(""),
+  );
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function pad(value: number): string {
   return String(value).padStart(2, "0");
@@ -140,7 +151,14 @@ test.describe("Team today (v6.5)", () => {
     }
     const line = (id: string) => card.locator(`[data-slot="team-today-line"][data-member="${id}"]`);
     await expect(line(fx.crewId)).toHaveAttribute("data-kind", "booked");
-    await expect(line(fx.crewId)).toContainText(`Shoot / Site Visit ${fx.time} · booked by Owner`);
+    // The type's name is not shown (its colour dot says it); it stays for screen readers and the
+    // tooltip (owner 20 Dec 2026).
+    await expect(seen(line(fx.crewId))).resolves.toBe(`${fx.time} · booked by Owner`);
+    await expect(line(fx.crewId).locator(".sr-only")).toHaveText("Shoot / Site Visit");
+    await expect(line(fx.crewId).locator('[data-slot="team-today-words"]')).toHaveAttribute(
+      "title",
+      new RegExp(`Shoot / Site Visit ${escapeRegExp(fx.time)} · booked by Owner$`),
+    );
     await expect(line(fx.askerId)).toHaveAttribute("data-kind", "requested");
     await expect(line(fx.askerId)).toContainText("Leave requested");
     await expect(line(fx.freelancerId)).toHaveCount(0);
@@ -160,7 +178,7 @@ test.describe("Team today (v6.5)", () => {
     await page.goto("/today");
     const card = await openCard(page);
     const line = card.locator(`[data-slot="team-today-line"][data-member="${fx.crewId}"]`);
-    await expect(line).toContainText(`Shoot / Site Visit ${fx.time} · booked by you`);
+    await expect(seen(line)).resolves.toBe(`${fx.time} · booked by you`);
     await expect(
       card.locator(`[data-slot="team-today-line"][data-member="${fx.freelancerId}"]`),
     ).toHaveCount(0);
