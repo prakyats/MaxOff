@@ -10,7 +10,7 @@ import { ExtraWorkNotesList, getNoteDays, listOwnNotes } from "@/modules/attenda
 import { AddNoteButton } from "@/modules/attendance/components/add-note-button";
 import { CompLeaveCard, getCompBalance, listCredits } from "@/modules/leave";
 
-export const metadata: Metadata = { title: "Extra work & expenses" };
+export const metadata: Metadata = { title: "Claims" };
 
 /**
  * The member's extra work (PRODUCT §4.3a, 3b.2), the first view of Extra work & expenses (5B; the layout

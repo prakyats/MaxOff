@@ -18,15 +18,17 @@ const FOOT_ROW =
 /**
  * Desktop sidebar for every role (hidden below `md`; the Crew's is 5B decision 5).
  *
- * **Two widths** (owner 20 Dec 2026): the full sidebar (14 rem: the longest label, "Extra work &
- * expenses", whole) and an icon-only **rail** (4 rem); it never hides. `state` comes from the
+ * **Two widths** (owner 20 Dec 2026): the full sidebar at the least the labels allow (11.5 rem,
+ * 184 px: "Approvals" with a "99+" count, the widest row once "Attendance & leave" and "Extra work
+ * & expenses" became "Attendance" and "Claims"; the logo row fits within it) and an icon-only
+ * **rail** (4 rem); it never hides. Both are fixed: a window resized or zoomed never squeezes it. `state` comes from the
  * device's cookie (`sidebar-state.ts`), read by the layout, so the server draws the right width
  * and nothing moves when the page loads. The width lives in `--app-sidebar-w` (globals.css),
  * which anything docked beside the sidebar reads.
  *
  * **Nothing but the width moves.** Every icon keeps its x in both widths (24–40 px: 12 px of
  * sidebar padding, 12 px of row padding; the rail's centre is 32 px), and the M mark keeps its
- * place at the top (18 px in). The rows keep their order, icons and look. In the rail, labels
+ * place at the top (18 px in, 1.125 rem so it holds at any text size). The rows keep their order, icons and look. In the rail, labels
  * become screen-reader text (each icon keeps its label as its name), counts become a disc on the
  * icon, the active item keeps its fill and bar.
  *
@@ -59,17 +61,21 @@ export function Sidebar({
       data-state={state}
       className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
     >
-      <div data-slot="sidebar-head" className="relative flex h-14 shrink-0 items-center pl-[18px]">
+      <div
+        data-slot="sidebar-head"
+        className="relative flex h-14 shrink-0 items-center pl-[1.125rem]"
+      >
         {/* In the rail the toggle draws the mark at this same place, so the link steps aside. */}
-        <Brand href={home} className="group-data-[state=rail]/sidebar:invisible" />
-        {/* The collapse toggle (owner 20 Dec 2026). Its name says what it does next. */}
+        <Brand href={home} className="gap-1.5 group-data-[state=rail]/sidebar:invisible" />
+        {/* The collapse toggle (owner 20 Dec 2026). Its name says what it does next. A 32 px box
+            (owner: squeeze the logo row) with a 44 px target (the ::before reaches 6 px out). */}
         <button
           type="button"
           data-slot="sidebar-toggle"
           aria-controls={SIDEBAR_ID}
           aria-expanded={state === "full"}
           aria-keyshortcuts="Control+\ Meta+\"
-          className="group/toggle pressable text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring absolute top-1.5 right-2 flex size-11 items-center justify-center rounded-md transition-colors outline-none group-data-[state=rail]/sidebar:right-auto group-data-[state=rail]/sidebar:left-2.5 focus-visible:ring-2"
+          className="group/toggle pressable text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring absolute top-3 right-1.5 flex size-8 items-center justify-center rounded-md transition-colors outline-none group-data-[state=rail]/sidebar:right-auto group-data-[state=rail]/sidebar:left-4 before:absolute before:-inset-1.5 before:content-[''] focus-visible:ring-2"
         >
           <PanelLeftCloseIcon
             aria-hidden

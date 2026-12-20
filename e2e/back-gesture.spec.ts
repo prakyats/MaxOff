@@ -670,7 +670,7 @@ test.describe("installed: overlays and view controls", () => {
       await expectBackStack(page, [{ url: /\/my-day$/ }, { url: /^about:blank$/ }]);
     });
 
-    test("Me → Extra work & expenses (5B): its tabs never add history; back returns to Me, then My Day", async ({
+    test("Me → Claims (5B): its tabs never add history; back returns to Me, then My Day", async ({
       page,
     }) => {
       await runInstalled(page);
@@ -686,7 +686,7 @@ test.describe("installed: overlays and view controls", () => {
       await expectBackStack(page, [{ url: /\/me$/ }, { url: /\/my-day$/ }]);
     });
 
-    test("Me (V5b restructure): Attendance & leave from My work pushes; the sign-out confirmation closes on back", async ({
+    test("Me (V5b restructure): Attendance from My work pushes; the sign-out confirmation closes on back", async ({
       page,
     }) => {
       await runInstalled(page);

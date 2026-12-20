@@ -38,7 +38,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "There is no tab for your own leave. It lives on Me, under Attendance & leave.",
+              text: "There is no tab for your own leave. It lives on Me, under Attendance.",
             },
             {
               kind: "text",
@@ -65,14 +65,14 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance & leave and Extra work & expenses are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance & leave, Extra work & expenses), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance, Claims), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell to open Alerts.",
                 "Tap Me (in the More sheet on a phone; on a laptop, your photo at the top right).",
-                "Under My work, pick the row you need, for example Attendance & leave.",
+                "Under My work, pick the row you need, for example Attendance.",
               ],
             },
             {
@@ -212,7 +212,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Your days are on Me, under Attendance & leave, on the Attendance tab, a month at a time. Each row has the start and end times; on a working day, a start or end time that was never recorded reads “Not recorded”.",
+              text: "Your days are on Me, under Attendance, on the Attendance tab, a month at a time. Each row has the start and end times; on a working day, a start or end time that was never recorded reads “Not recorded”.",
             },
             {
               kind: "note",
@@ -229,12 +229,12 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your leave is on Me, under Attendance & leave.",
+              text: "Your leave is on Me, under Attendance.",
             },
             {
               kind: "steps",
               steps: [
-                "Open Me, then Attendance & leave.",
+                "Open Me, then Attendance.",
                 "On the Leave requests tab, tap Request leave.",
                 "Choose the Kind of leave: Leave, Half day or Comp leave. With half a day of comp leave you can also choose “Full day: ½ comp + ½ leave” and pick which half is comp.",
                 "If you have comp leave, the line above the dates says how much is left. Pick the Date, or the First day and Last day (an empty one reads “Choose a date”; tap it to open the calendar); MaxOff shows how long it is under them, such as “2 days”.",
@@ -250,7 +250,7 @@ export const ADMIN_GUIDE: Guide = {
               text: "Comp leave appears in the list only when you have credit to use. One day can have its morning and its afternoon off as two half days of different kinds; MaxOff says which half is already taken.",
             },
           ],
-          link: { href: "/leave", label: "Open Attendance & leave" },
+          link: { href: "/leave", label: "Open Attendance" },
           keywords: ["holiday", "time off", "half day", "comp leave", "vacation"],
         },
         {
@@ -265,7 +265,7 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Open Me, then Attendance & leave.",
+                "Open Me, then Attendance.",
                 "Find the request on the Leave requests tab.",
                 "Tap Change, Ask to cancel or Withdraw.",
                 "Confirm.",
@@ -284,7 +284,7 @@ export const ADMIN_GUIDE: Guide = {
               text: "Each request row shows only what you can do next.",
             },
           ],
-          link: { href: "/leave", label: "Open Attendance & leave" },
+          link: { href: "/leave", label: "Open Attendance" },
           keywords: ["withdraw", "cancel leave", "status", "waiting", "approved"],
         },
         {
@@ -294,12 +294,12 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me has a row called Extra work & expenses, with two tabs: Extra work and Expenses.",
+              text: "Me has a row called Claims, with two tabs: Extra work and Expenses.",
             },
             {
               kind: "steps",
               steps: [
-                "Open Me, then Extra work & expenses.",
+                "Open Me, then Claims.",
                 "Choose the Extra work or Expenses tab.",
                 "Add your entry and send it.",
               ],
@@ -313,7 +313,7 @@ export const ADMIN_GUIDE: Guide = {
               text: "You see only your own entries.",
             },
           ],
-          link: { href: "/leave/extra-work", label: "Open Extra work & expenses" },
+          link: { href: "/leave/extra-work", label: "Open Claims" },
           keywords: ["overtime", "expenses", "claim", "extra work"],
         },
       ],

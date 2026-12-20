@@ -34,7 +34,7 @@ export function Brand({ href, className }: { href: string; className?: string })
       )}
     >
       <BrandMark />
-      <span className="text-sm font-semibold tracking-tight transition-opacity duration-[120ms] group-data-[quiet]/sidebar:opacity-0 group-data-[state=rail]/sidebar:opacity-0 motion-reduce:transition-none">
+      <span className="text-sm font-semibold tracking-tight transition-opacity duration-[120ms] group-data-[quiet]/sidebar:opacity-0 group-data-[state=rail]/sidebar:hidden motion-reduce:transition-none">
         MaxOff
       </span>
     </Link>

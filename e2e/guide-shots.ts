@@ -830,7 +830,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: "/leave/attendance",
     highlight: (page) => slot(page, "leave-tabs").getByRole("link", { name: "Attendance" }),
     crop: main,
-    alt: "Attendance and leave with the Attendance tab highlighted, showing this month's days.",
+    alt: "Attendance with the Attendance tab highlighted, showing this month's days.",
   },
   {
     id: "staff/my-tasks",

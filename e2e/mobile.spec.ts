@@ -476,20 +476,11 @@ test.describe("More, for Owner and Admin", () => {
         const sheet = page.locator('[data-slot="more-sheet"]');
         await expect(sheet).toBeVisible();
         // The rest of the navigation, in the same priority order as the bar, then the profile.
-        // N1 (V4): the Admin's own Attendance & leave and Extra work & expenses too. Help (the
+        // N1 (V4): the Admin's own Attendance and Claims too. Help (the
         // guide) under Me (V5b, PP-phone-1).
         await expect(sheet.getByRole("link")).toHaveText(
           role === "admin"
-            ? [
-                "Reports",
-                "Clients",
-                "People",
-                "Attendance & leave",
-                "Extra work & expenses",
-                "Settings",
-                "Me",
-                "Help",
-              ]
+            ? ["Reports", "Clients", "People", "Attendance", "Claims", "Settings", "Me", "Help"]
             : ["Reports", "Clients", "People", "Settings", "Me", "Help"],
         );
         // "Sign out of this device" lives under Me only (kickoff 3b decision 1): nothing here.
@@ -584,9 +575,7 @@ test.describe("More, for Owner and Admin", () => {
   test.describe("as staff", () => {
     test.use({ storageState: storageStateFor("staff") });
 
-    test("Staff have no More: their five tabs, and Extra work & expenses on Me", async ({
-      page,
-    }) => {
+    test("Staff have no More: their five tabs, and Claims on Me", async ({ page }) => {
       await page.goto("/my-day");
       await expect(page.locator('[data-slot="bottom-nav"] [data-nav="more"]')).toHaveCount(0);
       await expect(page.locator('[data-slot="bottom-nav"] [data-nav="me"]')).toBeVisible();

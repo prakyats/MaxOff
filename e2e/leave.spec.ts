@@ -67,7 +67,7 @@ async function act(page: Page, info: TestInfo, action: string, ...texts: string[
 async function openLeave(page: Page) {
   await page.locator('[data-slot="attendance-strip"]').getByRole("link").click();
   await expect(page).toHaveURL(/\/leave\/attendance$/);
-  await expect(page.getByRole("heading", { name: "Attendance & leave" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Attendance" })).toBeVisible();
   await page.getByRole("link", { name: "Leave requests", exact: true }).click();
   await expect(page).toHaveURL(/\/leave$/);
 }

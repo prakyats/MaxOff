@@ -171,28 +171,24 @@ test.describe("Staff on a phone", () => {
     await expect(page.getByText("staff@maxoff.local")).toBeVisible();
   });
 
-  test("5B: Leave is a tab, Alerts the title bar's bell, Extra work & expenses a row on Me", async ({
-    page,
-  }) => {
+  test("5B: Leave is a tab, Alerts the title bar's bell, Claims a row on Me", async ({ page }) => {
     await page.goto("/my-day");
     const nav = page.locator("[data-slot='bottom-nav']");
     await nav.getByRole("link", { name: "Leave" }).click();
     await expect(page).toHaveURL(/\/leave$/);
     await expect(nav.getByRole("link", { name: "Leave" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("heading", { name: "Attendance & leave", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Attendance", level: 1 })).toBeVisible();
     const leaveTabs = page.locator('[data-slot="leave-tabs"] a');
     await expect(leaveTabs).toHaveText(["Leave requests", "Attendance"]);
     await expect(page.getByRole("button", { name: "Request leave" })).toBeVisible();
 
-    // Me: My work holds both own pages (V5b, the Me restructure); Extra work & expenses, its two
+    // Me: My work holds both own pages (V5b, the Me restructure); Claims, its two
     // tabs, and Me stays the current tab.
     await nav.getByRole("link", { name: "Me" }).click();
     await expect(page.locator('[data-slot="me-leave-link"]')).toBeVisible();
     await page.locator('[data-slot="me-work-link"]').click();
     await expect(page).toHaveURL(/\/leave\/extra-work$/);
-    await expect(
-      page.getByRole("heading", { name: "Extra work & expenses", level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Claims", level: 1 })).toBeVisible();
     await expect(leaveTabs).toHaveText(["Extra work", "Expenses"]);
     await expect(nav.getByRole("link", { name: "Me" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Leave" })).not.toHaveAttribute("aria-current");
@@ -246,7 +242,7 @@ test.describe("Staff on desktop (5B decision 5)", () => {
   test.skip(({ isMobile }) => isMobile, "the sidebar is desktop-only");
   test.use({ storageState: storageStateFor("staff") });
 
-  test("the sidebar: My Day, Tasks, Calendar, Attendance & leave, Extra work & expenses, Me; the bell at the top", async ({
+  test("the sidebar: My Day, Tasks, Calendar, Attendance, Claims, Me; the bell at the top", async ({
     page,
   }) => {
     await page.goto("/leave/expenses");
@@ -255,11 +251,11 @@ test.describe("Staff on desktop (5B decision 5)", () => {
       "My Day",
       "Tasks",
       "Calendar",
-      "Attendance & leave",
-      "Extra work & expenses",
+      "Attendance",
+      "Claims",
       "Me",
     ]);
-    // One current destination: the closest route, not Attendance & leave above it.
+    // One current destination: the closest route, not Attendance above it.
     await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(sidebar.locator('[data-nav="work"]')).toHaveAttribute("aria-current", "page");
     await expect(page.locator('[data-slot="top-bar-bell"]')).toBeVisible();
@@ -272,7 +268,7 @@ test.describe("Staff on desktop (5B decision 5)", () => {
 test.describe("an Admin's Me (5B decision 7: their navigation is unchanged)", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test("keeps Attendance & leave and gains Extra work & expenses", async ({ page }) => {
+  test("keeps Attendance and gains Claims", async ({ page }) => {
     await page.goto("/me");
     await page.locator('[data-slot="me-leave-link"]').click();
     await expect(page).toHaveURL(/\/leave$/);

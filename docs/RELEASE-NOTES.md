@@ -4,6 +4,29 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Laptop sidebar: slimmer, with an icon rail (`sidebar-rail`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;
+phones keep their bottom bar.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A slimmer sidebar.** 184 px instead of 240 (every label whole). Two names are shorter everywhere (sidebar,
+  More, Me, page titles, the guide): **"Attendance & leave" is now "Attendance"** and **"Extra work &
+  expenses" is now "Claims"**. Their tabs are unchanged (Leave requests · Attendance, Extra work · Expenses).
+- **Collapse it to icons.** A small panel button at the top right of the sidebar, beside "MaxOff", shrinks it
+  to a 64 px row of icons; the page gets the room. Point at an icon for its name; counts stay on the icons;
+  the screen you are on stays marked. Point at (or tab to) the M at the top and it becomes the expand button.
+  **Ctrl+\\ (⌘\\ on a Mac)** switches both ways, except while typing in a field.
+- **Smooth, and remembered.** The names fade, then the sidebar slides (about a fifth of a second); opening, it
+  slides, then the names fade in. Each computer remembers its choice, and pages load at the right width with
+  no jump. With "reduce motion" on, it switches at once. The back button is unaffected.
+- **Fixed v6.0 walk items:** on a laptop, a page's top-right button (e.g. Attendance's Request leave) no longer
+  covers the bell and photo when the page is scrolled; on a phone's month, a day with only a leave request
+  shows an amber bar, not a grey one.
+
+### What happens on its own
+- Nothing: no database change, no job.
+
 ## v6.0: Admin calendar
 
 **Not released yet.** Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its

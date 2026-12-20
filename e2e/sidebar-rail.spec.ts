@@ -25,7 +25,7 @@ import {
  * bar, whatever the cookie says.
  */
 
-const FULL_PX = 224;
+const FULL_PX = 184;
 const RAIL_PX = 64;
 const TASK_PREFIX = "Rail badge";
 
@@ -63,15 +63,15 @@ const ROLES: readonly { role: SessionRole; home: string; labels: readonly string
       "Calendar",
       "People",
       "Reports",
-      "Attendance & leave",
-      "Extra work & expenses",
+      "Attendance",
+      "Claims",
       "Settings",
     ],
   },
   {
     role: "staff",
     home: "/my-day",
-    labels: ["My Day", "Tasks", "Calendar", "Attendance & leave", "Extra work & expenses", "Me"],
+    labels: ["My Day", "Tasks", "Calendar", "Attendance", "Claims", "Me"],
   },
 ];
 
@@ -390,6 +390,102 @@ for (const { role, home, labels } of ROLES) {
       await expect(sidebar(page)).toHaveAttribute("data-state", "full");
     });
 
+    test("intact while the window is resized, in both widths; a phone width hands over to the bar", async ({
+      page,
+      baseURL,
+    }) => {
+      test.setTimeout(90_000);
+      const nav = sidebar(page);
+      const help = nav.locator('[data-slot="sidebar-help"]');
+      const shape = () =>
+        page.evaluate(() => {
+          const aside = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+          const box = (el: Element | null) => {
+            const r = el?.getBoundingClientRect();
+            return r
+              ? [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
+              : null;
+          };
+          const labels = [...aside.querySelectorAll<HTMLElement>("[data-nav] > span.truncate")];
+          return {
+            width: Math.round(aside.getBoundingClientRect().width),
+            toggle: box(aside.querySelector('[data-slot="sidebar-toggle"]')),
+            first: box(aside.querySelector("[data-nav]")),
+            help: box(aside.querySelector('[data-slot="sidebar-help"]')),
+            overflow: aside.scrollWidth > aside.clientWidth,
+            cut: labels.some(
+              (label) =>
+                getComputedStyle(label).position !== "absolute" &&
+                (label.scrollWidth > label.clientWidth ||
+                  label.getBoundingClientRect().height > 24),
+            ),
+          };
+        });
+      for (const state of ["full", "rail"] as const) {
+        if (state === "rail") await setRail(page, baseURL);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(home);
+        await hydrated(page);
+        await expect(nav).toHaveAttribute("data-state", state);
+        const first = await shape();
+        expect(first.width).toBe(state === "rail" ? RAIL_PX : FULL_PX);
+        for (const width of [1024, 800, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          expect(await shape(), `${state} at ${width}px: the same sidebar`).toEqual(first);
+        }
+        // Below the laptop line the bottom bar takes over, whole; back up, the saved width returns.
+        await page.setViewportSize({ width: 767, height: 900 });
+        await expect(nav).toBeHidden();
+        await expect(page.locator('[data-slot="bottom-nav"]')).toBeVisible();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(nav).toBeVisible();
+        await expect(page.locator('[data-slot="bottom-nav"]')).toBeHidden();
+        expect(await shape()).toEqual(first);
+        // A short window: Help stays pinned at the bottom, the list scrolls inside the sidebar.
+        for (const height of [650, 480]) {
+          await page.setViewportSize({ width: 1280, height });
+          const short = await shape();
+          expect(short.width).toBe(first.width);
+          expect(short.overflow).toBe(false);
+          await expect(help).toBeInViewport({ ratio: 1 });
+          expect((short.help?.[1] ?? 0) + (short.help?.[3] ?? 0)).toBeLessThanOrEqual(height - 12);
+          expect(short.first?.[1] ?? 0).toBeGreaterThanOrEqual(56);
+          const list = nav.locator('nav[aria-label="Main"]');
+          const scrolls = await list.evaluate((el) => el.scrollHeight > el.clientHeight);
+          if (scrolls) {
+            await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+            await expect(nav.locator("[data-nav]").last()).toBeInViewport();
+          }
+          // Nothing from the list spills over Help.
+          const listBottom = await list.evaluate((el) => el.getBoundingClientRect().bottom);
+          expect(listBottom).toBeLessThanOrEqual((short.help?.[1] ?? 0) - 12 + 1);
+        }
+        expect((await shape()).cut, "no label cut or wrapped").toBe(false);
+      }
+    });
+
+    test("larger and smaller text keep the sidebar whole and its icons on one line", async ({
+      page,
+    }) => {
+      await page.goto(home);
+      await hydrated(page);
+      const nav = sidebar(page);
+      for (const percent of [90, 125]) {
+        await page.evaluate((p) => {
+          document.documentElement.style.fontSize = `${p}%`;
+        }, percent);
+        const scale = percent / 100;
+        await expect
+          .poll(() => widthOf(page, '[data-slot="sidebar"]'))
+          .toBe(Math.round(FULL_PX * scale));
+        const cut = await nav
+          .locator("[data-nav] > span.truncate")
+          .evaluateAll((labels) => labels.some((label) => label.scrollWidth > label.clientWidth));
+        expect(cut, `${percent}%: every label whole`).toBe(false);
+        await expect(nav.locator('[data-slot="sidebar-help"]')).toBeInViewport();
+      }
+    });
+
     test("installed: the toggle adds no history; back still leaves the screen", async ({
       page,
     }) => {
@@ -458,6 +554,40 @@ test.describe("the rail's counts", () => {
   });
 });
 
+test.describe("the page's actions scroll under the top bar (v6.0 walk)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "a laptop's header");
+  test.use({ storageState: storageStateFor("staff") });
+
+  for (const state of ["full", "rail"] as const) {
+    test(`Attendance's Request leave never covers the bell or the photo (${state})`, async ({
+      page,
+      baseURL,
+    }) => {
+      if (state === "rail") await setRail(page, baseURL);
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto("/leave");
+      await hydrated(page);
+      // Enough page to scroll the header under the top bar.
+      await page.evaluate(() => {
+        const spacer = document.createElement("div");
+        spacer.style.height = "2000px";
+        document.querySelector("main")?.append(spacer);
+      });
+      await page.mouse.move(700, 400);
+      await page.mouse.wheel(0, 60);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+      for (const slot of ["top-bar-bell", "top-bar-me"]) {
+        const hit = await page.locator(`[data-slot="${slot}"]`).evaluate((target) => {
+          const box = target.getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return top !== null && target.contains(top);
+        });
+        expect(hit, `${slot} stays on top`).toBe(true);
+      }
+    });
+  }
+});
+
 test.describe("phones keep their bottom bar", () => {
   test.skip(({ isMobile }) => !isMobile, "the phone's layout");
   test.use({ storageState: storageStateFor("owner") });
@@ -475,6 +605,11 @@ test.describe("phones keep their bottom bar", () => {
     await expect(sidebar(page)).toBeHidden();
     await expect(bar).toBeVisible();
     expect(await bar.boundingBox()).toEqual(before);
-    expect(await page.locator("main").boundingBox()).toEqual(mainBefore);
+    // Its left edge and width (its height is the page's data, which other specs change).
+    const mainAfter = await page.locator("main").boundingBox();
+    expect({ x: mainAfter?.x, width: mainAfter?.width }).toEqual({
+      x: mainBefore?.x,
+      width: mainBefore?.width,
+    });
   });
 });

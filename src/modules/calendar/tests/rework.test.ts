@@ -338,6 +338,13 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       { kind: "leave", color: null },
     ]);
     expect(compactBars(day())).toEqual([]);
+    // Leave only requested is amber; one approved day among them is leave as usual.
+    expect(compactBars(day({ leave: [off("a", "Asha", { pending: true })] }))).toEqual([
+      { kind: "leave", color: null, pending: true },
+    ]);
+    expect(
+      compactBars(day({ leave: [off("a", "Asha", { pending: true }), off("b", "Ravi")] })),
+    ).toEqual([{ kind: "leave", color: null }]);
   });
 
   it("tells a screen reader what the box holds", () => {

@@ -79,7 +79,7 @@ test("claims from the Expenses tab: validation, a small one, a receipt above the
   await resetExpenseClaims(memberId);
   await resetAttendanceAndLeave(memberId);
 
-  // The member opens Attendance & leave → Expenses: nothing yet.
+  // The member opens Attendance → Expenses: nothing yet.
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/expenses");
   await expect(page.getByText("No expense claims yet")).toBeVisible();
@@ -338,9 +338,7 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     ]);
   });
 
-  test("the tabs replace: one back from Expenses leaves Extra work & expenses", async ({
-    page,
-  }, info) => {
+  test("the tabs replace: one back from Expenses leaves Claims", async ({ page }, info) => {
     await runInstalled(page);
     await signIn(page, person(info), PASSWORD);
     await page.goto("/leave/extra-work");

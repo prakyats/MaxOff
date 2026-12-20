@@ -16,7 +16,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the same places sit in the sidebar, and Leave is called "Attendance & leave". To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\\ (⌘\\ on a Mac) does the same. MaxOff remembers your choice on that computer.',
+              text: 'On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the same places sit in the sidebar, and Leave is called "Attendance". To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\\ (⌘\\ on a Mac) does the same. MaxOff remembers your choice on that computer.',
             },
             {
               kind: "steps",
@@ -30,7 +30,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: '"Extra work & expenses" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance & leave: "Note extra work and claim what you spent."',
+              text: '"Claims" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance: "Note extra work and claim what you spent."',
             },
             {
               kind: "text",
@@ -166,7 +166,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Comp leave cannot be chosen here. Request it from Attendance & leave.",
+              text: "Comp leave cannot be chosen here. Request it from Attendance.",
             },
           ],
           keywords: ["popup", "reminder", "ask", "leave today", "just looking"],
@@ -343,7 +343,7 @@ export const CREW_GUIDE: Guide = {
     },
     {
       id: "leave",
-      title: "Attendance and leave",
+      title: "Attendance",
       topics: [
         {
           id: "request-leave",
@@ -938,7 +938,7 @@ export const CREW_GUIDE: Guide = {
     },
     {
       id: "extra-work",
-      title: "Extra work and expenses",
+      title: "Claims",
       topics: [
         {
           id: "extra-work-note",
@@ -948,7 +948,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open Extra work & expenses and tap "Add note".',
+                'Open Claims and tap "Add note".',
                 'Pick the "Day" (one of the last 7).',
                 {
                   text: 'Say roughly how long (optional) and "What you worked on" (highlighted).',
@@ -1111,7 +1111,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance & leave, Extra work & expenses), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.",
+              text: "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance, Claims), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.",
             },
             {
               kind: "steps",

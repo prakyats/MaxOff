@@ -284,12 +284,17 @@ export function dayStrips(
   };
 }
 
-export type Bar = { kind: "event" | "holiday" | "busy" | "leave"; color: string | null };
+export type Bar = {
+  kind: "event" | "holiday" | "busy" | "leave";
+  color: string | null;
+  /** A leave bar whose every request still waits: amber, as the requested strip (owner 20 Dec 2026). */
+  pending?: true;
+};
 
 /**
  * The compact month's bars (decision 25 A 2): one thin bar per kind present, no text, in the
  * strips' priority (the tasks are the box's dot); an event bar takes the first event's colour.
- * Grey kinds carry no colour.
+ * Grey kinds carry no colour; leave that is only requested is amber (owner 20 Dec 2026).
  */
 export function compactBars(day: CalendarDay): Bar[] {
   const bars: Bar[] = [];
@@ -297,7 +302,12 @@ export function compactBars(day: CalendarDay): Bar[] {
   if (events[0]) bars.push({ kind: "event", color: events[0].color });
   if (day.holiday) bars.push({ kind: "holiday", color: HOLIDAY_COLOR });
   if (day.busy.length > 0) bars.push({ kind: "busy", color: null });
-  if (day.leave.length > 0) bars.push({ kind: "leave", color: null });
+  if (day.leave.length > 0) {
+    const pending = day.leave.every((item) => item.pending);
+    bars.push(
+      pending ? { kind: "leave", color: null, pending: true } : { kind: "leave", color: null },
+    );
+  }
   return bars;
 }
 

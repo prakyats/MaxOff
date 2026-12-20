@@ -180,7 +180,10 @@ export function PageHeader({
             className={cn(
               "fixed right-4 bottom-[calc(var(--app-bottom-nav-h)+1rem+var(--app-safe-bottom)+var(--app-bands-h,0px))] z-30 flex items-center gap-2",
               "*:h-12 *:rounded-full *:px-5 *:shadow-lg",
-              "md:static md:shrink-0 md:flex-wrap md:*:h-8 md:*:rounded-lg md:*:px-2.5 md:*:shadow-none",
+              // `md:z-auto`: on a laptop it scrolls with the page, under the sticky top bar (a flex
+              // item keeps its z-index even when static: at z-30 it painted over the bell and the
+              // photo, owner's v6.0 walk, 20 Dec 2026).
+              "md:static md:z-auto md:shrink-0 md:flex-wrap md:*:h-8 md:*:rounded-lg md:*:px-2.5 md:*:shadow-none",
             )}
           >
             {actions}
