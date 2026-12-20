@@ -55,23 +55,22 @@ export function busyAt(bookings: readonly CrewBooking[], at: number): boolean {
   return bookings.some((booking) => startOf(booking) <= at && at < endOf(booking));
 }
 
-/** "Asha" for "Asha Nair": the card names people by first name (the sample). */
-export function firstName(name: string): string {
-  return name.split(/\s+/)[0] ?? name;
-}
+/** A short name for compact lists (`nameShortener`, core/lib/short-name); the name as given by default. */
+export type ShortName = (name: string) => string;
+const asGiven: ShortName = (name) => name;
 
-/** "booked by Asha" (first name; the full name with `full`), "booked by you"; "" when unknown. */
-function byWords(by: string | null, full: boolean): string {
+/** "booked by Asha" (`short` names them), "booked by you", "booked by Owner"; "" when unknown. */
+function byWords(by: string | null, short: ShortName): string {
   if (!by) return "";
-  if (by === "you") return "booked by you";
-  return `booked by ${full ? by : firstName(by)}`;
+  if (by === "you" || by === "Owner") return `booked by ${by}`;
+  return `booked by ${short(by)}`;
 }
 
 export function teamToday(
   source: CrewSource,
   date: ISODate,
   now: Date,
-  options: { fullNames?: boolean } = {},
+  options: { shortName?: ShortName } = {},
 ): TeamToday {
   const at = now.getTime();
   const day = source.days[date];
@@ -108,7 +107,7 @@ export function teamToday(
           kind: "booked",
           text: [
             `${named.typeName ?? BOOKING_FALLBACK_TYPE} ${bookingTime(named)}`,
-            byWords(named.by, options.fullNames === true),
+            byWords(named.by, options.shortName ?? asGiven),
           ]
             .filter(Boolean)
             .join(" · "),
@@ -211,11 +210,12 @@ export function peopleToday(
 export function nextBookedLine(
   next: PeopleGlance["next"],
   dayName: (date: ISODate) => string,
+  shortName: ShortName = asGiven,
 ): string | null {
   if (!next) return null;
   const type = next.typeName ?? BOOKING_FALLBACK_TYPE;
   const when = next.startAt ? bookingTime({ startAt: next.startAt, endAt: next.endAt }) : "all day";
-  return [dayName(next.onDate), `${type} ${when}`, byWords(next.by, true)]
+  return [dayName(next.onDate), `${type} ${when}`, byWords(next.by, shortName)]
     .filter(Boolean)
     .join(" · ");
 }

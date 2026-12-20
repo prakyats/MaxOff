@@ -1,3 +1,4 @@
+import { nameShortener } from "@/core/lib/short-name";
 import { ChevronRightIcon, ClipboardCheckIcon, InboxIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -113,6 +114,12 @@ export default async function TasksPage() {
       : undefined;
   };
   const clients = new Map(labels.map((label) => [label.id, label.name]));
+  // The Upcoming rows name people by first name; the last initial only on a clash (owner 20 Dec 2026).
+  const shortName = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
+  const upcomingNameOf = (id: string) =>
+    id === viewer.id ? "you" : shortName(names.get(id)?.fullName ?? "Someone");
   const context = {
     viewerId: viewer.id,
     nameOf: (id: string) => (id === viewer.id ? "you" : (names.get(id)?.fullName ?? "Someone")),
@@ -163,7 +170,7 @@ export default async function TasksPage() {
           upcoming={
             <Upcoming
               upcoming={upcoming}
-              line={(item) => upcomingLine(item, today, context.nameOf)}
+              line={(item) => upcomingLine(item, today, upcomingNameOf)}
               labelOf={(row) => stateLabel(row)}
               unread={unread}
             />
@@ -258,7 +265,7 @@ export default async function TasksPage() {
 
         <Upcoming
           upcoming={upcoming}
-          line={(item) => upcomingLine(item, today, context.nameOf)}
+          line={(item) => upcomingLine(item, today, upcomingNameOf)}
           labelOf={(row) => stateLabel(row, labelViewer)}
           unread={unread}
           faceOf={faceOf}

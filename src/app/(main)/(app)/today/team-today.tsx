@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Suspense } from "react";
 
+import { nameShortener } from "@/core/lib/short-name";
 import { cn } from "@/core/lib/utils";
 import { systemClock, type ISODate } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -8,7 +9,6 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
   DEFAULT_EVENT_COLOR,
-  firstName,
   TEAM_FIRST_LINES,
   teamToday,
   type TeamLine,
@@ -70,7 +70,11 @@ export async function TeamToday({
     availability,
   });
   if (!crew) return null;
-  const team = teamToday(crew, today, systemClock());
+  // First names; the last initial only when two active people share one (owner 20 Dec 2026).
+  const short = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
+  const team = teamToday(crew, today, systemClock(), { shortName: short });
   const first = team.lines.slice(0, TEAM_FIRST_LINES);
   const rest = team.lines.slice(TEAM_FIRST_LINES);
   const titleId = `${slot}-title`;
@@ -105,7 +109,7 @@ export async function TeamToday({
       {team.lines.length > 0 ? (
         <ul aria-label="Who is on what today" className="divide-border flex flex-col divide-y">
           {first.map((line) => (
-            <Line key={line.memberId} line={line} />
+            <Line key={line.memberId} line={line} short={short} />
           ))}
         </ul>
       ) : null}
@@ -117,7 +121,7 @@ export async function TeamToday({
             className="divide-border border-border -mt-2 hidden flex-col divide-y border-t group-has-[input:checked]/team:flex"
           >
             {rest.map((line) => (
-              <Line key={line.memberId} line={line} />
+              <Line key={line.memberId} line={line} short={short} />
             ))}
           </ul>
           <div className="border-border -mx-4 -mb-3 flex items-stretch border-t">
@@ -147,7 +151,7 @@ function Count({ label, value, slot }: { label: string; value: number; slot: str
   );
 }
 
-function Line({ line }: { line: TeamLine }) {
+function Line({ line, short }: { line: TeamLine; short: (name: string) => string }) {
   return (
     <li
       data-slot="team-today-line"
@@ -160,9 +164,9 @@ function Line({ line }: { line: TeamLine }) {
         className="size-2 shrink-0 rounded-full"
         style={line.color ? { backgroundColor: line.color } : undefined}
       />
-      {/* The first name, then what they are on; the full name on hover (the sample). */}
+      {/* The short name, then what they are on; the full name on hover (the sample). */}
       <span className="shrink-0 font-medium" title={line.name}>
-        {firstName(line.name)}
+        {short(line.name)}
       </span>
       <span
         title={`${line.name} · ${line.text}`}

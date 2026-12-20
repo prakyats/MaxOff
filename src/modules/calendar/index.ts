@@ -79,7 +79,7 @@ export { CalendarSkeleton } from "./components/calendar-skeleton";
 export type { PeopleGlance, TeamLine, TeamToday } from "./domain/team-today";
 export {
   busyAt,
-  firstName,
+  type ShortName,
   nextBookedLine,
   peopleToday,
   TEAM_FIRST_LINES,

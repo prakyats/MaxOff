@@ -1,4 +1,5 @@
 import { bookedByWord } from "@/core/lib/booking-words";
+import { nameShortener } from "@/core/lib/short-name";
 import { formatIST, istDayStart, type ISODate } from "@/core/time";
 import {
   type AvailabilitySource,
@@ -92,8 +93,12 @@ export function peopleDays(input: {
       },
     ]),
   );
+  // First names in the words; the last initial only on a clash (owner 20 Dec 2026).
+  const shortName = nameShortener(
+    input.members.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
   const lines = crew
-    ? peopleToday(teamToday(crew, input.today, input.now, { fullNames: true }), glance, dayName)
+    ? peopleToday(teamToday(crew, input.today, input.now, { shortName }), glance, dayName)
     : new Map<string, TeamLine>();
 
   const out: Record<string, PeopleDay> = {};
@@ -101,7 +106,7 @@ export function peopleDays(input: {
     const line = lines.get(member.id);
     // The Owner's line exists only while booked (teamToday), so it is never "Free" here.
     const today = line ? { text: line.text, kind: KIND[line.kind], color: line.color } : null;
-    const next = nextBookedLine(glance.get(member.id)?.next ?? null, dayName);
+    const next = nextBookedLine(glance.get(member.id)?.next ?? null, dayName, shortName);
     if (today || next) out[member.id] = { today, next };
   }
   return out;

@@ -100,6 +100,12 @@ const glance: PeopleGlanceRow[] = [
   }),
   glanceRow("asha", { onDate: "2027-03-01", typeName: "Meeting", bookedById: viewer }),
   glanceRow("divya", { backOn: "2026-12-23" }),
+  glanceRow("hari", {
+    onDate: "2026-12-24",
+    typeName: "Meeting",
+    bookedById: "kiran",
+    bookedByName: "Kiran Test",
+  }),
   glanceRow("sameer", { onDate: "2026-12-23", typeName: "Shoot" }),
 ];
 
@@ -123,6 +129,10 @@ describe("People's Today and Next booked for an Admin (v6.5 S3)", () => {
       today: { text: "Free all day", kind: "free", color: null },
       next: "Mon 1 · Meeting all day · booked by you",
     });
+  });
+
+  it("names someone else who booked it by first name (owner 20 Dec 2026)", () => {
+    expect(days.hari?.next).toBe("Thu 24 · Meeting all day · booked by Kiran");
   });
 
   it("says free from the end of a booking done earlier today", () => {

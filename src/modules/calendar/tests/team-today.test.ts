@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { nameShortener } from "@/core/lib/short-name";
+
 import type { CrewBooking, CrewSource } from "../domain/crew";
 import {
-  firstName,
   nextBookedLine,
   type PeopleGlance,
   peopleToday,
@@ -74,7 +75,7 @@ describe("Team today (v6.5 S1)", () => {
   });
 
   it("orders booked by start, then free (free since earlier first), then away", () => {
-    const team = teamToday(source(day), DAY, NOW);
+    const team = teamToday(source(day), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
     expect(team.lines.map((line) => [line.memberId, line.kind, line.text])).toEqual([
       ["tara", "booked", "Shoot 1 – 3 pm · booked by Owner"],
       ["ravi", "booked", "Shoot 2 – 4 pm · booked by Asha"],
@@ -115,12 +116,17 @@ describe("Team today (v6.5 S1)", () => {
     expect(TEAM_FIRST_LINES).toBe(5);
   });
 
-  it("full names on request (People), first names otherwise (the card)", () => {
-    const team = teamToday(source(day), DAY, NOW, { fullNames: true });
-    expect(team.lines.find((line) => line.memberId === "ravi")?.text).toBe(
+  it("names who booked it by the short name it is given (owner 20 Dec 2026)", () => {
+    const clash = teamToday(source(day), DAY, NOW, {
+      shortName: nameShortener(["Asha Nair", "Asha Rao"]),
+    });
+    expect(clash.lines.find((line) => line.memberId === "ravi")?.text).toBe(
+      "Shoot 2 – 4 pm · booked by Asha N",
+    );
+    const asGiven = teamToday(source(day), DAY, NOW);
+    expect(asGiven.lines.find((line) => line.memberId === "ravi")?.text).toBe(
       "Shoot 2 – 4 pm · booked by Asha Nair",
     );
-    expect(firstName("Asha Nair")).toBe("Asha");
   });
 });
 
@@ -128,7 +134,7 @@ describe("People for Admins (v6.5 S3)", () => {
   const dayName = (date: string) =>
     date === "2026-11-18" ? "Wed 18" : date === "2026-11-19" ? "Thu 19" : date;
 
-  it("Today: the card's line in full names, someone on leave with the day they are back", () => {
+  it("Today: the card's line, someone on leave with the day they are back", () => {
     const team = teamToday(
       source({
         busy: [booking("ravi", "14:00", "16:00", { by: "you" })],
@@ -136,7 +142,7 @@ describe("People for Admins (v6.5 S3)", () => {
       }),
       DAY,
       NOW,
-      { fullNames: true },
+      { shortName: nameShortener([]) },
     );
     const glance = new Map<string, PeopleGlance>([
       ["divya", { memberId: "divya", next: null, backOn: "2026-11-18" }],
@@ -160,5 +166,9 @@ describe("People for Admins (v6.5 S3)", () => {
       nextBookedLine({ ...timed, startAt: null, endAt: null, typeName: null, by: null }, dayName),
     ).toBe("Thu 19 · Event all day");
     expect(nextBookedLine(null, dayName)).toBeNull();
+    const short = nameShortener(["Neha Kapoor"]);
+    expect(nextBookedLine({ ...timed, by: "Neha Kapoor" }, dayName, short)).toBe(
+      "Thu 19 · Shoot 11 am – 1 pm · booked by Neha",
+    );
   });
 });
