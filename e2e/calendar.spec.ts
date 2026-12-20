@@ -1558,7 +1558,7 @@ test.describe("the calendar, as the Owner", () => {
         const drawn = [...link.querySelectorAll("span")].filter(
           (span) => span.getClientRects().length > 0,
         );
-        const time = drawn.find((span) => /^\d{1,2}:\d\d [ap]m – /.test(span.textContent ?? ""));
+        const time = drawn.find((span) => /^\d{1,2}(?::\d\d)?(?: [ap]m)? – /.test(span.textContent ?? ""));
         const title = drawn.find((span) => (span.textContent ?? "").includes("Studio C"));
         return {
           time: Math.round(time?.getBoundingClientRect().left ?? -1),
