@@ -10,6 +10,7 @@
  * loading screen's skeleton is a server component and comes from here.
  */
 export { listAvailability } from "./data/availability";
+export { listPeopleGlance, type PeopleGlanceRow } from "./data/people-glance";
 export {
   addMonths,
   buildCalendar,
@@ -75,3 +76,12 @@ export {
   type CrewSource,
 } from "./domain/crew";
 export { CalendarSkeleton } from "./components/calendar-skeleton";
+export type { PeopleGlance, TeamLine, TeamToday } from "./domain/team-today";
+export {
+  busyAt,
+  firstName,
+  nextBookedLine,
+  peopleToday,
+  TEAM_FIRST_LINES,
+  teamToday,
+} from "./domain/team-today";
