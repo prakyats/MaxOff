@@ -1,11 +1,11 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Suspense } from "react";
 
-import { keepTogether } from "@/core/lib/keep-together";
 import { nameShortener } from "@/core/lib/short-name";
 import { cn } from "@/core/lib/utils";
 import { systemClock, type ISODate } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
@@ -192,7 +192,7 @@ function Line({ line, short }: { line: TeamLine; short: (name: string) => string
         )}
       >
         {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
-        {keepTogether(line.card)}
+        <KeepTogether text={line.card} />
       </span>
     </li>
   );

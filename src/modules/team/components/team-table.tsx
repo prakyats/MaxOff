@@ -4,8 +4,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontalIcon, PencilIcon, UsersIcon } from "lucide-react";
 import { type MouseEvent, useMemo } from "react";
 
-import { keepTogether } from "@/core/lib/keep-together";
 import { cn } from "@/core/lib/utils";
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { formatIST } from "@/core/time";
 import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -108,7 +108,9 @@ function TodayLine({ today }: { today: NonNullable<PeopleDay["today"]> }) {
           style={{ backgroundColor: today.color }}
         />
       ) : null}
-      <span className="min-w-0">{keepTogether(today.text)}</span>
+      <span className="min-w-0">
+        <KeepTogether text={today.text} />
+      </span>
     </span>
   );
 }
@@ -237,7 +239,13 @@ export function TeamTable({
             const next = days[row.original.id]?.next;
             return (
               <div className="break-words whitespace-normal" data-slot="people-next-cell">
-                {next ? <span data-slot="people-next">{keepTogether(next)}</span> : <EmptyCell />}
+                {next ? (
+                  <span data-slot="people-next">
+                    <KeepTogether text={next} />
+                  </span>
+                ) : (
+                  <EmptyCell />
+                )}
               </div>
             );
           },
@@ -379,7 +387,7 @@ export function TeamTable({
           ) : null}
           {day.next ? (
             <span className="block break-words whitespace-normal" data-slot="people-next">
-              Next: {keepTogether(day.next)}
+              Next: <KeepTogether text={day.next} />
             </span>
           ) : null}
         </>
@@ -422,7 +430,9 @@ export function TeamTable({
           {day?.next ? (
             <div className="flex justify-between gap-4" data-slot="people-sheet-next">
               <dt className="text-muted-foreground shrink-0">Next booked</dt>
-              <dd className="min-w-0 text-right break-words">{keepTogether(day.next)}</dd>
+              <dd className="min-w-0 text-right break-words">
+                <KeepTogether text={day.next} />
+              </dd>
             </div>
           ) : null}
           <div className="flex justify-between gap-4">

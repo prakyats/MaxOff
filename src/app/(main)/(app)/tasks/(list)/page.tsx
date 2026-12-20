@@ -1,4 +1,3 @@
-import { keepTogether } from "@/core/lib/keep-together";
 import { nameShortener } from "@/core/lib/short-name";
 import { ChevronRightIcon, ClipboardCheckIcon, InboxIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -171,7 +170,7 @@ export default async function TasksPage() {
           upcoming={
             <Upcoming
               upcoming={upcoming}
-              line={(item) => keepTogether(upcomingLine(item, today, upcomingNameOf))}
+              line={(item) => upcomingLine(item, today, upcomingNameOf)}
               labelOf={(row) => stateLabel(row)}
               unread={unread}
             />
@@ -266,7 +265,7 @@ export default async function TasksPage() {
 
         <Upcoming
           upcoming={upcoming}
-          line={(item) => keepTogether(upcomingLine(item, today, upcomingNameOf))}
+          line={(item) => upcomingLine(item, today, upcomingNameOf)}
           labelOf={(row) => stateLabel(row, labelViewer)}
           unread={unread}
           faceOf={faceOf}

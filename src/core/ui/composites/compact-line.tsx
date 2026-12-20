@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-import { keepTogether } from "@/core/lib/keep-together";
 import { cn } from "@/core/lib/utils";
 
+import { KeepTogether } from "./keep-together";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
 import { TONE_DOT_CLASSES } from "./status-badge";
 
@@ -86,8 +86,8 @@ export function CompactLine({
 }) {
   const bare = detailError ? detail : withoutKind(kind, detail);
   // A date, a time range and "·" never split across lines (owner's v6.5 walk, 20 Dec 2026).
-  const what = typeof bare === "string" ? keepTogether(bare) : bare;
-  const hasWhat = what !== "" && what !== null && what !== undefined;
+  const hasWhat = bare !== "" && bare !== null && bare !== undefined;
+  const what = typeof bare === "string" && hasWhat ? <KeepTogether text={bare} /> : bare;
   const shownWaiting =
     waiting && (waiting.tone !== "muted" || waiting.label === "Approved") ? waiting : null;
   return (
