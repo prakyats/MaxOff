@@ -1,25 +1,55 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { WORKER_UNSAFE_INTEGRATIONS, workerSafeIntegrations } from "./server";
+import {
+  WORKER_IDLE_INTEGRATIONS,
+  WORKER_UNSAFE_INTEGRATIONS,
+  workerSafeIntegrations,
+} from "./server";
 
 vi.mock("@sentry/nextjs", () => ({ init: vi.fn(), createTransport: vi.fn() }));
 
 describe("workerSafeIntegrations", () => {
+  // @sentry/nextjs 10's server defaults, as `getDefaultIntegrations({})` lists them.
   const defaults = [
-    { name: "InboundFilters" },
-    { name: "ContextLines" },
-    { name: "Http" },
-    { name: "Modules" },
-    { name: "LocalVariablesAsync" },
-    { name: "Context" },
-    { name: "RequestData" },
-  ];
+    "InboundFilters",
+    "FunctionToString",
+    "LinkedErrors",
+    "RequestData",
+    "NodeSystemError",
+    "ConversationId",
+    "Console",
+    "OnUncaughtException",
+    "OnUnhandledRejection",
+    "ContextLines",
+    "LocalVariablesAsync",
+    "Context",
+    "ChildProcess",
+    "ProcessSession",
+    "Modules",
+    "Http",
+    "NodeFetch",
+  ].map((name) => ({ name }));
 
-  it("drops every integration that reads the filesystem or the inspector", () => {
+  it("keeps what captures and describes an error, nothing that stalls or idles on a Worker", () => {
     expect(workerSafeIntegrations(defaults).map((i) => i.name)).toEqual([
       "InboundFilters",
-      "Http",
+      "FunctionToString",
+      "LinkedErrors",
       "RequestData",
+      "NodeSystemError",
+      "Console",
+    ]);
+  });
+
+  it("drops the Node hooks that only cost the first request", () => {
+    expect([...WORKER_IDLE_INTEGRATIONS].sort()).toEqual([
+      "ChildProcess",
+      "ConversationId",
+      "Http",
+      "NodeFetch",
+      "OnUncaughtException",
+      "OnUnhandledRejection",
+      "ProcessSession",
     ]);
   });
 
