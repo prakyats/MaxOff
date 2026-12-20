@@ -55,7 +55,7 @@ test.describe("Exports (Owner)", () => {
     });
     await card.locator('[data-slot="everything-build"]').click();
     await expect(card.locator('[data-slot="everything-size"]')).toHaveText(
-      /^Ready: \d+ (KB|bytes) · as of \w{3} \d{1,2} \w{3}, \d{1,2}:\d{2} (am|pm)$/,
+      /^Ready: \d+ (KB|bytes) · as of \w{3} \d{1,2} \w{3}, \d{1,2}(?::\d{2})? (am|pm)$/,
     );
     await expect(card.locator('[data-slot="everything-copy"]')).toBeVisible();
     expect(records).toHaveLength(0);
@@ -77,7 +77,7 @@ test.describe("Exports (Owner)", () => {
     expect(recorded.status()).toBe(200);
     expect(recorded.request().postDataJSON()).toMatchObject({ mode: "full", action: "download" });
     await expect(card.locator('[data-slot="everything-last"]')).toHaveText(
-      /^Last: \w{3} \d{1,2} \w{3}, \d{1,2}:\d{2} (am|pm)$/,
+      /^Last: \w{3} \d{1,2} \w{3}, \d{1,2}(?::\d{2})? (am|pm)$/,
     );
     expect(download.suggestedFilename()).toMatch(/^maxoff-\d{4}-\d{2}-\d{2}-\d{4}-IST\.md$/);
     const text = await readFile(await download.path(), "utf8");

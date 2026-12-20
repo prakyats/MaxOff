@@ -71,7 +71,7 @@ export const OWNER_GUIDE: Guide = {
               "On a phone the bell sits in the title bar of each screen. On a laptop it is in the top bar. Both open Alerts and show how many you have not read.",
             ),
             text(
-              "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6:00 pm.",
+              "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
             ),
           ],
           link: { href: "/notifications", label: "Open Alerts" },
@@ -237,7 +237,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve it, or ask them to stay. Only you decide.",
           blocks: [
             text(
-              `Before their day's end time (6:00 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you" (tap "Approve" there, or the row for Stay).`,
+              `Before their day's end time (6 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you" (tap "Approve" there, or the row for Stay).`,
             ),
             steps(
               "Open Approvals.",
@@ -268,12 +268,12 @@ export const OWNER_GUIDE: Guide = {
               'Open Today, then "Attendance ›" for everyone today.',
               "Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.",
               {
-                text: 'Pick a time later today, after the end time, and tap "Set 8:00 pm" (highlighted; the button names the time). "Keep 6:00 pm" leaves it as it is.',
+                text: 'Pick a time later today, after the end time, and tap "Set 8 pm" (highlighted; the button names the time). "Keep 6 pm" leaves it as it is.',
                 shot: "owner/stay-until-sheet",
               },
             ),
             next(
-              'They are told at once and their day ends at that time; the row reads "Stay until 8:00 pm". To take it back, tap ⋯ again and "Back to 6:00 pm".',
+              'They are told at once and their day ends at that time; the row reads "Stay until 8 pm". To take it back, tap ⋯ again and "Back to 6 pm".',
             ),
           ],
           link: { href: "/today/people", label: "Open everyone today" },
@@ -336,7 +336,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("Approve gives a 6-second Undo."),
             text(
-              `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8:00 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8:00 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
+              `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
             ),
             note(
               "You see all claims. Each is visible to you and to the person who made it, and to nobody else.",
@@ -426,7 +426,7 @@ export const OWNER_GUIDE: Guide = {
               'Choose the "Type" first. The list says what each type asks for: "a deadline", or "date, time, place · on the calendar". Nothing else can be filled in until you choose one.',
               'Fill in "Title".',
               'An event type, such as a shoot or a meeting, asks "When", then "From" and "To" if it has a time, and "Where" if the type has a place. A date with no time counts as the whole day. "Done by" then shows the deadline: the end of the event. Tap "Change" to set a different deadline; from then on it stays as you set it.',
-              'Any other type asks one "Deadline" and "Time (IST)": an empty one reads "Choose a date" or "Choose a time"; tap it to open the picker. Times use the 12-hour clock, such as "6:00 pm".',
+              'Any other type asks one "Deadline" and "Time (IST)": an empty one reads "Choose a date" or "Choose a time"; tap it to open the picker. Times use the 12-hour clock, such as "6 pm".',
               {
                 text: 'Under "Who\'s on it?" (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap "Add a person" to open it, then "Done". You can pick yourself too. With two or more people, choose the "Primary owner" under their names.',
                 shot: "owner/new-task-people",
@@ -1082,7 +1082,7 @@ export const OWNER_GUIDE: Guide = {
               "Tasks are one row too. Each task sits in one list only. A task handed in waits for you; it is never counted as overdue.",
             ),
             note(
-              'Today is live. Yesterday stays live until it saves at your End-day cutoff (5:00 am unless changed in Settings); from then on, and for every earlier day, you see the day as it closed. Someone still waiting then reads "waiting at close", even if you have decided the day since.',
+              'Today is live. Yesterday stays live until it saves at your End-day cutoff (5 am unless changed in Settings); from then on, and for every earlier day, you see the day as it closed. Someone still waiting then reads "waiting at close", even if you have decided the day since.',
             ),
           ],
           link: { href: "/reports/end-of-day", label: "Open End of day" },
@@ -1240,7 +1240,7 @@ export const OWNER_GUIDE: Guide = {
             }),
             note("This report counts deliverables only. It shows no amounts."),
             note(
-              'Every deliverable is given a planned date when it is added (its Admin may tick "Not sure yet"). While an Admin\'s clients have undated ones, the Admin is reminded every working morning at 8:00 am. If one goes 2 working days without a date, you get one notice for that Admin at 8:00 am ("Lata: 3 deliverables with no date for 2 working days", naming the oldest), which opens Reports. Clients you run yourself are never chased.',
+              'Every deliverable is given a planned date when it is added (its Admin may tick "Not sure yet"). While an Admin\'s clients have undated ones, the Admin is reminded every working morning at 8 am. If one goes 2 working days without a date, you get one notice for that Admin at 8 am ("Lata: 3 deliverables with no date for 2 working days", naming the oldest), which opens Reports. Clients you run yourself are never chased.',
             ),
           ],
           link: { href: "/reports/client-work", label: "Open Client work" },
@@ -2664,7 +2664,7 @@ export const OWNER_GUIDE: Guide = {
               "A monthly project gets a new cycle on the 1st, and a weekly one on Mondays, at 00:00 IST. Each new cycle is filled from the deliverables list, with each line's stages. It runs only for Active clients and projects that are open. A Paused client gets no new cycles.",
             ),
             text(
-              'You get a "cycle ready" notice at 8:00 am. A repeating project also gets its current period\'s cycle as soon as you create it.',
+              'You get a "cycle ready" notice at 8 am. A repeating project also gets its current period\'s cycle as soon as you create it.',
             ),
           ],
           keywords: ["new cycle", "automatic", "paused", "00:00", "1st"],

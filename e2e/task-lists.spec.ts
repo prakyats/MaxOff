@@ -875,7 +875,7 @@ test.describe("the task lists, installed: back and large text", () => {
       };
       const meta = li.querySelector<HTMLElement>('[data-slot="task-row-meta"]');
       const text = meta?.firstChild ?? null;
-      // The due time is the meta line's first part: "Due Mon 26 Oct, 6:00 pm".
+      // The due time is the meta line's first part: "Due Mon 26 Oct, 6 pm".
       const due = (text?.textContent ?? "").split(" · ")[0] ?? "";
       const range = document.createRange();
       if (text) {

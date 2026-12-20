@@ -2254,7 +2254,9 @@ notifications        id, org_id, recipient_id → members (cascade), actor_id nu
                      -- B1 (v1.8 V0, migration b1_one_time_format): every time in a title or body reads
                      -- `6:00 pm` (lower-case, 12-hour, IST): app.ist_time(timestamptz), app.wall_time(time)
                      -- and app.notify_when ("19 Oct, 6:00 pm"), the same as core/time's formatTime;
-                     -- service_role only. Rows already written keep their words.
+                     -- service_role only. Rows already written keep their words. Compact since
+                     -- migration v65_compact_db_times (owner 20 Dec 2026): `6 pm`, `9:51 pm`, `5 am`,
+                     -- "19 Oct, 6 pm" (the minutes only when not :00).
                      -- no_email boolean not null default false (v1.9 W3, 6b.9, migration approval_reminders,
                      -- expand-only): set by app.notify() when the row is an attendance_decided, leave_decided
                      -- or expense_decided about a record the same transaction audited 'approved' (an approved

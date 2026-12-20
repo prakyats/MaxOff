@@ -177,7 +177,7 @@ export type GuideShot = {
   readonly days?: GuideDays;
   /**
    * v6.0: the picture shows someone **Busy**. The script books the Crew member for a "Meeting"
-   * (3:00 pm to 4:00 pm, made by the Admin) today and on `bookingDay()` just for this picture and
+   * (3 pm to 4 pm, made by the Admin) today and on `bookingDay()` just for this picture and
    * takes it away after, so no other picture gains a task.
    */
   readonly booking?: boolean;
@@ -199,7 +199,7 @@ export function bookingDay(): string {
 export type CrewDay =
   /** Not started: the Started working? prompt. */
   | "not_started"
-  /** Not started, with a shoot at 3:00 pm today: the late sheet suggests "Shoot at 3:00 pm". */
+  /** Not started, with a shoot at 3 pm today: the late sheet suggests "Shoot at 3 pm". */
   | "not_started_shoot"
   /** Started at 10:22 am, Late 22 min with a reason. */
   | "late"
@@ -252,7 +252,7 @@ async function newTaskOfType(page: Page, type: string): Promise<void> {
 
 /**
  * A shoot on `bookingDay()` from 2:30 pm to 4:30 pm, so "Who's on it?" beside the form lists the
- * Crew member under Busy then (the demo's 3:00 pm meeting clashes) and the others under Free then.
+ * Crew member under Busy then (the demo's 3 pm meeting clashes) and the others under Free then.
  */
 async function newShootWithPeople(page: Page): Promise<void> {
   await newTaskOfType(page, "Shoot / Site Visit");
@@ -689,7 +689,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "late-sheet").getByLabel("Reason (optional)"),
     crop: (page) => slot(page, "late-sheet"),
     badge: 2,
-    alt: "The You're starting late sheet: Suggested from your calendar, with the reason Shoot at 3:00 pm highlighted.",
+    alt: "The You're starting late sheet: Suggested from your calendar, with the reason Shoot at 3 pm highlighted.",
   },
   {
     id: "staff/my-day",
@@ -705,7 +705,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     crop: (page) => slot(page, "attendance-strip"),
     cropPadding: 12,
     badge: 4,
-    alt: "The attendance strip with the amber Late 22 min chip, the reason and Your day ends at 6:00 pm highlighted.",
+    alt: "The attendance strip with the amber Late 22 min chip, the reason and Your day ends at 6 pm highlighted.",
   },
   {
     id: "staff/alerts",
@@ -945,7 +945,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     crop: (page) => slot(page, "attendance-strip"),
     cropPadding: 12,
     badge: 4,
-    alt: "Today's attendance strip, started on time, with Your day ends at 6:00 pm and the Ask to leave early button highlighted.",
+    alt: "Today's attendance strip, started on time, with Your day ends at 6 pm and the Ask to leave early button highlighted.",
   },
   {
     id: "admin/approvals",
@@ -1231,7 +1231,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     highlight: (page) => slot(page, "stay-until-set"),
     crop: (page) => slot(page, "stay-until-sheet"),
     badge: 3,
-    alt: "The Stay until sheet for a person, its time two hours after the end time, with the Set 8:00 pm button highlighted.",
+    alt: "The Stay until sheet for a person, its time two hours after the end time, with the Set 8 pm button highlighted.",
   },
   {
     id: "owner/person-attendance",

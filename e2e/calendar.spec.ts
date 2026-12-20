@@ -1168,7 +1168,7 @@ async function agendaDay(info: TestInfo) {
   const longShoot = await event(`${prefix}long shoot`, "13:00", "15:30", client.id);
 
   // The due line's time, as the calendar says it.
-  const dueWords = dueTime === "23:59" ? "11:59 pm" : "6:00 pm";
+  const dueWords = dueTime === "23:59" ? "11:59 pm" : "6 pm";
   return { prefix, day, shoot, shootTitle, longShoot, clientName, dueWords };
 }
 
@@ -1307,13 +1307,13 @@ test.describe("the calendar, as the Owner", () => {
     await expectDeadlineOn(page, form, day);
     await expect(form.locator('input[name="dueTime"]')).toHaveValue("18:00");
     // An event type asks When, already the day, and its deadline follows the event: with no
-    // time yet, that day at 6:00 pm.
+    // time yet, that day at 6 pm.
     await chooseTaskType(page, form, "Shoot / Site Visit");
     await expect(form.locator('input[name="eventDate"]')).toHaveValue(day);
     await expect(form.getByLabel("When", { exact: true })).toHaveValue(day);
     await expect(form.locator('input[name="dueDate"]')).toHaveCount(0);
     await expect(form.locator('[data-slot="task-done-by"]')).toContainText(
-      `Done by ${formatIST(`${day}T12:00:00+05:30`, "EEE d MMM")}, 6:00 pm`,
+      `Done by ${formatIST(`${day}T12:00:00+05:30`, "EEE d MMM")}, 6 pm`,
     );
     // Picking a type changed the form, so leaving it asks first (§14.2 f); discard it.
     await discardForm(page, form);
@@ -1558,7 +1558,9 @@ test.describe("the calendar, as the Owner", () => {
         const drawn = [...link.querySelectorAll("span")].filter(
           (span) => span.getClientRects().length > 0,
         );
-        const time = drawn.find((span) => /^\d{1,2}(?::\d\d)?(?: [ap]m)? – /.test(span.textContent ?? ""));
+        const time = drawn.find((span) =>
+          /^\d{1,2}(?::\d\d)?(?: [ap]m)? – /.test(span.textContent ?? ""),
+        );
         const title = drawn.find((span) => (span.textContent ?? "").includes("Studio C"));
         return {
           time: Math.round(time?.getBoundingClientRect().left ?? -1),

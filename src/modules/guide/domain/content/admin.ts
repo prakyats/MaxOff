@@ -213,7 +213,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10:00 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6:00 pm, or later on a shoot day) End day reads “Ask to leave early”.",
+              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”.",
             },
             {
               kind: "steps",
@@ -373,7 +373,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Open Tasks and tap New task.",
                 "Choose the Type, then enter the Title.",
                 "An event type, such as a shoot or a meeting, asks When, then From and To if it has a time, and Where if the type has a place. A date with no time counts as the whole day. “Done by” then shows the deadline: the end of the event. Tap Change to set a different deadline; from then on it stays as you set it.",
-                "Any other type asks one Deadline and Time (IST). An empty one reads “Choose a date” or “Choose a time”; times use the 12-hour clock, such as “6:00 pm”.",
+                "Any other type asks one Deadline and Time (IST). An empty one reads “Choose a date” or “Choose a time”; times use the 12-hour clock, such as “6 pm”.",
                 {
                   text: "Under “Who’s on it?” (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap Add a person to open it, then Done. With two or more people, choose the Primary owner under their names.",
                   shot: "admin/new-task",
@@ -1575,7 +1575,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Deliverables with no planned date: every working morning at 8:00 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A project lists its own first, under Needs a date, each with + Date. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. You can also select them and use Set planned date….",
+              text: "Deliverables with no planned date: every working morning at 8 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A project lists its own first, under Needs a date, each with + Date. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. You can also select them and use Set planned date….",
             },
           ],
           keywords: [
@@ -2343,7 +2343,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6:00 pm.",
+              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
             },
             {
               kind: "steps",

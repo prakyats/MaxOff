@@ -60,8 +60,8 @@ describe("durations", () => {
 
 describe("Start day's Late rule (sample §1)", () => {
   it("asks the reason only after the start plus the grace", () => {
-    const rule = lateRule(hours({ lateReasonSuggestion: "Shoot at 2:00 pm" }));
-    expect(rule?.suggestion).toBe("Shoot at 2:00 pm");
+    const rule = lateRule(hours({ lateReasonSuggestion: "Shoot at 2 pm" }));
+    expect(rule?.suggestion).toBe("Shoot at 2 pm");
     expect(lateMinutesAt(rule, at("10:15"))).toBeNull();
     expect(lateMinutesAt(rule, at("10:16"))).toBe(16);
     expect(lateMinutesAt(rule, at("10:22"))).toBe(22);
@@ -89,7 +89,7 @@ describe("the strip (sample §1–2)", () => {
   it("before the end time: Late with its reason, the end time, and Ask to leave early", () => {
     const strip = hoursStrip(hours({ lateMinutes: 22, lateReason: "Traffic" }), true, at("12:00"));
     expect(strip.late).toEqual({ chip: "Late 22 min", reason: "Traffic" });
-    expect(strip.endLine).toBe("Your day ends at 6:00 pm");
+    expect(strip.endLine).toBe("Your day ends at 6 pm");
     expect(strip.endAction).toBe("ask");
     expect(strip.refreshAt).toBe(iso("18:00"));
   });
@@ -100,7 +100,7 @@ describe("the strip (sample §1–2)", () => {
     ).toBe("Your shoot runs till 7:30 pm, so today ends at 7:30 pm.");
     expect(
       hoursStrip(hours({ endAt: iso("20:00"), endSource: "stay" }), true, at("12:00")).endLine,
-    ).toBe("The Owner asked you to stay until 8:00 pm. Your day ends at 8:00 pm.");
+    ).toBe("The Owner asked you to stay until 8 pm. Your day ends at 8 pm.");
   });
 
   it("at or after the end time End day is one tap", () => {
@@ -131,7 +131,7 @@ describe("the strip (sample §1–2)", () => {
     expect(strip.early).toEqual({
       tone: "waiting",
       label: "Waiting",
-      text: "Asked to leave at 4:30 pm · 12 min ago. You can end your day at 5:00 pm if there's no answer.",
+      text: "Asked to leave at 4:30 pm · 12 min ago. You can end your day at 5 pm if there's no answer.",
     });
     expect(strip.refreshAt).toBe(iso("17:00"));
   });
@@ -171,7 +171,7 @@ describe("the strip (sample §1–2)", () => {
       at("15:10"),
     );
     expect(strip.early?.text).toBe(
-      "The Owner asked you to stay until 6:00 pm. You'll be reminded then.",
+      "The Owner asked you to stay until 6 pm. You'll be reminded then.",
     );
     expect(strip.endAction).toBe("ask");
   });
@@ -198,10 +198,10 @@ describe("the strip (sample §1–2)", () => {
 
   it("the ask sheet says the end time and the wait", () => {
     expect(askSheetDescription(iso("18:00"), 30)).toBe(
-      "Your day ends at 6:00 pm. The Owner decides. If there's no answer in 30 minutes, you can end your day.",
+      "Your day ends at 6 pm. The Owner decides. If there's no answer in 30 minutes, you can end your day.",
     );
     expect(askSheetDescription(iso("18:00"), null)).toBe(
-      "Your day ends at 6:00 pm. The Owner decides.",
+      "Your day ends at 6 pm. The Owner decides.",
     );
   });
 });
@@ -276,7 +276,7 @@ describe("the Owner's words (sample §3)", () => {
       "Late 22 min · “Traffic”",
     );
     expect(boardHoursDetail(today({ stayUntil: iso("20:00"), earlyLeaveState: "waiting" }))).toBe(
-      "Stay until 8:00 pm · Asked to leave early",
+      "Stay until 8 pm · Asked to leave early",
     );
     expect(boardHoursDetail(today({}))).toBeNull();
     expect(boardHoursDetail(undefined)).toBeNull();

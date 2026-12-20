@@ -489,7 +489,7 @@ describe("Who's on it? in words", () => {
         when: { kind: "deadline", date: DAY },
         dueAt: at("18:00"),
       }),
-    ).toBe("Normal · due Sat 14 Nov, 6:00 pm");
+    ).toBe("Normal · due Sat 14 Nov, 6 pm");
     expect(pickerSubtitle({ typeName: "Shoot", event: true, when: null, dueAt: null })).toBe(
       "Shoot · pick the day to see who is free",
     );

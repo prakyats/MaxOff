@@ -94,31 +94,31 @@ const nameOf = (id: string) =>
       ] ?? "Someone");
 
 describe("relativeDeadline (Kickoff 4 decision 26)", () => {
-  // Thursday 1 Oct 2026, 3:00 pm IST.
+  // Thursday 1 Oct 2026, 3 pm IST.
   const now = new Date(istInstant("2026-10-01", "15:00"));
 
   it("names the day relative to today in IST, and the distance", () => {
     expect(relativeDeadline(task(), now)).toEqual({
-      label: "Due today 6:00 pm",
+      label: "Due today 6 pm",
       relative: "in 3 h",
       overdue: false,
     });
     expect(relativeDeadline(task({ dueAt: istInstant("2026-10-02", "10:00") }), now)).toEqual({
-      label: "Due tomorrow 10:00 am",
+      label: "Due tomorrow 10 am",
       relative: "in 19 h",
       overdue: false,
     });
     expect(relativeDeadline(task({ dueAt: istInstant("2026-10-05", "18:00") }), now).label).toBe(
-      "Due Mon 6:00 pm",
+      "Due Mon 6 pm",
     );
     expect(relativeDeadline(task({ dueAt: istInstant("2026-10-05", "18:00") }), now).relative).toBe(
       "in 4 days",
     );
     expect(relativeDeadline(task({ dueAt: istInstant("2026-10-12", "18:00") }), now).label).toBe(
-      "Due Mon 12 Oct, 6:00 pm",
+      "Due Mon 12 Oct, 6 pm",
     );
     expect(relativeDeadline(task({ dueAt: istInstant("2027-01-05", "18:00") }), now).label).toBe(
-      "Due Tue 5 Jan 2027, 6:00 pm",
+      "Due Tue 5 Jan 2027, 6 pm",
     );
   });
 
@@ -144,12 +144,12 @@ describe("relativeDeadline (Kickoff 4 decision 26)", () => {
 
   it("is overdue once the deadline has passed, and says by how much", () => {
     expect(relativeDeadline(task({ dueAt: istInstant("2026-10-01", "11:00") }), now)).toEqual({
-      label: "Due today 11:00 am",
+      label: "Due today 11 am",
       relative: "overdue 4 h",
       overdue: true,
     });
     expect(relativeDeadline(task({ dueAt: istInstant("2026-09-30", "18:00") }), now)).toEqual({
-      label: "Due yesterday 6:00 pm",
+      label: "Due yesterday 6 pm",
       relative: "overdue 21 h",
       overdue: true,
     });
@@ -162,7 +162,7 @@ describe("relativeDeadline (Kickoff 4 decision 26)", () => {
     for (const state of ["completed", "cancelled"] as const) {
       expect(
         relativeDeadline(task({ state, dueAt: istInstant("2026-09-25", "18:00") }), now),
-      ).toEqual({ label: "Due Fri 25 Sep, 6:00 pm", relative: null, overdue: false });
+      ).toEqual({ label: "Due Fri 25 Sep, 6 pm", relative: null, overdue: false });
     }
   });
 });

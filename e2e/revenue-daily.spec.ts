@@ -414,7 +414,7 @@ test.describe("the Owner's Billing section, v2.5", () => {
         `members?email=eq.${encodeURIComponent(owner.email)}&select=full_name`,
       );
       await expect(history.locator('[data-slot="billing-history-row"]').first()).toContainText(
-        new RegExp(`^\\d{1,2} \\w{3} \\d{4}, \\d{1,2}:\\d{2} [ap]m · ${me?.full_name}`),
+        new RegExp(`^\\d{1,2} \\w{3} \\d{4}, \\d{1,2}(?::\\d{2})? [ap]m · ${me?.full_name}`),
       );
       // Few changes: no "Show older".
       await expect(history.locator('[data-slot="billing-history-older"]')).toHaveCount(0);
