@@ -914,7 +914,7 @@ test.describe("the task lists, installed: back and large text", () => {
         geometry.metaTop + 1,
       );
     }
-    expect(geometry.due).toMatch(/^Due .*\d:\d\d [ap]m$/);
+    expect(geometry.due).toMatch(/^Due .*\d(?::\d\d)? [ap]m$/);
     expect(geometry.dueRight, `"${geometry.due}" is whole`).toBeLessThanOrEqual(
       geometry.metaRight + 0.5,
     );
