@@ -93,10 +93,12 @@ export function Sidebar({
           </span>
         </button>
       </div>
+      {/* In the rail the list still scrolls (wheel, touch, keys) but its scrollbar takes no width:
+          a Windows scrollbar squeezed each 40 px row to 24 px in a short window (owner's walk). */}
       <NavList
         items={items}
         {...(badges ? { badges } : {})}
-        className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-2"
+        className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-2 group-data-[state=rail]/sidebar:[scrollbar-width:none] group-data-[state=rail]/sidebar:[&::-webkit-scrollbar]:hidden"
       />
       {/* N2 (v1.8 V4): Help, the guide for the reader's role, at the foot for every role. */}
       <div className="border-sidebar-border flex flex-col gap-2 border-t p-3">

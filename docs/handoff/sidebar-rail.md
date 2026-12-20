@@ -45,3 +45,8 @@ Built locally with the owner's direction (toggle at the logo row, fade-then-move
 - **Per-role width:** Owner 184 px, Admin 184 px ("Approvals" + "99+"), Crew 156 px ("Tasks" + "99+", 82 px of label space; "Attendance" 78). `data-role` on the shell, `--app-sidebar-full` per role in globals.css; server-drawn, fixed on resize; rail 64 px for all. Specs per role (`FULL_BY_ROLE`).
 - **Phone requested strip (pick A):** photo + hourglass (`calendar-leave-waiting`) in the amber dashed bar on the phone's full month; "Requested" in words where it fits; the box's name says "leave requested". New calendar.spec test at 375 and 430 (amber compact bar, hourglass whole inside the bar).
 - **Per-person titles:** "Name · Attendance" (was "· Attendance & leave"). The Crew's phone bar keeps "Leave" (owner).
+
+## Round 5 (owner's walk on 9ba4a565, 20 Dec 2026)
+- **Guide:** the Admin's "Find your way around" now lists the real sidebar order (Today, Approvals, Clients, Tasks, Calendar, People, Reports, Attendance, Claims, Settings); the Crew's names its laptop sidebar (My Day, Tasks, Calendar, Attendance (the bar's Leave), Claims, Me). The Owner's already matched.
+- **Rail in a very short window:** a Windows scrollbar squeezed each rail row to 24 px and the count slid over the icon. In the rail the list still scrolls but its scrollbar takes no width (`scrollbar-width: none`, WebKit's hidden). New `e2e/sidebar-rail-scrollbar.spec.ts` with real scrollbars (`--hide-scrollbars` removed, its own file because that's a launch option): at 1280×410 every row keeps its tall-window width and the count stays at the icon's top-right. Red on the old code, green now. The full sidebar keeps live's scrollbar behaviour.
+- Not a bug (owner): Ctrl+\ in a text field types "\".
