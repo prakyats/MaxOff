@@ -117,6 +117,11 @@ const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
 async function revealCard(page: Page, card: Locator): Promise<void> {
   // A tap before hydration does nothing: wait for the shell first.
   await hydrated(page);
+  // The cards stream in after the shell: `isVisible` does not wait, so wait for them first, or the
+  // loop below would find no "Show 10 more" yet and stop.
+  await expect(
+    page.locator('[data-slot="data-cards"] [data-slot="data-card"]').first(),
+  ).toBeVisible();
   const more = page.locator('[data-slot="data-cards-more"]');
   for (let tries = 0; tries < 20 && !(await card.isVisible()); tries += 1) {
     if (!(await more.isVisible())) break;
