@@ -149,6 +149,39 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["approve", "approve all", "undo", "waiting", "on time"],
         },
         {
+          id: "owner-team-today",
+          title: "See who's free today",
+          summary: "The Team today card: who is free now, booked or away.",
+          blocks: [
+            {
+              kind: "text",
+              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (the full name on hover): booked first by start time, with the type's colour and who booked it (“Ravi · Shoot 2:00 pm – 4:00 pm · booked by Asha”), then free (“Free from 1:00 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
+                "Tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
+                "Tap “Calendar ›” to open today on the Calendar, where the Day lists who is busy and free and “+ New task” books someone.",
+              ],
+            },
+            {
+              kind: "note",
+              text: "You show on the list only when booked, and are never counted as free or on leave. Nothing is booked from the card: it is an overview.",
+            },
+          ],
+          link: { href: "/today", label: "Open Today" },
+          keywords: [
+            "team today",
+            "who is free",
+            "available",
+            "booked",
+            "free now",
+            "on leave",
+            "availability",
+          ],
+        },
+        {
           id: "owner-everyone-today",
           title: "See everyone today",
           summary: "Everyone expected today, grouped by where they stand.",
@@ -374,11 +407,14 @@ export const OWNER_GUIDE: Guide = {
               'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
             ),
             text(
+              'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2:00 pm – 4:00 pm · Riverside Cafe"), on Tasks and in All tasks, whose column is called "When"; a place that was not entered is left out.',
+            ),
+            text(
               'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
-          keywords: ["task list", "open tasks"],
+          keywords: ["task list", "open tasks", "shoot", "site visit", "when"],
         },
         {
           id: "owner-new-task",

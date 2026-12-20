@@ -151,6 +151,39 @@ export const ADMIN_GUIDE: Guide = {
           keywords: ["needs you", "waiting", "overdue", "not noted"],
         },
         {
+          id: "admin-team-today",
+          title: "See who's free today",
+          summary: "The Team today card: who is free now, booked or away.",
+          blocks: [
+            {
+              kind: "text",
+              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (the full name on hover): booked first by start time, with the type's colour and who booked it (“Ravi · Shoot 2:00 pm – 4:00 pm · booked by Asha”), then free (“Free from 1:00 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
+                "Tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
+                "Tap “Calendar ›” to open today on the Calendar, where the Day lists who is busy and free and “+ New task” books someone.",
+              ],
+            },
+            {
+              kind: "note",
+              text: "The Owner shows on the list only when booked, and is never counted as free or on leave. Nothing is booked from the card: it is an overview.",
+            },
+          ],
+          link: { href: "/today", label: "Open Today" },
+          keywords: [
+            "team today",
+            "who is free",
+            "available",
+            "booked",
+            "free now",
+            "on leave",
+            "availability",
+          ],
+        },
+        {
           id: "admin-today-other",
           title: "Client work, My tasks, This week and Issues",
           summary: "What each lower section on Today shows.",
@@ -319,11 +352,11 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Needs you comes first: tasks waiting for your check, suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). Open tasks follows, ordered by deadline. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title (the reason, then the state), then ›. On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
+              text: "Needs you comes first: tasks waiting for your check, suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). “Upcoming shoots and visits” comes next: each shoot, visit or meeting you can see from today to six days ahead, soonest first, with its day, time, place and people; one listed there is not repeated under Open tasks (one that needs you stays under Needs you too). Open tasks follows, ordered by deadline. A shoot, visit or meeting shows its day, time and place instead of the deadline (“Today · 2:00 pm – 4:00 pm · Riverside Cafe”); a place that was not entered is left out. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title (the reason, then the state), then ›. On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
-          keywords: ["task list", "open tasks", "deadline"],
+          keywords: ["task list", "open tasks", "deadline", "shoot", "site visit", "upcoming"],
         },
         {
           id: "admin-new-task",
@@ -894,7 +927,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "People lists the active people on the team with their role and job title, and a Today column: Available, On leave, Half day or Busy (inside one of their timed event tasks right now). “Show all” at the foot adds the people who are invited or deactivated; “Show active only” goes back. Open a person to see their profile. Only the Owner adds people, changes roles or sees attendance and leave there.",
+              text: "People lists the active people on the team with their role and job title, a Today column that says their day in words (“Shoot 2:00 pm – 4:00 pm · booked by you”, “Free all day”, “Free from 11:00 am”, “On leave · back Wed 23”, “Half day”, or “Leave requested” in amber) and Next booked, their next booking however far ahead (“Wed 23 · Shoot 11:00 am – 1:00 pm · booked by Owner”). A dash means nothing to show. On a phone both sit under each person's role, and the ⋯ sheet shows them too. Freelancers have neither: their availability is not tracked. The Owner shows a booking only, never “Free”. “Show all” at the foot adds the people who are invited or deactivated; “Show active only” goes back. Open a person to see their profile. Only the Owner adds people, changes roles or sees attendance and leave there.",
             },
           ],
           link: { href: "/people", label: "Open People" },
