@@ -32,4 +32,10 @@ Sunday / Monday / time of day from day one (see the v6.0 audit, IDEAS 20 Dec).
    attendance-sheet idea; instant-skeleton:635 mobile-lg 313 ms run 50581298189), PROGRESS row.
 
 ## Status
-- [x] 1 · [x] 2 · [x] 3 · [ ] 4 · [ ] 5 · [ ] 6 · [ ] check · [ ] e2e · [ ] self-compare · [ ] walk
+- [x] 1 · [x] 2 · [x] 3 · [x] 4 · [x] 5 · [x] 6 · [x] check · [x] e2e · [ ] self-compare · [ ] walk
+- 20 Dec: compact booking and event times everywhere (owner): `core/time` `compactTime` / `timeRange`, B1 in DESIGN.md rule 7;
+  deadlines, attendance, notifications, chat keep `formatTime`. `pnpm check` green (3689 unit, 9183 pgTAP, budgets).
+  Touched e2e at desktop / mobile / mobile-lg green: team-today + people-glance 21, task-lists + tasks 84 (before the
+  Show all fix), calendar + type-first 122. Upcoming specs now clean up their bookings (they leaked into calendar's Busy).
+- Next: self-compare against `design-v65-team` S1/S2/S3 on a production build (1280, 375), the builder walk of
+  `docs/handoff/v6.5-owner-walk-script.md`, then wait for the sidebar release, merge main, re-check, sha to the advisor.
