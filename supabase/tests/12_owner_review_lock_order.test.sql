@@ -13,9 +13,6 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
 select plan(24);
--- v1.9 W4: these checks are of the day without working hours (on by default since migration
--- working_hours_on; its rules are pgTAP 121's), so End day is not refused before the end time.
-update public.org_settings set working_hours_on = false;
 
 create function pg_temp.conninfo() returns text language sql stable as $$
   select format('hostaddr=%s port=%s dbname=%s user=postgres password=postgres',
@@ -140,6 +137,20 @@ create temporary table b_pid as
   select pid from extensions.dblink('b', 'select pg_backend_pid()') as t(pid integer);
 
 select pg_temp.cleanup();
+-- Today is a working day for this file, whatever the date: Start day refuses a weekly off or a
+-- holiday ("Today is a day off"), so on a Sunday the check would fail for the wrong reason. The
+-- weekly off days and any holiday today are saved in c0's own session, cleared on c0 (committed, so
+-- a, b and c see it) and put back on c0 after this transaction ends.
+select extensions.dblink_exec('c0', $q$
+  create temporary table saved_days as select org_id, weekly_off_days from public.org_settings;
+  create temporary table saved_holidays as select * from public.holidays where date = app.today_ist();
+  update public.org_settings set weekly_off_days = '{}';
+  delete from public.holidays where date = app.today_ist();
+$q$);
+-- v1.9 W4: these checks are of the day without working hours (on by default since migration
+-- working_hours_on; its rules are pgTAP 121's), so End day is not refused before the end time.
+-- (Only after the c0 update above: this transaction then holds org_settings' row lock.)
+update public.org_settings set working_hours_on = false;
 select extensions.dblink_exec('c0', format($q$
   insert into auth.users (id, email) values
     (%1$L, 'lock-member@example.com'), (%2$L, 'lock-gate@example.com'), (%3$L, 'lock-race@example.com'),
@@ -253,7 +264,18 @@ select pg_temp.cleanup();
 select extensions.dblink_disconnect('a');
 select extensions.dblink_disconnect('b');
 select extensions.dblink_disconnect('c');
-select extensions.dblink_disconnect('c0');
 
 select * from finish();
+rollback;
+
+-- Put the weekly off days and today's holidays back, on c0: its connection outlives the rollback
+-- above and commits on its own. The rollback also took the dblink extension (created in it), so it is
+-- created again here, in a transaction that is rolled back too and leaves nothing behind.
+begin;
+create extension if not exists dblink with schema extensions;
+select extensions.dblink_exec('c0', $q$
+  update public.org_settings o set weekly_off_days = s.weekly_off_days from saved_days s where s.org_id = o.org_id;
+  insert into public.holidays select * from saved_holidays;
+$q$);
+select extensions.dblink_disconnect('c0');
 rollback;
