@@ -556,6 +556,29 @@ test.describe("the rail's counts", () => {
   });
 });
 
+test.describe("the first click answers at once, however slow the network (walk, 20 Dec 2026)", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "the sidebar is the laptop's");
+  // The service worker would answer the chunks itself, out of `page.route`'s sight.
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  test("with every later download held 3 s, the toggle and the shortcut still move the sidebar", async ({
+    page,
+  }) => {
+    await page.goto("/today");
+    await hydrated(page);
+    // The preview's cold Worker took 5 s for the lazy chunk; the first click must not wait for it.
+    await page.route("**/_next/static/chunks/*.js*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await route.continue();
+    });
+    const nav = sidebar(page);
+    await toggle(page).click();
+    await expect(nav).toHaveAttribute("data-state", "rail", { timeout: 1_000 });
+    await page.keyboard.press("Control+Backslash");
+    await expect(nav).toHaveAttribute("data-state", "full", { timeout: 1_000 });
+  });
+});
+
 test.describe("the page's actions scroll under the top bar (v6.0 walk)", () => {
   test.skip(({ isMobile }) => Boolean(isMobile), "a laptop's header");
   test.use({ storageState: storageStateFor("staff") });
