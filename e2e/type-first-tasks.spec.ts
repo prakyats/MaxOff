@@ -482,7 +482,9 @@ test.describe("New task, type first: the flows", () => {
       let offDay = addISTDays(todayIST(), 7);
       while (!offDays.includes(istWeekday(offDay))) offDay = addISTDays(offDay, 1);
       let onDay = addISTDays(offDay, 1);
-      while (offDays.includes(istWeekday(onDay))) onDay = addISTDays(onDay, 1);
+      while (offDays.includes(istWeekday(onDay)) || onDay.endsWith("-10-02")) {
+        onDay = addISTDays(onDay, 1);
+      }
       await page.goto("/tasks");
       await page.getByRole("button", { name: "New task" }).click();
       const dialog = formDialog(page);

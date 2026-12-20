@@ -367,7 +367,12 @@ async function crewWeek(info: TestInfo) {
   const prefix = `${prefixOf(info)}crew `;
   await removeTasksTitled(prefix);
   const index = ["desktop", "mobile", "mobile-lg"].indexOf(info.project.name);
-  const monday = addISTDays(todayIST(), 7 * (26 + index) - ((istWeekday(todayIST()) + 6) % 7));
+  let monday = addISTDays(todayIST(), 7 * (26 + index) - ((istWeekday(todayIST()) + 6) % 7));
+  // Never the week of 2 Oct (a seeded holiday says its name, not "Everyone is available"): three
+  // weeks on, past the other projects' weeks.
+  const holidayIn = (start: string) =>
+    [0, 1, 2, 3, 4].some((offset) => addISTDays(start, offset).endsWith("-10-02"));
+  if (holidayIn(monday)) monday = addISTDays(monday, 21);
   const [mon, tue, wed, thu, fri] = [0, 1, 2, 3, 4].map((offset) => addISTDays(monday, offset));
   if (!mon || !tue || !wed || !thu || !fri) throw new Error("the week has five days");
   const staffId = await memberIdOf(USERS.staff.email);
@@ -2331,8 +2336,18 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
 
-    // A past day has no action, so no bar; the Crew still shows.
-    const past = addISTDays(todayIST(), -1);
+    // A past day has no action, so no bar; the Crew still shows. A working day: on a day off the
+    // Crew says "Weekly off" or the holiday instead (on a Monday, yesterday is the seed's Sunday).
+    const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+      "org_settings?select=weekly_off_days&limit=1",
+    );
+    let past = addISTDays(todayIST(), -1);
+    while (
+      (settings?.weekly_off_days ?? [0]).includes(istWeekday(past)) ||
+      past.endsWith("-10-02")
+    ) {
+      past = addISTDays(past, -1);
+    }
     await page.goto(`/calendar?date=${past}`);
     await hydrated(page);
     await expect(detail(page)).toHaveAttribute("data-date", past);
