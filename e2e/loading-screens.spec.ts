@@ -1787,7 +1787,8 @@ for (const width of [1280, 1440] as const) {
  * The laptop calendar's toolbar on two rows (v1.8, owner #89): where one row does not fit, All ▾
  * and Filters wrap under Day · Week · Month, "‹ month ›" and Today, and the skeleton wraps the
  * same way (the same parts at the same widths, the month's name written under its bar). Held at
- * 900 and 1024 px for the Owner (All ▾ beside Filters), each row, the pager, Filters and the
+ * 900 and 960 px for the Owner (All ▾ beside Filters; 960 since the sidebar went from 240 to 184 px, 20 Dec
+ * 2026: the content 1024 px gave, where one row no longer fits), each row, the pager, Filters and the
  * month's last row are where the page's are: the same left edge, top and width.
  */
 const TOOLBAR_ROWS: Record<string, Point> = {
@@ -1813,7 +1814,7 @@ const TOOLBAR_ROWS: Record<string, Point> = {
   },
 };
 
-for (const width of [900, 1024] as const) {
+for (const width of [900, 960] as const) {
   test.describe(`The calendar's toolbar on two rows at ${width} px, held`, () => {
     test.use({ viewport: { width, height: 900 }, storageState: storageStateFor("owner") });
 
