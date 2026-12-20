@@ -21,7 +21,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "On a laptop the sidebar lists Today, Approvals, Clients, Tasks, Calendar, People, Reports and Settings. On a phone the bottom bar shows Today, Approvals, Tasks and Calendar, and a More cell holds the rest. With very large text set on the phone, the bar shows its icons only. To get more room on a laptop, click Collapse sidebar at the foot of the sidebar: it shrinks to its icons, and pointing at an icon shows its name. Expand sidebar brings the names back. MaxOff remembers your choice on that computer.",
+              text: "On a laptop the sidebar lists Today, Approvals, Clients, Tasks, Calendar, People, Reports and Settings. On a phone the bottom bar shows Today, Approvals, Tasks and Calendar, and a More cell holds the rest. With very large text set on the phone, the bar shows its icons only. To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\\ (⌘\\ on a Mac) does the same. MaxOff remembers your choice on that computer.",
             },
             {
               kind: "steps",

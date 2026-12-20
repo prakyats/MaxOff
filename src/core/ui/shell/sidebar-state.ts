@@ -39,3 +39,33 @@ export function sidebarCookie(state: SidebarState, secure: boolean): string {
     ...(secure ? ["Secure"] : []),
   ].join("; ");
 }
+
+/** What a key press needs to carry to be the shortcut; a DOM `KeyboardEvent` has all of it. */
+export type ShortcutPress = Pick<
+  KeyboardEvent,
+  "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "repeat" | "defaultPrevented"
+> & { target: EventTarget | null };
+
+/** Where typing a backslash means a backslash: never the shortcut there. */
+const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Ctrl+\ (⌘\ on a Mac) toggles the sidebar (owner 20 Dec 2026), as in Linear or Notion; never
+ * with Alt or Shift, never held down, never inside a text field.
+ */
+export function isSidebarShortcut(press: ShortcutPress): boolean {
+  if (press.defaultPrevented || press.repeat || press.altKey || press.shiftKey) return false;
+  if (press.ctrlKey === press.metaKey) return false;
+  if (press.code !== "Backslash" && press.key !== "\\") return false;
+  const target = press.target;
+  return !(
+    typeof Element !== "undefined" &&
+    target instanceof Element &&
+    target.closest(TYPING) !== null
+  );
+}
+
+/** The shortcut as the person's keyboard writes it, for the toggle's tooltip. */
+export function sidebarShortcutLabel(platform: string): string {
+  return /mac|iphone|ipad/i.test(platform) ? "⌘\\" : "Ctrl+\\";
+}

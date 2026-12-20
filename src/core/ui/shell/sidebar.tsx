@@ -4,29 +4,38 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 
-import { Brand } from "./brand";
+import { Brand, BrandMark } from "./brand";
 import { type NavItem } from "./nav";
 import { NavList } from "./nav-list";
-import { SidebarRailLazy } from "./sidebar-rail-lazy";
+import { SIDEBAR_LABEL } from "./sidebar-classes";
+import { SidebarRailBoot } from "./sidebar-rail-boot";
 import { SIDEBAR_ID, type SidebarState } from "./sidebar-state";
 
-/** A foot row (Help, the toggle): the nav rows' look, icon-only and centred in the rail. */
+/** A foot row (Help): the nav rows' look, its icon at the same place in both widths. */
 const FOOT_ROW =
-  "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors outline-none focus-visible:ring-2 group-data-[state=rail]/sidebar:justify-center group-data-[state=rail]/sidebar:px-0";
+  "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-sm transition-colors outline-none focus-visible:ring-2";
 
 /**
  * Desktop sidebar for every role (hidden below `md`; the Crew's is 5B decision 5).
  *
  * **Two widths** (owner 20 Dec 2026): the full sidebar (14 rem: the longest label, "Extra work &
- * expenses", with room to spare) and an icon-only **rail** (4 rem) that the toggle at its foot
- * switches to; it never hides. `state` comes from the device's cookie (`sidebar-state.ts`), read
- * by the layout, so the server draws the right width and nothing moves when the page loads. The
- * width lives in `--app-sidebar-w` (globals.css), which anything docked beside the sidebar reads.
- * Everything that differs in the rail is CSS on `data-state` (`group/sidebar`): labels become
- * screen-reader text (each icon keeps its label as its name), counts become a disc on the icon,
- * the active item keeps its fill and bar. The toggle's click is one small listener that works
- * from hydration; the rail's tooltips load after the page (`SidebarRailLazy`). The toggle is a
- * view control: it changes no address and adds no history (§14.2).
+ * expenses", whole) and an icon-only **rail** (4 rem); it never hides. `state` comes from the
+ * device's cookie (`sidebar-state.ts`), read by the layout, so the server draws the right width
+ * and nothing moves when the page loads. The width lives in `--app-sidebar-w` (globals.css),
+ * which anything docked beside the sidebar reads.
+ *
+ * **Nothing but the width moves.** Every icon keeps its x in both widths (24–40 px: 12 px of
+ * sidebar padding, 12 px of row padding; the rail's centre is 32 px), and the M mark keeps its
+ * place at the top (18 px in). The rows keep their order, icons and look. In the rail, labels
+ * become screen-reader text (each icon keeps its label as its name), counts become a disc on the
+ * icon, the active item keeps its fill and bar.
+ *
+ * **The toggle** (owner-approved placement): a muted panel icon at the right end of the logo row;
+ * in the rail it sits on the M mark, which turns into the expand icon on hover or keyboard focus
+ * (a tap on the M expands). Ctrl+\ (⌘\ on a Mac) toggles too. A view control: no address change,
+ * no history (§14.2). **The move** (`sidebar-rail.ts`, loaded on first use): the labels, counts and the toggle's
+ * icon fade out (`data-quiet`), the width changes in 220 ms, then they fade back, so no text ever
+ * wraps or squeezes mid-move; with reduced motion it switches at once.
  */
 export function Sidebar({
   home,
@@ -48,10 +57,35 @@ export function Sidebar({
       id={SIDEBAR_ID}
       data-slot="sidebar"
       data-state={state}
-      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col border-r transition-[width] duration-150 ease-out motion-reduce:transition-none md:flex"
+      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
     >
-      <div className="flex h-14 items-center px-4 group-data-[state=rail]/sidebar:justify-center group-data-[state=rail]/sidebar:px-0">
-        <Brand href={home} />
+      <div data-slot="sidebar-head" className="relative flex h-14 shrink-0 items-center pl-[18px]">
+        {/* In the rail the toggle draws the mark at this same place, so the link steps aside. */}
+        <Brand href={home} className="group-data-[state=rail]/sidebar:invisible" />
+        {/* The collapse toggle (owner 20 Dec 2026). Its name says what it does next. */}
+        <button
+          type="button"
+          data-slot="sidebar-toggle"
+          aria-controls={SIDEBAR_ID}
+          aria-expanded={state === "full"}
+          aria-keyshortcuts="Control+\ Meta+\"
+          className="group/toggle pressable text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring absolute top-1.5 right-2 flex size-11 items-center justify-center rounded-md transition-colors outline-none group-data-[state=rail]/sidebar:right-auto group-data-[state=rail]/sidebar:left-2.5 focus-visible:ring-2"
+        >
+          <PanelLeftCloseIcon
+            aria-hidden
+            className="size-4 transition-opacity duration-[120ms] group-data-[quiet]/sidebar:opacity-0 group-data-[state=rail]/sidebar:hidden motion-reduce:transition-none"
+          />
+          {/* The rail: the M mark, turning into the expand icon on hover or keyboard focus. */}
+          <BrandMark className="absolute hidden transition-opacity duration-150 group-hover/toggle:opacity-0 group-focus-visible/toggle:opacity-0 group-data-[state=rail]/sidebar:flex motion-reduce:transition-none" />
+          <PanelLeftOpenIcon
+            aria-hidden
+            className="absolute hidden size-4 opacity-0 transition-opacity duration-150 group-hover/toggle:opacity-100 group-focus-visible/toggle:opacity-100 group-data-[state=rail]/sidebar:block motion-reduce:transition-none"
+          />
+          <span className="sr-only group-data-[state=rail]/sidebar:hidden">Collapse sidebar</span>
+          <span className="hidden group-data-[state=rail]/sidebar:sr-only group-data-[state=rail]/sidebar:inline">
+            Expand sidebar
+          </span>
+        </button>
       </div>
       <NavList
         items={items}
@@ -67,33 +101,11 @@ export function Sidebar({
           className={cn("pressable-row", FOOT_ROW)}
         >
           <CircleHelpIcon aria-hidden className="size-4 shrink-0" />
-          <span className="truncate group-data-[state=rail]/sidebar:sr-only">Help</span>
+          <span className={SIDEBAR_LABEL}>Help</span>
         </Link>
         {footer}
-        {/* The collapse toggle (owner 20 Dec 2026). Its name says what it does next. */}
-        <button
-          type="button"
-          data-slot="sidebar-toggle"
-          data-tip="Expand sidebar"
-          aria-controls={SIDEBAR_ID}
-          aria-expanded={state === "full"}
-          className={cn("pressable-row", FOOT_ROW)}
-        >
-          <PanelLeftCloseIcon
-            aria-hidden
-            className="size-4 shrink-0 group-data-[state=rail]/sidebar:hidden"
-          />
-          <PanelLeftOpenIcon
-            aria-hidden
-            className="hidden size-4 shrink-0 group-data-[state=rail]/sidebar:block"
-          />
-          <span className="truncate group-data-[state=rail]/sidebar:hidden">Collapse sidebar</span>
-          <span className="hidden group-data-[state=rail]/sidebar:sr-only group-data-[state=rail]/sidebar:inline">
-            Expand sidebar
-          </span>
-        </button>
       </div>
-      <SidebarRailLazy />
+      <SidebarRailBoot />
     </aside>
   );
 }

@@ -201,19 +201,30 @@ for (const { role, home, labels } of ROLES) {
       expect(shifts).toBe(0);
     });
 
-    test("the rail's tooltips: on hover and keyboard focus, gone on Escape", async ({
+    test("tooltips: the toggle's in both widths, each icon's in the rail; hover, keyboard, Escape", async ({
       page,
       baseURL,
     }) => {
-      await setRail(page, baseURL);
       await page.goto(home);
       await hydrated(page);
       const nav = sidebar(page);
+      // The full sidebar: the toggle says what it does and its shortcut (they load after the page).
+      await expect(async () => {
+        await page.mouse.move(800, 400);
+        await toggle(page).hover();
+        await expect(tip(page)).toBeVisible({ timeout: 500 });
+      }).toPass();
+      await expect(tip(page)).toHaveText("Collapse sidebar (Ctrl+\\)");
       const second = labels[1] as string;
       const link = nav.locator(`[data-nav][data-tip="${second}"]`);
-      // The tooltips load after the page: hover until the first one answers.
+      await link.hover();
+      await expect(tip(page), "labels are drawn: no tooltip").toBeHidden();
+
+      await setRail(page, baseURL);
+      await page.reload();
+      await hydrated(page);
       await expect(async () => {
-        await page.mouse.move(0, 0);
+        await page.mouse.move(800, 400);
         await link.hover();
         await expect(tip(page)).toBeVisible({ timeout: 500 });
       }).toPass();
@@ -226,25 +237,157 @@ for (const { role, home, labels } of ROLES) {
       expect(
         Math.abs((tipBox?.y ?? 0) + (tipBox?.height ?? 0) / 2 - ((linkBox?.y ?? 0) + 20)),
       ).toBeLessThanOrEqual(2);
+      // The M mark turns into the expand icon on hover, with its tooltip.
+      await toggle(page).hover();
+      await expect(tip(page)).toHaveText("Expand sidebar (Ctrl+\\)");
+      await expect(toggle(page).locator("svg.lucide-panel-left-open")).toHaveCSS("opacity", "1");
       await page.mouse.move(800, 400);
       await expect(tip(page)).toBeHidden();
 
-      // Keyboard: the toggle, then back to Help.
+      // Keyboard: from the toggle, Tab to the first icon.
       await toggle(page).focus();
-      await page.keyboard.press("Shift+Tab");
-      await expect(nav.locator('[data-slot="sidebar-help"]')).toBeFocused();
-      await expect(tip(page)).toBeVisible();
-      await expect(tip(page)).toHaveText("Help");
+      await page.keyboard.press("Tab");
+      const first = nav.locator("[data-nav]").first();
+      await expect(first).toBeFocused();
+      await expect(tip(page)).toHaveText(labels[0] as string);
       await page.keyboard.press("Escape");
       await expect(tip(page)).toBeHidden();
 
-      // Enter on the toggle expands it; no tooltips in the full sidebar.
+      // Enter on the toggle expands it; focus stays on it.
       await toggle(page).focus();
       await page.keyboard.press("Enter");
       await expect(nav).toHaveAttribute("data-state", "full");
       await expect(toggle(page)).toBeFocused();
-      await link.hover();
-      await expect(tip(page)).toBeHidden();
+    });
+
+    test("Ctrl+\\ toggles, but not while typing; icons and the M never move", async ({ page }) => {
+      await page.goto(home);
+      await hydrated(page);
+      const nav = sidebar(page);
+      const iconsX = () =>
+        nav
+          .locator("[data-nav] svg, [data-slot=sidebar-help] svg")
+          .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().x)));
+      const markOf = async () => {
+        const marks = page.locator('[data-slot="sidebar-head"] span[aria-hidden]').filter({
+          hasText: "M",
+          visible: true,
+        });
+        const box = await marks.first().boundingBox();
+        return { x: Math.round(box?.x ?? -1), y: Math.round(box?.y ?? -1) };
+      };
+      const fullIcons = await iconsX();
+      const fullMark = await markOf();
+      expect(new Set(fullIcons)).toEqual(new Set([24]));
+
+      await page.keyboard.press("Control+Backslash");
+      await expect(nav).toHaveAttribute("data-state", "rail");
+      await expect.poll(() => widthOf(page, '[data-slot="sidebar"]')).toBe(RAIL_PX);
+      expect(await iconsX()).toEqual(fullIcons);
+      expect(await markOf()).toEqual(fullMark);
+      // Centred in the rail: icons and the mark on its middle line.
+      expect(fullMark.x + 14).toBe(RAIL_PX / 2);
+
+      // Typing a backslash in a field types it.
+      await page.evaluate(() => {
+        const field = document.createElement("input");
+        field.id = "rail-typing";
+        document.querySelector("main")?.prepend(field);
+      });
+      await page.locator("#rail-typing").focus();
+      await page.keyboard.press("Control+Backslash");
+      await page.waitForTimeout(500);
+      await expect(nav).toHaveAttribute("data-state", "rail");
+      await page.locator("#rail-typing").blur();
+
+      await page.keyboard.press("Control+Backslash");
+      await expect(nav).toHaveAttribute("data-state", "full");
+      await expect.poll(() => widthOf(page, '[data-slot="sidebar"]')).toBe(FULL_PX);
+    });
+
+    test("the move: labels fade out before the width shrinks and in after it grows", async ({
+      page,
+    }) => {
+      await page.goto(home);
+      await hydrated(page);
+      const nav = sidebar(page);
+      // Every frame of one move: the width, the labels' opacity, any label taller than a line.
+      const record = (direction: "rail" | "full") =>
+        page.evaluate(async (target) => {
+          const aside = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+          const labels = [...aside.querySelectorAll<HTMLElement>("[data-nav] > span.truncate")];
+          const frames: { width: number; opacity: number; wrapped: boolean }[] = [];
+          aside.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!.click();
+          const start = performance.now();
+          await new Promise<void>((resolve) => {
+            const step = () => {
+              frames.push({
+                width: aside.getBoundingClientRect().width,
+                // Only drawn labels: in the rail they are screen-reader text (sr-only).
+                opacity: Math.max(
+                  0,
+                  ...labels
+                    .filter((label) => getComputedStyle(label).position !== "absolute")
+                    .map((label) => Number(getComputedStyle(label).opacity)),
+                ),
+                wrapped: labels.some(
+                  (label) =>
+                    getComputedStyle(label).position !== "absolute" &&
+                    label.getBoundingClientRect().height > 24,
+                ),
+              });
+              if (performance.now() - start < 700) requestAnimationFrame(step);
+              else resolve();
+            };
+            requestAnimationFrame(step);
+          });
+          return { frames, state: aside.dataset["state"], target };
+        }, direction);
+
+      const collapse = await record("rail");
+      expect(collapse.state).toBe("rail");
+      const widths = collapse.frames.map((frame) => frame.width);
+      // In between: the width moved through several frames, never back.
+      expect(widths.filter((width) => width > RAIL_PX && width < FULL_PX).length).toBeGreaterThan(
+        4,
+      );
+      widths.forEach((width, index) => {
+        if (index > 0) expect(width).toBeLessThanOrEqual((widths[index - 1] ?? width) + 0.5);
+      });
+      for (const frame of collapse.frames) {
+        expect(frame.wrapped).toBe(false);
+        if (frame.width < FULL_PX - 0.5) expect(frame.opacity).toBeLessThan(0.05);
+      }
+      await expect(nav).not.toHaveAttribute("data-quiet");
+
+      const expand = await record("full");
+      expect(expand.state).toBe("full");
+      const grow = expand.frames.map((frame) => frame.width);
+      expect(grow.filter((width) => width > RAIL_PX && width < FULL_PX).length).toBeGreaterThan(4);
+      for (const frame of expand.frames) {
+        expect(frame.wrapped).toBe(false);
+        if (frame.width < FULL_PX - 0.5) expect(frame.opacity).toBeLessThan(0.05);
+      }
+      // And the labels are back once it has grown.
+      expect(expand.frames.at(-1)?.opacity).toBe(1);
+    });
+
+    test("with reduced motion the switch is instant", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(home);
+      await hydrated(page);
+      // Its behaviour loads on first use (a pointer in the sidebar): wait for it, then measure.
+      await sidebar(page).hover();
+      await expect(tip(page)).toBeAttached();
+      const width = await page.evaluate(async () => {
+        const aside = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+        aside.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!.click();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        return aside.getBoundingClientRect().width;
+      });
+      expect(Math.round(width)).toBe(RAIL_PX);
+      await toggle(page).click();
+      await expect(sidebar(page)).toHaveAttribute("data-state", "full");
     });
 
     test("installed: the toggle adds no history; back still leaves the screen", async ({

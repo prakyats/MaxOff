@@ -31,7 +31,7 @@ export const OWNER_GUIDE: Guide = {
               "Small counts sit on Approvals, Tasks and Alerts. They show how many items wait for you.",
             ),
             text(
-              "To get more room on a laptop, click Collapse sidebar at the foot of the sidebar: it shrinks to its icons, and pointing at an icon shows its name. Expand sidebar brings the names back. MaxOff remembers your choice on that computer.",
+              "To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\\ (⌘\\ on a Mac) does the same. MaxOff remembers your choice on that computer.",
             ),
           ],
           link: { href: "/today", label: "Open Today" },

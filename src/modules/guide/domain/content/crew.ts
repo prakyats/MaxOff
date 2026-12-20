@@ -16,7 +16,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the same places sit in the sidebar, and Leave is called "Attendance & leave". To get more room on a laptop, click Collapse sidebar at the foot of the sidebar: it shrinks to its icons, and pointing at an icon shows its name. Expand sidebar brings the names back. MaxOff remembers your choice on that computer.',
+              text: 'On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the same places sit in the sidebar, and Leave is called "Attendance & leave". To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\\ (⌘\\ on a Mac) does the same. MaxOff remembers your choice on that computer.',
             },
             {
               kind: "steps",

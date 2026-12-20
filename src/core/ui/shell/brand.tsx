@@ -2,12 +2,30 @@ import Link from "next/link";
 
 import { cn } from "@/core/lib/utils";
 
-/** The MaxOff wordmark, linking to the viewer's home (the mark alone in the sidebar's rail). */
+/** The MaxOff mark, the "M" square: the wordmark's and the sidebar rail's (owner 20 Dec 2026). */
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-logo text-logo-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold",
+        className,
+      )}
+    >
+      M
+    </span>
+  );
+}
+
+/**
+ * The MaxOff wordmark, linking to the viewer's home. In the sidebar the word fades with the labels
+ * while the sidebar changes width, and the rail draws the mark alone at the same place
+ * (`sidebar.tsx`).
+ */
 export function Brand({ href, className }: { href: string; className?: string }) {
   return (
     <Link
       href={href}
-      data-tip="MaxOff"
       className={cn(
         "pressable",
         // A 44px target on a phone (ARCHITECTURE §14.1): it is the way home from every screen.
@@ -15,13 +33,8 @@ export function Brand({ href, className }: { href: string; className?: string })
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="bg-logo text-logo-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold"
-      >
-        M
-      </span>
-      <span className="text-sm font-semibold tracking-tight group-data-[state=rail]/sidebar:sr-only">
+      <BrandMark />
+      <span className="text-sm font-semibold tracking-tight transition-opacity duration-[120ms] group-data-[quiet]/sidebar:opacity-0 group-data-[state=rail]/sidebar:opacity-0 motion-reduce:transition-none">
         MaxOff
       </span>
     </Link>

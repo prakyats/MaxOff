@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { activeNavKey, type NavItem } from "./nav";
 import { NAV_ICONS } from "./nav-icons";
+import { SIDEBAR_LABEL } from "./sidebar-classes";
 
 /** The sidebar's vertical navigation list, the active route highlighted (full and rail, `sidebar.tsx`). */
 export function NavList({
@@ -43,18 +44,14 @@ export function NavList({
                 {...(onNavigate ? { onClick: onNavigate } : {})}
                 className={cn(
                   "pressable-row",
-                  "text-sidebar-foreground/80 relative flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors outline-none",
+                  "text-sidebar-foreground/80 relative flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm transition-colors outline-none",
                   "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring focus-visible:ring-2",
-                  // The rail (owner 20 Dec 2026): the icon alone, centred; the label stays its name.
-                  "group-data-[state=rail]/sidebar:justify-center group-data-[state=rail]/sidebar:px-0",
                   active &&
                     "bg-sidebar-accent text-sidebar-accent-foreground before:bg-foreground font-medium before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full",
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
-                <span className="truncate group-data-[state=rail]/sidebar:sr-only">
-                  {item.label}
-                </span>
+                <span className={SIDEBAR_LABEL}>{item.label}</span>
                 {badges[item.key]}
               </Link>
             </li>

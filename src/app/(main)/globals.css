@@ -385,8 +385,14 @@
      * rail below. Anything docked beside the sidebar (the push band) starts at its edge. */
     --app-sidebar-w: 14rem;
   }
-  html:has([data-slot="sidebar"][data-state="rail"]) {
+  /* The rail: the shell carries the device's choice as the server drew it (`AppShell`), and once
+   * the page runs, the sidebar's own state on <html> (`sidebar-rail.ts`, after a toggle) wins over it. */
+  [data-slot="app-shell"][data-sidebar="rail"],
+  html[data-sidebar="rail"] [data-slot="app-shell"] {
     --app-sidebar-w: 4rem;
+  }
+  html[data-sidebar="full"] [data-slot="app-shell"] {
+    --app-sidebar-w: 14rem;
   }
   /* The offline banner's band (`OfflineBanner`): what is docked at the bottom sits above it. */
   html[data-offline] {
