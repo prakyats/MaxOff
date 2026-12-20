@@ -7,20 +7,20 @@ import { formatDateTime, formatHour, formatTime, formatWallTime } from "./ist";
 
 describe("formatTime (B1: one time format)", () => {
   it("is lower-case on the 12-hour clock, in IST", () => {
-    expect(formatTime("2026-10-19T12:30:00Z")).toBe("6:00 pm");
+    expect(formatTime("2026-10-19T12:30:00Z")).toBe("6 pm");
     expect(formatTime("2026-10-19T04:21:00Z")).toBe("9:51 am");
   });
 
   it("shows midnight and noon as 12", () => {
-    expect(formatTime("2026-10-19T18:30:00Z")).toBe("12:00 am");
-    expect(formatTime("2026-10-19T06:30:00Z")).toBe("12:00 pm");
+    expect(formatTime("2026-10-19T18:30:00Z")).toBe("12 am");
+    expect(formatTime("2026-10-19T06:30:00Z")).toBe("12 pm");
   });
 });
 
 describe("formatDateTime", () => {
   it("joins an IST date and the time", () => {
-    expect(formatDateTime("2026-10-19T12:30:00Z")).toBe("19 Oct, 6:00 pm");
-    expect(formatDateTime("2026-10-19T12:30:00Z", "EEE d MMM")).toBe("Mon 19 Oct, 6:00 pm");
+    expect(formatDateTime("2026-10-19T12:30:00Z")).toBe("19 Oct, 6 pm");
+    expect(formatDateTime("2026-10-19T12:30:00Z", "EEE d MMM")).toBe("Mon 19 Oct, 6 pm");
   });
 
   it("takes the date from IST across midnight UTC", () => {
@@ -30,11 +30,11 @@ describe("formatDateTime", () => {
 
 describe("formatWallTime", () => {
   it("shows a stored wall-clock time the same way", () => {
-    expect(formatWallTime("05:00")).toBe("5:00 am");
-    expect(formatWallTime("18:00")).toBe("6:00 pm");
+    expect(formatWallTime("05:00")).toBe("5 am");
+    expect(formatWallTime("18:00")).toBe("6 pm");
     expect(formatWallTime("20:30:00")).toBe("8:30 pm");
     expect(formatWallTime("00:15")).toBe("12:15 am");
-    expect(formatWallTime("12:00")).toBe("12:00 pm");
+    expect(formatWallTime("12:00")).toBe("12 pm");
   });
 
   it("refuses anything else", () => {

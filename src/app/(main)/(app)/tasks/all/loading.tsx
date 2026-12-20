@@ -8,7 +8,7 @@ import { filterDefaultLabels } from "@/modules/tasks";
 /**
  * The full task list (4.5) traced: the header with its back control, the search box and the
  * filters (six for the Owner and Admins: state, deadline, person, client, type, engagement; three
- * for Staff), then cards on a phone and the table from `md` up (task, state, deadline, primary
+ * for Staff), then cards on a phone and the table from `md` up (task, state, when, primary
  * owner, client, type).
  */
 export default async function Loading() {

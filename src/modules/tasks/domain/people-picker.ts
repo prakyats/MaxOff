@@ -1,7 +1,7 @@
 import {
   formatDateTime,
   formatIST,
-  formatTime,
+  timeRange,
   type ISODate,
   istWeekday,
   WEEKDAY_NAMES,
@@ -355,9 +355,7 @@ export function pickerSubtitle(input: {
   if (when.kind === "deadline") {
     return `${input.typeName} · due ${input.dueAt ? formatDateTime(input.dueAt, "EEE d MMM") : dayWords(when.date)}`;
   }
-  const time = when.window
-    ? `${formatTime(when.window.startAt)} – ${formatTime(when.window.endAt)}`
-    : "all day";
+  const time = when.window ? timeRange(when.window.startAt, when.window.endAt) : "all day";
   return `${input.typeName} · ${dayWords(when.date)} · ${time}`;
 }
 

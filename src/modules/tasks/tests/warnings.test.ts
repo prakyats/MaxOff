@@ -74,7 +74,7 @@ describe("assignment warnings (WORKFLOWS §3.1, kickoff 4 decisions 11–13)", (
       kind: "overlap",
       memberId: "asha",
       details: { date: DAY, start_at: SHOOT.startAt, end_at: SHOOT.endAt },
-      text: "clashes with Shoot 10:00 am – 12:00 pm · booked by Nikhil Rao",
+      text: "clashes with Shoot 10 am – 12 pm · booked by Nikhil Rao",
     });
   });
 
@@ -94,21 +94,19 @@ describe("assignment warnings (WORKFLOWS §3.1, kickoff 4 decisions 11–13)", (
         availability: [row({ eventBlocks: [{ ...SHOOT, ...block }] })],
       })[0]?.text;
     // The viewer's own booking, the Owner's, and someone else's by their full name.
-    expect(text({ bookedById: VIEWER })).toBe(
-      "clashes with Shoot 10:00 am – 12:00 pm · booked by you",
-    );
+    expect(text({ bookedById: VIEWER })).toBe("clashes with Shoot 10 am – 12 pm · booked by you");
     expect(text({ bookedById: OWNER, bookedByName: "Prishit Shetty" })).toBe(
-      "clashes with Shoot 10:00 am – 12:00 pm · booked by Owner",
+      "clashes with Shoot 10 am – 12 pm · booked by Owner",
     );
     expect(text({ typeName: "Meeting" })).toBe(
-      "clashes with Meeting 10:00 am – 12:00 pm · booked by Nikhil Rao",
+      "clashes with Meeting 10 am – 12 pm · booked by Nikhil Rao",
     );
     // A date-only booking reads all day; an unknown booker is left out, an unknown type is "Event".
     expect(text({ startAt: null, endAt: null })).toBe(
       "clashes with Shoot all day · booked by Nikhil Rao",
     );
     expect(text({ typeName: null, bookedById: null, bookedByName: null })).toBe(
-      "clashes with Event 10:00 am – 12:00 pm",
+      "clashes with Event 10 am – 12 pm",
     );
   });
 
@@ -137,7 +135,7 @@ describe("assignment warnings (WORKFLOWS §3.1, kickoff 4 decisions 11–13)", (
         availability: [row({ eventBlocks: [SHOOT] })],
       }),
     ).toMatchObject([
-      { kind: "overlap", text: "clashes with Shoot 10:00 am – 12:00 pm · booked by Nikhil Rao" },
+      { kind: "overlap", text: "clashes with Shoot 10 am – 12 pm · booked by Nikhil Rao" },
     ]);
     // A timed event against a date-only booking, and a date-only one against another. What is
     // recorded is only what `task_create` accepts for an overlap: the date alone.

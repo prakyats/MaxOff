@@ -114,15 +114,23 @@ export function toISTTime(instant: Instant): ISTTime {
 }
 
 /**
- * The one way MaxOff shows a time of day (B1, UX review 2026-10-21): `6:00 pm`, lower-case, on
- * the 12-hour clock. Every screen, notification body and email goes through `formatTime`,
- * `formatWallTime` or `formatDateTime`; date patterns passed to `formatIST` carry no time tokens
- * (a unit test scans `src/` for them).
+ * The one way MaxOff shows a time of day (B1, UX review 2026-10-21; compact since the owner's 20 Dec
+ * 2026 "shorter times everywhere"): `6 pm`, `9:51 am`, lower-case, on the 12-hour clock, the
+ * minutes only when not :00. Every screen, notification body and email goes through `formatTime`,
+ * `formatWallTime`, `formatDateTime` or `timeRange`; date patterns passed to `formatIST` carry no
+ * time tokens (a unit test scans `src/` for them). Only the master export keeps the full
+ * `6:00 pm` (`formatTimeFull`), and time inputs keep their native `HH:mm` (`toISTTime`).
  */
 const TIME_PATTERN = "h:mm aaa";
 
+/** `6`, `9:51`: an hour and its minutes, the minutes only when not :00. */
+function compactClock(hours: number, minutes: string): string {
+  return minutes === "00" ? String(hours) : `${hours}:${minutes}`;
+}
+
 /** Formats an instant in IST with a date-fns pattern. Default: `21 Sep 2026, 6:05 pm`. */
-export function formatIST(instant: Instant, pattern = `d MMM yyyy, ${TIME_PATTERN}`): string {
+export function formatIST(instant: Instant, pattern?: string): string {
+  if (pattern === undefined) return `${formatIST(instant, "d MMM yyyy")}, ${formatTime(instant)}`;
   return formatInTimeZone(toDate(instant), IST_TIMEZONE, pattern);
 }
 
@@ -131,26 +139,37 @@ export function formatFileStamp(instant: Instant): string {
   return formatIST(instant, "yyyy-MM-dd-HHmm");
 }
 
-/** The IST time of day of an instant: `6:00 pm`, `9:51 am`. */
+/** The IST time of day of an instant: `6 pm`, `9:51 am`, `12 pm`. */
 export function formatTime(instant: Instant): string {
+  const [hours = "", minutes = "00", meridiem = ""] = formatIST(instant, "h mm aaa").split(" ");
+  return `${compactClock(Number(hours), minutes)} ${meridiem}`;
+}
+
+/** The full `6:00 pm`, for the master export only (machine-friendly; owner 20 Dec 2026). */
+export function formatTimeFull(instant: Instant): string {
   return formatIST(instant, TIME_PATTERN);
 }
 
-/** An instant's IST date and time: `19 Oct, 6:00 pm` (the date part is any date-only pattern). */
+/** An instant's IST date and time: `19 Oct, 6 pm` (the date part is any date-only pattern). */
 export function formatDateTime(instant: Instant, datePattern = "d MMM"): string {
   return `${formatIST(instant, datePattern)}, ${formatTime(instant)}`;
 }
 
+/** `19 Oct, 6:00 pm`: `formatDateTime` with the full time, for the master export only. */
+export function formatDateTimeFull(instant: Instant, datePattern = "d MMM"): string {
+  return `${formatIST(instant, datePattern)}, ${formatTimeFull(instant)}`;
+}
+
 /**
  * A wall-clock time stored as text (`HH:mm` or Postgres `time`'s `HH:mm:ss`), such as a settings
- * cutoff `05:00`, shown the same way: `5:00 am`.
+ * cutoff `05:00`, shown the same way: `5 am`, `9:30 am`.
  */
 export function formatWallTime(time: string): string {
   const match = /^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/.exec(time);
   if (!match) throw new RangeError(`Invalid wall-clock time: ${time}`);
   const hours = Number(match[1]);
   const twelve = hours % 12 === 0 ? 12 : hours % 12;
-  return `${twelve}:${match[2]} ${hours < 12 ? "am" : "pm"}`;
+  return `${compactClock(twelve, match[2] ?? "00")} ${hours < 12 ? "am" : "pm"}`;
 }
 
 /**

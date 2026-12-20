@@ -69,11 +69,15 @@ function istNow(): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-/** "6:00 pm" for minutes since midnight (the app's words, `formatWallTime`). */
+/** "6 pm" for minutes since midnight (the app's words, `formatWallTime`). */
 function wall(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  const clock =
+    m === 0
+      ? `${h % 12 === 0 ? 12 : h % 12}`
+      : `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")}`;
+  return `${clock} ${h < 12 ? "am" : "pm"}`;
 }
 
 /**
@@ -192,7 +196,7 @@ test("Crew: a late Start day asks the reason; the strip shows Late, the reason a
   await prompt.getByRole("button", { name: "Just looking" }).click();
   await expect(prompt).toBeHidden();
   await expect(strip(page).locator('[data-slot="attendance-status"]')).toHaveText(
-    /^Start your day · work starts \d{1,2}:\d{2} [ap]m$/,
+    /^Start your day · work starts \d{1,2}(?::\d{2})? [ap]m$/,
   );
 
   await strip(page)
@@ -211,7 +215,7 @@ test("Crew: a late Start day asks the reason; the strip shows Late, the reason a
   await expect(hours).toContainText(/Late \d+ min/);
   await expect(hours.locator('[data-slot="attendance-late-reason"]')).toHaveText("“Traffic”");
   await expect(hours.locator('[data-slot="attendance-end-line"]')).toHaveText(
-    /^Your day ends at \d{1,2}:\d{2} [ap]m$/,
+    /^Your day ends at \d{1,2}(?::\d{2})? [ap]m$/,
   );
   // The usual " · " between the late part and the day's end (the design pass).
   await expect(hours.locator('[data-slot="attendance-hours-sep"]')).toHaveText("·");
@@ -268,7 +272,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   await expect(sheet).toContainText(
     /Your day ends at .+\. The Owner decides\. If there's no answer in 30 minutes, you can end your day\./,
   );
-  await expect(sheet.locator('[data-slot="ask-leave-at"]')).toHaveText(/\d{1,2}:\d{2} [ap]m/);
+  await expect(sheet.locator('[data-slot="ask-leave-at"]')).toHaveText(/\d{1,2}(?::\d{2})? [ap]m/);
   // Why is required.
   await sheet.getByRole("button", { name: "Ask the Owner" }).click();
   await expect(sheet.locator('[data-slot="field-error"]')).toHaveText(
@@ -307,7 +311,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^Leave at \d{1,2}:\d{2} [ap]m · “Doctor's appointment at 5”$/,
+    /^Leave at \d{1,2}(?::\d{2})?\s[ap]m\s· “Doctor's appointment at 5”$/,
   );
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
@@ -319,7 +323,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   const row = owner.locator('[data-slot="approval-row"][data-group="early-leave"]', {
     hasText: "Doctor's appointment at 5",
   });
-  await expect(row).toContainText(/leave at \d{1,2}:\d{2} [ap]m/);
+  await expect(row).toContainText(/leave at \d{1,2}(?::\d{2})? [ap]m/);
   await expect(row).toContainText(/waiting \d+ min/);
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(owner.getByText(/can leave: their day ended at the time they asked/)).toBeVisible();
@@ -405,7 +409,7 @@ test("no answer in 30 minutes: End day, Left early (not answered), and the Owner
   const row = owner.locator('[data-slot="approval-row"][data-group="early-leave-unanswered"]', {
     hasText: "Bank before it shuts",
   });
-  await expect(row).toContainText(/ended \d{1,2}:\d{2} [ap]m/);
+  await expect(row).toContainText(/ended \d{1,2}(?::\d{2})? [ap]m/);
   await row.getByRole("button", { name: "Correct…" }).click();
   const dialog = owner.getByRole("dialog", { name: /^Correct .+'s day$/ });
   await dialog.getByLabel("Reason").fill("Left at four, half the day worked");

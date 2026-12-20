@@ -1,5 +1,5 @@
 /**
- * An instant's IST time of day, `9:41 am`, without date-fns: for a browser module on a first-load
+ * An instant's IST time of day, `9:41 am`, `10 am`, without date-fns: for a browser module on a first-load
  * screen (Start day's live "records 9:41 am" on My Day and Today, PP-crew-2) that must not bring
  * date-fns-tz with it (task 2.8). The same words as `formatTime` (`ist.ts`; a unit test holds
  * them equal).
@@ -18,7 +18,14 @@ export function clockWords(instant: Date): string {
     hour12: true,
     timeZone: "Asia/Kolkata",
   });
-  return clock.format(instant).replace(/[  ]/g, " ").toLowerCase();
+  return (
+    clock
+      .format(instant)
+      .replace(/[  ]/g, " ")
+      .toLowerCase()
+      // "9:00 am" → "9 am": the minutes only when not :00, as `formatTime` (owner 20 Dec 2026).
+      .replace(/:00 /, " ")
+  );
 }
 
 let key: Intl.DateTimeFormat | null = null;

@@ -24,6 +24,7 @@ import {
 import { getClaimSetup } from "@/modules/expenses";
 import { EndDayClaims } from "@/modules/expenses/components/end-day-claims";
 import {
+  eventLead,
   forLabel,
   heldOpen,
   listUnreadCounts,
@@ -56,7 +57,8 @@ export const metadata: Metadata = { title: "My Day" };
  * a quiet link at the foot (PP-crew-2). No sign-out row (decision 3): End day is in the strip and "Sign
  * out of this device" on Me. Whoever marks attendance opens it (`attendance.self`); the Owner has
  * no day. Every part is a server component or loads after the page (the first-load budget, 6.0);
- * it updates live through the bell's Realtime connection (`LiveUpdates`, decision 8).
+ * it updates live through the bell's Realtime connection (`LiveUpdates`, decision 8). An event
+ * task's row leads with its day, time and place instead of "Due …" (v6.5, the approved sample S2).
  */
 export default async function MyDayPage() {
   // The strip's day and hours start with the session read, not after it (§19). End day's claim
@@ -151,7 +153,7 @@ export default async function MyDayPage() {
                           key={row.id}
                           id={row.id}
                           title={row.title}
-                          meta={rowMeta(row, context)}
+                          meta={rowMeta(row, context, eventLead(row, today))}
                           status={row.state}
                           statusLabel={stateLabel(row)}
                           flag={rowFlag(row, now)}

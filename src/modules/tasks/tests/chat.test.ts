@@ -228,8 +228,8 @@ describe("chat's quiet event lines", () => {
     );
     expect(events.map((event) => event.text)).toEqual([
       "Asha Rao noted the task · 3:11 pm",
-      "Deadline moved to Fri 23 Oct, 6:00 pm by you",
-      "Asha Rao sent Ravi a reminder · 5:00 pm",
+      "Deadline moved to Fri 23 Oct, 6 pm by you",
+      "Asha Rao sent Ravi a reminder · 5 pm",
     ]);
   });
 

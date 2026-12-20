@@ -96,8 +96,23 @@ export {
   type NeedsYouItem,
   type NeedsYouReason,
   type OwnPart,
+  type TaskListEvent,
   type TaskListRow,
 } from "./domain/lists";
+export {
+  eventLead,
+  eventOf,
+  UPCOMING_EVENT_DAYS,
+  upcomingEvents,
+  upcomingEventsUntil,
+  upcomingFromRows,
+  upcomingIds,
+  upcomingLine,
+  upcomingPeople,
+  upcomingWhen,
+  type UpcomingEvent,
+  withoutUpcoming,
+} from "./domain/upcoming";
 export {
   ALL,
   FILTER_DEFAULT_LABELS,

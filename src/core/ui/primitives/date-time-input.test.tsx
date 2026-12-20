@@ -38,10 +38,10 @@ describe("DateInput / TimeInput / DateTimeInput", () => {
     );
   });
 
-  it("reads a time as 6:00 pm on the native time field", () => {
+  it("reads a time as 6 pm on the native time field", () => {
     const out = renderToStaticMarkup(<TimeInput defaultValue="18:00" />);
     expect(out).toContain('type="time"');
-    expect(out).toContain("6:00 pm");
+    expect(out).toContain("6 pm");
   });
 
   it("owner, 17 Dec 2026: nothing is painted over the native parts (focused, they show plainly)", () => {

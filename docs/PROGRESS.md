@@ -31,7 +31,7 @@
 | v3.15b Reports polish (Owner) | `phase-v315b-reports-polish` (local, from main 84803b2f) | rebuilt (W1, W2, M1, M2, M4, V1, V2, O2; O1/O3 shipped); no migration, no pgTAP | pnpm check → push (advisor approval) → full CI + A/B → owner walk | `docs/handoff/phase-v315b-reports-polish.md` |
 | v5.0 Hand-in files | `phase-v50c` @ 76536e6, **merged** (#230, 19 Dec 2026) | built, walked, re-walk fixes (R1–R4, check-Drive guard); migrations 20261217165439, 20261218142854, 20261219042809; pgTAP 186/187/188; full CI green on 76536e6 (run 50458815419) | Owner tags the release; docs follow-up PR (this) | `docs/handoff/phase-v50c.md` |
 | v6.0 Admin calendar + New task, type first | `phase-v60b` (local, main d8c0fa8 merged) | built: approved New task + calendar samples, the owner's 19 Dec audit items, /tasks/[id] 771 KB; check + touched e2e green; builder walk passed (Owner/Admin/Crew, 1280 + 375) | push on the advisor's approval at its slot (after v4.7.2) → full CI + speed A/B → owner walk | `docs/handoff/phase-v60.md` |
-| v6.5 Team view | `phase-v65` | paused; based on old v6.0 | rebase on v6.0's final | branch PROGRESS |
+| v6.5 Team view | `phase-v65b`, PR #241 | ready: full CI green on 16fbc40 (speed gate PASS), builder walks green per role | the owner's phone walk on the preview, then merge and tag | `docs/handoff/phase-v65b.md` |
 | v7.0 Reliable anywhere | `phase-v70` (+ docs/hold bundle) | paused | `git merge` the bundle, re-fit | branch PROGRESS |
 | v7.5 Security | `phase-v75` (+ docs/hold bundle) | paused; needs the staging Owner TOTP | re-fit; owner TOTP step | branch PROGRESS |
 | fix: phone INP | `fix-phone-inp` | (a)+(b) built, never merged; may fix the flaky `phone-inp.spec` | small fix-up after the Admin release | branch PROGRESS |

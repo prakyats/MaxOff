@@ -19,10 +19,8 @@ describe("how a booking is said", () => {
   it("a booking's time: the one time format, an hour with no end, All day with no start", () => {
     expect(
       bookingTime({ startAt: istInstant(DAY, "14:00"), endAt: istInstant(DAY, "16:00") }),
-    ).toBe("2:00 pm – 4:00 pm");
-    expect(bookingTime({ startAt: istInstant(DAY, "10:00"), endAt: null })).toBe(
-      "10:00 am – 11:00 am",
-    );
+    ).toBe("2 – 4 pm");
+    expect(bookingTime({ startAt: istInstant(DAY, "10:00"), endAt: null })).toBe("10 – 11 am");
     expect(bookingTime({ startAt: null, endAt: null })).toBe("All day");
   });
 });

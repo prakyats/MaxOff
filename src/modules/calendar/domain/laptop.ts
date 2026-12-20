@@ -1,4 +1,4 @@
-import { formatTime } from "@/core/time";
+import { compactTime, timeRange } from "@/core/time";
 
 import type { CalendarDay, CalendarView, EventItem } from "./calendar";
 
@@ -8,11 +8,10 @@ import type { CalendarDay, CalendarView, EventItem } from "./calendar";
  * event blocks' client line, and the keyboard shortcuts. Pure, so each is unit-tested.
  */
 
-/** "11:49 am – 3:49 pm", the agenda's time: "11:49 am" with no end, "All day" with no start. */
+/** "11:49 am – 3:49 pm" → "2 – 4 pm" (compact, owner 20 Dec 2026): "2 pm" with no end, "All day" with no start. */
 export function agendaTime(startAt: string | null, endAt: string | null): string {
   if (!startAt) return "All day";
-  const start = formatTime(startAt);
-  return endAt ? `${start} – ${formatTime(endAt)}` : start;
+  return endAt ? timeRange(startAt, endAt) : compactTime(startAt);
 }
 
 /** The day's events in time order for the agenda: the all-day ones first, then by start. */

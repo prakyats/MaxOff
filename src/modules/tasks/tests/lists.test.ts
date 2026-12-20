@@ -46,7 +46,7 @@ function row(id: string, over: Partial<TaskListRow> = {}): TaskListRow {
     state: "todo",
     adminStep: "required",
     priority: "medium",
-    dueAt: "2026-10-02T12:30:00.000Z", // 2 Oct, 6:00 pm IST
+    dueAt: "2026-10-02T12:30:00.000Z", // 2 Oct, 6 pm IST
     clientId: null,
     taskTypeId: "normal",
     primaryOwnerId: "meera",
@@ -341,12 +341,12 @@ describe("a row's lines", () => {
 
   it("says the deadline, whose it is and the client label", () => {
     expect(rowMeta(row("a", { clientId: "sharma" }), context)).toBe(
-      "Due Fri 2 Oct, 6:00 pm · Meera · Sharma Weddings",
+      "Due Fri 2 Oct, 6 pm · Meera · Sharma Weddings",
     );
     expect(rowMeta(row("b", { primaryOwnerId: "asha" }), context)).toBe(
-      "Due Fri 2 Oct, 6:00 pm · Asha (freelancer)",
+      "Due Fri 2 Oct, 6 pm · Asha (freelancer)",
     );
-    expect(rowMeta(row("c", { primaryOwnerId: "ravi" }), context)).toBe("Due Fri 2 Oct, 6:00 pm");
+    expect(rowMeta(row("c", { primaryOwnerId: "ravi" }), context)).toBe("Due Fri 2 Oct, 6 pm");
   });
 
   it("names the freelancers a coordinator acts for", () => {

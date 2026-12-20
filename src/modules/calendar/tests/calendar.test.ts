@@ -480,10 +480,8 @@ describe("words and scopes", () => {
     expect(dayHeading(TODAY, TODAY)).toBe("Today · Wed 7 Oct 2026");
     expect(dayHeading("2026-10-09", TODAY)).toBe("Fri 9 Oct 2026");
     expect(timeWords(null, null)).toBe("All day");
-    expect(timeWords(istInstant(TODAY, "10:00"), null)).toBe("10:00 am");
-    expect(timeWords(istInstant(TODAY, "10:00"), istInstant(TODAY, "11:30"))).toBe(
-      "10:00 am – 11:30 am",
-    );
+    expect(timeWords(istInstant(TODAY, "10:00"), null)).toBe("10 am");
+    expect(timeWords(istInstant(TODAY, "10:00"), istInstant(TODAY, "11:30"))).toBe("10 – 11:30 am");
     expect(weekLabel(WEEK)).toBe("5 – 11 Oct 2026");
     expect(weekLabel({ from: "2026-09-28", to: "2026-10-04" })).toBe("28 Sep – 4 Oct 2026");
     expect(monthLabel("2026-10-01")).toBe("October 2026");

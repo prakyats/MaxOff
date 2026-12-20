@@ -132,7 +132,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "There is no confirmation, so tap it when you actually begin. If your day is already started on another device, MaxOff tells you and refreshes. On a half day, Start day and End day still work. Work starts at 10:00 am; the line says so before you start. If you start more than 15 minutes after that, MaxOff asks for a short reason first (see Starting late).",
+              text: "There is no confirmation, so tap it when you actually begin. If your day is already started on another device, MaxOff tells you and refreshes. On a half day, Start day and End day still work. Work starts at 10 am; the line says so before you start. If you start more than 15 minutes after that, MaxOff asks for a short reason first (see Starting late).",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -198,7 +198,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'The end time is now, and it is final for today: there is no resume. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day\'s end time (6:00 pm, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.',
+              text: 'The end time is now, and it is final for today: there is no resume. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day\'s end time (6 pm, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.',
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -211,14 +211,14 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'Work starts at 10:00 am. If you tap Start day more than 15 minutes after that, MaxOff opens "You\'re starting 22 minutes late" before it records the start.',
+              text: 'Work starts at 10 am. If you tap Start day more than 15 minutes after that, MaxOff opens "You\'re starting 22 minutes late" before it records the start.',
             },
             {
               kind: "steps",
               steps: [
                 'Tap "Start day".',
                 {
-                  text: 'Read "You\'re starting … late". If you have a shoot later today, the reason (highlighted) already says "Shoot at 3:00 pm" (marked "Suggested from your calendar"): keep it or change it.',
+                  text: 'Read "You\'re starting … late". If you have a shoot later today, the reason (highlighted) already says "Shoot at 3 pm" (marked "Suggested from your calendar"): keep it or change it.',
                   shot: "staff/late-sheet",
                 },
                 "Add one line for the Owner if you like. It is optional.",
@@ -247,7 +247,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'Your day ends at 6:00 pm, later when a shoot runs on ("Your shoot runs till 7:30 pm, so today ends at 7:30 pm") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early".',
+              text: 'Your day ends at 6 pm, later when a shoot runs on ("Your shoot runs till 7:30 pm, so today ends at 7:30 pm") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early".',
             },
             {
               kind: "steps",
@@ -259,7 +259,7 @@ export const CREW_GUIDE: Guide = {
                   shot: "staff/leave-early-sheet",
                 },
                 {
-                  text: 'While you wait, My Day shows "Waiting · Asked to leave at 4:30 pm · 12 min ago. You can end your day at 5:00 pm if there\'s no answer." (highlighted). You stay checked in.',
+                  text: 'While you wait, My Day shows "Waiting · Asked to leave at 4:30 pm · 12 min ago. You can end your day at 5 pm if there\'s no answer." (highlighted). You stay checked in.',
                   shot: "staff/leave-early-waiting",
                 },
                 {
@@ -304,7 +304,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'You can do this only before the cutoff (5:00 am unless the Owner changed it) and before you start today. After that, the day stays "End of day not recorded" and no end time is made up. Put the late work in an overtime note instead. The Owner can see which days were not ended.',
+              text: 'You can do this only before the cutoff (5 am unless the Owner changed it) and before you start today. After that, the day stays "End of day not recorded" and no end time is made up. Put the late work in an overtime note instead. The Owner can see which days were not ended.',
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -548,6 +548,8 @@ export const CREW_GUIDE: Guide = {
                   text: 'Open Tasks. "My tasks" starts with "Not noted" (highlighted), then "Changes requested", "Due today", "Upcoming" and "Overdue". A group with nothing in it is not shown.',
                   shot: "staff/my-tasks",
                 },
+                'Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.',
+                'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and on My Day; a place that was not entered is left out.',
                 'At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".',
                 'On a laptop, "This week" sits beside the list (below it on a narrow window), as on My Day: each of your deadlines by name and time, your events with their place, holidays and your own leave. A phone shows only the list.',
                 'Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title, such as a red "2 days late" or "3 h late" on a late task, and the task\'s state, then ›. On a small phone a long chip is shortened with “…”; the task\'s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
@@ -573,7 +575,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open a task. The top shows its state as a chip (beside the title on a laptop) and, for a High or Urgent task, its priority, then the due time on its own line, such as "Due today 6:00 pm · in 3 h", in red when overdue.',
+                'Open a task. The top shows its state as a chip (beside the title on a laptop) and, for a High or Urgent task, its priority, then the due time on its own line, such as "Due today 6 pm · in 3 h", in red when overdue.',
                 "Read the box under it. It says what is needed from you.",
                 'Switch between "Work" (the Hand-in panel, the brief and "Stages", always in that order), "Chat" and "Details" (who is on it and about the task). On a laptop window wide enough for two columns, Details sits on the right, under a box with what is needed from you and your next step (such as Mark done); a narrower window shows that box at the top of the work and Details at the end. On a phone your next step is the bar at the bottom. The clock in the header opens the task\'s History, where your own changes read "You".',
               ],
@@ -699,7 +701,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "example",
-              text: 'Reel 1 edit is due at 6:00 pm and you finish at 6:40 pm. Add the export in the Hand-in panel, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.',
+              text: 'Reel 1 edit is due at 6 pm and you finish at 6:40 pm. Add the export in the Hand-in panel, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.',
             },
             {
               kind: "next",
@@ -1070,7 +1072,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6:00 pm.",
+              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
             },
           ],
           link: { href: "/notifications", label: "Open Alerts" },

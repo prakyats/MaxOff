@@ -235,14 +235,14 @@ describe("live, saved or still to come (decision 17)", () => {
   });
 
   it("says when a live day saves, in the setting's words", () => {
-    expect(cutoffWords("05:00")).toBe("5:00 am");
-    expect(cutoffWords("00:00")).toBe("12:00 am");
+    expect(cutoffWords("05:00")).toBe("5 am");
+    expect(cutoffWords("00:00")).toBe("12 am");
     expect(cutoffWords("11:45")).toBe("11:45 am");
-    expect(liveNote("yesterday_live", "05:00")).toBe("Live until it saves at 5:00 am.");
+    expect(liveNote("yesterday_live", "05:00")).toBe("Live until it saves at 5 am.");
     expect(liveNote("today", "05:00")).toBe("Live: today so far. It saves tomorrow morning.");
     expect(liveNote("saved", "05:00")).toBeNull();
     // A saved day says when, in IST, on the live note's line.
-    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5:00 am");
+    expect(savedNote("2026-10-06T23:30:00.000Z")).toBe("Saved 7 Oct, 5 am");
   });
 
   it("names the day and its address", () => {
@@ -270,9 +270,9 @@ describe("live, saved or still to come (decision 17)", () => {
     });
     expect(entries.map((e) => [e.date, e.state, e.detail])).toEqual([
       [TODAY, "today", "Live, so far"],
-      ["2026-10-06", "yesterday_live", "Live · saves at 5:00 am"],
-      ["2026-10-05", "saved", "Saved 6 Oct, 5:00 am"],
-      ["2026-10-04", "saved", "Saved 5 Oct, 5:00 am"],
+      ["2026-10-06", "yesterday_live", "Live · saves at 5 am"],
+      ["2026-10-05", "saved", "Saved 6 Oct, 5 am"],
+      ["2026-10-04", "saved", "Saved 5 Oct, 5 am"],
     ]);
     const after = eodListEntries({ today: TODAY, cutoff: "05:00", now: at("06:00"), saved: [] });
     expect(after[1]).toMatchObject({ date: "2026-10-06", state: "missing", detail: "Not saved" });
@@ -283,7 +283,7 @@ describe("words", () => {
   it("says what a person's day was", () => {
     const [kiran] = report().attendance.people;
     expect(personStatus(kiran!)).toBe("Present");
-    expect(personDetail(kiran!)).toBe("Started 9:30 am · Ended 8:00 pm · Overtime: Late shoot");
+    expect(personDetail(kiran!)).toBe("Started 9:30 am · Ended 8 pm · Overtime: Late shoot");
     expect(personStatus({ ...kiran!, status: "absent", waiting: true, proposed: true })).toBe(
       "Absent (proposed)",
     );
@@ -305,10 +305,10 @@ describe("words", () => {
         late_reason: "Traffic",
         left_early: "left_unanswered",
       }),
-    ).toBe("Started 9:30 am · Ended 8:00 pm · Late 22 min: “Traffic” · Left early, not answered");
+    ).toBe("Started 9:30 am · Ended 8 pm · Late 22 min: “Traffic” · Left early, not answered");
     expect(
       personDetail({ ...kiran!, overtime: false, late_minutes: 65, left_early: "approved" }),
-    ).toBe("Started 9:30 am · Ended 8:00 pm · Late 1 h 5 min · Left early, approved");
+    ).toBe("Started 9:30 am · Ended 8 pm · Late 1 h 5 min · Left early, approved");
     expect(attendanceLine({ ...report().attendance.counts, late: 2, left_early: 1 })).toContain(
       "1 waiting · 2 late · 1 left early · 1 end not recorded",
     );
@@ -361,7 +361,7 @@ describe("words", () => {
 
   it("details a task, an approver and an event", () => {
     expect(taskDetail("overdue", report().tasks.overdue.items[0]!)).toBe(
-      "Kiran · due 6 Oct, 6:00 pm · Late: Client moved it",
+      "Kiran · due 6 Oct, 6 pm · Late: Client moved it",
     );
     expect(taskDetail("completed", report().tasks.completed.items[0]!)).toBe("Asha (freelancer)");
     expect(
@@ -375,7 +375,7 @@ describe("words", () => {
     ).toBe("Kiran · Not needed");
     expect(approvalDetail(report().approvals[0]!)).toBe("Approved 2 · Changes requested 1");
     expect(eventDetail(report().tomorrow.events[0]!)).toBe(
-      "10:00 am – 12:00 pm · Studio B · Kiran, Lata",
+      "10 am – 12 pm · Studio B · Kiran, Lata",
     );
   });
 

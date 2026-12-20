@@ -1,4 +1,4 @@
-import { formatIST, formatTime, type ISODate, istDayStart } from "@/core/time";
+import { formatIST, compactTime, type ISODate, istDayStart } from "@/core/time";
 
 import { dueCount, type CalendarDay, type EventItem } from "./calendar";
 
@@ -134,7 +134,7 @@ function eventOrder(a: EventItem, b: EventItem): number {
  * first, never the time alone (PP-calendar-2, V5b).
  */
 export function eventStripText(event: EventItem): string {
-  const time = event.startAt ? ` · ${formatTime(event.startAt)}` : "";
+  const time = event.startAt ? ` · ${compactTime(event.startAt)}` : "";
   const client = event.clientName ? ` · ${event.clientName}` : "";
   return `${event.title}${time}${client}`;
 }

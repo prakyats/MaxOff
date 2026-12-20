@@ -390,7 +390,7 @@ test.describe("task requests and templates, the flows", () => {
     await form.getByLabel("When", { exact: true }).fill(day);
     await form.getByLabel("From", { exact: true }).fill("11:00");
     await expect(form.locator('[data-slot="task-done-by"]')).toContainText(
-      "12:00 pm · an hour after the meeting starts",
+      "12 pm · an hour after the meeting starts",
     );
     await form.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
