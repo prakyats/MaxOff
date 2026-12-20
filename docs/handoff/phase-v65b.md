@@ -47,4 +47,12 @@ Sunday / Monday / time of day from day one (see the v6.0 audit, IDEAS 20 Dec).
 - Builder walk (local production build, fictional data, Owner / Admin / Crew at 1280 and 375): 46/46 checks pass;
   self-compare matches S1/S2/S3. Open question to the owner: Team today's laptop line cuts a long type name
   ("Shoot / Site Visit 2 – 4 pm · booked …"); one line as S1, or wrap a booked line to two.
-- Next: wait for the sidebar release, merge main, re-check, sha to the advisor; push only on approval.
+- 20 Dec, after the sidebar merged (main 877612e): merged main in; PR #241 opened.
+  - Preview's staging migrations first failed: staging held the paused phase-v65's functions. Fixed add-only
+    (the same signatures with create or replace; `days` default null = no horizon), proven over that state and fresh.
+  - The first full runs found Today too wide at 200 % text (Team today's count tiles and long names) and the
+    Owner's /today +175 ms (Team today's read started after the page's): tiles reflow, names wrap within 60 %,
+    and Today starts `readTeamAvailability` beside its own reads (local A/B 585 → 404 ms).
+  - Head 16fbc40: full CI run 50619253075 green, speed gate PASS (Owner /today +26 ms). Builder walks on the
+    preview (`e2e/walks/v65.walk.ts`): owner 50619850825, admin 50619858818, staff 50619866263, all green.
+- Next: the owner's phone walk on the preview, then the advisor's merge and the Owner's tag.

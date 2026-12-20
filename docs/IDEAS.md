@@ -378,3 +378,5 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## End of project: refine with the owner
 - **20 Dec 2026, availability depends on the task type (owner):** Availability depends on Admins choosing the right task type: only Shoot/Visit/Meeting with From–To book people; a shoot entered as Normal shows the person Free. Ideas to refine at the end: an Admin note, a clearer guide line, and a New task nudge ("Is this a shoot?") when a Normal task's title mentions shoot/visit/meeting. (owner 20 Dec 2026) The v6.5 Admin guide's Team today topic already says that only an event type books people.
+
+- **20 Dec 2026, a pre-existing bug, not a flake (v6.5 run, advisor):** long risk text on Today (`span[data-slot="risk-detail"]`, the Owner's "Behind on deliverables" rows) reaches past the right edge at 200 % text on a phone. Repro: run `dashboards.spec` (its fixtures leave long risk rows) then `mobile.spec.ts:329` /today in the same local run; on a fresh database it passes. Fix: let the risk detail wrap (`break-words`, `min-w-0`) like the other row lines.
