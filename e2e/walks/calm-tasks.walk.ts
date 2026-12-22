@@ -74,7 +74,7 @@ test("the first screen: each role's own rows, each opening its task, and Back to
   const ids = await main
     .locator('[data-slot="task-row"]:visible')
     .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.task));
-  if (ROLE === "owner") expect(new Set(ids).size, "each task once").toBe(ids.length);
+  if (ROLE !== "staff") expect(new Set(ids).size, "each task once").toBe(ids.length);
 
   if (ROLE === "owner") {
     // Needs you: every kind of reason that is there, opened once.

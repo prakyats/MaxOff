@@ -9,7 +9,8 @@ import { activeAssignees, isFinal } from "./task";
  * The Tasks tab's "Upcoming shoots and visits" (v6.5; plan unit 11; the approved sample S2, 19 Dec
  * 2026), for Admins and the Crew only (the Owner's Tasks get no section): the open event tasks the
  * viewer sees whose event is from today to six days ahead, soonest first, each once ("Open tasks"
- * and the Crew's lists leave them out); today's stay until done; no deadline on its rows. RLS
+ * and the Crew's lists leave them out, and an Admin's leaves out what is under Needs you,
+ * `upcomingBesides`); today's stay until done; no deadline on its rows. RLS
  * decides which tasks a viewer gets at all: the Crew only their own. Pure (ADR-0011).
  */
 
@@ -116,6 +117,19 @@ export function upcomingLine(
   return [upcomingWhen(item.event, today), upcomingPeople(item.event, nameOf)]
     .filter(Boolean)
     .join(" · ");
+}
+
+/**
+ * An Admin's section without the shoots and visits that need them, late or not noted (`needs`: the ids
+ * under Needs you). A task stands once (owner, 22 Dec 2026, in place of v6.5's "under Needs you too");
+ * once it needs nobody it is here again. The Crew's keep theirs: they note a shoot under "Not noted"
+ * (`withoutUpcoming`).
+ */
+export function upcomingBesides(
+  upcoming: readonly UpcomingEvent[],
+  needs: ReadonlySet<string>,
+): UpcomingEvent[] {
+  return upcoming.filter((item) => !needs.has(item.row.id));
 }
 
 /**

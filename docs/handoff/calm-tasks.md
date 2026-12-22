@@ -6,7 +6,7 @@ Branch `calm-tasks`, on top of `calm-today` (it needs that branch's rows). **The
 
 ## What changed, by screen (`tasks/(list)/`)
 - **Owner** (`owner-tasks.tsx`): **Needs you** (`FactRow`: a name, its deadline, why it needs the Owner; `needAlert`, `needFact`) and **Open tasks by day** (`AgendaDay` / `AgendaTask`, `openByDay` in `tasks/domain/by-day.ts`), side by side from a 56 rem content width, the links under Needs you. One part only: a line no wider than 43 rem.
-- **Admin** (`page.tsx`): the tasks waiting for their check are rows under Needs you (`needsYou(..., { toCheck: true })`, `isToCheck`: the same tasks `task_counts().to_decide` counts, so never one they are on), so the "1 task waiting for your approval" line goes and Open tasks no longer lists them. Today keeps its count. Names, people and time are whole on a phone (`whole="phone"`).
+- **Admin** (`page.tsx`): the tasks waiting for their check are rows under Needs you (`needsYou(..., { toCheck: true })`, `isToCheck`: the same tasks `task_counts().to_decide` counts, so never one they are on), so the "1 task waiting for your approval" line goes and Open tasks no longer lists them. A shoot that is late or not noted is under Needs you alone (`upcomingBesides`; the Owner's yes of 22 Dec, 22:18 IST, in place of v6.5's S2). Today keeps its count. Names, people and time are whole on a phone (`whole="phone"`).
 - **Crew** (`page.tsx`): a third line, who is with them and what to hand in (`withPeople`, `listTaskBriefs`); nothing cut (`whole`); no state chip under "Changes requested"; This week without what the list says (`ownWeek`'s `said`), so only a holiday or their leave, and no column at all when it has neither.
 - **New task's people list** (`tasks/domain/people-picker.ts`, `components/people-picker.tsx`): Free is the heading's word (`FREE_LINE`, "Nothing that day", "earlier:" and "later:" are gone); first names (`PickerRow.shown`), the full name on hover, read out and searched; rows 44 px. Someone the read did not answer for says "Their day could not be checked".
 - **Loading** (`loading.tsx`): the outline of each role's page. The Crew's has no week column: most weeks have none, and the list keeps its place and width either way.
@@ -29,7 +29,6 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 - The whole `pnpm check`, and `tasks-calm` and `today-calm` after the merge of `calm-today` (each width on its own database).
 - The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps; the branch preview's own walk comes after the push.
 - Beside the approved pictures (1280, 1440, 375, 430, dark): the same, except an Admin's phone, whose names are whole as asked. Light read too.
-- An Admin's shoot that is late or not noted is under Needs you and under Upcoming shoots and visits: v6.5's rule (S2), left as it is.
 
 ## Not touched, on purpose
 Approvals, Calendar, the task page (their own passes). All tasks and Suggested tasks keep their rows.
