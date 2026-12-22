@@ -17,7 +17,6 @@ import {
   restLinkWords,
   startedWords,
   startWords,
-  wasCopied,
 } from "../domain/drive-rows";
 
 const GB = 1024 ** 3;
@@ -71,6 +70,8 @@ const CREW = { owner: false, connected: true };
 const OWNER = { owner: true, connected: true };
 /** The Owner or an Admin of the task, who neither pasted it nor marks the task done: they may try again. */
 const REVIEWS = { mine: false, canLeaveOut: false, canStart: false, canRetry: true } as const;
+/** MaxOff looks at it again tomorrow. */
+const TOMORROW = "2026-12-23T03:30:00Z";
 /** Somebody who only looks: the database lets them do nothing with it. */
 const LOOKS = { mine: false, canLeaveOut: false, canRetry: false, canStart: false, url: null };
 
@@ -176,6 +177,14 @@ describe("a pasted link that waits for a person", () => {
       CREW,
     );
     expect(mine).toMatchObject({ word: "Private", yours: true, acts: ["ask", "check", "copy"] });
+    // Only what is so: it looks again while the database says when.
+    expect(mine.why).toBe("It needs “Anyone with the link”.");
+    expect(linkWords(link({ ...closed, started: false, resumesAt: TOMORROW }), CREW).why).toBe(
+      "It needs “Anyone with the link”. MaxOff looks again every day.",
+    );
+    expect(linkWords(link({ ...closed, resumesAt: TOMORROW }), CREW).why).toBe(
+      "It needs “Anyone with the link”. MaxOff looks again every day, and copies it once it opens.",
+    );
     expect(linkWords(link({ ...closed, canRetry: true }), CREW).acts).toEqual(["ask", "check"]);
     // The primary owner may look again; the address, and so asking for it, is not theirs.
     expect(
@@ -214,7 +223,10 @@ describe("a pasted link that can't be copied", () => {
         "gave_up",
       ] as const
     ).map((problem) => {
-      const { word, line, acts, yours } = linkWords(failed(problem), CREW);
+      const { word, line, acts, yours } = linkWords(
+        failed(problem, { resumesAt: problem === "copy_off" ? TOMORROW : null }),
+        CREW,
+      );
       expect([word, yours]).toEqual(["Not copied", true]);
       return [line, acts];
     });
@@ -230,6 +242,31 @@ describe("a pasted link that can't be copied", () => {
       ["Stopped", ["again"]],
       ["Couldn't be copied", ["again"]],
     ]);
+  });
+
+  it("waits for its owner to allow copying, for a week; then it is tried again by hand", () => {
+    const { why } = linkWords(failed("copy_off", { resumesAt: TOMORROW }), CREW);
+    expect(why).toContain("MaxOff looks again every day");
+    expect(linkWords(failed("copy_off"), CREW)).toMatchObject({
+      line: "Its owner turned copying off",
+      why: "MaxOff has stopped looking. Once its owner allows it, try again.",
+      acts: ["ask", "again"],
+    });
+  });
+
+  it("stopped with the task, and goes on when the task is reopened", () => {
+    const stopped = link({ state: "stopped", filesCopied: 80 });
+    expect(linkWords({ ...stopped, ...LOOKS }, CREW)).toMatchObject({
+      line: "80 of 118 copied · Stopped",
+      why: "It stopped when the task was cancelled. What was copied stays in Drive.",
+      yours: false,
+      acts: [],
+    });
+    expect(linkWords({ ...stopped, canRetry: true }, CREW)).toMatchObject({
+      yours: true,
+      acts: ["again"],
+    });
+    expect(linkWords({ ...stopped, filesCopied: 0 }, CREW).why).not.toContain("copied");
   });
 
   it("asks the Owner for room, and tells everyone else that he knows", () => {
@@ -387,12 +424,16 @@ describe("Mark done", () => {
 describe("a link that was left out", () => {
   const out = (patch: Partial<DriveLink> = {}) =>
     link({ state: "left_out", stateBefore: "copying", ...patch });
-  it("is listed only while something of it is, or was, in Drive", () => {
-    expect(wasCopied(out({ filesCopied: 0 }))).toBe(false);
-    expect(wasCopied(out())).toBe(true);
-    expect(wasCopied(out({ filesCopied: 0, cleanup: "trash" }))).toBe(true);
+  it("says how much it was, or only whose when nothing of it was counted yet", () => {
+    const facts = (patch: Partial<DriveLink>) => {
+      const one = { ...out(patch), by: "Rohan" };
+      return linkFacts(one, linkWords(one, CREW));
+    };
+    expect(facts({})).toBe("118 files · 64.2 GB · You");
+    expect(facts({ name: null, kind: null, files: 0, bytes: 0, mine: false })).toBe("Rohan");
   });
-  it("says where its copy is", () => {
+  it("says where its copy is, and nothing when none was made", () => {
+    expect(leftOutLinkNote(out({ filesCopied: 0 }))).toBeNull();
     expect(leftOutLinkNote(out({ trashedAt: "2026-12-22T10:00:00Z" }))).toBe(
       "In Drive's trash, where it can be restored for 30 days.",
     );
@@ -456,12 +497,29 @@ describe("the window a link is pasted in", () => {
       words: "Copy when it's allowed",
       tick: false,
     });
-    expect(failed("copy_off")).toMatchObject({ does: "close", words: "Done" });
+    // Asked for already, and looked at every day: nothing to do. After a week it is tried by hand.
+    expect(failed("copy_off", { started: true, resumesAt: TOMORROW }).does).toBe("close");
+    expect(failed("copy_off").does).toBe("retry");
   });
 
   it("has nothing more to do once it is started", () => {
     expect(next({})).toMatchObject({ does: "close", words: "Done" });
     expect(next({ state: "private", started: true })).toMatchObject({ does: "close" });
+  });
+
+  it("goes on from where a link pasted once more had stopped", () => {
+    for (const stands of [
+      { stuck: true },
+      { state: "counting", started: false, stuck: true },
+      { state: "partly", filesCopied: 115, filesRefused: 3 },
+      { state: "stopped" },
+    ] as const) {
+      expect(next({ ...stands, canRetry: true })).toMatchObject({
+        does: "retry",
+        words: "Try again",
+      });
+      expect(next(stands)).toMatchObject({ does: "close" });
+    }
   });
 
   it("shows what the link is, and what to know before it is copied", () => {
@@ -483,11 +541,16 @@ describe("the window a link is pasted in", () => {
     });
     const full = link({ state: "failed", problem: "no_room", filesCopied: 0 });
     expect(foundWords(full, linkWords(full, OWNER), OWNER).more).toContain("Free some space");
-    expect(found({ state: "failed", problem: "copy_off", filesCopied: 0 })).toEqual({
+    const off = { state: "failed", problem: "copy_off", filesCopied: 0 } as const;
+    expect(found({ ...off, started: false, canStart: true, resumesAt: TOMORROW })).toEqual({
       title: null,
       line: "Its owner turned copying off",
       more: null,
     });
+    expect(found({ ...off, resumesAt: TOMORROW }).more).toContain("every day");
+    expect(found(off).more).toContain("MaxOff has stopped looking");
+    // A Google document has no size of its own.
+    expect(found({ ...ready, kind: "doc", files: 1, bytes: 0 }).line).toBeNull();
     // Refused before it had a name.
     expect(found({ state: "failed", problem: "shortcut", name: null, filesCopied: 0 }).title).toBe(
       "A shortcut, not the folder",

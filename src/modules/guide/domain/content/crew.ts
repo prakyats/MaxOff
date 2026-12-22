@@ -728,7 +728,7 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'In Uploads, tap "Upload files" ("Add more" once there are some) and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, without their hidden files.',
+                'In Uploads, tap "Uploads" ("Add more" once there are some), then "Upload files", and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, without their hidden files.',
                 'Keep MaxOff open until each file says "In Drive". They keep going while you move around MaxOff; closing it stops them. After a lost connection they carry on by themselves, and so do files that say "Waiting" because Google\'s daily limit is reached.',
                 'When everything is in, the primary owner taps "Mark done". It says how many files go with it.',
               ],
@@ -765,6 +765,60 @@ export const CREW_GUIDE: Guide = {
             "put back",
             "stuck",
             "version",
+          ],
+        },
+        {
+          id: "paste-drive-link",
+          title: "Paste a Drive link",
+          summary: "Files already in someone's Google Drive? MaxOff copies them into the task.",
+          blocks: [
+            {
+              kind: "text",
+              text: "When a shoot's files are in the sender's Google Drive, nobody has to download them and upload them again. Paste the link on the task, and MaxOff copies them into the studio's Drive at full quality. Nothing goes through your phone.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                'Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".',
+                "Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.",
+                'For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy 118 files". You can close MaxOff now.',
+                'Its row counts along ("34 of 118 copied") and says "In Drive" when everything is in. Then the primary owner taps "Mark done".',
+              ],
+            },
+            {
+              kind: "next",
+              text: "What was copied is handed in with your version, like the files you upload. Google's time is never yours: a link pasted before the due time is on time, however long the copying takes.",
+            },
+            {
+              kind: "note",
+              text: '"Private" means MaxOff can\'t open the link. Tap "Ask the sender" and send them the message: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days; "Check again" looks now.',
+            },
+            {
+              kind: "note",
+              text: '"2 not copied" means the rest is in. Tap the row, then "See which" for the names and why. "Try again" takes only what is missing.',
+            },
+            {
+              kind: "note",
+              text: '"Paused" carries on by itself: Google copies only so much a day. "Stuck" hasn\'t moved for 30 minutes: tap it, then "Try again". Mark done waits while a link is being copied, but not for one that is private or stuck: then only what is in Drive is handed in.',
+            },
+            {
+              kind: "note",
+              text: "Wrong link? Tap ✕ on it. The copying stops, and what was copied goes to Drive's trash; \"Put back\" brings it back until the task is marked done. The sender's own files are never touched. You can leave out your own links, and the primary owner anyone's.",
+            },
+          ],
+          link: { href: "/tasks", label: "Open Tasks" },
+          keywords: [
+            "paste",
+            "drive link",
+            "google drive",
+            "copy",
+            "folder",
+            "footage",
+            "private",
+            "anyone with the link",
+            "not copied",
+            "paused",
+            "stuck",
           ],
         },
         {

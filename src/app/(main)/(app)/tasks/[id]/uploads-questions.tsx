@@ -62,7 +62,8 @@ export function LeaveLinkQuestion({
   onLeave: (link: ListedLink) => Promise<boolean>;
 }) {
   const link = useLast(asking?.kind === "leave-link" ? asking : null)?.link ?? null;
-  const copying = link !== null && !["done", "partly", "failed", "private"].includes(link.state);
+  const copying =
+    link !== null && !["done", "partly", "failed", "private", "stopped"].includes(link.state);
   const some = (link?.filesCopied ?? 0) > 0;
   return (
     <ConfirmDialogLazy

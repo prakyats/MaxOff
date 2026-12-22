@@ -490,13 +490,21 @@ test.describe("the Crew", () => {
     await expect(question).toContainText("What was copied goes to Drive's trash.");
     await question.getByRole("button", { name: "Keep it" }).click();
     await expect(row(page)).toHaveCount(1);
-    await row(page).getByRole("button", { name: "Leave out Shoot day 5" }).click();
-    await question.getByRole("button", { name: "Leave it out" }).click();
-    await expect(row(page)).toHaveCount(0);
+    const leaveItOut = async () => {
+      await row(page).getByRole("button", { name: "Leave out Shoot day 5" }).click();
+      await question.getByRole("button", { name: "Leave it out" }).click();
+      await expect(row(page)).toHaveCount(0);
+    };
+    await leaveItOut();
+    // The message offers the way back as soon as Drive has the copy in its trash, a moment later.
+    await toastSaying(page, "Shoot day 5 left out")
+      .getByRole("button", { name: "Put back" })
+      .click(READ_AGAIN);
+    await expect(wordOf(page)).toHaveText("2 files · In Drive", READ_AGAIN);
+
+    await leaveItOut();
     const out = place(page).locator('[data-slot="uploads-left-out"]');
     await expect(out).toContainText("1 left out");
-    // The step in Drive is the copier's; the row then offers to undo it.
-    await minute(request);
     await out.getByRole("button").click();
     await panel(page).getByRole("button", { name: "Put back Shoot day 5" }).click(READ_AGAIN);
     await minute(request);

@@ -228,7 +228,8 @@ export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: s
   const [items, setItems] = useState<NotCopied[] | "loading" | "failed" | null>(null);
   // Whoever may know the names (`drive_link_not_copied`): who pasted it, who marks it done, the reviewers.
   const mayAsk =
-    link.filesRefused > 0 && (link.url !== null || link.driveId !== null || link.canRetry);
+    link.filesRefused > 0 &&
+    (link.url !== null || link.driveId !== null || link.canLeaveOut || link.canRetry);
   async function load() {
     setItems("loading");
     try {

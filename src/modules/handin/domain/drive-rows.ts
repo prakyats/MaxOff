@@ -76,16 +76,17 @@ export function notCopied(link: Pick<DriveLink, "filesRefused" | "notOpen">): nu
   return link.filesRefused + link.notOpen;
 }
 
-/** "118 files · 64.2 GB", or one file's size. */
-function whole(link: DriveLink): string {
-  return link.kind === "folder"
+/** "118 files · 64.2 GB", or one file's size; null while nothing of it was counted. */
+function whole(link: DriveLink): string | null {
+  return link.kind === "folder" && link.files > 0
     ? `${filesWord(link.files)} · ${sizeWords(link.bytes)}`
-    : sizeWords(link.bytes);
+    : size(link);
 }
 
 /** "118 files", or one file's size: all a card has room for. */
-function size(link: DriveLink): string {
-  return link.kind === "folder" ? filesWord(link.files) : sizeWords(link.bytes);
+function size(link: DriveLink): string | null {
+  if (link.kind === "folder") return link.files > 0 ? filesWord(link.files) : null;
+  return link.bytes > 0 ? sizeWords(link.bytes) : null;
 }
 
 /** "34 of 118", for a folder that has begun. */
@@ -98,9 +99,10 @@ function part(link: DriveLink): string | null {
 const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
 
 /** Why a link failed: the short reason on the row, the sentence in the panel, and what helps. */
+type Failed = { short: string; why: string; acts: LinkAct[] };
 const FAILED: Record<
   Exclude<NonNullable<DriveLink["problem"]>, "busy" | "daily_limit" | "arriving" | "no_room">,
-  { short: string; why: string; acts: LinkAct[] }
+  Failed
 > = {
   shortcut: {
     short: "A shortcut, not the folder",
@@ -153,6 +155,19 @@ const FAILED: Record<
     acts: ["again"],
   },
 };
+
+function failedWords({ problem, resumesAt }: DriveLink): Failed {
+  // Looked at every day for a week, then no more.
+  if (problem === "copy_off" && resumesAt === null)
+    return {
+      ...FAILED.copy_off,
+      why: "MaxOff has stopped looking. Once its owner allows it, try again.",
+      acts: ["ask", "again"],
+    };
+  return problem !== null && problem in FAILED
+    ? FAILED[problem as keyof typeof FAILED]
+    : FAILED.gave_up;
+}
 
 type Say = (
   status: LinkStatus,
@@ -235,25 +250,32 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
   if (link.missing) return say("removed", "Removed in Drive", "Removed in Drive");
   switch (link.state) {
     case "left_out":
-      return say("left_out", null, whole(link));
+      return say("left_out", null, whole(link) ?? "");
     case "stopped":
+      // Reopened, whoever does the work may have the rest copied after all.
       return say("stopped", "Stopped", join(some && `${some} copied`, "Stopped"), {
-        why: "The task was cancelled. What was copied stays in Drive.",
+        yours: true,
+        why: some
+          ? "It stopped when the task was cancelled. What was copied stays in Drive."
+          : "It stopped when the task was cancelled.",
+        acts: ["again"],
       });
     case "private":
       return say("private", "Private", join(some && `${some} copied`, "Private"), {
         yours: true,
-        why: link.started
-          ? "It needs “Anyone with the link”. MaxOff looks again every day, and copies it once it opens."
-          : "It needs “Anyone with the link”. MaxOff looks again every day.",
+        why: [
+          "It needs “Anyone with the link”.",
+          link.resumesAt === null
+            ? null
+            : `MaxOff looks again every day${link.started ? ", and copies it once it opens" : ""}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
         acts: link.started || !link.canStart ? ["ask", "check"] : ["ask", "check", "copy"],
       });
     case "failed": {
-      const { problem } = link;
-      if (problem === "no_room") return noRoom(link, viewer, say);
-      const known =
-        problem !== null && problem in FAILED ? FAILED[problem as keyof typeof FAILED] : null;
-      const { short, why, acts } = known ?? FAILED.gave_up;
+      if (link.problem === "no_room") return noRoom(link, viewer, say);
+      const { short, why, acts } = failedWords(link);
       return say("failed", "Not copied", join(some && `${some} copied`, short), {
         yours: true,
         why,
@@ -421,18 +443,6 @@ export function askTheSender(link: Pick<DriveLink, "problem">, url: string): str
     : `Hi, this Google Drive link is private. Please share it as "Anyone with the link" so we can copy the files: ${url}`;
 }
 
-/** What was left out of a link is still in Drive's trash, or something is still owed there. */
-export function wasCopied(link: DriveLink): boolean {
-  return (
-    link.filesCopied > 0 ||
-    link.trashedAt !== null ||
-    link.cleanup !== null ||
-    link.cleanupFailed ||
-    link.gone ||
-    link.moved
-  );
-}
-
 /** A left-out link's line of what Drive did with its copy. */
 export function leftOutLinkNote(link: DriveLink): string | null {
   if (link.moved) return "It was moved elsewhere in Drive, so MaxOff left it there.";
@@ -493,7 +503,7 @@ export function foundWords(
     };
   if (words.status === "failed") {
     // "Copy when it's allowed" says that MaxOff waits for it.
-    const more = link.problem === "copy_off" ? null : words.why;
+    const more = link.problem === "copy_off" && link.canStart ? null : words.why;
     // A link nobody could name is called by what is wrong with it.
     return link.name === null
       ? { title: words.line, line: null, more }
@@ -519,32 +529,37 @@ export type NextStart = {
 /** What the window's one solid button does for this link. */
 export function startWords(link: DriveLink | null): NextStart {
   const start = (words: string, tick = true): NextStart => ({ does: "start", words, tick });
+  const close: NextStart = { does: "close", words: "Done", tick: false };
+  const again: NextStart = { does: "retry", words: "Try again", tick: false };
+  // Pasted once more after it stopped or left something behind: it goes on from there.
+  if (link && (link.stuck || link.state === "partly" || link.state === "stopped"))
+    return link.canRetry ? again : close;
   if (!link || link.state === "checking")
     return { ...start("Copy the files", false), ...(link?.started ? {} : { wait: true }) };
   const folder = isFolder(link);
-  if (link.started && link.state !== "failed") return { does: "close", words: "Done", tick: false };
+  if (link.started && link.state !== "failed") return close;
   switch (link.state) {
     case "counting":
       return start("Copy the files");
     case "private":
       return start("Copy when it opens");
     case "ready": {
-      if (link.fits === false) return { does: "retry", words: "Try again", tick: false };
+      if (link.fits === false) return again;
       const files = link.files - link.filesRefused;
       return folder
         ? start(files === 1 ? "Copy the file" : `Copy ${filesWord(files)}`)
         : start("Copy the file", false);
     }
-    case "failed":
+    case "failed": {
       if (link.problem === "copy_off" && link.canStart)
         return start("Copy when it's allowed", folder);
-      if (link.problem === "copy_off") return { does: "close", words: "Done", tick: false };
-      return link.problem === "no_room" ||
-        FAILED[(link.problem ?? "gave_up") as keyof typeof FAILED]?.acts.includes("again")
-        ? { does: "retry", words: "Try again", tick: false }
+      if (link.problem === "no_room" || failedWords(link).acts.includes("again")) return again;
+      return link.problem === "copy_off"
+        ? close
         : { does: "another", words: "Paste another link", tick: false };
+    }
     default:
-      return { does: "close", words: "Done", tick: false };
+      return close;
   }
 }
 

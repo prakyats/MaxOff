@@ -20,7 +20,10 @@ import {
 } from "../actions/drive-links";
 import type { HandinRead } from "../data/handin";
 import type { DriveLink } from "../domain/drive-links";
-import { type ListedLink, linkName, readAgainIn, wasCopied } from "../domain/drive-rows";
+import { type ListedLink, linkName, readAgainIn } from "../domain/drive-rows";
+
+/** How long the message after ✕ stays, with its Put back. */
+const UNDO_MS = 6000;
 
 /** What the page's own parts hang on: which links there are, and where each one stands. */
 const standing = (links: readonly DriveLink[]) =>
@@ -151,24 +154,34 @@ export function useDriveLinks({
     const name = linkName(link);
     const result = await leaveOutDriveLink({ linkId: link.id, onBehalfOf });
     if (!result.ok) toastResult(result);
-    else if (!quietly)
-      toast.success(
-        `${name} left out`,
-        link.filesCopied > 0
-          ? {
-              duration: 6000,
-              action: { label: "Put back", onClick: () => void putBack(link.id, name) },
-            }
-          : undefined,
-      );
+    else if (!quietly) {
+      const message = toast.success(`${name} left out`, { duration: UNDO_MS });
+      if (link.started) void offerPutBack(message, link.id, name);
+    }
     await reread();
     return result.ok || result.error.code !== "INTERNAL";
   }
 
+  /** The message gains Put back once Drive has the copy in its trash, a moment after ✕: before, it is refused. */
+  async function offerPutBack(message: string | number, id: string, name: string) {
+    const until = performance.now() + UNDO_MS - 1000;
+    while (root.current && performance.now() < until) {
+      const now = (await reread())?.find((link) => link.id === id);
+      if (now?.canPutBack) {
+        const action = { label: "Put back", onClick: () => void putBack(id, name) };
+        toast.success(`${name} left out`, { id: message, duration: UNDO_MS, action });
+        return;
+      }
+      // Gone from Drive, moved elsewhere, or refused: its row says so, with what helps.
+      if (now && (now.cleanup === null || now.cleanupFailed)) return;
+      await new Promise((go) => window.setTimeout(go, 1000));
+    }
+  }
+
   return {
     rows: links.filter((link) => link.state !== "left_out"),
-    /** Left out with something of it in Drive: what can be put back, or is still owed there. */
-    leftOut: links.filter((link) => link.state === "left_out" && wasCopied(link)),
+    /** Left out once its copy was asked for: before that there was nothing to put back. */
+    leftOut: links.filter((link) => link.state === "left_out" && link.started),
     connected: online,
     busy,
     paste,
