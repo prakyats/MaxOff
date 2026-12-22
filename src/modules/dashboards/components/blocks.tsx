@@ -190,7 +190,7 @@ export function MoreRow({
 
 /**
  * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
- * what is waiting ("5 days proposed absent") and how long the oldest has waited. The row opens
+ * what is waiting ("5 days absent") and how long the oldest has waited. The row opens
  * Approvals, where each day is decided, and says so with ›, as every row with nothing to approve on
  * it. Shaped as the approval row beside it (`ApprovalGroup` layout "rows"), so the list reads as one.
  */

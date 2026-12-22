@@ -144,8 +144,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
               {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
             </span>
           }
-          detail={error}
-          detailError={error !== null}
+          error={error ?? undefined}
         />
       </button>
       <Button

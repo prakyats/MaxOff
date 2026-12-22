@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ReviewFiles } from "../components/review-files";
+import { type HandinReads, ReviewFiles } from "../components/review-files";
 import type { HandinRead } from "../data/handin";
 
 type File = HandinRead["versions"][number]["files"][number];
@@ -18,9 +18,19 @@ const read = (files: File[]) =>
       ],
     },
   }) as unknown as { ok: true; data: HandinRead };
-const html = (count: number, answer: Parameters<typeof ReviewFiles>[0]["read"]) =>
+const HANDIN = { taskId: "t", submissionId: "s2", count: 0 };
+type Answer = ReturnType<HandinReads["of"]>;
+const html = (count: number, answer: Answer) =>
   renderToStaticMarkup(
-    <ReviewFiles count={count} submissionId="s2" read={answer} onRetry={() => undefined} />,
+    <ReviewFiles
+      handin={{ ...HANDIN, count }}
+      reads={{
+        of: () => answer,
+        read: () => undefined,
+        again: () => undefined,
+        retry: () => undefined,
+      }}
+    />,
   );
 const times = (text: string, part: string) => text.split(part).length - 1;
 
@@ -58,6 +68,31 @@ describe("ReviewFiles", () => {
     expect(out).toContain("Check before opening");
     // A file left out of the hand-in is not one of its files.
     expect(html(1, read([file(1), file(3, { state: "left_out" })]))).not.toContain("photo_3");
+  });
+
+  it("tells two files of one name apart by their folder", () => {
+    const out = html(
+      2,
+      read([
+        file(1, { name: "C0001.MP4", relativePath: "Camera A" }),
+        file(2, { name: "C0001.MP4", relativePath: "Camera B" }),
+      ]),
+    );
+    expect(out).toContain("Camera A");
+    expect(out).toContain("Camera B");
+    const gone = read([file(1, { relativePath: "Camera A", state: "missing_in_drive" })]);
+    expect(html(1, gone)).toContain("Camera A · Removed in Drive");
+  });
+
+  it("never passes for a hand-in without files when this version is not in what was read", () => {
+    const older = {
+      ok: true,
+      data: { versions: [{ version: 1, submissionId: "s1", folderId: "f", files: [file(80)] }] },
+    } as unknown as Answer;
+    const out = html(4, older);
+    expect(out).toContain("Couldn&#x27;t load the files.");
+    expect(out).toContain("· 4");
+    expect(out).not.toContain("photo_80");
   });
 
   it("says it could not read them, with Try again; a hand-in with no files has no list", () => {

@@ -111,8 +111,8 @@ export function TodayAttendanceRowSkeleton() {
  * Owner acts on them (waiting, not chosen yet, present, on leave, then absent), by name within
  * each. **Who didn't end yesterday comes first** when someone didn't, under its own heading: Today's
  * line counts them, so the names are one tap in (owner 22 Dec 2026). A row opens that person's
- * leave requests (`/people/[id]/leave`, with Attendance a tab away, 3.4), a real drill-down
- * (ARCHITECTURE §14.2 b).
+ * attendance (`/people/[id]/attendance`: the day it is about), someone on leave their leave
+ * (`/people/[id]/leave`), a real drill-down (ARCHITECTURE §14.2 b).
  */
 export function PeopleBoard({
   summary,
@@ -228,7 +228,7 @@ function BoardRow({
 }) {
   return (
     <DrillLink
-      href={`/people/${person.memberId}/leave`}
+      href={`/people/${person.memberId}/${bucket === "on_leave" ? "leave" : "attendance"}`}
       data-slot={slot}
       className={cn(
         "focus-visible:ring-ring active:bg-muted/60 flex min-w-0 flex-1 flex-wrap items-center gap-3 outline-none focus-visible:ring-2",

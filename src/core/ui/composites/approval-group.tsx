@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -11,6 +11,8 @@ import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
 import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { openParts, withPart } from "@/core/ui/navigation/open-parts";
+import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 
@@ -72,8 +74,9 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  *   count, then **one line a row**, a name and its one fact (`CompactLine`). A tap on the line opens the
  *   review, where the rest is; the one outlined button is **Approve**. A group whose decisions all need
  *   thought (Extra work, Expenses) passes no `approve`, and its rows end in ›. More than four rows show
- *   the oldest three, then **Show all n**, in place. "Approve all…" is a quiet button beside the
- *   heading: nothing on the page is solid, the one solid Approve is in the panel.
+ *   the oldest three, then **Show all n**, in place and kept in the address, so Back finds it open.
+ *   "Approve all…" is a quiet button beside the heading: nothing on the page is solid, the one solid
+ *   Approve is in the panel.
  * - **`layout="rows"`, the Owner's Today** (owner 2026-10-09): the same rows as `<li>`s for a list the
  *   caller draws, so every group's rows share one list with no headings. No Approve all.
  * - **`layout="group"`, an Admin's Approvals**: every detail in the row and two actions, **Review** and
@@ -84,8 +87,9 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  * - A single Approve fades the row in place and shows a 6-second Undo: the send is delayed
  *   (`DelayedSends`), and flushed at once when the page is hidden, left or unmounted. A send
  *   that fails puts the row back with its message.
- * - Approve all confirms with the count, sends **only the ids on screen**, has no Undo, and
- *   leaves every row that failed in place with its own message.
+ * - Approve all confirms with the count, sends **only the ids on screen when it asked** (one that
+ *   arrives behind the question waits), has no Undo, and leaves every row that failed in place with its
+ *   own message.
  *
  * Rows stay where they are until the server's refreshed list arrives, so nothing reshuffles
  * under the thumb; the waiting count is announced politely.
@@ -106,6 +110,7 @@ export function ApprovalGroup<T>({
   onIntent,
   headerAction,
   heldOutside,
+  onHeld,
 }: {
   /** Stable id for tests and the heading's `aria-labelledby`. */
   id: string;
@@ -147,6 +152,8 @@ export function ApprovalGroup<T>({
   headerAction?: ReactNode;
   /** Rows a batch outside the group holds (approved, waiting out its Undo): shown faded. */
   heldOutside?: ReadonlySet<string> | undefined;
+  /** The rows approved here, one at a time: a batch outside the group leaves them out. */
+  onHeld?: (ids: ReadonlySet<string>) => void;
 }) {
   // Faded rows: waiting to be sent, or sent and waiting for the refreshed list.
   const [heldHere, setHeld] = useState<ReadonlySet<string>>(() => new Set());
@@ -154,18 +161,23 @@ export function ApprovalGroup<T>({
     ? new Set([...heldHere, ...heldOutside])
     : heldHere;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
-  const [confirmAll, setConfirmAll] = useState(false);
+  // Approve all's question, for the rows that stood there when it was asked.
+  const [asking, setAsking] = useState<{ open: boolean; ids: string[] }>({ open: false, ids: [] });
   // `list`: a long group opens folded. One shown in full stays so while the screen is open: a request
   // that arrives meanwhile never folds rows away under the thumb.
-  const [unfolded, setUnfolded] = useState(rows.length <= LIST_ROWS + 1);
+  const params = useSearchParams();
+  const short = rows.length <= LIST_ROWS + 1;
+  const [unfolded, setUnfolded] = useState(() => short || openParts(params).includes(id));
+  if (short && !unfolded) setUnfolded(true);
   const listRef = useRef<HTMLUListElement>(null);
   const router = useRouter();
 
   // The latest callbacks, for sends that fire after a re-render or while unmounting.
-  const latest = useRef({ approve, onApproved, router });
+  const latest = useRef({ approve, onApproved, onHeld, router });
   useEffect(() => {
-    latest.current = { approve, onApproved, router };
+    latest.current = { approve, onApproved, onHeld, router };
   });
+  useEffect(() => latest.current.onHeld?.(heldHere), [heldHere]);
 
   // The waiting sends live for as long as the group is on screen. Never lose one: the app going
   // to the background, being closed, or this screen being left sends it at once.
@@ -243,7 +255,8 @@ export function ApprovalGroup<T>({
 
   async function approveEveryone(): Promise<boolean> {
     if (!approveAll) return true;
-    const ids = waiting.map((row) => row.id);
+    const ids = asking.ids.filter((rowId) => waiting.some((row) => row.id === rowId));
+    if (ids.length === 0) return true;
     const result = await approveAll(ids);
     if (!result.ok) {
       const { title, description } = describeError(result.error);
@@ -286,23 +299,32 @@ export function ApprovalGroup<T>({
   const headingId = `approvals-${id}-heading`;
   const count = waiting.length;
   // Never one row alone behind "Show all n".
-  const folds = !unfolded && rows.length > LIST_ROWS + 1;
+  const folds = !unfolded && !short;
+
+  /** In the address, so the group is open in full on the way back to this screen too. */
+  function keepOpen() {
+    const { pathname, search, hash } = window.location;
+    if (folds) replaceViewAddress(withPart(`${pathname}${search}${hash}`, id));
+  }
 
   /** The rest of the rows, in place; the first of them takes the focus its button leaves. */
   function showAll() {
     flushSync(() => setUnfolded(true));
+    keepOpen();
     listRef.current
       ?.querySelectorAll<HTMLButtonElement>('[data-slot="approval-row-open"]')
       [LIST_ROWS]?.focus({ preventScroll: true });
   }
 
+  const ask = () => setAsking({ open: true, ids: waiting.map((row) => row.id) });
+  const asked = asking.ids.length;
   const confirm = (
     <ConfirmDialog
-      open={confirmAll}
-      onOpenChange={setConfirmAll}
-      title={`Approve all ${count} ${count === 1 ? noun.one : noun.other}?`}
+      open={asking.open}
+      onOpenChange={(open) => setAsking((current) => ({ ...current, open }))}
+      title={`Approve all ${asked} ${asked === 1 ? noun.one : noun.other}?`}
       description="Each is approved as it was sent. There is no undo for approving all at once."
-      confirmLabel={`Approve ${count}`}
+      confirmLabel={`Approve ${asked}`}
       approve
       onConfirm={approveEveryone}
     />
@@ -322,7 +344,8 @@ export function ApprovalGroup<T>({
               onClick={() => {
                 // What is approved is on screen, and so is any row that could not be.
                 setUnfolded(true);
-                setConfirmAll(true);
+                keepOpen();
+                ask();
               }}
             >
               Approve all…
@@ -345,7 +368,7 @@ export function ApprovalGroup<T>({
                   APPROVAL_SHOW_ALL,
                 )}
               >
-                Show all {count}
+                Show all {rows.length}
                 <ChevronDownIcon aria-hidden className="text-faint size-4 shrink-0" />
               </button>
             </li>
@@ -374,7 +397,7 @@ export function ApprovalGroup<T>({
             commits
             opens
             className={CARD_ROW_TRAILING}
-            onClick={() => setConfirmAll(true)}
+            onClick={ask}
           >
             Approve all {count}
           </Button>
@@ -560,8 +583,8 @@ function CompactRow({
           avatar={row.avatar}
           title={row.title}
           marker={row.marker}
-          detail={error ?? row.subtitle}
-          detailError={Boolean(error)}
+          detail={row.subtitle}
+          error={error}
           waiting={waiting}
           person={byPerson}
         />

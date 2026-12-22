@@ -53,12 +53,17 @@ describe("CompactLine", () => {
     }
   });
 
-  it("never cuts a refusal short, and says it politely", () => {
-    const out = html({ title: "Meera", detail: "Someone decided it first.", detailError: true });
-    expect(out).toContain('role="status"');
-    expect(out).toContain('data-slot="approval-error"');
-    // Only the title is limited to two lines.
-    expect(out.split("line-clamp-2")).toHaveLength(2);
+  it("says why a decision was not taken under the row's own fact, in full and politely", () => {
+    const row = { title: "Meera", detail: "Absent · Fri 18", person: true };
+    const out = html({ ...row, error: "Someone decided it first." });
+    // Which day it was stays on the row.
+    expect(text({ ...row, error: "Someone decided it first." })).toBe(
+      "MeeraAbsent · Fri 18Someone decided it first.",
+    );
+    const error = out.slice(out.indexOf('data-slot="approval-error"'));
+    expect(error).toContain('role="status"');
+    expect(error).not.toContain("line-clamp");
+    expect(html(row)).not.toContain("approval-error");
   });
 
   it("lets a person's fact take the lines its day needs, a task's two", () => {

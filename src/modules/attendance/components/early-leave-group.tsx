@@ -195,11 +195,10 @@ function Row({
         <div className="min-w-0 flex-1">
           <CompactLine
             title={name}
-            detail={
-              error ??
-              earlyLeaveFact(request, new Date(now), today, (date) => formatShortDay(date, today))
-            }
-            detailError={Boolean(error)}
+            detail={earlyLeaveFact(request, new Date(now), today, (date) =>
+              formatShortDay(date, today),
+            )}
+            error={error ?? undefined}
             person
           />
           <p
@@ -339,10 +338,8 @@ function PreviewRow({
             avatarFileId: request.memberAvatarFileId,
           }}
           title={name}
-          detail={
-            error ?? earlyLeavePreviewDetail(request, today, (date) => formatShortDay(date, today))
-          }
-          detailError={Boolean(error)}
+          detail={earlyLeavePreviewDetail(request, today, (date) => formatShortDay(date, today))}
+          error={error ?? undefined}
           waiting={waiting}
           person
         />

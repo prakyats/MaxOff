@@ -11,6 +11,7 @@ import {
   pendingDetail,
   pendingShort,
   pendingLabel,
+  pendingLate,
   pendingOutcome,
   sortPending,
   isRoutineDay,
@@ -685,7 +686,7 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
       kind: "person",
-      person: { memberName: "PShetty", label: "3 days proposed absent" },
+      person: { memberName: "PShetty", label: "3 days absent" },
     });
     expect(rows[0]?.kind === "person" && rows[0].person.days.map((d) => d.id)).toEqual([
       "1",
@@ -703,6 +704,27 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
       pending({ id: "2", submittedChoice: null }),
     ]);
     expect(mixed[0]?.kind === "person" && mixed[0].person.label).toBe("2 days to review");
+  });
+
+  it("says how many of them started late: one late day alone says so too", () => {
+    const label = (...days: Parameters<typeof pending>[0][]) => {
+      const [row] = pendingDayRows(days.map((day, at) => pending({ id: String(at), ...day })));
+      return row?.kind === "person" ? row.person.label : null;
+    };
+    expect(label({ lateMinutes: 31 }, {})).toBe("2 days present, 1 late");
+    expect(label({ lateMinutes: 31 }, { lateMinutes: 12 }, { submittedChoice: null })).toBe(
+      "3 days to review, 2 late",
+    );
+  });
+
+  it("says a late start's own line in the panel: by how much, and why", () => {
+    expect(pendingLate(pending({ lateMinutes: 31, lateReason: "Rain, no autos" }))).toEqual([
+      { label: "Late", value: "31 min · “Rain, no autos”" },
+    ]);
+    expect(pendingLate(pending({ lateMinutes: 95, lateReason: null }))).toEqual([
+      { label: "Late", value: "1 h 35 min" },
+    ]);
+    expect(pendingLate(pending({}))).toEqual([]);
   });
 });
 

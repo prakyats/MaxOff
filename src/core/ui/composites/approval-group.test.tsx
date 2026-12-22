@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ApprovalGroup, type ApprovalRow } from "./approval-group";
 import { ApprovalListSkeleton } from "./approval-group-skeleton";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
+const address = { search: "" };
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: () => undefined }),
+  useSearchParams: () => new URLSearchParams(address.search),
+}));
 
 const rows = (count: number): ApprovalRow[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -49,6 +53,20 @@ describe("ApprovalGroup, the Owner's list", () => {
     expect(html).toContain("Person 3");
     expect(html).not.toContain("Person 4");
     expect(text(html)).toMatch(/Show all 14$/);
+  });
+
+  it("is open in full when the address says so: Back from a row, or a link to the group", () => {
+    address.search = "all=leave,attendance";
+    try {
+      const html = group({ count: 14 });
+      expect(times(html, 'data-slot="approval-row"')).toBe(14);
+      expect(html).not.toContain("approval-show-all");
+      // Another group's name in the address opens nothing here.
+      address.search = "all=leave";
+      expect(times(group({ count: 14 }), 'data-slot="approval-row"')).toBe(3);
+    } finally {
+      address.search = "";
+    }
   });
 
   it("never folds one row alone", () => {

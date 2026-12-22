@@ -149,7 +149,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap anywhere else on a line to see everything about it, with the same Approve; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),
             next(
-              "After Approve, a 6-second Undo appears, for one line or for the routine days together.",
+              "After Approve, a 6-second Undo appears, for one line or for the routine days together. Leaving early has none: the person is told at once.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -354,7 +354,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap Approve.",
               'To refuse, tap "Reject…". A reason is required.',
             ),
-            next("Approve gives a 6-second Undo."),
+            next("The claim is approved at once, with no Undo, and waits to be paid."),
             text(
               `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
             ),
@@ -849,9 +849,11 @@ export const OWNER_GUIDE: Guide = {
               },
               "Or tap the line to see everything about it. Its panel has the green Approve and the other choices for that kind of item. Back returns you to the same place.",
             ),
-            next("A toast appears with Undo. You have 6 seconds to take it back."),
+            next(
+              "A toast appears with Undo. You have 6 seconds to take it back. Expenses, extra work and leaving early are decided at once, without one.",
+            ),
             note(
-              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists its files by name (tap one to open it in Drive), with "Open the task" and "Request changes…". Approve closes the panel with the same 6-second Undo.',
+              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
             ),
             note(
               'If a task\'s panel says "Couldn\'t load the files.", the signal dropped: tap "Try again". You can still decide.',

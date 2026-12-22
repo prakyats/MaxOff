@@ -2,7 +2,11 @@
 
 import type { ComponentProps } from "react";
 
-import { ReviewFiles, useHandinReads } from "@/modules/handin/components/review-files";
+import {
+  type HandinRef,
+  ReviewFiles,
+  useHandinReads,
+} from "@/modules/handin/components/review-files";
 import { TaskApprovalGroup } from "@/modules/tasks/components/task-approval-group";
 
 /**
@@ -15,24 +19,26 @@ export function OwnerTasks(
     layout: "list" | "rows";
   },
 ) {
-  const { reads, read } = useHandinReads();
+  const reads = useHandinReads();
+  /** The version handed in, when it holds files. */
+  const handinOf = (task: (typeof props.tasks)[number] | undefined): HandinRef | null =>
+    task?.submissionId && task.fileCount > 0
+      ? { taskId: task.id, submissionId: task.submissionId, count: task.fileCount }
+      : null;
   return (
     <TaskApprovalGroup
       {...props}
       onIntent={(taskId) => {
-        if (props.tasks.some((task) => task.id === taskId && task.fileCount > 0)) read(taskId);
+        const handin = handinOf(props.tasks.find((task) => task.id === taskId));
+        if (handin) reads.read(handin);
       }}
-      files={(task) =>
-        task.submissionId && task.fileCount > 0 ? (
-          <ReviewFiles
-            key={task.id}
-            count={task.fileCount}
-            submissionId={task.submissionId}
-            read={reads[task.id]}
-            onRetry={() => read(task.id)}
-          />
-        ) : null
-      }
+      files={(task) => {
+        const handin = handinOf(task);
+        // Another version is another list: folded, and asked about in Drive, anew.
+        return handin ? (
+          <ReviewFiles key={handin.submissionId} handin={handin} reads={reads} />
+        ) : null;
+      }}
     />
   );
 }

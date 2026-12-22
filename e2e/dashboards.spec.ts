@@ -841,10 +841,11 @@ test.describe("the Owner's Today (6.2)", () => {
       });
       await expect(folded).toHaveCount(1);
       await expect(folded.locator('[data-slot="approval-detail"]')).toHaveText(
-        `${days.length} days proposed absent`,
+        `${days.length} days absent`,
       );
-      // It opens Approvals, and says so with › as every row with nothing to approve on it.
-      await expect(folded.getByRole("link")).toHaveAttribute("href", "/approvals");
+      // It opens Approvals with every day in view, and says so with › as every row with nothing to
+      // approve on it.
+      await expect(folded.getByRole("link")).toHaveAttribute("href", "/approvals?all=attendance");
       await expect(folded.locator("svg")).toHaveCount(1);
       // No single row for those days remains.
       await expect(

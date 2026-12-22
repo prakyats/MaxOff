@@ -18,6 +18,7 @@ import {
   approvedLabel,
   pendingDetail,
   pendingLabel,
+  pendingLate,
   pendingOutcome,
   pendingShort,
   pendingStart,
@@ -70,8 +71,10 @@ export function PendingDaysGroup({
   const [correct, setCorrect] = useState<CorrectTarget | null>(null);
   const [contexts, setContexts] = useState<Readonly<Record<string, Result<ReviewContext>>>>({});
   const approveHandle = useRef<((id: string) => void) | null>(null);
-  // The rows the on-time batch holds while its Undo runs.
+  // The rows the on-time batch holds while its Undo runs, and those approved one at a time: a day is
+  // sent once, by whichever took it first.
   const [batchHeld, setBatchHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [rowHeld, setRowHeld] = useState<ReadonlySet<string>>(() => new Set());
   const review = days.find((day) => day.id === reviewId) ?? null;
   const context = review ? contexts[review.id] : undefined;
 
@@ -132,9 +135,15 @@ export function PendingDaysGroup({
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
         // 2026); a proposed absence, a late start or a half day is decided on its own row.
         headerAction={
-          preview ? undefined : <RoutineApproveAll days={routine} onHeld={setBatchHeld} />
+          preview ? undefined : (
+            <RoutineApproveAll
+              days={routine.filter((day) => !rowHeld.has(day.id))}
+              onHeld={setBatchHeld}
+            />
+          )
         }
         heldOutside={batchHeld}
+        onHeld={(ids) => setRowHeld((current) => (current.size + ids.size === 0 ? current : ids))}
         onReview={openReview}
         // Today's rows say the state and day first, with no kind before them (v3.4).
         layout={preview ? "rows" : "list"}
@@ -193,6 +202,7 @@ export function PendingDaysGroup({
               },
               ...(review.note ? [{ label: "Their note", value: review.note }] : []),
               pendingStart(review),
+              ...pendingLate(review),
               ...(review.onApprovedLeave
                 ? [{ label: "Leave", value: "Approved leave covers this day; it stays as it is" }]
                 : []),

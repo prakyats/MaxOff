@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronDownIcon, ExternalLinkIcon, FileIcon } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Result } from "@/core/errors";
-import { getInBackground } from "@/core/http/background";
+import { getInBackground, postInBackground } from "@/core/http/background";
 import { cn } from "@/core/lib/utils";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
@@ -12,29 +12,64 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { HandinRead } from "../data/handin";
 import { isRiskyName } from "../domain/files";
-import { statusOf } from "../domain/summary";
 
 /** A task's hand-in versions (v5.0), as the task page's Hand-in card reads them. */
 const VERSIONS_URL = "/api/handin/versions";
+/** Are they still in Drive: asked when a reviewer opens the files (WORKFLOWS §5C). */
+const CHECK_URL = "/api/handin/check";
 /** More files than this (and one) fold behind "Show all n", so the panel's buttons stay in reach. */
 const SHOWN = 5;
 
-/**
- * The hand-ins a review panel shows, by task: one is read when its row is about to be opened, never
- * with the list. `read` asks once; a failed one is asked again by the next call.
- */
-export function useHandinReads() {
+/** A hand-in as it waits for its decision: the task, the version handed in, and its files as counted. */
+export type HandinRef = { taskId: string; submissionId: string; count: number };
+
+/** The hand-ins a review panel shows, by the version handed in (`useHandinReads`). */
+export type HandinReads = {
+  /** What was read of this version; undefined until it is in, and while Try again tries. */
+  of: (handin: HandinRef) => Result<HandinRead> | undefined;
+  /**
+   * Reads it, once for each version (a task sent back and handed in again is a new one), and again when
+   * the list counts other files than it did then (one was still on its way).
+   */
+  read: (handin: HandinRef) => void;
+  /** Reads it anew; what is on screen stays meanwhile. */
+  again: (handin: HandinRef) => void;
+  /** Reads it anew, from the start: Try again shows that it is trying. */
+  retry: (handin: HandinRef) => void;
+};
+
+/** One hand-in is read when its row is about to be opened, never with the list. */
+export function useHandinReads(): HandinReads {
   const [reads, setReads] = useState<Readonly<Record<string, Result<HandinRead>>>>({});
-  const asked = useRef<Set<string>>(new Set());
-  const read = useCallback((taskId: string) => {
-    if (asked.current.has(taskId)) return;
-    asked.current.add(taskId);
+  /** How many files the list counted when each version was last asked for. */
+  const asked = useRef<Map<string, number>>(new Map());
+  const again = useCallback(({ taskId, submissionId, count }: HandinRef) => {
+    asked.current.set(submissionId, count);
     void getInBackground<HandinRead>(VERSIONS_URL, { task: taskId }).then((result) => {
-      if (!result.ok) asked.current.delete(taskId);
-      setReads((current) => ({ ...current, [taskId]: result }));
+      if (!result.ok) asked.current.delete(submissionId);
+      setReads((current) =>
+        !result.ok && current[submissionId]?.ok ? current : { ...current, [submissionId]: result },
+      );
     });
   }, []);
-  return { reads, read };
+  const read = useCallback(
+    (handin: HandinRef) => {
+      if (asked.current.get(handin.submissionId) !== handin.count) again(handin);
+    },
+    [again],
+  );
+  const retry = useCallback(
+    (handin: HandinRef) => {
+      setReads((current) => {
+        const next = { ...current };
+        delete next[handin.submissionId];
+        return next;
+      });
+      again(handin);
+    },
+    [again],
+  );
+  return { of: (handin) => reads[handin.submissionId], read, again, retry };
 }
 
 const FILE_ROW = "flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3 py-1.5 text-left text-sm";
@@ -46,27 +81,39 @@ const FILE_FOCUS =
  * the task to see them; approved 22 Dec 2026): one line each, by name, opening in Drive. Until they are
  * read the same number of lines stands there, so nothing moves when they arrive.
  */
-export function ReviewFiles({
-  count,
-  submissionId,
-  read,
-  onRetry,
-}: {
-  /** How many the list already counted (`countHandinFiles`). */
-  count: number;
-  submissionId: string;
-  read: Result<HandinRead> | undefined;
-  onRetry: () => void;
-}) {
+export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: HandinReads }) {
   const [all, setAll] = useState(false);
+  const { taskId, submissionId, count } = handin;
+  const read = reads.of(handin);
+  const latest = useRef({ handin, reads });
+  useEffect(() => {
+    latest.current = { handin, reads };
+  });
+  useEffect(() => {
+    const now = latest.current;
+    now.reads.read(now.handin);
+    // "Removed in Drive", as the task page's card asks once it is on screen: each file at most every ten
+    // minutes, and a check that fails changes nothing.
+    let live = true;
+    void postInBackground<{ checked: number }>(CHECK_URL, { taskId }).then((result) => {
+      if (live && result.ok && result.data.checked > 0) {
+        latest.current.reads.again(latest.current.handin);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [taskId, submissionId]);
   const version = read?.ok
     ? read.data.versions.find((candidate) => candidate.submissionId === submissionId)
     : undefined;
+  // Read, but this version is not in it: as good as not read, never "no files".
+  const failed = read !== undefined && version === undefined;
   // What the count counts: in Drive, or removed there since.
   const files = (version?.files ?? []).filter(
     (file) => file.state === "done" || file.state === "missing_in_drive",
   );
-  const total = read?.ok ? files.length : count;
+  const total = version ? files.length : count;
   if (total === 0) return null;
   const folds = !all && total > SHOWN + 1;
   return (
@@ -88,10 +135,10 @@ export function ReviewFiles({
           </a>
         ) : null}
       </div>
-      {read && !read.ok ? (
+      {failed ? (
         <div className="flex min-h-11 items-center justify-between gap-3">
           <ErrorText slot="review-files-error">Couldn&apos;t load the files.</ErrorText>
-          <Button variant="secondary" onClick={onRetry} className="shrink-0">
+          <Button variant="secondary" onClick={() => reads.retry(handin)} className="shrink-0">
             Try again
           </Button>
         </div>
@@ -108,18 +155,24 @@ export function ReviewFiles({
           {(folds ? files.slice(0, SHOWN) : files).map((file) => {
             // As on the task page: a file removed in Drive opens nothing, and a program or a web
             // page says to look first.
-            const note =
+            const says =
               file.state === "missing_in_drive"
-                ? statusOf(file.state).label
+                ? "Removed in Drive"
                 : isRiskyName(file.name)
                   ? "Check before opening"
                   : null;
+            // Its folder first, as on the task page: two cameras' "C0001.MP4" are told apart.
+            const note = [file.relativePath, says].filter(Boolean).join(" · ");
             const line = (
               <>
                 <FileIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="[overflow-wrap:anywhere]">{file.name}</span>
-                  {note ? <span className="text-muted-foreground text-xs">{note}</span> : null}
+                  {note ? (
+                    <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+                      {note}
+                    </span>
+                  ) : null}
                 </span>
               </>
             );
