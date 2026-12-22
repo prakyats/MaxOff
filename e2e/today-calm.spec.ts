@@ -154,12 +154,18 @@ async function handedIn(info: TestInfo, id: string, who: Person, note: string): 
 /**
  * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
  * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
- * Today; without it the tap goes to a page (`opens`).
+ * Today; without it the tap goes to a page (`opens`). `behind` is the "See all" the row stood under: that
+ * list is folded again when Back returns, as it always was.
  */
 async function tapAndBack(
   page: Page,
   target: Locator,
-  { opens, sheet, shows }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void> },
+  {
+    opens,
+    sheet,
+    shows,
+    behind,
+  }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void>; behind?: Locator | undefined },
 ): Promise<void> {
   const home = new URL(page.url()).pathname;
   await expect(target).toHaveCount(1);
@@ -170,9 +176,12 @@ async function tapAndBack(
   await shows();
   await page.goBack();
   if (sheet) await expect(sheet).toBeHidden();
-  // The same screen; what was open in full on it stands in its address.
-  await expect(page).toHaveURL(new RegExp(`${home}(\\?all=[\\w,-]+)?$`));
+  await expect(page).toHaveURL(new RegExp(`${home}$`));
   await hydrated(page);
+  if (behind) {
+    await expect(behind).toBeVisible();
+    return;
+  }
   await expect(target).toBeVisible();
   await expect
     .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
@@ -568,12 +577,13 @@ test.describe("the Owner", () => {
       await openToday(page, info);
       const attention = page.locator('[data-slot="today-risk-rows"]:visible');
       const all = attention.locator("summary");
-      const see = async (row: Locator) => {
-        // Behind "See all" when more than five are wrong; opened in place, no history, and open still
-        // when Back returns from a row in it.
+      /** Behind "See all" when more than five are wrong: opened in place, no history. */
+      const see = async (row: Locator): Promise<Locator | undefined> => {
         await expect(row).toHaveCount(1);
-        if (!(await row.isVisible())) await all.click();
+        if (await row.isVisible()) return undefined;
+        await all.click();
         await expect(row).toBeVisible();
+        return all;
       };
       const risk = (title: string) =>
         attention.locator('[data-slot="risk-row"]').filter({ hasText: title });
@@ -590,9 +600,10 @@ test.describe("the Owner", () => {
       });
 
       const unnoted = risk("label the drives");
-      await see(unnoted);
+      const unnotedIn = await see(unnoted);
       await expect(unnoted.locator('[data-slot="approval-waiting"]')).toHaveText(/^Not noted · /);
       await tapAndBack(page, unnoted.getByRole("link"), {
+        behind: unnotedIn,
         opens: new RegExp(`/tasks/${quiet}$`),
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.anika);
@@ -600,11 +611,12 @@ test.describe("the Owner", () => {
       });
 
       const away = risk("thumbnails for the reels");
-      await see(away);
+      const awayIn = await see(away);
       await expect(away.locator('[data-slot="approval-waiting"]')).toHaveText(
         "Chitra on leave tomorrow",
       );
       await tapAndBack(page, away.getByRole("link"), {
+        behind: awayIn,
         opens: new RegExp(`/tasks/${clash}$`),
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.chitra);
@@ -614,20 +626,21 @@ test.describe("the Owner", () => {
       const unreachable = attention
         .locator('[data-slot="risk-row"][data-kind="unreachable"]')
         .filter({ hasText: "Anika" });
-      await see(unreachable);
+      const unreachableIn = await see(unreachable);
       await expect(unreachable.locator('[data-slot="approval-waiting"]')).toHaveText(
         /^Can't be reached · [1-9]\d* open tasks?$/,
       );
       await tapAndBack(page, unreachable.getByRole("link"), {
+        behind: unreachableIn,
         opens: /\/settings\/notifications$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.anika);
         },
       });
 
-      const behind = attention.locator('[data-slot="today-behind-row"]').first();
-      await expect(behind.locator('[data-slot="approval-waiting"]')).toHaveText(/ overdue$/);
-      await tapAndBack(page, behind.getByRole("link"), {
+      const adminBehind = attention.locator('[data-slot="today-behind-row"]').first();
+      await expect(adminBehind.locator('[data-slot="approval-waiting"]')).toHaveText(/ overdue$/);
+      await tapAndBack(page, adminBehind.getByRole("link"), {
         opens: /\/reports\/client-work\?view=admin$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(clientName(info));
@@ -635,12 +648,13 @@ test.describe("the Owner", () => {
       });
 
       const emails = attention.locator('[data-slot="risk-emails-held"]');
-      await see(emails);
+      const emailsIn = await see(emails);
       // What held it back: the limit itself, which can be changed there.
       const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
         "org_settings?select=email_daily_cap_per_member",
       );
       await tapAndBack(page, emails.getByRole("link"), {
+        behind: emailsIn,
         opens: /\/settings\/thresholds$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(
@@ -809,30 +823,16 @@ test.describe("the Owner", () => {
       await expect(page.locator("main")).toContainText(`${PREFIX}${title}`);
     }
     await page.goBack();
-    // Attention is open still: its place is in the address.
-    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
+    await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
-    await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     await more.getByRole("link").click();
     await expect(page).toHaveURL(/\/approvals$/);
     await expect(
       page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]'),
     ).toHaveCount(7);
     await page.goBack();
-    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
+    await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
-    // Today tapped again in the bar is the page's own address: the list folds with it, and Back brings
-    // both. The list and the address never say two things.
-    await tab(page, "Today").click();
-    await expect(page).toHaveURL(/\/today$/);
-    await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
-    await expect(summary.locator("span:visible")).toHaveText("Show fewer");
-    // Folded again, the address is the page's own.
-    await summary.click();
-    await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
-    await expect(page).toHaveURL(/\/today$/);
     await week.locator('[data-slot="today-see-the-week"] a').click();
     await expect(page).toHaveURL(/\/calendar\?view=week$/);
     await clearApprovals();

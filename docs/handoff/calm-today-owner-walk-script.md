@@ -45,7 +45,6 @@ Walking after 6 pm? The shoot is over by then: it is late, under Attention, inst
 - A deliverable sent back to an Admin names its client, as Client work's lines do.
 - On a laptop a Crew member with nothing ahead sees "Nothing else this week." beside the list; the pictures had a full week.
 - A long leave line keeps its day on a phone: it takes one more line instead of ending in "…".
-- "See all" under Attention is still open when you come back from one of its lines.
 - **A request to change an approved leave says so** ("Change to half day", and which leave it changes). It used to look like a new request. The panel's picture is with this walk.
 - If part of Today can't load on a weak signal, only that part says so, with Try again; the whole screen used to change to "MaxOff was updated". Nothing to check on the walk: it only shows when a file is lost.
 - On a laptop, This week can move a little up or down once Team today's lines are in: how many there are depends on the day.
