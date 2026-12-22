@@ -59,7 +59,8 @@ const rowsOf = (
   files: ListedFile[],
   local: SendingFile[] = [],
   leaving: string[] = [],
-): UploadRow[] => uploadRows({ listed: files, sending: local, leaving: new Set(leaving) });
+  open = true,
+): UploadRow[] => uploadRows({ listed: files, sending: local, leaving: new Set(leaving), open });
 
 describe("uploadRows: one file is one row, from the pick to Drive", () => {
   it("keeps the row's key as the server learns of the file, lists it, and has it in Drive", () => {
@@ -147,6 +148,41 @@ describe("uploadRows: one file is one row, from the pick to Drive", () => {
       listed("IMG_1.jpg"),
     ]);
     expect(rows.map((row) => row.name)).toEqual(["IMG_1.jpg", "IMG_2.jpg", "IMG_10.jpg", "a.jpg"]);
+  });
+});
+
+describe("once the version is handed in", () => {
+  const after = (files: ListedFile[], local: SendingFile[] = []) => rowsOf(files, local, [], false);
+
+  it("a file that never got there says so, with nothing left to do about it", () => {
+    const rows = after(
+      [
+        listed("a.mp4", { state: "failed", failedReason: "gave_up", canLeaveOut: false }),
+        listed("b.mp4", { state: "uploading", stuck: true, canLeaveOut: false }),
+        listed("c.mp4", { canLeaveOut: false }),
+      ],
+      [
+        sending("a.mp4", { state: "failed", reason: "x", canRetry: true }, "id-a.mp4"),
+        // Never known to MaxOff: this device alone had it.
+        sending("d.mp4", { state: "refused", refused: "stopped" }),
+      ],
+    );
+    expect(rows.map((row) => [row.name, rowWords(row)])).toEqual([
+      ["a.mp4", "Not handed in"],
+      ["b.mp4", "Not handed in"],
+      ["c.mp4", "In Drive"],
+      ["d.mp4", "Not handed in"],
+    ]);
+    expect(rows.some((row) => row.sendAgain || row.canLeaveOut || needsViewer(row))).toBe(false);
+    expect(rows.every((row) => row.why === null)).toBe(true);
+  });
+
+  it("one still on its way goes on", () => {
+    const [row] = after(
+      [listed("a.mp4", { id: "f1", state: "uploading" })],
+      [sending("a.mp4", uploading(4), "f1")],
+    );
+    expect(rowWords(row!)).toBe("Uploading 40%");
   });
 });
 

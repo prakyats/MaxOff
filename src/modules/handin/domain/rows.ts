@@ -65,7 +65,8 @@ export type RowStatus =
   | "failed"
   | "not_added"
   | "stuck"
-  | "removed";
+  | "removed"
+  | "not_in";
 
 export type UploadRow = {
   /** The same from the pick to Drive. */
@@ -215,21 +216,36 @@ function joined(file: ListedFile | null, sending: SendingFile | null, key: strin
   };
 }
 
+/** The version was handed in without it: said, with nothing left to do about it here. */
+function closed(row: UploadRow, listed: boolean): UploadRow {
+  if (!["failed", "not_added", "stuck"].includes(row.status)) return row;
+  return {
+    ...row,
+    status: "not_in",
+    why: null,
+    sendAgain: false,
+    canLeaveOut: listed && row.canLeaveOut,
+  };
+}
+
 const order = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /**
  * One row a file, by folder and name. `leaving`: ids being left out right now, gone from the tap.
  * A left-out file is not a row (`leftOut` in the slot's data has its own list); the same file added
- * again is a new one with a new id.
+ * again is a new one with a new id. `open`: the version still takes files; once it is handed in, one that
+ * never got there says so.
  */
 export function uploadRows({
   listed,
   sending,
   leaving,
+  open,
 }: {
   listed: readonly ListedFile[];
   sending: Iterable<SendingFile>;
   leaving: ReadonlySet<string>;
+  open: boolean;
 }): UploadRow[] {
   const alive = listed.filter((file) => file.state !== "left_out" && !leaving.has(file.id));
   const over = new Set(listed.filter((file) => file.state === "left_out").map((file) => file.id));
@@ -241,6 +257,10 @@ export function uploadRows({
       .map((file) => [sameFileKey(file), file]),
   );
   const rows: UploadRow[] = [];
+  const push = (file: ListedFile | null, one: SendingFile | null, key: string) => {
+    const row = joined(file, one, key);
+    rows.push(open ? row : closed(row, file !== null));
+  };
   const paired = new Set<string>();
   const keys = new Set<string>();
 
@@ -250,7 +270,7 @@ export function uploadRows({
     const file = (one.id === null ? unfinished.get(one.key) : byId.get(one.id)) ?? null;
     if (file) paired.add(file.id);
     keys.add(one.key);
-    rows.push(joined(file, one, one.key));
+    push(file, one, one.key);
   }
   // The viewer's own first, so the plain key is theirs when a colleague sent a file just like it.
   for (const file of [...alive].sort((a, b) => Number(b.mine) - Number(a.mine))) {
@@ -258,7 +278,7 @@ export function uploadRows({
     const plain = sameFileKey(file);
     const key = keys.has(plain) ? `${plain}\u0000${file.id}` : plain;
     keys.add(key);
-    rows.push(joined(file, null, key));
+    push(file, null, key);
   }
   return rows.sort(
     (a, b) =>
@@ -324,6 +344,7 @@ const STATUS_WORDS: Record<RowStatus, string> = {
   not_added: "Not added",
   stuck: "Stuck",
   removed: "Removed in Drive",
+  not_in: "Not handed in",
 };
 
 export function rowWords(row: Pick<UploadRow, "status" | "percent">): string {

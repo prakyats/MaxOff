@@ -77,6 +77,12 @@ type TaskViewState = {
   markSeen: (upTo: string) => void;
   dialog: StepDialog | null;
   setDialog: (dialog: StepDialog | null) => void;
+  /**
+   * A part of the page has its one solid button now (one a screen, ADR-0015): the end of the upload
+   * link, once everyone has sent. The chat's Send gives way beside it (`useTakesSolid`).
+   */
+  solidTaken: boolean;
+  takeSolid: (on: boolean) => void;
 };
 
 const TaskViewContext = createContext<TaskViewState | null>(null);
@@ -85,6 +91,15 @@ export function useTaskView(): TaskViewState {
   const state = useContext(TaskViewContext);
   if (!state) throw new Error("useTaskView() outside <TaskViewProvider>");
   return state;
+}
+
+/** For a part of the page whose solid button comes and goes while the page is open. */
+export function useTakesSolid(on: boolean): void {
+  const { takeSolid } = useTaskView();
+  useEffect(() => {
+    takeSolid(on);
+    return () => takeSolid(false);
+  }, [on, takeSolid]);
 }
 
 /**
@@ -103,6 +118,7 @@ export function TaskViewProvider({
   unread,
   newestAt,
   stateKey,
+  solidTaken: taken = false,
   children,
 }: {
   /** The steps the task has taken as this page read them: an answered one stands until they move. */
@@ -110,6 +126,8 @@ export function TaskViewProvider({
   unread: number;
   /** The newest comment's time: once Chat has been open up to it, nothing is unread. */
   newestAt: string | null;
+  /** As the page read it, so the first paint has the one solid button it keeps. */
+  solidTaken?: boolean;
   children: ReactNode;
 }) {
   const params = useSearchParams();
@@ -140,6 +158,7 @@ export function TaskViewProvider({
   }, [enlarged]);
   const [seenUpTo, setSeenUpTo] = useState<string | null>(null);
   const [dialog, setDialog] = useState<StepDialog | null>(null);
+  const [solidTaken, takeSolid] = useState(taken);
   // A phone arriving on the conversation: the sheet opens once, as soon as the layout is known.
   const [arrived, setArrived] = useState(false);
   if (!arrived && desktop !== null) {
@@ -189,6 +208,8 @@ export function TaskViewProvider({
       markSeen: setSeenUpTo,
       dialog,
       setDialog,
+      solidTaken,
+      takeSolid,
       answered,
       answer: (step: AnsweredStep) => setAnsweredIn({ step, stateKey }),
     };
@@ -203,6 +224,7 @@ export function TaskViewProvider({
     newestAt,
     unread,
     dialog,
+    solidTaken,
     answered,
     stateKey,
     pathname,

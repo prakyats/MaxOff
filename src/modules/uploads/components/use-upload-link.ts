@@ -30,6 +30,7 @@ const COPIED_MS = 2000;
  */
 export function useUploadLink({
   taskId,
+  mine,
   initial,
   readAt,
   inView,
@@ -37,6 +38,8 @@ export function useUploadLink({
   root,
 }: {
   taskId: string;
+  /** The viewer may see the link: the Owner and the task's Admins. */
+  mine: boolean;
   /** Null when the page's own read failed, and for anyone who may not see it. */
   initial: UploadCard | null;
   /** When the page read it, so the first paint is the server's own. */
@@ -50,16 +53,20 @@ export function useUploadLink({
   const [card, setCard] = useState(initial);
   const [at, setAt] = useState(readAt);
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
   /** The whole address, after a copy the browser refused. */
   const [address, setAddress] = useState<string | null>(null);
   const undoCopied = useRef<number | null>(null);
 
-  // The page's own fresh read (a new notification for this task brings one) replaces the card's.
+  // The page's own fresh read (a new notification for this task brings one) replaces the card's; one
+  // that failed leaves what is known.
   const [fromPage, setFromPage] = useState(initial);
   if (initial !== fromPage) {
     setFromPage(initial);
-    setCard(initial);
-    setAt(readAt);
+    if (initial !== null || !mine) {
+      setCard(initial);
+      setAt(readAt);
+    }
   }
 
   const reread = useCallback(async (): Promise<UploadCard | null> => {
@@ -70,9 +77,9 @@ export function useUploadLink({
     return read.data;
   }, [taskId]);
 
-  const mine = card !== null;
+  const known = card !== null;
   useEffect(() => {
-    if (!mine) return;
+    if (!known) return;
     let last = 0;
     const onBack = () => {
       if (document.visibilityState !== "visible") return;
@@ -87,7 +94,7 @@ export function useUploadLink({
       document.removeEventListener("visibilitychange", onBack);
       window.removeEventListener("focus", onBack);
     };
-  }, [mine, reread]);
+  }, [known, reread]);
 
   useWhileMoving(root, card !== null && cardIsMoving(card), reread);
 
@@ -108,7 +115,7 @@ export function useUploadLink({
   const [refused, setRefused] = useState<string | null>(null);
   const making = useAction(async () => {
     setRefused(null);
-    // A link made with an older key works for nobody: it is replaced. A task has one at a time.
+    // One whose seal never landed works for nobody: it is replaced. A task has one at a time.
     const result = isOpen(card)
       ? await renewUploadLink({ taskId })
       : await getUploadLink({ taskId });
@@ -125,7 +132,8 @@ export function useUploadLink({
    * (`address`). A tap's own work: it says what went wrong.
    */
   async function copy(): Promise<"copied" | "shown" | "failed"> {
-    if (!live) return "failed";
+    if (!live || copying) return "failed";
+    setCopying(true);
     try {
       const asked = copyUploadLink({ linkId: live.id });
       const done = await writeWhenReady(asked);
@@ -136,6 +144,8 @@ export function useUploadLink({
     } catch (error) {
       toastThrown(error);
       return "failed";
+    } finally {
+      setCopying(false);
     }
     setCopied(true);
     if (undoCopied.current !== null) window.clearTimeout(undoCopied.current);
@@ -162,6 +172,8 @@ export function useUploadLink({
     live,
     senders,
     allSent: live !== null && card !== null && everyoneSent(card),
+    /** The address is on its way to the clipboard. */
+    copying,
     copied,
     address,
     reread,
@@ -180,7 +192,7 @@ function isOpen(card: UploadCard | null): boolean {
   return card?.state === "active" || card?.state === "looks_finished";
 }
 
-/** The link that works. One made with an older key works for nobody, so it doesn't count. */
+/** The link that works: the server has put its seal on it (one whose seal never landed opens nothing). */
 function workingLink(card: UploadCard | null): UploadCardLink | null {
   return isOpen(card) && card?.link?.sealed ? card.link : null;
 }

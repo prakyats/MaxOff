@@ -114,7 +114,10 @@ export function TaskChat({
   newestAt: string | null;
   /** The people on the task, for the laptop panel's head ("Asha, You"). */
   people: ChatPerson[];
-  /** On a laptop, Send may be the screen's one solid commit (no next step's solid beside it). */
+  /**
+   * On a laptop, Send may be the screen's one solid commit: no step of the reader's and no Resume.
+   * It still gives way to a part of the page that has it now (`solidTaken`).
+   */
   solidSend: boolean;
   placeholder: string;
   /** The freelancers on this task the viewer coordinates now. */
@@ -138,6 +141,7 @@ export function TaskChat({
     view,
     enlargeRef,
     openedAtRef,
+    solidTaken,
   } = useTaskView();
   const keyboard = useKeyboard();
   // The draft lives here, outside the sheet and the lazy composer: a back keeps what was typed.
@@ -246,7 +250,7 @@ export function TaskChat({
       writingFor={writingFor}
       onWritingForChange={setWritingFor}
       forOptions={forOptions}
-      solid={phone || big || solidSend}
+      solid={phone || big || (solidSend && !solidTaken)}
       placeholder={placeholder}
       onSending={showSending}
     />

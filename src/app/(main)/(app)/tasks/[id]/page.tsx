@@ -74,7 +74,7 @@ import {
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
 import { type BriefFold, TaskBriefText } from "@/modules/tasks/components/task-brief-text";
 import { moveRedoneFiles, readHandin } from "@/modules/handin";
-import { readUploadCardForPage } from "@/modules/uploads";
+import { everyoneSent, readUploadCardForPage } from "@/modules/uploads";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
 import { TaskHoldLine } from "@/modules/tasks/components/task-hold";
 import { TaskMenu } from "@/modules/tasks/components/task-menu";
@@ -276,6 +276,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         reason: task.holdReason,
       })
     : null;
+  // One solid button a screen: the reader's step, or Resume; without either the end of the upload link
+  // once everyone has sent, and else Send, with the chat beside the work.
+  const free = next === null && !(hold !== null && holds.resume);
+  const linkRead = uploadsRead ? await uploadsRead : null;
+  const ending = linkRead?.kind === "card" && everyoneSent(linkRead.card);
   // Where the task stands, only while nothing waits for the viewer (their button says the rest); the
   // hold line says it for a held one, and a finished one says nothing.
   const standing =
@@ -310,12 +315,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       names={names}
       approverName={task.approvingAdminId ? name(task.approvingAdminId) : null}
       primaryName={name(task.primaryOwnerId)}
+      // On any type: someone may still be sending by a link from before "Takes files" went off.
       doneExtra={
-        hasHandin ? (
-          <Suspense fallback={null}>
-            <UploadsDoneSummary read={handinRead} />
-          </Suspense>
-        ) : undefined
+        <Suspense fallback={null}>
+          <UploadsDoneSummary read={handinRead} />
+        </Suspense>
       }
       handin={hasHandin}
       redoChoices={redoChoices}
@@ -361,6 +365,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         submissions={data.submissions}
         reviews={data.reviews}
         activity={data.activity}
+        solid={free}
       />
       {handedInNow ? (
         <HandInNote
@@ -415,6 +420,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   return (
     <TaskViewProvider
       stateKey={[task.state, data.submissions.length, data.reviews.length].join("|")}
+      solidTaken={free && ending}
       unread={chat.unread}
       newestAt={newestCommentAt(data.comments)}
     >
@@ -665,9 +671,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 firstUnread={chat.firstUnread}
                 newestAt={newestCommentAt(data.comments)}
                 people={chat.people}
-                // One solid commit a screen: with the chat beside the work, Send is solid on a laptop
-                // only while the page has no step for the reader and no Resume.
-                solidSend={next === null && !(hold && holds.resume)}
+                solidSend={free}
                 placeholder={chat.placeholder}
                 forOptions={commentFor}
                 defaultFor={selfOnTask ? null : (commentFor[0]?.id ?? null)}

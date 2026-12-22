@@ -876,6 +876,66 @@ test.describe("adding files (fake Google)", () => {
     expect(await trashed("v1 - photo1.jpg")).toBe(false);
   });
 
+  test("left out here and put back from another device: it shows here again", async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "elsewhere");
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
+    await addFiles(page, [{ name: "shared.jpg", bytes: 1250 }]);
+    await inDrive(page, "shared.jpg");
+    await leaveOut(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+
+    const other = await context.newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await uploadsReady(other);
+    await openLeftOut(other);
+    await leftOutFile(other, "shared.jpg")
+      .getByRole("button", { name: /^Put back/ })
+      .click();
+    await expect.poll(() => trashed("v1 - shared.jpg")).toBe(false);
+    await other.close();
+
+    await reRead(page, taskId, () =>
+      insertAs(USERS.admin.email, USERS.admin.password, "task_comments", {
+        task_id: taskId,
+        body: "It was the right one.",
+      }),
+    );
+    await inDrive(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveCount(0);
+  });
+
+  test("Leave out that never reached MaxOff: the question says so, and Keep it means the file goes on", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "keep it");
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addFiles(page, [{ name: "keep.mov", bytes: 6 * 1024 * 1024 }]);
+    await expect(fileRow(page, "keep.mov")).toContainText(/Uploading \d+%/);
+    // The connection drops under the tap's own call.
+    await page.route("**/tasks/**", (route) =>
+      route.request().headers()["next-action"] ? route.abort() : route.fallback(),
+    );
+    await leaveButton(page, "keep.mov").click();
+    await question(page, "keep.mov").getByRole("button", { name: "Leave it out" }).click();
+    await expect(question(page, "keep.mov").getByRole("alert")).toBeVisible();
+    await page.unroute("**/tasks/**");
+    await question(page, "keep.mov").getByRole("button", { name: "Keep it" }).click();
+    await expect(question(page, "keep.mov")).toBeHidden();
+    await expect(fileRow(page, "keep.mov")).toContainText(/Uploading|Starting|Waiting/);
+    await fakeGoogle("rate/0");
+    await inDrive(page, "keep.mov");
+    await expect
+      .poll(() =>
+        serviceSelect<{ state: string }>(`handin_files?task_id=eq.${taskId}&select=state`),
+      )
+      .toEqual([{ state: "done" }]);
+  });
+
   test("✕ while a file uploads: it goes with the tap, its session is cancelled, nothing is kept", async ({
     page,
   }, info) => {
@@ -1262,6 +1322,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     const crewPage = await crew.newPage();
     await crewPage.goto(`/tasks/${taskId}`);
     await uploadsReady(crewPage);
+    await expect(crewPage.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
     await addFiles(crewPage, [
       { name: "photo1.jpg", bytes: 1100 },
       { name: "photo3.jpg", bytes: 1400 },
@@ -1294,10 +1355,12 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     );
     expect(review?.reason).toBe("The third photo is blurred\nRedo: v1 - photo3.jpg");
 
-    // The Crew read what was asked at the top, and version 1 in one line; they redo it as v2.
-    await crewPage.reload();
-    await uploadsReady(crewPage);
-    await expect(place(crewPage).getByRole("heading")).toHaveText("Uploads v2");
+    // The Crew never left the page: it reads itself again. What was asked is at the top, version 1 is one
+    // line, and version 2 is empty: nothing this device sent for version 1 is taken for a file of it.
+    await expect(place(crewPage).getByRole("heading")).toHaveText("Uploads v2", {
+      timeout: 15_000,
+    });
+    await expect(place(crewPage).locator('[data-slot="uploads-file"]')).toHaveCount(0);
     await expect(place(crewPage).locator('[data-slot="uploads-asked"]')).toContainText(
       /asked: The third photo is blurred\s*Redo: v1 - photo3\.jpg/,
     );
@@ -1307,8 +1370,10 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     await before.getByRole("button").click();
     await expect(panelRow(crewPage, "v1 - photo3.jpg")).toContainText("To redo");
     await closePanel(crewPage);
-    await addFiles(crewPage, [{ name: "photo3.jpg", bytes: 1500 }]);
+    // The very same file again is a new one of version 2, never "already in".
+    await addFiles(crewPage, [{ name: "photo3.jpg", bytes: 1400 }]);
     await inDrive(crewPage, "photo3.jpg");
+    await expect.poll(() => trashed("v2 - photo3.jpg")).toBe(false);
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
     await crew.close();
 

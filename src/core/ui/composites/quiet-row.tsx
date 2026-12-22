@@ -17,6 +17,9 @@ const TONES: Record<RowTone, string> = {
 /** The small mark a row starts with, in line with its name. */
 const MARK = "text-muted-foreground grid size-5 shrink-0 place-items-center";
 const FOCUS = "focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2";
+/** The facts, and what can be done beside them: under them once large text leaves no room. */
+const BESIDE = "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-3";
+const FACTS = "flex min-w-[min(100%,7rem)] flex-1 flex-col";
 
 /**
  * One line of a **calm list** (v5.5, a task's Uploads; the owner, 22 Dec 2026: "a minimal app"): a
@@ -52,26 +55,30 @@ export function QuietRow({
   return (
     <li
       data-slot={slot}
-      className={cn("flex min-w-0 items-center pl-4", end ? "gap-4 pr-4" : "pr-2")}
+      // With large text the row's own action goes under it, and its word under the name.
+      className={cn("flex min-w-0 items-center pl-4", end ? "flex-wrap gap-x-4 pr-4" : "pr-2")}
     >
       <button
         type="button"
         aria-label={state ? `${label}, ${state}` : label}
         onClick={onOpen}
         className={cn(
-          "pressable-row flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left md:min-h-10",
+          "pressable-row flex min-h-11 flex-1 items-center gap-3 text-left md:min-h-10",
+          end ? "min-w-[min(100%,12rem)]" : "min-w-0",
           FOCUS,
         )}
       >
         <span aria-hidden className={MARK}>
           {mark}
         </span>
-        <span className="flex min-w-0 flex-1 text-sm">{name}</span>
-        {state ? (
-          <span data-slot="row-state" className={cn("shrink-0 text-xs md:text-sm", TONES[tone])}>
-            {state}
-          </span>
-        ) : null}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1">
+          <span className="@container flex min-w-[min(100%,5rem)] flex-1 text-sm">{name}</span>
+          {state ? (
+            <span data-slot="row-state" className={cn("text-xs md:text-sm", TONES[tone])}>
+              {state}
+            </span>
+          ) : null}
+        </span>
         {href || end ? null : (
           <span
             aria-hidden
@@ -144,18 +151,20 @@ export function WorkingRow({
       <span aria-hidden className={cn(MARK, "self-start")}>
         {mark}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
-        {line ? (
-          <span
-            data-slot="row-state"
-            className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}
-          >
-            {line}
-          </span>
-        ) : null}
+      <span className={BESIDE}>
+        <span className={cn(FACTS, "gap-0.5")}>
+          <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+          {line ? (
+            <span
+              data-slot="row-state"
+              className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}
+            >
+              {line}
+            </span>
+          ) : null}
+        </span>
+        {action ? <span className="ml-auto flex shrink-0 items-center">{action}</span> : null}
       </span>
-      {action}
     </li>
   );
 }
@@ -195,42 +204,49 @@ export function DetailRow({
   return (
     <span className={cn("flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2", className)}>
       {mark}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium [overflow-wrap:anywhere]">{title}</span>
-        <span className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}>
-          {line}
-        </span>
-        {note ? (
-          <span className="text-muted-foreground text-xs text-pretty" data-slot="row-note">
-            {note}
+      <span className={BESIDE}>
+        <span className={cn(FACTS, "gap-0.5")}>
+          <span className="text-sm font-medium [overflow-wrap:anywhere]">{title}</span>
+          <span className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}>
+            {line}
           </span>
-        ) : null}
-        {bar ? (
-          <ProgressBar
-            counts={{ done: bar.done, next: 0, total: Math.max(bar.total, 1) }}
-            label={null}
-            className="mt-1"
-          />
-        ) : null}
+          {note ? (
+            <span className="text-muted-foreground text-xs text-pretty" data-slot="row-note">
+              {note}
+            </span>
+          ) : null}
+          {bar ? (
+            <ProgressBar
+              counts={{ done: bar.done, next: 0, total: Math.max(bar.total, 1) }}
+              label={null}
+              className="mt-1"
+            />
+          ) : null}
+        </span>
+        {action ? <span className="-my-2 ml-auto flex shrink-0 items-center">{action}</span> : null}
       </span>
-      {action ? <span className="-my-2 flex shrink-0 items-center">{action}</span> : null}
     </span>
   );
 }
 
-/** A file's name on one line, cut in the middle; the whole of it in the title and read aloud. */
+/**
+ * A file's name on one line, cut in the middle; the whole of it in the title and read aloud. Where not
+ * even its end would fit (large text on a phone) it is whole, on as many lines as it takes.
+ */
 export function CutName({ name }: { name: string }) {
   const parts = splitName(name);
   if (!parts) return <span className="truncate font-medium">{name}</span>;
   return (
     <span className="flex min-w-0 font-medium" title={name}>
-      <span aria-hidden className="min-w-0 truncate">
+      <span aria-hidden className="min-w-0 truncate @max-[7rem]:hidden">
         {parts.head}
       </span>
-      <span aria-hidden className="shrink-0 whitespace-pre">
+      <span aria-hidden className="shrink-0 whitespace-pre @max-[7rem]:hidden">
         {parts.tail}
       </span>
-      <span className="sr-only">{name}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere] @min-[7rem]:sr-only">
+        <WholeName name={name} />
+      </span>
     </span>
   );
 }
