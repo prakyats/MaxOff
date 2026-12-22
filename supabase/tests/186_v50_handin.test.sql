@@ -9,7 +9,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(129);
+select plan(130);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -180,8 +180,10 @@ select is((select row(added_by, on_behalf_of, state, account_sub)::text from pub
   row(pg_temp.fx('staff2'), null::uuid, 'uploading', 'sub-a')::text, 'recorded as uploading, by its adder, on the connected account');
 select is(pg_temp.raised($$select pg_temp.start('staff3', 'task', 'x.mp4', 1)$$), 'FORBIDDEN',
   'Crew not on the task: FORBIDDEN');
-select is(pg_temp.raised($$select pg_temp.start('admin', 'task', 'x.mp4', 1)$$), 'FORBIDDEN',
-  'the creator Admin is not on the task: adds nothing');
+savepoint admin_adds;
+select is(pg_temp.start('admin', 'task', 'x.mp4', 1) ->> 'outcome', 'start',
+  'the creator Admin adds one too, though not on the task (v5.5, owner 22 Dec 2026; every case in pgTAP 210)');
+rollback to savepoint admin_adds;
 select is(pg_temp.raised($$select pg_temp.start('owner', 'task', 'x.mp4', 1)$$), 'FORBIDDEN',
   'nor does the Owner on a task they are not on');
 select is(pg_temp.raised($$select pg_temp.start('gone', 'task', 'x.mp4', 1)$$), 'UNAUTHENTICATED',
@@ -313,7 +315,8 @@ select is(pg_temp.versions('staff', 'task') -> 'versions' -> 0 ->> 'folder_id', 
 select ok((select bool_or(f ->> 'drive_file_id' = 'drive-a1') from jsonb_array_elements(pg_temp.versions('admin', 'task') -> 'versions' -> 0 -> 'files') f),
   'the creator and approving Admin gets the Drive ids');
 select is(pg_temp.versions('admin', 'task') -> 'versions' -> 0 ->> 'folder_id', 'folder-v1', 'and the version''s folder');
-select is((pg_temp.versions('admin', 'task') ->> 'can_add')::boolean, false, 'but may not add (not on the task)');
+select is((pg_temp.versions('admin', 'task') ->> 'can_add')::boolean, true, 'and may add, though not on the task (v5.5)');
+select is((pg_temp.versions('owner', 'task') ->> 'can_add')::boolean, false, 'the Owner, not on it, may not');
 select ok((select bool_or(f ->> 'drive_file_id' = 'drive-a1') from jsonb_array_elements(pg_temp.versions('owner', 'task') -> 'versions' -> 0 -> 'files') f),
   'the Owner gets them');
 select is(pg_temp.raised($$select pg_temp.versions('staff3', 'task')$$), 'NOT_FOUND', 'Crew not on the task: NOT_FOUND');

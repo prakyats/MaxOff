@@ -14,8 +14,8 @@ import {
 } from "@/core/drive/resumable";
 import { DriveBusyError } from "@/core/drive/server";
 import {
-  driveFileFacts,
   driveFilesSeen,
+  driveFinishedFile,
   driveLeftOutInFolder,
   driveMoveToEarlier,
   driveSetTrashed,
@@ -162,6 +162,7 @@ type RawFile = {
   redone_in?: number | null;
   moved_earlier?: boolean;
   sender?: string | null;
+  sender_id?: string;
   stuck?: boolean;
   can_leave_out?: boolean;
   can_put_back?: boolean;
@@ -230,11 +231,15 @@ function toFile(raw: RawFile): HandinFile {
   };
 }
 
-export async function readHandin(taskId: string): Promise<HandinRead> {
+async function readRaw(taskId: string): Promise<RawRead> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("handin_versions", { p_task_id: taskId });
   if (error) throw error;
-  const raw = data as unknown as RawRead;
+  return data as unknown as RawRead;
+}
+
+export async function readHandin(taskId: string): Promise<HandinRead> {
+  const raw = await readRaw(taskId);
   return {
     openVersion: raw.open_version,
     taskOpen: raw.task_open,
@@ -503,8 +508,9 @@ export async function markFailed(
  * The browser says Google finished a file (the engine's `done` report: Google's id for it and the
  * engine's own MD5 of the bytes Google confirmed). Only the file's adder may say so (their own
  * `handin_progress` refuses anyone else: FORBIDDEN / NOT_FOUND). The Worker then asks Google
- * itself and records Google's answer, checked against the size and folder the session was opened
- * with (v4.5 F1); a checksum that differs fails the file as damaged.
+ * itself which file the upload made (`driveFinishedFile`) and records Google's answer, checked against
+ * the size and folder the session was opened with (v4.5 F1); a checksum that differs fails the file as
+ * damaged.
  */
 export async function finishFile(input: {
   fileId: string;
@@ -526,32 +532,40 @@ export async function finishFile(input: {
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
   if (file.state === "done") return "done";
-  const { data: task, error: taskError } = await service
-    .from("tasks")
-    .select("org_id")
-    .eq("id", file.task_id)
-    .single();
+  const [{ data: task, error: taskError }, { data: driveRows, error: driveError }] =
+    await Promise.all([
+      service.from("tasks").select("org_id").eq("id", file.task_id).single(),
+      service.rpc("handin_file_drive", { p_file_id: input.fileId }),
+    ]);
   if (taskError) throw taskError;
+  if (driveError) throw driveError;
+  const sizeBytes = Number(file.size_bytes);
   if (file.state === "left_out") {
     // It is never part of the version; if it did reach Drive, it goes to the trash.
     await settleLeftOutAgain(input.fileId, {
       orgId: task.org_id,
-      size: Number(file.size_bytes),
+      size: sizeBytes,
       parentId: file.drive_parent_id,
     });
     return "failed";
   }
-  const facts = await driveFileFacts({
+  const facts = await driveFinishedFile({
     service,
     orgId: task.org_id,
-    driveFileId: input.driveFileId,
+    sealedSession: file.session_uri_encrypted,
+    recorded: {
+      name: driveRows?.[0]?.drive_name ?? null,
+      sizeBytes,
+      parentId: file.drive_parent_id,
+    },
+    browserDriveFileId: input.driveFileId,
     fetchImpl: fetch,
     now: systemClock(),
   });
   const parentId = file.drive_parent_id ?? "";
-  const problem = finishedFileProblem(facts, { sizeBytes: Number(file.size_bytes), parentId });
+  const problem = finishedFileProblem(facts, { sizeBytes, parentId });
   if (problem === "missing" || !facts) {
-    // Google holds no such file in reach: the browser's claim is wrong; the file can be retried.
+    // Google holds no such file: the browser's claim is wrong; the file can be retried.
     await markFailed(input.fileId, "unreadable");
     return "failed";
   }
@@ -786,7 +800,9 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
         .maybeSingle(),
       service
         .from("handin_redo")
-        .select("handin_files(name, drive_name, relative_path, version)")
+        .select(
+          "handin_files(name, drive_name, relative_path, version), upload_files(name, upload_uploaders(folder_name))",
+        )
         .eq("task_id", taskId)
         .not("moved_at", "is", null),
     ]);
@@ -799,10 +815,14 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
     relative_path: string;
     version: number;
   }) => (f.relative_path === "" ? (f.drive_name ?? f.name) : `v${f.version} - ${f.name}`);
+  // The names already there. One that came by the upload link has its sender's before it, as
+  // `handin_redo_claim` gives it ("Sam - clip.mp4").
   const taken = new Set<string>();
   for (const row of moved ?? []) {
-    const f = row.handin_files as unknown as Parameters<typeof nameIn>[0] | null;
-    if (f) taken.add(nameIn(f));
+    if (row.handin_files) taken.add(nameIn(row.handin_files));
+    if (row.upload_files) {
+      taken.add(`${row.upload_files.upload_uploaders.folder_name} - ${row.upload_files.name}`);
+    }
   }
   const files = due
     .filter((row) => row.account_sub === accountSub && row.drive_file_id && row.drive_parent_id)
@@ -884,39 +904,72 @@ export async function countHandinFiles(
 
 /**
  * "Removed in Drive" (WORKFLOWS §5C, as §5B): for a reviewer with the card on screen, the
- * handed-in files of this task not checked in the last 10 minutes are claimed (one Drive read
- * for two reviewers opening at once), then asked of Google by metadata only. Only 404 or the bin
- * counts as removed; any other answer records nothing. Never on the page's first render.
+ * handed-in files of this task, and those that came by its upload link (v5.5), not checked in the last
+ * 10 minutes are claimed (one Drive read for two reviewers opening at once), then asked of Google by
+ * metadata only. Only 404 or the bin counts as removed; any other answer records nothing. Never on the
+ * page's first render. Returns how many files Google answered for (the card re-reads when any were).
  */
-/** Returns how many files Google answered for (the card re-reads when any were). */
 export async function checkHandinFiles(taskId: string): Promise<number> {
-  const read = await readHandin(taskId);
+  const read = await readRaw(taskId);
   if (!read.reviewer) throw new AppError("FORBIDDEN");
   const ids = read.versions
-    .filter((version) => version.handedIn)
+    .filter((version) => version.handed_in)
     .flatMap((version) => version.files)
     .filter((file) => file.state === "done" || file.state === "missing_in_drive")
     .map((file) => file.id);
-  if (ids.length === 0) return 0;
+  const sent = new Map<string, string[]>();
+  for (const row of read.versions.flatMap((version) => version.link?.rows ?? [])) {
+    if (row.state !== "done" || !row.sender_id) continue;
+    sent.set(row.sender_id, [...(sent.get(row.sender_id) ?? []), row.id]);
+  }
   const service = createServiceSupabase();
-  const { data: claimed, error } = await service.rpc("handin_drive_check_claim", {
-    p_file_ids: ids,
-  });
-  if (error) throw error;
-  if (!claimed || claimed.length === 0) return 0;
+  const now = systemClock();
+  const claimed = (
+    await Promise.all([
+      ids.length === 0 ? [] : claimAdded(service, ids),
+      ...[...sent].map(([senderId, fileIds]) => claimSent(service, senderId, fileIds, now)),
+    ])
+  ).flat();
+  if (claimed.length === 0) return 0;
   const { data: task, error: taskError } = await service
     .from("tasks")
     .select("org_id")
     .eq("id", taskId)
     .single();
   if (taskError) throw taskError;
-  const { checked } = await recordSeen(
-    service,
-    task.org_id,
-    claimed.map((file) => ({ fileId: file.file_id, driveFileId: file.drive_file_id })),
-    systemClock(),
-  );
+  const { checked } = await recordSeen(service, task.org_id, claimed, now);
   return checked;
+}
+
+/** A file due for a look in Drive, and where the answer is recorded. */
+type DueCheck = { fileId: string; driveFileId: string | null; byLink?: true };
+
+async function claimAdded(
+  service: ReturnType<typeof createServiceSupabase>,
+  fileIds: string[],
+): Promise<DueCheck[]> {
+  const { data, error } = await service.rpc("handin_drive_check_claim", { p_file_ids: fileIds });
+  if (error) throw error;
+  return (data ?? []).map((file) => ({ fileId: file.file_id, driveFileId: file.drive_file_id }));
+}
+
+async function claimSent(
+  service: ReturnType<typeof createServiceSupabase>,
+  senderId: string,
+  fileIds: string[],
+  now: Date,
+): Promise<DueCheck[]> {
+  const { data, error } = await service.rpc("upload_drive_check_claim", {
+    p_uploader_id: senderId,
+    p_file_ids: fileIds,
+    p_now: now.toISOString(),
+  });
+  if (error) throw error;
+  return (data ?? []).map((file) => ({
+    fileId: file.file_id,
+    driveFileId: file.drive_file_id,
+    byLink: true,
+  }));
 }
 
 /**
@@ -927,11 +980,11 @@ export async function checkHandinFiles(taskId: string): Promise<number> {
 async function recordSeen(
   service: ReturnType<typeof createServiceSupabase>,
   orgId: string,
-  files: readonly { fileId: string; driveFileId: string | null }[],
+  files: readonly DueCheck[],
   now: Date,
 ): Promise<{ checked: number; skipped: number }> {
   const withIds = files.filter(
-    (file): file is { fileId: string; driveFileId: string } => file.driveFileId !== null,
+    (file): file is DueCheck & { driveFileId: string } => file.driveFileId !== null,
   );
   let seen: Map<string, FileSeen>;
   try {
@@ -949,10 +1002,13 @@ async function recordSeen(
   for (const file of withIds) {
     const answer = seen.get(file.driveFileId);
     if (!answer) continue;
-    const { error } = await service.rpc("handin_drive_seen", {
-      p_file_id: file.fileId,
-      p_seen: answer,
-    });
+    const { error } = file.byLink
+      ? await service.rpc("upload_drive_seen", {
+          p_file_id: file.fileId,
+          p_outcome: answer,
+          p_at: now.toISOString(),
+        })
+      : await service.rpc("handin_drive_seen", { p_file_id: file.fileId, p_seen: answer });
     if (error) throw error;
     checked += 1;
   }
