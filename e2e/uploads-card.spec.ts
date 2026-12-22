@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { Browser, Page, TestInfo } from "@playwright/test";
+import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -267,6 +267,47 @@ async function openPanel(page: Page, name = "Sam"): Promise<void> {
   await sender(page, name).getByRole("button").click();
   await expect(panel(page)).toBeVisible();
   await animationsSettled(page);
+}
+
+/** No two pieces of a row's text lie over each other (large text on a phone once put them there). */
+async function expectRowsApart(rows: Locator): Promise<void> {
+  const over = await rows.evaluateAll((items) => {
+    type Piece = { text: string; left: number; right: number; top: number; bottom: number };
+    const found: string[] = [];
+    for (const row of items) {
+      const pieces: Piece[] = [];
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const node = walk.currentNode;
+        const parent = node.parentElement;
+        const text = node.textContent?.trim() ?? "";
+        const clip = parent?.getBoundingClientRect();
+        // What only a screen reader meets has a box of one pixel.
+        if (!parent || !clip || text === "" || clip.width <= 1 || !parent.checkVisibility())
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          pieces.push({
+            text,
+            left: Math.max(rect.left, clip.left),
+            right: Math.min(rect.right, clip.right),
+            top: rect.top,
+            bottom: rect.bottom,
+          });
+        }
+      }
+      pieces.forEach((a, index) => {
+        for (const b of pieces.slice(index + 1)) {
+          const across = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const down = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (across > 2 && down > 6) found.push(`"${a.text}" and "${b.text}"`);
+        }
+      });
+    }
+    return found;
+  });
+  expect(over, "pieces of a row that lie over each other").toEqual([]);
 }
 
 const linksOf = (taskId: string) =>
@@ -609,6 +650,82 @@ test.describe("the task's Admin", () => {
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
     await expect(linkStep(page)).toContainText("Ask for the corrected files only.");
+  });
+
+  test("text at 130 % and 200 %: the card, the question, the panel and Stop's question all fit", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "large text is a phone's (375 and 430 px)");
+    const title = titleOf(info, "large text");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    const large = (percent: number) =>
+      page.evaluate((size) => {
+        document.documentElement.style.fontSize = `${size}%`;
+      }, percent);
+    const rows = place(page).locator('[data-slot="uploads-list"] > li');
+    const longName = "Marigold_stills_graded_carousel_01_to_10_final_for_print.tif";
+    for (const percent of [130, 200]) {
+      // Nothing in yet, then the link in its own row.
+      await openTask(page, taskId);
+      await large(percent);
+      await expectNoHorizontalScroll(page);
+      await place(page).locator('[data-slot="uploads-button"]').click();
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await page.keyboard.press("Escape");
+      if (percent === 130) await linkOn(taskId);
+      await openTask(page, taskId);
+      await large(percent);
+      await expect(linkRow(page)).toBeVisible();
+      await expectRowsApart(rows);
+      await expectNoHorizontalScroll(page);
+    }
+
+    const [link] = await linksOf(taskId);
+    await seedSenders(taskId, link!.id);
+    const folder = `large-${taskId.slice(0, 8)}`;
+    await serviceInsert("handin_files", {
+      org_id: await orgId(),
+      task_id: taskId,
+      version: 1,
+      added_by: await memberIdOf(admin.email),
+      name: longName,
+      relative_path: "",
+      size_bytes: 640_000_000,
+      state: "done",
+      account_sub: ACCOUNT,
+      drive_parent_id: folder,
+      drive_file_id: `${folder}-file`,
+      drive_name: `v1 - ${longName}`,
+      drive_checked_at: systemClock().toISOString(),
+      done_at: minutesAgo(5),
+      check_kind: "md5",
+    });
+    for (const percent of [130, 200]) {
+      await openTask(page, taskId);
+      await large(percent);
+      await expectRowsApart(rows);
+      await expectNoHorizontalScroll(page);
+      await openPanel(page);
+      await expectRowsApart(panel(page).locator("li"));
+      await expectNoHorizontalScroll(page);
+      // ✕'s question names the file in full.
+      await panel(page)
+        .getByRole("button", { name: `Leave out ${longName}` })
+        .click();
+      const leave = page.getByRole("alertdialog", { name: `Leave out ${longName}?` });
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await leave.getByRole("button", { name: "Keep it" }).click();
+      await panel(page).locator('[data-slot="uploads-stop-link"]').click();
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await stopQuestion(page).getByRole("button", { name: "Not yet" }).click();
+      await page.keyboard.press("Escape");
+      await expect(panel(page)).toBeHidden();
+    }
   });
 
   test("installed: back closes the link's step, the question, then leaves the task", async ({

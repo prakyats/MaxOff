@@ -110,7 +110,9 @@ function Steps({
                 <>
                   On this <span className="md:hidden">phone</span>
                   <span className="hidden md:inline">computer</span>.
-                  {cantOpen ? ` The ${ROLE_LABELS.staff} can't open them.` : null}
+                  {cantOpen ? (
+                    <span className="block">{`The ${ROLE_LABELS.staff} can't open them.`}</span>
+                  ) : null}
                 </>
               }
               // At the row's far end, so a tap on "Upload files" never opens a folder.

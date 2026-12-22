@@ -382,7 +382,7 @@ function Head({
           <span className="text-muted-foreground ml-0.5 font-normal">v{version}</span>
         ) : null}
       </h2>
-      <span className="ml-auto flex items-center gap-4">
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4">
         {folder ? (
           <a
             href={folder}
