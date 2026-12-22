@@ -334,6 +334,20 @@ test.describe("the Crew", () => {
     await openMarkDone(page);
     await expect(doneDialog(page).getByRole("status")).toHaveCount(0, READ_AGAIN);
     await expect(doneDialog(page)).toContainText("3 files");
+
+    // Nothing moves any more, and the page says what the card says: neither is read again.
+    await page.waitForLoadState("networkidle");
+    const reads: string[] = [];
+    page.on("request", (one) => {
+      const headers = one.headers();
+      if (
+        one.url().includes("/api/handin/versions") ||
+        (headers.rsc && !headers["next-router-prefetch"])
+      )
+        reads.push(one.url());
+    });
+    await page.waitForTimeout(5_000);
+    expect(reads).toEqual([]);
   });
 
   test("a link that isn't one, and one that is typed: said under the box, asked of nobody", async ({
