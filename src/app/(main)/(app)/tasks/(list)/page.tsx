@@ -188,12 +188,17 @@ export default async function TasksPage() {
       const name = shortName(member.fullName);
       return member.engagement === "freelance" ? `${name} (freelancer)` : name;
     };
-    const crew = {
-      withWhom: (row: TaskListRow, besides: readonly string[]) =>
-        ownPart(row, listViewer).self
-          ? withPeople(row, new Set([viewer.id, ...besides]), withName)
-          : null,
-      brief: (row: TaskListRow) => briefs[row.id] ?? null,
+    // A row's two lines, the same in every list here: when, where and for whom; then whose work it is
+    // when it is a freelancer's they coordinate ("For Asha"; under Not noted, who still has to note it),
+    // who is with them on their own, and what to hand in.
+    const words = (row: TaskListRow, notNoted = false): RowWords => {
+      const part = ownPart(row, listViewer);
+      const whose = notNoted ? part.notNoted : [...(part.self ? [viewer.id] : []), ...part.forIds];
+      const withWhom = part.self ? withPeople(row, new Set([viewer.id, ...whose]), withName) : null;
+      return {
+        meta: rowMeta(row, { ...context, peopleSaid: withWhom !== null }, lead(row)),
+        note: crewNote(forNote(whose, viewer.id, context.nameOf), withWhom, briefs[row.id] ?? null),
+      };
     };
     return (
       <>
@@ -203,19 +208,15 @@ export default async function TasksPage() {
           groups={groups}
           held={heldOpen(rows, listViewer).length}
           week={week}
-          viewer={listViewer}
-          context={context}
+          words={words}
           now={now}
           clients={choices}
           unread={unread}
-          lead={lead}
-          crew={crew}
           upcoming={
             <Upcoming
               upcoming={upcoming}
-              // The people are on the line under it.
-              line={(item) => rowMeta(item.row, { ...context, peopleSaid: true }, lead(item.row))}
-              note={(item) => crewNote(crew.withWhom(item.row, []), crew.brief(item.row))}
+              line={(item) => words(item.row).meta}
+              note={(item) => words(item.row).note}
               whole
               labelOf={(row) => stateLabel(row)}
               unread={unread}
@@ -386,18 +387,18 @@ export default async function TasksPage() {
   );
 }
 
+/** A Crew row's second line and its third (null: nothing more to say). */
+type RowWords = { meta: string; note: string | null };
+
 /** Staff "My tasks" (decision 17), a coordinator's freelancers mixed in "for Asha". */
 function MyTasks({
   groups,
   held,
   week,
-  viewer,
-  context,
+  words,
   now,
   clients,
   unread,
-  lead,
-  crew,
   upcoming,
   hasUpcoming,
 }: {
@@ -405,18 +406,11 @@ function MyTasks({
   /** The viewer's own held tasks (v1.9 W8): left out of the groups, one line opens them. */
   held: number;
   week: ReturnType<typeof ownWeek>;
-  viewer: { id: string; role: "owner" | "admin" | "staff"; coordinates: string[] };
-  context: Parameters<typeof rowMeta>[1];
+  /** A row's two lines; `notNoted` under "Not noted", where it says who still has to note it. */
+  words: (row: TaskListRow, notNoted?: boolean) => RowWords;
   now: Date;
   clients: { id: string; name: string }[];
   unread: Readonly<Record<string, number>>;
-  /** An event task's day, time and place, in place of "Due …" (S2). */
-  lead: (row: TaskListRow) => string | undefined;
-  /** Who is with them on their own task, by first name, and what to hand in (22 Dec 2026). */
-  crew: {
-    withWhom: (row: TaskListRow, besides: readonly string[]) => string | null;
-    brief: (row: TaskListRow) => string | null;
-  };
   /** Their shoots and visits ahead (S2), first in the main column. */
   upcoming: ReactNode;
   hasUpcoming: boolean;
@@ -461,32 +455,20 @@ function MyTasks({
                     count={groups[group].length}
                   >
                     <TaskRowList label={MY_GROUP_TITLES[group]}>
-                      {groups[group].map(({ row, part }) => {
-                        const forWhom =
-                          group === "not_noted"
-                            ? forNote(part.notNoted, viewer.id, context.nameOf)
-                            : forNote(
-                                [...(part.self ? [viewer.id] : []), ...part.forIds],
-                                viewer.id,
-                                context.nameOf,
-                              );
-                        const withWhom = crew.withWhom(row, forWhom ? part.forIds : []);
+                      {groups[group].map(({ row }) => {
+                        const { meta, note } = words(row, group === "not_noted");
                         return (
                           <TaskRow
                             key={row.id}
                             id={row.id}
                             title={row.title}
-                            meta={rowMeta(
-                              row,
-                              { ...context, peopleSaid: withWhom !== null },
-                              lead(row),
-                            )}
+                            meta={meta}
                             // The heading over it already says "Changes requested".
                             {...(group === "changes_requested"
                               ? {}
                               : { status: row.state, statusLabel: stateLabel(row) })}
                             flag={rowFlag(row, now)}
-                            note={crewNote(forWhom, withWhom, crew.brief(row))}
+                            note={note}
                             whole
                             unread={unread[row.id] ?? 0}
                           />

@@ -82,7 +82,7 @@ a Dark/Light toggle).
 8. **Wide screens.** When a list has three rows or fewer on a laptop, the right column holds "This
    week" (due dates plus own leave) on My Day, My tasks and Today instead of blank space (within
    major change 1's conditions below). Since the calm Tasks (owner, 22 Dec 2026) My tasks' says only
-   what its list doesn't, a holiday or own leave, and is not drawn in a week with neither.
+   what its list doesn't, a holiday or own leave; with neither, one quiet line beside the list.
 9. **Motion.** State transitions of 150–250 ms only (a sheet in or out, a row expanding, a toast).
    No page-load choreography.
 
