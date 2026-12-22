@@ -1256,10 +1256,11 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   const ids = tasks.map((task) => task.id).join(",");
   // 4.6: a request converted into one of them points at it.
   await serviceRest(`task_requests?task_id=in.(${ids})`, { method: "DELETE" });
+  // v5.0, v5.5: the files ticked to redo point at the review and at the file, of either kind.
+  await serviceRest(`handin_redo?task_id=in.(${ids})`, { method: "DELETE" });
+  await removeUploadRows(ids);
   for (const table of [
     "task_warnings",
-    // v5.0: the files ticked to redo point at the review and at the file.
-    "handin_redo",
     "handin_earlier_folders",
     "task_reviews",
     // v5.0: a hand-in's files and folders point at the task and its versions.
@@ -1273,6 +1274,24 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
     await serviceRest(`${table}?task_id=in.(${ids})`, { method: "DELETE" });
   }
   await serviceRest(`tasks?id=in.(${ids})`, { method: "DELETE" });
+}
+
+/**
+ * Everything of these tasks' upload links, children before parents. Since v5.5 a file that came by one
+ * points at the task's versions, so it goes before them.
+ */
+async function removeUploadRows(taskIds: string): Promise<void> {
+  const of = async (table: string, column: string, parents: { id: string }[]) => {
+    if (parents.length === 0) return;
+    const ids = parents.map((parent) => parent.id).join(",");
+    await serviceRest(`${table}?${column}=in.(${ids})`, { method: "DELETE" });
+  };
+  const at = `task_id=in.(${taskIds})&select=id`;
+  await of("upload_alerts", "link_id", await serviceSelect(`upload_links?${at}`));
+  await of("upload_folders", "uploader_id", await serviceSelect(`upload_uploaders?${at}`));
+  for (const table of ["upload_files", "upload_uploaders", "upload_links"]) {
+    await serviceRest(`${table}?task_id=in.(${taskIds})`, { method: "DELETE" });
+  }
 }
 
 /** A task type's id by its seeded name ("Normal", "Shoot / Site Visit", …). */
