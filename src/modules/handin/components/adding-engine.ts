@@ -82,8 +82,9 @@ export function startEngine(adding: Adding): UploadEngine {
         size: item.file.size,
         mimeType: item.file.type || null,
         onBehalfOf,
-        // Google lost it, or somebody left the file out meanwhile: MaxOff knows which.
-        ...(context?.sessionGone ? { sessionGone: true, fileId: file?.id ?? undefined } : {}),
+        ...(context?.sessionGone ? { sessionGone: true } : {}),
+        // The file this carries on with: somebody may have left it out while it was sent, or waited.
+        ...(file?.id ? { fileId: file.id } : {}),
       });
       if (!result.ok) return { refused: "stopped" };
       const answer = result.data;

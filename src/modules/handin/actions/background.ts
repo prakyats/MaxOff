@@ -24,7 +24,7 @@ const startSchema = z.object({
   mimeType: z.string().max(200).nullable(),
   onBehalfOf: z.uuid().nullable(),
   sessionGone: z.boolean().optional(),
-  /** With `sessionGone`: the file whose session it was. */
+  /** The file this page is carrying on with, once it knows it. */
   fileId: z.uuid().optional(),
 });
 
