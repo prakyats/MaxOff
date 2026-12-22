@@ -1,9 +1,8 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
-import { formatIST, istDayStart } from "../../src/core/time";
 import { expectNoHorizontalScroll, hydrated, scrollByHand, scrollPlace } from "../helpers";
 import { asMember } from "./as-member";
-import { SHOOT } from "./calm-today-items";
+import { HANDED_IN, NOTE, SHOOT, taskPath, type WalkTask } from "./calm-today-items";
 import { HOME, justLooking } from "./role";
 
 /**
@@ -217,14 +216,12 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   expect(errors, "no script on the way threw").toEqual([]);
 });
 
-test("the walk's own shoot and leave are where the walk script says", async ({ page }, info) => {
+test("the walk's own shoot and task are where the walk script says", async ({ page }, info) => {
   await open(page, "/");
   await justLooking(page);
   const api = await asMember(page);
-  const [shoot] = await api<{ id: string; client_id: string | null }[]>(
-    `tasks?title=eq.${encodeURIComponent(SHOOT)}&state=not.in.(completed,cancelled)&select=id,client_id&limit=1`,
-  );
-  test.skip(!shoot, "not made yet: run calm-today-items as admin, then as staff");
+  const [shoot] = await api<WalkTask[]>(taskPath(SHOOT));
+  test.skip(!shoot, "not made yet: run calm-today-items as admin, owner, then staff");
   const main = page.locator("main");
   const inWeek = main
     .locator('[data-slot="today-events"]:visible [data-slot="week-row"]')
@@ -258,22 +255,21 @@ test("the walk's own shoot and leave are where the walk script says", async ({ p
     await expect(mine).toContainText("Note it");
     return;
   }
-  const [leave] = await api<{ start_date: string; end_date: string }[]>(
-    `leave_requests?reason=like.${encodeURIComponent("WALK calm*")}&state=eq.submitted&select=start_date,end_date&limit=1`,
-  );
-  expect(leave, "the leave waits: run calm-today-items as staff").toBeDefined();
-  const day = (date: string) => formatIST(istDayStart(date), "EEE d");
+  // Handed in: the task's name and its deadline, one Approve; who, when and their note in the panel.
+  const [task] = await api<WalkTask[]>(taskPath(HANDED_IN, "in.(submitted,admin_approved)"));
+  expect(task, "it waits: run calm-today-items as owner, then as staff").toBeDefined();
   const asked = main
     .locator('[data-slot="today-approval-rows"] > li:visible')
-    .filter({ hasText: new RegExp(day(leave!.start_date).replace(" ", "\\s")) });
+    .filter({ hasText: HANDED_IN });
   await expect(asked).toHaveCount(1);
-  expect(await words(asked)).toMatch(/Leave ?· ?/);
+  expect(await words(asked)).toMatch(/Due today, 6 pm/);
+  await expect(asked.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
   await openAndBack(
     page,
     info,
     asked.locator('[data-slot="approval-row-open"]').first(),
     async () => {
-      await expect(sheet(page)).toContainText("WALK calm: my cousin's wedding");
+      await expect(sheet(page)).toContainText(NOTE);
     },
   );
 });
