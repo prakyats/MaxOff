@@ -556,9 +556,8 @@ test("installed: Today → the board → person → tabs and months → back to 
     .locator('[data-slot="board-row"]')
     .filter({ hasText: nameOf("fix", info) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).fix}/attendance$`));
-  await page.getByRole("link", { name: "Leave", exact: true }).click();
-  await expect(page).toHaveURL(/\/leave$/);
+  // On leave today, so the row opens their leave.
+  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).fix}/leave$`));
   await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page).toHaveURL(/\/attendance$/);
   await page.getByRole("link", { name: "Previous month" }).click();

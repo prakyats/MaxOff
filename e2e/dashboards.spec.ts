@@ -4,6 +4,7 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
 import {
+  approvalRowOf,
   expectBackStack,
   expectSettled,
   holdNextRefresh,
@@ -23,10 +24,10 @@ import {
   serviceUpdate,
   signIn,
   storageStateFor,
+  streamedHeights,
   supabaseAuth,
   taskTypeId,
   USERS,
-  streamedHeights,
 } from "./helpers";
 import {
   addISTDays,
@@ -865,7 +866,9 @@ test.describe("the Owner's Today (6.2)", () => {
       expect(total).toBeGreaterThanOrEqual(days.length);
       expect(badge).toBe(total > 99 ? "99+" : String(total));
       await folded.getByRole("link").click();
-      await expect(page).toHaveURL(/\/approvals$/);
+      await expect(page).toHaveURL(/\/approvals\?all=attendance$/);
+      // Every one of those days is there, however many others wait.
+      await expect(approvalRowOf(page, "attendance", crewId)).toHaveCount(days.length);
     } finally {
       await resetAttendanceAndLeave(crewId);
     }
