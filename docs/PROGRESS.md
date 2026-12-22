@@ -44,6 +44,7 @@ The first release that is approved and green takes the next slot; the advisor ha
 | One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
 | The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
 | The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |
+| New task and Edit stay still | `task-form-still` (local) | built: nothing moves as someone's day is checked; in Edit the names stand alone and the line under them says what is wrong (the owner sees the picture on 23 Dec) | the owner's yes, then it goes into the calm Tasks release | `docs/handoff/task-form-still.md` (comes with the branch) |
 | The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |
 | Paste a Drive link (v5.5) | `phase-v55` (local) | the server side started | after one Uploads place | on the branch |

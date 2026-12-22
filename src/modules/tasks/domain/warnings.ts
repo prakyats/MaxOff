@@ -56,6 +56,9 @@ export type AssignmentWarning = {
   text: string;
 };
 
+/** What the form's line draws of a warning. */
+export type WarningLine = Pick<AssignmentWarning, "kind" | "text">;
+
 /** The task as it stands, when editing: its own count and block are no warning against itself. */
 export type CurrentAssignment = {
   memberIds: readonly string[];
@@ -238,6 +241,38 @@ export function assignmentWarnings(input: WarningInput): AssignmentWarning[] {
     }
   }
   return warnings;
+}
+
+/**
+ * The most a check can say about one person on these days: the room the form keeps while an answer is on its
+ * way, so what lands moves nothing under it. The lines are one a kind (a count of two digits, the longest
+ * leave there is); a clash is its own, longer one: the longest type, the widest time and the longest name.
+ */
+export function widestWarnings(input: {
+  dueDate: ISODate | null;
+  eventDate: ISODate | null;
+  typeNames: readonly string[];
+  names: readonly string[];
+}): { lines: WarningLine[]; clash: WarningLine | null } {
+  const day = input.dueDate ?? input.eventDate;
+  if (!day) return { lines: [], clash: null };
+  const longest = (words: readonly string[]) =>
+    words.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const booking: EventBlock = {
+    startAt: `${day}T10:30:00+05:30`,
+    endAt: `${day}T12:45:00+05:30`,
+    typeName: longest(input.typeNames),
+    bookedByName: longest(input.names),
+  };
+  return {
+    lines: [
+      { kind: "workload", text: `10 tasks already due on ${dayLabel(day)}` },
+      { kind: "on_leave", text: `${LEAVE_TEXT.requested} on ${dayLabel(day)}` },
+    ],
+    clash: input.eventDate
+      ? { kind: "overlap", text: `clashes with ${bookingLine(booking, "", null)}` }
+      : null,
+  };
 }
 
 /** The IST days a check needs availability for: the deadline's and the event's. */

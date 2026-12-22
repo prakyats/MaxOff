@@ -120,6 +120,64 @@ async function ownerCreates(args: TaskArgs): Promise<string> {
 }
 
 /**
+ * The task form while their day's check answers: asks (`ask`), measures while the answer is held, lets it
+ * land and measures again. Measured: every place a finger may be on its way to (the names, "Add a person",
+ * a field under them, the commit button) and the dialog they stand in.
+ */
+async function staysPut(
+  page: Page,
+  dialog: Locator,
+  want: { people: number; answer: "free" | "leave" | "nothing"; at: string },
+  ask: () => Promise<void>,
+): Promise<void> {
+  const part = (slot: string) => dialog.locator(`[data-slot="${slot}"]`);
+  const spots = async () => {
+    const boxes = await Promise.all(
+      [
+        part("task-assignee").first(),
+        part("task-assignee").last(),
+        part("add-person"),
+        part("reminder-summary"),
+        dialog.getByRole("button", { name: /^(Create task|Save changes)$/ }),
+        dialog,
+      ].map((spot) => spot.boundingBox()),
+    );
+    return boxes.map((box) => [Math.round(box!.x), Math.round(box!.y)]);
+  };
+  const check = "**/api/tasks/availability*";
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(check, async (route) => {
+    await held;
+    if (want.answer === "nothing") return route.fulfill({ status: 503 });
+    const response = await route.fetch();
+    const body = (await response.json()) as {
+      data: { leave: string | null; openTasksDue: number; eventBlocks: unknown[] }[];
+    };
+    for (const row of body.data) {
+      // Nothing else on their day, whatever other tests left there; the longest leave.
+      row.openTasksDue = 0;
+      row.eventBlocks = [];
+      row.leave = want.answer === "leave" ? "requested" : null;
+    }
+    return route.fulfill({ response, json: body });
+  });
+  await ask();
+  await expect(part("task-checking")).toBeVisible();
+  await animationsSettled(page);
+  const before = await spots();
+  release();
+  await expect(part("task-checking")).toHaveCount(0);
+  await expect(part("task-warning")).toHaveCount(want.answer === "leave" ? want.people : 0);
+  await expect(part("task-check-failed")).toHaveCount(want.answer === "nothing" ? 1 : 0);
+  expect(
+    await spots(),
+    `${want.people} on it, ${want.at}, ${want.answer}: something moved`,
+  ).toEqual(before);
+  await page.unroute(check);
+}
+
+/**
  * An active client run by that Admin (a fixture): the dialog offers active and paused ones only
  * (Kickoff 4 decision 22).
  */
@@ -687,6 +745,87 @@ test.describe("staff tasks, the flows", () => {
       await expect(
         (await historyRows(page)).filter({ hasText: "despite a heavy day" }),
       ).toHaveCount(1);
+    });
+
+    // "Checking their day…" once had a line of its own, which left as the answer landed: a click aimed
+    // at Reminders hit the field below (the next test, red on #240's run 50603928513).
+    test("their day's check never moves the form, at any text size", async ({ page }, info) => {
+      test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
+      const staff = person("staff", info);
+      const coord = person("coord", info);
+      await page.goto("/tasks");
+      await page.getByRole("button", { name: "New task" }).click();
+      const dialog = formDialog(page);
+      await chooseTaskType(page, dialog, "Normal");
+      await openMoreOptions(dialog);
+      await addTaskPeople(page, dialog, [staff.name]);
+      // Three days apart: closer, both can land on the same Monday, and typing the same date again
+      // starts no check.
+      const days = [workingDay(22), workingDay(25)];
+      let round = 0;
+      const nextDay = () => dialog.getByLabel("Deadline").fill(days[round++ % 2]!);
+      const text = (size: string, letters: string) =>
+        page.evaluate(
+          ([percent, spacing]) => {
+            document.documentElement.style.fontSize = percent!;
+            document.documentElement.style.letterSpacing = spacing!;
+          },
+          [size, letters],
+        );
+      for (const people of [1, 2]) {
+        if (people === 2) await addTaskPeople(page, dialog, [coord.name]);
+        for (const [size, letters] of [
+          ["100%", ""],
+          // Another machine's letters are a little wider: the room is made of the words themselves.
+          ["100%", "0.03em"],
+          ["150%", ""],
+          ["200%", ""],
+        ] as const) {
+          await text(size, letters);
+          for (const answer of ["free", "leave", "nothing"] as const) {
+            await staysPut(page, dialog, { people, answer, at: `${size} ${letters}` }, nextDay);
+          }
+        }
+        await text("", "");
+      }
+
+      // The next change of people is the person's own, and their day is known by then: no room is left
+      // under the line, and the name says again what the list says of them.
+      await staysPut(page, dialog, { people: 2, answer: "free", at: "at the end" }, nextDay);
+      await dialog.getByRole("button", { name: `Remove ${coord.name}` }).click();
+      await expect(dialog.locator('[data-slot="task-assignee"]')).toContainText("Free");
+      const foot = async (slot: string) => {
+        const box = (await dialog.locator(`[data-slot="${slot}"]`).boundingBox())!;
+        return box.y + box.height;
+      };
+      expect(await foot("task-assignees")).toBeCloseTo(await foot("assign-hint"), 0);
+    });
+
+    test("Edit opens still: nothing moves as their day's check answers", async ({ page }, info) => {
+      test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
+      const title = `Edit still ${info.project.name}`;
+      await removeTasksTitled(title);
+      const staffId = await memberIdOf(person("staff", info).email);
+      const day = workingDay(24);
+      const taskId = await ownerCreates({
+        title,
+        assignees: [staffId],
+        primary: staffId,
+        due: istInstant(day, "18:00"),
+        type: await taskTypeId("Shoot / Site Visit"),
+        event: { date: day, start: "10:00", end: "12:00" },
+      });
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      const dialog = formDialog(page);
+      for (const answer of ["free", "leave", "nothing"] as const) {
+        await staysPut(page, dialog, { people: 1, answer, at: "Edit" }, async () => {
+          await page.getByRole("button", { name: "Task actions" }).click();
+          await page.getByRole("menuitem", { name: "Edit task" }).click();
+        });
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        await expect(dialog).toBeHidden();
+      }
     });
 
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({
