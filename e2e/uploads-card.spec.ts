@@ -871,6 +871,25 @@ test.describe("the task's Admin", () => {
       await page.keyboard.press("Escape");
       await expect(panel(page)).toBeHidden();
     }
+
+    // Everyone has finished: the card's own button, and its question.
+    await removeTasksTitled(title);
+    const finished = await adminTask(title);
+    await seedFinishedSenders(finished, await linkOn(finished));
+    for (const percent of [130, 200]) {
+      await openTask(page, finished);
+      await large(percent);
+      const end = place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button");
+      await expect(end).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      // Its words stay inside it.
+      expect(await end.evaluate((button) => button.scrollWidth - button.clientWidth)).toBe(0);
+      await end.click();
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await stopQuestion(page).getByRole("button", { name: "Not yet" }).click();
+      await expect(stopQuestion(page)).toHaveCount(0);
+    }
   });
 
   test("installed: back closes the link's step, the question, then leaves the task", async ({
