@@ -951,8 +951,8 @@ begin
       else 'empty' end);
   elsif v_waiting > 0 then
     update public.drive_links
-    set state = case when started_at is null then 'ready' else 'copying' end, problem = null, waiting_since = null
-    where id = v.id;
+    set state = case when started_at is null then 'counting' else 'copying' end, problem = null, waiting_since = null
+    where id = v.id; -- Ready once drive_link_next knows that it fits.
   elsif v.state = 'counting' then
     -- Looked at again, and nothing new: it goes on to its end.
     update public.drive_links set state = 'copying', problem = null, waiting_since = null where id = v.id;
@@ -1195,7 +1195,13 @@ begin
         perform app.drive_link_fails(l.id, 'no_room');
         return '{"do": "nothing"}'::jsonb;
       end if;
-      return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
+      if l.started_at is not null then
+        update public.drive_links set state = 'copying' where id = l.id; -- "Copy it" was said while its room was being asked for.
+        continue;
+      end if;
+      -- Ready only now: until it is known to fit, nobody is asked for anything. Then "copy it" is somebody's to say.
+      update public.drive_links set state = 'ready' where id = l.id and state = 'counting';
+      return app.drive_link_idle(l.id, null);
     end if;
     if p_slots = 0 then
       return '{"do": "nothing"}'::jsonb; -- This run only looks and lists: the every-minute job copies.
@@ -1443,7 +1449,7 @@ begin
       rounds_done = case when v_kind = 'folder' then rounds_done else round end,
       files_total = case when v_kind = 'folder' then files_total else 1 end,
       bytes_total = case when v_kind = 'folder' then bytes_total else coalesce(v_size, 0) end,
-      state = case when v_kind = 'folder' then 'counting' when started_at is null then 'ready' else 'copying' end
+      state = case when v_kind = 'folder' or started_at is null then 'counting' else 'copying' end
   where id = l.id returning * into l;
   return l.state;
 end;

@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(320);
+select plan(324);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -547,6 +547,13 @@ select pg_temp.holds('g2b');
 select pg_temp.reports('g2b', 'looked', format('%L', jsonb_build_object('kind', 'file', 'name', 'g2b.mov', 'size', 200000000000, 'md5', md5('g2b'), 'can_copy', true)));
 update public.drive_account set quota_checked_at = now() - interval '1 second' where org_id = pg_temp.fx('org');
 select is(pg_temp.next('g2b') ->> 'do', 'space', 'before anybody said "copy it", too');
+select is((select state from pg_temp.l('g2b')), 'counting', 'nobody is offered the copy while Google is asked for its room');
+savepoint said_meanwhile;
+select is(pg_temp.does('crew', 'start', 'g2b'), 'yes', 'said all the same, before the page knew');
+update public.drive_account set quota_used_bytes = 1000000000000, quota_checked_at = now() where org_id = pg_temp.fx('org');
+select is(pg_temp.next('g2b') ->> 'do', 'place', 'then it goes on by itself once it is known to fit');
+select is((select state from pg_temp.l('g2b')), 'copying', 'and says so');
+rollback to savepoint said_meanwhile;
 update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
 select pg_temp.next('g2b');
 select is((select row(state, problem)::text from pg_temp.l('g2b')), row('failed', 'no_room')::text,
