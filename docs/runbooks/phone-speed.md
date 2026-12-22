@@ -16,6 +16,19 @@ Each time carries four labels: **`screen`** (`/tasks/:id`: a pattern, never a re
 **`how`** (`tap`; `back`; `launch`, the app being opened) and **`server`** (`warm`, or `cold` for the first request after
 the server slept). Use the **median (p50)**: one phone in a lift moves an average, not a median.
 
+## The quick way: the job
+
+GitHub → **Actions → Phone speed → Run workflow**. It prints a table of the two newest versions in the run's
+summary: first answer, ready, ready in the version before, and "slower" or "over the cap". It shows times and never
+how often a screen was opened, because this repository's logs are public. "few" means under 20 openings: not judged.
+
+- It needs `SENTRY_AUTH_TOKEN` (GitHub `staging` environment) to have **`org:read`** (`docs/runbooks/secrets.md` says it
+  has). A **403** means it does not: Sentry → Settings → Custom Integrations → a new internal integration with
+  *Organization: Read* only, and its token as that secret (the Owner).
+- **_(Unverified until its first run.)_** Sentry's docs don't show how a metric is named in a median, so the script
+  tries two forms and prints Sentry's own words if it takes neither. Then fix `speedQueries` in
+  `scripts/lib/phone-speed.mjs`; the page below works meanwhile.
+
 ## By hand, in Sentry
 
 1. sentry.io → **Explore → Metrics**, project **maxoff**, environment **production**, last **14 days**.

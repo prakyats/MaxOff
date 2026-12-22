@@ -19,7 +19,8 @@ Sentry in one request when the app is put away.
 | Browser half, loaded with the Sentry SDK | `src/core/observability/screen-speed-sdk.ts`, `client-sdk.ts`, `options.ts` |
 | What a move says about itself | `NAV_ARRIVED_EVENT` in `core/ui/navigation/attributes.ts`, `nav-progress.tsx` |
 | Per-tap session requests off | `BROWSER_UNUSED_INTEGRATIONS` in `client-sdk.ts` (its own commit) |
-| Tests | `screen-speed.test.ts`, `screen-speed-sdk.test.ts` (through the real SDK), `client-sdk.test.ts`, `e2e/phone-speed.spec.ts` |
+| The day-after job (its own commit, may be dropped) | `scripts/phone-speed.mjs`, `scripts/lib/phone-speed.mjs`, `.github/workflows/phone-speed.yml` |
+| Tests | `screen-speed.test.ts`, `screen-speed-sdk.test.ts` (through the real SDK), `client-sdk.test.ts`, `tests/phone-speed.test.ts`, `e2e/phone-speed.spec.ts` |
 
 ## Why not `phase-v70`'s version (`web-vitals.ts`)
 - Google's LCP and TTFB exist only for a full page load. In the installed app nearly every screen opens by a tap, so
@@ -35,4 +36,6 @@ opening and three taps make one request; no person, address or IP lookup in it; 
 member id only and amounts and emails removed.
 
 ## Open
+- The day-after job's query is **not verified against Sentry** (no token here, and Sentry's docs don't show how a metric is
+  named in a median). Its first run needs data in Sentry, so after the release.
 - v7.5's privacy notice should say that phones report opening times with no identity (asked of the advisor).
