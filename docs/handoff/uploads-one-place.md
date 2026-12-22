@@ -35,7 +35,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 - A Leave out whose step in Drive was cut off offers Try again.
 - "Files received" tells the Crew how many, and nothing else.
 - The page names the file it carries on with at every start, so one left out from elsewhere stays out while it waits for Google too.
-- A file removed in Drive before the hand-in and brought back after it: not counted, no "Arrived after hand-in", no tick.
+- A file removed in Drive before the hand-in and brought back after it: not counted, no "Arrived after Mark done", no tick.
 - Only what was handed in is offered to tick to redo; the first 200 files that came by link, as written in WORKFLOWS §5C.1.
 - 300 files added and 300 by link: the read in 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks (456 and 524 before), Approvals' count of 40 hand-ins in 10 ms (316).
 - **Not changed:** a file that never got there stays on the version handed in as "Not handed in", with nothing to tap: from Mark done on nobody changes a version. v7.5's nightly job fails it after 8 days.
@@ -83,6 +83,9 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A colleague's file left out while their phone sends it stops there, and no longer comes back as a new one (`fileId` in `/api/handin/start`).
 - One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
 - A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
+- Removed at the very moment MaxOff says "wait" (six at once, or Google busy), a file no longer comes back by itself.
+
+**Shared pieces this part changes:** `core/upload/engine.ts` (`askAgain`; a cancelled session, 499, is a gone one; a start with no answer waits behind the others), `core/upload/sending.ts` (new), the app's own re-reads (`refresh-on-return`, `live-updates`, `pull-to-refresh`), `alert-dialog.tsx` (a long title wraps), `modal-surface.ts` (a phone question's buttons take two lines when large text leaves no room; at the normal size nothing changes).
 
 **Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
 
