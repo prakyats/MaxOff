@@ -338,7 +338,7 @@ export function UploadsCard(props: UploadsCardProps) {
               <Button
                 variant={props.solid ? "strong" : "secondary"}
                 opens={props.solid}
-                className="h-11 max-md:w-full md:h-8"
+                className="h-auto min-h-11 max-w-full py-1 whitespace-normal max-md:w-full md:min-h-8"
                 onClick={stop}
               >
                 Stop link, tell {tell}
