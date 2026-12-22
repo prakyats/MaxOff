@@ -1470,6 +1470,8 @@ export type Database = {
           drive_checked_at: string | null;
           drive_id: string | null;
           drive_name: string | null;
+          failing_since: string | null;
+          failures: number;
           files_copied: number;
           files_handed_in: number | null;
           files_owned: number;
@@ -1523,6 +1525,8 @@ export type Database = {
           drive_checked_at?: string | null;
           drive_id?: string | null;
           drive_name?: string | null;
+          failing_since?: string | null;
+          failures?: number;
           files_copied?: number;
           files_handed_in?: number | null;
           files_owned?: number;
@@ -1576,6 +1580,8 @@ export type Database = {
           drive_checked_at?: string | null;
           drive_id?: string | null;
           drive_name?: string | null;
+          failing_since?: string | null;
+          failures?: number;
           files_copied?: number;
           files_handed_in?: number | null;
           files_owned?: number;
@@ -2460,6 +2466,7 @@ export type Database = {
       handin_redo: {
         Row: {
           created_at: string;
+          drive_link_id: string | null;
           file_id: string | null;
           id: string;
           move_claimed_at: string | null;
@@ -2475,6 +2482,7 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          drive_link_id?: string | null;
           file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
@@ -2490,6 +2498,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          drive_link_id?: string | null;
           file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
@@ -2504,6 +2513,13 @@ export type Database = {
           upload_file_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "handin_redo_drive_link_id_fkey";
+            columns: ["drive_link_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_links";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "handin_redo_file_id_fkey";
             columns: ["file_id"];
@@ -5334,6 +5350,7 @@ export type Database = {
         Row: {
           at: string;
           id: string;
+          judged_at: string | null;
           note: string | null;
           on_behalf_of: string | null;
           submitted_by: string;
@@ -5343,6 +5360,7 @@ export type Database = {
         Insert: {
           at?: string;
           id?: string;
+          judged_at?: string | null;
           note?: string | null;
           on_behalf_of?: string | null;
           submitted_by: string;
@@ -5352,6 +5370,7 @@ export type Database = {
         Update: {
           at?: string;
           id?: string;
+          judged_at?: string | null;
           note?: string | null;
           on_behalf_of?: string | null;
           submitted_by?: string;
@@ -5631,6 +5650,7 @@ export type Database = {
           cancelled_reason: string | null;
           client_id: string | null;
           completed_at: string | null;
+          copying_since: string | null;
           created_at: string;
           created_by: string;
           custom_fields: Json;
@@ -5670,6 +5690,7 @@ export type Database = {
           cancelled_reason?: string | null;
           client_id?: string | null;
           completed_at?: string | null;
+          copying_since?: string | null;
           created_at?: string;
           created_by: string;
           custom_fields?: Json;
@@ -5709,6 +5730,7 @@ export type Database = {
           cancelled_reason?: string | null;
           client_id?: string | null;
           completed_at?: string | null;
+          copying_since?: string | null;
           created_at?: string;
           created_by?: string;
           custom_fields?: Json;
@@ -7310,6 +7332,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      drive_link_not_copied: {
+        Args: { p_link_id: string };
+        Returns: {
+          kind: string;
+          name: string;
+          path: string;
+          reason: string;
+        }[];
+      };
       drive_link_paste: {
         Args: {
           p_on_behalf_of?: string;
@@ -7333,7 +7364,7 @@ export type Database = {
         Returns: undefined;
       };
       drive_link_release: {
-        Args: { p_lease: string; p_link_id: string };
+        Args: { p_again?: boolean; p_lease: string; p_link_id: string };
         Returns: undefined;
       };
       drive_link_rests: {
@@ -7351,6 +7382,10 @@ export type Database = {
       };
       drive_link_start: {
         Args: { p_link_id: string; p_on_behalf_of?: string };
+        Returns: string;
+      };
+      drive_link_waits: {
+        Args: { p_busy?: boolean; p_lease: string; p_link_id: string };
         Returns: string;
       };
       drive_links_claim: {

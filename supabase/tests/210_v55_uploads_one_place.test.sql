@@ -510,17 +510,17 @@ select is(pg_temp.read('adm_l', 't') -> 'received', '{"files": 2, "more": true}'
 
 -- What each side reads -------------------------------------------------------------------------------------
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.read('crew', 't')) k),
-  array['can_add', 'choices', 'drive', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id', 'task_open',
-        'versions', 'waiting'], 'the read''s own keys');
+  array['can_add', 'choices', 'copying', 'drive', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id',
+        'task_open', 'versions', 'waiting'], 'the read''s own keys (copying: v5.5''s pasted links)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.version('crew', 't', 1)) k),
-  array['files', 'folder_id', 'handed_in', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by', 'version'],
-  'a version as the Crew read it: nothing about the link');
+  array['drive_links', 'files', 'folder_id', 'handed_in', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by',
+        'version'], 'a version as the Crew read it: nothing about the link');
 select ok(pg_temp.read(w.who, 't')::text !~ '(Sam|Ana|clip|sound|5000|5060|drive-|folder-|parent-)',
   w.label || ': no sender, no file of theirs, no size, no Drive id')
 from (values ('crew', 'the primary owner'), ('crew2', 'Crew on it'), ('crew_k', 'a Crew coordinator'), ('adm_l', 'the client''s Admin')) w(who, label);
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.version('adm_c', 't', 1)) k),
-  array['files', 'folder_id', 'handed_in', 'link', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by', 'version'],
-  'an Admin of the task reads the link''s share');
+  array['drive_links', 'files', 'folder_id', 'handed_in', 'link', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by',
+        'version'], 'an Admin of the task reads the link''s share');
 select is((pg_temp.version('adm_c', 't', 1) -> 'link') - 'rows' - 'senders', '{"files": 2, "bytes": 5060}'::jsonb, 'its count and size');
 select is((select jsonb_agg(s - 'id' order by s ->> 'name') from jsonb_array_elements(pg_temp.version('adm_c', 't', 1) -> 'link' -> 'senders') s),
   '[{"name": "Ana", "files": 1, "bytes": 60}, {"name": "Sam", "files": 1, "bytes": 5000}]'::jsonb, 'who sent what');

@@ -25,6 +25,10 @@ export type FakeItem = {
   owner: "studio" | "other";
   /** May the studio's account see it (shared with it, or by link)? */
   visible: boolean;
+  /** "Anyone with the link": may a stranger see it, with no account? Off for one shared with the studio only. */
+  open: boolean;
+  /** Its owner limited this folder: it shows in its parent, and lists as empty with no error. */
+  canList: boolean;
   /** Needed in the request header when set. */
   resourceKey: string | null;
   canCopy: boolean;
@@ -77,6 +81,8 @@ export class FakeDrive {
   faults: Fault[] = [];
   /** The access token Google accepts now; anything else is a 401. */
   token = "token-1";
+  /** The API key Google takes for a stranger's look. */
+  apiKey = "key-1";
   /** The studio's space. `used` grows with every copy. */
   totalBytes = 2_000_000_000_000;
   usedBytes = 100_000_000_000;
@@ -105,6 +111,8 @@ export class FakeDrive {
       parents: [],
       owner: "other",
       visible: true,
+      open: true,
+      canList: true,
       resourceKey: null,
       canCopy: true,
       trashed: false,
@@ -172,10 +180,19 @@ export class FakeDrive {
     return this.answer(call);
   };
 
+  private stranger(call: FakeCall): boolean {
+    return call.headers["x-goog-api-key"] !== undefined;
+  }
+
   private sees(item: FakeItem | undefined, call: FakeCall): item is FakeItem {
     if (!item) return false;
-    if (item.owner === "studio") return true;
-    if (!item.visible) return false;
+    if (this.stranger(call)) {
+      if (!item.open || item.owner === "studio") return false;
+    } else if (item.owner === "studio") {
+      return true;
+    } else if (!item.visible) {
+      return false;
+    }
     const keys = (call.headers["x-goog-drive-resource-keys"] ?? "").split(",");
     return !item.resourceKey || keys.includes(`${item.id}/${item.resourceKey}`);
   }
@@ -202,7 +219,10 @@ export class FakeDrive {
       trashed: this.binned(item),
       createdTime: item.createdTime,
       modifiedTime: item.modifiedTime,
-      capabilities: { canCopy: item.mimeType !== FOLDER && item.canCopy },
+      capabilities: {
+        canCopy: item.mimeType !== FOLDER && item.canCopy,
+        canListChildren: item.mimeType === FOLDER && item.canList,
+      },
       ...(item.shortcut ? { shortcutDetails: item.shortcut } : {}),
     };
   }
@@ -211,7 +231,12 @@ export class FakeDrive {
     refusal({ status: 404, reason: "notFound", message: `File not found: ${id}.` });
 
   private answer(call: FakeCall): Response {
-    if (call.headers.authorization !== `Bearer ${this.token}`) {
+    if (this.stranger(call)) {
+      if (call.headers["x-goog-api-key"] !== this.apiKey) {
+        return refusal({ status: 400, reason: "badRequest", message: "API key not valid." });
+      }
+      if (call.method !== "GET") throw new Error("A stranger only looks");
+    } else if (call.headers.authorization !== `Bearer ${this.token}`) {
       return refusal({ status: 401, reason: "authError", message: "Invalid Credentials" });
     }
     const { method, path } = call;
@@ -251,7 +276,11 @@ export class FakeDrive {
     const marker = /appProperties has \{ key='([^']+)' and value='([^']+)' \}/.exec(q);
     if (!parent) throw new Error(`The fake Drive cannot answer q=${q}`);
     // A folder the account cannot see: Google documents no error, so an empty list is answered.
-    if (!this.sees(this.items.get(parent), call)) return json(200, { files: [] });
+    const holder = this.items.get(parent);
+    if (!this.sees(holder, call)) {
+      return this.stranger(call) ? this.missing(parent) : json(200, { files: [] });
+    }
+    if (!holder.canList) return json(200, { files: [] });
     if (call.query.get("includeItemsFromAllDrives") !== "true" && !marker && !/name = /.test(q)) {
       throw new Error("A shared drive's items need includeItemsFromAllDrives");
     }
@@ -259,7 +288,7 @@ export class FakeDrive {
     const found = this.children(parent).filter(
       (item) =>
         !this.binned(item) &&
-        (item.owner === "studio" || item.visible) &&
+        (this.stranger(call) ? item.open : item.owner === "studio" || item.visible) &&
         (name === undefined || item.name === name) &&
         (!marker || item.appProperties[marker[1] ?? ""] === marker[2]),
     );

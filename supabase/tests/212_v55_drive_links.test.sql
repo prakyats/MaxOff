@@ -6,7 +6,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(161);
+select plan(184);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -232,7 +232,7 @@ select is((select count(*) from unnest(array['anon', 'authenticated']) r, unnest
            where has_table_privilege(r, t, 'select, insert, update, delete, truncate, references, trigger')), 0::bigint, 'the API holds no privilege on any');
 select is((select count(*) from unnest(array['drive_links_claim', 'drive_link_release', 'drive_link_next', 'drive_link_looked', 'drive_link_listed',
              'drive_link_placed', 'drive_link_made', 'drive_link_copied', 'drive_link_missed', 'drive_link_rests', 'drive_link_fails', 'drive_link_asided',
-             'drive_link_cleaned']) f join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
+             'drive_link_cleaned', 'drive_link_waits']) f join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
            where has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')), 0::bigint,
   'the copier''s functions are the Worker''s alone');
 
@@ -316,6 +316,23 @@ select is((pg_temp.next('day') -> 'items' -> 0 ->> 'drive_id'), (select drive_id
 select is(pg_temp.reports('day', 'made', format('array[%L]::uuid[]', (pg_temp.i('day', 'day')).id)), '', 'made');
 select is(pg_temp.names(pg_temp.next('day')), array['cam a'], 'then the folder inside it');
 select is(pg_temp.reports('day', 'made', format('array[%L]::uuid[]', (pg_temp.i('day', 'cam a')).id)), '', 'made');
+savepoint other_ways;
+select is(pg_temp.next('day', 0), '{"do": "nothing"}'::jsonb, 'a run that only looks and lists copies nothing');
+select is((select next_at from pg_temp.l('day')), now(), 'and leaves it due for the one that does');
+update public.drive_account set copy_refused_since = now() where org_id = pg_temp.fx('org');
+select is(pg_temp.names(pg_temp.next('day', 3)), array['a.mp4'], 'after a refusal one file asks for them all');
+select is(pg_temp.reports('day', 'missed', format('%L, ''source_busy''', (pg_temp.i('day', 'a.mp4')).id)), 'waiting', 'an original opened too often today, says Google');
+select is((select row(x.next_try_at, x.failing_since, l.problem)::text from pg_temp.i('day', 'a.mp4') x, pg_temp.l('day') l),
+  row(now() + interval '1 hour', null::timestamptz, 'busy')::text, 'waits an hour, and that never counts as failing');
+select is(pg_temp.reports('day', 'missed', format('%L, ''lost''', (pg_temp.i('day', 'a.mp4')).id)), 'waiting', 'a copy somebody deleted for good');
+select is((select drive_id from pg_temp.i('day', 'a.mp4')), null, 'is asked for under a new id: Google gives none twice');
+select is(pg_temp.reports('day', 'missed', format('%L, ''no_access''', (pg_temp.i('day', 'cam a')).id)), 'refused', 'a folder that was closed since');
+select is((select array_agg(name || ' ' || reason order by name) from public.drive_link_items where link_id = pg_temp.fx('day') and path = 'cam a'),
+  array['c.mp4 no_access', 'locked.mp4 copy_off'], 'takes what was still to come out of it with it');
+select is(pg_temp.does('crew2', 'retry', 'day') || ' ' || (pg_temp.l('day')).state, 'INVALID_STATE copying', 'while the rest goes on');
+select pg_temp.reports('day', 'fails', '''too_many''');
+select is((select row(state, problem)::text from pg_temp.l('day')), row('failed', 'too_many')::text, 'more files than MaxOff copies: it ends, and says so');
+rollback to savepoint other_ways;
 insert into step values ('copy', pg_temp.next('day', 3));
 select is((select row(v ->> 'do', pg_temp.names(v))::text from step where key = 'copy'), row('copy', array['a.mp4', 'b.mp4', 'notes'])::text, 'three at a time, the top first');
 select is((select x ->> 'drive_id' from step, jsonb_array_elements(v -> 'items') x where key = 'copy' and x ->> 'name' = 'notes'), null, 'a Google document takes no chosen id');
@@ -522,6 +539,61 @@ select is(pg_temp.reports('g4', 'missed', format('%L, ''again''', (pg_temp.i('g4
 update public.drive_links set lease_until = now() - interval '1 second' where id = pg_temp.fx('g4');
 select is(pg_temp.reports('g4', 'missed', format('%L, ''again''', (pg_temp.i('g4', 'g4')).id)), 'CONFLICT', 'a run whose five minutes are over can write nothing');
 rollback to savepoint died;
+
+-- A step that is about no single file: looking, listing, making folders, the trash
+savepoint steps;
+select pg_temp.pastes('s1', 'crew', 'later');
+create function pg_temp.waits(k text, busy boolean default false) returns interval language plpgsql as $$
+declare
+  v text;
+begin
+  update public.drive_links set next_at = now() where id = pg_temp.fx(k);
+  perform pg_temp.holds(k);
+  v := pg_temp.reports(k, 'waits', busy::text);
+  return v::timestamptz - now();
+end;
+$$;
+grant execute on function pg_temp.waits(text, boolean) to service_role;
+select is(array[pg_temp.waits('s1'), pg_temp.waits('s1'), pg_temp.waits('s1'), pg_temp.waits('s1')],
+  array['1 minute', '5 minutes', '15 minutes', '1 hour']::interval[], 'no answer: again after 1, 5 and 15 minutes, then hourly');
+select is((select row(lease_token, state, problem)::text from pg_temp.l('s1')), row(null::uuid, 'checking', null::text)::text, 'the run let go of it');
+update public.drive_links set moved_at = now() - interval '10 minutes', failing_since = now() - interval '20 minutes' where id = pg_temp.fx('s1');
+select is(pg_temp.waits('s1'), interval '1 minute', 'it moved since: from the start');
+select is(pg_temp.waits('s1', true), interval '5 minutes', 'Google is busy: as long');
+select is((select problem from pg_temp.l('s1')), 'busy', 'and the link says so');
+update public.drive_links set moved_at = now() - interval '2 days', failing_since = now() - interval '24 hours' where id = pg_temp.fx('s1');
+select is(app.drive_links_watch(now()), 0, 'waiting for Google is never called stuck');
+select is(pg_temp.waits('s1', true), interval '15 minutes', 'nor given up');
+select is((select failing_since from pg_temp.l('s1')), now(), 'the 24 hours start after it');
+update public.drive_links set moved_at = now() - interval '2 days', failing_since = now() - interval '24 hours', problem = null where id = pg_temp.fx('s1');
+select is(pg_temp.waits('s1'), null, '24 hours of real failures');
+select is((select row(state, problem, lease_token)::text from pg_temp.l('s1')), row('failed', 'gave_up', null::uuid)::text, 'end it, with Try again');
+rollback to savepoint steps;
+savepoint many;
+select pg_temp.pastes('s2', 'crew', 'later');
+select pg_temp.holds('s2');
+select pg_temp.reports('s2', 'looked', $$'{"kind": "folder", "name": "Everything"}'$$);
+do $$
+declare
+  v_folder uuid := (pg_temp.i('s2', 's2')).id;
+begin
+  for p in 1..21 loop
+    perform pg_temp.reports('s2', 'listed', format('%L, %L::jsonb, false', v_folder,
+      (select jsonb_agg(jsonb_build_object('id', format('many-%s-%s', p, n), 'name', n || '.jpg', 'kind', 'file', 'size', 1, 'md5', md5(n::text))) from generate_series(1, 1000) n)));
+    exit when (pg_temp.l('s2')).state = 'failed';
+  end loop;
+end;
+$$;
+select is((select row(l.state, l.problem, count(*))::text from pg_temp.l('s2') l, public.drive_link_items i where i.link_id = l.id group by l.state, l.problem),
+  row('failed', 'too_many', 21001)::text, 'more than 20,000 files: it stops there, before it has listed them all');
+rollback to savepoint many;
+savepoint in_turns;
+select pg_temp.pastes('s3', 'crew', 'later');
+select pg_temp.holds('s3');
+update public.drive_links set next_at = now() - interval '1 hour' where id = pg_temp.fx('s3');
+select pg_temp.reports('s3', 'release', 'true');
+select is((select row(lease_token, next_at)::text from pg_temp.l('s3')), row(null::uuid, now())::text, 'a run whose time was up: due again, behind the others');
+rollback to savepoint in_turns;
 
 -- 6. The task moves on --------------------------------------------------------------------------------------------------------------------
 select pg_temp.started('g5', 100);

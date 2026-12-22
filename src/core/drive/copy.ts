@@ -15,6 +15,8 @@
 import {
   driveCall,
   DriveApiError,
+  driveApiUrl,
+  type ErrorBody,
   DriveAuthError,
   type Fetch,
   FOLDER_MIME,
@@ -54,6 +56,8 @@ export type SourceItem = {
   resourceKey: string | null;
   /** False: its owner turned copying off (or it is a kind Google never copies). */
   canCopy: boolean;
+  /** False for a folder whose owner limited it: Google then lists it as empty, with no error. */
+  canList: boolean;
   /** The studio's own account owns it. */
   ownedByMe: boolean;
   trashed: boolean;
@@ -68,7 +72,7 @@ export type KeyedId = { id: string; resourceKey: string | null };
 
 const ITEM_FIELDS =
   "id,name,mimeType,size,md5Checksum,resourceKey,ownedByMe,trashed,createdTime,modifiedTime," +
-  "capabilities(canCopy),shortcutDetails(targetId,targetResourceKey)";
+  "capabilities(canCopy,canListChildren),shortcutDetails(targetId,targetResourceKey)";
 const COPY_FIELDS = "id,name,size,md5Checksum,parents,trashed";
 
 type RawItem = {
@@ -82,7 +86,7 @@ type RawItem = {
   trashed?: boolean;
   createdTime?: string;
   modifiedTime?: string;
-  capabilities?: { canCopy?: boolean };
+  capabilities?: { canCopy?: boolean; canListChildren?: boolean };
   shortcutDetails?: { targetId?: string; targetResourceKey?: string };
 };
 
@@ -106,6 +110,7 @@ function toItem(raw: RawItem): SourceItem {
     resourceKey: raw.resourceKey ?? null,
     // A folder is never "copied" (its files are); only a plain "no" on a file counts.
     canCopy: kind === "folder" || raw.capabilities?.canCopy !== false,
+    canList: kind !== "folder" || raw.capabilities?.canListChildren !== false,
     ownedByMe: raw.ownedByMe === true,
     trashed: raw.trashed === true,
     createdAt: raw.createdTime ?? null,
@@ -133,6 +138,8 @@ function init(keys: readonly KeyedId[], options: CallOptions, more: RequestInit 
     ...(options.signal ? { signal: options.signal } : {}),
   };
 }
+
+type ListAnswer = { files?: RawItem[]; nextPageToken?: string; incompleteSearch?: boolean };
 
 const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
@@ -176,11 +183,7 @@ export async function listFolder(
     includeItemsFromAllDrives: "true",
     ...(input.pageToken ? { pageToken: input.pageToken } : {}),
   });
-  const answer = await driveCall<{
-    files?: RawItem[];
-    nextPageToken?: string;
-    incompleteSearch?: boolean;
-  }>(
+  const answer = await driveCall<ListAnswer>(
     fetchImpl,
     accessToken,
     `/files?${query.toString()}`,
@@ -193,6 +196,90 @@ export async function listFolder(
     items: (answer.files ?? []).filter((raw) => raw.id).map(toItem),
     nextPageToken: answer.nextPageToken ?? null,
   };
+}
+
+/**
+ * A call as a stranger: no account at all, only MaxOff's API key (in a header, so it is in no address).
+ * Google then shows what "anyone with the link" shows, and nothing the studio's account may see.
+ */
+async function strangerCall<T>(
+  fetchImpl: Fetch,
+  apiKey: string,
+  path: string,
+  keys: readonly KeyedId[],
+  options: CallOptions,
+): Promise<T | null> {
+  const response = await fetchImpl(`${driveApiUrl()}${path}`, {
+    headers: { ...resourceKeyHeader(keys), "x-goog-api-key": apiKey },
+    ...(options.signal ? { signal: options.signal } : {}),
+  });
+  const answer = (await response.json().catch(() => ({}))) as T & ErrorBody;
+  if (response.ok) return answer;
+  const reason = answer.error?.errors?.[0]?.reason ?? null;
+  const limited = reason !== null && /ratelimit|dailylimit|quota/i.test(reason);
+  // Not found, or sign in first: a stranger can't open it. A refusal of the key itself is MaxOff's fault, not
+  // the link's, so it is never told as "private".
+  const key = /API[_ ]key/i.test(answer.error?.message ?? "");
+  if ([401, 403, 404].includes(response.status) && !limited && !key) return null;
+  throw new DriveApiError(
+    answer.error?.message ?? `Drive call failed (${response.status})`,
+    response.status,
+    reason,
+  );
+}
+
+/** The pasted item as a stranger sees it, or null when they don't (or it is in its owner's bin). */
+export async function strangerItem(
+  fetchImpl: Fetch,
+  apiKey: string,
+  item: KeyedId,
+  options: CallOptions = {},
+): Promise<SourceItem | null> {
+  const raw = await strangerCall<RawItem>(
+    fetchImpl,
+    apiKey,
+    `/files/${encodeURIComponent(item.id)}?supportsAllDrives=true&fields=${ITEM_FIELDS}`,
+    [item],
+    options,
+  );
+  return raw?.id && !raw.trashed ? toItem(raw) : null;
+}
+
+/** What of a folder a stranger sees: each item's id, and whether they may look inside a folder. */
+export async function strangerChildren(
+  fetchImpl: Fetch,
+  apiKey: string,
+  input: { folder: KeyedId; keys?: readonly KeyedId[] },
+  options: CallOptions = {},
+): Promise<Map<string, { canList: boolean }> | null> {
+  const seen = new Map<string, { canList: boolean }>();
+  let pageToken: string | null = null;
+  do {
+    const query: URLSearchParams = new URLSearchParams({
+      q: `'${quote(input.folder.id)}' in parents and trashed = false`,
+      pageSize: String(PAGE_SIZE),
+      fields: "nextPageToken,incompleteSearch,files(id,mimeType,capabilities(canListChildren))",
+      supportsAllDrives: "true",
+      includeItemsFromAllDrives: "true",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const answer: ListAnswer | null = await strangerCall<ListAnswer>(
+      fetchImpl,
+      apiKey,
+      `/files?${query.toString()}`,
+      [input.folder, ...(input.keys ?? [])],
+      options,
+    );
+    if (!answer) return null;
+    if (answer.incompleteSearch) {
+      throw new DriveApiError("Google listed this folder only in part", 503, "incompleteSearch");
+    }
+    for (const raw of answer.files ?? []) {
+      if (raw.id) seen.set(raw.id, { canList: raw.capabilities?.canListChildren !== false });
+    }
+    pageToken = answer.nextPageToken ?? null;
+  } while (pageToken);
+  return seen;
 }
 
 /** Ids for files and folders MaxOff is about to make, at most 1,000. */

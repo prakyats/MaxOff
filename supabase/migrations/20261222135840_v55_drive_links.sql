@@ -67,6 +67,8 @@ create table public.drive_links (
   lease_token uuid null,
   lease_until timestamptz null,
   moved_at timestamptz not null default now(),
+  failures integer not null default 0,
+  failing_since timestamptz null,
   waiting_since timestamptz null,
   stuck_at timestamptz null,
   done_at timestamptz null,
@@ -433,7 +435,7 @@ declare
 begin
   select * into r from app.drive_link_for_change(p_link_id, p_on_behalf_of);
   v := r.link;
-  if v.state = 'left_out' and v.cleanup is not null then
+  if v.state = 'left_out' and v.cleanup is not null and v.cleanup_failed_at is not null then
     update public.drive_links set cleanup_failed_at = null, cleanup_error = null, next_at = now() where id = v.id;
     return 'left_out';
   end if;
@@ -866,16 +868,60 @@ comment on function public.drive_links_claim(uuid, integer) is
   'v5.5, service_role only: the links due now (or this one), each held for five minutes by the run that gets its lease. '
   'Called without a link by the every-minute job, which also stamps drive_account.copier_ran_at.';
 
-create function public.drive_link_release(p_link_id uuid, p_lease uuid)
+create function public.drive_link_release(p_link_id uuid, p_lease uuid, p_again boolean default false)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-  update public.drive_links set lease_token = null, lease_until = null where id = p_link_id and lease_token = p_lease;
+  update public.drive_links
+  set lease_token = null, lease_until = null, next_at = case when p_again then now() else next_at end
+  where id = p_link_id and lease_token = p_lease;
 $$;
-revoke all on function public.drive_link_release(uuid, uuid) from public, anon, authenticated;
-grant execute on function public.drive_link_release(uuid, uuid) to service_role;
+revoke all on function public.drive_link_release(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.drive_link_release(uuid, uuid, boolean) to service_role;
+comment on function public.drive_link_release(uuid, uuid, boolean) is
+  'v5.5, service_role only: the run lets go of the link. p_again: its time was up with work left, so the link is due again, behind '
+  'the others that are: a big folder never keeps a small one waiting.';
+
+create function public.drive_link_waits(p_link_id uuid, p_lease uuid, p_busy boolean default false)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  l public.drive_links := app.drive_link_held(p_link_id, p_lease);
+  v_fresh boolean := l.failing_since is null or l.moved_at > l.failing_since;
+  v_failures integer := case when v_fresh then 0 else l.failures end;
+  v_since timestamptz := case when v_fresh then now() else l.failing_since end;
+  v_until timestamptz;
+begin
+  if not p_busy and v_since <= now() - interval '24 hours' then
+    if l.state = 'left_out' then
+      perform public.drive_link_cleaned(p_link_id, p_lease, false, true, 'Drive did not answer.');
+    else
+      perform app.drive_link_fails(l.id, 'gave_up');
+    end if;
+  else
+    v_until := now() + case v_failures when 0 then interval '1 minute' when 1 then interval '5 minutes' when 2 then interval '15 minutes'
+                                       else interval '1 hour' end;
+    update public.drive_links
+    set next_at = v_until, failures = v_failures + 1, problem = case when p_busy then 'busy' else problem end,
+        -- Waiting on a busy Google never counts towards giving up: the 24 hours start after it.
+        failing_since = case when p_busy then now() else v_since end
+    where id = l.id;
+  end if;
+  update public.drive_links set lease_token = null, lease_until = null where id = l.id;
+  return v_until;
+end;
+$$;
+revoke all on function public.drive_link_waits(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.drive_link_waits(uuid, uuid, boolean) to service_role;
+comment on function public.drive_link_waits(uuid, uuid, boolean) is
+  'v5.5, service_role only: a step that is about no single file (looking, listing, making folders, the trash) got no answer, or Google '
+  'was busy (p_busy). The run lets go and it is tried again after 1, 5 and 15 minutes, then hourly, from the start once anything moves; '
+  '24 hours of real failures end it. Returns when it is tried again; null: it gave up.';
 
 create function public.drive_link_next(p_link_id uuid, p_lease uuid, p_ids text[] default '{}', p_slots integer default 3)
 returns jsonb
@@ -939,6 +985,9 @@ begin
     end if;
     if l.state in ('ready', 'counting') then
       return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
+    end if;
+    if p_slots = 0 then
+      return '{"do": "nothing"}'::jsonb; -- This run only looks and lists: the every-minute job copies.
     end if;
 
     -- Where the copy goes: the task's folder, under the version's name.
@@ -1015,7 +1064,8 @@ begin
         from public.drive_link_items i left join public.drive_link_items p on p.id = i.parent_id
         where i.link_id = l.id and i.kind <> 'folder' and i.state = 'waiting' and (i.next_try_at is null or i.next_try_at <= now())
           and (i.parent_id is null or p.state = 'checked')
-        order by i.path, i.name, i.id limit least(greatest(coalesce(p_slots, 3), 1), 10)
+        -- After a refusal one file asks whether Google takes copies again, not all of them.
+        order by i.path, i.name, i.id limit case when a.copy_refused_since is not null then 1 else least(greatest(coalesce(p_slots, 3), 1), 10) end
       loop
         -- One file bigger than a day's allowance goes alone, once the last day's traffic leaves room for it under
         -- Google's own 750 GB (or is next to nothing).
@@ -1083,7 +1133,8 @@ comment on function public.drive_link_next(uuid, uuid, text[], integer) is
   'v5.5, service_role only: what the run holding this link does now: look (at the pasted item as a stranger), list (one '
   'folder of the source), place (the task''s folder), make (folders), copy, find (copies asked for earlier), aside (rename '
   'an older copy), trash, untrash, ids (it needs more ids from Google) or nothing. p_ids: ids Google handed out for new '
-  'files; the ones given to an item are stored on it before Google is asked, "used" says how many.';
+  'files; the ones given to an item are stored on it before Google is asked, "used" says how many. p_slots: how many copies '
+  'may start now; 0: this run only looks and lists.';
 
 -- 7. What the run reports -------------------------------------------------------------------------------------------------
 create function public.drive_link_looked(p_link_id uuid, p_lease uuid, p_found jsonb)
@@ -1194,7 +1245,11 @@ begin
   if p_done then
     update public.drive_link_items set listed_round = l.round, not_open = greatest(coalesce(p_not_open, 0), 0) where id = f.id;
   end if;
-  update public.drive_links set moved_at = now(), next_at = now() where id = l.id and state <> 'left_out';
+  update public.drive_links set moved_at = now(), next_at = now(), problem = nullif(problem, 'busy') where id = l.id and state <> 'left_out';
+  if v_changed > 0 and l.state <> 'left_out'
+     and (select count(*) from public.drive_link_items i where i.link_id = l.id and i.kind <> 'folder') > 20000 then
+    perform app.drive_link_fails(l.id, 'too_many');
+  end if;
   return v_changed;
 end;
 $$;
@@ -1321,7 +1376,7 @@ declare
 begin
   update public.drive_link_items set state = 'checked', copied_at = coalesce(copied_at, now())
   where link_id = l.id and kind = 'folder' and id = any (p_items) and state = 'waiting' and drive_id is not null;
-  update public.drive_links set moved_at = now() where id = l.id;
+  update public.drive_links set moved_at = now(), problem = nullif(problem, 'busy') where id = l.id;
 end;
 $$;
 revoke all on function public.drive_link_made(uuid, uuid, uuid[]) from public, anon, authenticated;
@@ -1430,17 +1485,32 @@ begin
   if i.id is null then
     perform app.fail('NOT_FOUND', 'This file does not exist.');
   end if;
-  if i.state in ('checked', 'refused', 'owned') then
+  if i.state in ('refused', 'owned') or (i.state = 'checked' and i.kind <> 'folder') then
     return i.state;
   end if;
   if p_reason in ('copy_off', 'too_big', 'cannot_list', 'no_access', 'gone', 'refused', 'folder_limit') then
     update public.drive_link_items set state = 'refused', reason = p_reason, next_try_at = null where id = i.id returning * into i;
+    if i.kind = 'folder' then
+      -- What was still to come out of it can't be copied either. What was copied from it stays.
+      with recursive inside as (
+        select x.id from public.drive_link_items x where x.parent_id = i.id
+        union all
+        select x.id from public.drive_link_items x join inside on x.parent_id = inside.id)
+      update public.drive_link_items x set state = 'refused', reason = p_reason, next_try_at = null
+      from inside where x.id = inside.id and x.state in ('waiting', 'copying', 'copied');
+    end if;
+  elsif p_reason = 'source_busy' then
+    -- Opened or copied too often today, says Google: its own limit on that file, not a failure.
+    update public.drive_link_items set state = 'waiting', next_try_at = now() + interval '1 hour' where id = i.id returning * into i;
+    update public.drive_links set problem = 'busy' where id = l.id and state <> 'left_out';
   elsif i.failing_since <= now() - interval '24 hours' then
     update public.drive_link_items set state = 'refused', reason = 'gave_up', next_try_at = null where id = i.id returning * into i;
   else
-    -- Not there after all, or no answer: asked for again under the same id, sooner at first, then hourly.
+    -- Not there after all, or no answer: asked for again under the same id, sooner at first, then hourly. ('lost': somebody
+    -- deleted the copy for good, and Google never gives the same id twice.)
     update public.drive_link_items
     set state = 'waiting', failing_since = coalesce(failing_since, now()),
+        drive_id = case when p_reason = 'lost' then null else drive_id end,
         next_try_at = now() + case when tries <= 1 then interval '1 minute' when tries = 2 then interval '5 minutes'
                                    when tries = 3 then interval '15 minutes' else interval '1 hour' end
     where id = i.id returning * into i;
@@ -1525,8 +1595,8 @@ as $$
 declare
   l public.drive_links := app.drive_link_held(p_link_id, p_lease);
 begin
-  if p_problem is null or p_problem not in ('no_room', 'folder_removed') then
-    perform app.fail('VALIDATION', 'Only a full Drive or a removed folder ends a link from here.');
+  if p_problem is null or p_problem not in ('no_room', 'folder_removed', 'too_many') then
+    perform app.fail('VALIDATION', 'Only a full Drive, a removed folder or too many files end a link from here.');
   end if;
   if l.state <> 'left_out' then
     if p_problem = 'folder_removed' then

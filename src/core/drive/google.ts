@@ -19,6 +19,8 @@ export const APP_SCOPE: Record<DriveApp, string> = {
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const tokenUrl = () => `${googleOrigins().oauth}/token`;
 const driveApi = () => `${googleOrigins().api}/drive/v3`;
+/** Drive's API, for a call without an account (a stranger's look at a pasted link, `copy.ts`). */
+export const driveApiUrl = driveApi;
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 export type Fetch = typeof fetch;
