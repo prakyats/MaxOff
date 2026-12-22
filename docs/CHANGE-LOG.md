@@ -4,6 +4,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 22 Dec 2026 | **Phone speed timing built** (not released yet). Every screen opened from the server sends two times to Sentry: tap to first answer, tap to ready, with the screen's pattern, the version, how it opened and whether the server was cold. No name, member, role, record or IP address; kept 30 days. No screen changes. | Owner, 2 Dec: real numbers from the team's phones for each release, instead of the India check. | branch `phone-speed`, `docs/runbooks/phone-speed.md` |
 | 8 Dec 2026 | **Released `v3.10.0`** (owner tagged `fa75af21`). Where work is stuck: who to ask (Stuck now split by Admin), waiting by age, open work by stage. | Locked Reports design, page 5. | tag `v3.10.0`, PR #211 |
 | 7 Dec 2026 | **Released `v3.9.0`** (owner tagged `6013c021`). Client work: By client ordered by need, the client page as locked. | Locked Reports design. | tag `v3.9.0`, PR #210 |
 | 7 Dec 2026 | **Guide pictures paused** for every version until MaxOff is complete: the guide's text is still updated per task; all pictures are retaken in one run at the end. | Owner decision, 7 Dec (fewer runs, faster releases). | CLAUDE.md, Definition of Done |

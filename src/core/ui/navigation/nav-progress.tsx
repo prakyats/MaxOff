@@ -28,6 +28,8 @@ import {
 } from "./progress";
 import {
   BACK_FROM_ATTRIBUTE,
+  NAV_ARRIVED_EVENT,
+  type NavArrival,
   TAB_ATTRIBUTE,
   TAB_HOME_ATTRIBUTE,
   TAB_TOP_ATTRIBUTE,
@@ -174,6 +176,8 @@ export function NavProgress() {
     // The router's counted fetches and commits for the navigation under way (`NavTrack`): when
     // they end it is `navigationDone`'s rule.
     let track: NavTrack = NAV_TRACK_START;
+    // The router's last request for a screen (`NavArrival`).
+    let asked = "";
     let unloading = false;
     let unloadTimer = 0;
     let doneTimer = 0;
@@ -202,6 +206,8 @@ export function NavProgress() {
       html.setAttribute(NAV_DONE_ATTRIBUTE, "");
       window.clearTimeout(doneTimer);
       doneTimer = window.setTimeout(() => html.removeAttribute(NAV_DONE_ATTRIBUTE), DONE_MS);
+      const detail: NavArrival = { from, startedAt, asked, history: kind.current === "history" };
+      window.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
     };
 
     // One loop per navigation: arrival, standing down, and the slow line.
@@ -322,6 +328,7 @@ export function NavProgress() {
       }
       if (!isNavigationFetch(method, headers)) return realFetch(input, init);
       const url = new URL(request?.url ?? String(input), location.href);
+      const full = url.href;
       url.searchParams.delete("_rsc");
       const to = url.pathname + url.search;
       // Every screen fetch reports when it has answered (pull-to-refresh waits on its own).
@@ -343,6 +350,7 @@ export function NavProgress() {
       freshness.fetched(to, fetchedAt);
       // A refresh is not a navigation: no bar for it unless a tap already started one.
       if (refreshing) return reported(send());
+      asked = full;
       if (!pending()) begin(to, "router");
       else if (!destination.current) destination.current = to;
       track = trackFetch(track, to, from);

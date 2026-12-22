@@ -34,3 +34,22 @@ export const TAB_TOP_ATTRIBUTE = "data-tab-top";
  * separated (`backSteps`'s `from`), so the head script answers a tap as the app does.
  */
 export const BACK_FROM_ATTRIBUTE = "data-back-from";
+/**
+ * Dispatched on `window` as a move ends on its screen. For the phone speed measure
+ * (`core/observability/screen-speed-sdk.ts`), which loads after the page: with no listener it
+ * costs nothing, and nothing in the app waits on it.
+ */
+export const NAV_ARRIVED_EVENT = "maxoff:nav-arrived";
+export type NavArrival = {
+  /** The address (path and search) the move left. */
+  from: string;
+  /** When the tap was made, ms since the epoch. */
+  startedAt: number;
+  /**
+   * The router's last request for a screen, in full, or "" before any: the name of the browser's
+   * own record of it, which says when the server answered. It may be an earlier move's.
+   */
+  asked: string;
+  /** A back or forward, not a tap or the app's own move. */
+  history: boolean;
+};

@@ -1,4 +1,5 @@
 import { observabilityEnv } from "./env";
+import { scrubMetric } from "./screen-speed";
 import { scrubBreadcrumb, scrubEvent } from "./scrub";
 
 export type SentryRuntime = "server" | "edge" | "client";
@@ -6,7 +7,8 @@ export type SentryRuntime = "server" | "edge" | "client";
 /**
  * The options every `Sentry.init` shares (ARCHITECTURE §18). Errors only: no tracing, no
  * session replay, no profiling, no PII. With no DSN the SDK stays off, so local runs and CI
- * never talk to Sentry.
+ * never talk to Sentry. The one thing beside errors is the browser's phone speed: two times per
+ * screen opened, as metrics, with nothing personal on them (`screen-speed.ts`).
  */
 export function sentryOptions(runtime: SentryRuntime) {
   const env = observabilityEnv();
@@ -24,5 +26,7 @@ export function sentryOptions(runtime: SentryRuntime) {
     debug: false,
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
+    enableMetrics: runtime === "client",
+    beforeSendMetric: scrubMetric,
   };
 }
