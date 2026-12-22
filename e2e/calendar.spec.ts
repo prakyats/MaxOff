@@ -3903,8 +3903,11 @@ test.describe('v1.9 W5: "+ New task on ‹day›" at the foot of a day', () => {
       // after a client-side move from Today a tap could land on it (CI 41635363757).
       await tapHandle(page);
       await expect(phone(page)).toHaveAttribute("data-size", "3");
-      if (!(await dayBox(page, day).isVisible())) {
+      // A day of the next month: go there first. This month's last row can show it too, and in the
+      // full month a tap on it there only moves to its month (red on 30 Nov 2026).
+      if (day.slice(0, 7) !== todayIST().slice(0, 7)) {
         await page.locator('[data-slot="calendar-next"]').click();
+        await expect(dayBox(page, `${day.slice(0, 7)}-15`)).toBeVisible();
       }
       await dayBox(page, day).click();
       await expect(daySheet(page)).toHaveAttribute("data-date", day);

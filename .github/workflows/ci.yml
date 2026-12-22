@@ -3,7 +3,9 @@
 #
 # What runs when (owner decision 2026-09-27, ARCHITECTURE §18 "CI"; speed, not minutes: the repo
 # is public):
-#   * every code push (main, phase-*): typecheck, lint, format, unit, build, budget, and pgTAP;
+#   * every code push to main: typecheck, lint, format, unit, build, budget, and pgTAP. A push to a
+#     phase-* branch runs the same two jobs from branch-push.yml, under names of their own, unless
+#     a run here is already testing the head (owner 22 Dec 2026: no double work);
 #   * Playwright only where a full run is the gate: pull requests (to main), pushes to main (so
 #     Deploy, which waits for this workflow on main, always follows a full e2e run), and a manual
 #     dispatch with "full tests" on (`/run-phase` dispatches it on the phase branch after each
@@ -21,7 +23,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "phase-*"]
+    branches: [main]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -46,6 +48,13 @@ permissions:
 
 env:
   CI: true
+  # How many runners share the regular Playwright suite: the one place it is set. The split, the
+  # shards' numbers and names, the working hours' shards after them and the checks a merge to main
+  # reads all follow from it (the `changes` job's "The shards"). Twelve, because the account runs
+  # about 20 jobs at once and these make 20 with the three working-hours shards, the three speed
+  # A/B jobs, `check` and `pgTAP`: one more waits 2-3 min for a runner to save under one
+  # (docs/handoff/ci-speedup.md §7 has the times for other counts).
+  REGULAR_SHARDS: 12
   # Placeholders so `core/db` env checks pass at build time. Nothing in CI reaches a database
   # through them; pgTAP talks to the local stack the `db` job starts.
   NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -67,10 +76,26 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
       e2e: ${{ steps.e2e.outputs.e2e }}
+      shards: ${{ steps.shards.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The `e2e` job's matrix: REGULAR_SHARDS shards that share the suite, then the working hours'
+      # projects (WORKING_HOURS_SPECS), one shard and one width each. `total` is in every check's name.
+      - name: The shards
+        id: shards
+        run: |
+          shards="$(jq -cn --argjson regular "$REGULAR_SHARDS" '
+            ["working-hours", "working-hours-375", "working-hours-430"] as $hours
+            | ($regular + ($hours | length)) as $total
+            | { include: (
+                [range(1; $regular + 1) | { shard: ., total: $total, regular: $regular }]
+                + [$hours | to_entries[] | { shard: ($regular + 1 + .key), total: $total, hours: .value }]
+              ) }')"
+          total="$(jq '.include | length' <<<"$shards")"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -90,22 +115,26 @@ jobs:
       # Whether the Playwright shards run (owner 3 Dec 2026: faster CI). Always, except on a push to
       # main that is a merge commit whose tree is exactly its second parent's (the pull request's
       # head: nothing on main was missing from it, so the merge is the code the pull request's run
-      # tested) AND whose every shard check run on that head, `playwright (shard N/15)` for each N,
+      # tested) AND whose every shard check run on that head, `playwright (shard N/<total>)` for each N,
       # concluded `success`. Each shard is read by its own name, never the aggregate `playwright`
       # (which passes when the shards were skipped). Anything else (a squash, a tree that differs,
       # a shard missing, red, still running or unreadable) runs them in full. `check` and `pgTAP`
       # always run; Deploy follows this run's conclusion as before, and the `playwright` job passes
-      # on skipped shards. SHARDS is the matrix's size (tests/ci-shards.test.ts keeps them equal).
+      # on skipped shards. SHARDS is the matrix's size.
       - id: e2e
         if: steps.diff.outputs.code == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SHARDS: "15"
+          SHARDS: ${{ steps.shards.outputs.total }}
         run: |
           set -euo pipefail
           run_them() { echo "e2e=true" >> "$GITHUB_OUTPUT"; echo "The Playwright shards run: $1"; exit 0; }
           if [ "$GITHUB_EVENT_NAME" != "push" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
             run_them "not a push to main."
+          fi
+          # Never a skip on a count that checks nothing.
+          if ! [[ "$SHARDS" =~ ^[1-9][0-9]*$ ]]; then
+            run_them "the number of shards is not known ('$SHARDS')."
           fi
           if ! git rev-parse -q --verify 'HEAD^2' >/dev/null; then
             run_them "HEAD is not a merge commit."
@@ -206,28 +235,27 @@ jobs:
       - if: always()
         run: pnpm storage:stop
 
-  # Playwright in twelve shards on twelve runners (owner 3 Dec 2026: faster CI; eight before, from
-  # 2026-11-30; the repo is public, so runner minutes are free; four shards took 20-26 min of tests each). Before: four (owner decisions 2026-09-28, after phase 3b: one
-  # runner took 18 of its 20 minutes; and 2026-10-09, 6b.0: two shards took ~27 minutes). Each
-  # shard builds and starts its own stack, so the shards share nothing, and each runs 1 worker
-  # (never more per runner: shared-database and CPU flakes). `owner-bulk` depends on desktop,
-  # mobile and mobile-lg (its "Approve all" must run alone, after every project that creates
-  # rows), and a dependency chain is never split, so sharding it with the rest put ~98% of the
-  # suite in shard 1. The shards therefore run every project but it, and the last shard (12) runs
-  # it afterwards with `--no-deps`, alone, on its own database, then push-cron after it.
-  # The working hours (and the Drive, upload and hand-in specs that share their reason) ran after
-  # push-cron in shard 12 until 19 Dec 2026, 17-21 of its 25-32 minutes while every other shard
-  # took 8-15 (ci-speedup, owner 19 Dec: "reduce the time from built to live, but everything
-  # tested properly"). Since then three more runners take them, one width each, still alone on
-  # their own database and one worker: shard 13 at 1280 px, 14 at 375, 15 at 430. Shards 1-12
-  # split the rest exactly as before (`--shard=N/12`).
+  # Playwright on fifteen runners (the repo is public, so runner minutes are free). Each shard builds
+  # and starts its own stack, so the shards share nothing, and each runs 1 worker (never more per
+  # runner: shared-database and CPU flakes).
+  #   * The regular shards (REGULAR_SHARDS, 1-12) share the suite by measured time (ci-balance, owner
+  #     22 Dec 2026): each lists the suite, cuts it into as many even stretches of whole spec files
+  #     in the order the suite runs them (scripts/lib/ci-shards.mjs, e2e/shard-timings.json), and
+  #     gives its own to Playwright's `--test-list`. By number of tests (`--shard=N/12`, until then)
+  #     the longest took 16 minutes beside others at 8. A spec file with no timing yet is estimated
+  #     and still runs; a split that leaves a file out, or a shard that did not run its whole share,
+  #     fails here.
+  #   * The last regular shard then runs `owner-bulk` (its "Approve all" must run alone, after every
+  #     project that creates rows) and `push-cron` after it, each alone with `--no-deps`.
+  #   * The last three run the working hours (and the Drive, upload and hand-in specs that share their
+  #     reason) alone, one width each: 1280 px, 375 and 430 (ci-speedup, 19 Dec 2026).
   # The required check is the `playwright` job below, not these.
   e2e:
-    name: playwright (shard ${{ matrix.shard }}/15)
+    name: playwright (shard ${{ matrix.shard }}/${{ matrix.total }})
     needs: changes
     # The full run: pull requests, pushes to main (before Deploy), and a dispatch with "full
-    # tests" on. A push to a phase branch skips it; /run-phase dispatches it once per unit. A
-    # dispatch on main always runs it: Deploy follows any green CI run on main, so none may skip it.
+    # tests" on (/run-phase dispatches it once per unit). A dispatch on main always runs it: Deploy
+    # follows any green CI run on main, so none may skip it.
     # A push to main skips it only when the `changes` job found every shard already green on the
     # same tree (its `e2e` output; always 'true' otherwise).
     if: >-
@@ -243,16 +271,7 @@ jobs:
     strategy:
       # Every shard always finishes, so one red run shows every failure.
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-        # Shards 13-15: the working hours' projects, one width each (WORKING_HOURS_SPECS).
-        include:
-          - shard: 13
-            hours: working-hours
-          - shard: 14
-            hours: working-hours-375
-          - shard: 15
-            hours: working-hours-430
+      matrix: ${{ fromJSON(needs.changes.outputs.shards) }}
     steps:
       # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
       # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
@@ -269,25 +288,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The browser comes from Playwright's own download host; `--with-deps` also apt-installs its
-      # system libraries and fonts from *.ubuntu.com, which the runners could not resolve on
-      # 11 Nov (CI 43038277784, 43040233579, 43059639948: every shard died here, before any test).
-      # Owner decision 2026-11-11 (#89 6802466628): install the browser alone, prove it launches,
-      # and only if it does not, take the apt route; a missing library fails here, never in a spec.
-      # The app's text is Geist, self-hosted by next/font (latin subset): only glyphs outside it,
-      # such as ₹ and ⋯, fall back to a system font, and the specs check those as text, not size.
-      - name: Install Chromium (apt only if it cannot launch)
-        run: |
-          set -euo pipefail
-          pnpm exec playwright install chromium
-          launch() {
-            node -e "require('@playwright/test').chromium.launch().then(async (b) => { const p = await b.newPage(); await p.goto('about:blank'); await b.close(); console.log('Chromium launches headless.'); }).catch((e) => { console.error(e.message); process.exit(1); })"
-          }
-          if ! launch; then
-            echo "::warning::Chromium did not launch without its system libraries: installing them with apt."
-            pnpm exec playwright install-deps chromium
-            launch
-          fi
       # Every Playwright project runs against `next start` of this build (task 1.2), signing
       # in as the seeded local users, so the local Supabase stack (Auth, PostgREST, Kong,
       # Mailpit for the recovery email) must be up before the build inlines its keys.
@@ -306,12 +306,46 @@ jobs:
           else
             echo "No socket on 54320-54332."
           fi
+      # The browser, the database and the file storage at once (ci-balance): each mostly waits for its
+      # own downloads, and one after another they took 20 s more. Each writes its own log, printed
+      # after; any one failing fails the step.
+      # Chromium comes from Playwright's own download host; `--with-deps` also apt-installs its
+      # system libraries and fonts from *.ubuntu.com, which the runners could not resolve on
+      # 11 Nov (CI 43038277784, 43040233579, 43059639948: every shard died here, before any test).
+      # Owner decision 2026-11-11 (#89 6802466628): install the browser alone, prove it launches,
+      # and only if it does not, take the apt route; a missing library fails here, never in a spec.
+      # The app's text is Geist, self-hosted by next/font (latin subset): only glyphs outside it,
+      # such as ₹ and ⋯, fall back to a system font, and the specs check those as text, not size.
       # Realtime runs too (5A build decision 23): the live bell, proved through the hold proxy by
       # e2e/notifications.spec.ts; global setup waits for a channel to join.
-      - run: pnpm supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       # File storage (3.3): the same MinIO the developer runs, so uploads and the cleanup route
       # are exercised end to end offline. Its throwaway values are playwright.config.ts's defaults.
-      - run: pnpm storage:start
+      - name: Chromium (apt only if it cannot launch), Supabase and file storage
+        run: |
+          set -euo pipefail
+          chromium() {
+            pnpm exec playwright install chromium
+            launch() {
+              node -e "require('@playwright/test').chromium.launch().then(async (b) => { const p = await b.newPage(); await p.goto('about:blank'); await b.close(); console.log('Chromium launches headless.'); }).catch((e) => { console.error(e.message); process.exit(1); })"
+            }
+            if ! launch; then
+              echo "::warning::Chromium did not launch without its system libraries: installing them with apt."
+              pnpm exec playwright install-deps chromium
+              launch
+            fi
+          }
+          chromium >"$RUNNER_TEMP/chromium.log" 2>&1 & chromium=$!
+          pnpm supabase start -x storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            >"$RUNNER_TEMP/supabase.log" 2>&1 & supabase=$!
+          pnpm storage:start >"$RUNNER_TEMP/storage.log" 2>&1 & storage=$!
+          failed=0
+          wait "$chromium" || { echo "::error::Chromium did not install or launch."; failed=1; }
+          wait "$supabase" || { echo "::error::The local Supabase stack did not start."; failed=1; }
+          wait "$storage" || { echo "::error::The file storage did not start."; failed=1; }
+          for part in chromium supabase storage; do
+            echo "::group::$part"; cat "$RUNNER_TEMP/$part.log"; echo "::endgroup::"
+          done
+          exit "$failed"
       - name: Point the build at the local stack
         run: |
           pnpm exec supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY)=' > supabase-status.env
@@ -332,45 +366,46 @@ jobs:
           key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
           restore-keys: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
-      # A blob report per shard (the `playwright` job merges them into one HTML report); the
-      # github reporter keeps failures annotated on the run. One worker per shard, never more.
-      - if: matrix.shard <= 12
-        run: >-
-          pnpm test:e2e --shard=${{ matrix.shard }}/12 --workers=1 --reporter=github,blob
-          --project=setup --project=desktop --project=mobile --project=mobile-lg --project=production
-      - name: Approve all (owner-bulk), alone, after the rest of shard 12
-        if: matrix.shard == 12
+      # A blob report per step, all in blob-report/ whether it passed or not (the `playwright report`
+      # job merges them into one HTML report); the github reporter keeps failures annotated on the
+      # run. One worker per shard, never more. `setup` (the sign-ins) runs first in each shard, as
+      # the dependency of the projects that need it.
+      - name: This shard's share of the suite, by measured time
+        if: matrix.regular
+        run: node scripts/ci-shards.mjs plan --shard ${{ matrix.shard }} --of ${{ matrix.regular }} --dir "$RUNNER_TEMP/shard"
+      - name: Playwright, this shard's share
+        if: matrix.regular
         env:
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-bulk
-        run: |
-          pnpm test:e2e --project=owner-bulk --no-deps --reporter=github,blob
-          mv blob-report-bulk/*.zip blob-report/report-owner-bulk.zip
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-shard-${{ matrix.shard }}.zip
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/shard/report.json
+        run: pnpm test:e2e --test-list="$RUNNER_TEMP/shard/tests.txt" --workers=1 --reporter=github,blob,json
+      - name: Every test of this shard's share ran
+        if: matrix.regular
+        run: node scripts/ci-shards.mjs ran --dir "$RUNNER_TEMP/shard" --report "$RUNNER_TEMP/shard/report.json"
+      - name: Approve all (owner-bulk), alone, after the last regular share
+        if: matrix.shard == matrix.regular
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-owner-bulk.zip
+        run: pnpm test:e2e --project=owner-bulk --no-deps --reporter=github,blob
       # The cron dispatch (owner decision 29): serial, owning the queue, after owner-bulk.
       - name: Push and email dispatch (push-cron), alone, after owner-bulk
-        if: matrix.shard == 12
+        if: matrix.shard == matrix.regular
         env:
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-push-cron
-        run: |
-          pnpm test:e2e --project=push-cron --no-deps --reporter=github,blob
-          mv blob-report-push-cron/*.zip blob-report/report-push-cron.zip
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-push-cron.zip
+        run: pnpm test:e2e --project=push-cron --no-deps --reporter=github,blob
       # v1.9 W4: the working hours switch the whole organisation's rules on, so alone, one test at
-      # a time, on a database nothing else uses: shards 13-15 run nothing else (see above). The
-      # sign-ins first (`setup`, which the sharded step runs everywhere else), then the one width.
+      # a time, on a database nothing else uses: their shards run nothing else (see above). The
+      # sign-ins first (`setup`), then the one width.
       - name: Sign-ins (setup), before the working hours
         if: matrix.hours
         env:
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-setup
-        run: |
-          pnpm test:e2e --project=setup --workers=1 --reporter=github,blob
-          mkdir -p blob-report
-          mv blob-report-setup/*.zip "blob-report/report-setup-${{ matrix.shard }}.zip"
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-setup-${{ matrix.shard }}.zip
+        run: pnpm test:e2e --project=setup --workers=1 --reporter=github,blob
       - name: Working hours (${{ matrix.hours }}), alone, after the sign-ins
         if: matrix.hours
         env:
-          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-working-hours
-        run: |
-          pnpm test:e2e --project=${{ matrix.hours }} --no-deps --workers=1 --reporter=github,blob
-          mv blob-report-working-hours/*.zip "blob-report/report-${{ matrix.hours }}.zip"
+          PLAYWRIGHT_BLOB_OUTPUT_FILE: blob-report/report-${{ matrix.hours }}.zip
+        run: pnpm test:e2e --project=${{ matrix.hours }} --no-deps --workers=1 --reporter=github,blob
       - if: always()
         run: pnpm supabase stop --no-backup
       - if: always()
@@ -382,11 +417,11 @@ jobs:
           path: blob-report
           retention-days: 7
 
-  # The required check keeps its name: green only when all fifteen shards passed (or the e2e run was
-  # skipped by the rules above, which a required check counts as passed anyway). A matrix job's
-  # result is `success` only when every one of its fifteen shards succeeded; a matrix job skipped
-  # by its `if` is one skipped job (`skipped`), which passes here. It also merges the fifteen
-  # shards' blob reports into the one HTML report, `playwright-report`.
+  # The required check: green only when every shard passed, or when the rules above skipped
+  # them (a docs-only change, a merge whose tree its pull request already tested, a dispatch without
+  # "full tests"). A matrix job's result is `success` only when every one of its shards succeeded; a
+  # failed or cancelled shard, or shards that never ran for any other reason, fails it. Nothing else
+  # happens here, so it answers seconds after the last shard: the report is the next job's.
   playwright:
     name: playwright
     needs: [changes, e2e]
@@ -394,44 +429,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        uses: actions/checkout@v4
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        uses: pnpm/action-setup@v4
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        uses: actions/setup-node@v4
+      - name: Every shard passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          E2E: ${{ needs.changes.outputs.e2e }}
+          FULL: ${{ github.event_name != 'workflow_dispatch' || inputs.full || github.ref == 'refs/heads/main' }}
+          SHARDS: ${{ needs.e2e.result }}
+        run: |
+          echo "changes: $CHANGES (code: $CODE, e2e: $E2E), full: $FULL, shards: $SHARDS"
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::The changes job did not succeed, so nothing was tested."; exit 1
+          fi
+          if [ "$SHARDS" = "success" ]; then exit 0; fi
+          if [ "$SHARDS" = "skipped" ]; then
+            if [ "$CODE" = "false" ] || [ "$E2E" = "false" ] || [ "$FULL" = "false" ]; then exit 0; fi
+            echo "::error::The Playwright shards never ran, and no rule skips them here."; exit 1
+          fi
+          echo "::error::A Playwright shard did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
+
+  # The shards' blob reports as the one HTML report, `playwright-report`. Not a required check: the
+  # one above has already answered. A download that fails here shows on this job alone and never
+  # makes a tested run red (`continue-on-error`): Deploy waits for a green run on main.
+  playwright-report:
+    name: playwright report
+    needs: e2e
+    if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'failure') }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        run: pnpm install --frozen-lockfile
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        uses: actions/download-artifact@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
         with:
           pattern: blob-report-*
           path: all-blob-reports
           merge-multiple: true
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
-      - if: needs.e2e.result == 'success' || needs.e2e.result == 'failure'
-        uses: actions/upload-artifact@v4
+      - run: pnpm exec playwright merge-reports --reporter html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-      - name: All fifteen shards passed
-        if: always()
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          SHARDS: ${{ needs.e2e.result }}
-        run: |
-          echo "changes: $CHANGES, shards: $SHARDS"
-          if [ "$CHANGES" != "success" ]; then
-            echo "::error::The changes job did not succeed, so nothing was tested."; exit 1
-          fi
-          if [ "$SHARDS" != "success" ] && [ "$SHARDS" != "skipped" ]; then
-            echo "::error::One of the fifteen Playwright shards did not pass ($SHARDS). The merged report is the playwright-report artifact."; exit 1
-          fi
 
   # The speed A/B (owner 3 Dec 2026: the same-machine A/B the speed gate has used since v2.5, run
   # by CI on every pull request; scripts/lib/speed-ab.mjs holds the rules). Beside the shards, one

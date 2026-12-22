@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 
 import {
   expectBackStack,
+  expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -157,6 +158,17 @@ test.describe("the Owner", () => {
     // Owner's audit, 19 Dec 2026). Other tests' clients may count too, so the number is a pattern.
     const hidden = page.locator('[data-slot="clients-hidden-with-work"]');
     await expect(hidden).toHaveText(/^\+\d+ other clients? with open work \(.*\d+ Paused.*\)$/);
+    // On a phone a 44 px target, one line at normal text size. At large system text it wraps: it
+    // used to push the page wider than the screen (22 Dec 2026).
+    if (info.project.name !== "desktop") {
+      expect((await hidden.boundingBox())?.height).toBe(44);
+      for (const scale of ["130%", "200%", ""]) {
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size;
+        }, scale);
+        await expectNoHorizontalScroll(page);
+      }
+    }
     await hidden.click();
     await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
     await expect(page).toHaveURL(/state=all/);

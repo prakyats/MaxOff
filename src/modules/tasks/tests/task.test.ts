@@ -114,6 +114,56 @@ describe("what a viewer may do (4.4; PERMISSIONS §3, ADR-0013)", () => {
     }
   });
 
+  describe("whose part of the hand-in they handle", () => {
+    const HELPING = [assignee("meera", { isPrimary: true }), assignee("asha")];
+    const meeras = task({ primaryOwnerId: "meera" });
+
+    it("is their own for someone on the task, and only the primary owner's part marks it done", () => {
+      expect(taskActions(meeras, HELPING, PEOPLE, MEERA).handin).toEqual({
+        onBehalfOf: null,
+        marksDone: true,
+      });
+      expect(taskActions(task(), TEAM, PEOPLE, MEERA).handin).toEqual({
+        onBehalfOf: null,
+        marksDone: false,
+      });
+    });
+
+    it("is the freelancer's for their coordinator: the primary owner's, or a helper's", () => {
+      expect(taskActions(task(), TEAM, PEOPLE, RAVI).handin).toEqual({
+        onBehalfOf: "asha",
+        marksDone: true,
+      });
+      expect(taskActions(meeras, HELPING, PEOPLE, RAVI).handin).toEqual({
+        onBehalfOf: "asha",
+        marksDone: false,
+      });
+    });
+
+    it("stays the freelancer's on hold and once handed in, when nobody may mark it done", () => {
+      for (const now of [
+        task({ heldAt: "2026-10-02T04:30:00.000Z" }),
+        task({ state: "submitted" }),
+      ]) {
+        const actions = taskActions(now, TEAM, PEOPLE, RAVI);
+        expect(actions.done).toBeNull();
+        expect(actions.handin).toEqual({ onBehalfOf: "asha", marksDone: true });
+      }
+    });
+
+    it("is their own for a coordinator who is on the task too, unless they mark it done for them", () => {
+      const both = (rows: TaskAssignee[]) => [...rows, assignee("ravi")];
+      expect(taskActions(meeras, both(HELPING), PEOPLE, RAVI).handin).toEqual({
+        onBehalfOf: null,
+        marksDone: false,
+      });
+      expect(taskActions(task(), both(TEAM), PEOPLE, RAVI).handin).toEqual({
+        onBehalfOf: "asha",
+        marksDone: true,
+      });
+    });
+  });
+
   it("gives the Admin step to the approving Admin, never to one on the task, and the last to the Owner", () => {
     const submitted = task({ state: "submitted" });
     expect(taskActions(submitted, TEAM, PEOPLE, ADMIN).review).toBe("admin");

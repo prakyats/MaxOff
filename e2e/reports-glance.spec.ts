@@ -551,7 +551,9 @@ test.describe("By Admin: the card's next action", () => {
         1,
       );
       // The words wrap inside the counts, never past the ring: the band (and so the skeleton's
-      // boxes under it) keeps its height.
+      // boxes under it) keeps its height. Read once the brief is shown: streamed content is in the
+      // page, hidden, a moment before, where a text reads and a size does not.
+      await expect(brief(page).locator('[data-slot="done-ring"]')).toBeVisible();
       const ring = await brief(page).locator('[data-slot="done-ring"]').boundingBox();
       const counts = await brief(page).locator('[data-slot="admin-card-counts"]').boundingBox();
       expect(counts?.height ?? 999).toBeLessThanOrEqual((ring?.height ?? 0) + 1);

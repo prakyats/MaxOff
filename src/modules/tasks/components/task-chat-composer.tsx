@@ -52,7 +52,8 @@ export function ChatComposer({
 }: {
   taskId: string;
   body: string;
-  onBodyChange: (body: string) => void;
+  /** The box's new words, or how to make them from the ones there now. */
+  onBodyChange: (body: string | ((now: string) => string)) => void;
   writingFor: string;
   onWritingForChange: (writingFor: string) => void;
   forOptions: { id: string; name: string }[];
@@ -78,12 +79,17 @@ export function ChatComposer({
         onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
       });
       if (!result.ok) {
-        takeBack?.();
-        onBodyChange(sent);
+        // Refused: its words go back to the box, above anything typed since. A message the feed
+        // never showed is still there.
+        if (takeBack) {
+          takeBack();
+          onBodyChange((since) => (since.trim() ? `${sent}\n${since}` : sent));
+        }
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }
-      onBodyChange("");
+      // Shown in the feed, it left the box with the tap: what is there now is the next message.
+      if (!takeBack) onBodyChange("");
       // The saved message replaces it as the page re-reads; never left behind if that is slow.
       if (takeBack) window.setTimeout(takeBack, 5000);
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the

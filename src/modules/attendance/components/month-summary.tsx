@@ -188,8 +188,10 @@ export function TeamMonthList({
                     </span>
                   ) : null}
                   <span
+                    // Longer than its column (paise near ₹1 crore): it grows to the left, so every
+                    // amount in the column still ends on the same edge.
                     className={cn(
-                      "hidden text-right text-sm whitespace-nowrap tabular-nums xl:block",
+                      "hidden justify-self-end text-right text-sm whitespace-nowrap tabular-nums xl:block",
                       !pay && "text-muted-foreground",
                     )}
                     data-slot="team-month-unpaid"

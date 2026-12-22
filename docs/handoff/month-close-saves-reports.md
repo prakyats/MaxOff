@@ -24,7 +24,8 @@ None on the six page pictures: the build matches them pixel for pixel (1280 and 
 - The close's confirmation says what is saved: "Revenue, Month, Tasks by person and Client work".
 - Days undecided at the close: "2½ days not decided at close" with who, in place of the way to Approvals.
 - At 200% text the line wraps under the month's name (the sample's was cut at 360 to 390 px).
-- The header's one line lost two words on **every** month, since the loading screen shares it: "live" on Month, "now" on Client work.
+- The header's one line lost two words on **every** month, since the loading screen shares it: "live" on Month, "now" on Client work (the advisor, 23 Dec:
+  they stay gone, as in the approved pictures).
 
 ## Stays live on a closed month
 Expenses to pay and Month's "To pay"; a person's own month (People → person → Month), which a row of Month opens; a client's page; Where work is
@@ -43,7 +44,10 @@ Cost on the measure seed (154 people, 7,200 deliverables): close 0.22 s, the clo
 The builder prepares staging first, with the walk job as the Owner: `month-close-items` (October and November can be closed), `month-close` (closes
 October by taps and checks the three pages, the line, Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October
 changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for him.
-1. Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."** Close it.
+**Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
+Revenue.
+1. **On the test copy:** Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."**
+   Close it.
 2. Reports → Tasks by person → Month → November: **"Closed ‹today› · saved figures"** by its name. Open and Overdue are November's tasks only.
 3. Reports → Month, and Client work (By client, then By Admin), at November: the same line.
 4. On the phone, tap the month's name on any of them: Month close opens. Back: the page you came from.
