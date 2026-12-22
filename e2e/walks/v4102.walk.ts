@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { animationsSettled, expectNoHorizontalScroll, hydrated } from "../helpers";
+import { HOME, justLooking } from "./role";
 
 /**
  * v4.10.2 "Every tap counts", walked on its branch preview as the walk's role
@@ -9,7 +10,6 @@ import { animationsSettled, expectNoHorizontalScroll, hydrated } from "../helper
  * a message, a hand-in) is the specs' on the local stack and the Owner's own on a real phone.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
-const HOME = ROLE === "staff" ? "my-day" : "today";
 const back = (page: Page) => page.locator('[data-slot="page-back"]:visible');
 
 async function press(target: Locator, project: string): Promise<void> {
@@ -31,16 +31,25 @@ async function watchForEmptyPage(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => Number(sessionStorage.getItem("empty") ?? 0));
 }
 
+// "Started working?" would cover the first taps of an Admin or a Crew member whose day is not
+// started: answered once, it stays away for the rest of the test.
+test.beforeEach(async ({ page }) => {
+  if (ROLE === "owner") return;
+  await page.goto(HOME);
+  await hydrated(page);
+  await justLooking(page);
+});
+
 test("tapped the moment they can be, the tabs open one after the other, never on an empty page", async ({
   page,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const emptyFrames = await watchForEmptyPage(page);
-  await page.goto(`/${HOME}`, { waitUntil: "commit" });
-  for (const tab of ["tasks", "calendar", HOME]) {
-    await press(page.locator(`[data-nav="${tab}"]:visible`).first(), info.project.name);
-    await expect(page).toHaveURL(new RegExp(`/${tab}$`));
+  await page.goto(HOME, { waitUntil: "commit" });
+  for (const path of ["/tasks", "/calendar", HOME]) {
+    await press(page.locator(`[data-nav="${path.slice(1)}"]:visible`).first(), info.project.name);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
   }
   await hydrated(page);
   await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
