@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { inTurn as InTurn } from "./idle-queue";
+import { LAZY_FAILED_EVENT } from "./lazy-failed";
 
 /**
  * The parts a page loads after itself take turns (`idle-queue.ts`): the browser's idle moments are
@@ -10,6 +11,8 @@ let inTurn: typeof InTurn;
 /** The idle callbacks asked for and not yet given. */
 let idle: Array<() => void>;
 let loaded: string[];
+/** What the window was told did not load. */
+let lost: unknown[];
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 /** Gives the page one idle moment and lets what it started settle. */
@@ -37,7 +40,10 @@ async function fresh(withIdle: boolean): Promise<void> {
   vi.useFakeTimers();
   idle = [];
   loaded = [];
+  lost = [];
   vi.stubGlobal("window", {
+    dispatchEvent: (event: CustomEvent) =>
+      event.type === LAZY_FAILED_EVENT && lost.push(event.detail),
     setTimeout: (run: () => void, ms: number) => setTimeout(run, ms),
     clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
     ...(withIdle ? { requestIdleCallback: (run: () => void) => idle.push(run) } : {}),
@@ -112,18 +118,26 @@ describe("inTurn: the after-page parts, one idle moment each", () => {
     expect(loaded).toEqual(["once", "next screen"]);
   });
 
-  it("never loads a part whose screen was left, and a failed one does not stop the rest", async () => {
-    inTurn(() => {
-      loaded.push("offline");
-      return Promise.reject(new Error("offline"));
-    }, {});
+  it("never loads a part whose screen was left", async () => {
     const leave = inTurn(part("gone"), {});
     inTurn(part("kept"), {});
     leave();
     await idleMoment();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(loaded).toEqual(["kept"]);
+  });
+
+  it("tells the window of a file that did not load, once, and the rest still get their turn", async () => {
+    inTurn(() => {
+      loaded.push("offline");
+      return Promise.reject(new Error("offline"));
+    }, {});
+    inTurn(part("next"), {});
+    await idleMoment();
     await idleMoment();
     await vi.advanceTimersByTimeAsync(5_000);
-    expect(loaded).toEqual(["offline", "kept"]);
+    expect(loaded).toEqual(["offline", "next"]);
+    expect(lost).toEqual([new Error("offline")]);
   });
 });
 

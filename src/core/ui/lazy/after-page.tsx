@@ -22,7 +22,9 @@ import { inTurn } from "@/core/ui/lazy/idle-queue";
  * (`defaultOpen`), and the menu opens once its code is in (16 of 16).
  *
  * `load` is read once per mount: pass a module-level function. A failed import (offline, a chunk
- * from an older deploy) leaves the fallback in place; the next mount tries again.
+ * from an older deploy) leaves the fallback in place; the next mount tries again. The queue tells
+ * the window, and a chunk from an older deploy brings up "MaxOff was updated · Reload"
+ * (`reportLazyFailure`, `lazy-failed.ts`).
  */
 export function AfterPage<P extends object>({
   load,
@@ -37,12 +39,9 @@ export function AfterPage<P extends object>({
   useEffect(() => {
     let cancelled = false;
     const start = () =>
-      load().then(
-        (component) => {
-          if (!cancelled) setLoaded(() => component);
-        },
-        () => undefined,
-      );
+      load().then((component) => {
+        if (!cancelled) setLoaded(() => component);
+      });
     // At idle, one part at a time (`idle-queue.ts`): what someone may tap first.
     const stop = inTurn(start, { key: load, rank: fallback === null ? 1 : 0 });
     return () => {

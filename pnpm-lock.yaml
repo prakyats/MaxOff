@@ -166,7 +166,7 @@ overrides:
   undici@<7.30.1: ^7.30.1
 
 patchedDependencies:
-  '@opennextjs/cloudflare@1.20.6': 734a79a92c259cfac179dafd4a021ea686a17e8e3fc2fa1476f0b2fe41b10f11
+  '@opennextjs/cloudflare@1.20.6': 06e0f80da4e8ea3fb21a827d00ff47d8c3890365f93edb41c5b0d293dd7a1a88
   next@16.3.5: b04542fc4d798e7106b12e6737e8ccfac9a2f0b535b9a06b851ec2cfb90aa70e
   sonner@2.0.8: 43f6ebc077f345c27facf8f9f066a5af0aebace1c9e6c6d233426ca96ea91623
 
@@ -240,7 +240,7 @@ importers:
     devDependencies:
       '@opennextjs/cloudflare':
         specifier: 1.20.6
-        version: 1.20.6(patch_hash=734a79a92c259cfac179dafd4a021ea686a17e8e3fc2fa1476f0b2fe41b10f11)(next@16.3.5(patch_hash=b04542fc4d798e7106b12e6737e8ccfac9a2f0b535b9a06b851ec2cfb90aa70e)(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.13.6)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(supports-color@7.2.0)(wrangler@4.135.0(@types/node@24.13.6))
+        version: 1.20.6(patch_hash=06e0f80da4e8ea3fb21a827d00ff47d8c3890365f93edb41c5b0d293dd7a1a88)(next@16.3.5(patch_hash=b04542fc4d798e7106b12e6737e8ccfac9a2f0b535b9a06b851ec2cfb90aa70e)(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.13.6)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(supports-color@7.2.0)(wrangler@4.135.0(@types/node@24.13.6))
       '@playwright/test':
         specifier: ^1.63.0
         version: 1.63.0
@@ -7909,7 +7909,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.6(patch_hash=734a79a92c259cfac179dafd4a021ea686a17e8e3fc2fa1476f0b2fe41b10f11)(next@16.3.5(patch_hash=b04542fc4d798e7106b12e6737e8ccfac9a2f0b535b9a06b851ec2cfb90aa70e)(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.13.6)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(supports-color@7.2.0)(wrangler@4.135.0(@types/node@24.13.6))':
+  '@opennextjs/cloudflare@1.20.6(patch_hash=06e0f80da4e8ea3fb21a827d00ff47d8c3890365f93edb41c5b0d293dd7a1a88)(next@16.3.5(patch_hash=b04542fc4d798e7106b12e6737e8ccfac9a2f0b535b9a06b851ec2cfb90aa70e)(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.63.0)(@types/node@24.13.6)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(supports-color@7.2.0)(wrangler@4.135.0(@types/node@24.13.6))':
     dependencies:
       '@ast-grep/napi': 0.40.5
       '@dotenvx/dotenvx': 1.31.0

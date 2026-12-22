@@ -7,6 +7,10 @@ import { hydrated } from "../helpers";
  * wait for the app to be ready, then tap (375 px) or click (laptop) through it.
  */
 test("Today opens, and the Tasks tab opens Tasks", async ({ page }, info) => {
+  // No script may throw on the real Worker: wrangler's bundle once put "__name is not defined" on
+  // every page (20 Dec 2026), which no `next start` spec can show.
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/today");
   await hydrated(page);
   await expect(page).toHaveURL(/\/today/);
@@ -16,4 +20,5 @@ test("Today opens, and the Tasks tab opens Tasks", async ({ page }, info) => {
   else await tasks.first().click();
   await expect(page).toHaveURL(/\/tasks/);
   await hydrated(page);
+  expect(errors, "no script on the page threw").toEqual([]);
 });

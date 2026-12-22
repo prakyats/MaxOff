@@ -1,3 +1,5 @@
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
+
 /**
  * The parts a page loads after itself take turns (phone INP, 26 Nov 2026; ported and made safe for
  * long lists and slow networks 22 Dec 2026, fix-taps-text).
@@ -58,8 +60,10 @@ async function start(part: Part): Promise<void> {
   leave(part);
   try {
     await part.load();
-  } catch {
-    // The part keeps its stand-in; the ones behind it still get their turn.
+  } catch (error) {
+    // The part keeps its stand-in and the ones behind it still get their turn. The window is told,
+    // so a file an older deploy no longer serves brings up "MaxOff was updated" (`lazy-failed.ts`).
+    reportLazyFailure(error);
   }
 }
 

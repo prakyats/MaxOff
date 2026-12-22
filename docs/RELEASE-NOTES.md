@@ -4,6 +4,34 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
+
+**Not released yet.** Ships on its own tag after its PR run and speed gate. No screen is redesigned, no migration.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A dropped connection no longer brings up the "MaxOff was updated" card** (it could, when the live bell or pull to
+  refresh was lost to a weak signal). MaxOff asks its server first and shows the card only when there really was an
+  update.
+- **Two small notification parts no longer take the whole app away when they don't load:** the background check of this
+  device, and the "Turn on notifications" band. The page stays as it is.
+- **In a tab left open over an update,** a small part that can no longer load, such as the sidebar's names on a laptop,
+  now brings up that same card instead of doing nothing. The card never reloads by itself.
+- **Making a task:** while MaxOff checks the people's day, "Checking their day…" and what it finds ("On leave on
+  13 Jan") stand in the place of "The primary owner marks it done.". The fields below no longer jump a line when the
+  answer comes.
+- **Me → Your devices:** after you turn notifications on there, this phone says "This device" straight away. It used to
+  offer "Remove" until the next visit.
+- **Hand-in:** a left-out file is matched with Drive before it is put away.
+
+**Not in this release:** when a bigger part can't load, such as the New task form or the approvals on the Owner's Today,
+the full-page "MaxOff was updated" still takes the screen's place, on a dropped connection too.
+
+### What happens on its own
+- A script error that every page threw in the background is gone. Nothing looked different because of it.
+- MaxOff's server program is about a tenth smaller. Opening MaxOff should feel the same as before.
+- **This release touches the production smoke script:** the check after each deploy (`scripts/smoke-deploy.sh`) now fails
+  if that script error comes back.
+
 ## v6.5: Team view
 
 **Not released yet.** Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
