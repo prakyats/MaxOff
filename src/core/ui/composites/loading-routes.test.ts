@@ -102,7 +102,7 @@ describe("loading.tsx coverage", () => {
     // The Crew's rows carry a third line: who is with them and what to hand in (22 Dec 2026).
     expect(sourceOf("my-day")).toMatch(/<TaskRowsSkeleton [^>]*notes=\{2\}/);
     expect(sourceOf("my-day")).not.toContain(standIn);
-    // 6.2 / 6.3 Today, the calm rows (owner 22 Dec 2026): the Owner's approvals, his attendance and
+    // 6.2 / 6.3 Today, the calm rows (owner 22 Dec 2026): the Owner's approvals, the attendance and
     // revenue lines, Team today and the week's agenda; an Admin's strip, Needs you and Client work.
     // The full board moved to its own drill-down (`today/people`), traced there.
     expect(sourceOf("today")).toContain("TodayAttendanceRowSkeleton");

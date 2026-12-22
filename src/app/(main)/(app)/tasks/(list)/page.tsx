@@ -544,7 +544,7 @@ function Upcoming({
   upcoming: readonly UpcomingEvent[];
   line: (item: UpcomingEvent) => string;
   /** The Crew's third line: who is with them, and what to hand in. */
-  note?: (item: UpcomingEvent) => ReactNode;
+  note?: (item: UpcomingEvent) => string | null;
   whole?: RowWhole;
   labelOf: (row: TaskListRow) => string;
   unread: Readonly<Record<string, number>>;
@@ -575,12 +575,11 @@ function Upcoming({
 }
 
 /**
- * The Crew's third line (owner, 22 Dec 2026): for whom, who is with them, what to hand in; two lines
- * at most, the whole brief is on the task's page. Null when there is nothing to say.
+ * The Crew's third line (owner, 22 Dec 2026): for whom, who is with them, what to hand in; the row
+ * keeps it to two lines (`whole`), the whole brief is on the task's page.
  */
-function crewNote(...parts: readonly (string | null)[]): ReactNode {
-  const said = parts.filter(Boolean);
-  return said.length > 0 ? <span className="line-clamp-2">{said.join(" · ")}</span> : null;
+function crewNote(...parts: readonly (string | null)[]): string | null {
+  return parts.filter(Boolean).join(" · ") || null;
 }
 
 function capitalise(text: string): string {

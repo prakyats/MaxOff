@@ -197,7 +197,7 @@ export function RiskRows({
 
 /**
  * The Owner's Attention (v3.2; owner 22 Dec 2026, the calm Today): **one card, one line a row**, a
- * name and what is wrong with it. First each Admin behind on deliverables ("Vikram's clients · 2
+ * name and what is wrong with it. First each Admin behind on deliverables ("Asha's clients · 2
  * overdue", opening By Admin), then the late tasks ("17 h late"), the ones not noted, leave clashes
  * and who can't be reached, and last the emails held back. Whom a task is about is their photo; who
  * else is on it, the client and the rest are one tap in. The first five risks, then "See all".

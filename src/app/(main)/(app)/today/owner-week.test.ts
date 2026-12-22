@@ -20,11 +20,11 @@ const task = (id: string, state: State, due: string, heldAt: string | null = nul
 });
 
 describe("what the Owner's This week leaves out (nothing twice, only what is still to come)", () => {
-  it("his own tasks Needs you lists, late work, and work handed in or done", () => {
+  it("own tasks Needs you lists, late work, and work handed in or done", () => {
     const left = leftOutOfWeek({
-      listed: [{ id: "his-meeting" }],
+      listed: [{ id: "own-meeting" }],
       open: [
-        task("his-meeting", "todo", "17:00"),
+        task("own-meeting", "todo", "17:00"),
         task("late-this-morning", "in_progress", "11:00"),
         task("handed-in", "submitted", "18:00"),
         task("admin-approved", "admin_approved", "18:00"),
@@ -41,18 +41,18 @@ describe("what the Owner's This week leaves out (nothing twice, only what is sti
     expect([...left].sort()).toEqual([
       "admin-approved",
       "handed-in",
-      "his-meeting",
       "late-this-morning",
+      "own-meeting",
       "shoot-done",
       "shoot-handed-in",
     ]);
   });
 
-  it("keeps his own task that Needs you had no room for, and a held one, which is never late", () => {
+  it("keeps an own task that Needs you had no room for, and a held one, which is never late", () => {
     const left = leftOutOfWeek({
       listed: [],
       open: [
-        task("his-second", "todo", "18:00"),
+        task("own-second", "todo", "18:00"),
         task("on-hold", "todo", "11:00", istInstant(TODAY, "09:00")),
       ],
       events: [],

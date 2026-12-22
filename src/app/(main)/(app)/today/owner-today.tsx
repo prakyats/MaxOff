@@ -105,16 +105,16 @@ const TASKS_TAB = "/tasks";
  *    has waited only from a day (amber) or three (red). Routine on-time attendance days
  *    (`isRoutineDay`) fold into one row, "‹n› days, all on time · Approve all…", whose confirm sheet
  *    lists each person and start time ("Approve ‹n› days", then 6 s Undo; the Owner still decides
- *    every day, invariant 7). His own tasks due today follow (owner amendment 1 Dec), in the same
+ *    every day, invariant 7). The Owner's own tasks due today follow (owner amendment 1 Dec), in the same
  *    budget of five rows, the approvals first; then "+n more". The heading's count is
  *    `approvalsWaiting`, the same function as the Approvals tab badge.
  * 2. **Attention**, only when something is present: each Admin behind on deliverables (v3.1's
- *    `app.deliverables_by_admin`), overdue tasks (`isTaskOverdue`: never one handed in or held; his
- *    own overdue ones only here), tasks not noted, leave clashes, who can't be reached, emails held
+ *    `app.deliverables_by_admin`), overdue tasks (`isTaskOverdue`: never one handed in or held; the
+ *    Owner's own overdue ones only here), tasks not noted, leave clashes, who can't be reached, emails held
  *    back (owner amendment 1 Dec).
  * 3. **Attendance and the month's revenue**, one line each. A started day waiting for the Owner is in,
  *    never Present (`attendanceIsIn`). The revenue line (v2.5 R5) is for whoever holds `finance.view`,
- *    its amounts masked; the figures are read only when he taps Show (v2.5 review), so Today's render
+ *    its amounts masked; the figures are read only on Show (v2.5 review), so Today's render
  *    reads no money (`TodayRevenueLine`).
  * 4. **Team today** (names and times) and **This week** (when, and the name): the right column on a
  *    laptop; on a phone Team today comes after Attention and This week is last.
@@ -165,7 +165,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     // The shell's counts (the layout's own read, memoized): the one "Needs you" count.
     getSessionBundle(),
   ]);
-  // v2.5 (R5): the Owner's revenue line. It reads nothing here: its figures load on his tap
+  // v2.5 (R5): the Owner's revenue line. It reads nothing here: its figures load on the tap
   // (v2.5 review), so no amount is in Today's HTML or payload, and Today's reads are unchanged.
   const revenue = can(viewer.role, "finance.view");
   const [days, requests, notes, claims, toDecide, earlyLeave] = approvals;
@@ -444,7 +444,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {/* The Owner's own tasks due today (owner amendment 1 Dec): open, not decide.
-                        His own photo says a row is his. */}
+                        The Owner's photo says whose they are. */}
                     {mine.rows.map((row) => (
                       <FactRow
                         key={row.id}

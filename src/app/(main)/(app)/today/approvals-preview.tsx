@@ -10,8 +10,9 @@ import dynamic from "next/dynamic";
  * **Each sits in its own Suspense boundary, placed by `owner-today.tsx`** (X5, 2026-11-11): one
  * per chunk keeps a late chunk's wait to its own rows (a tap elsewhere is the app's, never a
  * whole-document load, as `me-lazy.tsx` found), and its fallback, drawn on the server, traces the
- * group's own rows (`ApprovalRowSkeletons`, the server's count): a chunk that suspends the server
- * render streams its rows a moment later, and they replace the skeleton in place, so nothing moves
+ * group's own rows (`ApprovalRowSkeletons` with their own words as bars, `approval-words.tsx`): a
+ * chunk that suspends the server render streams its rows a moment later, and they replace the
+ * skeleton in place, so nothing moves
  * (`loading-screens:790`: the list was empty, then the rows pushed the card down).
  */
 export const PreviewDays = dynamic(() =>

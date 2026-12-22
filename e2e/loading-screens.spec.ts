@@ -345,7 +345,8 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
       "first person": {
         held: '[data-slot="loading-today-people"] li',
-        settled: '[data-slot="board-row"]',
+        // Whoever didn't end yesterday comes first, when anyone didn't.
+        settled: '[data-slot="board-yesterday-row"], [data-slot="board-row"]',
       },
     },
   },
@@ -1705,11 +1706,11 @@ for (const role of ["owner", "admin", "staff"] as const) {
  * more than 30% of the width. Held at 1280 and 1440 px, the skeleton's column (`ThisWeekSkeleton`)
  * is where the page's is, on Today (the Owner) and My Day (Crew): the same left edge, width and top,
  * and its first day and first row at the page's. (My tasks' week says only what its list doesn't, so
- * its loading screen draws none: `tasks-calm.spec.ts`, owner 22 Dec 2026.) **On Today the column starts with
- * Team today** (v6.5), whose lines are as many as the people booked right now: its own heading and
- * first line are traced where they are, and This week's day and row from This week's own top. On a
- * phone My tasks shows no column at all (as live); My Day's and Today's sit under the rest (their own
- * specs).
+ * its loading screen draws none: `tasks-calm.spec.ts`, owner 22 Dec 2026.) **On Today the column
+ * starts with Team today** (v6.5), whose lines are as many as the people booked right now (22 Dec
+ * 2026): its own heading and first line are traced where they are, This week by its gap under that
+ * card, and its day and row from its own top. On a phone My tasks shows no column at all (as live); My
+ * Day's and Today's sit under the rest (their own specs).
  */
 const WEEK_COLUMN: Record<string, Point> = {
   column: { held: '[data-slot="day-week"]', settled: '[data-slot="day-week"]' },
@@ -1759,14 +1760,17 @@ const WEEK_SCREENS = [
 /** Each point's box (document coordinates) on its first visible match, or null. */
 async function boxesOf(page: Page, selectors: Record<string, string>) {
   return page.evaluate((points) => {
-    const boxes: Record<string, { x: number; y: number; width: number } | null> = {};
+    type Box = { x: number; y: number; width: number; height: number };
+    const boxes: Record<string, Box | null> = {};
     for (const [name, selector] of Object.entries(points)) {
       const element = [...document.querySelectorAll<HTMLElement>(selector)].find((candidate) => {
         const box = candidate.getBoundingClientRect();
         return box.height > 0 && candidate.checkVisibility();
       });
       const box = element?.getBoundingClientRect();
-      boxes[name] = box ? { x: box.left, y: box.top + window.scrollY, width: box.width } : null;
+      boxes[name] = box
+        ? { x: box.left, y: box.top + window.scrollY, width: box.width, height: box.height }
+        : null;
     }
     return boxes;
   }, selectors);
@@ -1801,15 +1805,16 @@ for (const width of [1280, 1440] as const) {
             await expect.poll(() => held.caught()).toBe(true);
             const underTeam = "underTeamToday" in screen;
             const trace = underTeam ? { ...WEEK_COLUMN, ...TEAM_CARD } : WEEK_COLUMN;
-            // Under Team today the week's own parts are measured from the week's top.
+            // Under Team today the week is measured from that card's end, its parts from its own top.
             const placed = async (side: "held" | "settled") => {
               const boxes = await boxesOf(page, pick(trace, side));
-              const top = boxes.week?.y ?? 0;
-              if (underTeam) {
-                for (const name of ["week", "first day", "first row"]) {
+              const { week, "team today": team } = boxes;
+              if (underTeam && week && team) {
+                for (const name of ["first day", "first row"]) {
                   const box = boxes[name];
-                  if (box) box.y -= top;
+                  if (box) box.y -= week.y;
                 }
+                week.y -= team.y + team.height;
               }
               return boxes;
             };

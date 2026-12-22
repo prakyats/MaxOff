@@ -96,7 +96,7 @@ export const CREW_GUIDE: Guide = {
                 'Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. A link in the brief shows as "(link)".',
                 "Tap anywhere on a task's row, its chip included, to open it. The whole brief and its links are there.",
                 'If a task of yours is on hold, an "On hold · n" line under the groups opens them.',
-                '"This week" is what else is coming: your events with their time, place and who they are for, your deadlines, holidays and your own leave. A task already in the groups above is not repeated. Tap a row to open it; "Calendar" opens the calendar.',
+                '"This week" is what else is coming: your events with their time, place and who they are for, your deadlines, holidays and your own leave. A task already in the groups above is not repeated, and one marked Done is no longer listed. Tap a row to open it; "Calendar" opens the calendar.',
               ],
             },
             {

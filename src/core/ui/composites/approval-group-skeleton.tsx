@@ -41,7 +41,7 @@ export function ApprovalRowsSkeleton({
 /** What a row will say and its button, where the page already knows them. */
 export type ApprovalRowWords = Pick<
   ComponentProps<typeof CompactLine>,
-  "kind" | "title" | "detail" | "waiting" | "person"
+  "kind" | "title" | "marker" | "detail" | "waiting" | "person"
 > & { button: string };
 
 /** `CompactLine`'s words as the skeleton's bars: hidden, each keeping its own place and lines. */
@@ -92,6 +92,7 @@ export function ApprovalRowSkeletons({
             lead={photo}
             kind={words.kind}
             title={words.title}
+            marker={words.marker}
             detail={words.detail}
             waiting={words.waiting}
             person={words.person ?? false}

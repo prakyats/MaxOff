@@ -8,16 +8,17 @@
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
  * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
- *   folders and files by id; a removed id is 404, a trashed one says so.
+ *   folders and files by id, with their name and type; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
  * - `PUT` on a session: `Content-Range: bytes a-b/total` appends only at the current offset (308 with
  *   `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks where it
  *   stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `remove/:id`, `trash/:id`, `daily-limit/on|off` (the next session opens are refused as
- * Google's daily upload limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every
- * Google call answers after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
+ * twice), `add/:json` (a file or folder already there), `remove/:id` (and `unremove/:id`),
+ * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
+ * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
+ * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
  * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `reset`.
@@ -76,6 +77,7 @@ let statusIncomplete = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
 const KIB256 = 256 * 1024;
+const FOLDER_MIME = "application/vnd.google-apps.folder";
 /** Each chunk PUT's answer is held this long (`slow/:ms`). */
 let slowMs = 0;
 /** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
@@ -203,12 +205,18 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|remove|unremove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
     const [, what, arg] = control;
+    // A file or folder already there (JSON: id, name, size, parents), as an earlier upload left it.
+    if (what === "add") {
+      const file = JSON.parse(decodeURIComponent(arg!)) as Omit<DriveFile, "md5" | "trashed">;
+      files.set(file.id, { ...file, md5: "", trashed: false });
+    }
     if (what === "remove") removed.add(arg!);
+    if (what === "unremove") removed.delete(arg!);
     if (what === "trash") {
       const file = files.get(arg!);
       if (file) file.trashed = true;
@@ -362,16 +370,20 @@ const server = createServer(async (req, res) => {
     }
     // The studio's top folder (connectFakeDrive's "fake-root"): there unless a spec removed it.
     if (id.startsWith("fake-root") && !removed.has(id)) {
-      return json(res, 200, { id, size: "0", md5Checksum: "", parents: [], trashed: false });
+      const mimeType = FOLDER_MIME;
+      return json(res, 200, { id, name: "MaxOff", mimeType, parents: [], trashed: false });
     }
     const file = files.get(id);
     const where = standing(id);
     if (!file || where === "gone")
       return json(res, 404, { error: { code: 404, message: "File not found" } });
+    // As Google: a folder has no size and no checksum of its own.
+    const folder = id.startsWith("folder-");
     return json(res, 200, {
       id,
-      size: String(file.size),
-      md5Checksum: file.md5,
+      name: file.name,
+      mimeType: folder ? FOLDER_MIME : "application/octet-stream",
+      ...(folder ? {} : { size: String(file.size), md5Checksum: file.md5 }),
       parents: file.parents,
       trashed: where === "trashed",
     });

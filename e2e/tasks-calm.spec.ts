@@ -185,7 +185,7 @@ test.describe("the Owner", () => {
       event_date: addISTDays(today, 3),
       event_start_at: at(3, "15:00"),
       event_end_at: at(3, "17:00"),
-      location: "Lake Road, second floor",
+      location: "Garden Lane, first floor",
     });
     await rpcAs(emailOf(info, "devika"), PASSWORD, "task_submit_done", {
       task_id: headshots,
@@ -217,7 +217,7 @@ test.describe("the Owner", () => {
     const toApprove = rowIn(needs, "headshots at the clinic");
     await expect(factOf(toApprove)).toHaveText(`Due ${dayName(3)}`);
     await expect(alertOf(toApprove)).toHaveText("To approve");
-    await expect(toApprove).not.toContainText(/Admin approved|Lake Road|Quiet Harbour|pm/);
+    await expect(toApprove).not.toContainText(/Admin approved|Garden Lane|Quiet Harbour|pm/);
     // Whose it is, read out beside the name (the photo says it to everyone else).
     await expect(toApprove.locator('[data-slot="approval-title"] .sr-only')).toHaveText(
       `, ${PEOPLE.devika}`,
@@ -227,7 +227,7 @@ test.describe("the Owner", () => {
       shows: async () => {
         const main = page.locator("main");
         await expect(main).toContainText("Admin approved · needs you");
-        await expect(main).toContainText("Lake Road, second floor");
+        await expect(main).toContainText("Garden Lane, first floor");
         await expect(main).toContainText(clientName(info));
         await expect(main).toContainText("All 14 portraits, two looks each.");
         await expect(main).toContainText(PEOPLE.devika);
@@ -296,7 +296,7 @@ test.describe("the Owner", () => {
         event_date: today,
         event_start_at: at(0, "23:00"),
         event_end_at: at(0, "23:45"),
-        location: "Church Street",
+        location: "Temple Road",
       },
     );
     await makeTask("photo picks", [ids.gayatri], at(0, "23:59"), { priority: "urgent" });
@@ -331,7 +331,7 @@ test.describe("the Owner", () => {
       expect.stringMatching(new RegExp(`^Due 12 pm ${PREFIX}captions 1( 1 new comment)?$`)),
     ]);
     expect(await linesOn(dayName(2))).toEqual([`All day ${PREFIX}site walk`]);
-    await expect(open).not.toContainText(/Church Street|Quiet Harbour|In progress|To do/);
+    await expect(open).not.toContainText(/Temple Road|Quiet Harbour|In progress|To do/);
 
     const shoot = rowIn(open, "annual day film");
     expect(await isCut(shoot.locator('[data-slot="week-row-title"]')), "the name is whole").toBe(
@@ -341,7 +341,7 @@ test.describe("the Owner", () => {
       opens: new RegExp(`/tasks/${film}$`),
       shows: async () => {
         const main = page.locator("main");
-        await expect(main).toContainText("Church Street");
+        await expect(main).toContainText("Temple Road");
         await expect(main).toContainText(clientName(info));
         await expect(main).toContainText(PEOPLE.devika);
         await expect(main).toContainText(PEOPLE.farhan);
@@ -395,7 +395,7 @@ test.describe("an Admin", () => {
       event_date: addISTDays(today, 3),
       event_start_at: at(3, "06:00"),
       event_end_at: at(3, "08:30"),
-      location: "Karwar",
+      location: "Sandy Bay",
     });
     const check = await makeTask("poster, second round", [ids.gayatri], at(2, "18:00"), {
       client_id: ids.client,
@@ -431,7 +431,7 @@ test.describe("an Admin", () => {
 
     // An upcoming shoot: when, where and who, and its state.
     const shoot = rowIn(part(page, "tasks-upcoming"), "resort drone film");
-    await expect(shoot.locator('[data-slot="task-row-meta"]')).toContainText("Karwar");
+    await expect(shoot.locator('[data-slot="task-row-meta"]')).toContainText("Sandy Bay");
     await expect(shoot.locator('[data-slot="task-row-meta"]')).toContainText("Devika");
     await expect(shoot.locator('[data-slot="badge"]')).toHaveCount(1);
     await expect(rowIn(open, "resort drone film")).toHaveCount(0);
@@ -489,7 +489,7 @@ test.describe("the Crew", () => {
         event_date: addISTDays(today, 2),
         event_start_at: at(2, "16:00"),
         event_end_at: at(2, "18:00"),
-        location: "Lake Road, second floor, past the reception",
+        location: "Garden Lane, first floor, past the reception",
       },
     );
     const teaser = await makeTask("teaser", [ids.devika], at(3, "18:00"), {
@@ -522,7 +522,7 @@ test.describe("the Crew", () => {
     const shoot = rowIn(part(page, "tasks-upcoming"), "annual day film");
     // When, where and for whom; then who is with her and what to hand in, two lines of it.
     expect(plain(await shoot.locator('[data-slot="task-row-meta"]').innerText())).toBe(
-      `${dayName(2)} · 4 – 6 pm · Lake Road, second floor, past the reception · ${clientName(info)}`,
+      `${dayName(2)} · 4 – 6 pm · Garden Lane, first floor, past the reception · ${clientName(info)}`,
     );
     const note = shoot.locator('[data-slot="task-row-note"]');
     await expect(note).toContainText("With Farhan · Two cameras, one on the gimbal. Cover");
@@ -718,13 +718,13 @@ test.describe("very large text on a phone", () => {
       page,
     }, info) => {
       test.skip(!isPhone(info), "a phone's large text");
-      await makeTask("winter menu shoot at the lakeside hotel", [ids.gayatri], at(2, "18:00"), {
+      await makeTask("new range shoot at the lakeside hall", [ids.gayatri], at(2, "18:00"), {
         client_id: ids.client,
         description: "Twelve dish photos and one reel of the latte art.",
         event_date: addISTDays(today, 2),
         event_start_at: at(2, "11:00"),
         event_end_at: at(2, "13:00"),
-        location: "Church Street",
+        location: "Temple Road",
       });
       const grade = await makeTask(
         "colour grade the lakeside teaser",

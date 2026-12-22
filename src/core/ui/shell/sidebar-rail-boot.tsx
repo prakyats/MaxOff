@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
+
 import { SIDEBAR_ID } from "./sidebar-state";
 import { startSidebarToggle } from "./sidebar-toggle";
 
@@ -20,7 +22,7 @@ export function SidebarRailBoot(): null {
       stop();
       import("./sidebar-rail").then(
         (module) => module.startSidebarTips(sidebar),
-        () => undefined,
+        reportLazyFailure,
       );
     };
     const stop = () => {

@@ -334,6 +334,18 @@ export function waitedLabel(hours: number): string {
   return `${Math.floor(hours / 24)} days`;
 }
 
+/** Whose name a row says, and how someone works here. */
+export type PersonNames = {
+  nameOf: (memberId: string) => string;
+  engagementOf: (memberId: string) => Engagement | undefined;
+};
+
+/** A person as a row names them: a freelancer reads "Asha (freelancer)" (ADR-0013). */
+export function namedPerson(memberId: string, names: PersonNames): string {
+  const name = names.nameOf(memberId);
+  return names.engagementOf(memberId) === "freelance" ? `${name} (freelancer)` : name;
+}
+
 /**
  * A row's second line: the deadline, whose it is and the client label ("Due Thu 1 Oct, 6:00 pm ·
  * Asha · Sharma Weddings"). The viewer's own task leaves their name out, as does a row that names
@@ -342,10 +354,8 @@ export function waitedLabel(hours: number): string {
  */
 export function rowMeta(
   row: Pick<TaskListRow, "dueAt" | "primaryOwnerId" | "clientId">,
-  context: {
+  context: PersonNames & {
     viewerId: string;
-    nameOf: (memberId: string) => string;
-    engagementOf: (memberId: string) => Engagement | undefined;
     clientName: (clientId: string) => string | null;
     peopleSaid?: boolean;
   },
@@ -354,10 +364,7 @@ export function rowMeta(
 ): string {
   const parts = [lead ?? deadlineLabel(row.dueAt)];
   if (row.primaryOwnerId !== context.viewerId && !context.peopleSaid) {
-    const name = context.nameOf(row.primaryOwnerId);
-    parts.push(
-      context.engagementOf(row.primaryOwnerId) === "freelance" ? `${name} (freelancer)` : name,
-    );
+    parts.push(namedPerson(row.primaryOwnerId, context));
   }
   const client = row.clientId ? context.clientName(row.clientId) : null;
   if (client) parts.push(client);

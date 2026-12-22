@@ -19,7 +19,7 @@ function shoot(id: string, state: Event["state"], date = TODAY): Event {
     eventDate: date,
     eventStartAt: istInstant(date, "11:00"),
     eventEndAt: istInstant(date, "13:00"),
-    location: "Church Street",
+    location: "Temple Road",
     clientId: "cafe",
     taskTypeId: "shoot",
     primaryOwnerId: "meera",
@@ -43,14 +43,14 @@ const week = (events: Event[], said?: ReadonlySet<string>) =>
     groups: none,
     nameOf: (id) => id,
     today: TODAY,
-    clientName: () => "Coral Lane Café",
+    clientName: () => "Corner Café",
     ...(said ? { said } : {}),
   })
     .blocks.flatMap((block) => block.rows)
     .map((row) => row.title);
 
 describe("My Day's This week: what else is still to come", () => {
-  it("a shoot she marked Done has left the list and does not come back as one to come", () => {
+  it("a shoot marked Done has left the list and does not come back as one to come", () => {
     const events = [
       shoot("handed in", "submitted"),
       shoot("approved by the Admin", "admin_approved"),
@@ -79,9 +79,9 @@ describe("My Day's This week: what else is still to come", () => {
       groups: none,
       nameOf: (id) => id,
       today: TODAY,
-      clientName: () => "Coral Lane Café",
+      clientName: () => "Corner Café",
       said: new Set(),
     });
-    expect(blocks[0]?.rows[0]?.detail).toBe("until 1 pm · Church Street · Coral Lane Café");
+    expect(blocks[0]?.rows[0]?.detail).toBe("until 1 pm · Temple Road · Corner Café");
   });
 });

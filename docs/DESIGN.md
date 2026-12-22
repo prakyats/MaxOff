@@ -25,6 +25,13 @@
   and marketing faces only.
 - **First glance, then depth** (PRODUCT §2): a screen's first view answers the role's question;
   detail is one tap deeper.
+- **Content by role** (owner 2026-12-22). MaxOff is minimal: a list row says only what that role
+  needs to act.
+  - **Owner:** the name and the one fact that drives the decision (deadline or lateness).
+  - **Admin:** name, when, who.
+  - **Crew:** everything they need to do the work (day, time, place, client).
+  - Everything else is one tap in, on the detail view. Never make a first screen busier than it was;
+    judge the whole screen, per role.
 
 ## Decisions (v1.8 V5b, the premium polish; issue #89, owner 2026-10-21/22)
 These win over anything below that disagrees (the earlier sections are brought into line as V5b
@@ -74,7 +81,8 @@ a Dark/Light toggle).
    the role's home. Skeletons trace the new layouts (a Definition of Done rule).
 8. **Wide screens.** When a list has three rows or fewer on a laptop, the right column holds "This
    week" (due dates plus own leave) on My Day, My tasks and Today instead of blank space (within
-   major change 1's conditions below).
+   major change 1's conditions below). Since the calm Tasks (owner, 22 Dec 2026) My tasks' says only
+   what its list doesn't, a holiday or own leave, and is not drawn in a week with neither.
 9. **Motion.** State transitions of 150–250 ms only (a sheet in or out, a row expanding, a toast).
    No page-load choreography.
 
@@ -88,7 +96,7 @@ a Dark/Light toggle).
   `ListRow`'s `whole`. The Crew's task rows on Tasks at every width, and an Admin's on a phone ("let
   the admin see the full … task name on the phone"): the name, the time, the place and the people take
   the lines they need. On a phone two chips stand one over the other, so the name keeps its room;
-  chips and › stay centred beside it. The Owner's one-fact rows (`CompactLine`) wrap as well.
+  chips and › stay centred beside it. (My Day's rows are the same row.)
 - Withdrawn: PP-phone-5 and the min-width part of PP-project-3. Instead, expanded rows, checklists
   and the deliverable sheet show every group and stage name in full.
 - **Leave in the laptop calendar (owner 23 Oct, #89 comment 6367337528): never an ellipsis.** A
@@ -201,8 +209,9 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 |---|---|
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
 | The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`); `whole`: its words wrap though it opens (the truncation rule) |
-| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); nothing is cut, a long name or fact wraps. The Owner's approvals, his own tasks and Attention (`FactRow`) use it, and since the calm Tasks the Owner's Needs you on Tasks; `ApprovalRowSkeletons` and `FactRowsSkeleton` trace it. A row says a name and the fact that decides it; the rest is one tap in |
+| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); a long name ends in “…” after one line there and after two on a phone, a long fact after two (whole one tap in); at very large text nothing is cut. The Owner's approvals, the Owner's own tasks and Attention (`FactRow`) use it, and since the calm Tasks the Owner's Needs you on Tasks; `ApprovalRowSkeletons` and `FactRowsSkeleton` trace it. A row says a name and the fact that decides it; the rest is one tap in |
 | Tasks by day (the calm Tasks, owner 22 Dec 2026) | `AgendaDay` / `AgendaTask` (`modules/dashboards/components/day-blocks.tsx`): a day's name, then a line a task, **when, then the name**, as This week on the Owner's Today. One word at the end only for Urgent or High, the comment bubble only with new comments. `AgendaSkeleton` traces it |
+| A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |

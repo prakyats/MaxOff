@@ -10,6 +10,7 @@ import {
 } from "@/modules/attendance";
 import { claimDetail } from "@/modules/expenses";
 import { pendingLeaveDetail } from "@/modules/leave";
+import { UnreadMarker } from "@/modules/tasks";
 
 type Member = { id: string; memberId: string };
 type Shown = {
@@ -18,7 +19,7 @@ type Shown = {
   requests: readonly (Member & Parameters<typeof pendingLeaveDetail>[0])[];
   notes: readonly (Member & Parameters<typeof noteDetail>[0])[];
   claims: readonly (Member & Parameters<typeof claimDetail>[0])[];
-  tasks: readonly { id: string; title: string; subtitle: string }[];
+  tasks: readonly { id: string; title: string; subtitle: string; unread: number }[];
 };
 
 /**
@@ -75,6 +76,7 @@ export function approvalWords(
     })),
     tasks: shown.tasks.map((task) => ({
       title: task.title,
+      marker: <UnreadMarker count={task.unread} />,
       detail: task.subtitle,
       waiting: waiting.tasks[task.id],
       button: "Approve",

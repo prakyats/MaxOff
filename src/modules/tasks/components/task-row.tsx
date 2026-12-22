@@ -23,8 +23,8 @@ import { UnreadMarker } from "./unread-marker";
  * the right the chips (the reason, "Overdue" red or "Note it" amber, then the state; PP-tasks-2,
  * PP-admin-13) and ›. A drill-down to the task's page (ARCHITECTURE §14.2 b). A server component:
  * it draws nothing a phone has to hydrate. On the Admin's Today a row has the reason's chip alone
- * (owner 22 Dec 2026): no `status`, the state is on the task's page. On the Tasks tab the Crew's rows
- * are `whole` (name and line wrap, never cut), and an Admin's on a phone (the same day).
+ * (owner 22 Dec 2026): no `status`, the state is on the task's page. The Crew's rows are `whole` on My
+ * Day and on Tasks (name and line wrap, never cut), and an Admin's on Tasks on a phone (the same day).
  */
 export function TaskRow({
   id,
@@ -38,7 +38,6 @@ export function TaskRow({
   unread = 0,
   person,
   onHold = false,
-  wrapMeta = false,
   whole = false,
   waitForTab,
 }: {
@@ -60,9 +59,11 @@ export function TaskRow({
   person?: AvatarPerson | undefined;
   /** On hold (v1.9 W8): the amber "On hold" chip stands for the state, and no flag shows. */
   onHold?: boolean;
-  /** My Day: the meta line takes a second line rather than cut the place (owner 22 Dec 2026). */
-  wrapMeta?: boolean;
-  /** The name and the meta line wrap as far as they need: everywhere, or on a phone only. */
+  /**
+   * The name and the meta line take the lines they need, never cut by the chips: `true` for the Crew,
+   * whose rows also keep to two lines of note (owner 22 Dec 2026: "for the crew, everything should be
+   * visible"), `"phone"` for an Admin's on a phone ("let the admin see the full … task name").
+   */
   whole?: RowWhole;
   /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
   waitForTab?: string;
@@ -86,14 +87,17 @@ export function TaskRow({
       titleBadge={<UnreadMarker count={unread} />}
       lead={person ? <PersonAvatar person={person} size={20} /> : undefined}
       meta={
-        <span
-          data-slot="task-row-meta"
-          className={wrapMeta ? "line-clamp-2 break-words whitespace-normal" : cut}
-        >
-          {wrapMeta || whole ? <KeepTogether text={meta} /> : meta}
+        <span data-slot="task-row-meta" className={cut}>
+          {whole ? <KeepTogether text={meta} /> : meta}
         </span>
       }
-      note={note ? <span data-slot="task-row-note">{note}</span> : undefined}
+      note={
+        note ? (
+          <span data-slot="task-row-note" className={whole === true ? "line-clamp-2" : undefined}>
+            {note}
+          </span>
+        ) : undefined
+      }
       chips={
         reason || onHold || status !== undefined ? (
           <>

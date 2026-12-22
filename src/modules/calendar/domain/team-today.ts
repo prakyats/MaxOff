@@ -25,7 +25,7 @@ export type TeamLine = {
   kind: "booked" | "free" | "leave" | "half" | "requested";
   /**
    * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). Someone away
-   * today who is still booked says so last, here and in `card` and `when`: "… · on leave today".
+   * today who is still booked says so last: "… · booked by Asha · on leave", here and in `card`.
    */
   text: string;
   /**
@@ -33,7 +33,10 @@ export type TeamLine = {
    * the type's colour dot says it; the type name goes to the tooltip and screen readers); else `text`.
    */
   card: string;
-  /** The Owner's card: a booking's time alone, "2 – 4 pm" (owner 22 Dec 2026); else `text`. */
+  /**
+   * The Owner's card: a booking's time alone, "2 – 4 pm" (owner 22 Dec 2026), or "2 – 4 pm · on leave
+   * today" when they are away too; else `text`.
+   */
   when: string;
   /** A booking's type name ("Shoot / Site Visit"), for the card's tooltip; null for anything else. */
   typeName: string | null;
@@ -42,6 +45,10 @@ export type TeamLine = {
 };
 
 const FREE_ALL_DAY = "Free all day";
+
+/** After a booking's words, each kept whole where the line wraps. */
+const HALF_DAY = "half\u00a0day";
+const ON_LEAVE = "on\u00a0leave";
 
 /** Lines shown before "Show all N" (the rest open in place: a view control, no history). */
 export const TEAM_FIRST_LINES = 5;
@@ -112,8 +119,9 @@ export function teamToday(
       const time = bookingTime(named);
       const type = named.typeName ?? BOOKING_FALLBACK_TYPE;
       // Away today and still booked: the line says both, since nothing else on the Owner's Today
-      // says who is away today (`leaveAfterToday`).
-      const off = kind === undefined ? null : kind === "half" ? "half day today" : "on leave today";
+      // says who is away today (`leaveAfterToday`). Right after a time it is "on leave today", or
+      // "2 – 4 pm · on leave" would read as the hours of the leave.
+      const off = kind === undefined ? null : kind === "half" ? HALF_DAY : ON_LEAVE;
       const card = [time, byWords(named.by, options.shortName ?? asGiven), off]
         .filter(Boolean)
         .join(" · ");
@@ -124,7 +132,7 @@ export function teamToday(
           kind: "booked",
           text: `${type} ${card}`,
           card,
-          when: [time, off].filter(Boolean).join(" · "),
+          when: off ? `${time} · ${off}\u00a0today` : time,
           typeName: type,
           color: named.color,
         },

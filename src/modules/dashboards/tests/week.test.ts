@@ -327,9 +327,9 @@ describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
             { id: "all", title: "Expo", startAt: null },
             {
               id: "e",
-              title: "Winter menu shoot",
+              title: "New range shoot",
               startAt: "2026-10-09T05:30:00.000Z",
-              detail: "Church Street",
+              detail: "Temple Road",
             },
           ],
         },
@@ -345,7 +345,7 @@ describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
       today: TODAY,
     });
     expect(agenda(blocks)).toEqual([
-      "Today: All day Expo | 11 am Winter menu shoot | Due 6 pm Task 1",
+      "Today: All day Expo | 11 am New range shoot | Due 6 pm Task 1",
       "Mon 12 Oct: Holiday Diwali",
       "Tue 13 Oct: On leave Asha | Half day Ravi Kumar",
       "Wed 14 Oct: On leave Prakyat until Thu 15",
@@ -431,7 +431,7 @@ describe("withoutSaid (nothing twice: the page's own list and its week)", () => 
         holiday: "Diwali",
         due: dueOn("2026-10-09", 2),
         events: [
-          { id: "said", title: "Winter menu shoot", startAt: null },
+          { id: "said", title: "New range shoot", startAt: null },
           { id: "kept", title: "Expo", startAt: null },
         ],
       },

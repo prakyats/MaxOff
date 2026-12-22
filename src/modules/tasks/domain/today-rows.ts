@@ -1,6 +1,7 @@
 import { addISTDays, formatIST, formatTime, type ISODate, toISTDate } from "@/core/time";
 
-import type { TaskListRow } from "./lists";
+import { linkSegments } from "./links";
+import { namedPerson, type PersonNames, type TaskListRow } from "./lists";
 import { activeAssignees, deadlineLabel } from "./task";
 import { namedPeople } from "./upcoming";
 
@@ -40,18 +41,19 @@ export function ownTaskFact(row: Pick<TaskListRow, "dueAt" | "event">, today: IS
 
 /**
  * An Admin's task someone has not noted past the escalation: when it is, then whoever still has to
- * note it, the longest waiting first ("Today · 11 am – 1 pm · Meera, Kiran +1"); the row's chip says
- * for how long. `lead` is an event's day and time (`eventDayTime`).
+ * note it, the longest waiting first ("Today · 11 am – 1 pm · Meera, Kiran +1"), a freelancer marked
+ * as on every row; the row's chip says for how long. `lead` is an event's day and time
+ * (`eventDayTime`).
  */
 export function notNotedMeta(
   row: Pick<TaskListRow, "dueAt">,
   waitingOn: readonly { memberId: string }[],
-  nameOf: (memberId: string) => string,
+  names: PersonNames,
   lead: string | undefined,
 ): string {
   const who = namedPeople(
     waitingOn.map((person) => person.memberId),
-    nameOf,
+    (id) => namedPerson(id, names),
   );
   return [lead ?? deadlineLabel(row.dueAt), who].filter(Boolean).join(" · ");
 }
@@ -84,8 +86,11 @@ export const ROW_BRIEF_MAX = 240;
  * pasted address is "(link)": it opens from the task's page, and in full it would push out the words.
  */
 export function rowBrief(description: string | null): string | null {
-  const words = (description ?? "")
-    .replace(/\bhttps?:\/\/\S+/gi, "(link)")
+  const words = linkSegments(description ?? "")
+    .map((part) => (part.kind === "link" ? "(link)" : part.text))
+    .join("")
+    // One written in brackets already has its own.
+    .replaceAll("((link))", "(link)")
     .replace(/\s+/g, " ")
     .trim();
   if (words === "") return null;

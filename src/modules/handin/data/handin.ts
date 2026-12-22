@@ -13,10 +13,12 @@ import {
 import {
   driveFileFacts,
   driveFilesSeen,
+  driveLeftOutInFolder,
   driveMoveToEarlier,
   driveSetTrashed,
   driveSettleLeftOut,
   earlierName,
+  NotTheRecordedFileError,
   openUploadSession,
   unsealSession,
 } from "@/core/drive/upload-session";
@@ -434,23 +436,21 @@ export async function finishFile(input: {
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
   if (file.state === "done") return "done";
-  if (file.state === "left_out") {
-    // Left out while its last chunk was answering (the owner's re-walk, 19 Dec 2026): the file is in
-    // Drive, so the Leave out owes a trash; it is never part of the version.
-    const { data: owed, error: owedError } = await service.rpc("handin_left_out_finished", {
-      p_file_id: input.fileId,
-      p_drive_file_id: input.driveFileId,
-    });
-    if (owedError) throw owedError;
-    if (owed) await runCleanup(input.fileId);
-    return "failed";
-  }
   const { data: task, error: taskError } = await service
     .from("tasks")
     .select("org_id")
     .eq("id", file.task_id)
     .single();
   if (taskError) throw taskError;
+  if (file.state === "left_out") {
+    // It is never part of the version; if it did reach Drive, it goes to the trash.
+    await settleLeftOutAgain(input.fileId, {
+      orgId: task.org_id,
+      size: Number(file.size_bytes),
+      parentId: file.drive_parent_id,
+    });
+    return "failed";
+  }
   const facts = await driveFileFacts({
     service,
     orgId: task.org_id,
@@ -478,6 +478,46 @@ export async function finishFile(input: {
   return outcome === "done" ? "done" : "failed";
 }
 
+/**
+ * A finish call for a file already left out (the owner's re-walk, 19 Dec 2026): its last chunk was
+ * answering meanwhile, so it may be in Drive after all, and the Leave out then owes a trash. The
+ * call only means "look again"; which file it is, Google says: the session when the Leave out still
+ * owes that step, otherwise the file's own folder. Not there, or not certain: nothing is moved.
+ */
+async function settleLeftOutAgain(
+  fileId: string,
+  file: { orgId: string; size: number; parentId: string | null },
+): Promise<void> {
+  // Left out before a session was opened (no folder yet): nothing of it can be in Drive.
+  if (!file.parentId) return;
+  const service = createServiceSupabase();
+  const { data: rows, error } = await service.rpc("handin_file_drive", { p_file_id: fileId });
+  if (error) throw error;
+  const drive = rows?.[0];
+  if (drive?.cleanup === "cancel") {
+    await runCleanup(fileId);
+    return;
+  }
+  // Its trash or its Put back is owed or done already.
+  if (!drive || drive.cleanup || drive.trashed_at) return;
+  const found = await driveLeftOutInFolder({
+    service,
+    orgId: file.orgId,
+    size: file.size,
+    parentId: file.parentId,
+    name: drive.drive_name ?? "",
+    fetchImpl: fetch,
+    now: systemClock(),
+  });
+  if (!("finished" in found)) return;
+  const { data: owed, error: owedError } = await service.rpc("handin_left_out_finished", {
+    p_file_id: fileId,
+    p_drive_file_id: found.finished,
+  });
+  if (owedError) throw owedError;
+  if (owed) await runCleanup(fileId);
+}
+
 /** What a Leave out, a Put back or a Try again did in Drive (owner 18 Dec 2026). */
 export type CleanupOutcome =
   | { step: "none" }
@@ -488,8 +528,24 @@ export type CleanupOutcome =
       checkDrive?: true;
     };
 
-/** The recorded reason of a Leave out that could not tell which file in Drive was it. */
+/** The recorded reason of a Leave out or Put back that could not tell which file in Drive was it. */
 const CHECK_DRIVE = "check_drive";
+
+/**
+ * Not certain which file in Drive it is (advisor's guard, 19 Dec 2026): nothing is moved on a guess;
+ * the step still owed is recorded as "check Drive" and the person is told so.
+ */
+async function recordCheckDrive(
+  service: ReturnType<typeof createServiceSupabase>,
+  fileId: string,
+): Promise<void> {
+  const { error } = await service.rpc("handin_cleanup_done", {
+    p_file_id: fileId,
+    p_ok: false,
+    p_error: CHECK_DRIVE,
+  });
+  if (error) throw error;
+}
 
 /**
  * The Drive step a file is owed after Leave out or Put back (owner 18 Dec 2026), done by the Worker
@@ -529,14 +585,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         now: systemClock(),
       });
       if ("checkDrive" in settled) {
-        // Not certain which file it is (advisor's guard): nothing is trashed on a guess; the record
-        // says "left out, check Drive" and the person is told so. Try again would find the same.
-        const { error: checkError } = await service.rpc("handin_cleanup_done", {
-          p_file_id: fileId,
-          p_ok: false,
-          p_error: CHECK_DRIVE,
-        });
-        if (checkError) throw checkError;
+        await recordCheckDrive(service, fileId);
         return { step: "cancel", ok: false, checkDrive: true };
       }
       if ("finished" in settled) {
@@ -556,12 +605,22 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         service,
         orgId: orgRow.org_id,
         driveFileId,
+        recorded: {
+          name: file.drive_name,
+          sizeBytes: Number(orgRow.size_bytes),
+          parentId: file.drive_parent_id,
+        },
         trashed: done === "trash",
         fetchImpl: fetch,
         now: systemClock(),
       });
     }
   } catch (caught) {
+    if (caught instanceof NotTheRecordedFileError) {
+      // Only the row's own file is ever put away or brought back.
+      await recordCheckDrive(service, fileId);
+      return { step: done, ok: false, checkDrive: true };
+    }
     ok = false;
     problem = caught instanceof Error ? caught.message.slice(0, 200) : "Drive did not answer.";
     captureException(caught);

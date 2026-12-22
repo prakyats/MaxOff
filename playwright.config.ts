@@ -413,6 +413,9 @@ export default defineConfig({
       timeout: 300_000,
       env: {
         NEXT_PUBLIC_SUPABASE_URL: HOLD_PROXY_URL,
+        // A build id, as every deployed build and CI's have (`core/lib/deployment-id.ts`): "local" is
+        // never compared with the server's, so a deploy could not be played (`stale-chunk.spec.ts`).
+        GITHUB_SHA: process.env.GITHUB_SHA ?? "e2e",
         // File storage (3.3): every e2e run uploads to the local MinIO (`pnpm storage:start`,
         // docker-compose.storage.yml); these are its throwaway values, the same as .env.example.
         S3_ENDPOINT: process.env.S3_ENDPOINT ?? "http://127.0.0.1:9000",
