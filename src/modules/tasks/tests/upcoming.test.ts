@@ -6,6 +6,7 @@ import type { EventTask } from "../domain/dashboards";
 import { type MyGroup, type MyTaskItem, rowMeta, type TaskListRow } from "../domain/lists";
 import type { TaskState } from "../domain/types";
 import {
+  eventDayTime,
   eventLead,
   eventOf,
   upcomingEvents,
@@ -200,6 +201,14 @@ describe("eventOf and eventLead (S2: every role's rows)", () => {
       "Fri 13 Nov · 2 – 4 pm",
     );
     expect(eventLead(row("plain"), TODAY)).toBeUndefined();
+  });
+
+  it("leaves the place out on an Admin's Today (owner 22 Dec 2026: name, when, who)", () => {
+    expect(eventDayTime(shootRow("s"), TODAY)).toBe("Today · 2 – 4 pm");
+    expect(eventDayTime(shootRow("s", { startAt: null, endAt: null }), TODAY)).toBe(
+      "Today · All day",
+    );
+    expect(eventDayTime(row("plain"), TODAY)).toBeUndefined();
   });
 });
 

@@ -16,6 +16,7 @@ import {
   WEEK_ROWS_SHOWN,
   weekBlocks,
   type WeekDay,
+  withoutSaid,
 } from "../domain/week";
 
 const TODAY = "2026-10-09"; // a Friday
@@ -419,5 +420,29 @@ describe("leaveAfterToday (who is away today is Team today's)", () => {
       ),
     ).toEqual(["anna 10", "ravi 10"]);
     expect(leaveAfterToday([], TODAY)).toEqual([]);
+  });
+});
+
+describe("withoutSaid (nothing twice: the page's own list and its week)", () => {
+  it("leaves out the tasks the page already says, events and deadlines alike, and nothing else", () => {
+    const days = week({
+      "2026-10-09": {
+        holiday: "Diwali",
+        due: dueOn("2026-10-09", 2),
+        events: [
+          { id: "said", title: "Winter menu shoot", startAt: null },
+          { id: "kept", title: "Expo", startAt: null },
+        ],
+      },
+    });
+    const first = days[0]!.due[0]!;
+    const left = withoutSaid(days, new Set(["said", first.id]));
+    expect(left).toHaveLength(days.length);
+    expect(left[0]).toMatchObject({ date: "2026-10-09", holiday: "Diwali" });
+    expect(left[0]!.events.map((event) => event.id)).toEqual(["kept"]);
+    expect(left[0]!.due.map((task) => task.id)).toEqual([days[0]!.due[1]!.id]);
+    // The days handed in are left as they were.
+    expect(days[0]!.events).toHaveLength(2);
+    expect(withoutSaid(days, new Set())).toEqual(days);
   });
 });

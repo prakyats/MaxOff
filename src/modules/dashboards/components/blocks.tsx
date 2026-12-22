@@ -121,6 +121,8 @@ export function LinkRow({
   trailing?: ReactNode;
   tab?: boolean;
 }) {
+  // At large text the marker drops under the title; with none, the › keeps its place beside it.
+  const className = cn(trailing ? "flex-wrap" : undefined, ROW);
   const content = (
     <>
       {icon ? <span className="text-muted-foreground shrink-0">{icon}</span> : null}
@@ -137,11 +139,11 @@ export function LinkRow({
   return (
     <li data-slot={slot}>
       {tab ? (
-        <Link href={href} className={cn("pressable-row flex-wrap", ROW)}>
+        <Link href={href} className={cn("pressable-row", className)}>
           {content}
         </Link>
       ) : (
-        <DrillLink href={href} className={cn("flex-wrap", ROW)}>
+        <DrillLink href={href} className={className}>
           {content}
         </DrillLink>
       )}
@@ -183,7 +185,14 @@ export function ApprovalPersonRow({
         <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
           <CompactLine avatar={person} title={name} detail={detail} waiting={waiting} person />
         </span>
-        <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
+        {/* Drawn as the rows' buttons beside it, 44 px on a phone too (the whole row is the link). */}
+        <span
+          className={cn(
+            buttonVariants({ variant: "secondary" }),
+            APPROVAL_ROW_BUTTON,
+            "h-11 md:h-8",
+          )}
+        >
           Review
         </span>
       </Link>

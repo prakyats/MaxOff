@@ -111,7 +111,7 @@ export async function TeamToday({
         </DrillLink>
       }
     >
-      <div className="group/team border-border bg-card shadow-raised min-w-0 overflow-hidden rounded-lg border">
+      <div className="group/team border-border bg-card shadow-raised @container/team min-w-0 overflow-hidden rounded-lg border">
         <ul aria-label="Who is on what today" className="divide-border flex flex-col divide-y">
           {first.map((row) => (
             <Row key={row.key} row={row} short={short} forOwner={forOwner} />
@@ -143,8 +143,9 @@ export async function TeamToday({
   );
 }
 
-/** A line's box, shared with its skeleton: 40 px. */
-const ROW = "flex min-h-10 min-w-0 items-center gap-2 px-4 py-2 text-sm";
+/** A line's box, shared with its skeleton: 40 px. At very large text the words go under the name. */
+const ROW =
+  "flex min-h-10 min-w-0 items-center gap-x-2 px-4 py-2 text-sm @max-[14rem]/team:flex-wrap";
 
 function Row({
   row,
@@ -208,7 +209,10 @@ function Line({
       data-member={line.memberId}
       className={cn(ROW, forOwner && "justify-between")}
     >
-      <span className="flex max-w-[60%] shrink-0 items-center gap-2 font-medium" title={line.name}>
+      <span
+        className="flex max-w-[60%] shrink-0 items-center gap-2 font-medium @max-[14rem]/team:max-w-full"
+        title={line.name}
+      >
         {line.color ? (
           <span
             aria-hidden

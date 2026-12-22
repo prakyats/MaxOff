@@ -3,7 +3,7 @@ import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./
 import { STATUS_LABELS } from "./choices";
 import { clockTime, historyDate } from "./history";
 import { displayName } from "@/core/lib/display-name";
-import { formatIST, formatTime, istDayStart } from "@/core/time";
+import { formatShortDay, formatTime } from "@/core/time";
 
 /**
  * The Owner's side of attendance (task 2.4, WORKFLOWS §1 "Settled in 2.4"): the days waiting in
@@ -150,14 +150,19 @@ export function pendingSubtitle(day: PendingDay, today: string): string {
 }
 
 /**
- * The Owner's Today compact row's first meta line, what and when (owner 2026-10-09): "Present ·
- * today, started 10:12", "Absent (proposed) · Thu 8 Oct". Short enough for a 375px row beside its
- * button, so nothing in it is ever cut short; the clock is IST, 24-hour, as This week's events.
+ * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
+ * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
+ * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
+ * An earlier day's start is in the review panel, one tap in.
  */
 export function pendingDetail(day: PendingDay, today: string): string {
-  const date = day.workDate === today ? "today" : formatIST(istDayStart(day.workDate), "EEE d MMM");
-  const started = day.startedAt ? `, started ${formatTime(day.startedAt)}` : "";
-  return `${pendingLabel(day)} · ${date}${started}`;
+  const when =
+    day.workDate !== today
+      ? formatShortDay(day.workDate, today)
+      : day.startedAt
+        ? `started ${formatTime(day.startedAt)}`
+        : "today";
+  return `${pendingLabel(day)} · ${when}`;
 }
 
 /** "Approved Asha's present", for the Undo toast. */

@@ -25,16 +25,15 @@ import {
   submitClaimSchema,
 } from "../domain/schemas";
 
-describe("claimDetail: the Owner's Today row's first meta line (owner 2026-10-09)", () => {
+describe("claimDetail: the Owner's Today row's one fact (owner 22 Dec 2026)", () => {
   const claim = {
     amount: 385,
     categoryName: "Food",
-    expenseDate: "2026-10-08",
     receiptFileId: null as string | null,
   };
-  it("says the amount, the category, the day, and a missing receipt", () => {
-    expect(claimDetail(claim)).toBe("₹385 · Food · Thu 8 Oct · No receipt");
-    expect(claimDetail({ ...claim, receiptFileId: "f" })).toBe("₹385 · Food · Thu 8 Oct");
+  it("says how much, what for, and a missing receipt", () => {
+    expect(claimDetail(claim)).toBe("₹385 · Food · No receipt");
+    expect(claimDetail({ ...claim, receiptFileId: "f" })).toBe("₹385 · Food");
   });
 });
 

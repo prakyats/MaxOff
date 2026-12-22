@@ -71,7 +71,8 @@ export function TodayAttendanceRow({ summary, late }: { summary: TodaySummary; l
                 data-fact={key}
                 data-tone={tone}
                 className={cn(
-                  "inline-flex items-center gap-1.5 whitespace-nowrap",
+                  // Whole on a line of its own first; at very large text its words wrap.
+                  "inline-flex items-center gap-1.5",
                   tone !== "neutral" && "text-foreground",
                 )}
               >

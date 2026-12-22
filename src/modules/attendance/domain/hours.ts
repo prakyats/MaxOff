@@ -274,16 +274,19 @@ export function earlyLeaveTitle(request: EarlyLeaveRequest): string {
 }
 
 /**
- * The Owner's Today row's what-and-when line (v1.9 W4 Q2; the waiting time is the row's own line):
- * "Leave at 4:30 pm · “Doctor's appointment”", or "Ended 4:40 pm, Mon 2 Nov · “Family function”".
+ * The Owner's Today row's one fact beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec
+ * 2026): when ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). Their reason is one
+ * tap in, on Approvals' own row.
  */
 export function earlyLeavePreviewDetail(
   request: EarlyLeaveRequest,
+  today: string,
   dateLabel: (date: string) => string,
 ): string {
-  return request.state === "waiting"
-    ? `Leave at ${timeOf(request.requestedAt)} · “${request.reason}”`
-    : `Ended ${timeOf(request.leftAt ?? request.requestedAt)}, ${dateLabel(request.workDate)} · “${request.reason}”`;
+  const at = timeOf(
+    request.state === "waiting" ? request.requestedAt : (request.leftAt ?? request.requestedAt),
+  );
+  return request.workDate === today ? at : `${dateLabel(request.workDate)}, ${at}`;
 }
 
 /** "Doctor's appointment at 5 · waiting 12 min", "Asked at 3:30 pm · "Family function"". */

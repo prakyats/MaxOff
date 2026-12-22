@@ -310,32 +310,38 @@ describe("the Attendance group's rows", () => {
     );
   });
 
-  it("writes the Owner's Today row's first meta line, what and when, short (owner 2026-10-09)", () => {
-    // A proposed absence from the 23:59 job: no start.
+  it("writes the Owner's Today row's one fact, what and when (22 Dec 2026)", () => {
+    // A proposed absence from the 23:59 job: which day.
     expect(
       pendingDetail(
         pending({ submittedChoice: null, finalStatus: "absent", workDate: "2026-10-08" }),
         "2026-10-09",
       ),
-    ).toBe("Absent (proposed) · Thu 8 Oct");
-    // Today's day, started at 10:12 IST (04:42Z).
+    ).toBe("Absent (proposed) · Thu 8");
+    // Today's day, started at 10:12 IST (04:42Z): the start is why it is not among the on-time ones.
     expect(
       pendingDetail(
         pending({ workDate: "2026-10-09", startedAt: "2026-10-09T04:42:00Z" }),
         "2026-10-09",
       ),
-    ).toBe("Present · today, started 10:12 am");
-    // An afternoon start reads on the 24-hour clock, as This week's events.
+    ).toBe("Present · started 10:12 am");
+    // An earlier day says the day alone (its start is in the review panel), another month's its month.
     expect(
       pendingDetail(
         pending({ workDate: "2026-10-07", startedAt: "2026-10-07T08:35:00Z" }),
         "2026-10-09",
       ),
-    ).toBe("Present · Wed 7 Oct, started 2:05 pm");
-    // Short enough for a 375px row beside its button (about 36 characters at 12px).
+    ).toBe("Present · Wed 7");
+    expect(pendingDetail(pending({ workDate: "2026-09-30" }), "2026-10-01")).toBe(
+      "Present · Wed 30 Sep",
+    );
+    // Today with no start (a half day chosen before it began).
     expect(
-      pendingDetail(pending({ submittedChoice: null, finalStatus: "absent" }), "2026-10-09").length,
-    ).toBeLessThanOrEqual(36);
+      pendingDetail(
+        pending({ workDate: "2026-10-09", submittedChoice: "half_day", startedAt: null }),
+        "2026-10-09",
+      ),
+    ).toBe("Half day · today");
   });
 
   it("orders oldest first: by date, then by when it was sent", () => {

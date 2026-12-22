@@ -361,7 +361,12 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       <Suspense
                         fallback={<ApprovalRowSkeletons rows={shown.early.length} avatars />}
                       >
-                        <PreviewEarly requests={shown.early} waiting={waiting.early} />
+                        <PreviewEarly
+                          requests={shown.early}
+                          today={today}
+                          waiting={waiting.early}
+                          names={shortNames}
+                        />
                       </Suspense>
                     ) : null}
                     {routine.length > 0 ? (
@@ -415,6 +420,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       >
                         <PreviewNotes
                           notes={shown.notes}
+                          today={today}
                           waiting={waiting.notes}
                           names={shortNames}
                           preview

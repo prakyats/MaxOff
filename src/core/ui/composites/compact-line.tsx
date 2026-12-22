@@ -60,7 +60,8 @@ function withoutKind(kind: string | undefined, detail: ReactNode): ReactNode {
  * the name on the left and the fact on the right beside the button; narrower (a phone, large text)
  * the name comes first, in full up to two lines, then the fact. The fact is the kind and what
  * ("Leave · Thu 24 – Sat 26"), a deadline ("Due Mon 21 Dec"), and a dot with words ("Waiting 1 day"
- * amber, "17 h late" red). Everything else is one tap in.
+ * amber, "17 h late" red). Everything else is one tap in. At very large text (a line under 10 rem)
+ * nothing is cut: the words wrap as far as they need.
  */
 export function CompactLine({
   kind,
@@ -105,7 +106,7 @@ export function CompactLine({
         >
           <span
             data-slot="approval-title"
-            className="line-clamp-2 min-w-0 text-sm font-medium break-words @min-[26rem]/line:line-clamp-1"
+            className="line-clamp-2 min-w-0 text-sm font-medium break-words @max-[10rem]/line:line-clamp-none @min-[26rem]/line:line-clamp-1"
           >
             {title}
           </span>
@@ -116,11 +117,15 @@ export function CompactLine({
             className={cn(
               "text-muted-foreground min-w-0 text-sm break-words @min-[26rem]/line:shrink-0 @min-[26rem]/line:text-right",
               // Two lines before an ellipsis (owner, v3.4); a refusal is always read in full.
-              !detailError && "line-clamp-2",
+              !detailError && "line-clamp-2 @max-[10rem]/line:line-clamp-none",
               person &&
                 "order-last basis-full @min-[26rem]/line:order-none @min-[26rem]/line:basis-auto",
-              // The name keeps its share of the line beside a long fact.
-              wait ? "@min-[26rem]/line:max-w-[40%]" : "@min-[26rem]/line:max-w-[60%]",
+              // The title keeps its share of the line beside a long fact (a first name needs less).
+              !wait
+                ? "@min-[26rem]/line:max-w-[60%]"
+                : person
+                  ? "@min-[26rem]/line:max-w-[50%]"
+                  : "@min-[26rem]/line:max-w-[40%]",
             )}
           >
             {kind ? <span data-slot="approval-kind">{kind}</span> : null}

@@ -79,8 +79,8 @@ export function PendingClaimsGroup({
             name: claim.memberName,
             avatarFileId: claim.memberAvatarFileId ?? null,
           },
-          // A compact row has no status word of its own: a missing receipt joins its first meta
-          // line ("₹385 · Food · Thu 8 Oct · No receipt").
+          // A compact row has no status word of its own: a missing receipt joins its one fact
+          // ("₹385 · Food · No receipt").
           subtitle: preview
             ? claimDetail(claim)
             : `${formatRupees(claim.amount)} · ${claim.categoryName} · ${claimDate(claim.expenseDate)}`,

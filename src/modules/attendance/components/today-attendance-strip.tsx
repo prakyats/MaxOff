@@ -84,7 +84,8 @@ export async function TodayAttendanceStrip({
       <Link
         href={HISTORY_HREF}
         aria-label={`Today's attendance: ${strip.text}`}
-        className="pressable-row focus-visible:ring-ring flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pl-3 outline-none select-none focus-visible:ring-2"
+        // At least 10 rem for the words: at large text the button drops under them, to the right.
+        className="pressable-row focus-visible:ring-ring flex min-h-11 min-w-[min(100%,10rem)] flex-1 items-center gap-2 rounded-lg pl-3 outline-none select-none focus-visible:ring-2"
       >
         {leave ? (
           <PalmtreeIcon
@@ -111,7 +112,7 @@ export async function TodayAttendanceStrip({
           slow or failed line after Start day wraps to a full row under the strip's text rather
           than widening the cell past a phone's width (v1.0.0 review). */}
       {strip.action ? (
-        <div className="contents">
+        <div className="contents [&>button]:ml-auto">
           <StripActionButton
             action={strip.action}
             workDate={today.workDate}
