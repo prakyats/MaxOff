@@ -35,13 +35,12 @@ The first release that is approved and green takes the next slot; the advisor ha
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | ci: faster tests | `ci-balance`, PR #243 | **merged 22 Dec** (f2212d4): shards split by measured time; the required check answers before the report is merged; no head tested twice. Merge to staging live: 7 min 25 s | nothing | `docs/handoff/ci-balance.md` |
-| ci: tests that fail now and then | `fix-flaky-specs` | tests and CI only: aborted page loads after a closing sheet, the pretend Google's crash, and slow-tap reds that say their own cause | its push, after tonight's releases | `docs/handoff/fix-flaky-specs.md` |
 | ci: staging tools | `ci-staging-tools` (local) | shared tools for the staging jobs; nothing in the app | one push with the phone timings | on the branch |
 | Phone timings | `phone-speed` (local) | built: how long each screen takes on real phones, per version; timings only, no person, kept 30 days | review → one push with the staging tools | on the branch |
 | **v4.10.2** small fixes | `fix-taps-text` (local) | slow and lost first taps, a deliverable's Mark done tapped in a page's first moment, the empty page after a quick tap, large text on phones, the chat message, month-end database tests | check → push (advisor approval) → PR run → walk | `docs/handoff/fix-taps-text.md` (comes with the branch) |
 | **v4.11.0** the calm Today | `calm-today` (local) | version A approved 22 Dec; being built | build compared with the sample → push → walk | on the branch |
 | v7.0, first release: weak signal | `phase-v70b` (local) | re-fit on today's main, in its checks | its slot → a short walk | on the branch |
-| Unstable tests | `fix-flaky-specs` | tests only: the "Flaky on main" list in `docs/IDEAS.md` | starts after #243 | none yet |
+| Unstable tests | `fix-flaky-specs` | tests and CI only: aborted page loads after a closing sheet, the pretend Google's crash, slow-tap reds that say their own cause; main no longer repeats what its pull request passed | its push, after tonight's releases | `docs/handoff/fix-flaky-specs.md` |
 | One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
 | The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
 | The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |

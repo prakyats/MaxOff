@@ -11,11 +11,13 @@ import {
   assertWhole,
   differences,
   drift,
+  MAX_TAP_MS,
   secondsOf,
   SERIAL_PROJECTS,
   SETUP_PROJECT,
   shardedUnits,
   splitUnits,
+  tapLines,
   testList,
   timingsOf,
   unitsOf,
@@ -486,6 +488,40 @@ describe("what a shard ran", () => {
       real: 52,
       slower: [{ name: "[desktop] › a", planned: 20, real: 38 }],
     });
+  });
+
+  it("tells the first tap after a page loads from the one after it", () => {
+    const tapped = (...descriptions: string[]): Report => ({
+      ...report({}),
+      suites: [
+        {
+          specs: [
+            {
+              file: "phone-inp.spec.ts",
+              tests: descriptions.map((description) => ({
+                projectName: "mobile",
+                results: [{ duration: 1, annotations: [{ type: "phone-inp", description }] }],
+              })),
+            },
+          ],
+        },
+      ],
+    });
+    const long = "long tasks 5 (longest 149 ms, blocking 197 ms)";
+    const ran = tapped(
+      `/today: ${long}; tap → /approvals: the tab 96 ms (CPU ×4)`,
+      `/tasks: ${long}; tap → /clients: More 264 ms, the row 80 ms (CPU ×4)`,
+      `/clients: ${long}; tap → /people: More 200 ms, the row 88 ms (CPU ×4)`,
+    );
+    expect(tapLines(ran)).toEqual([
+      "First tap after a page loads: 3 taps, middle 200 ms, slowest 264 ms, 1 over 200.",
+      "The tap after it (a row in More): 2 taps, middle 88 ms, slowest 88 ms, 0 over 200.",
+    ]);
+    expect(tapLines(report({ "desktop a": [1000] }))).toEqual([]);
+    // The spec's own limit and words.
+    const spec = readFileSync("e2e/phone-inp.spec.ts", "utf8");
+    expect(spec).toContain(`const MAX_INP_MS = ${MAX_TAP_MS};`);
+    expect(spec).toContain("; tap → ${next}: ${taps.map((tap) => `${tap.name} ${tap.inp} ms`)");
   });
 
   it("times each file by its median run, without the sign-ins", () => {

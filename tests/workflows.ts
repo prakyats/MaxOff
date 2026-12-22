@@ -25,6 +25,20 @@ export function stepsOf(job: string): string {
   return steps.replace(/(\n( {2}#.*)?)+$/, "");
 }
 
+/** What each step of ci.yml's `check` and `pgTAP` waits for: main's skip of what its pull request ran. */
+export const NOT_TESTED = "needs.changes.outputs.tested != 'true'";
+
+/** The steps of one of those two jobs as they run when nothing was tested before (`tested`). */
+export function whenNotTested(steps: string): string {
+  return steps
+    .replace(
+      /(\n {6}#.*)*\n {6}- name: Passed on the pull request's head\n {8}if: .*\n {8}run: .*/,
+      "",
+    )
+    .replaceAll(`\n        if: ${NOT_TESTED}`, "")
+    .replaceAll(` && ${NOT_TESTED}`, "");
+}
+
 /** One named step of a job, as written. */
 export function step(job: string, name: string): string {
   const start = job.indexOf(`\n      - name: ${name}\n`);

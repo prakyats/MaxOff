@@ -20,6 +20,9 @@
 /** Runs first in every shard, as the dependency of the projects that need the sign-ins. */
 export const SETUP_PROJECT = "setup";
 
+/** `phone-inp.spec`'s limit for a tap (its `MAX_INP_MS`), for the summary's words only. */
+export const MAX_TAP_MS = 200;
+
 /** Never sharded: each runs alone, in its own step or shard of ci.yml (tests/ci-shards.test.ts). */
 export const SERIAL_PROJECTS = [
   "owner-bulk",
@@ -277,6 +280,49 @@ export function drift(planned, report) {
     real: sum((file) => file.real),
     slower: files.filter(({ planned: p, real }) => real > p * 1.5 && real > p + 15),
   };
+}
+
+/**
+ * How fast a run's taps were, from the annotations `phone-inp.spec` writes ("… tap → /people: More
+ * 64 ms, the row 128 ms (CPU ×4)"): the first tap after a page loads (a bar tab, More) apart from the
+ * one after it (a row in More), because late work lands on the first (v4.10.2's first head, 22 Dec
+ * 2026: 264 ms on More while the row got faster). Empty in a shard without that spec.
+ * @param {Report} report
+ * @returns {string[]}
+ */
+export function tapLines(report) {
+  /** @type {{ first: number[], next: number[] }} */
+  const taps = { first: [], next: [] };
+  /** @param {Suite} suite */
+  const visit = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests) {
+        for (const result of /** @type {{ annotations?: { type: string, description?: string }[] }[]} */ (
+          test.results ?? []
+        )) {
+          for (const { type, description = "" } of result.annotations ?? []) {
+            if (type !== "phone-inp") continue;
+            const [, tapped = ""] = description.split("; tap → ");
+            for (const [, which, ms] of tapped.matchAll(/(the tab|More|the row) (\d+) ms/g)) {
+              taps[which === "the row" ? "next" : "first"].push(Number(ms));
+            }
+          }
+        }
+      }
+    }
+    for (const inner of suite.suites ?? []) visit(inner);
+  };
+  for (const suite of report.suites) visit(suite);
+  /** @param {string} name @param {number[]} times */
+  const line = (name, times) => {
+    const sorted = [...times].sort((a, b) => a - b);
+    const over = sorted.filter((ms) => ms > MAX_TAP_MS).length;
+    return `${name}: ${sorted.length} taps, middle ${sorted[Math.floor(sorted.length / 2)]} ms, slowest ${sorted.at(-1)} ms, ${over} over ${MAX_TAP_MS}.`;
+  };
+  return [
+    ...(taps.first.length > 0 ? [line("First tap after a page loads", taps.first)] : []),
+    ...(taps.next.length > 0 ? [line("The tap after it (a row in More)", taps.next)] : []),
+  ];
 }
 
 /**

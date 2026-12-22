@@ -8,18 +8,25 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 - **`e2e/late-frames.ts`**: what ran in a page between two moments (the browser's Long Animation Frames). `phone-inp` puts it with every tap ("phone-inp why") and in the red's message; `instant-skeleton` with every skeleton ("tap to skeleton why") and in the red's message. Read only, never a gate.
 - **`e2e/fake-google.ts`**: a PUT left over from the test before gets "Session gone" (the v5.5 builder's patch; the same fix is on their branch, whoever merges second drops the duplicate).
 
+- **`ci.yml`: main does not repeat what its pull request passed.** `changes` has a `tested` answer, asked only when `e2e` is 'false' (push to main, merge commit, the head's own tree, every shard green there); `check` and `db` keep running with every step under `if: … tested != 'true'`, so both end in a real `success`. Every case that must run them in full is in `tests/tested-on-the-pull-request.test.ts`. `deploy.yml` is untouched.
+- **`build-cache.yml`: main's Next build cache**, for the first run of the next pull request. Stands aside while any CI run but main's own is waiting or running.
+- **Two lines about the taps in every run's summary** (`ci-shards.mjs taps`, advisor's idea): the first tap after a page loads, and the one after it.
+
 ## Checked
 
 - The race forced (the app's step back held 150 ms), ten spec files at 1280 and 430 px: main 6 aborted loads, the branch 0. The three tests that still failed then fail from the delay itself (two of them on main too) and pass 9 of 9 without it.
 - `expenses.spec.ts:400` at 430 px, not forced: main 1 of 16 red, with a wait 0 of 24.
 - The pretend Google: the race script crashes main's version and not this one; `handin` at 375 px, 7 passed.
 - The slow taps: 152 taps on main's app, causes in IDEAS.
+- The `tested` step run against GitHub's real answers: #243, #244 and #242's merges → true; the docs-only #245 (skipped checks) → false.
+- The build cache, `next build` on one machine: no app change 80 s → 13 (#242), one file 12, 23 files 78 → 55 (#244), 63 files 70 → 70 (v4.10.2). Saved with the placeholder key and another commit's id, then built as a shard: 86 → 17.
 
 ## Lessons
 
 - Force a race before calling it fixed. The first fix (a wait in 18 places) passed 24 of 24 and was wrong: forced, it missed five places and hung in four.
 
-## Next
+## After the merge
 
-1. The build cache saved from main in a small workflow of its own.
-2. main's push doesn't repeat `check` and pgTAP for a tree its pull request already tested in full.
+1. This pull request's own merge is the first that uses `tested`: main's CI run should take well under a minute, staging about 3 minutes after it. Check that both checks say `success` (not skipped) on main's commit.
+2. `build-cache.yml` runs on the same push: "saved" or "Not saved: a pull request's tests need the machines."
+3. Remove `NEVER_BEFORE` in `scripts/lib/ci-shards.mjs` once `fix-taps-text` (v4.10.2) is in, and refresh the timings (shards 2 and 3 run over their plan); the cuts move, so repeat `ci-balance.md` §5's order check.
