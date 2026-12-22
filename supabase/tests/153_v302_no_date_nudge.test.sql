@@ -37,6 +37,13 @@ create function pg_temp.morning() returns timestamptz language sql stable as $$
   select (app.today_ist()::timestamp + time '08:05') at time zone 'Asia/Kolkata';
 $$;
 
+-- A planned date no simulated morning passes: this month's last day, or a week from today where that is
+-- later. Dated on the last day itself, these deliverables turn overdue inside the test on a month's last
+-- days, and the job sends the overdue notice on the day off too (every day, unlike the dates notice).
+create function pg_temp.dated() returns date language sql stable as $$
+  select greatest((date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date, app.today_ist() + 7);
+$$;
+
 -- client (the Admin's): two undated deliverables and one dated this month. client2 (the Admin's): only
 -- dated ones. client3: run by the Owner, one undated. client4 (the Admin's): a held project, one undated.
 insert into public.clients (id, org_id, name, state, admin_id, activated_at) values
@@ -58,8 +65,8 @@ select pg_temp.fx('org'), pg_temp.fx(p), pg_temp.fx(c), pg_temp.fx(c), t, pos, d
 from (values
   ('proj', 'cyc', 'Undated 152 a', 'a', null::date),
   ('proj', 'cyc', 'Undated 152 b', 'b', null::date),
-  ('proj', 'cyc', 'Dated 152 c', 'c', (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date),
-  ('proj2', 'cyc2', 'Dated 152 d', 'a', (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date),
+  ('proj', 'cyc', 'Dated 152 c', 'c', pg_temp.dated()),
+  ('proj2', 'cyc2', 'Dated 152 d', 'a', pg_temp.dated()),
   ('proj3', 'cyc3', 'Undated 152 e', 'a', null::date),
   ('proj4', 'cyc4', 'Undated 152 f', 'a', null::date)) as x(p, c, t, pos, d);
 update public.projects set held_at = now(), held_by = pg_temp.fx('owner'), hold_reason = 'Client away'
@@ -115,7 +122,7 @@ select is((select count(*)::integer from public.client_work_alerts a
   1, 'the Admin is marked told for the day');
 
 -- A date for one: the next working morning names the one left.
-update public.project_items set planned_date = (date_trunc('month', app.today_ist()) + interval '1 month - 1 day')::date
+update public.project_items set planned_date = pg_temp.dated()
   where title = 'Undated 152 a' and project_id = pg_temp.fx('proj');
 -- The next morning, if this month still runs then; otherwise the same check on this morning's date
 -- would be another month, so the test moves the cycle's end with it.

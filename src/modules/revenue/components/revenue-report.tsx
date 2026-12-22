@@ -530,7 +530,11 @@ function CategoryRows({
               potential={formatRupees(row.potential)}
               fill={barShare(row.achieved, row.potential)}
               label={`${CATEGORY_FILTER_LABELS[row.category]}: ${formatRupees(row.achieved)} achieved of ${formatRupees(row.potential)}`}
-              slots={{ achieved: "revenue-category-achieved", bar: "revenue-category-bar" }}
+              slots={{
+                figure: "revenue-category-figure",
+                achieved: "revenue-category-achieved",
+                bar: "revenue-category-bar",
+              }}
             />
           </ViewLink>
         </li>

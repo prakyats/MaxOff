@@ -77,7 +77,8 @@ export default async function EndOfDayReportPage({
           page never moves past its skeleton. */}
       <div className="mb-4 flex min-h-11 items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 data-slot="eod-date" className="flex h-5 items-center text-sm font-semibold">
+          {/* min-h, not h: at large text the date wraps, and pushes the note down (§14.2 i). */}
+          <h2 data-slot="eod-date" className="flex min-h-5 items-center text-sm font-semibold">
             {eodDateHeading(date)}
           </h2>
           {note ? (

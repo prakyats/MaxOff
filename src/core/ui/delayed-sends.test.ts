@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { anySendWaiting, DelayedSends, UNDO_MS } from "./delayed-sends";
+import { anySendWaiting, DelayedSends, onLeaving, sentAtLeaving, UNDO_MS } from "./delayed-sends";
 
 /** Timers you advance by hand, so every rule is checked without waiting six seconds. */
 function fakeTimers() {
@@ -111,5 +111,97 @@ describe("DelayedSends: undo is a delayed send, nothing is recorded unless kept"
     sends.schedule("a");
     clock.advance(UNDO_MS);
     expect(sent).toEqual(["a"]);
+  });
+
+  it("sends with the latest callback, also what was already waiting", () => {
+    const { clock, sent, sends } = setup();
+    const later: string[] = [];
+    sends.schedule("a");
+    sends.sendWith((id) => later.push(id));
+    clock.advance(UNDO_MS);
+    expect(sent).toEqual([]);
+    expect(later).toEqual(["a"]);
+  });
+});
+
+describe("onLeaving: what still waits is sent before the page goes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function page() {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    });
+    const { sent, sends } = setup();
+    return { win, doc, sent, sends, stop: onLeaving(() => sends.flush()) };
+  }
+
+  it("a full load sends at `beforeunload`, while the page can still make a request", () => {
+    const { win, sent, sends } = page();
+    sends.schedule("a");
+    win.dispatchEvent(new Event("beforeunload"));
+    expect(sent).toEqual(["a"]);
+    // The later event finds nothing waiting: never sent twice.
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("tells the next page, once, that something was sent; nothing when nothing waited", () => {
+    const { win, doc, sends } = page();
+    win.dispatchEvent(new Event("beforeunload"));
+    expect(sentAtLeaving(), "nothing was waiting").toBe(false);
+    // Put away, the page is still there when the answer comes, and reads itself again.
+    sends.schedule("a");
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(sentAtLeaving()).toBe(false);
+    sends.schedule("b");
+    win.dispatchEvent(new Event("beforeunload"));
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sentAtLeaving()).toBe(true);
+    expect(sentAtLeaving(), "asked again").toBe(false);
+  });
+
+  it("still sends where the browser refuses the tab's storage", () => {
+    const { win, sent, sends } = page();
+    vi.stubGlobal("sessionStorage", undefined);
+    sends.schedule("a");
+    win.dispatchEvent(new Event("beforeunload"));
+    expect(sent).toEqual(["a"]);
+    expect(sentAtLeaving()).toBe(false);
+  });
+
+  it("a browser that never says `beforeunload` sends at `pagehide`", () => {
+    const { win, sent, sends } = page();
+    sends.schedule("a");
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("the app put away sends; coming back does not", () => {
+    const { doc, sent, sends } = page();
+    sends.schedule("a");
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(sent).toEqual([]);
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("stops listening when asked", () => {
+    const { win, doc, sent, sends, stop } = page();
+    stop();
+    sends.schedule("a");
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    win.dispatchEvent(new Event("beforeunload"));
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual([]);
   });
 });
