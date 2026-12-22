@@ -77,9 +77,14 @@ async function find(page: Page, info: TestInfo): Promise<boolean> {
   await page.goto("/tasks/all");
   await hydrated(page);
   await justLooking(page);
-  await page.getByRole("searchbox", { name: "Search tasks" }).fill(titleOf(info));
+  const search = page.getByRole("searchbox", { name: "Search tasks" });
+  const none = page.getByText(/^(No |Nothing )/).first();
+  await expect(search.or(none).first()).toBeVisible();
+  // Where nobody has a task yet there is nothing to search either.
+  if (!(await search.isVisible())) return false;
+  await search.fill(titleOf(info));
   const row = page.getByRole("link", { name: titleOf(info) }).filter({ visible: true });
-  await expect(row.or(page.getByText(/^(No |Nothing )/).first()).first()).toBeVisible();
+  await expect(row.or(none).first()).toBeVisible();
   if ((await row.count()) === 0) return false;
   await press(info, row.first());
   await onTask(page);
@@ -345,8 +350,8 @@ async function makeLink(page: Page, info: TestInfo): Promise<string> {
   const asked = page.locator('[data-slot="uploads-choice"]');
   await expect(asked).toContainText("Where are the files now?");
   await expect(asked.locator('[data-slot="uploads-way"]')).toHaveCount(2);
-  await expect(asked.locator('[data-slot="uploads-way"][data-way="files"]')).toContainText(
-    "The Crew can't open them.",
+  await expect(asked.getByRole("button", { name: "Upload files" })).toHaveAccessibleDescription(
+    /The Crew can't open them\.$/,
   );
   await shot(page, info, "ways");
   await press(info, asked.getByRole("button", { name: "Create an upload link" }));
