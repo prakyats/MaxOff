@@ -1,5 +1,6 @@
 "use client";
 
+import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
 import {
   createFileHasher,
@@ -18,12 +19,13 @@ import { type Adding, publish, setId, setSend } from "./adding";
 import { createHold, type HoldReason } from "./hold";
 
 /**
- * A file's end must reach the server, or it stays "Uploading" there: a call that got no answer is thrown,
- * so the engine sends it again. A refusal is an answer.
+ * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
+ * further apart (a file whose end never arrives would stay "Uploading" there). A refusal is an answer.
  */
-async function reached(path: string, body: unknown): Promise<void> {
-  const result = await postInBackground(path, body);
+async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
+  const result = await postInBackground<T>(path, body);
   if (!result.ok && result.error.code === "INTERNAL") throw new Error(`${path} got no answer`);
+  return result;
 }
 
 /**
@@ -60,7 +62,7 @@ export function startEngine(adding: Adding): UploadEngine {
       // Google took no more a moment ago: this one waits too, without asking.
       const why = hold.reason();
       if (why) return waits(item, why);
-      const result = await postInBackground<StartAnswer>("/api/handin/start", {
+      const result = await answered<StartAnswer>("/api/handin/start", {
         taskId,
         name: item.file.name,
         relativePath: item.relativePath,
@@ -97,13 +99,13 @@ export function startEngine(adding: Adding): UploadEngine {
         return;
       }
       if (event.kind === "done") {
-        await reached("/api/handin/finish", {
+        await answered("/api/handin/finish", {
           fileId: event.fileId,
           driveFileId: event.driveFileId,
           localMd5: event.localMd5,
         });
       } else {
-        await reached("/api/handin/fail", { fileId: event.fileId, reason: "gave_up" });
+        await answered("/api/handin/fail", { fileId: event.fileId, reason: "gave_up" });
       }
       settle();
     },
