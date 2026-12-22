@@ -34,7 +34,7 @@ export function LinkedText({
             target="_blank"
             rel="noopener noreferrer"
             data-slot="task-link"
-            className="pressable-row text-foreground rounded-sm font-medium break-all underline underline-offset-2"
+            className="pressable-row text-foreground rounded-sm font-medium [overflow-wrap:anywhere] underline underline-offset-2"
           >
             {segment.text}
           </a>

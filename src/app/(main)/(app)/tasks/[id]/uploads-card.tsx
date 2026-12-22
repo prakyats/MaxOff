@@ -24,6 +24,7 @@ import { FileRows } from "@/modules/handin/components/file-rows";
 import { useDriveLinks } from "@/modules/handin/components/use-drive-links";
 import { type Files, useDriveCheck, useFiles } from "@/modules/handin/components/use-files";
 import type { UploadCard } from "@/modules/uploads";
+import { useTakesSolid } from "@/modules/tasks/components/task-view";
 import { LinkRow, SenderRows } from "@/modules/uploads/components/link-rows";
 import { useUploadLink } from "@/modules/uploads/components/use-upload-link";
 
@@ -172,6 +173,10 @@ export function UploadsCard(props: UploadsCardProps) {
   useDriveCheck(taskId, props.checks);
 
   const live = open && link.live !== null;
+  // Every sender has finished, so the end of the link can be done: the page's one solid button while
+  // the viewer has no step of their own (the chat's Send gives way beside it).
+  const ending = live && link.allSent && tell !== null;
+  useTakesSolid(ending && props.solid);
   const linkFailed = props.link !== null && link.card === null;
   /** Only the upload link: it has its own row, and no Add more. */
   const linkOnly = ways.link && !ways.files && !ways.drive;
@@ -399,8 +404,8 @@ export function UploadsCard(props: UploadsCardProps) {
               <HeldLine held={held} />
             </Foot>
           ) : null}
-          {/* The one thing to do, only once it can be done: every sender has finished. */}
-          {live && link.allSent && tell ? (
+          {/* The one thing to do, only once it can be done. */}
+          {ending ? (
             <div className="border-border border-t px-4 py-3" data-slot="uploads-all-sent">
               <Button
                 variant={props.solid ? "strong" : "secondary"}

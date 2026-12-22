@@ -156,43 +156,84 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
- * Where the task stands and who holds it, one sentence (the first glance, PRODUCT §2): "Waiting
- * for Asha to note it", "With Local Admin for a check", "Changes requested: back with Asha".
- * `nameOf` answers "you" for the viewer.
+ * Where a task stands while nothing waits for the viewer, in as few words as it takes (the final
+ * task page, owner 22 Dec 2026): "Rohan marks it done", "Waiting for Sneha to note it", "Back with
+ * Rohan". The state is the chip's own word, so it isn't said again, and a finished task says
+ * nothing. `nameOf` answers "you" for the viewer.
  */
-export function statusLine(
-  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId" | "completedAt">,
+export function standingLine(
+  task: Pick<Task, "state" | "approvingAdminId" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
   nameOf: (id: string) => string,
-): string {
-  const active = activeAssignees(assignees);
-  const notNoted = active.filter((a) => a.acknowledgedAt === null).map((a) => nameOf(a.memberId));
+): string | null {
   const primary = nameOf(task.primaryOwnerId);
   switch (task.state) {
     case "todo":
     case "in_progress": {
-      if (notNoted.length > 0) return `Waiting for ${joinNames(notNoted)} to note it.`;
-      return task.state === "todo"
-        ? `Everyone has noted it. ${capitalise(primary)} marks it done.`
-        : `In progress. ${capitalise(primary)} marks it done.`;
+      const notNoted = activeAssignees(assignees).filter((a) => a.acknowledgedAt === null);
+      if (notNoted.length > 0) {
+        return `Waiting for ${joinNames(notNoted.map((a) => nameOf(a.memberId)))} to note it`;
+      }
+      return primary === "you" ? "You mark it done" : `${capitalise(primary)} marks it done`;
     }
     case "submitted":
       return task.approvingAdminId
-        ? `Done. Waiting for ${nameOf(task.approvingAdminId)} to check it.`
-        : "Done. Waiting for the Owner's approval.";
+        ? `Waiting for ${nameOf(task.approvingAdminId)} to check it`
+        : "Waiting for the Owner's approval";
     case "admin_approved":
-      return task.adminStep === "required"
-        ? "Checked. Waiting for the Owner's approval."
-        : "Done. Waiting for the Owner's approval.";
+      return "Waiting for the Owner's approval";
     case "changes_requested":
-      return `Changes requested. Back with ${primary}.`;
+      return `Back with ${primary}`;
     case "completed":
-      return task.completedAt
-        ? `Completed on ${formatIST(task.completedAt, "d MMM yyyy")}.`
-        : "Completed.";
     case "cancelled":
-      return "Cancelled.";
+      return null;
   }
+}
+
+/** Who else on the task hasn't noted it, for whoever has a step of their own; null when all have. */
+export function notNotedLine(
+  assignees: readonly TaskAssignee[],
+  viewerId: string,
+  nameOf: (id: string) => string,
+): string | null {
+  const others = activeAssignees(assignees).filter(
+    (a) => a.acknowledgedAt === null && a.memberId !== viewerId,
+  );
+  if (others.length === 0) return null;
+  return others.length === 1
+    ? `${nameOf(others[0]?.memberId ?? "")} hasn't noted it`
+    : `${others.length} haven't noted it`;
+}
+
+/** A step that ends with the task somewhere else: handed in, approved or sent back. */
+export type AnsweredStep = "done" | "approved" | "rejected";
+
+/**
+ * Where the task is once `step` has been answered, for the moment before its refreshed page is in
+ * (the owner's walk, 18 Dec 2026: the old status and its live buttons stayed 3 to 5 seconds after
+ * Approve). The database has decided by then; the refreshed page replaces this. `completes`: the
+ * Owner's own task, which Done completes (6b.2). `review`: the step the viewer decided.
+ */
+export function taskAfter(
+  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId">,
+  assignees: readonly TaskAssignee[],
+  step: AnsweredStep,
+  by: { completes: boolean; review: "admin" | "owner" | null },
+): Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId"> {
+  if (step === "rejected") return { ...task, state: "changes_requested" };
+  if (step === "approved") {
+    return by.review === "admin"
+      ? { ...task, state: "admin_approved", adminStep: "required" }
+      : { ...task, state: "completed" };
+  }
+  if (by.completes) return { ...task, state: "completed" };
+  // The Admin step is skipped without an approving Admin, or with one who is on the task (§3.1).
+  const checked =
+    task.approvingAdminId !== null &&
+    !activeAssignees(assignees).some((a) => a.memberId === task.approvingAdminId);
+  return checked
+    ? { ...task, state: "submitted", adminStep: "required" }
+    : { ...task, state: "admin_approved", adminStep: "skipped" };
 }
 
 function capitalise(text: string): string {

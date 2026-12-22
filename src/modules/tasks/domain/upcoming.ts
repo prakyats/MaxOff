@@ -140,22 +140,27 @@ export function upcomingIds(upcoming: readonly UpcomingEvent[]): Set<string> {
   return new Set(upcoming.map((item) => item.row.id));
 }
 
-/**
- * "Today · 11:00 am – 1:00 pm · Coastal Cafe", "Tomorrow · All day", "Mon 21 Dec · 10:00 am –
- * 11:00 am": an event task's day, time and place (the approved sample S2, 19 Dec 2026), on the
- * Upcoming rows and, for every role, in place of "Due …" on its normal task rows. An empty place is
- * left out (the owner's empty-field rule).
- */
-export function upcomingWhen(event: EventTask, today: ISODate): string {
+/** An event's day and time: "Today · 11 am – 1 pm", "Tomorrow · All day", "Mon 21 Dec · 10 am – 11 am". */
+export function eventWhen(
+  event: Pick<EventTask, "eventDate" | "eventStartAt" | "eventEndAt">,
+  today: ISODate,
+): string {
   const day =
     event.eventDate === today
       ? "Today"
       : event.eventDate === addISTDays(today, 1)
         ? "Tomorrow"
         : formatIST(istDayStart(event.eventDate), "EEE d MMM");
-  const time = bookingTime({ startAt: event.eventStartAt, endAt: event.eventEndAt });
-  const place = event.location?.trim();
-  return [day, time, place].filter(Boolean).join(" · ");
+  return `${day} · ${bookingTime({ startAt: event.eventStartAt, endAt: event.eventEndAt })}`;
+}
+
+/**
+ * "Today · 11:00 am – 1:00 pm · Coastal Cafe": an event task's day, time and place (the approved
+ * sample S2, 19 Dec 2026), on the Upcoming rows and, for every role, in place of "Due …" on its
+ * normal task rows. An empty place is left out (the owner's empty-field rule).
+ */
+export function upcomingWhen(event: EventTask, today: ISODate): string {
+  return [eventWhen(event, today), event.location?.trim()].filter(Boolean).join(" · ");
 }
 
 /**

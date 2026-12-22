@@ -570,23 +570,33 @@ export const CREW_GUIDE: Guide = {
         {
           id: "task-page",
           title: "Read a task page",
-          summary: "The top line says what is needed from you.",
+          summary: "When and where it is, what to do, and the conversation.",
           blocks: [
             {
               kind: "steps",
               steps: [
-                'Open a task. The top shows its state as a chip (beside the title on a laptop) and, for a High or Urgent task, its priority, then the due time on its own line, such as "Due today 6 pm · in 3 h", in red when overdue.',
-                "Read the box under it. It says what is needed from you.",
-                'Switch between "Work" (Uploads, the brief and "Stages", always in that order), "Chat" and "Details" (who is on it and about the task). On a laptop window wide enough for two columns, Details sits on the right, under a box with what is needed from you and your next step (such as Mark done); a narrower window shows that box at the top of the work and Details at the end. On a phone your next step is the bar at the bottom. The clock in the header opens the task\'s History, where your own changes read "You".',
+                'Open a task. Under its name: its state, when it is due, such as "Due today 6 pm · in 3 h" (red when overdue), and who it is for. A shoot, visit or meeting says its day, time and place instead, such as "Today · 10 am – 1 pm"; the due time shows too when it is another time, or late. High and Urgent tasks say so.',
+                'Your next step is one button, such as "Task Noted" or "Mark done". On a phone it is the bar at the bottom. On a laptop it is at the top right and stays there while you scroll.',
+                "Read the work from top to bottom: the files, the brief, then the stages.",
+                'The chat and the details: on a laptop they are on the right and take turns; tap "Details" or "Chat" above them. On a phone, or in a narrow laptop window, tap "Chat" or "Details" in the bar over the work. Details says who is on the task, the type and who approves it.',
               ],
             },
             {
               kind: "note",
-              text: 'There is one next-step button at a time, such as "Mark done". On a laptop it sits at the top, beside the History clock; on a phone it sits in a bar at the bottom.',
+              text: 'When there is nothing for you to do, one line says where the task is, such as "Waiting for the Owner\'s approval". The clock at the top opens the task\'s History, where your own changes read "You".',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
-          keywords: ["brief", "details", "status", "due", "priority", "activity"],
+          keywords: [
+            "brief",
+            "details",
+            "status",
+            "due",
+            "priority",
+            "activity",
+            "place",
+            "location",
+          ],
         },
         {
           id: "task-on-hold",
@@ -634,7 +644,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open the task. It says "Tap Task Noted to say you\'ve seen it."',
+                "Open the task and read what it asks.",
                 {
                   text: 'Tap "Task Noted" (highlighted).',
                   shot: "staff/task-noted",
@@ -645,7 +655,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'You see "Noted". People on the task show as "Noted" or "Not noted".',
+              text: 'You see "Noted". In Details, a dot and "Not noted" mark anyone who has not yet. If you have a step to take, a small line beside it says so too, such as "Sneha hasn\'t noted it".',
             },
             {
               kind: "note",
@@ -672,7 +682,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'The count shows "N of M done" and each tick shows who made it.',
+              text: 'The count shows "N of M done". Who ticked what is in History (the clock at the top). Once the task is complete the stages fold to one row; tap it to open them.',
             },
             {
               kind: "note",
@@ -705,7 +715,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "What you handed in stays on the task as its next version (v1, v2…) with your note, and the task goes for review. It is locked until then; comments stay open. To add a file you forgot, ask the reviewer for changes.",
+              text: 'What you handed in stays on the task as its next version (v1, v2…), your note is under the files with your name, and the task goes for review. On a task that takes no files, your note shows at the top of the work, such as "You: …". It is locked until then; comments stay open. To add a file you forgot, ask the reviewer for changes.',
             },
             {
               kind: "note",
@@ -844,7 +854,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'If a finished task is reopened, it is back with you. What you handed in stays in Uploads as its version; on a task that takes no files it is folded away under "Earlier hand-in · reopened ‹date›: ‹reason›"; tap it to read it.',
+              text: 'If a finished task is reopened, it is back with you. What you handed in stays in Uploads as its version; on a task that takes no files your note is folded away under "Handed in before · reopened ‹date›: ‹reason›"; tap it to read it.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -858,18 +868,19 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                'Open the task and tap "Chat". On a phone it opens full screen; ‹ takes you back to the task. On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it).',
+                "Open the task. On a laptop the chat is on the right and stays there while you scroll. On a phone, tap “Chat”: it opens full screen, and ‹ takes you back to the task.",
                 'Tap "Message…" at the bottom and type. The box grows as you write.',
                 "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
+                "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
               ],
             },
             {
               kind: "next",
-              text: 'Everyone on the task sees your message. Yours sit on the right; others\' on the left with their photo and name. The tab shows "Chat · N new" when something is unread.',
+              text: 'Everyone on the task sees your message. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read.',
             },
             {
               kind: "text",
-              text: 'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story is in History (the clock in the header).',
+              text: 'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story is in History (the clock at the top).',
             },
             {
               kind: "text",

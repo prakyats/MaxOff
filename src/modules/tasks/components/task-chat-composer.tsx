@@ -183,7 +183,7 @@ export function ChatComposer({
           <SendHorizontalIcon aria-hidden className="size-5" />
         </Button>
       </div>
-      {laptop ? (
+      {laptop && body.trim() !== "" ? (
         <p data-slot="composer-hint" className="text-muted-foreground px-4 text-xs">
           Enter to send · Shift+Enter for a new line
         </p>

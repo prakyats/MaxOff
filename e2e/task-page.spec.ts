@@ -11,31 +11,39 @@ import {
   expectBackStack,
   expectNoHorizontalScroll,
   expectSettled,
+  holdReads,
   hydrated,
   insertAs,
   memberIdOf,
+  noFilesType,
   openKeyboard,
+  ownSession,
+  removeClientFixture,
   removeTasksTitled,
   rpcAs,
   rpcRefusedAs,
   runInstalled,
+  serviceInsert,
   serviceSelect,
   serviceUpdate,
   signIn,
   storageStateFor,
   taskTypeId,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
 /**
- * The task page as the owner reworked it (Kickoff 4 decisions 26–32, owner 2026-09-30): the
- * first glance with **only the next step** (Task Noted → Start work → Mark done, one at a time; a
- * sticky bar on a phone, hidden while the keyboard is open), the reviewer's Approve and Request
- * changes, the views as a **view control** (Work · Chat · Activity · Details: `?tab=` replaced,
- * one back leaves the task whatever was chosen, nothing switches by itself), the landing view,
- * **Chat** (the unread count, marking read per member, the phone's full-height sheet with its
- * composer above the keyboard), the lists' unread markers, **Activity** (the newest five, Show
- * all, collapsed ticks), the desktop's two columns, large text, and installed back orders.
+ * The task page as the owner reworked it (Kickoff 4 decisions 26–32, owner 2026-09-30) and in its
+ * final layout (owner 22 Dec 2026, "Option B"): **only the next step** (Task Noted → Start work →
+ * Mark done, one at a time; a sticky bar on a phone, hidden while the keyboard is open), the
+ * reviewer's Approve and Request changes, a status that follows the answer at once, the views as a
+ * **view control** (`?tab=` replaced, one back leaves the task whatever was chosen, nothing
+ * switches by itself), a laptop's **two sides** (the work, and beside it the step over Details and
+ * Chat, which take turns and never scroll away), **Chat** (the unread count, marking read per
+ * member, the phone's full-height sheet with its composer above the keyboard, the large chat), the
+ * lists' unread markers, **History** (the newest five, Show all, collapsed ticks), large text, and
+ * installed back orders.
  *
  * The people are `tasks.spec`'s (`task-<kind>-<project>@maxoff.local`), on IST days of their own
  * (31 days out and later, never a day `tasks.spec`'s warnings count), each test with its own title
@@ -69,11 +77,12 @@ async function ownerCreates(args: {
   stages?: string[];
   description?: string | null;
   priority?: "low" | "medium" | "high" | "urgent";
+  typeId?: string;
 }): Promise<string> {
   return rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
     title: args.title,
     description: args.description ?? null,
-    task_type_id: await taskTypeId("Normal"),
+    task_type_id: args.typeId ?? (await taskTypeId("Normal")),
     client_id: null,
     priority: args.priority ?? "medium",
     due_at: istInstant(workingDay(args.day), "18:00"),
@@ -85,8 +94,14 @@ async function ownerCreates(args: {
 }
 
 const step = (page: Page) => page.locator('[data-slot="task-next-step"]');
+/** Where the task stands, while nothing waits for the reader: one line, wherever this screen has it. */
+const standing = (page: Page) => page.locator('[data-slot="task-standing"]:visible');
+/** The views' bar: a phone's, and a laptop's in one column. */
 const tab = (page: Page, view: string) =>
   page.locator(`[data-slot="task-tab"][data-view-tab="${view}"]`);
+/** A laptop's right side: Details and Chat take turns under the reader's step (owner 22 Dec 2026). */
+const side = (page: Page, view: "details" | "chat") =>
+  page.locator(`[data-slot="task-side-option"][data-side-view="${view}"]`);
 
 /**
  * The task page sends read receipts in the background: the bell's (`/api/notifications/read-record`)
@@ -177,6 +192,13 @@ async function openHistory(page: Page): Promise<void> {
   await expect(historySheet(page)).toBeVisible();
 }
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+/** The conversation in front of the reader: a phone opens it, a laptop has it beside the work. */
+async function openChat(page: Page): Promise<Locator> {
+  if (phone(page)) await tab(page, "chat").click();
+  const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
+  await expect(chat).toBeVisible();
+  return chat;
+}
 
 /** Signs in as one of the task people, on a clean cookie jar. */
 async function as(page: Page, kind: Kind, info: TestInfo): Promise<void> {
@@ -206,10 +228,10 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await hydrated(page);
     await live(page);
 
-    const needed = page.locator('[data-slot="task-needed"]');
-    await expect(needed).toHaveText("Tap Task Noted to say you've seen it.");
-    // Only the next step, the one solid button: nothing else is offered beside it.
+    // Only the next step, the one solid button: nothing else is offered beside it, and no line
+    // says again what the button says.
     await expect(step(page).getByRole("button")).toHaveCount(1);
+    await expect(standing(page)).toHaveCount(0);
     await expect(step(page).getByRole("button", { name: "Task Noted" })).toHaveAttribute(
       "data-variant",
       "primary",
@@ -229,7 +251,12 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await closeKeyboard(page);
       await expect(bar).toBeVisible();
     } else {
+      // Tops the right side, in Approve's place: the right half of the row.
       await expect(bar).toHaveCSS("position", "static");
+      const right = (await page.locator('[data-slot="task-side"]').boundingBox())!;
+      const button = (await step(page).getByRole("button").boundingBox())!;
+      expect(button.x + button.width).toBeCloseTo(right.x + right.width, 0);
+      expect(button.x).toBeGreaterThan(right.x + right.width / 2);
     }
     // Mark done waits under ⋯ meanwhile (Done may come straight from To do).
     await page.getByRole("button", { name: "Task actions" }).click();
@@ -239,7 +266,6 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await step(page).getByRole("button", { name: "Task Noted" }).click();
     await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
     await expect(step(page).getByRole("button")).toHaveCount(1);
-    await expect(needed).toHaveText("Start work when you begin.");
 
     await step(page).getByRole("button", { name: "Start work" }).click();
     await expect(step(page).getByRole("button", { name: "Mark done" })).toBeVisible();
@@ -248,7 +274,6 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       "data-variant",
       "approve",
     );
-    await expect(needed).toHaveText("Mark it done when the work is finished.");
     await expect(page.locator('[data-slot="task-glance"]')).toContainText("In progress");
     // A Medium task says nothing about its priority: only High and Urgent show one (v4.7.2).
     await expect(page.locator('[data-slot="task-priority"]')).toHaveCount(0);
@@ -258,12 +283,10 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await done.getByRole("button", { name: "Mark done" }).click();
     await expect(done).toBeHidden();
     await expect(step(page)).toHaveCount(0);
-    await expect(needed).toHaveText(
-      "Nothing needed from you now. Done. Waiting for the Owner's approval.",
-    );
+    await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
   });
 
-  test("the reviewer lands on the hand-in: Approve the one solid action, Request changes a red outline", async ({
+  test("the reviewer lands on what was handed in: Approve the one solid action, Request changes a quiet outline", async ({
     page,
   }, info) => {
     const prefix = `Reviewer ${info.project.name} `;
@@ -287,11 +310,15 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     // From the Owner's Approvals row, as a reviewer meets it.
     await page.goto(`/tasks/${taskId}`);
     await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
-    // The hand-in leads Work once the task is handed in (decision 32): on a type with hand-in, Files.
-    await expect(panel(page, "work").locator("> section").first()).toHaveAttribute(
-      "data-slot",
-      "handin-card",
+    // What was handed in leads the work (decision 32): the files' place, then the words that came with
+    // them, with who wrote them. This one came with a note only, and says so.
+    const first = panel(page, "work").locator("> *").first();
+    await expect(first.locator('[data-slot="uploads-place"]')).toHaveText(
+      "Handed in without files.",
     );
+    const note = first.locator('[data-slot="task-hand-in-note"]');
+    await expect(note).toHaveText(/^Test [^:]*: Here: https:\/\/example\.com\/poster$/);
+    await expect(note.getByRole("link")).toHaveAttribute("href", "https://example.com/poster");
     // The colour plan (owner 2026-10-21): Approve is the Forest green approve, Request changes a
     // quiet outline (a second choice).
     await expect(step(page).getByRole("button", { name: "Approve" })).toHaveAttribute(
@@ -303,12 +330,15 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       "secondary",
     );
     await expect(page.locator('[data-variant="primary"]:visible')).toHaveCount(0);
-    await expect(page.locator('[data-slot="task-needed"]')).toHaveText(
-      "Approve it to complete the task, or ask for changes.",
-    );
+    // Side by side, Approve on the right, and no line that says the same.
+    const back = (await step(page).getByRole("button", { name: "Request changes" }).boundingBox())!;
+    const approve = (await step(page).getByRole("button", { name: "Approve" }).boundingBox())!;
+    expect(Math.round(approve.y)).toBe(Math.round(back.y));
+    expect(approve.x).toBeGreaterThan(back.x + back.width);
+    await expect(standing(page)).toHaveCount(0);
   });
 
-  test('a reopened task keeps its old hand-in as "Earlier hand-in · reopened …", collapsed (B5)', async ({
+  test('a reopened task keeps what was handed in as "Version 1 · Reopened", one tap in (B5)', async ({
     page,
   }, info) => {
     const prefix = `Reopened ${info.project.name} `;
@@ -335,7 +365,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       day: "numeric",
       month: "short",
     }).format(systemClock());
-    // The Owner and the Crew member see the same: the hand-in is earlier work, not the state.
+    // The Owner and the Crew member see the same: it is earlier work now, not where the task stands.
     for (const who of [
       { email: USERS.owner.email, password: USERS.owner.password },
       { email: staff.email, password: PASSWORD },
@@ -343,22 +373,241 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await page.context().clearCookies();
       await signIn(page, who.email, who.password);
       await page.goto(`/tasks/${taskId}?tab=work`);
-      // v5.0 layout: the Crew member's open v2 leads the Hand-in panel; v1 is one tap on its
-      // switch (a view control), the Owner's only version is shown at once.
-      const v1 = page.locator('[data-slot="handin-version-option"]', { hasText: "v1" });
-      if ((await v1.count()) > 0) await v1.click();
-      const earlier = panel(page, "work").locator('[data-slot="task-hand-in-earlier"]');
-      await expect(earlier.locator("summary")).toHaveText(
-        `Earlier hand-in · reopened ${day}: "simple"`,
+      await uploadsReady(page);
+      const version = panel(page, "work").locator('[data-slot="uploads-version"]');
+      await expect(version).toHaveCount(1);
+      await expect(version).toContainText("Version 1");
+      await expect(version).toContainText("Reopened");
+      await expect(page.getByText("First cut")).toHaveCount(0);
+      // Why it is back leads the place of whoever works on it; the Owner wrote it.
+      await expect(panel(page, "work").locator('[data-slot="uploads-asked"]')).toHaveText(
+        who.email === staff.email ? ["Reopened: simple"] : [],
       );
-      await expect(earlier).not.toHaveAttribute("open", /.*/);
-      await expect(earlier.getByText("First cut")).toBeHidden();
-      await earlier.locator("summary").click();
-      await expect(earlier.getByText("First cut")).toBeVisible();
-      // On a type with hand-in, the fold holds the version from the Hand-in panel: v1, its note, no files.
-      await expect(earlier.locator('[data-slot="handin-version-note"]')).toHaveText("First cut");
-      await expect(earlier).toContainText("Handed in with a note only.");
+      await version.getByRole("button").click();
+      const earlier = page.locator('[data-slot="uploads-earlier"]');
+      await expect(earlier).toContainText(`Reopened ${day}: simple`);
+      await expect(earlier).toContainText("First cut");
+      await page.keyboard.press("Escape");
+      await expect(earlier).toBeHidden();
     }
+  });
+
+  test('on a task that takes no files, the note of before folds under "Handed in before · reopened …" (B5)', async ({
+    page,
+  }, info) => {
+    const prefix = `Reopened call ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const taskId = await ownerCreates({
+      title: `${prefix}recap`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 33,
+      typeId: await noFilesType(),
+    });
+    await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId, note: "First cut" });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "task_review", {
+      task_id: taskId,
+      decision: "approved",
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "task_reopen", {
+      task_id: taskId,
+      reason: "simple",
+    });
+    const day = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "numeric",
+      month: "short",
+    }).format(systemClock());
+    await page.context().clearCookies();
+    await signIn(page, staff.email, PASSWORD);
+    await page.goto(`/tasks/${taskId}?tab=work`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="uploads-place"]')).toHaveCount(0);
+    const earlier = panel(page, "work").locator('[data-slot="task-hand-in-earlier"]');
+    await expect(earlier.locator("summary")).toHaveText(
+      `Handed in before · reopened ${day}: "simple"`,
+    );
+    await expect(earlier).not.toHaveAttribute("open", /.*/);
+    await expect(earlier.getByText("First cut")).toBeHidden();
+    await earlier.locator("summary").click();
+    await expect(earlier.getByText("First cut")).toBeVisible();
+    await expect(earlier).toContainText("Marked done by You,");
+  });
+});
+
+/**
+ * The owner's walk, 18 Dec 2026: after Approve the old status and its live buttons stayed 3 to 5
+ * seconds, while the page was read again. The status now follows the server's own yes. The page's
+ * one read is held here (`e2e/hold-proxy.ts`), so everything checked while it is held is on screen
+ * **before** the refreshed page can be.
+ */
+test.describe("the status follows the answer at once (the owner's walk, 18 Dec 2026)", () => {
+  test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
+
+  const chip = (page: Page) => page.locator('[data-slot="task-status"]');
+
+  async function handedIn(prefix: string, info: TestInfo, day: number): Promise<string> {
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const taskId = await ownerCreates({
+      title: `${prefix}poster`,
+      assignees: [staffId],
+      primary: staffId,
+      day,
+    });
+    await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId });
+    await fixtureNotificationsRead(taskId);
+    return taskId;
+  }
+
+  test.describe("the Owner", () => {
+    test.use({ storageState: storageStateFor("owner") });
+
+    for (const answer of ["Approve", "Request changes"] as const) {
+      test(`${answer}: the new status, and nothing left to tap, while the page is still being read`, async ({
+        page,
+      }, info) => {
+        const prefix = `At once ${answer} ${info.project.name} `;
+        const taskId = await handedIn(prefix, info, answer === "Approve" ? 53 : 54);
+        const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
+        await page.goto(`/tasks/${taskId}`);
+        await hydrated(page);
+        await live(page);
+        await expect(chip(page)).toHaveText("Needs you");
+
+        const read = await holdReads("/rest/v1/rpc/task_page", session);
+        try {
+          const dialog = page.getByRole(answer === "Approve" ? "alertdialog" : "dialog");
+          await step(page).getByRole("button", { name: answer }).click();
+          if (answer === "Approve") {
+            await dialog.getByRole("button", { name: "Approve task" }).click();
+          } else {
+            await dialog.getByRole("textbox").fill("The date is wrong.");
+            await dialog.getByRole("button", { name: "Request changes" }).click();
+          }
+          await expect(chip(page)).toHaveText(
+            answer === "Approve" ? "Completed" : "Changes requested",
+          );
+          await expect(dialog).toHaveCount(0);
+          await expect(step(page)).toHaveCount(0);
+          await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+          if (!phone(page)) {
+            await expect(standing(page)).toHaveText(
+              answer === "Approve" ? [] : [/^Back with Test/],
+            );
+          }
+          // Before the refreshed page: its read has reached the proxy and waits there.
+          await expect.poll(read.caught).toBe(true);
+          await expect(chip(page)).toHaveAttribute(
+            "data-answered",
+            answer === "Approve" ? "approved" : "rejected",
+          );
+        } finally {
+          read.release();
+        }
+        // The page itself then says the same.
+        await expect(chip(page)).not.toHaveAttribute("data-answered", /.*/);
+        await expect(chip(page)).toHaveText(
+          answer === "Approve" ? "Completed" : "Changes requested",
+        );
+      });
+    }
+  });
+
+  test.describe("an approving Admin", () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test("Approve's window keeps its own words while it closes over the refreshed page", async ({
+      page,
+    }, info) => {
+      const prefix = `At once words ${info.project.name} `;
+      await removeTasksTitled(prefix);
+      const [staff, admin] = [person("staff", info), person("admin", info)];
+      const staffId = await memberIdOf(staff.email);
+      const taskId = await ownerCreates({
+        title: `${prefix}poster`,
+        assignees: [staffId],
+        primary: staffId,
+        approver: await memberIdOf(admin.email),
+        day: 56,
+      });
+      await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId });
+      await signIn(page, admin.email, PASSWORD);
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      // Its way out takes long enough here for the refreshed page to be in before it ends.
+      await page.addStyleTag({
+        content: `[role="alertdialog"][data-state="closed"] { animation-duration: 4s !important; }`,
+      });
+      await step(page).getByRole("button", { name: "Approve" }).click();
+      const asked = page.locator('[role="alertdialog"]');
+      const words = "It goes to the Owner for the final approval.";
+      await expect(asked).toContainText(words);
+      await asked.getByRole("button", { name: "Approve task" }).click();
+      await expect(chip(page)).toHaveText("Checked");
+      await expect(chip(page)).not.toHaveAttribute("data-answered", /.*/);
+      await expect(asked).toHaveAttribute("data-state", "closed");
+      await expect(asked).toContainText(words);
+    });
+  });
+
+  test.describe("the Crew", () => {
+    test.use({ storageState: storageStateFor("staff") });
+
+    test("Mark done: with the reviewers at once; Task Noted keeps its spinner until the next step is there", async ({
+      page,
+    }, info) => {
+      const prefix = `At once done ${info.project.name} `;
+      await removeTasksTitled(prefix);
+      const staffId = await memberIdOf(USERS.staff.email);
+      const taskId = await ownerCreates({
+        title: `${prefix}poster`,
+        assignees: [staffId],
+        primary: staffId,
+        day: 55,
+      });
+      await fixtureNotificationsRead(taskId);
+      const session = await ownSession(page, USERS.staff.email, USERS.staff.password);
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      await live(page);
+
+      let read = await holdReads("/rest/v1/rpc/task_page", session);
+      try {
+        await step(page).getByRole("button", { name: "Task Noted" }).click();
+        await expect.poll(read.caught).toBe(true);
+        // Noted (the toast says so), and the button can't be tapped a second time meanwhile.
+        await expect(page.getByText("Noted", { exact: true }).first()).toBeVisible();
+        await expect(step(page).getByRole("button")).toHaveAttribute("aria-busy", "true");
+      } finally {
+        read.release();
+      }
+      await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
+      await step(page).getByRole("button", { name: "Start work" }).click();
+      await expect(step(page).getByRole("button", { name: "Mark done" })).toBeVisible();
+      await receiptsSettled(page);
+
+      read = await holdReads("/rest/v1/rpc/task_page", session);
+      try {
+        await step(page).getByRole("button", { name: "Mark done" }).click();
+        const done = page.locator('[data-slot="task-done-dialog"]');
+        await done.getByRole("button", { name: "Mark done" }).click();
+        await expect(chip(page)).toHaveAttribute("data-answered", "done");
+        await expect(done).toBeHidden();
+        await expect(step(page)).toHaveCount(0);
+        if (!phone(page)) {
+          await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
+        }
+        await expect.poll(read.caught).toBe(true);
+      } finally {
+        read.release();
+      }
+      await expect(chip(page)).not.toHaveAttribute("data-answered", /.*/);
+      await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
+    });
   });
 });
 
@@ -386,55 +635,52 @@ test.describe("the views are a view control (decisions 27, 32)", () => {
     await page.locator(`[data-slot="task-row"][data-task="${taskId}"] a`).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
     await live(page);
-    await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
     await expect(panel(page, "work")).toBeVisible();
 
-    // Another view (V5a: Activity left the views for the header's History sheet): Chat on a
-    // desktop, Details on a phone.
-    const other = phone(page) ? "details" : "chat";
-    await tab(page, other).click();
-    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=${other}$`));
-    await expect(panel(page, other)).toBeVisible();
-    await expect(panel(page, "work")).toBeHidden();
+    // Details: a phone's view in place of the work, a laptop's in place of the chat (the work stays).
+    const details = phone(page) ? tab(page, "details") : side(page, "details");
+    const first = phone(page) ? tab(page, "work") : side(page, "chat");
+    await expect(first).toHaveAttribute("aria-current", "true");
+    await details.click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(panel(page, "chat")).toBeHidden();
+    await expect(panel(page, "work")).toBeVisible({ visible: !phone(page) });
     // The views never switch by themselves: an action's answer leaves the view where it is.
     await step(page).getByRole("button", { name: "Task Noted" }).click();
     await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
-    await expect(tab(page, other)).toHaveAttribute("aria-current", "true");
+    await expect(details).toHaveAttribute("aria-current", "true");
     // The history is the header's History sheet, a layer over the view.
     await openHistory(page);
     await expect(historyRows(page).first()).toContainText("noted the task");
     await page.keyboard.press("Escape");
     await expect(historySheet(page)).toHaveCount(0);
-    await expect(tab(page, other)).toHaveAttribute("aria-current", "true");
+    await expect(details).toHaveAttribute("aria-current", "true");
 
-    if (phone(page)) {
-      await tab(page, "details").click();
-      await expect(page).toHaveURL(new RegExp(`\\?tab=details$`));
-      await expect(panel(page, "details")).toBeVisible();
-    } else {
-      // No Details view on a desktop: it is the right panel, always there.
-      await expect(tab(page, "details")).toBeHidden();
-      await expect(panel(page, "details")).toBeVisible();
-    }
     // A refresh (or a shared link) keeps the view: the address holds it (written once the
     // router has nothing in flight, `view-address.ts`), and a reload lands on it.
-    await tab(page, other).click();
-    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=${other}$`));
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
     await page.reload();
-    await expect(tab(page, other)).toHaveAttribute("aria-current", "true");
-    await expect(panel(page, other)).toBeVisible();
-    await tab(page, "work").click();
+    await expect(details).toHaveAttribute("aria-current", "true");
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(panel(page, "chat")).toBeHidden();
+    await live(page);
+    await first.click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    await expect(panel(page, "work")).toBeVisible();
+    await expect(panel(page, "details")).toBeHidden();
 
     // One back leaves the task, whatever was chosen.
+    await details.click();
+    await expect(panel(page, "details")).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/tasks$/);
   });
 
-  test("a desktop has two columns: the main one with the views, Details on the right, Chat inline", async ({
+  test("a laptop has two sides: the work, and beside it the step over Details and Chat, which take turns", async ({
     page,
   }, info) => {
-    test.skip(phone(page), "the desktop layout");
+    test.skip(phone(page), "the laptop's layout");
     const prefix = `Columns ${info.project.name} `;
     await removeTasksTitled(prefix);
     const staffId = await memberIdOf(person("staff", info).email);
@@ -450,20 +696,42 @@ test.describe("the views are a view control (decisions 27, 32)", () => {
     await live(page);
     // The browser tab names the task (v1.8 pull-in item 5), not "Task".
     await expect(page).toHaveTitle(`${prefix}layout · MaxOff`);
-    const main = await page.locator('[data-slot="task-tabs"]').boundingBox();
-    const details = await panel(page, "details").boundingBox();
-    expect(details?.x ?? 0).toBeGreaterThan((main?.x ?? 0) + (main?.width ?? 0));
-    // v5.0 layout: the right column (the action box over Details) is what sticks.
-    await expect(page.locator('[data-slot="task-side"]')).toHaveCSS("position", "sticky");
-    await expect(panel(page, "details")).toContainText(person("staff", info).name);
-    await expect(tab(page, "details")).toBeHidden();
-    // Activity is the header's History now (V5a).
-    await expect(page.locator('[data-slot="task-tab"]:visible')).toHaveText(["Work", "Chat"]);
-    await tab(page, "chat").click();
-    await expect(panel(page, "chat")).toBeVisible();
+    const right = page.locator('[data-slot="task-side"]');
+    await expect(right).toHaveCSS("position", "sticky");
+    const work = (await panel(page, "work").boundingBox())!;
+    const beside = (await right.boundingBox())!;
+    expect(beside.x).toBeGreaterThan(work.x + work.width);
+    // Chat first, with no tap; the views' bar is a phone's and one column's.
+    await expect(page.locator('[data-slot="task-tabs"]')).toBeHidden();
+    await expect(page.locator('[data-slot="task-side-option"]')).toHaveText(["Details", "Chat"]);
+    await expect(side(page, "chat")).toHaveAttribute("aria-current", "true");
     await expect(panel(page, "chat").getByRole("textbox", { name: "Message" })).toBeVisible();
+    await expect(panel(page, "details")).toBeHidden();
+    // Nobody has written: only the box to write in, no tall empty panel and nothing to enlarge.
+    await expect(page.locator('[data-slot="task-comments-empty"]')).toBeHidden();
+    await expect(page.locator('[data-slot="task-chat-enlarge"]:visible')).toHaveCount(0);
+    expect((await page.locator('[data-slot="task-conversation"]').boundingBox())!.height).toBe(
+      (await page.locator('[data-slot="task-side-head"]').boundingBox())!.height +
+        (await page.locator('[data-slot="task-chat-composer-row"]:visible').boundingBox())!.height +
+        2,
+    );
+
+    // Details takes the chat's place: the people, each once, and the facts.
+    await side(page, "details").click();
+    await expect(page).toHaveURL(new RegExp(`\\?tab=details$`));
+    await expect(panel(page, "chat")).toBeHidden();
+    await expect(panel(page, "details")).toContainText(person("staff", info).name);
+    await expect(panel(page, "details").locator('[data-slot="task-person"]')).toHaveCount(1);
+    // A dot only for whoever hasn't noted it.
+    await expect(panel(page, "details")).toContainText("Not noted");
+    await expect(panel(page, "work")).toBeVisible();
+    // Choosing never moves the step or the work.
+    expect((await panel(page, "work").boundingBox())!).toEqual(work);
+
+    await side(page, "chat").click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    await expect(panel(page, "chat")).toBeVisible();
     await expect(chatSheet(page)).toHaveCount(0);
-    await expect(page).toHaveURL(new RegExp(`\\?tab=chat$`));
   });
 });
 
@@ -541,34 +809,45 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     await hydrated(page);
     const row = page.locator(`[data-slot="task-row"][data-task="${taskId}"]`);
     await expect(row.locator('[data-slot="task-unread"]')).toHaveText(/1\s*1 new comment/);
+    const unread = async () =>
+      (
+        await rpcAs<{ task_id: string }[]>(staff.email, PASSWORD, "task_unread_counts", {
+          task_ids: [taskId],
+        })
+      ).length;
+    const count = phone(page) ? tab(page, "chat") : side(page, "chat");
+    if (!phone(page)) {
+      // A laptop has the chat beside the work, so opening a task reads it (below). While Details has
+      // its place (a refresh or a link keeps it there) the switch counts it, and nothing is read.
+      await page.goto(`/tasks/${taskId}?tab=details`);
+      await live(page);
+      await expect(count).toHaveText("Chat · 1 new");
+      expect(await unread()).toBe(1);
+      await page.goto("/tasks");
+      await hydrated(page);
+      await expect(row.locator('[data-slot="task-unread"]')).toHaveText(/1\s*1 new comment/);
+    }
     await row.locator("a").click();
     await live(page);
-    await expect(tab(page, "chat")).toHaveText("Chat · 1 new");
+    if (phone(page)) await expect(count).toHaveText("Chat · 1 new");
 
-    // Opening Chat marks it read: the count goes at once, and stays gone.
-    const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
-    await tab(page, "chat").click();
-    await expect(chat.locator('[data-slot="task-comment"]')).toContainText(helper.name);
-    await expect(tab(page, "chat")).toHaveText("Chat");
-    await expect
-      .poll(
-        async () =>
-          (
-            await rpcAs<{ task_id: string }[]>(staff.email, PASSWORD, "task_unread_counts", {
-              task_ids: [taskId],
-            })
-          ).length,
-      )
-      .toBe(0);
+    // Chat in front of the reader marks it read: the count goes at once, and stays gone.
+    const chat = await openChat(page);
+    // By their first name, as the chat names everyone.
+    await expect(chat.locator('[data-slot="task-comment"]')).toContainText(
+      helper.name.split(" ")[0] ?? "",
+    );
+    await expect(chat.locator('[data-slot="chat-new-line"]')).toHaveText("New");
+    await expect(count).toHaveText("Chat");
+    await expect.poll(unread).toBe(0);
     if (phone(page)) await page.goBack();
     await expect(chatSheet(page)).toBeHidden();
 
     // Staff's own reply is not new to them; to the helper it is.
-    const composer = phone(page) ? chatSheet(page) : panel(page, "chat");
-    await tab(page, "chat").click();
+    const composer = await openChat(page);
     await composer.getByRole("textbox", { name: "Message" }).fill("Got it, thanks.");
     // One solid commit per layer (decision 26, phase 4 review A-M1): Send is solid only in the
-    // phone's sheet, its own layer; inline on desktop it sits beside the next step's solid button.
+    // phone's sheet, its own layer; on a laptop it sits under the next step's solid button.
     await expect(composer.getByRole("button", { name: "Send" })).toHaveAttribute(
       "data-variant",
       phone(page) ? "primary" : "secondary",
@@ -577,7 +856,7 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     await expect(composer.locator('[data-slot="task-comment"][data-own="true"]')).toContainText(
       "Got it, thanks.",
     );
-    await expect(tab(page, "chat")).toHaveText("Chat");
+    await expect(count).toHaveText("Chat");
     const counts = await rpcAs<{ task_id: string; unread: number }[]>(
       helper.email,
       PASSWORD,
@@ -617,8 +896,7 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     await as(page, "staff", info);
     await page.goto(`/tasks/${taskId}`);
     await live(page);
-    await tab(page, "chat").click();
-    const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
+    const chat = await openChat(page);
     const box = chat.getByRole("textbox", { name: "Message" });
     const own = chat.locator('[data-slot="task-comment"][data-own="true"]');
     const hint = chat.locator('[data-slot="composer-hint"]');
@@ -653,7 +931,8 @@ test.describe("Chat and the unread comments (decision 28)", () => {
       return;
     }
 
-    // A laptop: the hint, quietly; Enter sends, Shift+Enter is a new line.
+    // A laptop: Enter sends, Shift+Enter is a new line, and the hint says so while something is
+    // being written, never under an empty field.
     expect(
       await page.evaluate(
         () =>
@@ -661,7 +940,7 @@ test.describe("Chat and the unread comments (decision 28)", () => {
           !matchMedia("(any-pointer: coarse)").matches,
       ),
     ).toBe(true);
-    await expect(hint).toHaveText("Enter to send · Shift+Enter for a new line");
+    await expect(hint).toHaveCount(0);
     await box.click();
     // Nothing to send: Enter neither sends nor makes a line (and says nothing).
     await page.keyboard.press("Enter");
@@ -672,6 +951,7 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     await expect(chat.getByText("Write something first.")).toHaveCount(0);
     await box.fill("");
     await page.keyboard.type("First line");
+    await expect(hint).toHaveText("Enter to send · Shift+Enter for a new line");
     await page.keyboard.press("Shift+Enter");
     await page.keyboard.type("second line");
     await expect(box).toHaveValue("First line\nsecond line");
@@ -1186,11 +1466,272 @@ test.describe("the task page at large system text (decision 31)", () => {
   });
 });
 
-/** The checklist's stage names, in the order the page shows them. */
-async function stageOrder(page: Page): Promise<(string | null)[]> {
-  return page
-    .locator('[data-slot="task-stage"] [role="checkbox"]')
-    .evaluateAll((boxes) => boxes.map((box) => box.getAttribute("aria-label")));
+/**
+ * The final task page (owner 22 Dec 2026): the person's job first, and quiet. What only some tasks
+ * have shows only on those, and what someone else reads folds.
+ */
+test.describe("the first screen, drawn for whoever reads it", () => {
+  test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("a shoot says its day, time and place under its name, and the Crew whose work it is", async ({
+    page,
+  }, info) => {
+    const prefix = `First line ${info.project.name} `;
+    const clientName = `${prefix}client`;
+    await removeTasksTitled(prefix);
+    await removeClientFixture(clientName);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name: clientName,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+      client_id: client.id,
+    });
+    const type = await taskTypeId("Shoot / Site Visit");
+    const day = workingDay(60);
+    const shoot = (title: string, due: string) =>
+      rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+        title,
+        description: null,
+        task_type_id: type,
+        client_id: client.id,
+        priority: "medium",
+        due_at: istInstant(day, due),
+        event_date: day,
+        event_start_at: istInstant(day, "10:00"),
+        event_end_at: istInstant(day, "13:00"),
+        location: "Hill Road",
+        assignee_ids: [staffId],
+        primary_owner_id: staffId,
+        approving_admin_id: null,
+      });
+    const atTheEnd = await shoot(`${prefix}at the end`, "13:00");
+    const later = await shoot(`${prefix}later`, "20:00");
+    try {
+      await as(page, "staff", info);
+      await page.goto(`/tasks/${atTheEnd}`);
+      await live(page);
+      await expect(page.locator('[data-slot="task-event"]')).toHaveText(
+        /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 10 am – 1 pm$/,
+      );
+      await expect(page.locator('[data-slot="task-place"]')).toHaveText("Hill Road");
+      // Due the moment it ends: said once.
+      await expect(page.locator('[data-slot="task-deadline"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="task-client"]')).toHaveText(clientName);
+      // Another deadline says itself.
+      await page.goto(`/tasks/${later}`);
+      await live(page);
+      await expect(page.locator('[data-slot="task-deadline"]')).toHaveText(/^Due .*8 pm$/);
+
+      // The Owner has the client in Details, not on the first line.
+      await page.context().clearCookies();
+      await signIn(page, USERS.owner.email, USERS.owner.password);
+      await page.goto(`/tasks/${atTheEnd}?tab=details`);
+      await live(page);
+      await expect(page.locator('[data-slot="task-event"]')).toBeVisible();
+      await expect(page.locator('[data-slot="task-client"]')).toHaveCount(0);
+      await expect(panel(page, "details")).toContainText(clientName);
+      await receiptsSettled(page);
+    } finally {
+      await removeTasksTitled(prefix);
+      await removeClientFixture(clientName);
+    }
+  });
+
+  test("a long brief folds for the Owner, who opens it in place; the Crew always read all of it", async ({
+    page,
+  }, info) => {
+    const prefix = `Brief ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staffId = await memberIdOf(person("staff", info).email);
+    const lines = Array.from({ length: 9 }, (_, index) => `Line ${index + 1} of the brief.`);
+    const taskId = await ownerCreates({
+      title: `${prefix}film`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 56,
+      description: lines.join("\n"),
+    });
+    await fixtureNotificationsRead(taskId);
+    const text = page.locator('[data-slot="task-brief-text"]');
+    const height = async () => Math.round((await text.boundingBox())!.height);
+
+    await as(page, "staff", info);
+    await page.goto(`/tasks/${taskId}`);
+    await live(page);
+    await expect(page.getByRole("button", { name: "Show all" })).toHaveCount(0);
+    expect(await height()).toBe(9 * 20);
+
+    await page.context().clearCookies();
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await live(page);
+    expect(await height()).toBe(4 * 20);
+    const all = page.locator('[data-slot="task-brief-more"]');
+    await expect(all).toHaveText("Show all");
+    await expect(all).toHaveAttribute("aria-expanded", "false");
+    await all.click();
+    expect(await height()).toBe(9 * 20);
+    await expect(all).toHaveText("Show less");
+    await all.click();
+    expect(await height()).toBe(4 * 20);
+    // Opened in place: a view control, so one back leaves the task (ARCHITECTURE §14.2 d).
+    await all.click();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tasks$/);
+  });
+
+  test("a task with no stages shows none; the first one is added from ⋯, then the checklist has its own", async ({
+    page,
+  }, info) => {
+    const prefix = `First stage ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staffId = await memberIdOf(person("staff", info).email);
+    const taskId = await ownerCreates({
+      title: `${prefix}reel`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 57,
+    });
+    await fixtureNotificationsRead(taskId);
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    await page.goto(`/tasks/${taskId}`);
+    await live(page);
+    await expect(page.locator('[data-slot="task-stages"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Task actions" }).click();
+    await page.getByRole("menuitem", { name: "Add a stage" }).click();
+    const dialog = page.locator('[data-slot="task-stage-dialog"]');
+    await dialog.getByRole("textbox", { name: "Stage" }).fill("Rough cut");
+    await dialog.getByRole("button", { name: "Add stage" }).click();
+    await expect(dialog).toBeHidden();
+    const stages = page.locator('[data-slot="task-stages"]');
+    await expect(stages.locator("summary")).toHaveText(/Stages\s*0 of 1 done/);
+    // From now on it is the checklist's own Edit stages, and ⋯ is short again.
+    await page.getByRole("button", { name: "Task actions" }).click();
+    await expect(page.getByRole("menuitem", { name: "Edit task" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Add a stage" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  });
+
+  test("a finished task asks for nothing: its day, one row of stages, no count on Chat", async ({
+    page,
+  }, info) => {
+    const prefix = `Finished ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const taskId = await ownerCreates({
+      title: `${prefix}reel`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 58,
+      stages: ["Cut", "Export"],
+    });
+    await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "task_review", {
+      task_id: taskId,
+      decision: "approved",
+    });
+    await insertAs(USERS.owner.email, USERS.owner.password, "task_comments", {
+      task_id: taskId,
+      body: "Lovely work.",
+    });
+    await fixtureNotificationsRead(taskId);
+    await as(page, "staff", info);
+    // With Details in its place, so the message stays unread while it is looked at.
+    await page.goto(`/tasks/${taskId}?tab=details`);
+    await live(page);
+    await expect(phone(page) ? tab(page, "chat") : side(page, "chat")).toHaveText("Chat");
+    await expect(step(page)).toHaveCount(0);
+    await expect(standing(page)).toHaveCount(0);
+    await expect(page.locator('[data-slot="task-now"]')).toBeHidden();
+    await expect(page.locator('[data-slot="task-deadline"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="task-completed-on"]')).toHaveText(
+      /^\d{1,2} [A-Z][a-z]{2}$/,
+    );
+    if (phone(page)) await tab(page, "work").click();
+    await expect(page.locator('[data-slot="task-stages"] summary')).toHaveText(
+      /Stages\s*0 of 2 done/,
+    );
+    await expect(page.getByRole("button", { name: "Edit stages" })).toHaveCount(0);
+  });
+
+  test("the first paint is where everything stays: nothing is placed by a script", async ({
+    page,
+  }, info) => {
+    const prefix = `First paint ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const taskId = await ownerCreates({
+      title: `${prefix}film`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 59,
+      stages: ["Cut", "Export"],
+      description: "One film, thirty seconds.",
+    });
+    await postComments(staff.email, taskId, [
+      { body: "The first cut is up.", at: systemClock().toISOString() },
+    ]);
+    await fixtureNotificationsRead(taskId);
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    // Every part of the page that shows, where it is. Not how tall the right side is: a band at the
+    // screen's foot (notifications off) comes with the app's own script, on every screen.
+    const parts = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [
+            "task-summary",
+            "task-glance",
+            "task-deadline",
+            "task-next-box",
+            "task-tabs-band",
+            "task-side",
+            "task-now",
+            "task-side-head",
+            "task-conversation",
+            "task-panel-work",
+            "task-panel-chat",
+            "task-panel-details",
+            "task-brief",
+            "task-stages",
+          ].map((slot) => {
+            const node = document.querySelector(`[data-slot="task-page"] [data-slot="${slot}"]`);
+            const rect = node?.getClientRects()[0];
+            return [
+              slot,
+              rect ? [rect.x, rect.y, rect.width].map((value) => Math.round(value)) : "not shown",
+            ];
+          }),
+        ),
+      );
+    for (const query of ["", "?tab=details"]) {
+      // The page as the server drew it: the app's code never arrives, so no script places anything.
+      const code = "**/_next/static/chunks/**";
+      await page.route(code, (route) => route.abort());
+      await page.goto(`/tasks/${taskId}${query}`);
+      await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
+      await expect(page.locator('[data-slot="loading-task"]:visible')).toHaveCount(0);
+      const drawn = await parts();
+      await page.unroute(code);
+      await page.goto(`/tasks/${taskId}${query}`);
+      await hydrated(page);
+      await live(page);
+      expect(await parts(), query || "as it lands").toEqual(drawn);
+    }
+  });
+});
+
+/** The checklist's stage names, in the order the page shows them, to tick or to read. */
+async function stageOrder(page: Page): Promise<string[]> {
+  return page.locator('[data-slot="task-stage-name"]').allTextContents();
 }
 
 /** A stage's row on the task page, by its name. */
@@ -1424,7 +1965,12 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await page.goto(`/tasks/${handedIn}`);
     await hydrated(page);
     await live(page);
-    // v5.0 layout: the editors' controls sit behind "Edit stages" (a view control).
+    // The Owner's checklist is one row, "0 of 2 done"; the list and "Edit stages" are inside it.
+    const fold = page.locator('[data-slot="task-stages"]');
+    await expect(fold.locator("summary")).toHaveText(/Stages\s*0 of 2 done/);
+    await expect(page.getByRole("button", { name: "Edit stages" })).toBeHidden();
+    await fold.locator("summary").click();
+    await expect.poll(() => stageOrder(page)).toEqual(["Stage 1", "Stage 2"]);
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.locator('[data-slot="reorder-handle"]')).toHaveCount(2);
     await expect(page.locator('[data-slot="task-stage-menu"]')).toHaveCount(2);
@@ -1470,16 +2016,17 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
 });
 
 /**
- * The laptop's chat space (task chat height, owner 23 Oct 2026; the approved sample
- * `docs/design/v18-task-chat-height-sample.html`, laptop only): a tighter header that is the same
- * on Work and Chat (the priority and the deadline on one line, Remind inside the next-step box at
- * its right end), the panel filling to the screen's foot with its composer pinned, the Work | Chat
- * bar sticking under the top bar as the header scrolls away (the task named beside it), and ⤢
- * enlarging the chat over the dimmed page (an overlay: back, Esc and ✕ close it, the page where it
- * was). The page opens at its top, on Work. The People card stays in the right column.
+ * The laptop's chat. **Beside the work** (the final task page, owner 22 Dec 2026, "Option B, but …
+ * reduce the width"): the right side stays where it is while the page scrolls, the reader's step on
+ * top, then the chat to the screen's foot with its composer in view; 38 % of the page's content, at
+ * most 420 px. **In one column** (a window narrower than 50rem of content), as it was (task chat
+ * height, owner 23 Oct 2026; `docs/design/v18-task-chat-height-sample.html`): the Work | Chat bar
+ * sticks under the top bar as the header scrolls away, the task named beside it, and the panel
+ * fills the screen under it. ⤢ enlarges the chat over the dimmed page either way (an overlay: back,
+ * Esc and ✕ close it, the page and the reader's place in the chat where they were).
  */
-test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => {
-  test.skip(({ isMobile }) => Boolean(isMobile), "laptop only; the phone's is unchanged (below)");
+test.describe("the laptop's chat", () => {
+  test.skip(({ isMobile }) => Boolean(isMobile), "laptop only; a phone's is below");
   test.use({ storageState: storageStateFor("owner") });
 
   /** The top bar's foot: where the bar sticks. */
@@ -1491,6 +2038,16 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
   const box = async (locator: Locator) =>
     (await locator.boundingBox()) as { x: number; y: number; width: number; height: number };
 
+  /** The bands fixed at the screen's foot (notifications off, offline) cover the page's end. */
+  const bands = (page: Page) =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return (
+        (Number.parseFloat(style.getPropertyValue("--app-offline-h")) || 0) +
+        (Number.parseFloat(style.getPropertyValue("--app-push-h")) || 0)
+      );
+    });
+
   async function chatTask(info: TestInfo, prefix: string, day: number): Promise<string> {
     await removeTasksTitled(prefix);
     const staff = person("staff", info);
@@ -1500,7 +2057,8 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
       assignees: [staffId],
       primary: staffId,
       day,
-      stages: ["Rough cut", "Colour", "Export"],
+      // Opened, the Owner's checklist makes the page longer than the screen.
+      stages: Array.from({ length: 24 }, (_, index) => `Shot ${index + 1}`),
       // High, so the header shows its priority (only High and Urgent do, v4.7.2) and the layout
       // checks measure it.
       priority: "high",
@@ -1522,157 +2080,181 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
   }
 
   for (const size of [
-    { width: 1280, height: 720 },
-    { width: 1440, height: 900 },
+    { width: 1280, height: 720, side: 392 },
+    { width: 1440, height: 900, side: 420 },
   ]) {
-    test(`${size.width}: one header on Work and Chat; the chat fills to the foot; the bar sticks and the chat grows`, async ({
+    test(`${size.width}: beside the work the chat fills to the foot and stays there while the page scrolls`, async ({
       page,
     }, info) => {
       const prefix = `Space ${size.width} ${info.project.name} `;
       const taskId = await chatTask(info, prefix, 49 + (size.width === 1440 ? 1 : 0));
-      await page.setViewportSize(size);
-      // A full load in the middle of the walk puts the page back at its top, in the view's opening
-      // state, and every measure after it reads that state (CI run 40050701307 shard 2, 1440:
-      // after the scroll the panel's height equalled the opening's with the foot within a pixel,
-      // the one state those two numbers meet in; not reproduced in 22 local runs, 8× CPU throttle
-      // included). Counted, so a recurrence says so instead of a height.
-      let fullLoads = 0;
-      page.on("load", () => {
-        fullLoads += 1;
-      });
+      await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
       await live(page);
-
-      // It opens at the top, on Work.
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
-      await expect(band(page)).toHaveAttribute("data-stuck", "false");
-      await expect(page.locator('[data-slot="task-tabs-context"]')).toBeHidden();
 
-      // The priority and the deadline share one line.
+      // The priority and the deadline share the first line with the state.
       const priority = await box(page.locator('[data-slot="task-priority"]'));
       const deadline = await box(page.locator('[data-slot="task-deadline"]'));
       expect(
         Math.abs(priority.y + priority.height / 2 - (deadline.y + deadline.height / 2)),
       ).toBeLessThan(2);
       expect(deadline.x).toBeGreaterThan(priority.x + priority.width);
-      // Remind sits inside the right column's action box (v5.0 layout), a neutral outline (no
-      // solid).
-      const nextBox = await box(page.locator('[data-slot="task-now"]'));
-      const remind = page.locator('[data-slot="task-now"] [data-slot="task-remind"] button');
+
+      // The right side, at the width the owner chose, from the page's top to its foot.
+      const right = page.locator('[data-slot="task-side"]');
+      const beside = await box(right);
+      expect(Math.round(beside.width)).toBe(size.side);
+      const foot = async () => {
+        const rect = await box(right);
+        return size.height - (await bands(page)) - FOOT - (rect.y + rect.height);
+      };
+      await expect.poll(foot).toBeGreaterThanOrEqual(-0.5);
+      expect(await foot()).toBeLessThan(1);
+
+      // Nothing waits for the Owner: one line on where it stands, and Remind beside it, an outline.
+      // (Everyone in these specs is a "Test …", so the short name keeps more than the first.)
+      await expect(standing(page)).toHaveText(/^Waiting for Test\b.* to note it$/);
+      const remind = right.locator('[data-slot="task-remind"] button');
       await expect(remind).toHaveText(/^Remind /);
-      const remindBox = await box(remind);
-      expect(remindBox.y).toBeGreaterThanOrEqual(nextBox.y);
-      expect(remindBox.y + remindBox.height).toBeLessThanOrEqual(nextBox.y + nextBox.height);
-      expect(remindBox.x).toBeGreaterThanOrEqual(nextBox.x);
-      expect(remindBox.x + remindBox.width).toBeLessThanOrEqual(nextBox.x + nextBox.width);
       await expect(remind).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      // The People card stays in the right column.
-      const tabsOnWork = await box(page.locator('[data-slot="task-tabs"]'));
-      expect((await box(panel(page, "details"))).x).toBeGreaterThan(
-        tabsOnWork.x + tabsOnWork.width,
-      );
+      const remindBox = await box(remind);
+      expect(Math.round(remindBox.x + remindBox.width)).toBe(Math.round(beside.x + beside.width));
 
-      // On Work the bar holds only the views: no ⤢ (it is the chat head's, issue #89).
-      const enlarge = page.locator('[data-slot="task-chat-enlarge"]');
-      await expect(enlarge).toBeHidden();
-      await expect(band(page).locator('[data-slot="task-chat-enlarge"]')).toHaveCount(0);
-
-      // Chat: the tabs do not move; the panel runs to the screen's foot, the composer in view.
-      await tab(page, "chat").click();
-      await expect(panel(page, "chat")).toBeVisible();
-      await receiptsSettled(page);
-      expect(await box(page.locator('[data-slot="task-tabs"]'))).toEqual(tabsOnWork);
-      // ⤢ sits in the chat panel's own head, at its right end beside the people (44 px, neutral).
-      const head = chatPanel(page).locator('[data-slot="task-chat-head"]');
-      await expect(head.locator('[data-slot="task-chat-enlarge"]')).toBeVisible();
+      // The switch and ⤢ (44 px, neutral, one of it) head the chat; its composer is in view.
+      const enlarge = page.locator('[data-slot="task-chat-enlarge"]:visible');
       await expect(enlarge).toHaveCount(1);
+      await expect(page.locator('[data-slot="task-side-head"]')).toContainText("Details");
       const enlargeBox = await box(enlarge);
       expect(enlargeBox.width).toBeGreaterThanOrEqual(44);
       expect(enlargeBox.height).toBeGreaterThanOrEqual(44);
       await expect(enlarge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      const headBox = await box(head);
-      expect(Math.round(headBox.x + headBox.width - (enlargeBox.x + enlargeBox.width))).toBe(6);
-      expect(enlargeBox.y).toBeGreaterThanOrEqual(headBox.y);
-      expect(enlargeBox.y + enlargeBox.height).toBeLessThanOrEqual(headBox.y + headBox.height);
-      const bandBox = await box(band(page));
-      // Whole pixels, rounded down (`chatSpace`): the foot is within a pixel of the page's own.
-      // The bands fixed at the screen's foot (notifications off, offline) cover the page's end.
-      const foot = async () => {
-        const rect = await box(chatPanel(page));
-        const bands = await page.evaluate(() => {
-          const style = getComputedStyle(document.documentElement);
-          return (
-            (Number.parseFloat(style.getPropertyValue("--app-offline-h")) || 0) +
-            (Number.parseFloat(style.getPropertyValue("--app-push-h")) || 0)
-          );
-        });
-        return size.height - bands - FOOT - (rect.y + rect.height);
-      };
-      // Never shorter than 320px: a short screen with a band at its foot scrolls the page instead
-      // (the bar then sticks and the panel reaches the foot, below).
-      const atMin = async () => Math.round((await box(chatPanel(page))).height) === 320;
-      await expect.poll(async () => (await atMin()) || (await foot()) >= 0).toBe(true);
-      if (!(await atMin())) {
-        expect(await foot()).toBeLessThan(1);
-        await expect(
-          panel(page, "chat").getByRole("textbox", { name: "Message" }),
-        ).toBeInViewport();
-      }
+      const card = await box(page.locator('[data-slot="task-conversation"]'));
+      expect(Math.round(card.x + card.width - (enlargeBox.x + enlargeBox.width))).toBe(7);
       const composer = panel(page, "chat").getByRole("textbox", { name: "Message" });
-      // Measured at the page's top, where it opens.
-      expect(await page.evaluate(() => window.scrollY)).toBe(0);
-      const opening = await box(chatPanel(page));
-
-      // Scrolled as far as it goes: the header has gone, the bar is stuck under the top bar with
-      // the task named beside it, and the panel fills the screen under it, composer still in view.
-      await page.mouse.move(size.width - 40, 200);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect(band(page)).toHaveAttribute("data-stuck", "true");
-      await expect.poll(async () => Math.round((await box(band(page))).y)).toBe(TOP_BAR);
-      const context = page.locator('[data-slot="task-tabs-context"]');
-      await expect(context).toBeVisible();
-      await expect(context).toContainText(`${prefix}edit · in `);
-      expect(await box(page.locator('[data-slot="task-tabs"]'))).toMatchObject({
-        x: tabsOnWork.x,
-      });
-      await expect(page.locator('[data-slot="task-chat-head-noted"]')).toHaveText(" · Not noted");
-      await expect
-        .poll(async () => {
-          const rect = await box(chatPanel(page));
-          const stuck = await box(band(page));
-          return Math.round(rect.y - (stuck.y + stuck.height));
-        })
-        .toBe(16);
-      await expect.poll(foot).toBeGreaterThanOrEqual(0);
-      expect(await foot()).toBeLessThan(1);
-      expect(fullLoads, "the page loaded once: no full load during the walk").toBe(1);
-      expect((await box(chatPanel(page))).height).toBeGreaterThan(opening.height);
       await expect(composer).toBeInViewport();
-      await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
-      // The page scrolled exactly as far as the bar's sticking needed, no further.
-      const scrolled = await page.evaluate(() => window.scrollY);
-      expect(Math.round(scrolled)).toBe(Math.round(opening.y - (TOP_BAR + bandBox.height + 16)));
+      await expect(panel(page, "chat").getByText("Cut note 30")).toBeInViewport();
 
-      // Back at the top, the header is there again and the bar is not stuck.
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await expect(band(page)).toHaveAttribute("data-stuck", "false");
-      await expect(context).toBeHidden();
-      await expect
-        .poll(async () => Math.round((await box(chatPanel(page))).height))
-        .toBe(Math.round(opening.height));
-
-      // On Work the bar sticks too, and nothing switches by itself; ⤢ goes with the chat.
-      await tab(page, "work").click();
-      await expect(enlarge).toBeHidden();
+      // The page scrolled as far as it goes: the header has gone, the right side hasn't moved.
+      await page.locator('[data-slot="task-stages"] summary').click();
+      await page.mouse.move(beside.x - 40, 200);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+      await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
+      expect(await box(right)).toEqual(beside);
+      await expect(composer).toBeInViewport();
+      // Details takes the chat's place without moving anything else.
+      await side(page, "details").click();
+      await expect(panel(page, "details")).toBeInViewport();
+      expect(await box(right)).toEqual(beside);
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
     });
   }
 
-  test("installed, ⤢ enlarges the chat over the dimmed page: back, Esc and ✕ close it where the page was; the views add no history", async ({
+  test("a window with no room for both keeps one column: the bar sticks with the task's name, and the chat fills the screen under it", async ({
+    page,
+  }, info) => {
+    const size = { width: 1024, height: 768 };
+    const prefix = `One column ${info.project.name} `;
+    const taskId = await chatTask(info, prefix, 48);
+    await page.setViewportSize(size);
+    // A full load in the middle of the walk puts the page back at its top, in the view's opening
+    // state, and every measure after it reads that state (CI run 40050701307 shard 2). Counted, so
+    // a recurrence says so instead of a height.
+    let fullLoads = 0;
+    page.on("load", () => {
+      fullLoads += 1;
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await live(page);
+
+    // It opens at the top, on Work; Details is under the work, and there is no switch for it.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
+    await expect(page.locator('[data-slot="task-tab"]:visible')).toHaveText(["Work", "Chat"]);
+    await expect(page.locator('[data-slot="task-side-head"]')).toBeHidden();
+    await expect(panel(page, "details")).toBeVisible();
+    await expect(band(page)).toHaveAttribute("data-stuck", "false");
+    await expect(page.locator('[data-slot="task-tabs-context"]')).toBeHidden();
+    // Where it stands and Remind share a box over the work.
+    const nextBox = await box(page.locator('[data-slot="task-now"]'));
+    const remindBox = await box(page.locator('[data-slot="task-now"] [data-slot="task-remind"]'));
+    expect(remindBox.y).toBeGreaterThanOrEqual(nextBox.y);
+    expect(remindBox.y + remindBox.height).toBeLessThanOrEqual(nextBox.y + nextBox.height);
+    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual((await box(panel(page, "work"))).y);
+    // On Work the bar holds only the views: no ⤢ (it is the chat head's, issue #89).
+    const enlarge = page.locator('[data-slot="task-chat-enlarge"]:visible');
+    await expect(enlarge).toHaveCount(0);
+
+    // Chat: the tabs do not move; the panel runs to the screen's foot, the composer in view.
+    const tabsOnWork = await box(page.locator('[data-slot="task-tabs"]'));
+    await tab(page, "chat").click();
+    await expect(panel(page, "chat")).toBeVisible();
+    await receiptsSettled(page);
+    expect(await box(page.locator('[data-slot="task-tabs"]'))).toEqual(tabsOnWork);
+    // ⤢ sits in the chat panel's own head, at its right end beside the people.
+    const head = chatPanel(page).locator('[data-slot="task-chat-head"]');
+    await expect(head.locator('[data-slot="task-chat-enlarge"]')).toBeVisible();
+    await expect(enlarge).toHaveCount(1);
+    const enlargeBox = await box(enlarge);
+    const headBox = await box(head);
+    expect(Math.round(headBox.x + headBox.width - (enlargeBox.x + enlargeBox.width))).toBe(6);
+    const bandBox = await box(band(page));
+    // Whole pixels, rounded down (`chatSpace`): the foot is within a pixel of the page's own.
+    const foot = async () => {
+      const rect = await box(chatPanel(page));
+      return size.height - (await bands(page)) - FOOT - (rect.y + rect.height);
+    };
+    // Never shorter than 320px: a short screen with a band at its foot scrolls the page instead
+    // (the bar then sticks and the panel reaches the foot, below).
+    const atMin = async () => Math.round((await box(chatPanel(page))).height) === 320;
+    await expect.poll(async () => (await atMin()) || (await foot()) >= 0).toBe(true);
+    if (!(await atMin())) {
+      expect(await foot()).toBeLessThan(1);
+      await expect(panel(page, "chat").getByRole("textbox", { name: "Message" })).toBeInViewport();
+    }
+    const composer = panel(page, "chat").getByRole("textbox", { name: "Message" });
+    // Measured at the page's top, where it opens.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const opening = await box(chatPanel(page));
+
+    // Scrolled until the panel's own place: the header has gone, the bar is stuck under the top bar
+    // with the task named beside it, and the panel fills the screen under it.
+    const reach = Math.ceil(opening.y - (TOP_BAR + bandBox.height + 16));
+    await page.mouse.move(size.width - 40, 200);
+    await page.evaluate((top) => window.scrollTo(0, top), reach);
+    await expect(band(page)).toHaveAttribute("data-stuck", "true");
+    await expect.poll(async () => Math.round((await box(band(page))).y)).toBe(TOP_BAR);
+    const context = page.locator('[data-slot="task-tabs-context"]');
+    await expect(context).toBeVisible();
+    await expect(context).toContainText(`${prefix}edit · in `);
+    expect(await box(page.locator('[data-slot="task-tabs"]'))).toMatchObject({ x: tabsOnWork.x });
+    await expect(page.locator('[data-slot="task-chat-head-noted"]')).toHaveText(" · Not noted");
+    await expect.poll(foot).toBeGreaterThanOrEqual(0);
+    expect(await foot()).toBeLessThan(1);
+    expect(fullLoads, "the page loaded once: no full load during the walk").toBe(1);
+    expect((await box(chatPanel(page))).height).toBeGreaterThan(opening.height);
+    await expect(composer).toBeInViewport();
+    await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
+
+    // Back at the top, the header is there again and the bar is not stuck.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(band(page)).toHaveAttribute("data-stuck", "false");
+    await expect(context).toBeHidden();
+    await expect
+      .poll(async () => Math.round((await box(chatPanel(page))).height))
+      .toBe(Math.round(opening.height));
+
+    // On Work the bar sticks too, and nothing switches by itself; ⤢ goes with the chat.
+    await tab(page, "work").click();
+    await expect(enlarge).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  });
+
+  test("installed, ⤢ enlarges the chat over the dimmed page: back, Esc and ✕ close it where the page and the reader were; Details and Chat add no history", async ({
     page,
   }, info) => {
     const prefix = `Enlarge ${info.project.name} `;
@@ -1685,19 +2267,43 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     await hydrated(page);
     await page.getByRole("searchbox", { name: "Search tasks" }).fill(`${prefix}edit`);
     await page.locator(`a[href="/tasks/${taskId}"]`).filter({ visible: true }).first().click();
-    const url = new RegExp(`/tasks/${taskId}(\\?tab=chat)?$`);
+    const url = new RegExp(`/tasks/${taskId}$`);
     await expect(page).toHaveURL(url);
     await hydrated(page);
     await live(page);
-    // The views are a view control: switching adds nothing to history.
-    await tab(page, "chat").click();
-    await tab(page, "work").click();
-    await tab(page, "chat").click();
+    // Details and Chat are a view control: switching adds nothing to history, and coming back
+    // finds the chat where it was left.
+    const thread = panel(page, "chat").locator('[data-slot="task-chat-thread"]');
+    const readTo = async (feed: Locator, note: number) => {
+      await feed.evaluate((node, text) => {
+        const bubble = [...node.querySelectorAll('[data-slot="task-comment"]')].find((one) =>
+          one.textContent?.endsWith(text),
+        ) as HTMLElement;
+        node.scrollTop += bubble.getBoundingClientRect().top - node.getBoundingClientRect().top;
+      }, `Cut note ${note}`);
+    };
+    /** The first message in view: where the reader is. */
+    const reading = (feed: Locator) =>
+      feed.evaluate((node) => {
+        const top = node.getBoundingClientRect().top;
+        const first = [...node.querySelectorAll('[data-slot="task-comment"]')].find(
+          (one) => one.getBoundingClientRect().bottom > top + 4,
+        );
+        return first?.textContent?.match(/Cut note \d+/)?.[0] ?? null;
+      });
+    await readTo(thread, 8);
+    expect(await reading(thread)).toBe("Cut note 8");
+    await side(page, "details").click();
+    await expect(panel(page, "chat")).toBeHidden();
+    await side(page, "chat").click();
     await expect(panel(page, "chat")).toBeVisible();
+    expect(await reading(thread)).toBe("Cut note 8");
     await receiptsSettled(page);
+    // Longer than the screen, so there is a place on the page to keep.
+    await page.locator('[data-slot="task-stages"] summary').click();
 
     const enlarged = page.locator('[data-slot="task-chat-enlarged"]');
-    const enlarge = page.locator('[data-slot="task-chat-enlarge"]');
+    const enlarge = page.locator('[data-slot="task-chat-enlarge"]:visible');
     const scrollTo = async (top: number) => {
       await page.evaluate((y) => window.scrollTo(0, y), top);
       await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(top);
@@ -1732,7 +2338,9 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     await expect(enlarged.getByRole("heading")).toHaveText(
       `${prefix}edit · chat with ${person("staff", info).name.split(" ")[0]}`,
     );
-    await expect(enlarged.locator('[data-slot="task-comment"]').last()).toBeInViewport();
+    // The large chat opens where the reader was, never back at the latest.
+    const bigThread = enlarged.locator('[data-slot="task-chat-thread"]');
+    expect(await reading(bigThread)).toBe("Cut note 8");
     await expect(enlarged.getByRole("textbox", { name: "Message" })).toBeInViewport();
     await expect(page.locator('[data-slot="sheet-overlay"]')).toBeVisible();
     await expect(page).toHaveURL(url);
@@ -1742,6 +2350,7 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     await closeSettled();
     await scrollIs(60);
     await expect(panel(page, "chat").getByRole("textbox", { name: "Message" })).toBeVisible();
+    expect(await reading(thread)).toBe("Cut note 8");
 
     // Esc closes it, as back would.
     await scrollTo(40);
@@ -1749,7 +2358,7 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
     await expect(enlarged).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(enlarged).toBeHidden();
-    // Focus returns to ⤢ in the chat head.
+    // Focus returns to ⤢ at the chat's head.
     await closeSettled();
     await scrollIs(40);
 
@@ -1776,17 +2385,17 @@ test.describe("the laptop's chat space (task chat height, owner 23 Oct)", () => 
 });
 
 /**
- * The phone's task page is unchanged by the laptop's chat space (task chat height, owner 23 Oct:
- * "the phone task page and chat stay exactly as they are today"): the header's lines (the state
- * chip and priority, then the deadline on its own line, then the callout), Remind on its own row
- * under the callout, the views' bar sticky under the title bar as before, no ⤢ and no task name
- * beside the tabs, and Chat the full-height view.
+ * A phone's task page (task chat height, owner 23 Oct: "the phone task page and chat stay exactly
+ * as they are today"; the final task page, 22 Dec: "phone layout unchanged, only calmer content"):
+ * the first lines one under the other (the state chip and priority, the deadline, then where the
+ * task stands, a plain line), Remind on its own row under it, the views' bar sticky under the
+ * title bar as before, no ⤢ and no task name beside the tabs, and Chat the full-height view.
  */
-test.describe("the phone's task page is unchanged by the laptop's chat space", () => {
+test.describe("a phone's task page", () => {
   test.skip(({ isMobile }) => !isMobile, "the phone widths, 375 and 430");
   test.use({ storageState: storageStateFor("owner") });
 
-  test("the header, Remind's row, the sticky views' bar and the full-height Chat as before", async ({
+  test("the first lines, Remind's row, the sticky views' bar and the full-height Chat", async ({
     page,
   }, info) => {
     const prefix = `Phone same ${info.project.name} `;
@@ -1798,7 +2407,7 @@ test.describe("the phone's task page is unchanged by the laptop's chat space", (
       assignees: [staffId],
       primary: staffId,
       day: 52,
-      stages: Array.from({ length: 14 }, (_, index) => `Stage ${index + 1}`),
+      stages: Array.from({ length: 20 }, (_, index) => `Stage ${index + 1}`),
     });
     await insertAs(staff.email, PASSWORD, "task_comments", {
       task_id: taskId,
@@ -1817,28 +2426,28 @@ test.describe("the phone's task page is unchanged by the laptop's chat space", (
         height: number;
       };
 
-    // The header's lines, one under the other: the state chip and priority, the deadline (14px),
-    // the callout (its own bordered box), then Remind on its own row, a 44px outline.
+    // One under the other: the state chip and priority, the deadline (14px), where the task stands
+    // (a plain line, no box), then Remind on its own row, a 44px outline.
     await expect(page.locator('[data-slot="task-meta"]')).toHaveCSS("display", "contents");
     await expect(page.locator('[data-slot="task-next-box"]')).toHaveCSS("display", "contents");
     await expect(page.locator('[data-slot="task-glance"] [data-status]')).toBeVisible();
     const glance = await box('[data-slot="task-glance"]');
     const deadline = await box('[data-slot="task-deadline"]');
-    const needed = await box('[data-slot="task-needed"]');
+    const stands = await box('[data-slot="task-next-box"] [data-slot="task-standing"]');
     const remind = await box('[data-slot="task-remind"] button');
     expect(Math.round(deadline.y - (glance.y + glance.height))).toBe(8);
-    expect(Math.round(needed.y - (deadline.y + deadline.height))).toBe(8);
-    expect(Math.round(remind.y - (needed.y + needed.height))).toBe(8);
-    expect(Math.round(remind.x)).toBe(Math.round(needed.x));
+    expect(Math.round(stands.y - (deadline.y + deadline.height))).toBe(8);
+    expect(Math.round(remind.y - (stands.y + stands.height))).toBe(8);
+    expect(Math.round(remind.x)).toBe(Math.round(stands.x));
     expect(remind.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('[data-slot="task-deadline"]')).toHaveCSS("font-size", "14px");
-    await expect(page.locator('[data-slot="task-needed"]')).toHaveCSS("border-top-width", "1px");
-    await expect(page.locator('[data-slot="task-needed"]')).toHaveCSS("padding-top", "10px");
-    expect(needed.width).toBeCloseTo(viewport.width - 32, 0);
+    await expect(standing(page)).toHaveText(/^Waiting for Test\b.* to note it$/);
+    await expect(standing(page)).toHaveCSS("border-top-width", "0px");
 
     // No ⤢, no task name beside the tabs, and the bar is the phone's: sticky under the title bar,
     // full width, as before.
-    await expect(page.locator('[data-slot="task-chat-enlarge"]')).toBeHidden();
+    await expect(page.locator('[data-slot="task-chat-enlarge"]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-slot="task-side-head"]')).toBeHidden();
     await expect(page.locator('[data-slot="task-tabs-context"]')).toBeHidden();
     const bandLocator = page.locator('[data-slot="task-tabs-band"]');
     await expect(bandLocator).toHaveCSS("position", "sticky");
@@ -1850,6 +2459,8 @@ test.describe("the phone's task page is unchanged by the laptop's chat space", (
       /^Chat/,
       "Details",
     ]);
+    // The Owner's row of stages, opened, makes the page longer than the screen.
+    await page.locator('[data-slot="task-stages"] summary').click();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect
       .poll(async () => {

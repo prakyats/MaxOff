@@ -127,6 +127,8 @@ let slowMs = 0;
 /** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
 let lineRate = 0;
 let lineFreeAt = 0;
+/** How often `reset` was called: a PUT still crossing the line then belongs to the test before. */
+let resets = 0;
 
 /** Waits as long as `bytes` take on the shared line after what is already on it. */
 async function throughLine(bytes: number): Promise<void> {
@@ -270,6 +272,7 @@ const server = createServer(async (req, res) => {
   // --- the spec's controls ------------------------------------------------------------------
   if (path === "/__fake/health") return json(res, 200, { ok: true });
   if (path === "/__fake/reset") {
+    resets += 1;
     sessions = new Map();
     files = new Map();
     removed = new Set();
@@ -633,7 +636,11 @@ const server = createServer(async (req, res) => {
     const session = sessions.get(url.searchParams.get("upload_id") ?? "");
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     const range = String(req.headers["content-range"] ?? "");
+    const born = resets;
     const answerStatus = () => {
+      if (born !== resets) {
+        return json(res, 404, { error: { code: 404, message: "Session gone" } });
+      }
       if (session.fileId && statusIncomplete.has(session.name)) {
         res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
         return void res.end();
@@ -705,7 +712,7 @@ const server = createServer(async (req, res) => {
       violations.push(`a body of ${arrived} bytes for the range ${range}`);
       return json(res, 400, { error: { code: 400, message: "Body length does not match" } });
     }
-    if (session.received >= session.size && !session.fileId) finish(session);
+    if (session.received >= session.size && !session.fileId && born === resets) finish(session);
     return answerStatus();
   }
 

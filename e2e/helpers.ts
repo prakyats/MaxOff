@@ -1059,6 +1059,19 @@ export async function expectSettled(page: Page): Promise<void> {
 }
 
 /**
+ * The task page's view control, whichever this screen has (the final task page, owner 22 Dec 2026):
+ * a phone's Work · Chat · Details bar, a laptop's Work · Chat in one column, or, with room for both
+ * sides, Details | Chat beside the work. There the work always shows and Chat comes first, so
+ * "work" and "chat" are the same first view, with no `?tab=`.
+ */
+export function taskView(page: Page, view: "work" | "chat" | "details"): Locator {
+  const beside = view === "details" ? "details" : "chat";
+  return page.locator(
+    `[data-slot="task-tab"][data-view-tab="${view}"]:visible, [data-slot="task-side-option"][data-side-view="${beside}"]:visible`,
+  );
+}
+
+/**
  * Signs this page's browser context in as `email` with a session of its own (GoTrue's password
  * grant, stored in the cookie as `@supabase/ssr` stores it, over the saved storage state's), and
  * returns that session's id (the access token's `session_id`). A hold on the e2e server's
@@ -1359,6 +1372,38 @@ export async function taskTypeId(name: string): Promise<string> {
   );
   expect(row, `the task type ${name} is seeded`).toBeTruthy();
   return (row as { id: string }).id;
+}
+
+/**
+ * A task type that takes no files (a call, a meeting: the Owner unticked "Takes files" in Settings),
+ * made once and kept: nothing is deleted under other specs. Two specs asking at the same time get
+ * the same one.
+ */
+export async function noFilesType(): Promise<string> {
+  const name = "Walk check (takes no files)";
+  const find = async () =>
+    (
+      await serviceSelect<{ id: string }>(
+        `task_types?name=eq.${encodeURIComponent(name)}&select=id&order=id&limit=1`,
+      )
+    )[0]?.id;
+  const found = await find();
+  if (found) return found;
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  try {
+    const made = await serviceInsert<{ id: string }>("task_types", {
+      org_id: org!.id,
+      name,
+      kind: "normal",
+      has_handin: false,
+      position: 90,
+    });
+    return made.id;
+  } catch (error) {
+    const theirs = await find();
+    if (theirs) return theirs;
+    throw error;
+  }
 }
 
 /**

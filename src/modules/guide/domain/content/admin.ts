@@ -424,7 +424,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "A freelancer’s coordinator notes the task and marks it done for them.",
+              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; Details lists everyone once, with a dot on whoever has not noted it.",
             },
           ],
           keywords: ["acknowledge", "task noted", "primary owner", "assignee"],
@@ -482,7 +482,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "The Undo is on Approvals and on Today. On the task page itself there is no Undo.",
+              text: "On the task page, “Request changes” and “Approve” are at the top right on a laptop, above the chat, and stay there while you scroll; on a phone they are the bar at the bottom. The status changes the moment you decide. There is no Undo there: the Undo is on Approvals and on Today.",
             },
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -538,7 +538,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Assignees tick stages as they go. The ticks lock once the task is marked done. A task with no stages says “No stages yet.” with Add stage beside it. Once the task is complete, its stages fold to one line, such as “3 of 6 ticked when the task was completed”.",
+              text: "Assignees tick stages as they go; you read the list, with how many are done. The ticks lock once the task is marked done. Once the task is complete, its stages fold to one row, such as “Stages 3 of 6 done”: tap it to see who ticked what. A task with no stages shows none; add the first one with Add a stage in its ⋯ menu.",
             },
             {
               kind: "steps",
@@ -570,7 +570,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The ⋯ menu (Task actions) offers Edit task, Reopen task on a finished task, and Cancel task. These appear only on tasks you created or approve.",
+              text: "The ⋯ menu (Task actions) offers Edit task, Add a stage while the task has none, Reopen task on a finished task, and Cancel task. These appear only on tasks you created or approve.",
             },
             {
               kind: "steps",
@@ -586,7 +586,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and what was handed in stays in Uploads as its version (on a task that takes no files, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and what was handed in stays in Uploads as its version (on a task that takes no files, its note folds away under "Handed in before · reopened ‹date›: ‹reason›").',
             },
           ],
           keywords: ["edit task", "cancel task", "reopen task"],
@@ -756,7 +756,7 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task.",
-                "Tap Remind ‹names›: on a laptop at the right end of the box that says what is needed now; on a phone, just under it.",
+                "Tap Remind ‹names›: on a laptop at the top right, above the chat; on a phone, under the due time.",
               ],
             },
             {
@@ -782,18 +782,19 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Open the task and choose “Chat”. On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it). On a phone it opens full screen and ‹ takes you back to the task.",
+                "Open the task. On a laptop the chat is on the right and stays there while you scroll; “Details” above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap “Chat” in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.",
                 "Type in “Message…” at the bottom. The box grows as you write.",
                 "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
+                "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
               ],
             },
             {
               kind: "next",
-              text: "Everyone on the task sees it. Yours sit on the right; others’ on the left with their photo and name. The tab shows “Chat · N new” when something is unread.",
+              text: "Everyone on the task sees it. Yours sit on the right; others’ on the left with their photo and first name. On a phone, and on a laptop while Details is showing, “Chat · N new” counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.",
             },
             {
               kind: "text",
-              text: "Chat opens at a red “New” line where unread messages start, otherwise at the latest. Days are divided (“Today”, “Yesterday”, “Mon 20 Oct”). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story stays in History (the clock in the header).",
+              text: "Chat opens at a red “New” line where unread messages start, otherwise at the latest. Days are divided (“Today”, “Yesterday”, “Mon 20 Oct”). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).",
             },
             {
               kind: "note",

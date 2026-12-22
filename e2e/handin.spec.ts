@@ -1208,6 +1208,19 @@ test.describe("adding files (fake Google)", () => {
       .toEqual([{ state: "done", failed_reason: null }]);
     await inDrive(page, "clip.mp4");
     await expect(page.locator("[data-sonner-toast]", { hasText: "already in" })).toHaveCount(0);
+    // The damaged one went to Drive's trash first: its folder holds one file of that name, the whole one.
+    const [kept] = await serviceSelect<{ drive_file_id: string }>(
+      `handin_files?task_id=eq.${taskId}&select=drive_file_id`,
+    );
+    const { files } = await fakeState();
+    const folder = files.find((file) => file.id === kept!.drive_file_id)!.parents[0]!;
+    const copies = files.filter((file) => file.parents.includes(folder));
+    expect(
+      copies.map((file) => [file.name, file.trashed, file.id === kept!.drive_file_id]),
+    ).toEqual([
+      ["v1 - clip.mp4", true, false],
+      ["v1 - clip.mp4", false, true],
+    ]);
   });
 
   test("a double tap on a waiting file's ✕ takes that one only, not the next that moved under it", async ({
@@ -1677,6 +1690,10 @@ test.describe("a freelancer's coordinator who isn't on the task (fake Google)", 
         .poll(read)
         .toEqual([{ state: "done", on_behalf_of: freelancerId, left_out_by: null }]);
       await leaveOut(page, "theirs.jpg");
+      // The page's own answer, before this test leaves the page: the row is written a moment earlier.
+      await expect(
+        page.locator("[data-sonner-toast]", { hasText: "Moved to Drive's trash" }),
+      ).toBeVisible();
       await expect.poll(read).toEqual([
         {
           state: "left_out",

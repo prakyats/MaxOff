@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(186);
+select plan(214);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -528,7 +528,7 @@ select is((select jsonb_agg(s - 'id' order by s ->> 'name') from jsonb_array_ele
 select is(pg_temp.row('adm_c', 't', 'clip') - 'id' - 'done_at' - 'sender_id',
   '{"name": "clip.mp4", "sender": "Sam", "relative_path": "Sam/Day 1", "size": 5000, "state": "done", "failed_reason": null,
     "bytes": 5000, "added_by": null, "on_behalf_of": null, "mine": false, "left_out_at": null, "left_out_by": null,
-    "check_kind": "size_only", "after_handin": false, "drive_file_id": "drive-clip", "redo": false, "redone_in": null,
+    "check_kind": "size_only", "after_handin": false, "handed_in": false, "drive_file_id": "drive-clip", "redo": false, "redone_in": null,
     "moved_earlier": false}'::jsonb, 'a file of it: whose, where, and its Drive id');
 select is(pg_temp.row('adm_c', 't', 'clip') ->> 'sender_id', (pg_temp.u('clip')).uploader_id::text, 'and which sender, to open their sheet');
 select is(pg_temp.version('owner', 't', 1) -> 'link' ->> 'files', '2', 'the Owner the same');
@@ -768,8 +768,146 @@ select pg_temp.act_as('crew');
 select is((select v - 'file_id' - 'name' - 'relative_path' - 'size' from public.handin_file_start(pg_temp.fx('torn_task'), 'torn.mp4', '', 30, 'video/mp4', null) v),
   '{"outcome": "resume", "version": 1, "has_session": false}'::jsonb, 'added again: a new upload, not the damaged one coming back');
 select pg_temp.act_as('system');
-select is((select row(state, drive_file_id, md5_page)::text from pg_temp.f('torn')), row('uploading', null::text, null::text)::text, 'with nothing of the first left on it');
+select is((select row(state, drive_file_id)::text from pg_temp.f('torn')), row('uploading', 'drive-torn')::text,
+  'the damaged copy stays named on it until the Worker has put it in Drive''s trash');
+select is((select v -> 'drive_file_id' from pg_temp.row('adm_c', 'torn_task', 'torn') v), 'null'::jsonb, 'and nobody is offered to open it');
+savepoint before_its_session;
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('system');
+select is((select row(state, cleanup, drive_file_id)::text from pg_temp.f('torn')), row('left_out', 'trash', 'drive-torn')::text,
+  'left out just then: that copy goes to the trash');
+rollback to savepoint before_its_session;
+select pg_temp.act_as('service_role');
+select public.handin_session_set(pg_temp.fx('torn'), 'sub-a', 'folder-' || pg_temp.fx('torn_task'), 'sealed-again');
+select pg_temp.act_as('system');
+select is((select row(state, drive_file_id, md5_drive, md5_page, bytes_reported)::text from pg_temp.f('torn')),
+  row('uploading', null::text, null::text, null::text, 0)::text, 'its new session has nothing of the first');
 select is(pg_temp.finish('torn'), 'done', 'and this time it is whole');
+
+-- ===========================================================================================================
+-- 12. Sent again from the start; the space in Drive; a step in Drive cut off; removed and back; who is told what
+-- ===========================================================================================================
+select pg_temp.make('more', 'adm_c', 'crew', array['crew', 'crew2']);
+create function pg_temp.told_owner() returns bigint language sql stable security definer as $$
+  select count(*) from public.notifications where kind = 'handin_space_held' and recipient_id = pg_temp.fx('owner');
+$$;
+
+-- Google lost the session of a big file after most of it had gone: it is sent again from nothing.
+select pg_temp.start('long', 'crew2', 'more', 10000000000);
+select pg_temp.act_as('service_role');
+select public.handin_file_drive(pg_temp.fx('long'));
+select public.handin_session_set(pg_temp.fx('long'), 'sub-a', 'folder-more', 'sealed-1');
+select pg_temp.act_as('system');
+update public.handin_files set bytes_reported = 8000000000, last_moved_at = now() - interval '20 minutes',
+  session_opened_at = now() - interval '2 hours', updated_at = now() - interval '20 minutes' where id = pg_temp.fx('long');
+select is(pg_temp.start('long', 'crew2', 'more', 10000000000), 'resume', 'its page asks for a new session');
+select pg_temp.act_as('service_role');
+select public.handin_session_set(pg_temp.fx('long'), 'sub-a', 'folder-more', 'sealed-2');
+select pg_temp.act_as('system');
+select is((pg_temp.row('crew', 'more', 'long') ->> 'bytes')::bigint, 0::bigint, 'nothing of it has gone yet');
+-- A quarter of an hour later it is at half: less than the first time, and moving all the same.
+update public.handin_files set last_moved_at = now() - interval '16 minutes', session_opened_at = now() - interval '16 minutes',
+  updated_at = now() - interval '16 minutes' where id = pg_temp.fx('long');
+select pg_temp.act_as('crew2');
+select public.handin_progress(pg_temp.fx('long'), 5000000000);
+select pg_temp.act_as('system');
+select is((select row(v ->> 'stuck', v ->> 'bytes')::text from pg_temp.row('crew', 'more', 'long') v), row('false', '5000000000')::text,
+  'it isn''t stuck, and shows what has gone');
+select is(pg_temp.done_says('crew', 'more'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.', 'so Mark done waits for it');
+update public.handin_files set state = 'failed', failed_reason = 'gave_up' where id = pg_temp.fx('long');
+
+-- Nobody is refused on an old count of the space.
+savepoint space;
+delete from public.notifications where kind = 'handin_space_held';
+update public.drive_account set quota_used_bytes = quota_total_bytes, quota_checked_at = now() - interval '5 minutes 1 second'
+where org_id = pg_temp.fx('org');
+select is(pg_temp.start('roomy', 'crew', 'more', 500), 'space_old', 'too big by a count from before: Google is asked first');
+select is((select count(*) from public.handin_files where task_id = pg_temp.fx('more') and name = 'roomy.mp4'), 0::bigint, 'nothing is kept of it');
+select is(pg_temp.told_owner(), 0::bigint, 'and nobody is told');
+update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
+select is(pg_temp.start('roomy', 'crew', 'more', 500), 'space_full', 'by a fresh one it is refused');
+select is(pg_temp.told_owner(), 1::bigint, 'and the Owner is told');
+rollback to savepoint space;
+savepoint full_drive;
+delete from public.notifications where kind = 'handin_space_held';
+select is(pg_temp.start('roomy', 'crew', 'more', 500), 'start', 'by our count there is room');
+select pg_temp.act_as('service_role');
+select public.handin_file_no_room(pg_temp.fx('roomy'));
+select public.handin_file_no_room(pg_temp.fx('roomy'));
+select pg_temp.act_as('system');
+select is((select row(state, failed_reason)::text from pg_temp.f('roomy')), row('failed', 'gave_up')::text, 'Google says there is none: it holds nothing up');
+select is(pg_temp.told_owner(), 1::bigint, 'the Owner is told, once');
+select is((select body from public.notifications where kind = 'handin_space_held'),
+  'Jo Primary couldn''t add a file to Uploads 206 more. Free up space in the studio''s Google Drive.', 'in the same words');
+select is(pg_temp.start('roomy', 'crew', 'more', 500), 'resume', 'and added again it is sent again');
+select pg_temp.act_as('crew');
+select alike(pg_temp.code(format('select public.handin_file_no_room(%L)', pg_temp.fx('roomy'))), 'permission denied%', 'nobody but the Worker says so');
+select pg_temp.act_as('system');
+rollback to savepoint full_drive;
+
+-- A Leave out whose step in Drive was cut off.
+select is(pg_temp.added('cut', 'crew', 'more', 700), 'done', 'a file in Drive');
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('cut'));
+select pg_temp.act_as('system');
+select is((select row(v ->> 'can_retry', v ->> 'cleanup_failed')::text from pg_temp.row('crew', 'more', 'cut') v), row('false', 'false')::text,
+  'left out: Drive takes a moment');
+update public.handin_files set updated_at = now() - interval '2 minutes 1 second' where id = pg_temp.fx('cut');
+select is((select row(v ->> 'can_retry', v ->> 'cleanup_failed')::text from pg_temp.row('crew', 'more', 'cut') v), row('true', 'true')::text,
+  'still owed two minutes later: Try again is offered');
+select is(pg_temp.differences('crew', 'more'), null, 'as the database allows');
+
+-- Removed in Drive before the hand-in, and back after it.
+savepoint back_again;
+select pg_temp.added('binned', 'crew', 'more', 800);
+select pg_temp.added('kept', 'crew', 'more', 801);
+select pg_temp.link('more_link', 'adm_c', 'more');
+select pg_temp.sends('sent_binned', 'more_link', 'Sam', '', 900);
+select pg_temp.arrives('sent_binned');
+select pg_temp.act_as('service_role');
+select public.handin_drive_seen(pg_temp.fx('binned'), 'trashed');
+select public.upload_drive_seen(pg_temp.fx('sent_binned'), 'trashed', now());
+select pg_temp.act_as('system');
+update public.handin_files set done_at = now() - interval '2 hours', missing_seen_at = now() - interval '1 hour' where id = pg_temp.fx('binned');
+update public.upload_files set done_at = now() - interval '2 hours', missing_seen_at = now() - interval '1 hour' where id = pg_temp.fx('sent_binned');
+select pg_temp.act_as('crew');
+select public.task_start(pg_temp.fx('more'));
+select is(public.task_submit_done(pg_temp.fx('more')), 'admin_approved'::public.task_state, 'handed in without them');
+select pg_temp.act_as('service_role');
+select public.handin_drive_seen(pg_temp.fx('binned'), 'present');
+select public.upload_drive_seen(pg_temp.fx('sent_binned'), 'present', now());
+select pg_temp.act_as('system');
+select is((select string_agg(format('%s %s %s', k, v ->> 'handed_in', v ->> 'after_handin'), ', ' order by k)
+           from unnest(array['binned', 'kept', 'sent_binned']) k, pg_temp.row('adm_c', 'more', k) v),
+  'binned false false, kept true false, sent_binned false false', 'they weren''t handed in, and didn''t come after it either');
+select pg_temp.act_as('owner');
+select is(pg_temp.code(format('select public.task_review_files(%L, ''Again'', array[%L]::uuid[])', pg_temp.fx('more'), pg_temp.fx('binned'))),
+  'VALIDATION', 'only what was handed in can be ticked to redo, which is what the read says');
+select pg_temp.act_as('system');
+rollback to savepoint back_again;
+
+-- "Files received": the number for the Crew, and who sent them for the task's Admins.
+select pg_temp.make('told_crew', 'adm_c', 'crew', array['crew']);
+select pg_temp.make('told_admin', 'adm_c', 'adm_on', array['adm_on']);
+select pg_temp.link('crew_link', 'adm_c', 'told_crew');
+select pg_temp.link('admin_link', 'adm_c', 'told_admin');
+select pg_temp.sends('one', 'crew_link', 'Sam', '', 5000000);
+select pg_temp.sends('two', 'crew_link', 'Ana', '', 6000000);
+select pg_temp.sends('three', 'admin_link', 'Sam', '', 5000000);
+select pg_temp.arrives(k) from unnest(array['one', 'two', 'three']) k;
+select pg_temp.act_as('adm_c');
+select public.upload_files_received(pg_temp.fx('crew_link'), false, null);
+select public.upload_files_received(pg_temp.fx('admin_link'), false, null);
+select pg_temp.act_as('system');
+select is((select body from public.notifications where recipient_id = pg_temp.fx('crew') and kind = 'upload_files_received' and entity_id = pg_temp.fx('told_crew')),
+  '2 files received by link', 'the Crew primary owner reads how many, and nothing else');
+select matches((select body from public.notifications where recipient_id = pg_temp.fx('adm_on') and kind = 'upload_files_received' and entity_id = pg_temp.fx('told_admin')),
+  '^1 file · [0-9.]+ [A-Z]+ from Sam$', 'an Admin who marks it done reads who sent them');
+
+-- A file that comes by the link locks its link and points at the task; Mark done locks the task and stops the link.
+-- An update's lock on the task lets the first one through, so neither is refused.
+select matches(pg_get_functiondef('app.task_lock(uuid, uuid)'::regprocedure), 'for no key update;', 'they never wait for each other');
 
 select * from finish();
 rollback;

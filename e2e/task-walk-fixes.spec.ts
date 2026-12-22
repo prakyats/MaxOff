@@ -8,11 +8,10 @@ import {
   holdReads,
   hydrated,
   memberIdOf,
+  noFilesType,
   ownSession,
   removeTasksTitled,
   rpcAs,
-  serviceInsert,
-  serviceSelect,
   signIn,
   storageStateFor,
   taskTypeId,
@@ -23,17 +22,17 @@ import {
  * The Owner's final v5.0 walk (18 Dec 2026), its fixes held in place:
  * - B2: in a narrow window (one column) the sticky Work · Chat bar stays above the action box
  *   once scrolled; Approve and Request changes never draw over it.
- * - N1: on a laptop the right column sticks below the top bar, never under it.
+ * - N1: on a laptop the right side sticks below the top bar, never under it, and never slips as the
+ *   page scrolls (the final task page, owner 22 Dec 2026).
  * - B3: a sent message shows at once as "Sending…" and the field clears, before the server answers.
- * - B4: a task whose type has no hand-in loads with nothing moving: the skeleton stops at the
+ * - B4: a task whose type takes no files loads with nothing moving: the skeleton stops at the
  *   first block's head, and the Brief takes that slot.
- * - N2: "Edit stages" closes when the task moves on, so "Add stage" never shows under the locked
- *   note without a tap.
+ * - N2: "Edit stages" closes when the task moves on, so "Add stage" never shows on a task that is
+ *   with its reviewers without a tap.
  */
 
 const PASSWORD = "task-local-password";
 const staffOf = (info: TestInfo) => `task-staff-${info.project.name}@maxoff.local`;
-const NO_HANDIN_TYPE = "Walk check (no hand-in)";
 
 function workingDay(offset: number): string {
   let day = addISTDays(todayIST(), offset);
@@ -62,27 +61,10 @@ async function newTask(
 }
 
 /** Handed in once, waiting for the Owner's Approve. */
-async function waitingTask(title: string, info: TestInfo): Promise<string> {
-  const taskId = await newTask(title, info);
+async function waitingTask(title: string, info: TestInfo, stages?: string[]): Promise<string> {
+  const taskId = await newTask(title, info, stages ? { stages } : {});
   await rpcAs(staffOf(info), PASSWORD, "task_submit_done", { task_id: taskId, note: "First cut" });
   return taskId;
-}
-
-/** A task type with no hand-in, made once and kept (nothing is deleted under other specs). */
-async function noHandinType(): Promise<string> {
-  const [found] = await serviceSelect<{ id: string }>(
-    `task_types?name=eq.${encodeURIComponent(NO_HANDIN_TYPE)}&select=id`,
-  );
-  if (found) return found.id;
-  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-  const made = await serviceInsert<{ id: string }>("task_types", {
-    org_id: org!.id,
-    name: NO_HANDIN_TYPE,
-    kind: "normal",
-    has_handin: false,
-    position: 90,
-  });
-  return made.id;
 }
 
 async function box(locator: Locator) {
@@ -110,7 +92,9 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
   }, info) => {
     const prefix = `Walk fix bar ${info.project.name} `;
     await removeTasksTitled(prefix);
-    const taskId = await waitingTask(`${prefix}reel`, info);
+    // Enough stages for a page longer than the screen once their row is open.
+    const stages = Array.from({ length: 14 }, (_, index) => `Shot ${index + 1}`);
+    const taskId = await waitingTask(`${prefix}reel`, info, stages);
     await page.setViewportSize({ width: 960, height: 640 });
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto(`/tasks/${taskId}`);
@@ -138,15 +122,17 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     expect(y).toBeLessThan(barNow.y + barNow.height);
     expect(await onTopIsBar(page, now.x + now.width / 2, y), "the bar is drawn on top").toBe(true);
 
-    // N1: two columns, scrolled: the right column's first line stays below the top bar.
+    // N1: both sides, scrolled: the right one stays below the top bar, exactly where it was.
     await page.setViewportSize({ width: 1280, height: 640 });
     const side = page.locator('[data-slot="task-side"]');
     await expect(side).toHaveCSS("position", "sticky");
-    const expected = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      return (parseFloat(root.getPropertyValue("--app-top-bar-h")) + 1) * parseFloat(root.fontSize);
-    });
-    await expect(side).toHaveCSS("top", `${expected}px`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const atTop = await box(side);
+    expect(atTop.y).toBeGreaterThan(topBarPx);
+    await page.locator('[data-slot="task-stages"] summary').click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await box(side)).toEqual(atTop);
   });
 
   test("B3: a sent message shows at once as Sending…, the field cleared, before the server answers", async ({
@@ -187,7 +173,7 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     await expect(sending).toHaveCount(0);
   });
 
-  test("N2: Edit stages closes when the task is handed in; Add stage never shows under the locked note", async ({
+  test("N2: Edit stages closes when the task is handed in; Add stage never shows on it without a tap", async ({
     page,
   }, info) => {
     const prefix = `Walk fix stages ${info.project.name} `;
@@ -198,24 +184,21 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
 
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    const fold = page.locator('[data-slot="task-stages"] summary');
+    await fold.click();
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.getByRole("button", { name: "Add stage" })).toBeVisible();
     await rpcAs(staffOf(info), PASSWORD, "task_submit_done", { task_id: taskId, note: "Done" });
-    // The page follows live (or on the next look); the locked note comes, Add stage goes.
-    await expect(async () => {
-      await page.reload();
-      await hydrated(page);
-      await expect(page.locator('[data-slot="task-stages-locked"]')).toBeVisible();
-    }).toPass();
+    // The page follows live (marking it done tells the Owner): one row of stages again, closed.
+    await expect(page.locator('[data-slot="task-status"]')).toContainText("Needs you");
+    await expect(fold).toHaveText(/Stages\s*0 of 2 done/);
     await expect(page.getByRole("button", { name: "Add stage" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Edit stages" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    await expect(page.getByRole("button", { name: "Edit stages" })).toBeHidden();
   });
 });
 
-test.describe("a task with no hand-in loads with nothing moving (v5.0, walk B4)", () => {
+test.describe("a task that takes no files loads with nothing moving (v5.0, walk B4)", () => {
   // The seeded Crew member's own task: the Work view the loading spec traces for Staff (the
   // Owner's glance is traced only to its first line on a phone).
   test.use({ storageState: storageStateFor("staff") });
@@ -226,7 +209,7 @@ test.describe("a task with no hand-in loads with nothing moving (v5.0, walk B4)"
     const prefix = `Walk fix meeting ${info.project.name} `;
     await removeTasksTitled(prefix);
     const taskId = await newTask(`${prefix}client call`, info, {
-      typeId: await noHandinType(),
+      typeId: await noFilesType(),
       stages: [],
       description: "Agenda: the reel's music.",
       staff: USERS.staff.email,
@@ -240,13 +223,13 @@ test.describe("a task with no hand-in loads with nothing moving (v5.0, walk B4)"
       await expect.poll(() => held.caught()).toBe(true);
       const work = page.locator('[data-slot="loading-task-work"]');
       // One block: the head row and one line; no button row, no stage rows.
-      await expect(work.locator('[data-slot="loading-task-handin"]')).toHaveCount(1);
+      await expect(work.locator('[data-slot="loading-task-files"]')).toHaveCount(1);
       await expect(work.locator(":scope > *")).toHaveCount(1);
-      const skeletonTop = (await box(work.locator('[data-slot="loading-task-handin"]'))).y;
+      const skeletonTop = (await box(work.locator('[data-slot="loading-task-files"]'))).y;
       held.release();
       await expect(loading).toHaveCount(0);
       await hydrated(page);
-      await expect(page.locator('[data-slot="handin-card"]')).toHaveCount(0);
+      await expect(page.locator('[data-slot="uploads-place"]')).toHaveCount(0);
       const brief = page.locator('[data-slot="task-brief"]');
       await expect(brief).toContainText("Agenda");
       expect(

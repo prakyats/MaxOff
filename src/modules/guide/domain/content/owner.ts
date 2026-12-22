@@ -509,10 +509,10 @@ export const OWNER_GUIDE: Guide = {
               'Tap "Remove stage" to take one out.',
             ),
             next(
-              'Stages can be set when you create the task, and managed later on the task page by those who may: tap "Edit stages" beside the Stages heading, then "Done editing" when you finish.',
+              'Later, on the task page, stages are one row for you, such as "Stages 4 of 6 done". Tap it to see who ticked what, then "Edit stages" under the list to change them, and "Done editing" when you finish.',
             ),
             note(
-              'Ticks lock once the task is done. On the task page, a task with no stages says "No stages yet." with "Add stage" beside it. A completed task shows no due date, and its stages fold to one line, such as "3 of 6 ticked when the task was completed".',
+              'Ticks lock once the task is done. A task with no stages shows none: add the first one with "Add a stage" in its ⋯ menu. A completed task shows the day it was completed instead of a due date, and its stages can no longer be changed.',
             ),
           ],
           keywords: ["stages", "checklist", "reorder", "tick"],
@@ -523,7 +523,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Noted, worked on, marked done, checked, approved.",
           blocks: [
             text(
-              "The task page shows one next-step button at a time: at the top beside the History clock on a laptop, in a bar at the bottom on a phone. Its state is a chip, the due time has its own line (red when late), and a box says what is needed now.",
+              'Under the task\'s name: its state, then when it is due (red when late). A shoot, visit or meeting says its day, time and place instead. The task page shows one next step at a time: at the top right on a laptop, where it stays while you scroll, and in a bar at the bottom on a phone. When nothing waits for you, one line says where the task is, such as "Rohan marks it done" or "Waiting for Sneha to note it".',
             ),
             steps(
               'Each assignee taps "Task Noted" once.',
@@ -545,7 +545,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "At review, either Approve, or Request changes.",
           blocks: [
             text(
-              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. Uploads comes first, so the files to check are on the first screen. A version sent back is a line under them, "Version 1 · Sent back": tap it for its files and the reason.',
+              'When a task waits for you, the task page shows "Request changes" and "Approve": at the top right on a laptop, above the chat, where they stay while you scroll (at the top of the work in a narrower window), and in the bar at the bottom on a phone. The files come first, so what to check is on the first screen. "Version 1 · Sent back" under them opens what you sent back before, and why. A long brief shows its first lines; "Show all" opens the rest.',
             ),
             steps(
               "Open the task.",
@@ -556,7 +556,7 @@ export const OWNER_GUIDE: Guide = {
               'Or tap "Request changes" and write "What needs to change?".',
             ),
             next(
-              "After Approve the task is complete. After Request changes it goes back to the primary owner.",
+              "The status changes the moment you decide. After Approve the task is complete. After Request changes it goes back to the primary owner.",
             ),
             note(
               "On the task page there is no Undo. The 6-second Undo is only on Approvals and Today.",
@@ -621,7 +621,7 @@ export const OWNER_GUIDE: Guide = {
               'The button names whom it reaches, such as "Remind Sam and Ria" or "Remind Sam and 2 others". When the names are not known it reads "Remind everyone on the task".',
             ),
             steps("Open the task page while the task is still with its people.", {
-              text: "Tap Remind ‹names› (highlighted): on a laptop it sits at the right end of the box that says what is needed now; on a phone, just under it.",
+              text: "Tap Remind ‹names› (highlighted): on a laptop it is at the top right, above the chat; on a phone, under the due time.",
               shot: "owner/remind",
             }),
             next(
@@ -639,15 +639,16 @@ export const OWNER_GUIDE: Guide = {
           summary: "Talk with the people on a task, on the task itself.",
           blocks: [
             steps(
-              'Open the task and choose "Chat". On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it). On a phone it opens full screen and ‹ takes you back to the task.',
+              'Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.',
               'Type in "Message…" at the bottom. The box grows as you write.',
               "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
+              "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
             ),
             next(
-              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and name. The tab shows "Chat · N new" when something is unread.',
+              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
             ),
             text(
-              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story stays in History (the clock in the header).',
+              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).',
             ),
             note(
               'Scrolled up when a message arrives? Tap "Jump to latest". Older messages appear with "Load earlier" at the top.',
@@ -668,7 +669,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Tap "Decide it yourself" (highlighted) while an Admin check is still waiting.',
                 shot: "owner/task-menu",
               },
-              'Tap "Edit task" to change the task.',
+              'Tap "Edit task" to change the task, or "Add a stage" while it has none.',
               'Tap "Reopen task" to reopen a finished task.',
               'Tap "Cancel task" to cancel it. It needs a reason.',
               'Tap "Change approver" to choose another Admin.',
@@ -678,7 +679,7 @@ export const OWNER_GUIDE: Guide = {
               '"Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.',
             ),
             note(
-              'A reopened task goes back to its people. What was handed in stays in Uploads as its version (on a task that takes no files, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              'A reopened task goes back to its people. What was handed in stays in Uploads as its version (on a task that takes no files, its note folds away under "Handed in before · reopened ‹date›: ‹reason›").',
             ),
           ],
           keywords: ["edit", "cancel", "reopen", "change approver", "menu"],

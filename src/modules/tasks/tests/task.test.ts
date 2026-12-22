@@ -5,15 +5,17 @@ import {
   joinNames,
   lateLabel,
   latestChangeRequest,
+  notNotedLine,
   pairName,
-  reviewerName,
   remindAgainAt,
   remindAgainLabel,
   remindWho,
+  reviewerName,
   routeLine,
+  standingLine,
   stateLabel,
-  statusLine,
   taskActions,
+  taskAfter,
   type TaskViewer,
 } from "../domain/task";
 import type { PeopleIndex, Task, TaskAssignee, TaskState } from "../domain/types";
@@ -212,19 +214,75 @@ describe("what a viewer may do (4.4; PERMISSIONS §3, ADR-0013)", () => {
 describe("the task at a glance", () => {
   const nameOf = (id: string) => (id === "meera" ? "you" : (PEOPLE[id]?.name ?? "someone"));
 
-  it("says who holds it", () => {
-    expect(statusLine(task(), TEAM, nameOf)).toBe("Waiting for Asha and you to note it.");
-    const noted = TEAM.map((a) => ({ ...a, acknowledgedAt: "x", acknowledgedBy: a.memberId }));
-    expect(statusLine(task(), noted, nameOf)).toBe("Everyone has noted it. Asha marks it done.");
-    expect(statusLine(task({ state: "submitted" }), TEAM, nameOf)).toBe(
-      "Done. Waiting for Local Admin to check it.",
+  const noted = TEAM.map((a) => ({ ...a, acknowledgedAt: "x", acknowledgedBy: a.memberId }));
+
+  it("says who holds it, without the chip's own word", () => {
+    expect(standingLine(task(), TEAM, nameOf)).toBe("Waiting for Asha and you to note it");
+    expect(standingLine(task(), noted, nameOf)).toBe("Asha marks it done");
+    expect(standingLine(task({ state: "in_progress" }), noted, nameOf)).toBe("Asha marks it done");
+    expect(standingLine(task({ state: "submitted" }), TEAM, nameOf)).toBe(
+      "Waiting for Local Admin to check it",
     );
-    expect(statusLine(task({ state: "admin_approved", adminStep: "skipped" }), TEAM, nameOf)).toBe(
-      "Done. Waiting for the Owner's approval.",
+    expect(standingLine(task({ state: "admin_approved" }), TEAM, nameOf)).toBe(
+      "Waiting for the Owner's approval",
     );
-    expect(statusLine(task({ state: "changes_requested" }), TEAM, nameOf)).toBe(
-      "Changes requested. Back with Asha.",
+    expect(standingLine(task({ state: "changes_requested" }), TEAM, nameOf)).toBe("Back with Asha");
+  });
+
+  it("speaks to the viewer who marks it done, and says nothing of a finished task", () => {
+    expect(standingLine(task({ primaryOwnerId: "meera" }), noted, nameOf)).toBe("You mark it done");
+    expect(standingLine(task({ state: "completed" }), noted, nameOf)).toBeNull();
+    expect(standingLine(task({ state: "cancelled" }), noted, nameOf)).toBeNull();
+  });
+
+  it("names whoever else hasn't noted it, for someone with a step of their own", () => {
+    expect(notNotedLine(TEAM, "meera", nameOf)).toBe("Asha hasn't noted it");
+    expect(notNotedLine([...TEAM, assignee("ravi")], "meera", nameOf)).toBe("2 haven't noted it");
+    expect(notNotedLine(noted, "meera", nameOf)).toBeNull();
+    // The viewer's own Task Noted is their button, not a line about them.
+    expect(notNotedLine([assignee("meera")], "meera", nameOf)).toBeNull();
+    // Someone taken off the task is nobody to wait for.
+    expect(notNotedLine([assignee("asha", { removedAt: "x" })], "meera", nameOf)).toBeNull();
+  });
+
+  it("knows where an answered step leaves the task, before the refreshed page is in", () => {
+    const after = (
+      overrides: Parameters<typeof task>[0],
+      step: Parameters<typeof taskAfter>[2],
+      by: Partial<Parameters<typeof taskAfter>[3]> = {},
+      team = TEAM,
+    ) => {
+      const { state, adminStep } = taskAfter(task(overrides), team, step, {
+        completes: false,
+        review: null,
+        ...by,
+      });
+      return { state, adminStep };
+    };
+    expect(after({ state: "submitted" }, "approved", { review: "admin" })).toEqual({
+      state: "admin_approved",
+      adminStep: "required",
+    });
+    expect(after({ state: "admin_approved" }, "approved", { review: "owner" }).state).toBe(
+      "completed",
     );
+    expect(after({ state: "submitted" }, "rejected", { review: "admin" }).state).toBe(
+      "changes_requested",
+    );
+    expect(after({ state: "in_progress" }, "done")).toEqual({
+      state: "submitted",
+      adminStep: "required",
+    });
+    // No approving Admin, or one who is on the task: straight to the Owner (WORKFLOWS §3.1).
+    expect(after({ state: "in_progress", approvingAdminId: null }, "done")).toEqual({
+      state: "admin_approved",
+      adminStep: "skipped",
+    });
+    expect(after({ state: "in_progress" }, "done", {}, [...TEAM, assignee("admin")]).state).toBe(
+      "admin_approved",
+    );
+    // The Owner's own task completes on Done (6b.2).
+    expect(after({ state: "in_progress" }, "done", { completes: true }).state).toBe("completed");
   });
 
   it("names the approval route, and a skipped Admin step", () => {
