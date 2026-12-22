@@ -60,4 +60,30 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 
 ## 3. The task page
 
-(The page builder.)
+Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce the width of the right column". The pictures are in `maxoff_data`, `2026-12-22-task-page-final/`; the rules are WORKFLOWS §3.1 "The task page as it reads", DESIGN §6 "The task page's two sides", ARCHITECTURE §14.1, and the decision block in `docs/decisions/kickoff-decisions.md`.
+
+**Built**
+- **A laptop has two sides** (from 800 px of content): the work on the left; on the right the reader's one step, then one card where **Details and Chat take turns, Chat first**. The right side is 38 % of the content, 320 to 420 px (392 at 1280), as tall as the screen, and never scrolls away. Below that, and on a phone, one column with the views' bar as before.
+- **The first line** says where and when: the state, a shoot's day, time and place, the deadline (red once it has passed), and the client for the Crew.
+- **Drawn for whoever reads it:** the Crew's stages are to tick; an Admin's are a short list; the Owner's are one row that opens. A long brief folds for whoever isn't doing the work.
+- **One line on where the task stands** ("Rohan marks it done", "Waiting for the Owner's approval") only while nothing waits for the reader. Beside a step: who else hasn't noted the task.
+- **The status follows the answer at once** after Mark done, Approve and Request changes (his walk of 18 Dec), before the page is read again.
+- **First names in passing**, full names in Details and History.
+- **The words that came with the work** are under the files they came with ("Rohan: …", "Late: …"). On a task that takes no files they lead the work, and fold under "Handed in before · reopened 16 Oct" once it is back with its people.
+- **The three small gaps of 18 Dec** are in: ⋯ has "Add a stage" while a task has none, a task nobody has written on shows only the box to write in, and a finished task counts nothing as new.
+- The guide says it all for the three roles.
+
+**Where things are**
+- `tasks/[id]/page.tsx` puts it together; `<UploadsSlot>` is its one line for the files.
+- `modules/tasks/components/`: `task-view.tsx` (the views, the answer that comes before the page), `task-side.tsx` (the switch and Details), `task-chat.tsx` with `task-chat-feed.tsx` and `task-chat-composer.tsx`, `task-next-step.tsx`, `task-stages.tsx` (`look`: tick, read or fold), `task-brief-text.tsx`, `task-remind.tsx`, `task-page-skeleton.tsx`.
+- `modules/tasks/domain/`: `whenAndWhere`, `briefFolds` (`page.ts`), `standingLine`, `notNotedLine`, `taskAfter` (`task.ts`), `chat-feed.ts`.
+
+**For whoever merges**
+- What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
+- `task-standing` is the one slot of the line on where the task stands, wherever it sits. `task-needed` is gone.
+- Any test that opens a task on a laptop: Chat is already open there. `taskView(page, "work" | "chat" | "details")` in the helpers goes to a view at any width.
+- The page's first load is 818 KB of 835 (live 776): the card's code comes with the page now. Nothing more fits without taking something out.
+
+**Tests:** `e2e/task-page.spec.ts`, `e2e/task-layout-back-gesture.spec.ts`, `e2e/task-walk-fixes.spec.ts`, `e2e/loading-screens.spec.ts` (the outline at every size), and the specs that open a task (`tasks`, `view-scroll`, `back-link`, `notifications`, `push-cron`). Unit tests for every line of words in `modules/tasks/tests`.
+
+**What the team will notice:** on a laptop the chat is beside the work and stays there; the next step is at the top right; a shoot says its place without a tap; the status changes the moment they tap. On a phone the page is where it was, with less on it.

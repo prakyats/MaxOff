@@ -64,7 +64,7 @@ const uploads = (page: Page) => page.locator('[data-slot="uploads-place"]');
 /** What was handed in before, one quiet row. */
 const earlier = (page: Page) => uploads(page).locator('[data-slot="uploads-version"]');
 /** The Owner's checklist: one row that opens. */
-const stages = (page: Page) => page.locator('[data-slot="task-stages"] details');
+const stages = (page: Page) => page.locator('details[data-slot="task-stages"]');
 const details = (page: Page) => page.locator('aside[aria-label="Details"]');
 
 async function box(locator: Locator) {
