@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(183);
+select plan(186);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -757,6 +757,12 @@ select pg_temp.act_as('crew');
 select public.handin_file_left_out(pg_temp.fx('torn'));
 select pg_temp.act_as('system');
 select is((select row(state, cleanup)::text from pg_temp.f('torn')), row('left_out', 'trash')::text, 'left out: it goes to Drive''s trash');
+select pg_temp.act_as('service_role');
+select public.handin_cleanup_done(pg_temp.fx('torn'), true);
+select pg_temp.act_as('system');
+select is((select row(cleanup, trashed_at is not null)::text from pg_temp.f('torn')), row(null::text, true)::text, 'and is there');
+select is((pg_temp.row('crew', 'torn_task', 'torn') ->> 'can_put_back')::boolean, false, 'Put back isn''t offered for it');
+select is(pg_temp.differences('crew', 'torn_task'), null, 'and what is offered is what the database allows');
 rollback to savepoint left_out_damaged;
 select pg_temp.act_as('crew');
 select is((select v - 'file_id' - 'name' - 'relative_path' - 'size' from public.handin_file_start(pg_temp.fx('torn_task'), 'torn.mp4', '', 30, 'video/mp4', null) v),
