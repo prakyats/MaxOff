@@ -727,6 +727,42 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
   test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
   test.use({ storageState: { cookies: [], origins: [] } });
 
+  test("what is typed while a message is on its way stays in the box", async ({ page }, info) => {
+    const prefix = `Typed on ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staffId = await memberIdOf(person("staff", info).email);
+    const taskId = await ownerCreates({
+      title: `${prefix}reel`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 48,
+    });
+    await as(page, "staff", info);
+    await page.goto(`/tasks/${taskId}?tab=chat`);
+    await live(page);
+    const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
+    const field = chat.getByRole("textbox", { name: "Message" });
+    const send = chat.getByRole("button", { name: "Send" });
+
+    // The answer waits until the next message is typed, as on a slow signal.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/*", async (route) => {
+      if (route.request().headers()["next-action"] !== undefined) await held;
+      return route.fallback();
+    });
+    await field.fill("On my way.");
+    await send.click();
+    await expect(chat.locator('[data-slot="task-comment-sending"]')).toContainText("On my way.");
+    await field.fill("Ten minutes late");
+    release();
+    await expect(chat.locator('[data-slot="task-comment"]')).toHaveCount(1);
+    await expect(send).toBeEnabled();
+    await expect(field, "the next message is still there").toHaveValue("Ten minutes late");
+  });
+
   test("opens at the first unread under day lines; Load earlier keeps the place; Jump to latest", async ({
     page,
   }, info) => {
