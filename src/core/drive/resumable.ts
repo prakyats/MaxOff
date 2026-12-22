@@ -9,6 +9,8 @@
  * What lives here is Google's protocol only. Who may upload where, and what a file must be, is the
  * caller's: a module passes an `UploadPolicy` and the folder id it has already authorised.
  */
+import { canBeSaved } from "@/core/lib/savable-text";
+
 import { googleOrigins } from "./endpoints";
 import { folderName } from "./folders";
 import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
@@ -76,7 +78,8 @@ function typeAllowed(mime: string, allowed: readonly string[] | undefined): bool
 
 /** The policy check alone, for a caller that wants to refuse before anything else. */
 export function checkPolicy(target: ResumableTarget, policy: UploadPolicy): PolicyRefusal | null {
-  if (!target.name || target.name.length > 255 || /[\u0000-\u001f]/.test(target.name)) {
+  const { name } = target;
+  if (!name || name.length > 255 || /[\u0000-\u001f]/.test(name) || !canBeSaved(name)) {
     return "bad_name";
   }
   if (!Number.isSafeInteger(target.size) || target.size <= 0) return "empty";

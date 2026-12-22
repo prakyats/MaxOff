@@ -1,4 +1,5 @@
 import type { ISODate } from "@/core/time";
+import { businessDateProblem, CHECK_THE_YEAR } from "@/core/time/business-date";
 
 import { isCloseKind, type CloseKind } from "./close-kinds";
 import { shortDate } from "./items";
@@ -137,6 +138,10 @@ export function resumeProblems(
     const decision = entry?.decision ?? null;
     const date = entry?.plannedDate ?? null;
     const problem = (message: string) => problems.push({ itemId: row.itemId, message });
+    if (date !== null && businessDateProblem(date, "") === CHECK_THE_YEAR) {
+      problem(`${row.title}: check the year.`);
+      continue;
+    }
     if (date !== null && date < today) {
       problem(`${row.title}: choose a date from today on.`);
       continue;
@@ -172,6 +177,8 @@ export function resumeProblems(
         itemId: null,
         message: `The delivery date (${shortDate(deliveryDate)}) has passed: choose a new one from today on.`,
       });
+    } else if (newDeliveryDate !== null && businessDateProblem(newDeliveryDate, "")) {
+      problems.push({ itemId: null, message: CHECK_THE_YEAR });
     } else if (newDeliveryDate !== null && newDeliveryDate < today) {
       problems.push({ itemId: null, message: "Choose a delivery date from today on." });
     }

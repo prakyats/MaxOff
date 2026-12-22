@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { canBeSaved } from "@/core/lib/savable-text";
 import { assertPermission } from "@/core/permissions/server";
 
 import * as repo from "../data/handin";
@@ -66,6 +67,10 @@ export async function readHandinVersions(input: unknown): Promise<repo.HandinRea
 export async function startHandinFile(input: unknown): Promise<repo.StartAnswer> {
   const data = startSchema.parse(input);
   await assertPermission("tasks.work");
+  // A name that can't be saved (v7.5): its row says so, before the database is asked.
+  if (!canBeSaved(data.name) || !canBeSaved(data.relativePath)) {
+    return { kind: "refused", refused: "bad_name" };
+  }
   return repo.startFile(data);
 }
 
