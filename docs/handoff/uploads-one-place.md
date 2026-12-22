@@ -9,7 +9,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On main `3fce092f` plus `handin-finish-check` and `handin-put-back`** (v4.10.1 and v4.10.2). If they are on `main` by the time this is pushed, the merge is empty for them.
 
 **Built**
-- Migration `20261222131802_uploads_one_place`, pgTAP **210** (186 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261222131802_uploads_one_place`, pgTAP **210** (214 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
 - Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
@@ -21,15 +21,29 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 
 **The read** (`readHandin`, also `/api/handin/versions`): the fields are described in `modules/handin/domain/choices.ts` and on `HandinRead`. For the Crew: `received` (a number, and whether more are coming) and nothing else about the link. pgTAP 210 pins the exact keys they get and searches their whole answer for names.
 
-**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (four new internal helpers, 177 in all).
+**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (six new internal helpers, 179 in all).
 
 **Proven apart from the suites**
 - The one-time placing of files received before: 13 cases on a database as it is live, then the migration.
 - The read's time, 300 files added and 300 by link, three versions: the Crew's as today (14 to 16 ms in Postgres); the Owner's and Admins' 35 ms, from 15. The page read that share separately before.
 
+**From the independent review of the backend, 22 Dec** (11 points; 10 changed, each with a test)
+- A new Google session starts from nothing, so a file sent again from the start isn't "Stuck" while it goes.
+- The damaged copy of a file that is added again goes to Drive's trash before the new one is sent.
+- Google says the Drive is full, or our count of its space is old: the right words, the Owner told, and the file holds nothing up. A start that Google refused for any other reason holds nothing up either.
+- A file of the upload link and Mark done at the same moment: neither is refused any more (`app.task_lock`; 25 stress runs: 21 refused before, none after).
+- A Leave out whose step in Drive was cut off offers Try again.
+- "Files received" tells the Crew how many, and nothing else.
+- The page names the file it carries on with at every start, so one left out from elsewhere stays out while it waits for Google too.
+- A file removed in Drive before the hand-in and brought back after it: not counted, no "Arrived after Mark done", no tick.
+- Only what was handed in is offered to tick to redo; the first 200 files that came by link, as written in WORKFLOWS §5C.1.
+- 300 files added and 300 by link: the read in 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks (456 and 524 before), Approvals' count of 40 hand-ins in 10 ms (316).
+- **Not changed:** a file that never got there stays on the version handed in as "Not handed in", with nothing to tap: from Mark done on nobody changes a version. v7.5's nightly job fails it after 8 days.
+
 **For whoever merges**
-- v7.5 owns the list of who may run each function. New here, `service_role` only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`. For members too: `app.upload_moving` (pure arithmetic on times). Functions it tightened are re-created here without rights lines, so its rights stay.
-- `phase-v55` (the two Google apps) adds one internal helper of its own: `00_core_base` counts 178 once both are in.
+- **With v7.5 on `main`:** this migration comes after its newest. `handin_file_start` and `upload_files_received` here hold v7.5's changes as well; check them against its last version. pgTAP 201 expects "2 files · 1 GB" for the Crew: here it is "2 files received by link".
+- v7.5 owns the list of who may run each function. New here, `service_role` only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`, `app.handin_space_held`, `app.upload_was_gone`, `public.handin_file_no_room`. For members too: `app.upload_moving` (pure arithmetic on times). Functions it tightened are re-created here without rights lines, so its rights stay.
+- `phase-v55` (the two Google apps) adds one internal helper of its own: `00_core_base` counts 180 once both are in.
 - `removeTasksTitled` in `e2e/helpers.ts` now removes a task's upload links, senders and files too, in the right order.
 
 **Tell the owner on release day:** switch "Has hand-in" off for Meeting and on for Shoot (advisor's plan, release 8).
