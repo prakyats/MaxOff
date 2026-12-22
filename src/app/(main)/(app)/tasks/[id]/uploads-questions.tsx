@@ -25,7 +25,8 @@ export function LeaveQuestion({
 }: {
   asking: Asking | null;
   onClose: () => void;
-  onLeave: (key: string) => Promise<void>;
+  /** False keeps the question: it couldn't be done just now. */
+  onLeave: (key: string) => Promise<boolean>;
 }) {
   const file = useLast(asking?.kind === "leave" ? asking : null);
   return (

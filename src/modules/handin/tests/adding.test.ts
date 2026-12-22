@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Result } from "@/core/errors/result";
 import type { UploadItem } from "@/core/upload";
 
 /** What the engine was told, in order. */
@@ -17,15 +18,14 @@ import {
   addFiles,
   type Adding,
   addingFor,
-  carryOn,
+  leaveOutHere,
   setId,
   setLeaving,
   setSend,
   settleLeaving,
-  stopSending,
   type Whose,
 } from "../components/adding";
-import { uploadRows } from "../domain/rows";
+import { type SendState, uploadRows } from "../domain/rows";
 
 const NOTHING_KNOWN = { inDrive: new Set<string>(), out: new Set<string>() };
 const file = (name: string) => new File(["abc"], name);
@@ -64,42 +64,71 @@ describe("what this device remembers of a task's files", () => {
     expect(addingFor({ ...whose, viewerId: "sneha" }).files.size).toBe(0);
   });
 
-  it("is let go once every file is in and nobody is looking", () => {
-    const done = addingFor(whose);
-    pick(done, "a.mp4");
-    setSend(done, keyOf(done, "a.mp4"), { state: "done" });
-    const waiting = addingFor({ ...whose, version: 2 });
-    pick(waiting, "b.mp4");
-    addingFor({ ...whose, version: 3 });
-    expect(addingFor(whose)).not.toBe(done);
-    // One that still has to go is kept: it carries on while its page is away.
-    expect(addingFor({ ...whose, version: 2 })).toBe(waiting);
+  it("stays while another task is open: the page may come back older than the file's end", () => {
+    const reel = addingFor(whose);
+    pick(reel, "reel.mp4");
+    setId(reel, keyOf(reel, "reel.mp4"), "f1");
+    setSend(reel, keyOf(reel, "reel.mp4"), { state: "done" });
+    addingFor({ ...whose, taskId: "another" });
+    const rows = uploadRows({
+      listed: [],
+      sending: addingFor(whose).files.values(),
+      leaving: new Set(),
+      open: true,
+    });
+    expect(rows.map((row) => [row.name, row.status])).toEqual([["reel.mp4", "in"]]);
   });
 });
 
 describe("Leave out on this device", () => {
-  it("that never reached MaxOff: the file goes on from where it was", async () => {
+  const FAILED: Result<null> = { ok: false, error: { code: "INTERNAL", message: "" } };
+  const REFUSED: Result<null> = { ok: false, error: { code: "INVALID_STATE", message: "" } };
+
+  /** One file on its way, with its id. */
+  function sent(send: SendState = { state: "uploading", sent: 4, total: 9 }) {
     const adding = addingFor(whose);
     pick(adding, "reel.mp4");
     const key = keyOf(adding, "reel.mp4");
-    const before = { state: "uploading", sent: 4, total: 9 } as const;
-    setSend(adding, key, before);
-    stopSending(adding, key);
-    carryOn(adding, key, before);
-    expect(adding.files.get(key)?.send).toEqual({ state: "waiting" });
+    setId(adding, key, "f1");
+    setSend(adding, key, send);
+    return { adding, key, file: { key, id: "f1" }, send: () => adding.files.get(key)?.send };
+  }
+
+  it("goes with the tap: hidden, and stopped before MaxOff is asked", async () => {
+    const { adding, file, send } = sent();
+    const seen: unknown[] = [];
+    await leaveOutHere(adding, file, async () => {
+      seen.push(adding.view.leaving.has("f1"), send()?.state);
+      return { ok: true, data: null };
+    });
+    expect(seen).toEqual([true, "refused"]);
+    expect(adding.view.leaving.has("f1")).toBe(true);
+  });
+
+  it.each([
+    ["never reached MaxOff", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["MaxOff couldn't do", () => Promise.resolve(FAILED)],
+  ])("that %s: the file goes on from where it was", async (_, ask) => {
+    const { adding, file, send } = sent();
+    await leaveOutHere(adding, file, ask).catch(() => undefined);
+    expect(send()).toEqual({ state: "waiting" });
+    expect(adding.view.leaving.has("f1")).toBe(false);
     await vi.waitFor(() => expect(told).toHaveLength(3));
     // Stopped first, then sent again: never the other way round.
     expect(told.map((one) => one.split(" ")[0])).toEqual(["add", "cancel", "add"]);
   });
 
-  it("that never reached MaxOff, of a file already in: it is in again", () => {
-    const adding = addingFor(whose);
-    pick(adding, "reel.mp4");
-    const key = keyOf(adding, "reel.mp4");
-    setSend(adding, key, { state: "done" });
-    stopSending(adding, key);
-    carryOn(adding, key, { state: "done" });
-    expect(adding.files.get(key)?.send).toEqual({ state: "done" });
+  it("that MaxOff couldn't do, of a file already in: it is in again", async () => {
+    const { adding, file, send } = sent({ state: "done" });
+    await leaveOutHere(adding, file, async () => FAILED);
+    expect(send()).toEqual({ state: "done" });
+  });
+
+  it("refused (somebody else left it out first): it stays stopped, and the page's list says the rest", async () => {
+    const { adding, file, send } = sent();
+    await leaveOutHere(adding, file, async () => REFUSED);
+    expect(send()?.state).toBe("refused");
+    expect(adding.view.leaving.has("f1")).toBe(false);
   });
 
   it("is forgotten once the page's own list has it, so a Put back from elsewhere shows here too", () => {

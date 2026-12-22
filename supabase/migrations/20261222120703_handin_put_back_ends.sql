@@ -42,8 +42,12 @@ begin
     return;
   end if;
   if v.cleanup = 'untrash' then
+    -- One that had just finished when it was left out was never recorded as in Drive: the Worker has seen it
+    -- there now, with its size, so it is.
     update public.handin_files
     set state = 'done', left_out_at = null, left_out_by = null, trashed_at = null, cleanup = null,
+        done_at = coalesce(v.done_at, now()), check_kind = coalesce(v.check_kind, 'size_only'),
+        bytes_at_google = greatest(v.bytes_at_google, v.size_bytes),
         cleanup_failed_at = null, cleanup_error = null, updated_at = now()
     where id = v.id;
     insert into public.activity_log (org_id, actor_id, entity, entity_id, action, meta)
@@ -98,3 +102,91 @@ begin
 end;
 $$;
 -- Its rights are not repeated here: create or replace keeps them as they are.
+
+-- A file that was damaged on the way, then left out: Put back would call it whole. (Re-created with their
+-- signatures; their rights stay as they are.)
+create or replace function public.handin_file_done(
+  p_file_id uuid, p_drive_file_id text, p_size bigint, p_md5_drive text, p_parent_id text,
+  p_md5_page text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.handin_files;
+  v_fail text;
+  v_md5_drive text := lower(nullif(btrim(coalesce(p_md5_drive, '')), ''));
+  v_md5_page text := lower(nullif(btrim(coalesce(p_md5_page, '')), ''));
+begin
+  select h.* into v_row from public.handin_files h where h.id = p_file_id for update;
+  if v_row.id is null then
+    perform app.fail('NOT_FOUND', 'This file does not exist.');
+  end if;
+  if v_row.state = 'done' then
+    if v_row.drive_file_id = p_drive_file_id then
+      return 'done';
+    end if;
+    perform app.fail('INVALID_STATE', 'This file is already in Drive.');
+  end if;
+  if v_row.state not in ('uploading', 'failed') then
+    return v_row.state;
+  end if;
+  if p_size is distinct from v_row.size_bytes then
+    v_fail := 'size_mismatch';
+  elsif p_parent_id is distinct from v_row.drive_parent_id then
+    v_fail := 'wrong_folder';
+  elsif v_md5_page is not null and v_md5_drive is not null and v_md5_page <> v_md5_drive then
+    v_fail := 'damaged';
+  end if;
+  if v_fail is not null then
+    -- Both checksums are kept: a damaged file that is left out is never put back as a whole one.
+    update public.handin_files
+    set state = 'failed', failed_reason = v_fail, md5_drive = v_md5_drive, md5_page = v_md5_page, updated_at = now()
+    where id = v_row.id;
+    return 'failed';
+  end if;
+  update public.handin_files
+  set state = 'done', failed_reason = null, drive_file_id = p_drive_file_id, md5_drive = v_md5_drive,
+      md5_page = v_md5_page, check_kind = case when v_md5_page is not null and v_md5_drive is not null
+                                               then 'md5' else 'size_only' end,
+      bytes_at_google = v_row.size_bytes, bytes_reported = v_row.size_bytes, done_at = now(),
+      last_moved_at = now(), session_uri_encrypted = null, updated_at = now()
+  where id = v_row.id;
+  insert into public.activity_log (org_id, actor_id, on_behalf_of_id, entity, entity_id, action, meta)
+  values (v_row.org_id, v_row.added_by, v_row.on_behalf_of, 'tasks', v_row.task_id, 'handin_file_added',
+          jsonb_build_object('file_id', v_row.id, 'name', v_row.name, 'relative_path', v_row.relative_path,
+                             'size', v_row.size_bytes, 'version', v_row.version,
+                             'check_kind', case when v_md5_page is not null and v_md5_drive is not null
+                                                then 'md5' else 'size_only' end));
+  return 'done';
+end;
+$$;
+
+create or replace function public.handin_file_put_back(p_file_id uuid, p_on_behalf_of uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v public.handin_files;
+  v_actor uuid;
+  v_org uuid;
+begin
+  select * into r from app.handin_file_for_change(p_file_id, p_on_behalf_of, true);
+  v := r.file;
+  v_actor := r.actor;
+  v_org := r.org;
+  if v.state <> 'left_out' or v.trashed_at is null or v.cleanup is not null then
+    perform app.fail('INVALID_STATE', 'Only a file moved to Drive''s trash can be put back.');
+  end if;
+  if v.md5_page <> v.md5_drive then
+    perform app.fail('INVALID_STATE', 'This file was damaged on the way. Add it again.');
+  end if;
+  update public.handin_files
+  set cleanup = 'untrash', cleanup_failed_at = null, cleanup_error = null, updated_at = now()
+  where id = v.id;
+end;
+$$;

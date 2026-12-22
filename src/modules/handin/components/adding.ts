@@ -2,19 +2,22 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
+import type { Result } from "@/core/errors/result";
 import type { UploadEngine, UploadItem } from "@/core/upload";
 import { hiddenInFolder, pathOfFile } from "@/core/upload/folders";
+import { setSending } from "@/core/upload/sending";
 
 import { cleanFileName, cleanRelativePath, sameFileKey } from "../domain/files";
-import type { SendingFile, SendState } from "../domain/rows";
+import { isSending, type SendingFile, type SendState } from "../domain/rows";
 
 import type { Hold, HoldReason } from "./hold";
 
 /**
  * The files this device is sending to a task (v5.0; one list with the server's since v5.5), kept at
  * **module level**, outside React (advisor, 25 Nov): moving around MaxOff unmounts the card, not the
- * upload, so files keep going, and coming back to the task shows where they are. Only closing or
- * reloading MaxOff stops them, and the browser's own warning covers that.
+ * upload, so files keep going, and coming back to the task shows where they are: a file in Drive stays
+ * listed here too, because the page may come back older than its end. Only closing or reloading MaxOff
+ * stops them, and the browser asks before that, on whatever screen it is (`core/upload/sending`).
  *
  * This part is small and comes with the page, so a picked file has its row at once; the engine that
  * sends it (`adding-engine.ts`) loads after the page.
@@ -52,8 +55,11 @@ export type Adding = Whose & {
   view: AddingView;
   soon: ReturnType<typeof setTimeout> | null;
   listeners: Set<() => void>;
-  /** Called once the server has a file's end: the mounted card reads the page again. */
-  settled: Set<() => void>;
+  /**
+   * Called once the server has a file's end: the mounted card reads the page again. `already`: the file
+   * was in Drive before this device sent it.
+   */
+  settled: Set<(already?: string) => void>;
 };
 
 const NOTHING: AddingView = { files: new Map(), leaving: new Set(), hold: null };
@@ -65,7 +71,6 @@ export function addingFor(whose: Whose): Adding {
   const id = idOf(whose);
   const existing = all.get(id);
   if (existing) return existing;
-  forgetFinished();
   const adding: Adding = {
     ...whose,
     files: new Map(),
@@ -81,14 +86,6 @@ export function addingFor(whose: Whose): Adding {
   };
   all.set(id, adding);
   return adding;
-}
-
-/** Nobody is looking at it and every file of it is in Drive: the page's own list has them. */
-function forgetFinished(): void {
-  for (const [id, adding] of all) {
-    const over = [...adding.files.values()].every((file) => file.send.state === "done");
-    if (over && adding.listeners.size === 0 && adding.leaving.size === 0) all.delete(id);
-  }
 }
 
 export function useAdding(whose: Whose): AddingView {
@@ -107,10 +104,11 @@ export function useAdding(whose: Whose): AddingView {
   );
 }
 
-/** Tells the card. */
+/** Tells the card, and the app around it whether files are on their way. */
 export function publish(adding: Adding): void {
   if (adding.soon !== null) clearTimeout(adding.soon);
   adding.soon = null;
+  setSending(adding, isSending(adding.files.values()));
   adding.view = {
     files: new Map(adding.files),
     leaving: new Set(adding.leaving),
@@ -178,7 +176,8 @@ export type Picked = {
 
 /**
  * Adds chosen or dropped files, each with its row at once. `inDrive`: the keys of the files the version
- * already has; `out`: the ids of those left out of it, or removed in Drive, which may be added again.
+ * already has; `out`: the ids of those that aren't in after all (left out, removed in Drive, or damaged on
+ * the way), which may be added again.
  */
 export function addFiles(
   adding: Adding,
@@ -227,7 +226,10 @@ export function addFiles(
   return picked;
 }
 
-/** Try again: what this device still has is sent from the start, or from where Google has it. */
+/**
+ * Try again: what this device still has is sent from where Google has it. MaxOff is asked first either way,
+ * so it knows the file is on its way again and Mark done waits for it.
+ */
 export function sendAgain(adding: Adding, keys: readonly string[]): void {
   for (const key of keys) {
     const file = adding.files.get(key);
@@ -235,9 +237,7 @@ export function sendAgain(adding: Adding, keys: readonly string[]): void {
     if (!file || !item) continue;
     setSend(adding, key, { state: "waiting" });
     engineOf(adding).then(
-      // A failed upload carries on where Google has it; any other asks MaxOff afresh.
-      (engine) =>
-        engine.snapshot().get(key)?.state === "failed" ? engine.retry(key) : engine.add([item]),
+      (engine) => engine.add([item]),
       () =>
         setSend(adding, key, {
           state: "failed",
@@ -256,8 +256,37 @@ export function stopSending(adding: Adding, key: string): void {
   setSend(adding, key, { state: "refused", refused: "left_out" });
 }
 
-/** It wasn't left out after all (MaxOff couldn't be reached): it goes on from where it was. */
-export function carryOn(adding: Adding, key: string, before: SendState): void {
+/**
+ * Leaves out a file MaxOff knows: it stops here first (once Google's session is gone the engine would open
+ * another), then MaxOff is asked. When that never got there, or MaxOff couldn't, it goes on from where it
+ * was. When MaxOff refused (somebody else left it out, or handed the version in), its own list says how it
+ * stands.
+ */
+export async function leaveOutHere<T>(
+  adding: Adding,
+  { key, id }: { key: string; id: string },
+  ask: () => Promise<Result<T>>,
+): Promise<Result<T>> {
+  const before = adding.files.get(key)?.send ?? null;
+  const goesOn = () => {
+    setLeaving(adding, id, false);
+    if (before) carryOn(adding, key, before);
+  };
+  setLeaving(adding, id, true);
+  stopSending(adding, key);
+  try {
+    const result = await ask();
+    if (!result.ok && result.error.code === "INTERNAL") goesOn();
+    else if (!result.ok) setLeaving(adding, id, false);
+    return result;
+  } catch (error) {
+    goesOn();
+    throw error;
+  }
+}
+
+/** It wasn't left out after all: it goes on from where it was. */
+function carryOn(adding: Adding, key: string, before: SendState): void {
   const wasComing = ["waiting", "uploading", "paused"].includes(before.state);
   if (wasComing && adding.items.has(key)) sendAgain(adding, [key]);
   else setSend(adding, key, before);
