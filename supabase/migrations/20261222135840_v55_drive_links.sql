@@ -728,7 +728,7 @@ as $$
     - coalesce((select sum(case when h.state = 'uploading' then h.size_bytes - h.bytes_at_google else h.size_bytes end)
                 from public.handin_files h
                 where h.org_id = p_org and (h.done_at > a.quota_checked_at
-                  or (h.state = 'uploading' and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)))), 0)::bigint
+                  or (h.state = 'uploading' and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)))), 0)::bigint
     - coalesce((select sum(case when f.state = 'uploading' then f.size_bytes - f.bytes_at_google else f.size_bytes end)
                 from public.upload_files f
                 where f.org_id = p_org and (f.done_at > a.quota_checked_at
