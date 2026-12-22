@@ -40,6 +40,8 @@ export type EarlierVersion = {
   note: ReactNode;
   files: ListedFile[];
   link: LinkFiles | null;
+  /** Those that came by link and are to be done again, or came too late. */
+  byLinkToSay: ListedFile[];
 };
 
 export type UploadsCardProps = {
@@ -77,7 +79,7 @@ export type UploadsCardProps = {
   onBehalfOf: string | null;
   /** The task's folder in Drive, for those who may open it. */
   folder: string | null;
-  /** Ask whether the files handed in are still in Drive. */
+  /** Ask whether the files handed in, and those that came by link, are still in Drive. */
   checks: boolean;
   /** A sender's IP address and browser (the Owner). */
   network: boolean;

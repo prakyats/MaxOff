@@ -122,7 +122,7 @@ export async function UploadsSlot({
     failedReason: file.failedReason,
     stuck: file.stuck,
     mine: file.mine,
-    by: file.mine ? "You" : short(file.onBehalfOf ?? file.addedBy),
+    by: file.mine ? "You" : (file.link?.sender ?? short(file.onBehalfOf ?? file.addedBy)),
     at: file.doneAt ? whenWords(file.doneAt, now) : null,
     href: file.state === "done" && file.driveFileId ? FILE_URL(file.driveFileId) : null,
     afterHandin: file.afterHandin,
@@ -140,9 +140,16 @@ export async function UploadsSlot({
             ? 'In "Earlier versions"'
             : 'Moving to "Earlier versions"…',
   });
-  // What came by the upload link has a row a sender, not a row a file.
+  // What came by the upload link has a row a sender, not a row a file: only those of a version handed in
+  // before that are to be done again, or came too late for it, are named.
   const added = (version: HandinVersion | null) =>
     (version?.files ?? []).filter((file) => file.link === null).map(listed);
+  const byLinkToSay = (version: HandinVersion) =>
+    version.files
+      .filter(
+        (file) => file.link !== null && (file.redo || file.redoneIn !== null || file.afterHandin),
+      )
+      .map(listed);
 
   const back = sendBacksByVersion(submissions, reviews);
   const latest = handed[0] ?? null;
@@ -176,6 +183,7 @@ export async function UploadsSlot({
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       files: added(version),
       link: version.link,
+      byLinkToSay: byLinkToSay(version),
     };
   });
 
@@ -237,7 +245,10 @@ export async function UploadsSlot({
       folder={read.reviewer && inView?.folderId ? FOLDER_URL(inView.folderId) : null}
       checks={
         read.reviewer &&
-        read.versions.some((version) => version.handedIn && version.files.length > 0)
+        read.versions.some(
+          (version) =>
+            (version.handedIn && version.files.length > 0) || (version.link?.files ?? 0) > 0,
+        )
       }
       network={can(viewer.role, "uploads.network")}
       crewCantOpen={crewOnTask && viewer.role !== "staff"}
