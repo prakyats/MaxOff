@@ -4,6 +4,26 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Phone speed timing (`phone-speed`)
+
+**Not released yet.** Ships on its own tag, or with the next one: nothing on any screen changes.
+
+**What ships:**
+- **Real speed from the team's own phones** (owner 2 Dec 2026). Each screen a phone opens from the server, by a tap or
+  by opening the app, reports two times: tap to the server's first answer, and tap to the whole answer being in. With
+  them go the kind of screen ("a task", never which one), the MaxOff version, whether it was a tap or the app being
+  opened, and whether the server was only just starting. Laptops send nothing, and the wait on a back is not measured.
+- **Nobody is named.** No name, member, role, record, search text or IP address is sent, and nothing in a time links it to
+  a person or to an error report. The screens only the Owner opens are left out, because their name alone would say who
+  it was. Sentry keeps the times 30 days.
+- **Less sent on every tap.** The error reporter used to send two small requests each time a screen opened, with the
+  member's id and the time. Nothing used them; they are switched off. Errors are reported exactly as before.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** phones start reporting as they are used; the first comparison is possible after the
+release that follows. The day-after look: `docs/runbooks/phone-speed.md`. No migration.
+
 ## v6.5: Team view
 
 **Not released yet.** Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
