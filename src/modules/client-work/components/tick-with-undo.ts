@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 
 import { groupStageLabel } from "@/core/lib/stage-groups";
-import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { thrownMessage } from "@/core/ui/action/network-error";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { toastResult } from "@/core/ui/toast";
 
@@ -30,8 +30,8 @@ export async function tickWithUndo(
   let result: Awaited<ReturnType<typeof tickItemStage>>;
   try {
     result = await tickItemStage({ stageId: stage.id, done });
-  } catch {
-    toast.error(NETWORK_ERROR_MESSAGE, { description: "Nothing was ticked or unticked." });
+  } catch (error) {
+    toast.error(thrownMessage(error), { description: "Nothing was ticked or unticked." });
     return false;
   } finally {
     pending(null);

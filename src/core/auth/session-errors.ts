@@ -47,6 +47,19 @@ export function classifySessionError(error: unknown): SessionFailure {
 }
 
 /**
+ * Whether Auth itself did not answer: a `transient` failure that auth-js reports (v7.5). Narrower than
+ * `classifySessionError`, which calls anything it does not know transient.
+ */
+export function isAuthUnreachable(error: unknown): boolean {
+  const name = typeof error === "object" && error !== null ? (error as AuthLikeError).name : null;
+  return (
+    typeof name === "string" &&
+    name.startsWith("Auth") &&
+    classifySessionError(error) === "transient"
+  );
+}
+
+/**
  * Thrown by `getSessionState()` when the session could not be checked for a transient reason.
  * Its `digest` is what survives Next's production error scrubbing, so the error boundary can
  * show "still signed in, try again" (`describeBoundaryError`). Reported to Sentry by the

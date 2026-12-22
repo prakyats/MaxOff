@@ -6,7 +6,7 @@
  * production environment in `wrangler.jsonc` alone, so staging and the branch previews (which
  * live on `workers.dev`) are never redirected. Only a `workers.dev` host is redirected: the
  * cron's self-call arrives on a placeholder host through the service binding and must pass.
- * Pure, so `worker/index.js` and the unit test share it.
+ * Pure, so `worker/entry.js` and the unit test share it.
  */
 export const WORKERS_DEV_SUFFIX = ".workers.dev";
 
