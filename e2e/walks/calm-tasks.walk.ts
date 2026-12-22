@@ -2,6 +2,8 @@ import { expect, type Locator, type Page, test, type TestInfo } from "@playwrigh
 
 import { expectNoHorizontalScroll, hydrated, scrollByHand, scrollPlace } from "../helpers";
 
+import { justLooking } from "./role";
+
 /**
  * The calm Tasks (owner, 22 Dec 2026), walked as a person does on its branch preview
  * (docs/handoff/calm-tasks-owner-walk-script.md), as the walk's role (`WALK_ROLE`), at the laptop
@@ -46,6 +48,7 @@ async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await hydrated(page);
   await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
+  await justLooking(page);
 }
 
 /** No name, time, place or person on these rows is cut. */
