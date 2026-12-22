@@ -9,8 +9,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the
 READY FOR OWNER post. The Owner tags it after the phone walk (`docs/handoff/calm-tasks-owner-walk-script.md`).
 
-**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once, and whatever a line
-leaves off is one tap in, with Back to the same place.
+**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once (a shoot that still
+needs you keeps its second place, as since v6.5), and whatever a line leaves off is one tap in, with Back to the same place.
 - **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, or "2 days late").
   "Open tasks" goes day by day, the time and then the name, beside it on a laptop.
 - **The Admin's Tasks:** every detail stays. A task waiting for their check is a row under "Needs you", so no line counts it
@@ -19,6 +19,8 @@ leaves off is one tap in, with Back to the same place.
   list (laptop) says only what the list doesn't: a holiday, their own leave.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
   Who is booked, by whom and when is still said.
+- **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
+  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day is said once, under the names.
 
 **What the Crew will notice:** My tasks tells them more on each task, as My Day does.
 

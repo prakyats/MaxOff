@@ -11,6 +11,8 @@ Branch `calm-tasks`, on top of `calm-today` (it needs that branch's rows). **The
 - **New task's people list** (`tasks/domain/people-picker.ts`, `components/people-picker.tsx`): Free is the heading's word (`FREE_LINE`, "Nothing that day", "earlier:" and "later:" are gone); first names (`PickerRow.shown`), the full name on hover, read out and searched; rows 44 px. Someone the read did not answer for says "Their day could not be checked".
 - **Loading** (`loading.tsx`): the outline of each role's page. The Crew's has no week column: most weeks have none, and the list keeps its place and width either way.
 
+- **New task and Edit stay still** while someone's day is checked: `task-form-still` (c1ad56d8), merged here once the Owner had said yes to its picture (22 Dec). What it does and why: `docs/handoff/task-form-still.md`.
+
 ## Shared parts added (all additive; Today draws the same)
 `ListRow` / `TaskRow` `whole`, `ListRowSkeleton` / `TaskRowsSkeleton` `wrapped`; in `modules/dashboards`: `FactRow` `marker` and `data`, `FactRowsSkeleton`, `AgendaDay`, `AgendaTask`, `AgendaSkeleton`, `WhenAndName`; `dueFact` exported.
 
