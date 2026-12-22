@@ -1204,7 +1204,9 @@ begin
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
-                and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null,
+                and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null
+                -- What arrived damaged isn't brought back: the file is added again.
+                and (h.md5_page = h.md5_drive) is not false,
               -- A trash or a cancel Drive refused can be tried again after Mark done too; a Put back while open.
               'can_retry', v_part and (h.added_by = v_me.id or v_marks_done) and h.state = 'left_out'
                 and case h.cleanup when 'untrash' then v_with_people and h.version = v_open
