@@ -675,6 +675,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Staging only
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ "$SUPABASE_PROJECT_REF" != "jcejebyjaqwcumyzrhge" ]; then
+            echo "::error::Only staging's previews are ever asked to copy (jcejebyjaqwcumyzrhge)." >&2
+            exit 1
+          fi
       - name: Ask the preview to copy, once a minute
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

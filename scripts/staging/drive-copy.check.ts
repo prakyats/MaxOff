@@ -16,7 +16,8 @@
  *   another Google account. Left out: that part is skipped, and said to be.
  *
  * Environment (the staging GitHub environment): SUPABASE_URL, SUPABASE_SECRET_KEY, and the Drive settings as the app
- * reads them (`core/drive/env.ts`). Nothing secret is printed; the job masks the links' ids before this starts.
+ * reads them (`core/drive/env.ts`). Nothing secret is printed; the job masks the links' ids before this starts, and
+ * what Google says about somebody's file is never repeated: its words may hold the file's id, and the log is public.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
@@ -40,6 +41,7 @@ import {
   about,
   createFolder,
   DRIVE_SCOPE,
+  DriveApiError,
   driveCall,
   folderUsable,
   refreshAccess,
@@ -54,6 +56,8 @@ import { formatFileStamp, systemClock } from "@/core/time";
 /** Staging's Supabase project, the one this may read (or a rehearsal on this machine). */
 const STAGING_PROJECT_REF = "jcejebyjaqwcumyzrhge";
 const MB = 1_000_000;
+/** The test Gmail has Google's free 15 GB; the studio's Drive has far more. */
+const TEST_DRIVE_AT_MOST = 20_000 * MB;
 
 function env(name: string): string {
   const value = process.env[name]?.trim();
@@ -66,6 +70,19 @@ function tell(line: string): void {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (summary) appendFileSync(summary, `- ${line}\n`);
   process.stdout.write(`${line}\n`);
+}
+
+/** Somebody else's file or folder: a failure is told by its status and reason alone. */
+async function quietly<T>(what: string, call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    throw new Error(
+      error instanceof DriveApiError
+        ? `${what}: Google answered ${error.status}${error.reason ? ` (${error.reason})` : ""}.`
+        : `${what}: no answer from Google.`,
+    );
+  }
 }
 
 type Made = KeyedId & { md5: string; size: number };
@@ -104,7 +121,9 @@ describe("the connection", () => {
   it("is staging's own, and renews", async () => {
     const url = new URL(env("SUPABASE_URL"));
     const here = url.hostname === "127.0.0.1" || url.hostname === "localhost";
-    expect(here || url.hostname.startsWith(`${STAGING_PROJECT_REF}.`), "staging only").toBe(true);
+    expect(here || url.hostname === `${STAGING_PROJECT_REF}.supabase.co`, "staging only").toBe(
+      true,
+    );
 
     const key = env("SUPABASE_SECRET_KEY");
     const answer = await fetch(
@@ -137,6 +156,12 @@ describe("the connection", () => {
       },
       now,
     );
+    // Asked before anything is made there: the studio's own account connected on staging by mistake stops here.
+    const { totalBytes } = await about(fetch, grant.accessToken);
+    expect(
+      here || (totalBytes !== null && totalBytes <= TEST_DRIVE_AT_MOST),
+      "the small test Gmail's Drive, never the studio's",
+    ).toBe(true);
     drive.token = grant.accessToken;
     drive.root = account.root_folder_id;
     const days = Math.floor((now.getTime() - Date.parse(account.connected_at)) / 86_400_000);
@@ -307,9 +332,10 @@ describe("somebody else's files", () => {
       const link = readPastedLink(text);
       if (!link.ok) throw new Error(`Link ${n + 1} isn't a Google Drive link.`);
       const item = { id: link.id, resourceKey: link.resourceKey };
-      const seen = await strangerItem(fetch, drive.apiKey, item);
+      const seen = await quietly(`Link ${n + 1}`, strangerItem(fetch, drive.apiKey, item));
       if (!seen) {
-        const known = (await sourceItem(fetch, drive.token, item)) !== null;
+        const known =
+          (await quietly(`Link ${n + 1}`, sourceItem(fetch, drive.token, item))) !== null;
         tell(
           `Link ${n + 1}: private to a stranger${known ? ", though the studio's account sees it" : ""}. MaxOff would ask for it to be opened.`,
         );
@@ -317,22 +343,29 @@ describe("somebody else's files", () => {
       }
       let sources = [seen];
       if (seen.kind === "folder") {
-        const listed = await strangerChildren(fetch, drive.apiKey, { folder: item, most: 1_000 });
+        const listed = await quietly(
+          `Link ${n + 1}'s folder`,
+          strangerChildren(fetch, drive.apiKey, { folder: item, most: 1_000 }),
+        );
         if (!(listed instanceof Map)) throw new Error(`Link ${n + 1}: a closed folder.`);
         sources = [...listed.values()];
       }
       const small = sources
         .filter((one) => one.kind === "file" && one.canCopy && (one.sizeBytes ?? 0) <= 200 * MB)
         .slice(0, 3);
-      for (const source of small) {
-        const made = await copyFile(fetch, drive.token, {
-          source,
-          keys: [item],
-          targetId: await id(),
-          parentId: drive.copies,
-          name: `from link ${n + 1}`,
-          marker: randomUUID(),
-        });
+      for (const [k, source] of small.entries()) {
+        const targetId = await id();
+        const made = await quietly(
+          `Link ${n + 1}, file ${k + 1}`,
+          copyFile(fetch, drive.token, {
+            source,
+            keys: [item],
+            targetId,
+            parentId: drive.copies,
+            name: `from link ${n + 1}`,
+            marker: randomUUID(),
+          }),
+        );
         if (made === "taken") throw new Error("A new id was taken already.");
         expect(
           copyProblem(made, {
