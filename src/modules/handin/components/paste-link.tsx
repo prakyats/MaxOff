@@ -133,7 +133,7 @@ export function PasteStep({
             autoCapitalize="off"
             spellCheck={false}
             aria-label="Drive link"
-            data-slot="uploads-drive-link"
+            data-slot="uploads-paste-field"
             aria-invalid={problem !== null || undefined}
             aria-describedby={problem !== null ? errorId : undefined}
             className="h-11 md:h-10"
