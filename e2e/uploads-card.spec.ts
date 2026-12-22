@@ -894,12 +894,14 @@ test.describe("the task's Admin", () => {
 
   test("installed: back closes the link's step, the question, then leaves the task", async ({
     page,
+    context,
     isMobile,
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const title = titleOf(info, "back question");
     await removeTasksTitled(title);
     const taskId = await adminTask(title);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await runInstalled(page);
     await page.goto("/tasks");
     await openTask(page, taskId);
@@ -913,7 +915,7 @@ test.describe("the task's Admin", () => {
       { url: /\/tasks$/ },
     ]);
 
-    // The step's own Back takes its place in the history with it: no press of the phone's back is lost.
+    // Copied by the tap, the question's place in the history goes with it: no press of back is lost.
     await openTask(page, taskId);
     await place(page).getByRole("button", { name: "Add more" }).click();
     await asked(page).locator('[data-way="link"]').click();
