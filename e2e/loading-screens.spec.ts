@@ -83,7 +83,8 @@ type Fixture =
   | "notification"
   | "client work"
   | "revenue"
-  | "revenue months";
+  | "revenue months"
+  | "saved day";
 
 type LoadingScreen = {
   role: SessionRole;
@@ -621,6 +622,9 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     path: "/reports/end-of-day",
     marker: 'data-slot="loading-eod-list"',
     hold: "/rest/v1/eod_reports",
+    // The pace card is drawn with its bars, which need a closed working day saved. The job that
+    // saves them runs every five minutes, so on a database younger than that there was none.
+    fixture: "saved day",
     trace: {
       "first row": {
         held: '[data-slot="loading-eod-list"] > li:nth-child(1)',
@@ -1219,6 +1223,26 @@ async function makeFixture(
       link: "/leave",
     });
     return { remove: () => serviceDelete(`notifications?id=eq.${row.id}`) };
+  }
+  if (fixture === "saved day") {
+    // One closed working day, as the job writes it. Older than the seven days the job fills, and a
+    // day no other spec writes (`eod-report.spec.ts` starts at 20 back), inside the card's reach.
+    const date = addISTDays(todayIST(), -14);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const remove = () => serviceDelete(`eod_reports?report_date=eq.${date}`);
+    await remove();
+    await serviceInsert("eod_reports", {
+      org_id: org?.id,
+      report_date: date,
+      data: {
+        date,
+        version: 2,
+        day_off: { holiday: null, weekly_off: false },
+        strip: { deliverables_done: 3, tasks_completed: 6, overdue_now: 2, wait_for_you: 1 },
+      },
+      generated_at: istInstant(addISTDays(date, 1), "05:00"),
+    });
+    return { remove };
   }
   if (fixture === "suggestion") {
     await rpcAs(staff.email, staff.password, "task_request_create", { title: `${prefix}reel` });
