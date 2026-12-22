@@ -30,7 +30,10 @@ function cleanupMessage(name: string, outcome: CleanupOutcome): { ok: boolean; t
   if (outcome.step !== "none" && outcome.checkDrive) {
     return {
       ok: false,
-      text: `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
+      text:
+        outcome.step === "untrash"
+          ? `${name} is still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back.`
+          : `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
     };
   }
   if (outcome.step === "trash") {
