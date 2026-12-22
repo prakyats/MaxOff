@@ -17,10 +17,11 @@ import {
 } from "./helpers";
 
 /**
- * v5.0 task page layout (direction B, owner 18 Dec 2026; the sample on `design-v50-task-layout`):
- * two columns only from a 56rem (896 px) content width, a container query; one column below it in
- * the phone's order (the action box tops the work); a phone's sticky bar. The Hand-in panel's
- * v2 / v1 switch and "Edit stages" are view controls: no history step, one back leaves the task.
+ * The task page's layout (v5.0, owner 18 Dec 2026; the final task page, 22 Dec 2026): both sides
+ * from a 50rem (800 px) content width, a container query; one column below it in the phone's order
+ * (the action box tops the work); a phone's sticky bar. The Hand-in panel's v2 / v1 switch, the
+ * Owner's row of stages and "Edit stages" are view controls: no history step, one back leaves the
+ * task.
  */
 
 const PASSWORD = "task-local-password";
@@ -69,11 +70,11 @@ async function box(locator: Locator) {
   return found!;
 }
 
-test.describe("the task page's columns follow the content width (v5.0 layout)", () => {
+test.describe("the task page's sides follow the content width", () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < 768, "laptop widths; phones below");
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("two columns at 1280; one column at 1024 and 900, the action box on top; resizing keeps the version shown", async ({
+  test("both sides at 1280 and 1100; one column at 1024 and 900, the action box on top; resizing keeps the version shown", async ({
     page,
   }, info) => {
     const prefix = `Layout ${info.project.name} `;
@@ -84,14 +85,28 @@ test.describe("the task page's columns follow the content width (v5.0 layout)", 
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
 
-    // 1280: the action box heads the right column, beside the Hand-in panel, over Details.
-    await expect(now(page).getByRole("button", { name: "Approve" })).toBeVisible();
+    // 1280, and 1100 with the sidebar open: the step heads the right side, beside the Hand-in
+    // panel, over the conversation.
     let action = await box(now(page));
     let files = await box(panel(page));
-    expect(action.x, "the action box is right of the work").toBeGreaterThan(files.x + files.width);
-    expect((await box(details(page))).y, "Details under the action box").toBeGreaterThan(action.y);
-
-    await page.screenshot({ path: info.outputPath("owner-waiting-1280-light.png") });
+    for (const width of [1280, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(now(page).getByRole("button", { name: "Approve" })).toBeVisible();
+      await expect
+        .poll(async () => (await box(now(page))).x - (await box(panel(page))).x)
+        .toBeGreaterThan(400);
+      action = await box(now(page));
+      files = await box(panel(page));
+      expect(action.x, "the step is right of the work").toBeGreaterThan(files.x + files.width);
+      const chat = await box(page.locator('[data-slot="task-conversation"]'));
+      expect(chat.y, "the conversation under the step").toBeGreaterThan(action.y + action.height);
+      // Both of the reviewer's buttons fit on one line at the narrowest right side.
+      const buttons = await now(page).getByRole("button").all();
+      expect(buttons).toHaveLength(2);
+      expect((await box(buttons[0]!)).y).toBe((await box(buttons[1]!)).y);
+      await expectNoHorizontalScroll(page);
+      await page.screenshot({ path: info.outputPath(`owner-waiting-${width}-light.png`) });
+    }
 
     // The v1 the Owner sent back: its dot, then its reason pinned to it.
     await option(page, "v1").click();
@@ -129,7 +144,7 @@ test.describe("the task page on a phone, installed: the version switch and Edit 
   test.skip(({ viewport }) => (viewport?.width ?? 0) >= 768, "phones (375, 430)");
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("v1, then Edit stages, then one back leaves the task; the switch is 44 px; the action is the sticky bar", async ({
+  test("v1, then the row of stages and Edit stages, then one back leaves the task; the switch is 44 px; the action is the sticky bar", async ({
     page,
   }, info) => {
     const prefix = `Layout back ${info.project.name} `;
@@ -159,6 +174,7 @@ test.describe("the task page on a phone, installed: the version switch and Edit 
     await option(page, "v1").click();
     await expect(option(page, "v1")).toHaveAttribute("aria-pressed", "true");
 
+    await page.locator('[data-slot="task-stages"] summary').click();
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.getByRole("button", { name: "Done editing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add stage" })).toBeVisible();

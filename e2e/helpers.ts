@@ -1004,6 +1004,19 @@ export async function expectSettled(page: Page): Promise<void> {
 }
 
 /**
+ * The task page's view control, whichever this screen has (the final task page, owner 22 Dec 2026):
+ * a phone's Work · Chat · Details bar, a laptop's Work · Chat in one column, or, with room for both
+ * sides, Details | Chat beside the work. There the work always shows and Chat comes first, so
+ * "work" and "chat" are the same first view, with no `?tab=`.
+ */
+export function taskView(page: Page, view: "work" | "chat" | "details"): Locator {
+  const beside = view === "details" ? "details" : "chat";
+  return page.locator(
+    `[data-slot="task-tab"][data-view-tab="${view}"]:visible, [data-slot="task-side-option"][data-side-view="${beside}"]:visible`,
+  );
+}
+
+/**
  * Signs this page's browser context in as `email` with a session of its own (GoTrue's password
  * grant, stored in the cookie as `@supabase/ssr` stores it, over the saved storage state's), and
  * returns that session's id (the access token's `session_id`). A hold on the e2e server's

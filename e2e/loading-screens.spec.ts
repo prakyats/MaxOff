@@ -67,9 +67,10 @@ const TRACE_TOLERANCE = 1;
  * A point the skeleton must meet: its selector while held, and the page's once settled.
  * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
  * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
- * is still traced on a phone.
+ * is still traced on a phone. `phoneOnly`: a box a laptop doesn't have (the task page's views' bar,
+ * which its right side stands in for).
  */
-type Point = { held: string; settled: string; laptopOnly?: boolean };
+type Point = { held: string; settled: string; laptopOnly?: boolean; phoneOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -162,10 +163,11 @@ const REQUESTS: Record<string, Point> = {
 };
 
 /**
- * A task's page (Kickoff 4 decisions 26–32, 31): the first glance, the views' bar and the view the
- * address asks for. The Staff member's task is theirs to note (the next step, a sticky bar on a
- * phone and a row from `md` up, is in the skeleton for Staff), due in three days, so the glance
- * is one line at 375px.
+ * A task's page (Kickoff 4 decisions 26–32, 31; the final task page, owner 22 Dec 2026): the first
+ * glance, a phone's views' bar, a laptop's right side (its step, the switch over the conversation
+ * and the box to write in) and the view the address asks for. The Staff member's task is theirs to
+ * note (the next step, a sticky bar on a phone), due in three days, so the glance is two lines on a
+ * phone and one on a laptop.
  */
 const TASK_GLANCE: Record<string, Point> = {
   glance: {
@@ -179,7 +181,25 @@ const TASK_VIEWS: Record<string, Point> = {
   "views bar": {
     held: '[data-slot="loading-task-tabs"]',
     settled: '[data-slot="task-tabs-band"]',
+    phoneOnly: true,
   },
+  "the step": {
+    held: '[data-slot="loading-task-now"]',
+    settled: '[data-slot="task-now"]',
+    laptopOnly: true,
+  },
+  "the conversation": {
+    held: '[data-slot="loading-task-conversation"]',
+    settled: '[data-slot="task-conversation"]',
+    laptopOnly: true,
+  },
+};
+
+/** At the foot of a laptop's right side, on a task people have written on. */
+const TASK_WRITE: Point = {
+  held: '[data-slot="loading-task-write"]',
+  settled: '[data-slot="task-panel-chat"] [data-slot="task-chat-composer-row"]',
+  laptopOnly: true,
 };
 
 const TASK_WORK: Record<string, Point> = {
@@ -191,6 +211,7 @@ const TASK_WORK: Record<string, Point> = {
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
   // stages are not known before the task, so nothing below it is drawn to move.
+  "the box to write in": TASK_WRITE,
 };
 
 /**
@@ -840,11 +861,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "task page",
     trace: {
       ...TASK_VIEWS,
-      // V5b-D: the people's photo stack and names lead the card (PP-task-3), then each person.
-      "people at a glance": {
-        held: '[data-slot="loading-task-people-summary"]',
-        settled: '[data-slot="task-people-summary"]',
-      },
       "first person": {
         held: '[data-slot="loading-task-person"]',
         settled: '[data-slot="task-person"]',
@@ -867,14 +883,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     },
     trace: {
       ...TASK_GLANCE,
-      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in the
-      // panel on a laptop and the full-height view on a phone. The first message is no longer the
-      // point: the red "New" line sits above it when something is unread (data, not layout).
+      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in a
+      // phone's full-height view. The first message is no longer the point: the red "New" line sits
+      // above it when something is unread (data, not layout). A laptop's right side is neutral:
+      // whether anyone has written is not known yet.
       "first day line": {
         held: '[data-slot="loading-chat-day"]',
-        settled:
-          '[data-slot="task-panel-chat"] [data-slot="chat-day"], [data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        settled: '[data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        phoneOnly: true,
       },
+      "the box to write in": TASK_WRITE,
     },
   },
   // The Tasks tab (4.5) per role: the Owner's and an Admin's "Needs you", Staff's first group
@@ -1381,10 +1399,10 @@ function pick(
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
 }
 
-/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+/** The points traced at this width: a phone leaves out the `laptopOnly` ones, a laptop the other. */
 function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
   return Object.fromEntries(
-    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+    Object.entries(trace).filter(([, point]) => !(phone ? point.laptopOnly : point.phoneOnly)),
   );
 }
 

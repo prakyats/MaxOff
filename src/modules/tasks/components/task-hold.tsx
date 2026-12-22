@@ -53,8 +53,8 @@ export function useResumeTask(facts: ResumeFacts) {
 }
 
 /**
- * The task page's hold line (v1.9 W8; the approved sample §1): amber, where "Nothing needed from
- * you now" stands while the task is on hold. "On hold since 24 Oct · Prishit: "Client hasn't sent
+ * The task page's hold line (v1.9 W8; the approved sample §1): amber, under the first line, in place
+ * of where the task stands while it is on hold. "On hold since 24 Oct · Prishit: "Client hasn't sent
  * the footage"", and **Resume**, its one button, for whoever may (the creator, the Owner). Those
  * on the task read why Start, Done and the ticks wait. Holds the new-deadline sheet.
  */

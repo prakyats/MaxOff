@@ -13,7 +13,7 @@ import {
 import { TaskMenuTrigger } from "./task-menu-trigger";
 
 export type TaskMenuPick =
-  "done" | "takeOver" | "edit" | "approver" | "reopen" | "hold" | "resume" | "cancel";
+  "done" | "takeOver" | "edit" | "stage" | "approver" | "reopen" | "hold" | "resume" | "cancel";
 
 export type TaskMenuEntry = {
   key: TaskMenuPick;

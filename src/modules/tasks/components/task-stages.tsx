@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronRightIcon, Loader2Icon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CircleIcon,
+  Loader2Icon,
+  PencilIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { useOptimistic, useState } from "react";
 
@@ -9,7 +17,6 @@ import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { OFFLINE_BANNER_ID, useOnline } from "@/core/ui/connection/online";
-import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { AfterPage } from "@/core/ui/lazy/after-page";
@@ -51,6 +58,11 @@ type StageChange =
  * menu; Crew never see a handle or the menu, whether an assignee or the primary owner. The new
  * order shows at once and holds until the saved one arrives; ticks stay as they are, and the move
  * is in the history (`task_stage_move`). Adding and removing stay with the editors too.
+ *
+ * **Drawn for whoever reads it** (`look`; the final task page, owner 22 Dec 2026): whoever works on
+ * the task ticks the list; an Admin who runs it reads a short one; the Owner sees one row, "4 of 4
+ * done", with who ticked what inside. A completed task is that one row for everyone. Without
+ * stages nothing shows; the first one is added from ⋯ (`TaskMenu`).
  */
 export function TaskStages({
   taskId,
@@ -60,6 +72,7 @@ export function TaskStages({
   lockedNote,
   held = false,
   completed = false,
+  look = "tick",
 }: {
   taskId: string;
   stages: StageRow[];
@@ -72,11 +85,10 @@ export function TaskStages({
    * design pass). Editors still add, remove and move stages.
    */
   held?: boolean;
-  /**
-   * The task is complete (v5.0 layout, owner 18 Dec 2026): the checklist folds to one row, "3 of 6
-   * ticked when the task was completed", with no edit controls.
-   */
+  /** The task is complete (v5.0 layout, owner 18 Dec 2026): one row, with no edit controls. */
   completed?: boolean;
+  /** "fold": one row with how many are done; "read": a short checklist; "tick": the one to tick. */
+  look?: "fold" | "read" | "tick";
 }) {
   // v5.0 layout: the editors' controls (move, remove, add) sit behind one "Edit stages" button, an
   // in-place view control (no history step, ARCHITECTURE §14.2 d).
@@ -143,193 +155,10 @@ export function TaskStages({
     setAddLoaded(true);
     setAdding(true);
   };
-  const empty = shown.length === 0;
   const edit = canManage && editing;
-
-  if (completed && !empty) {
-    return (
-      <details
-        data-slot="task-stages"
-        className="group border-border bg-card min-w-0 rounded-lg border"
-      >
-        <summary className="focus-visible:ring-ring flex min-h-[52px] cursor-pointer items-center gap-2 px-3 text-sm outline-none focus-visible:ring-2">
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">Stages</span>
-            <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
-              {done} of {stages.length} ticked when the task was completed
-            </span>
-          </span>
-          <ChevronRightIcon
-            aria-hidden
-            className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-          />
-        </summary>
-        <ul className="border-border border-t" aria-label="Stages">
-          {shown.map((stage) => (
-            <li
-              key={stage.id}
-              data-slot="task-stage"
-              data-done={stage.done ? "true" : "false"}
-              className="border-border flex min-h-12 flex-col justify-center border-t px-3 py-2 first:border-t-0"
-            >
-              <span
-                className={cn(
-                  "text-sm break-words",
-                  stage.done && "text-muted-foreground line-through",
-                )}
-              >
-                {stage.name}
-              </span>
-              {stage.doneLine ? (
-                <span className="text-muted-foreground text-xs break-words">{stage.doneLine}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </details>
-    );
-  }
-
-  return (
-    <section
-      {...(empty ? { "aria-label": "Stages" } : { "aria-labelledby": "task-stages-title" })}
-      data-slot="task-stages"
-      className="flex flex-col gap-2"
-    >
-      {/* PP-task-4, FINAL 1: no stages is one muted line with no heading, "+ Add stage" inline. */}
-      {empty ? (
-        <EmptyRow
-          slot="task-stages-empty"
-          action={
-            canManage ? (
-              <Button type="button" variant="ghost" className="h-11 px-2" onClick={addStage}>
-                <PlusIcon aria-hidden />
-                Add stage
-              </Button>
-            ) : null
-          }
-        >
-          No stages yet.
-        </EmptyRow>
-      ) : null}
-      <div className={cn("flex flex-wrap items-center justify-between gap-x-3", empty && "hidden")}>
-        <h2 id="task-stages-title" className="text-sm font-semibold">
-          Stages
-        </h2>
-        <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2">
-          {stages.length > 0 ? (
-            <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
-              {done} of {stages.length} done
-            </span>
-          ) : null}
-          {canManage && !empty ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
-              aria-pressed={editing}
-              data-slot="task-stages-edit"
-              onClick={() => setEditing((now) => !now)}
-            >
-              {editing ? null : <PencilIcon aria-hidden className="size-3.5" />}
-              {editing ? "Done editing" : "Edit stages"}
-            </Button>
-          ) : null}
-        </span>
-      </div>
-      {!empty ? (
-        <ReorderList
-          reorder={reorder}
-          label="Stages"
-          className="border-border bg-card rounded-lg border"
-        >
-          {shown.map((stage, index) => (
-            <ReorderItem
-              key={stage.id}
-              reorder={reorder}
-              index={index}
-              data-slot="task-stage"
-              data-done={stage.done ? "true" : "false"}
-              className="border-border flex items-center gap-1 border-t pr-1 first:border-t-0"
-            >
-              <label
-                aria-disabled={held || undefined}
-                className={cn(
-                  "flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-3",
-                  tick ? "cursor-pointer" : "cursor-default",
-                )}
-              >
-                {action.pending && busy === stage.id ? (
-                  <Loader2Icon
-                    className="text-muted-foreground size-4 shrink-0 animate-spin"
-                    aria-hidden
-                  />
-                ) : (
-                  <Checkbox
-                    checked={stage.done}
-                    disabled={!tick || pending || !online}
-                    onCheckedChange={(value) => toggle(stage, value === true)}
-                    aria-label={stage.name}
-                    {...(tick && !online ? { "aria-describedby": OFFLINE_BANNER_ID } : {})}
-                  />
-                )}
-                <span className="flex min-w-0 flex-col">
-                  <span
-                    className={cn(
-                      "text-sm break-words",
-                      (stage.done || held) && "text-muted-foreground",
-                      stage.done && "line-through",
-                    )}
-                  >
-                    {stage.name}
-                  </span>
-                  {stage.doneLine ? (
-                    <span className="text-muted-foreground text-xs break-words">
-                      {stage.doneLine}
-                    </span>
-                  ) : null}
-                </span>
-              </label>
-              {edit && shown.length > 1 ? (
-                <StageMove
-                  name={stage.name}
-                  disabled={pending || !online}
-                  reorder={reorder}
-                  index={index}
-                />
-              ) : null}
-              {edit && !stage.done ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-11 shrink-0"
-                  aria-label={`Remove stage ${stage.name}`}
-                  disabled={pending}
-                  onClick={() => setRemoving(stage)}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              ) : null}
-              {edit ? <DragHandle reorder={reorder} index={index} /> : null}
-            </ReorderItem>
-          ))}
-        </ReorderList>
-      ) : null}
-      <ActionStatus action={action} />
-      <ActionStatus action={moving} />
-      {lockedNote && stages.length > 0 ? (
-        <p className="text-muted-foreground text-xs" data-slot="task-stages-locked">
-          {lockedNote}
-        </p>
-      ) : null}
-      {edit && !empty ? (
-        <Button type="button" variant="secondary" className="h-11 self-start" onClick={addStage}>
-          <PlusIcon aria-hidden />
-          Add stage
-        </Button>
-      ) : null}
-
+  // Beside whichever view shows, so an open one is never cut off by a view changing under it.
+  const dialogs = (
+    <>
       {addLoaded ? (
         <AddStageDialog open={adding} onClose={() => setAdding(false)} taskId={taskId} />
       ) : null}
@@ -354,7 +183,222 @@ export function TaskStages({
             : true
         }
       />
-    </section>
+    </>
+  );
+
+  if (shown.length === 0) {
+    return (
+      <>
+        {null}
+        {dialogs}
+      </>
+    );
+  }
+  if ((look === "fold" || completed) && !editing) {
+    return (
+      <>
+        <details
+          data-slot="task-stages"
+          className="group border-border bg-card min-w-0 scroll-mt-[calc(var(--app-top-bar-h)+1rem)] scroll-mb-6 rounded-lg border max-md:scroll-mb-44"
+          // Opened at the foot of the screen, the list comes into view by itself.
+          onToggle={(event) => {
+            if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: "nearest" });
+          }}
+        >
+          <summary className="focus-visible:ring-ring flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm outline-none focus-visible:ring-2">
+            <span className="font-semibold">Stages</span>
+            <span className="text-muted-foreground flex-1" data-slot="task-stages-count">
+              {done} of {shown.length} done
+            </span>
+            <ChevronRightIcon
+              aria-hidden
+              className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+            />
+          </summary>
+          <ul className="flex flex-col pb-2" aria-label="Stages">
+            {shown.map((stage) => (
+              <ReadStage key={stage.id} stage={stage} line />
+            ))}
+            {canManage && !completed ? (
+              <li className="px-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-muted-foreground h-11 px-2 md:h-8"
+                  data-slot="task-stages-edit"
+                  onClick={() => setEditing(true)}
+                >
+                  <PencilIcon aria-hidden className="size-3.5" />
+                  Edit stages
+                </Button>
+              </li>
+            ) : null}
+          </ul>
+        </details>
+        {dialogs}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <section
+        aria-labelledby="task-stages-title"
+        data-slot="task-stages"
+        className="flex flex-col gap-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 id="task-stages-title" className="text-sm font-semibold">
+            Stages
+          </h2>
+          <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2">
+            <span className="text-muted-foreground text-xs" data-slot="task-stages-count">
+              {done} of {shown.length} done
+            </span>
+            {canManage ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
+                aria-pressed={editing}
+                data-slot="task-stages-edit"
+                onClick={() => setEditing((now) => !now)}
+              >
+                {editing ? null : <PencilIcon aria-hidden className="size-3.5" />}
+                {editing ? "Done editing" : "Edit stages"}
+              </Button>
+            ) : null}
+          </span>
+        </div>
+        {look === "read" && !editing ? (
+          <ul
+            data-slot="task-stages-read"
+            aria-label="Stages"
+            className="border-border bg-card flex flex-col rounded-lg border py-1.5"
+          >
+            {shown.map((stage) => (
+              <ReadStage key={stage.id} stage={stage} />
+            ))}
+          </ul>
+        ) : (
+          <ReorderList
+            reorder={reorder}
+            label="Stages"
+            className="border-border bg-card rounded-lg border"
+          >
+            {shown.map((stage, index) => (
+              <ReorderItem
+                key={stage.id}
+                reorder={reorder}
+                index={index}
+                data-slot="task-stage"
+                data-done={stage.done ? "true" : "false"}
+                className="border-border flex items-center gap-1 border-t pr-1 first:border-t-0"
+              >
+                <label
+                  aria-disabled={held || undefined}
+                  className={cn(
+                    "flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-3",
+                    tick ? "cursor-pointer" : "cursor-default",
+                  )}
+                >
+                  {action.pending && busy === stage.id ? (
+                    <Loader2Icon
+                      className="text-muted-foreground size-4 shrink-0 animate-spin"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Checkbox
+                      checked={stage.done}
+                      disabled={!tick || pending || !online}
+                      onCheckedChange={(value) => toggle(stage, value === true)}
+                      aria-label={stage.name}
+                      {...(tick && !online ? { "aria-describedby": OFFLINE_BANNER_ID } : {})}
+                    />
+                  )}
+                  <span className="flex min-w-0 flex-col">
+                    <span
+                      data-slot="task-stage-name"
+                      className={cn(
+                        "text-sm break-words",
+                        (stage.done || held) && "text-muted-foreground",
+                        stage.done && "line-through",
+                      )}
+                    >
+                      {stage.name}
+                    </span>
+                  </span>
+                </label>
+                {edit && shown.length > 1 ? (
+                  <StageMove
+                    name={stage.name}
+                    disabled={pending || !online}
+                    reorder={reorder}
+                    index={index}
+                  />
+                ) : null}
+                {edit && !stage.done ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 shrink-0"
+                    aria-label={`Remove stage ${stage.name}`}
+                    disabled={pending}
+                    onClick={() => setRemoving(stage)}
+                  >
+                    <XIcon aria-hidden />
+                  </Button>
+                ) : null}
+                {edit ? <DragHandle reorder={reorder} index={index} /> : null}
+              </ReorderItem>
+            ))}
+          </ReorderList>
+        )}
+        <ActionStatus action={action} />
+        <ActionStatus action={moving} />
+        {lockedNote && look === "tick" ? (
+          <p className="text-muted-foreground text-xs" data-slot="task-stages-locked">
+            {lockedNote}
+          </p>
+        ) : null}
+        {edit ? (
+          <Button type="button" variant="secondary" className="h-11 self-start" onClick={addStage}>
+            <PlusIcon aria-hidden />
+            Add stage
+          </Button>
+        ) : null}
+      </section>
+      {dialogs}
+    </>
+  );
+}
+
+/** A stage to read: a tick or an empty ring and its name; `line`: who ticked it, inside the fold. */
+function ReadStage({ stage, line = false }: { stage: StageRow; line?: boolean }) {
+  return (
+    <li
+      data-slot="task-stage"
+      data-done={stage.done ? "true" : "false"}
+      className="flex min-h-9 items-center gap-3 px-4 py-1.5 text-sm"
+    >
+      <span aria-hidden className="text-muted-foreground grid size-5 shrink-0 place-items-center">
+        {stage.done ? (
+          <CheckIcon className="size-4" />
+        ) : (
+          <CircleIcon className="text-faint size-3.5" />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className={cn("break-words", stage.done && "text-muted-foreground")}>
+          <span data-slot="task-stage-name">{stage.name}</span>
+          <span className="sr-only">{stage.done ? ", done" : ", not done"}</span>
+        </span>
+        {line && stage.doneLine ? (
+          <span className="text-muted-foreground text-xs break-words">{stage.doneLine}</span>
+        ) : null}
+      </span>
+    </li>
   );
 }
 

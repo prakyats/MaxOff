@@ -169,7 +169,7 @@ test.describe("push and email dispatch (cron)", () => {
     const owner = await browser.newContext({ storageState: storageStateFor("owner") });
     const ownerPage = await owner.newPage();
     await ownerPage.goto(`/tasks/${taskId}`);
-    await ownerPage.locator('[data-slot="task-tab"][data-view-tab="chat"]').click();
+    // A laptop has the chat beside the work.
     const composer = ownerPage.locator('[data-slot="task-panel-chat"]');
     await composer.getByRole("textbox", { name: "Message" }).fill("Straight to the phone");
     await composer.getByRole("button", { name: "Send" }).click();

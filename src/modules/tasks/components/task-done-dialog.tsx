@@ -37,6 +37,7 @@ export function DoneDialog({
   onBehalfOf,
   forName,
   completes = false,
+  onDone,
   extra,
   handin = false,
 }: {
@@ -48,6 +49,8 @@ export function DoneDialog({
   forName: string | null;
   /** The Owner's own task (6b.2): Done completes it, with no check or approval. */
   completes?: boolean;
+  /** The server said yes: the page shows the new status without waiting for its refresh. */
+  onDone?: () => void;
   /** v5.0: shown above the note while the sheet is open (the hand-in's files, WORKFLOWS §5C). */
   extra?: ReactNode;
   /**
@@ -97,6 +100,7 @@ export function DoneDialog({
             ? `Marked done for ${forName}`
             : "Marked done",
       });
+      onDone?.();
       setNote("");
       setLateReason("");
       onOpenChange(false);

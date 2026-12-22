@@ -8,6 +8,7 @@ import type { TaskState } from "../domain/types";
 import {
   eventLead,
   eventOf,
+  eventWhen,
   upcomingEvents,
   upcomingEventsUntil,
   upcomingFromRows,
@@ -89,6 +90,15 @@ describe("upcomingEvents", () => {
     const upcoming = upcomingEvents([event("held")], [held], TODAY);
     expect(upcoming).toHaveLength(1);
     expect(upcomingIds(upcoming)).toEqual(new Set(["held"]));
+  });
+});
+
+describe("eventWhen: an event's day and time, without its place", () => {
+  it("is what the task page says beside the place", () => {
+    expect(eventWhen(event("e"), TODAY)).toBe("Today · 2 – 4 pm");
+    expect(eventWhen(event("e", { eventDate: "2026-11-15", eventStartAt: null }), TODAY)).toBe(
+      "Sun 15 Nov · All day",
+    );
   });
 });
 
