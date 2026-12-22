@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WARM_ZONE_SCRIPT } from "./warm-zone";
+import { WARM_ZONE_SCRIPT, WARM_ZONE_WAIT_MS } from "./warm-zone";
 
 /** Runs the head script against a fake window and `Intl`; returns the formatters it built. */
 function run(window: Record<string, unknown>) {
@@ -23,6 +23,12 @@ describe("WARM_ZONE_SCRIPT", () => {
     expect(idle).toHaveLength(1);
     idle[0]!();
     expect(built).toEqual([["en-GB", { hour: "numeric", timeZone: "Asia/Kolkata" }]]);
+  });
+
+  it("asks for that moment by a deadline: a page busy until it hydrates is warm before it does", () => {
+    const asked: unknown[] = [];
+    run({ requestIdleCallback: (_fn: () => void, options: unknown) => asked.push(options) });
+    expect(asked).toEqual([{ timeout: WARM_ZONE_WAIT_MS }]);
   });
 
   it("without idle callbacks (Safari): after the first frame, then a task", () => {

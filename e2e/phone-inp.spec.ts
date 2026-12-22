@@ -1,7 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
+import { systemClock } from "../src/core/time";
 import { hydrated, storageStateFor } from "./helpers";
 
 /**
@@ -129,4 +133,108 @@ for (const role of ["owner", "admin", "staff"] as const) {
       });
     }
   });
+}
+
+/**
+ * What keeps those taps short, each on its own and without a stopwatch (fix-taps-text, 22 Dec 2026).
+ */
+test.describe("nothing heavy lands on a tap", () => {
+  test.skip(({ isMobile }) => !isMobile, "the bottom bar and More are the phone's");
+  test.use({ storageState: storageStateFor("owner") });
+  // `page.route` must see the app's own requests, and every script it asks for.
+  test.use({ serviceWorkers: "block" });
+
+  /** More, open on Today, and its Clients row. */
+  async function openMore(page: Page) {
+    await page.goto("/today");
+    await hydrated(page);
+    await page.locator('[data-slot="bottom-nav"] button').first().tap();
+    const sheet = page.locator('[data-slot="more-sheet"]');
+    await expect(sheet).toHaveAttribute("data-state", "open");
+    return { sheet, row: sheet.locator('a[href="/clients"]') };
+  }
+
+  test("a row of More: the tap paints first, then the sheet closes", async ({ page }) => {
+    const { sheet, row } = await openMore(page);
+    // The state of the sheet in the frame that paints the tap: asked for before the app's own click
+    // handler runs, so it is read before anything that handler puts off to a later frame.
+    await page.evaluate(() => {
+      const w = window as unknown as { __painted?: string | null | undefined };
+      window.addEventListener(
+        "click",
+        () =>
+          requestAnimationFrame(() => {
+            w.__painted ??= document
+              .querySelector('[data-slot="more-sheet"]')
+              ?.getAttribute("data-state");
+          }),
+        true,
+      );
+    });
+    await row.tap();
+    await page.waitForFunction(() => "__painted" in window);
+    expect(
+      await page.evaluate(() => (window as unknown as { __painted?: string | null }).__painted),
+      "the sheet's exit is not in the tap's own frame",
+    ).toBe("open");
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/clients$/);
+  });
+
+  test("a row of More on a slow connection: the sheet closes at once, the page follows", async ({
+    page,
+  }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Clients is not prefetched and its page does not answer: nothing can commit but the sheet.
+    await page.route(/\/clients(\?|$)/, async (route) => {
+      const headers = route.request().headers();
+      if (headers["next-router-prefetch"] || headers["next-router-segment-prefetch"]) {
+        await route.abort();
+        return;
+      }
+      await held;
+      await route.continue();
+    });
+    const { sheet, row } = await openMore(page);
+    await row.tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(page, "the page has not answered yet").toHaveURL(/\/today$/);
+    answer();
+    await expect(page).toHaveURL(/\/clients$/);
+  });
+
+  test("the live bell's code waits for its turn after the page, and still comes", async ({
+    page,
+  }) => {
+    const chunk = realtimeChunk();
+    const asked: number[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith(`/${chunk}`))
+        asked.push(systemClock().getTime());
+    });
+    // A page that is never idle: only a part's own deadline (`TURN_WAIT_MS`, 2 s) lets it load.
+    await page.addInitScript(() => {
+      window.requestIdleCallback = () => 0;
+    });
+    await page.goto("/today");
+    await hydrated(page);
+    await expect(page.locator('[data-slot="loading-state"]')).toHaveCount(0);
+    const live = systemClock().getTime();
+    expect(asked, "not asked for while the page hydrates").toEqual([]);
+    await expect.poll(() => asked.length, { message: "never lost" }).toBe(1);
+    expect(asked[0]! - live, "well after the page's first second").toBeGreaterThan(1_000);
+  });
+});
+
+/** The build's chunk that holds the Realtime client (named by the protocol's own word). */
+function realtimeChunk(): string {
+  const folder = join(process.cwd(), ".next", "static", "chunks");
+  const found = readdirSync(folder).filter(
+    (file) => file.endsWith(".js") && readFileSync(join(folder, file), "utf8").includes("phx_join"),
+  );
+  expect(found, "one chunk holds the Realtime client").toHaveLength(1);
+  return found[0]!;
 }

@@ -69,7 +69,12 @@ export function MoreSheet({
   const follow = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
     if (!tabs?.handles(href)) {
-      close();
+      // The tap paints first (the row pressed, the progress bar), then the sheet closes: a frame,
+      // then a task. Closed inside the click (a synchronous render), its exit made Radix read
+      // getComputedStyle, a forced style recalc of the whole page underneath, before the tap could
+      // paint: 40–60 ms at CPU ×4 (phone-inp.spec, 26 Nov 2026). Not in the Link's transition:
+      // on a slow connection that kept the sheet up until the next page answered.
+      window.requestAnimationFrame(() => window.setTimeout(close, 0));
       return;
     }
     event.preventDefault();
