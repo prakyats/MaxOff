@@ -376,7 +376,7 @@ begin
   -- Six at once, of those really on their way: files a closed page left behind take no place.
   if (select count(*) from public.handin_files h
       where h.task_id = v_task.id and h.added_by = v_actor and h.state = 'uploading'
-        and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)) >= 6 then
+        and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)) >= 6 then
     return jsonb_build_object('outcome', 'wait', 'seconds', 5, 'version', v_version);
   end if;
   if (select count(*) from public.handin_files h
@@ -389,7 +389,7 @@ begin
     v_free := v_drive.quota_total_bytes - v_drive.quota_used_bytes - 10::bigint * 1024 * 1024 * 1024
       - coalesce((select sum(greatest(h.size_bytes - h.bytes_at_google, 0)) from public.handin_files h
                   where h.org_id = v_org and h.state = 'uploading'
-                    and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)), 0);
+                    and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)), 0);
     if p_size_bytes > v_free then
       v_owner := app.org_owner_id(v_org);
       if not exists (select 1 from public.notifications n
@@ -653,7 +653,7 @@ begin
                h.added_by = p_viewer_id as mine, count(*) as files
         from public.handin_files h
         where h.task_id = p_task_id and h.version = p_version and h.state = 'uploading'
-          and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)
+          and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
         group by h.added_by) x;
   if coalesce(v_files, 0) = 0 then
     return null;
@@ -1152,7 +1152,7 @@ begin
                        order by x.added_by = v_me.id desc, app.member_name(x.added_by))
       from (select h.added_by, count(*) as files from public.handin_files h
             where h.task_id = p_task_id and h.version = v_open and h.state = 'uploading'
-              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)
+              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
             group by h.added_by) x), '[]'::jsonb),
     -- Owner 18 Dec: one task folder (no v‹n› folders); for the Owner and the task's Admins only.
     'task_folder_id', v_task_folder,
@@ -1200,7 +1200,7 @@ begin
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
               'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
               'stuck', h.state = 'uploading'
-                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at),
+                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
