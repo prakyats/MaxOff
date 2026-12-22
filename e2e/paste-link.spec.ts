@@ -495,11 +495,14 @@ test.describe("the Crew", () => {
       await question.getByRole("button", { name: "Leave it out" }).click();
       await expect(row(page)).toHaveCount(0);
     };
+    // Google answers as across a real network, so Drive has the copy in its trash a moment after ✕. Only then
+    // can it come back, and only then does the message offer it.
+    await steer("slow", 1000);
     await leaveItOut();
-    // The message offers the way back as soon as Drive has the copy in its trash, a moment later.
     await toastSaying(page, "Shoot day 5 left out")
       .getByRole("button", { name: "Put back" })
       .click(READ_AGAIN);
+    await steer("slow", 0);
     await expect(wordOf(page)).toHaveText("2 files · In Drive", READ_AGAIN);
 
     await leaveItOut();
