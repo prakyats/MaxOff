@@ -291,7 +291,12 @@ async function expectRowsApart(rows: Locator): Promise<void> {
           continue;
         const range = document.createRange();
         range.selectNodeContents(node);
-        for (const rect of range.getClientRects()) {
+        // A line cut with "…" has two boxes, the whole of it and what shows, from the same corner.
+        const lines = [...range.getClientRects()].filter(
+          (rect, index, all) =>
+            all.findIndex((one) => one.left === rect.left && one.top === rect.top) === index,
+        );
+        for (const rect of lines) {
           pieces.push({
             text,
             left: Math.max(rect.left, clip.left),

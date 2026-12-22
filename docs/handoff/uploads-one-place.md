@@ -83,11 +83,18 @@ Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce t
 - `modules/tasks/components/`: `task-view.tsx` (the views, the answer that comes before the page), `task-side.tsx` (the switch and Details), `task-chat.tsx` with `task-chat-feed.tsx` and `task-chat-composer.tsx`, `task-next-step.tsx`, `task-stages.tsx` (`look`: tick, read or fold), `task-brief-text.tsx`, `task-remind.tsx`, `task-page-skeleton.tsx`.
 - `modules/tasks/domain/`: `whenAndWhere`, `briefFolds` (`page.ts`), `standingLine`, `notNotedLine`, `taskAfter` (`task.ts`), `chat-feed.ts`.
 
+**One solid button a screen:** the reader's step, or Resume; without either, the end of the upload link once everyone has sent; else the chat's Send. The page decides (`free` in `page.tsx`); the card says when it has it (`useTakesSolid` in `task-view.tsx`), and the page knows it for the first paint (`everyoneSent`).
+
+**Found on the walk and on today's `main`, and fixed**
+- As the Admin's Approve window closed, its words changed to the Owner's ("This is the final approval"). A reviewer's window now keeps what it was asked about until it is gone.
+- With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes with the connection (`e2e/stale-chunk.spec.ts`).
+
 **For whoever merges**
 - What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
 - `task-standing` is the one slot of the line on where the task stands, wherever it sits. `task-needed` is gone.
 - Any test that opens a task on a laptop: Chat is already open there. `taskView(page, "work" | "chat" | "details")` in the helpers goes to a view at any width.
-- The page's first load is 818 KB of 835 (live 776): the card's code comes with the page now. Nothing more fits without taking something out.
+- The page's first load is 821 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out.
+- **The walk:** `e2e/walks/uploads-one-place.walk.ts`, on the preview, six runs in this order: admin, staff, admin, staff, admin, owner. One task goes all the way round and ends cancelled. The Owner's own is `uploads-one-place-owner-walk-script.md`.
 
 **Tests:** `e2e/task-page.spec.ts`, `e2e/task-layout-back-gesture.spec.ts`, `e2e/task-walk-fixes.spec.ts`, `e2e/loading-screens.spec.ts` (the outline at every size), and the specs that open a task (`tasks`, `view-scroll`, `back-link`, `notifications`, `push-cron`). Unit tests for every line of words in `modules/tasks/tests`.
 
