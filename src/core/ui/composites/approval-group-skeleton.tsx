@@ -48,6 +48,7 @@ export type ApprovalRowWords = Pick<
 const WORDS_AS_BARS = cn(
   "motion-safe:animate-pulse **:text-transparent! **:aria-hidden:bg-transparent!",
   "**:data-[slot=approval-title]:skeleton-words **:data-[slot=approval-waiting]:skeleton-words",
+  "**:data-[slot=approval-kind]:skeleton-words",
   "**:data-[slot=approval-detail]:skeleton-words **:data-[slot=approval-detail]:box-decoration-clone",
 );
 

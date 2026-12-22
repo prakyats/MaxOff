@@ -8,7 +8,6 @@ import {
   dateLine,
   DashSectionHeadingSkeleton,
   DayColumns,
-  dayContext,
   PhoneDateLine,
   RowList,
   ThisWeekSkeleton,
@@ -42,7 +41,7 @@ export default async function Loading() {
   const today = todayIST();
   return (
     <>
-      <PageHeader title="Today" description={dayContext(today, member?.name)} />
+      <PageHeader title="Today" description={dateLine(today)} />
       <PhoneDateLine line={dateLine(today)} />
       {strip ? <TodayAttendanceStripSkeleton /> : null}
       <DayColumns

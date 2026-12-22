@@ -82,6 +82,14 @@ describe("loading.tsx coverage", () => {
     ).toBe(true);
   });
 
+  it("says the same line under Today's title while it loads (the date, no greeting: 22 Dec 2026)", () => {
+    const header = (file: string) =>
+      readFileSync(path.join(appDir, "today", file), "utf8").match(/<PageHeader [^>]*\/>/)?.[0];
+    expect(header("loading.tsx")).toBeTruthy();
+    expect(header("owner-today.tsx")).toBe(header("loading.tsx"));
+    expect(header("admin-today.tsx")).toBe(header("loading.tsx"));
+  });
+
   it("gives each route the shape its real content has", () => {
     const sourceOf = (route: string) => loadingSource(route);
     const shapeOf = (route: string) => sourceOf(route).match(/shape="(\w+)"/)?.[1];
