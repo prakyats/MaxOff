@@ -47,7 +47,7 @@ import {
   type SubfolderStore,
   type UploadPolicy,
 } from "./resumable";
-import { type AccountRow, folderClaims, folderStore, withDrive } from "./server";
+import { ACCOUNT_COLUMNS, type AccountRow, folderClaims, folderStore, withDrive } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
 
 /**
@@ -58,9 +58,6 @@ import { decryptToken, encryptToken } from "./token-crypto";
  * hand-in's `v2`), opens the session under the caller's policy, and seals its address for storage.
  * The browser is given the address only, never a token.
  */
-
-const ACCOUNT_COLUMNS =
-  "org_id, google_sub, refresh_token_encrypted, access_token_encrypted, token_expires_at, root_folder_id";
 
 /** Drive is not set up, not connected, needs reconnecting, or was switched to another account. */
 export class DriveUnavailableError extends Error {

@@ -106,6 +106,13 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
   - The rolled-back Worker keeps the secrets of the deployment it goes back to _(unverified: check in
     the dashboard)_. If a secret was rotated in the bad release, check the app still answers.
   - The next `v*` tag deploys forward again, so the rollback holds only until the fix is tagged.
+  - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
+    once the Owner has moved to it. From then on, **don't roll back past the release that brought the
+    second app**: an older Worker can't renew that connection, so uploads fail about an hour later while
+    Settings still says Connected. Fix forward instead. If it has happened: Settings → Google Drive →
+    Use another account → the same account makes the older Worker work again, but files added since the
+    move read "Removed in Drive" until the newer release is back and the Owner taps Reconnect once.
+    Nothing in Drive is lost either way.
 - **Fix forward:** a PR with the fix, its tests and full CI green on `main`, then the **Owner** tags the
   next `v*` patch (for example `v2.0.1`) and approves the `production` environment. No session tags or
   approves.
