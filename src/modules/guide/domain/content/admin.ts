@@ -495,17 +495,13 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel: the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. A v2 · v1 switch above it shows one version at a time (it never adds a step to back); a version sent back has a dot, and the open version shows "Changes requested by ‹name› on v1" with the reason. Approvals says it too ("v2 · 14 files"). Task types the Owner set to have no hand-in (meetings or calls, for example) show no Hand-in panel.',
-            },
-            {
-              kind: "text",
-              text: 'Before a version is handed in, the person who added a file (or the primary owner) can "Leave out" a wrong one. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash ("Moved to Drive\'s trash. It can be restored there for 30 days.") and "Put back" brings it back until the task is marked done. If Drive no longer has it (the 30 days are over, or somebody emptied the trash), the row says so, it stays left out, and the task can be marked done without it. Nothing handed in is ever left out or trashed. When you request changes and tick files to redo, those files move into an "Earlier versions" folder inside the task folder once the next version is handed in, so the task folder\'s top always holds the final set.',
+              text: 'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says it too ("v2 · 14 files"). "Version 1 · Sent back" opens an earlier version and why it went back.',
             },
             {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'Tap "Open in Drive" on a file, or "Open the folder in Drive" for the task folder. Every version\'s files sit in it, named "v1 - …", "v2 - …". They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
+                'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person. Use the studio\'s Google account in your browser.',
                 'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
               ],
             },
@@ -515,15 +511,25 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive: hand-ins straight in, named "v1 - …", "v2 - …" (redone files later move into "Earlier versions"); the upload link\'s in a folder per person.',
+              text: `You can add files yourself while the task is open: tap "Uploads" ("Add more" once there are some), then "Upload files". They are handed in with the task, under your name. It is not a way to give the ${CREW} files, as they can't open what is in Drive: for that, put a Drive link in the brief or the chat.`,
             },
             {
               kind: "note",
-              text: `Only the Owner and the task's Admins (its creator, its approving Admin, the Admin who coordinates a freelancer who owns it) get the Drive links; the ${CREW} see names and sizes only. A file deleted in Drive shows "Removed in Drive". "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file.`,
+              text: `Only the Owner and the task's Admins (its creator, its approving Admin, an Admin on it, and one who coordinates a freelancer on it) can open the files; the ${CREW} see names and sizes. "Removed in Drive" means somebody deleted it there. "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file: one left out before Mark done goes to Drive's trash, where it can be restored for 30 days.`,
             },
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["files", "drive", "hand-in", "version", "photos", "videos", "open", "review"],
+          keywords: [
+            "files",
+            "uploads",
+            "drive",
+            "hand-in",
+            "version",
+            "photos",
+            "videos",
+            "open",
+            "review",
+          ],
         },
         {
           id: "admin-task-stages",
@@ -580,7 +586,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              text: 'Nothing is deleted. A cancelled task stays in the history with its reason. A reopened task goes back to its people, and what was handed in stays in Uploads as its version (on a task that takes no files, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
             },
           ],
           keywords: ["edit task", "cancel task", "reopen task"],
@@ -635,51 +641,53 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "On tasks you created, approve, or whose freelancer you coordinate, the Work view has an Uploads card. Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name the Owner set in Settings. On a laptop the upload carries on in another tab; on a phone, the screen must stay on.",
+              text: "On tasks you created, approve, are on, or whose freelancer you coordinate, Uploads can make an upload link: a private link for someone with no MaxOff login, such as a freelancer or a camera operator. They open it, type their name and send files straight into the task's folder in the studio's Google Drive. The files never pass through MaxOff. Their page shows MaxOff and the company name the Owner set in Settings. On a laptop the upload carries on in another tab; on a phone, the screen must stay on.",
             },
             {
               kind: "steps",
               steps: [
                 {
-                  text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
+                  text: 'Open the task and tap "Uploads" ("Add more" once there are files), then "Create an upload link".',
                   shot: "admin/upload-get",
                 },
-                "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
+                'Tap "Copy link" and send it to whoever has the files. A task has one link at a time: its row in Uploads copies it again, and so does "Add more".',
                 {
-                  text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files. A received file has its own Open in Drive button.",
+                  text: 'Everyone who sends gets a row: "Uploading" while files come in, "Stuck" in red when nothing has moved for 15 minutes (you are told), and nothing once everything is in. Tap a row for how many files and how much; tap the person there for the files themselves, each with its own Open in Drive.',
                   shot: "admin/upload-card",
                 },
                 {
-                  text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
+                  text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link.',
                   shot: "admin/upload-received",
                 },
               ],
             },
             {
               kind: "next",
-              text: "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On a task where you mark Done (you are its primary owner, or you coordinate its freelancer), it also marks the task Done and it goes for approval as usual; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". Before a link is made, the card shows only while the studio's Drive is connected.",
+              text: "The link also stops when the task is marked done or cancelled. After Request changes, make a new one and ask for the corrected files only. Whatever was sent stays with the task.",
             },
             {
               kind: "text",
-              text: 'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min, and you are told); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A name is typed by the uploader and is not checked. A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received and the studio\'s Drive still has that copy (one deleted or in the Drive bin is sent again): the same photo chosen on its own, outside its folder, is sent again.',
+              text: "A person's line counts everything they chose (\"40 of 757 files\"). If they left half-way, choosing the same folder again finishes it. Hidden files their page left out of a folder are counted apart. A file sent again is skipped only when its name, folder and size match one already received that Drive still has. If Google's daily limit is reached, or a file waits for space in the Drive, it carries on by itself.",
             },
             {
               kind: "note",
-              text: 'MaxOff never deletes a file. To remove one, delete it in the studio\'s Google Drive: its row then says "Removed in Drive". It is no longer counted as received: the card\'s totals leave it out and name it apart ("3 removed in Drive"), and when a folder is binned every file in it reads "Removed in Drive" on the next look. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip).',
+              text: 'MaxOff never deletes a file. Delete it in the studio\'s Google Drive and it says "Removed in Drive" and is no longer counted. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). A name is typed by the sender and is not checked.',
             },
             {
-              kind: "text",
-              text: `The ⋯ on the card has Make a new link (the old one stops working at once; its people move under "From the previous link") and Stop link. The link also stops when the task is marked Done or cancelled. Only you, the task's other Admins and the Owner see the card; the ${CREW} never see the link.`,
+              kind: "note",
+              text: `Only you, the task's other Admins and the Owner see the link and who is sending. The ${CREW} see how many files came by it, nothing else.`,
             },
           ],
           keywords: [
             "upload",
+            "uploads",
             "upload link",
             "files",
             "footage",
             "freelancer",
             "drive",
             "send files",
+            "stuck",
           ],
         },
         {

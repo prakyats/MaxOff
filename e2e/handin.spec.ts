@@ -27,6 +27,7 @@ import {
   signIn,
   storageStateFor,
   taskTypeId,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -193,18 +194,6 @@ const toastSaying = (page: Page, text: string | RegExp) =>
 const doneWindow = (page: Page) => page.getByRole("dialog", { name: "Mark done" });
 const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
 
-/** The page is hydrated, the card's own code included: its hidden pickers answer from here. */
-async function taskReady(page: Page) {
-  await hydrated(page);
-  await expect
-    .poll(() =>
-      place(page).evaluate((node) =>
-        Object.keys(node).some((key) => key.startsWith("__reactProps")),
-      ),
-    )
-    .toBe(true);
-}
-
 /** Picks files through the card's own picker. */
 async function addFiles(page: Page, files: { name: string; bytes: number; fill?: number }[]) {
   await place(page)
@@ -286,7 +275,7 @@ test.describe("whoever does the work", () => {
     const taskId = await handinTask(`${prefixOf(info)}empty`);
     await started(taskId);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await expect(place(page)).toHaveText(/^No files yet\.(Pick a folder)?Upload files$/);
     await expectNoHorizontalScroll(page);
     // One way: no question, the picker itself.
@@ -318,7 +307,7 @@ test.describe("whoever does the work", () => {
     await runInstalled(page);
     await page.goto("/my-day");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
 
     await expect(place(page).getByRole("heading", { name: "Uploads" })).toBeVisible();
     await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(2);
@@ -364,9 +353,9 @@ test.describe("whoever does the work", () => {
     await driveRow("connected");
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}together`);
-    const now = systemClock().getTime();
-    const coming = async (name: string, by: string, minutesAgo: number) =>
-      serviceInsert("handin_files", {
+    const coming = async (name: string, by: string, minutesAgo: number) => {
+      const then = new Date(systemClock().getTime() - minutesAgo * 60_000).toISOString();
+      return serviceInsert("handin_files", {
         org_id: await orgId(),
         task_id: taskId,
         version: 1,
@@ -377,15 +366,16 @@ test.describe("whoever does the work", () => {
         state: "uploading",
         account_sub: ACCOUNT,
         session_uri_encrypted: "v1.placeholder.placeholder",
-        session_opened_at: new Date(now - minutesAgo * 60_000).toISOString(),
-        last_moved_at: new Date(now - minutesAgo * 60_000).toISOString(),
-        updated_at: new Date(now - minutesAgo * 60_000).toISOString(),
+        session_opened_at: then,
+        last_moved_at: then,
+        created_at: then,
       });
+    };
     await coming("hers.mov", USERS.admin.email, 1);
     await coming("mine.mov", staff.email, 16);
     await started(taskId);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await expect(fileRow(page, "hers.mov")).toContainText(/ · Uploading$/);
     await expect(fileRow(page, "mine.mov")).toContainText("Stuck · Add it again to finish it.");
     await page.getByRole("button", { name: "Mark done" }).first().click();
@@ -402,7 +392,7 @@ test.describe("whoever does the work", () => {
     const taskId = await handinTask(`${prefixOf(info)}menu photos`);
     await started(taskId);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await expect(place(page)).toHaveText(
       "Uploads start again once the Owner reconnects Google Drive.",
     );
@@ -509,7 +499,7 @@ test.describe("the approving Admin", () => {
     await runInstalled(page);
     await page.goto("/approvals");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     // Names only, each opening in Drive from its own mark; nobody adds from Mark done on.
     await expect(place(page).locator('[data-slot="uploads-list"]')).toHaveText(
       /^C0061\.MP4preview\.html$/,
@@ -542,7 +532,7 @@ test.describe("the approving Admin", () => {
 
     // Request changes lists the version's files to tick for redo (owner 18 Dec 2026), then the reason.
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const reason = page.getByRole("dialog", { name: "Request changes" });
     await expect(reason.locator('[data-slot="task-redo-files"]')).toContainText(
@@ -580,7 +570,7 @@ test.describe("adding files (fake Google)", () => {
     const taskId = await handinTask(`${prefixOf(info)}${title}`);
     await started(taskId);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     return taskId;
   }
 
@@ -662,7 +652,7 @@ test.describe("adding files (fake Google)", () => {
     });
 
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     // A marker that a full reload would wipe.
     await page.evaluate(() => {
       (window as unknown as { __stay?: boolean }).__stay = true;
@@ -684,7 +674,7 @@ test.describe("adding files (fake Google)", () => {
     // Back on the task (history back, still a client navigation): the card finds the running engine
     // again and shows the file.
     await page.goBack();
-    await taskReady(page);
+    await uploadsReady(page);
     await expect(fileRow(page, "long-take.mov")).toHaveAttribute("data-state", "in");
     expect(await page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay)).toBe(
       true,
@@ -1045,7 +1035,7 @@ test.describe("adding files (fake Google)", () => {
     // The page's own clock, to move 15 minutes on without waiting for them.
     await page.clock.install();
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await fakeGoogle("daily-limit/on");
     await addFiles(page, [
       { name: "one.jpg", bytes: 1600 },
@@ -1105,7 +1095,7 @@ test.describe("adding files (fake Google)", () => {
     // A fresh page: this device no longer sends it; the server still has it as uploading. The call is
     // held back until then, because a lost one is sent again.
     await page.reload();
-    await taskReady(page);
+    await uploadsReady(page);
     await page.unroute("**/api/handin/finish");
     await expect(fileRow(page, name)).toHaveAttribute("data-state", "uploading");
     return finishBody as unknown as string;
@@ -1202,7 +1192,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     const crew = await browser.newContext({ storageState: storageStateFor("staff") });
     const crewPage = await crew.newPage();
     await crewPage.goto(`/tasks/${taskId}`);
-    await taskReady(crewPage);
+    await uploadsReady(crewPage);
     await addFiles(crewPage, [
       { name: "photo1.jpg", bytes: 1100 },
       { name: "photo3.jpg", bytes: 1400 },
@@ -1215,7 +1205,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     const phone = !wide(page);
     if (phone) await runInstalled(page);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const sheet = page.getByRole("dialog", { name: "Request changes" });
     await expect(sheet.locator('[data-slot="task-redo-files"]')).toContainText("v1 - photo1.jpg");
@@ -1237,7 +1227,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
 
     // The Crew read what was asked at the top, and version 1 in one line; they redo it as v2.
     await crewPage.reload();
-    await taskReady(crewPage);
+    await uploadsReady(crewPage);
     await expect(place(crewPage).getByRole("heading")).toHaveText("Uploads v2");
     await expect(place(crewPage).locator('[data-slot="uploads-asked"]')).toContainText(
       /asked: The third photo is blurred\s*Redo: v1 - photo3\.jpg/,
@@ -1257,7 +1247,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     // moves it into "Earlier versions".
     await fakeGoogle("patch-fail/1");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await expect
       .poll(async () => {
         const [redo] = await serviceSelect<{
@@ -1269,7 +1259,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
       .toBe(true);
     await expect(async () => {
       await page.reload();
-      await taskReady(page);
+      await uploadsReady(page);
       const earlier = (await fakeState()).files.find((f) => f.name === "Earlier versions");
       expect(earlier).toBeTruthy();
       expect((await fakeFile("v1 - photo3.jpg"))?.parents).toEqual([earlier!.id]);
@@ -1278,7 +1268,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     const top = (await fakeFile("v1 - photo1.jpg"))?.parents;
     expect((await fakeFile("v2 - photo3.jpg"))?.parents).toEqual(top);
     await page.reload();
-    await taskReady(page);
+    await uploadsReady(page);
     await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
     const moved = panelRow(page, "v1 - photo3.jpg");
     await expect(moved).toContainText("Redone in v2");
@@ -1327,7 +1317,7 @@ test.describe("a freelancer's coordinator who isn't on the task (fake Google)", 
     await signIn(page, coordinator.email, coordinator.password);
     for (const taskId of [helping, held]) {
       await page.goto(`/tasks/${taskId}`);
-      await taskReady(page);
+      await uploadsReady(page);
       await addFiles(page, [{ name: "theirs.jpg", bytes: 1500 }]);
       await inDrive(page, "theirs.jpg");
       const read = () =>

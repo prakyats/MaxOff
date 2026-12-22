@@ -12,6 +12,8 @@ import {
   fileLine,
   fileNotes,
   fileTag,
+  FIRST_SENDERS,
+  firstSenders,
   removedGroupWords,
   senderFacts,
   senderWord,
@@ -286,6 +288,60 @@ describe("a sender on the calm card: a word only while something isn't in", () =
       kind: "missing",
     });
     expect(word({ filesDone: 286, declaredFiles: 379 }, false)?.word).toBe("93 not sent");
+  });
+});
+
+describe("many senders on one task: the card names a few, the panel has them all", () => {
+  const crowd = (
+    count: number,
+    over: (index: number) => Partial<UploadCardUploader> = () => ({}),
+  ) =>
+    Array.from({ length: count }, (_, index) =>
+      uploader({ id: `u${index}`, name: `P${index}`, filesDone: 1, ...over(index) }),
+    );
+  const names = (senders: UploadCardUploader[], linkOpen = true) =>
+    firstSenders(senders, NOW, linkOpen).shown.map((one) => one.name);
+
+  it("names everyone up to one more than five", () => {
+    expect(names(crowd(FIRST_SENDERS + 1))).toHaveLength(FIRST_SENDERS + 1);
+    expect(firstSenders(crowd(FIRST_SENDERS + 1), NOW, true).rest).toBeNull();
+    expect(firstSenders(crowd(12), NOW, true)).toMatchObject({
+      shown: crowd(5),
+      rest: { people: 7, words: null, wrong: false },
+    });
+  });
+
+  it("whoever has something wrong is always among them, in the same order", () => {
+    const stuck = { filesNotFinished: 1, stuckSince: ago(18) };
+    expect(names(crowd(12, (index) => (index === 9 ? stuck : {})))).toEqual([
+      "P0",
+      "P1",
+      "P2",
+      "P3",
+      "P9",
+    ]);
+    // On a stopped link nothing is wrong any more.
+    expect(
+      names(
+        crowd(12, (index) => (index === 9 ? stuck : {})),
+        false,
+      ),
+    ).not.toContain("P9");
+  });
+
+  it("says what is still so among the rest", () => {
+    const rest = (over: (index: number) => Partial<UploadCardUploader>) =>
+      firstSenders(crowd(12, over), NOW, true).rest;
+    expect(rest((index) => (index > 6 ? { filesUploading: 1 } : {}))).toEqual({
+      people: 7,
+      words: "5 uploading",
+      wrong: false,
+    });
+    expect(rest(() => ({ filesFailed: 1 }))).toEqual({
+      people: 7,
+      words: "7 didn't finish",
+      wrong: true,
+    });
   });
 });
 

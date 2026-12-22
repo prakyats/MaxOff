@@ -1,17 +1,17 @@
 "use client";
 
-import { CheckIcon, CopyIcon, LinkIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, LinkIcon, UsersIcon } from "lucide-react";
 
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { QuietRow, type RowTone } from "@/core/ui/composites/quiet-row";
 
-import { senderWord, type SenderWord } from "../domain/card-view";
+import { firstSenders, senderWord, type SenderWord } from "../domain/card-view";
 
 import type { UploadLink } from "./use-upload-link";
 
 /**
  * The upload link on a task's calm Uploads card (v5.5): its own row, with Copy link, until somebody
- * sends; then a row a sender, with a word only while something of theirs isn't in.
+ * sends; then a row a sender (`firstSenders`), with a word only while something of theirs isn't in.
  */
 export function LinkRow({
   link,
@@ -65,24 +65,40 @@ export function SenderRows({
   owner: boolean;
   onOpen: () => void;
 }) {
-  return link.senders.map((sender) => {
-    const word = senderWord(sender, link.at, link.live !== null && sender.currentLink);
-    return (
-      <QuietRow
-        key={sender.id}
-        slot="uploads-sender"
-        mark={
-          <PersonAvatar
-            person={{ id: sender.id, name: sender.name, avatarFileId: null }}
-            size={20}
+  const { shown, rest } = firstSenders(link.senders, link.at, link.live !== null);
+  return (
+    <>
+      {shown.map((sender) => {
+        const word = senderWord(sender, link.at, link.live !== null && sender.currentLink);
+        return (
+          <QuietRow
+            key={sender.id}
+            slot="uploads-sender"
+            mark={
+              <PersonAvatar
+                person={{ id: sender.id, name: sender.name, avatarFileId: null }}
+                size={20}
+              />
+            }
+            name={<span className="truncate font-medium">{sender.name}</span>}
+            label={sender.name}
+            state={word?.word ?? null}
+            tone={senderTone(word, owner)}
+            onOpen={onOpen}
           />
-        }
-        name={<span className="truncate font-medium">{sender.name}</span>}
-        label={sender.name}
-        state={word?.word ?? null}
-        tone={senderTone(word, owner)}
-        onOpen={onOpen}
-      />
-    );
-  });
+        );
+      })}
+      {rest ? (
+        <QuietRow
+          slot="uploads-more-senders"
+          mark={<UsersIcon className="size-4" />}
+          name={<span className="text-muted-foreground">{rest.people} more people</span>}
+          label={`${rest.people} more people`}
+          state={rest.words}
+          tone={rest.wrong ? "danger" : "quiet"}
+          onOpen={onOpen}
+        />
+      ) : null}
+    </>
+  );
 }

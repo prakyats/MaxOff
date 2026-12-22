@@ -170,7 +170,7 @@
 | The Owner, not on the task | ❌ (`FORBIDDEN`: a Drive link for the team goes in the brief or the chat) | ✅ |
 | Anyone else | ❌ | ❌ |
 
-- **When:** To do, In progress or Changes requested, on hold too. From Mark done on, nobody; Request changes or a reopen brings it back. A type with "Has hand-in" off: nobody, except that a link that already works there can be replaced and stopped.
+- **When:** To do, In progress or Changes requested, on hold too. From Mark done on, nobody; Request changes or a reopen brings it back. A type with "Takes files" off: nobody, except that a link that already works there can be replaced and stopped.
 - **What an Admin adds is handed in with the task's work.** It never makes them an assignee: Noted, Start and Mark done keep `app.task_actor`, unchanged.
 - A pasted Drive link (the third way) comes with the next part of v5.5.
 
@@ -186,7 +186,7 @@
 | The Worker (`service_role`) | — | — | folders, sessions, done, the Drive check | — | — |
 
 - **A file that came by the upload link is never left out in MaxOff**, by anyone (Q7): it can only be ticked to redo.
-- **"Has hand-in"** (`task_types.has_handin`, owner 25 Nov 2026): set by the Owner only, like every task-type field (`settings.manage`; an Admin's or Crew update changes no row). Off, nobody adds a file to that type's tasks (`handin_file_start` INVALID_STATE, `can_add` false); pgTAP 187.
+- **"Takes files"** (`task_types.has_handin`; "Has hand-in" before v5.5, owner 25 Nov 2026): set by the Owner only, like every task-type field (`settings.manage`; an Admin's or Crew update changes no row). Off, nobody adds a file to that type's tasks (`handin_file_start` INVALID_STATE, `can_add` false); pgTAP 187.
 - **On hold** (owner 10 Dec 2026): the people on the task still add files; Mark done waits for the resume (the hold guard); pgTAP 186.
 - Only the service role marks a file done, failed by Google's answer, or Removed in Drive; no member can.
 - Invariant 4 holds: the list names files only. Money is untouched. Crew never get studio Drive access (ADR-0010).

@@ -133,6 +133,43 @@ export function senderWord(u: UploadCardUploader, now: Date, linkOpen: boolean):
   return u.filesFailed > 0 ? { word: `${u.filesFailed} failed`, kind: "failed" } : null;
 }
 
+/** How many senders a card names; the rest are one tap in. */
+export const FIRST_SENDERS = 5;
+
+/**
+ * The senders a card names: the first five, always counting in whoever has something wrong. Their order
+ * never changes, so nothing moves under a thumb. `rest` says what is so among the others.
+ */
+export function firstSenders(
+  senders: readonly UploadCardUploader[],
+  now: Date,
+  linkOpen: boolean,
+): {
+  shown: UploadCardUploader[];
+  rest: { people: number; words: string | null; wrong: boolean } | null;
+} {
+  // One row more costs what "1 more" would.
+  if (senders.length <= FIRST_SENDERS + 1) return { shown: [...senders], rest: null };
+  const kindOf = (u: UploadCardUploader) => senderWord(u, now, linkOpen && u.currentLink)?.kind;
+  const isWrong = (u: UploadCardUploader) => kindOf(u) === "stuck" || kindOf(u) === "failed";
+  const chosen = new Set(senders.filter(isWrong).slice(0, FIRST_SENDERS));
+  for (const sender of senders) {
+    if (chosen.size >= FIRST_SENDERS) break;
+    chosen.add(sender);
+  }
+  const others = senders.filter((sender) => !chosen.has(sender));
+  const wrong = others.filter(isWrong).length;
+  const coming = others.filter((sender) => kindOf(sender) === "coming").length;
+  return {
+    shown: senders.filter((sender) => chosen.has(sender)),
+    rest: {
+      people: others.length,
+      words: wrong > 0 ? `${wrong} didn't finish` : coming > 0 ? `${coming} uploading` : null,
+      wrong: wrong > 0,
+    },
+  };
+}
+
 /**
  * A sender in full, in one line of the panel: "6 of 9 files · 12.8 of 19.2 GB · 5 min ago", and
  * "24 files · 38.6 GB · said \"I'm done\" 4:49 pm" once everything is in. What is wrong, or left out,
