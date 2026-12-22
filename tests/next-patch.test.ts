@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
  * `patches/next@16.3.5.patch` (its header says why) is pinned here against the installed copy of
  * Next, in both of its builds (dist/client and dist/esm/client), so a reinstall without the patch
  * or an upgrade that moves the code fails the unit run instead of quietly bringing back a jump to
- * the top (3 Nov, option b) or a full page load after a view switch (1 Dec, option A).
+ * the top (3 Nov, option b), a full page load after a view switch (1 Dec, option A) or an empty
+ * page after a quick tap (22 Dec).
  */
 const require_ = createRequire(import.meta.url);
 const nextRoot = path.dirname(require_.resolve("next/package.json"));
@@ -161,6 +162,37 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     r.restore();
     r.refresh();
     expect(r.mismatch()).toBe("hard");
+  });
+
+  /**
+   * A prefetch the navigation finds still on its way (22 Dec): what its answer becomes, run from
+   * the installed source. `waiting` is a promise that has settled nothing by the time every
+   * settled one has.
+   */
+  async function firstContent(entry: { rsc: unknown } | null): Promise<unknown> {
+    const body = functionSource(ppr, "createCacheNodeForSegment");
+    expect(body, "createCacheNodeForSegment moved").toBeDefined();
+    const answer = body?.match(/cachedRsc = promiseForFulfilledEntry\.then\((.*)\);/)?.[1];
+    expect(answer, "Next no longer waits for a prefetch on its way").toBeDefined();
+    const become = new Function("noop", `return ${answer}`)(() => {}) as (
+      entry: { rsc: unknown } | null,
+    ) => unknown;
+    return Promise.race([
+      Promise.resolve(entry).then(become),
+      new Promise((resolve) => setTimeout(() => resolve("waiting"), 0)),
+    ]);
+  }
+
+  it("a prefetch that comes back without the page is missing, not an empty page (22 Dec)", async () => {
+    expect(await firstContent({ rsc: "the loading screen" })).toBe("the loading screen");
+    expect(await firstContent(null), "the answer left the segment out").toBe("waiting");
+    expect(await firstContent({ rsc: null }), "an answer with nothing in it").toBe("waiting");
+  });
+
+  it("the page's title and viewport are upstream's: they never hold a page back", () => {
+    expect(ppr).toMatch(
+      /cachedHead = .*waitForSegmentCacheEntry\)?\(metadataEntry\)\.then\(\(entry\)=>entry !== null \? entry\.rsc : null\);/,
+    );
   });
 
   it("anything else is upstream: a navigation elsewhere, or no tree", () => {
