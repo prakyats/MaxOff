@@ -71,6 +71,7 @@ on:
           - upload-roundtrip
           - upload-pentest
           - staging-screenshots
+          - staging-sign-out
           - walk
       samples:
         description: "perf-probe: samples per route and connection kind"
@@ -1294,12 +1295,37 @@ jobs:
           path: ${{ runner.temp }}/shots
           retention-days: 7
 
+  # Signs every staging account out, on every device (scripts/staging-sign-out.mjs). By hand. Staging
+  # only; everyone who uses staging signs in again.
+  staging-sign-out:
+    name: staging sign-out
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'staging-sign-out'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Sign every staging account out
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BASE: ${{ vars.NEXT_PUBLIC_APP_URL }}
+        run: node scripts/staging-sign-out.mjs
+
   # The builder's walk (CLAUDE.md "builder walks it first", ci-speedup 19 Dec 2026): one named walk,
   # `e2e/walks/<also>.walk.ts`, with real taps, at the laptop width and at 375 px, against a BRANCH
   # PREVIEW (`base_url`, a *.workers.dev address), signed in as the first active staging member of
   # `role` (the staging screenshots' sign-in, scripts/lib/staging-signin.mjs). Staging only: the
-  # walk's setup refuses any other host and production's Supabase project. Every step is traced
-  # and screenshotted; the report is the artifact.
+  # walk's setup refuses any other host and production's Supabase project. The report (every step, a
+  # screenshot after each test) is the artifact.
   walk:
     name: walk
     if: github.event_name == 'workflow_dispatch' && inputs.job == 'walk'
