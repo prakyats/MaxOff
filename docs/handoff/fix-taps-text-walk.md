@@ -2,10 +2,9 @@
 
 Use the **preview** of this release, never the live app, and only the staging test sign-ins.
 
-**You need on the preview** (make what is missing, named "WALK v4102 · …", and cancel it at the end):
-- two things waiting in Approvals, for example two leave requests from the test Crew member;
-- a project with an open deliverable;
-- a task for the test Crew member that asks for files.
+**Ready on the preview**, made by the walk job (`also=v4102-items`, as staff, then owner, then staff again) and all named
+"WALK v4102": two leave requests from the test Crew member, a project with open deliverables, and a task that asks for
+files. Cancel them at the end.
 
 Each step: **do this → you should see this.**
 
