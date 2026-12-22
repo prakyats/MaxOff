@@ -225,8 +225,8 @@ update public.upload_files set state = 'done', drive_file_id = 'drive-' || id, d
 select pg_temp.as_member('admin');
 select is(public.upload_files_received(pg_temp.fx('l1'), false, null), 'primary_told', 'the Admin closes the link: the Crew primary owner is told');
 select pg_temp.as_system();
-select matches((select body from public.notifications where recipient_id = pg_temp.fx('crew') and kind = 'upload_files_received'
-                order by created_at desc limit 1), '^2 files · [0-9.]+ [A-Z]+$', 'how many and how much, and nobody''s name');
+select is((select body from public.notifications where recipient_id = pg_temp.fx('crew') and kind = 'upload_files_received'
+            order by created_at desc limit 1), '2 files received by link', 'how many, and nobody''s name');
 select pg_temp.as_member('owner');
 select is(public.upload_files_received(pg_temp.fx('l2'), false, null), 'primary_told', 'the Owner closes another: its primary owner is its Admin');
 select pg_temp.as_system();
