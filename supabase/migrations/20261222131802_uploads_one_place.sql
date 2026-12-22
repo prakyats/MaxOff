@@ -365,7 +365,7 @@ begin
     -- Its page is back: on its way again from now, before the first byte moves (five seconds back, so
     -- handin_progress takes the first report).
     update public.handin_files
-    set state = 'uploading', failed_reason = null, updated_at = now(),
+    set state = 'uploading', failed_reason = null, drive_file_id = null, md5_drive = null, md5_page = null, updated_at = now(),
         last_moved_at = greatest(last_moved_at, now() - interval '5 seconds')
     where id = v_row.id;
     return jsonb_build_object('outcome', 'resume', 'file_id', v_row.id, 'version', v_version,
@@ -439,6 +439,108 @@ end;
 $$;
 
 -- 5. A file that came by the upload link is part of the version -------------------------------------------------
+-- A finished upload that was refused starts over when it is added again.
+create or replace function public.handin_file_done(
+  p_file_id uuid, p_drive_file_id text, p_size bigint, p_md5_drive text, p_parent_id text,
+  p_md5_page text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.handin_files;
+  v_fail text;
+  v_md5_drive text := lower(nullif(btrim(coalesce(p_md5_drive, '')), ''));
+  v_md5_page text := lower(nullif(btrim(coalesce(p_md5_page, '')), ''));
+begin
+  select h.* into v_row from public.handin_files h where h.id = p_file_id for update;
+  if v_row.id is null then
+    perform app.fail('NOT_FOUND', 'This file does not exist.');
+  end if;
+  if v_row.state = 'done' then
+    if v_row.drive_file_id = p_drive_file_id then
+      return 'done';
+    end if;
+    perform app.fail('INVALID_STATE', 'This file is already in Drive.');
+  end if;
+  if v_row.state not in ('uploading', 'failed') then
+    return v_row.state;
+  end if;
+  if p_size is distinct from v_row.size_bytes then
+    v_fail := 'size_mismatch';
+  elsif p_parent_id is distinct from v_row.drive_parent_id then
+    v_fail := 'wrong_folder';
+  elsif v_md5_page is not null and v_md5_drive is not null and v_md5_page <> v_md5_drive then
+    v_fail := 'damaged';
+  end if;
+  if v_fail is not null then
+    -- Its session is over (v5.5): added again, the file is sent again instead of coming back from there as it is. What
+    -- arrived is remembered, so Leave out still puts it in Drive's trash, and never brings it back as a whole one.
+    update public.handin_files
+    set state = 'failed', failed_reason = v_fail, md5_drive = v_md5_drive, md5_page = v_md5_page,
+        session_uri_encrypted = null, drive_file_id = nullif(btrim(coalesce(p_drive_file_id, '')), ''), updated_at = now()
+    where id = v_row.id;
+    return 'failed';
+  end if;
+  update public.handin_files
+  set state = 'done', failed_reason = null, drive_file_id = p_drive_file_id, md5_drive = v_md5_drive,
+      md5_page = v_md5_page, check_kind = case when v_md5_page is not null and v_md5_drive is not null
+                                               then 'md5' else 'size_only' end,
+      bytes_at_google = v_row.size_bytes, bytes_reported = v_row.size_bytes, done_at = now(),
+      last_moved_at = now(), session_uri_encrypted = null, updated_at = now()
+  where id = v_row.id;
+  insert into public.activity_log (org_id, actor_id, on_behalf_of_id, entity, entity_id, action, meta)
+  values (v_row.org_id, v_row.added_by, v_row.on_behalf_of, 'tasks', v_row.task_id, 'handin_file_added',
+          jsonb_build_object('file_id', v_row.id, 'name', v_row.name, 'relative_path', v_row.relative_path,
+                             'size', v_row.size_bytes, 'version', v_row.version,
+                             'check_kind', case when v_md5_page is not null and v_md5_drive is not null
+                                                then 'md5' else 'size_only' end));
+  return 'done';
+end;
+$$;
+
+create or replace function public.handin_file_left_out(p_file_id uuid, p_on_behalf_of uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v public.handin_files;
+  v_actor uuid;
+  v_org uuid;
+  v_cleanup text;
+begin
+  select * into r from app.handin_file_for_change(p_file_id, p_on_behalf_of, true);
+  v := r.file;
+  v_actor := r.actor;
+  v_org := r.org;
+  if v.state in ('left_out', 'missing_in_drive') then
+    perform app.fail('INVALID_STATE', 'This file is already left out.');
+  end if;
+  -- Owner 18 Dec: a file on its way has its Google session cancelled (nothing kept); a file in Drive goes
+  -- to Drive's trash. The Worker does the step and reports it (handin_cleanup_done).
+  v_cleanup := case
+    when v.state = 'done' then 'trash'
+    when v.session_uri_encrypted is not null then 'cancel'
+    -- One that arrived and was refused (damaged on the way): what is there goes to the trash too.
+    when v.drive_file_id is not null then 'trash'
+    else null end;
+  update public.handin_files
+  set state = 'left_out', failed_reason = null, left_out_at = now(), left_out_by = v_actor,
+      cancel_session_encrypted = case when v_cleanup = 'cancel' then v.session_uri_encrypted end,
+      session_uri_encrypted = null, cleanup = v_cleanup, cleanup_failed_at = null, cleanup_error = null,
+      updated_at = now()
+  where id = v.id;
+  insert into public.activity_log (org_id, actor_id, on_behalf_of_id, entity, entity_id, action, meta)
+  values (v_org, v_actor, p_on_behalf_of, 'tasks', v.task_id, 'handin_file_left_out',
+          jsonb_build_object('file_id', v.id, 'name', v.name, 'relative_path', v.relative_path,
+                             'version', v.version, 'was', v.state, 'drive_step', v_cleanup));
+end;
+$$;
+
 create or replace function public.upload_file_done(p_file_id uuid, p_drive_file_id text, p_size bigint, p_md5_drive text, p_parent_id text, p_md5_page text)
 returns text
 language plpgsql
@@ -1096,7 +1198,7 @@ begin
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer then h.drive_file_id end,
+              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
               'stuck', h.state = 'uploading'
                 and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
