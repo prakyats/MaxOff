@@ -139,7 +139,14 @@ test("the Week says each booking once, a row opens its day; the month's day is a
     await expect(sheet).toBeVisible();
     await animationsSettled(page);
     await expect(sheet.locator('[data-slot="calendar-hours"]')).toHaveCount(0);
-    await expectNoHorizontalScroll(page);
+    // The sheet, not the month behind it: a bar there cuts "3 on leave" at its own box, as live.
+    const out = await sheet.evaluate((node) => {
+      const edge = document.documentElement.clientWidth + 1;
+      return [...node.querySelectorAll("*")].filter(
+        (inside) => inside.getBoundingClientRect().right > edge,
+      ).length;
+    });
+    expect(out, "nothing in the sheet reaches past the right edge").toBe(0);
     await page.goBack();
     await expect(sheet).toHaveCount(0);
     return;
