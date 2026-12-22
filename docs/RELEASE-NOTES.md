@@ -4,6 +4,24 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## The calm Calendar (`calm-calendar`), its version set at the release
+
+**Not released yet.** After the calm Tasks. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
+post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 22 Dec 2026), for the Owner and the Admins:**
+- **The Week** says each booking once: when, what, who. To an Admin, a booking they can't open says the time, who booked it
+  and who is on it, never what it is. "Free" is how many people are free.
+- **The Day, and the day on a phone,** say who booked whom, and when ("Ravi K · 11 am – 1 pm · by Asha"), who is on leave and
+  who is free, by first name, beside or under the day's own lines. No headings, no counts.
+- **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.
+- **"+ New task"** on the Day and the phone's day no longer repeats the date that is on the screen; it still opens on that day.
+- The pop-up from the month and the phone's day sheet are exactly as they were.
+
+**What the Crew will notice:** almost nothing. On their calendar the white "now" line no longer runs through a booking's name.
+
+**After the release, on its own:** nothing runs. No migration.
+
 ## The calm Tasks (`calm-tasks`), its version set at the release
 
 **Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the

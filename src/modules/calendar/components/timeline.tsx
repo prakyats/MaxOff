@@ -84,12 +84,12 @@ function nowCrosses(block: { start: number; end: number }, now: number | null): 
 
 /**
  * A line of words in a block the now line crosses: its own ground (the block's tint on the page's
- * colour, a sheet's where one says so), as wide as the words, so the line passes behind them.
+ * colour, a sheet's where one says so), as wide as the words and a hair more, so the line passes
+ * behind them.
  */
 function wordsGround(color: string): CSSProperties {
-  return {
-    backgroundColor: `color-mix(in srgb, ${color} 15%, var(--timeline-ground, var(--background)))`,
-  };
+  const ground = `color-mix(in srgb, ${color} 15%, var(--timeline-ground, var(--background)))`;
+  return { backgroundColor: ground, boxShadow: `4px 0 0 ${ground}` };
 }
 
 /** The IST minute of now, read after hydration (the server's now is not the phone's). */

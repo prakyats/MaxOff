@@ -1932,6 +1932,36 @@ test.describe("the calendar, as the Owner", () => {
 test.describe("the now line on Crew's day", () => {
   test.use({ storageState: storageStateFor("staff") });
 
+  /**
+   * A two-hour shoot early today, at an hour of this project's own: alone in its hours, with room beside
+   * its words. Its start as "06:00" (the clock is the test's, so the real hour doesn't matter).
+   */
+  async function earlyShoot(info: TestInfo) {
+    const title = `${prefixOf(info)}dawn`;
+    await removeTasksTitled(title);
+    const hour = 4 + 2 * Math.max(0, ["desktop", "mobile", "mobile-lg"].indexOf(info.project.name));
+    const at = (h: number, minute = 0) =>
+      istInstant(todayIST(), `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`);
+    const staffId = await memberIdOf(USERS.staff.email);
+    const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+      title,
+      description: null,
+      task_type_id: await taskTypeId(SHOOT_TYPE),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(workingDay(3), "18:00"),
+      assignee_ids: [staffId],
+      primary_owner_id: staffId,
+      approving_admin_id: null,
+      stages: [],
+      event_date: todayIST(),
+      event_start_at: at(hour),
+      event_end_at: at(hour + 2),
+      location: "Studio B",
+    });
+    return { id, title, after: (minutes: number) => new Date(at(hour, minutes)) };
+  }
+
   async function expectWordsClear(page: Page, event: Locator, words: Locator, label: string) {
     await event.scrollIntoViewIfNeeded();
     await animationsSettled(page);
@@ -1944,35 +1974,53 @@ test.describe("the now line on Crew's day", () => {
     expect(line.y + line.height, `${label}: the line crosses these words`).toBeLessThan(
       box.y + box.height,
     );
+    const right = box.x + box.width;
+    const end = block.x + block.width;
+    expect(end - right, `${label}: room beside the words`).toBeGreaterThan(12);
     const shot = (x: number, y: number, width: number, height: number) =>
       page.screenshot({
         clip: { x: Math.ceil(x), y: Math.ceil(y), width: Math.floor(width), height },
       });
-    const name = () => shot(box.x, box.y, box.width - 1, Math.floor(box.height) - 1);
-    // Beside the words, still inside the booking.
-    const right = box.x + box.width;
-    const beside = () => shot(right + 1, line.y, block.x + block.width - right - 3, 2);
+    // The words' own box (a pixel in from each side, where a box may end inside a pixel), then what is
+    // beside them, still inside the booking.
+    const name = () => shot(box.x + 1, box.y, box.width - 3, Math.floor(box.height) - 1);
+    const beside = () => shot(right + 5, line.y, end - right - 7, 2);
     const [nameWith, besideWith] = [await name(), await beside()];
-    await now.evaluate((element) => (element.style.visibility = "hidden"));
+    await now.evaluate((element) => (element.style.opacity = "0"));
     const [nameWithout, besideWithout] = [await name(), await beside()];
-    await now.evaluate((element) => (element.style.visibility = ""));
+    await now.evaluate((element) => (element.style.opacity = ""));
     expect(nameWith.equals(nameWithout), `${label}: the line is behind the words`).toBe(true);
     expect(besideWith.equals(besideWithout), `${label}: the line shows beside them`).toBe(false);
-    // The words' ground, at a corner no letter reaches, is the booking's own colour.
-    const ground = await shot(right - 2, box.y, 1, 1);
-    const booking = await shot(right + 2, box.y, 1, 1);
-    expect(ground.equals(booking), `${label}: the words' ground is the booking's`).toBe(true);
+    // The words' ground, at a corner no letter reaches, is the booking's own colour (a tint laid over
+    // the page and the same tint mixed with it round apart by one step of 255 at most).
+    const colourAt = async (x: number) => {
+      const pixel = (await shot(x, box.y, 1, 1)).toString("base64");
+      return page.evaluate(async (data) => {
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        const canvas = new OffscreenCanvas(1, 1).getContext("2d")!;
+        canvas.drawImage(bitmap, 0, 0);
+        return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      }, pixel);
+    };
+    const [ground, booking] = [await colourAt(right - 2), await colourAt(right + 8)];
+    for (const [channel, value] of ground.entries()) {
+      expect(
+        Math.abs(value - (booking[channel] ?? -9)),
+        `${label}: the words' ground ${ground.join()} is the booking's ${booking.join()}`,
+      ).toBeLessThanOrEqual(1);
+    }
   }
 
-  for (const [time, words] of [
-    ["10:08", '[data-slot="calendar-event-title"]'],
-    ["10:28", '[data-slot="calendar-event-title"] ~ span:last-child'],
+  for (const [minutes, words] of [
+    [8, '[data-slot="calendar-event-title"]'],
+    [28, '[data-slot="calendar-event-title"] ~ span:last-child'],
   ] as const) {
-    test(`at ${time}, inside a booking's first half hour, its words are whole on every day view`, async ({
+    test(`${minutes} minutes into a booking its words are whole on every day view`, async ({
       page,
     }, info) => {
-      const shoot = await ownerCreatesShoot(info);
-      await page.clock.setFixedTime(new Date(istInstant(todayIST(), time)));
+      const shoot = await earlyShoot(info);
+      await page.clock.setFixedTime(shoot.after(minutes));
       if (isPhone(info)) {
         // The day in the page, then the full month's day sheet, on the sheet's own colour.
         await page.goto("/calendar");

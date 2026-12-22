@@ -395,3 +395,8 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   3. **"Free all day" grows with the team.** Names wrap onto more lines (two for eight people); past about twenty, "Free all day · 14 people", opening the Calendar's day, would read better.
   4. **Approve says whose for a screen reader.** On Today and Approvals each row's button is only "Approve"; heard on its own it doesn't say what it approves (the row's own button before it does). Option: `aria-label` "Approve Meera's leave", on both screens at once.
   5. **An Admin's This week repeats their own tasks.** It is the whole agenda, as in the picture the Owner approved, so a task under Needs you or My tasks is in This week too ("nothing twice" holds on the Owner's and the Crew's screens). Option: leave those out, as My Day does (`withoutSaid`).
+
+- **22 Dec 2026, from the calm Calendar (not built):**
+  1. **Two people with one first name read the same on the month.** Its bars and chips say "Ravi" for both (as live), while the Week, the Day and Today say "Ravi K" and "Ravi S". Option: the initial on the month too, on a clash only.
+  2. **The month's pop-up and the phone's day sheet keep v6.0's look** (full names, the task's type, "Busy · n"), as the Owner asked: they change with the soft look. `CrewSections` and `CrewDayBody` can go then, for `CrewLists` and `DayLines`.
+  3. **"Nothing matches your filters."** has no button of its own; Filters is at the top of the same screen. Option: "Clear filters" beside the words.

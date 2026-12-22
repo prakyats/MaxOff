@@ -57,16 +57,16 @@ export function CrewLists({
       {crew.busy.length > 0 ? (
         <div className={GROUP}>
           <dt className={TERM}>Booked</dt>
-          <dd data-slot="calendar-bookings" className="min-w-0">
+          <dd data-slot="calendar-bookings" className="@container min-w-0">
             {/* Three columns as wide as their words; a long time gives way first, at its dash, and
-                a name never breaks. */}
-            <ul className="grid grid-cols-[max-content_minmax(min-content,max-content)_minmax(max-content,1fr)] gap-x-3.5 gap-y-1.5">
+                a name never breaks. With no room for three (very large text) a line's words wrap. */}
+            <ul className="flex flex-col gap-y-1.5 @min-[17rem]:grid @min-[17rem]:grid-cols-[max-content_minmax(min-content,max-content)_minmax(max-content,1fr)] @min-[17rem]:gap-x-3.5">
               {bookedLines(crew, nameOf).map((line) => (
                 <li
                   key={line.key}
                   data-slot="calendar-booking"
                   data-member={line.memberId}
-                  className="col-span-3 grid grid-cols-subgrid items-baseline"
+                  className="flex flex-wrap items-baseline gap-x-2 @min-[17rem]:col-span-3 @min-[17rem]:grid @min-[17rem]:grid-cols-subgrid @min-[17rem]:gap-x-3.5"
                 >
                   <span className="whitespace-nowrap">{line.who}</span>
                   <span className="tabular-nums">{line.when.replace(/ (am|pm)/g, "\u00a0$1")}</span>

@@ -13,7 +13,7 @@ export function LeaveWaiting() {
       className="text-attention ml-1.5 inline-flex align-[-1px]"
     >
       <HourglassIcon aria-hidden className="size-3" />
-      <span className="sr-only">Leave requested</span>
+      <span className="sr-only"> Leave requested</span>
     </span>
   );
 }
