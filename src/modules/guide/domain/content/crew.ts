@@ -546,7 +546,7 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 {
-                  text: 'Open Tasks. "My tasks" starts with "Not noted" (highlighted), then "Changes requested", "Due today", "Upcoming" and "Overdue". A group with nothing in it is not shown.',
+                  text: 'Open Tasks. "My tasks" starts with "Not noted" (highlighted), then "Changes requested", "Overdue", "Due today" and "Upcoming". A group with nothing in it is not shown.',
                   shot: "staff/my-tasks",
                 },
                 'Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.',

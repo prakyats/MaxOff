@@ -6,6 +6,7 @@ import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../sr
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
   pageHeader,
   removeClientFixture,
@@ -290,6 +291,37 @@ test.describe("the task lists, the flows", () => {
     await expect(row).toContainText(`For ${who.freelancer.name}`);
     await expect(row).toContainText(`${who.freelancer.name} (freelancer)`);
     await expect(navBadge(page, info, "tasks")).toHaveText(/1/);
+
+    // Their shoot, noted for them: under Upcoming alone, and it says whose it is there too.
+    const [day] = (await eventDays(1)) as [string];
+    const shoot = await adminCreates(who.admin.email, {
+      title: `${prefix}freelance shoot`,
+      assignees: [who.freelancer.id],
+      due: istInstant(workingDay(8), "18:00"),
+      type: await taskTypeId("Shoot / Site Visit"),
+      more: {
+        event_date: day,
+        event_start_at: istInstant(day, "14:00"),
+        event_end_at: istInstant(day, "16:00"),
+        location: "Riverside Cafe",
+      },
+    });
+    await rpcAs(who.coord.email, PASSWORD, "task_acknowledge", {
+      task_id: shoot,
+      on_behalf_of: who.freelancer.id,
+    });
+    await page.reload();
+    await hydrated(page);
+    const shootRow = rowOf(page, `${prefix}freelance shoot`);
+    await expect(shootRow).toHaveCount(1);
+    await expect(section(page, "tasks-upcoming")).toContainText(`${prefix}freelance shoot`);
+    await expect(shootRow.locator('[data-slot="task-row-meta"]')).toContainText(
+      new RegExp(`Riverside Cafe\\s·\\s${escaped(who.freelancer.name)}\\s\\(freelancer\\)`),
+    );
+    await expect(shootRow.locator('[data-slot="task-row-note"]')).toHaveText(
+      `For ${who.freelancer.name}`,
+    );
+    await removeTasksTitled(prefix);
   });
 
   test("an Admin: Needs you with the task to check, the open tasks and every filter of the full list", async ({
