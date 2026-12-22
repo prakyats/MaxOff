@@ -68,6 +68,8 @@ on:
           - staging-drive-secrets
           - staging-drive-secrets-check
           - drive-cors-check
+          - drive-copier
+          - drive-copy-check
           - upload-roundtrip
           - upload-pentest
           - staging-screenshots
@@ -106,7 +108,7 @@ on:
         type: string
         default: ""
       also:
-        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record). walk: the walk's name (e2e/walks/<name>.walk.ts)"
+        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record). walk: the walk's name (e2e/walks/<name>.walk.ts). drive-copier: for how many minutes (60 if empty)"
         type: string
         default: ""
       production:
@@ -651,6 +653,91 @@ jobs:
           export ORIGIN="https://${alias}-${host}"
           echo "Page origin: $ORIGIN"
           node scripts/drive-cors-check.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # v5.5 pasted Google Drive links (WORKFLOWS §5D): a preview has no timer, so nothing would copy what is
+  # pasted on one. This asks this branch's preview to copy once a minute, for as long as a walk lasts
+  # (`also`: minutes, 60 if empty). Staging's previews only; it prints numbers. `scripts/drive-copier.mjs`.
+  drive-copier:
+    name: drive copier (this branch's preview, once a minute)
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'drive-copier'
+    runs-on: ubuntu-latest
+    timeout-minutes: 250
+    # Started again on a branch: the earlier one stops.
+    concurrency:
+      group: drive-copier-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Ask the preview to copy, once a minute
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          STAGING_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
+          MINUTES: ${{ inputs.also }}
+        run: |
+          set -euo pipefail
+          host="${STAGING_URL#*://}"; host="${host%%/*}"
+          alias="$(printf '%s' "$GITHUB_REF_NAME" | tr -c 'a-zA-Z0-9-' '-' | tr -s '-' | sed 's/^-*//; s/-*$//' | tr 'A-Z' 'a-z')"
+          export BASE="https://${alias}-${host}"
+          node scripts/drive-copier.mjs
+
+  # v5.5, what a pretend Google Drive can't answer about pasted links, asked of the real one with staging's
+  # TEST Gmail: does a connection older than 8 days renew, what does a stranger see, does the same copy asked
+  # for twice stay one file. It makes one folder of its own in that Drive and bins it at the end. Links to
+  # another account's files, if given (the DRIVE_CHECK_LINKS secret), are masked before anything runs.
+  # `scripts/staging/drive-copy.check.ts`, the app's own code.
+  drive-copy-check:
+    name: drive copy check (staging, test Gmail)
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'drive-copy-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: drive-copy-check
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Staging only
+        env:
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ "$SUPABASE_PROJECT_REF" != "jcejebyjaqwcumyzrhge" ]; then
+            echo "::error::This check only ever runs on staging (jcejebyjaqwcumyzrhge)." >&2
+            exit 1
+          fi
+      - name: Ask Google
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DRIVE_TOKEN_KEY: ${{ secrets.DRIVE_TOKEN_KEY }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_PERSONAL_CLIENT_ID: ${{ secrets.GOOGLE_PERSONAL_CLIENT_ID }}
+          GOOGLE_PERSONAL_CLIENT_SECRET: ${{ secrets.GOOGLE_PERSONAL_CLIENT_SECRET }}
+          GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+          DRIVE_CHECK_LINKS: ${{ secrets.DRIVE_CHECK_LINKS }}
+        run: |
+          set -euo pipefail
+          # GitHub masks the whole secret; these are the ids inside it.
+          for id in $(printf '%s' "$DRIVE_CHECK_LINKS" | grep -oE '[A-Za-z0-9_-]{16,}' || true); do
+            echo "::add-mask::$id"
+          done
+          pnpm exec vitest run --config vitest.staging.config.ts --reporter=verbose
 
   # v4.5 upload link end to end on staging (the upload unit; advisor 25 Nov 2026): the staging Owner
   # (the perf probe's magic-link sign-in) makes one test task of their own and taps Get upload

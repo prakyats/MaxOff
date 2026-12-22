@@ -98,6 +98,13 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   upload_looks_finished: "other",
   upload_space_held: "other",
   upload_daily_limit: "other",
+  // v5.5: a pasted Google Drive link (WORKFLOWS §5D). "Drive link: …" is something the reader has to
+  // do for their task; the rest is what Google or the copying did: information.
+  drive_link_needs_you: "tasks",
+  drive_link_paused: "other",
+  drive_link_no_room: "other",
+  drive_link_stuck: "other",
+  drive_link_late: "other",
   // 6.5: the Owner's end-of-day report is ready (its own group: a report, not a nudge).
   eod_report_ready: "reports",
   // 6.5: the weekly digest is email only and never pushed; named so the map stays complete.

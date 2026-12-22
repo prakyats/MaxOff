@@ -14,6 +14,12 @@ import { folderName } from "./folders";
 import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
 
 const uploadUrl = () => `${googleOrigins().api}/upload/drive/v3/files`;
+
+/** Is this one of Google's upload addresses (and not a token, or another site)? */
+export function isUploadAddress(value: string): boolean {
+  return value.startsWith(uploadUrl());
+}
+
 /** What Google answers about the finished file: enough to verify it and to link to it. */
 /**
  * What Google's final answer to the browser carries: the file's id and checksum, nothing about
@@ -128,7 +134,7 @@ export async function openResumableSession(
     );
   }
   const sessionUrl = response.headers.get("location");
-  if (!sessionUrl?.startsWith(uploadUrl())) {
+  if (!sessionUrl || !isUploadAddress(sessionUrl)) {
     throw new DriveApiError("Google gave no upload address", response.status);
   }
   return { sessionUrl };

@@ -16,7 +16,7 @@
  *   marker; in pages.
  * - `GET /drive/v3/files/generateIds`, `POST /drive/v3/files/:id/copy` (v5.5): a file copied under the id
  *   chosen for it (409 when that is taken), as Google documents. A call with an API key and no account sees
- *   only what `add` put there as somebody else's, open to anyone with its link.
+ *   only what is open to anyone with its link: what `add` put there so, and the studio's own once shared so.
  * - `PUT` on a session: `Content-Range: bytes a-b/total` appends only at the current offset (308 with
  *   `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks where it
  *   stands. CORS lets the page read `Range` and the final answer.
@@ -75,6 +75,8 @@ type DriveFile = {
   createdTime?: string;
   modifiedTime?: string;
   marker?: Record<string, string>;
+  /** A folder that doesn't pass on who may see it (`inheritedPermissionsDisabled`). */
+  limited?: boolean;
 };
 /** The next copies' answer: a refusal, or the work done and the line dropped. */
 type CopyFault = {
@@ -181,12 +183,25 @@ function standing(id: string): "ok" | "trashed" | "gone" {
 const isFolder = (file: DriveFile) =>
   file.mimeType === FOLDER_MIME || (!file.mimeType && file.id.startsWith("folder-"));
 
+/**
+ * Open to anyone with its link: somebody else's that was added as open, or the studio's own once it, or a folder
+ * above it, is shared with anyone (a limited folder passes nothing on).
+ */
+function openToAll(file: DriveFile): boolean {
+  if (file.owner === "other") return file.open === true;
+  let at: string | undefined = file.id;
+  for (let depth = 0; at && depth < 32; depth += 1) {
+    if ((permissions.get(at) ?? []).some((one) => one.type === "anyone")) return true;
+    if (files.get(at)?.limited) return false;
+    at = files.get(at)?.parents[0];
+  }
+  return false;
+}
+
 /** Who asks: an account, or a stranger with an API key, who sees only what is open to anyone. */
 function sees(req: IncomingMessage, file: DriveFile | undefined, byFolder = false): boolean {
   if (!file || standing(file.id) === "gone") return false;
-  if (req.headers["x-goog-api-key"] !== undefined && !(file.owner === "other" && file.open)) {
-    return false;
-  }
+  if (req.headers["x-goog-api-key"] !== undefined && !openToAll(file)) return false;
   const keys = String(req.headers["x-goog-drive-resource-keys"] ?? "").split(",");
   // Found in its folder, it is shown with the key it needs.
   return byFolder || !file.key || keys.includes(`${file.id}/${file.key}`);
@@ -533,6 +548,7 @@ const server = createServer(async (req, res) => {
       const change = JSON.parse((await body(req)).toString() || "{}") as {
         name?: string;
         trashed?: boolean;
+        inheritedPermissionsDisabled?: boolean;
       };
       if (patchFails > 0) {
         patchFails -= 1;
@@ -542,6 +558,7 @@ const server = createServer(async (req, res) => {
       if (file) {
         if (typeof change.name === "string") file.name = change.name;
         if (typeof change.trashed === "boolean") file.trashed = change.trashed;
+        if (change.inheritedPermissionsDisabled) file.limited = true;
         const add = url.searchParams.get("addParents");
         const drop = url.searchParams.get("removeParents");
         if (add || drop) {

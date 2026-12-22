@@ -80,6 +80,8 @@ const refusal = ({ status, reason, message }: Refusal) =>
 export class FakeDrive {
   readonly items = new Map<string, FakeItem>();
   readonly calls: FakeCall[] = [];
+  /** The studio's folders shared as "anyone with the link" (`shareWithLink`). */
+  readonly shared = new Set<string>();
   faults: Fault[] = [];
   /** The access token Google accepts now; anything else is a 401. */
   token = "token-1";
@@ -262,6 +264,15 @@ export class FakeDrive {
     if (path === "/drive/v3/files" && method === "POST") return this.create(call);
     const copy = /^\/drive\/v3\/files\/([^/]+)\/copy$/.exec(path);
     if (copy && method === "POST") return this.copy(decodeURIComponent(copy[1] ?? ""), call);
+    const rights = /^\/drive\/v3\/files\/([^/]+)\/permissions$/.exec(path);
+    if (rights) {
+      const id = decodeURIComponent(rights[1] ?? "");
+      if (!this.sees(this.items.get(id), call)) return this.missing(id);
+      if (method === "POST" && call.body.type === "anyone") this.shared.add(id);
+      return json(200, {
+        permissions: this.shared.has(id) ? [{ type: "anyone", role: "reader" }] : [],
+      });
+    }
     const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
     if (one) {
       const id = decodeURIComponent(one[1] ?? "");
