@@ -957,8 +957,9 @@ test.describe("adding files (fake Google)", () => {
     await expect(fileRow(page, "big.jpg")).toContainText("Uploading");
     await leaveButton(page, "big.jpg").click();
     const rows = await watchRows(page, "big.jpg");
-    // Google answers the server's stop slowly, as on a real line: the page's next read comes late.
-    await fakeGoogle("slow/1500");
+    // Google answers the server's stop slowly, as on a real line (it is asked three times): the page's
+    // next read comes late.
+    await fakeGoogle("slow/700");
     await question(page, "big.jpg").getByRole("button", { name: "Leave it out" }).click();
     // The row goes with the tap, not when the page re-reads it about 2 s later.
     await expect(fileRow(page, "big.jpg")).toHaveCount(0, { timeout: 500 });
