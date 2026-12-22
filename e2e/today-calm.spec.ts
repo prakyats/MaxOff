@@ -16,6 +16,7 @@ import {
   scrollPlace,
   serviceDelete,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   signIn,
@@ -164,7 +165,8 @@ async function tapAndBack(
   await shows();
   await page.goBack();
   if (sheet) await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
+  // The same screen; what was open in full on it stands in its address.
+  await expect(page).toHaveURL(new RegExp(`${home}(\\?all=[\\w,-]+)?$`));
   await hydrated(page);
   await expect(target).toBeVisible();
   await expect
@@ -499,6 +501,9 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
+    // The hourly job marks everyone it can't reach, at whatever minute this runs: marked now, the list is
+    // as long at the end as at the start (and long enough for "See all").
+    await serviceRest("rpc/reachability_check", { method: "POST", body: "{}" });
     const grade = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
@@ -555,7 +560,8 @@ test.describe("the Owner", () => {
       const attention = page.locator('[data-slot="today-risk-rows"]:visible');
       const all = attention.locator("summary");
       const see = async (row: Locator) => {
-        // Behind "See all" when more than five are wrong; opened in place, no history.
+        // Behind "See all" when more than five are wrong; opened in place, no history, and open still
+        // when Back returns from a row in it.
         await expect(row).toHaveCount(1);
         if (!(await row.isVisible())) await all.click();
         await expect(row).toBeVisible();
@@ -772,16 +778,22 @@ test.describe("the Owner", () => {
       await expect(page.locator("main")).toContainText(`${PREFIX}${title}`);
     }
     await page.goBack();
-    await expect(page).toHaveURL(/\/today$/);
+    // Attention is open still: its place is in the address.
+    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
     await hydrated(page);
+    await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     await more.getByRole("link").click();
     await expect(page).toHaveURL(/\/approvals$/);
     await expect(
       page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]'),
     ).toHaveCount(7);
     await page.goBack();
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
     await hydrated(page);
+    // Folded again, the address is the page's own.
+    await summary.click();
+    await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
+    await expect(page).toHaveURL(/\/today$/);
     await week.locator('[data-slot="today-see-the-week"] a').click();
     await expect(page).toHaveURL(/\/calendar\?view=week$/);
     await clearApprovals();
