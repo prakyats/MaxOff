@@ -307,19 +307,31 @@ export function ListRowSkeleton({
   chevron = true,
   note = false,
   lead = false,
+  wrapped = false,
 }: {
   chips?: boolean;
   chevron?: boolean;
   note?: boolean;
   /** The row's `lead`: a 20 px photo before the title. */
   lead?: boolean;
+  /** A `whole="phone"` row: beside a photo and a chip most names take two lines on a phone. */
+  wrapped?: boolean;
 }) {
   return (
     <li className="@container/row relative flex min-h-16 min-w-0 flex-col px-4 py-3">
       <div className={cn(ROW_GRID, "flex-1")}>
-        <span className="col-start-1 row-start-1 flex h-5 min-w-0 items-center gap-1.5">
+        <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
           {lead ? <Skeleton className="size-5 shrink-0 rounded-full" /> : null}
-          <Skeleton className="h-4 w-44 max-w-full" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton className="h-4 w-44 max-w-full" />
+            </span>
+            {wrapped ? (
+              <span className="flex h-5 min-w-0 items-center md:hidden">
+                <Skeleton className="h-4 w-20 max-w-full" />
+              </span>
+            ) : null}
+          </span>
         </span>
         {chips || chevron ? (
           <span

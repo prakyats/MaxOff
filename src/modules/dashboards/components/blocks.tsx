@@ -314,6 +314,40 @@ export function FactRow({
   );
 }
 
+/**
+ * `rows` skeleton rows of a `RowList` of `FactRow`s: the photo, the name and its fact, on one line
+ * from 26 rem and the fact under the name on a phone (`CompactLine`), then ›.
+ */
+export function FactRowsSkeleton({ rows }: { rows: number }) {
+  return (
+    <ul
+      aria-hidden
+      data-slot="loading-fact-rows"
+      className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
+    >
+      {Array.from({ length: rows }, (_, row) => (
+        <li key={row}>
+          {/* The row's box inside the divider, as the link's. */}
+          <div className={FACT_ROW}>
+            <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+              <Skeleton className="size-7 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
+                <span className="flex h-5 min-w-0 items-center">
+                  <Skeleton className="h-3.5 w-44 max-w-full" />
+                </span>
+                <span className="flex h-5 min-w-0 items-center">
+                  <Skeleton className="h-3.5 w-36 max-w-full" />
+                </span>
+              </span>
+            </span>
+            <Skeleton className="size-4 shrink-0" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** `rows` skeleton rows of a `RowList` of `LinkRow`s (`detail`: with the second line). */
 export function LinkRowsSkeleton({
   rows,

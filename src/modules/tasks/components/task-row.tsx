@@ -147,6 +147,7 @@ export function TaskRowsSkeleton({
   label,
   notes = 0,
   avatars = false,
+  wrapped = false,
 }: {
   rows: number;
   label: string;
@@ -154,6 +155,8 @@ export function TaskRowsSkeleton({
   notes?: number;
   /** Rows led by the primary owner's photo (`TaskRow`'s `person`). */
   avatars?: boolean;
+  /** An Admin's rows on the Tasks tab (`whole="phone"`): names of two lines on a phone. */
+  wrapped?: boolean;
 }) {
   return (
     <ul
@@ -163,7 +166,7 @@ export function TaskRowsSkeleton({
       className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
     >
       {Array.from({ length: rows }, (_, index) => (
-        <ListRowSkeleton key={index} note={index < notes} lead={avatars} />
+        <ListRowSkeleton key={index} note={index < notes} lead={avatars} wrapped={wrapped} />
       ))}
     </ul>
   );

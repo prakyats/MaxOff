@@ -608,6 +608,44 @@ export function CalendarHeaderLink() {
   );
 }
 
+/** One day of an agenda while it loads: its name, then its lines (`AGENDA_ROW`). */
+function AgendaDaySkeleton({ rows }: { rows: number }) {
+  return (
+    <li className="@container/week flex flex-col">
+      <div className={WEEK_HEADING}>
+        <Skeleton className="h-3 w-16" />
+      </div>
+      <div className="flex flex-col pb-1.5">
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className={AGENDA_ROW}>
+            <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
+              <Skeleton className="h-3 w-10" />
+            </span>
+            <span className="flex h-5 min-w-0 flex-1 items-center">
+              <Skeleton className="h-4 w-36 max-w-full" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+/** The Owner's open tasks while they load: a day after a day, `days` rows in each. */
+export function AgendaSkeleton({ days }: { days: readonly number[] }) {
+  return (
+    <ul
+      aria-hidden
+      data-slot="loading-agenda"
+      className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
+    >
+      {days.map((rows, day) => (
+        <AgendaDaySkeleton key={day} rows={rows} />
+      ))}
+    </ul>
+  );
+}
+
 /**
  * "This week" while the page loads, in the rows' own boxes: the Crew's heading with "Calendar ›" and
  * two days of one row; Today's agenda with no link beside its heading, its lines closer together.
@@ -621,32 +659,25 @@ export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }
         {agenda ? null : <Skeleton className="h-4 w-20" />}
       </div>
       <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
-        {(agenda ? [3, 1] : [1, 1]).map((rows, day) => (
-          <li key={day} className="flex flex-col">
-            <div className={WEEK_HEADING}>
-              <Skeleton className="h-3 w-16" />
-            </div>
-            <div className={cn("flex flex-col", agenda ? "pb-1.5" : "pb-1")}>
-              {Array.from({ length: rows }, (_, row) =>
-                agenda ? (
-                  <div key={row} className={AGENDA_ROW}>
-                    <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
-                      <Skeleton className="h-3 w-10" />
-                    </span>
-                    <span className="flex h-5 min-w-0 flex-1 items-center">
-                      <Skeleton className="h-4 w-36 max-w-full" />
-                    </span>
-                  </div>
-                ) : (
+        {(agenda ? [3, 1] : [1, 1]).map((rows, day) =>
+          agenda ? (
+            <AgendaDaySkeleton key={day} rows={rows} />
+          ) : (
+            <li key={day} className="flex flex-col">
+              <div className={WEEK_HEADING}>
+                <Skeleton className="h-3 w-16" />
+              </div>
+              <div className="flex flex-col pb-1">
+                {Array.from({ length: rows }, (_, row) => (
                   <div key={row} className={WEEK_ROW}>
                     <Skeleton className="h-3 w-16 shrink-0" />
                     <Skeleton className="h-4 w-40 max-w-full" />
                   </div>
-                ),
-              )}
-            </div>
-          </li>
-        ))}
+                ))}
+              </div>
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );

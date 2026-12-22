@@ -87,6 +87,7 @@ export {
   ApprovalPersonRow,
   DashSection,
   FactRow,
+  FactRowsSkeleton,
   PhoneDateLine,
   DashSectionHeadingSkeleton,
   LinkRow,
@@ -98,6 +99,7 @@ export {
 } from "./components/blocks";
 export {
   AgendaDay,
+  AgendaSkeleton,
   AgendaTask,
   AttentionRows,
   CalendarHeaderLink,

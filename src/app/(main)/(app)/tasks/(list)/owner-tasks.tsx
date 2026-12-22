@@ -7,11 +7,15 @@ import { EmptyRow, EmptyState } from "@/core/ui/composites/empty-state";
 import type { AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
   AgendaDay,
+  AgendaSkeleton,
   AgendaTask,
   dayWord,
   DashSection,
+  DashSectionHeadingSkeleton,
   FactRow,
+  FactRowsSkeleton,
   LinkRow,
+  LinkRowsSkeleton,
   RowList,
 } from "@/modules/dashboards";
 import {
@@ -172,8 +176,30 @@ export function OwnerTasks({
   );
 }
 
+/**
+ * The same screen while it loads (ARCHITECTURE §14.1): Needs you, the open tasks by day and the
+ * links, in the same two columns.
+ */
+export function OwnerTasksSkeleton() {
+  return (
+    <div className="@container min-w-0">
+      <div className={cn("flex min-w-0 flex-col gap-6", TWO_COLUMNS)}>
+        <div className="flex min-w-0 flex-col gap-2">
+          <DashSectionHeadingSkeleton />
+          <FactRowsSkeleton rows={3} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2 @min-[56rem]:row-span-2">
+          <DashSectionHeadingSkeleton />
+          <AgendaSkeleton days={[3, 2]} />
+        </div>
+        <LinkRowsSkeleton rows={2} />
+      </div>
+    </div>
+  );
+}
+
 /** Needs you and the links on the left, Open tasks on the right down both rows. */
-export const TWO_COLUMNS =
+const TWO_COLUMNS =
   "@min-[56rem]:grid @min-[56rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[56rem]:grid-rows-[auto_1fr] @min-[56rem]:items-start @min-[56rem]:gap-x-8";
 /** One part only: a line no wider than it reads. */
 const ONE_COLUMN = "max-w-[43rem]";
