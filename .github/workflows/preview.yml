@@ -203,6 +203,17 @@ jobs:
           # The migration check diffs the branch against its merge base with `main`.
           fetch-depth: 0
 
+      # A preview is any branch's newest code, run by whoever opens it: it may only ever be built on staging's database.
+      - name: Staging's database only
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+        run: |
+          host="${SUPABASE_URL#https://}"; host="${host%%/*}"
+          if [ "$host" != "jcejebyjaqwcumyzrhge.supabase.co" ]; then
+            echo "::error::Previews are built on staging's database only (jcejebyjaqwcumyzrhge)." >&2
+            exit 1
+          fi
+
       - name: Work out the alias and the preview URLs
         id: names
         env:
