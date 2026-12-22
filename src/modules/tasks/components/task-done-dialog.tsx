@@ -51,11 +51,11 @@ export function DoneDialog({
   completes?: boolean;
   /** The server said yes: the page shows the new status without waiting for its refresh. */
   onDone?: () => void;
-  /** v5.0: shown above the note while the sheet is open (the hand-in's files, WORKFLOWS §5C). */
+  /** Shown above the note while the sheet is open (the files that go with it, WORKFLOWS §5C). */
   extra?: ReactNode;
   /**
-   * v5.0: the task's type takes a hand-in, so the files go in the Hand-in panel and the note is only what the
-   * reviewer should know (the approved sample; owner's walk, 18 Dec 2026).
+   * The task's type takes files, so they go in Uploads and the note is only what the reviewer should
+   * know (the approved sample; owner's walk, 18 Dec 2026).
    */
   handin?: boolean;
 }) {

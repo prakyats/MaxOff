@@ -517,6 +517,43 @@ test.describe("the status follows the answer at once (the owner's walk, 18 Dec 2
     }
   });
 
+  test.describe("an approving Admin", () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test("Approve's window keeps its own words while it closes over the refreshed page", async ({
+      page,
+    }, info) => {
+      const prefix = `At once words ${info.project.name} `;
+      await removeTasksTitled(prefix);
+      const [staff, admin] = [person("staff", info), person("admin", info)];
+      const staffId = await memberIdOf(staff.email);
+      const taskId = await ownerCreates({
+        title: `${prefix}poster`,
+        assignees: [staffId],
+        primary: staffId,
+        approver: await memberIdOf(admin.email),
+        day: 56,
+      });
+      await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId });
+      await signIn(page, admin.email, PASSWORD);
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      // Its way out takes long enough here for the refreshed page to be in before it ends.
+      await page.addStyleTag({
+        content: `[role="alertdialog"][data-state="closed"] { animation-duration: 4s !important; }`,
+      });
+      await step(page).getByRole("button", { name: "Approve" }).click();
+      const asked = page.locator('[role="alertdialog"]');
+      const words = "It goes to the Owner for the final approval.";
+      await expect(asked).toContainText(words);
+      await asked.getByRole("button", { name: "Approve task" }).click();
+      await expect(chip(page)).toHaveText("Checked");
+      await expect(chip(page)).not.toHaveAttribute("data-answered", /.*/);
+      await expect(asked).toHaveAttribute("data-state", "closed");
+      await expect(asked).toContainText(words);
+    });
+  });
+
   test.describe("the Crew", () => {
     test.use({ storageState: storageStateFor("staff") });
 
@@ -2370,7 +2407,7 @@ test.describe("a phone's task page", () => {
       assignees: [staffId],
       primary: staffId,
       day: 52,
-      stages: Array.from({ length: 14 }, (_, index) => `Stage ${index + 1}`),
+      stages: Array.from({ length: 20 }, (_, index) => `Stage ${index + 1}`),
     });
     await insertAs(staff.email, PASSWORD, "task_comments", {
       task_id: taskId,

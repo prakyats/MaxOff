@@ -61,8 +61,8 @@ async function newTask(
 }
 
 /** Handed in once, waiting for the Owner's Approve. */
-async function waitingTask(title: string, info: TestInfo): Promise<string> {
-  const taskId = await newTask(title, info);
+async function waitingTask(title: string, info: TestInfo, stages?: string[]): Promise<string> {
+  const taskId = await newTask(title, info, stages ? { stages } : {});
   await rpcAs(staffOf(info), PASSWORD, "task_submit_done", { task_id: taskId, note: "First cut" });
   return taskId;
 }
@@ -92,7 +92,9 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
   }, info) => {
     const prefix = `Walk fix bar ${info.project.name} `;
     await removeTasksTitled(prefix);
-    const taskId = await waitingTask(`${prefix}reel`, info);
+    // Enough stages for a page longer than the screen once their row is open.
+    const stages = Array.from({ length: 14 }, (_, index) => `Shot ${index + 1}`);
+    const taskId = await waitingTask(`${prefix}reel`, info, stages);
     await page.setViewportSize({ width: 960, height: 640 });
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto(`/tasks/${taskId}`);

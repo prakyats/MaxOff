@@ -40,17 +40,18 @@ const ACTION = "h-auto min-h-11 py-2 text-center whitespace-normal md:min-h-9 md
 /** A step taken at the tap waits this long at most for the page with the next one. */
 const TAKEN_MS = 10_000;
 
+const NO_FILES: readonly RedoChoice[] = [];
+
 /**
  * The task's next step (Kickoff 4 decision 26): **only the one step the viewer takes now**, in
  * the order the work goes (Task Noted → Start work → Mark done, one at a time; Approve or Request
  * changes for the step's reviewer); everything else is under ⋯. On a phone it is a sticky bar at
  * the bottom (a layer of its own for the colour rule), hidden while the keyboard is open
  * (decision 32); on a laptop it tops the right side and never scrolls away (the final task page,
- * owner 22 Dec 2026). The colour rule: one solid button,
- * no second: Task Noted and Start work commit at the tap (solid, "Noting…", "Starting…",
- * disabled offline, Retry after a lost reply: the transition functions refuse a second note or
- * start); Mark done and Approve open a sheet or a confirmation (neutral solid), and Request
- * changes is a red outline until its reason is sent.
+ * owner 22 Dec 2026). The colour rule: one solid button, no second. Task Noted and Start work
+ * commit at the tap ("Noting…", "Starting…", disabled offline, Retry after a lost reply: the
+ * transition functions refuse a second note or start); Mark done and Approve, green, open a sheet
+ * or a confirmation, and Request changes beside Approve is a quiet outline.
  *
  * **Once the server has said yes nothing here is live any more** (the owner's walk, 18 Dec 2026:
  * the old status and its buttons stayed 3 to 5 seconds while the page was read again). Approve,
@@ -71,7 +72,7 @@ export function TaskNextStep({
   primaryName,
   doneExtra,
   handin = false,
-  redoChoices = [],
+  redoChoices = NO_FILES,
   waiting = null,
   standsAfter = {},
 }: {
@@ -85,10 +86,10 @@ export function TaskNextStep({
   names: Record<string, string>;
   approverName: string | null;
   primaryName: string;
-  /** v5.0: what the Mark done sheet shows above the note (the hand-in's files), from the page. */
+  /** What the Mark done sheet shows above the note (the files that go with it), from the page. */
   doneExtra?: ReactNode;
   /**
-   * v5.0 (the sample §6): the task's type takes a hand-in, so Request changes asks the reviewer to
+   * v5.0 (the sample §6): the task's type takes files, so Request changes asks the reviewer to
    * name the files (WORKFLOWS §5C, Q5: the reason only, no file ticks).
    */
   handin?: boolean;
@@ -107,6 +108,12 @@ export function TaskNextStep({
 }) {
   const { dialog, setDialog, answered, answer } = useTaskView();
   const [redo, setRedo] = useState<Set<string>>(() => new Set());
+  // What the reviewer decides. Their window keeps its words and its files while it closes over the
+  // refreshed page, which has nothing left to decide.
+  const [deciding, setDeciding] = useState({ review, redoChoices });
+  if (review !== null && (deciding.review !== review || deciding.redoChoices !== redoChoices)) {
+    setDeciding({ review, redoChoices });
+  }
   const keyboard = isKeyboardOpen(useKeyboard());
   const [doneLoaded, setDoneLoaded] = useState(false);
   const action = useAction(async (work: () => Promise<unknown>) => {
@@ -188,7 +195,14 @@ export function TaskNextStep({
   } else if (next?.kind === "review") {
     buttons = (
       <>
-        <Button variant="secondary" className={ACTION} onClick={() => setDialog("reject")}>
+        <Button
+          variant="secondary"
+          className={ACTION}
+          onClick={() => {
+            setRedo(new Set());
+            setDialog("reject");
+          }}
+        >
           Request changes
         </Button>
         {/* pending: none (it opens the confirmation, whose Approve task commits) */}
@@ -255,7 +269,7 @@ export function TaskNextStep({
         onOpenChange={(open) => setDialog(open ? "approve" : null)}
         title="Approve this task?"
         description={
-          review === "admin"
+          deciding.review === "admin"
             ? "It goes to the Owner for the final approval."
             : "This is the final approval: the task is complete."
         }
@@ -271,10 +285,7 @@ export function TaskNextStep({
       />
       <ReasonDialog
         open={dialog === "reject"}
-        onOpenChange={(open) => {
-          if (!open) setRedo(new Set());
-          setDialog(open ? "reject" : null);
-        }}
+        onOpenChange={(open) => setDialog(open ? "reject" : null)}
         title="Request changes"
         description={
           handin
@@ -283,7 +294,7 @@ export function TaskNextStep({
         }
         label="What needs to change?"
         placeholder={
-          handin && redoChoices.length > 0
+          handin && deciding.redoChoices.length > 0
             ? "Say what to fix."
             : handin
               ? "Name the files that need changes, and say what to fix."
@@ -305,7 +316,7 @@ export function TaskNextStep({
         }}
       >
         {handin ? (
-          <TaskRedoFiles files={redoChoices} ticked={redo} onTickedChange={setRedo} />
+          <TaskRedoFiles files={deciding.redoChoices} ticked={redo} onTickedChange={setRedo} />
         ) : null}
       </ReasonDialog>
       <ConfirmDialog
