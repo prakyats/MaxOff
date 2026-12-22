@@ -11,6 +11,7 @@ import {
   leftOutNote,
   type ListedFile,
   type ListedLink,
+  standing,
 } from "@/modules/handin";
 import {
   LinkedText,
@@ -236,6 +237,7 @@ export async function UploadsSlot({
       version={before.length > 0 ? (inView?.version ?? read.openVersion) : null}
       files={added(inView)}
       pasted={pasted(inView)}
+      says={standing(read, inView?.driveLinks ?? [])}
       connected={read.drive === "connected"}
       handedIn={inView?.handedIn ? handedInLine(inView, nameOf) : null}
       earlier={earlier}

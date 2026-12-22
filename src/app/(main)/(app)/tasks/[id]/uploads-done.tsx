@@ -34,9 +34,10 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
           <span className="text-info font-medium">{wait}</span>
         </p>
       ))}
-      {short.map((words) => (
+      {short.map((words, index) => (
         <p
-          key={words}
+          // Two links may have the same name.
+          key={index}
           className="bg-attention-soft rounded-md px-3 py-2 text-sm [overflow-wrap:anywhere]"
           data-slot="uploads-done-short"
         >

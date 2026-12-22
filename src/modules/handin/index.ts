@@ -23,6 +23,7 @@ export type { DriveLink, DriveLinkProblem, DriveLinkState, NotCopied } from "./d
 export type { ListedLink } from "./domain/drive-rows";
 export { handedInShort } from "./domain/drive-details";
 export { linkName } from "./domain/drive-rows";
+export { standing } from "./domain/page-follows";
 export type { FileState } from "./domain/summary";
 export { leftOutNote } from "./domain/left-out";
 export { handInTag, markDoneBlock } from "./domain/summary";

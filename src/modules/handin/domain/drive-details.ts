@@ -87,7 +87,7 @@ const FAILED: Record<
     tip: "Try again to make a new one.",
     acts: ["again"],
   },
-  gave_up: { why: "Google refused it for a whole day.", acts: ["again"] },
+  gave_up: { why: "Google refused it.", acts: ["again"] },
 };
 
 function failedHelp({ problem, resumesAt }: DriveLink): Help {
@@ -212,8 +212,10 @@ export const NOT_COPIED: Record<NotCopied["reason"], string> = {
   refused: "Google refused it",
   folder_limit: "Its folder is full",
   changing: "It kept changing while it was copied",
-  gave_up: "Google refused it for a whole day",
+  gave_up: "It couldn't be copied",
 };
+
+const foldersWord = (folders: number) => (folders === 1 ? "1 folder" : `${count(folders)} folders`);
 
 /** Closed files and folders in it: how many, never which. `more`: others are named above. */
 export function notOpenWords(notOpen: number, more = false): string | null {
@@ -229,7 +231,7 @@ export function cantCopyWords(
   link: Pick<DriveLink, "filesRefused" | "foldersRefused">,
 ): string | null {
   const files = link.filesRefused - link.foldersRefused;
-  const folders = link.foldersRefused === 1 ? "1 folder" : `${count(link.foldersRefused)} folders`;
+  const folders = foldersWord(link.foldersRefused);
   if (files === 0) return link.foldersRefused === 0 ? null : `${folders} in it can't be copied.`;
   return link.foldersRefused === 0
     ? `${count(files)} of them can't be copied.`
@@ -242,22 +244,41 @@ export function cantCopyWords(
  * stopped, and then they go in as they are too.
  */
 export function handedInShort(links: readonly DriveLink[], waits: boolean): string[] {
-  return links.flatMap((link) => {
-    if (link.state === "left_out" || link.state === "done") return [];
+  const short = links.filter((link) => {
+    if (link.state === "left_out" || link.state === "done") return false;
     const moves = ["checking", "counting", "ready", "copying", "verifying"].includes(link.state);
-    if (moves && waits && !link.stuck) return [];
-    const name = link.name ?? "the Drive link";
-    if (link.filesCopied === 0) return [`Nothing of ${name} is copied, so it isn't handed in.`];
-    if (link.state === "partly") {
-      const missed = notCopied(link);
-      return [
-        missed === 1
-          ? `1 file of ${name} wasn't copied, so it isn't handed in.`
-          : `${count(missed)} files of ${name} weren't copied, so they aren't handed in.`,
-      ];
-    }
-    return [`${name}: ${part(link)} files are copied. Only those are handed in.`];
+    return !moves || !waits || link.stuck;
   });
+  // Links nobody could open yet have no name to tell them apart.
+  const unnamed = short.filter((link) => link.name === null && link.filesCopied === 0).length;
+  const said = short.flatMap((link) => {
+    const name = link.name ?? "the Drive link";
+    if (link.filesCopied === 0)
+      return link.name === null ? [] : [`Nothing of ${name} is copied, so it isn't handed in.`];
+    if (link.state === "partly")
+      return [
+        notCopied(link) === 1
+          ? `${missedWord(link)} of ${name} wasn't copied, so it isn't handed in.`
+          : `${missedWord(link)} of ${name} weren't copied, so they aren't handed in.`,
+      ];
+    const copied = part(link);
+    // One file is in, or it isn't.
+    return copied ? [`${name}: ${copied} files are copied. Only those are handed in.`] : [];
+  });
+  if (unnamed === 1) said.push("Nothing of the Drive link is copied, so it isn't handed in.");
+  if (unnamed > 1)
+    said.push(`Nothing of ${count(unnamed)} Drive links is copied, so they aren't handed in.`);
+  return said;
+}
+
+/** What a finished copy left behind, by what it is: of closed things only the number is known. */
+function missedWord(link: DriveLink): string {
+  const missed = notCopied(link);
+  const files = link.filesRefused - link.foldersRefused;
+  if (link.notOpen > 0) return missed === 1 ? "1 item" : `${count(missed)} items`;
+  if (link.foldersRefused === 0) return filesWord(files);
+  const folders = foldersWord(link.foldersRefused);
+  return files === 0 ? folders : `${filesWord(files)} and ${folders}`;
 }
 
 /** The words that go to whoever shared the link, with its address: what to change in Google Drive. */
@@ -270,6 +291,8 @@ export function askTheSender(link: Pick<DriveLink, "problem">, url: string): str
 /** A left-out link's line of what Drive did with its copy. */
 export function leftOutLinkNote(link: DriveLink): string | null {
   if (link.moved) return "It was moved elsewhere in Drive, so MaxOff left it there.";
+  // Copies Google is still making are waited for, so this may take a while.
+  if (link.cleanup === "trash" && !link.cleanupFailed) return "On its way to Drive's trash…";
   return leftOutNote({ ...link, checkDrive: false });
 }
 
@@ -351,9 +374,10 @@ export function startWords(link: DriveLink | null): NextStart {
   }
 }
 
-/** Said once the copy is started: nothing of it needs this phone. */
-export function startedWords(link: DriveLink): string {
+/** Said once the copy is started: nothing of it needs this phone. `connected`: the studio's Drive is. */
+export function startedWords(link: DriveLink, connected: boolean): string {
   const end = "You can close MaxOff.";
+  if (!connected) return `It's copied once Google Drive is connected again. ${end}`;
   if (link.state === "private") return `It's copied once it opens. ${end}`;
   if (link.state === "failed") return `It's copied once its owner allows it. ${end}`;
   if (link.state !== "ready") return `It's copied once it's counted. ${end}`;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { getInBackground } from "@/core/http/background";
@@ -18,8 +18,13 @@ import {
 } from "../actions/drive-links";
 import type { HandinRead } from "../data/handin";
 import type { DriveLink } from "../domain/drive-links";
-import { type ListedLink, linkName, readAgainIn, standings } from "../domain/drive-rows";
+import { type ListedLink, linkName, readAgainIn } from "../domain/drive-rows";
+import { cardSays, pageCame, pageFollows, standing } from "../domain/page-follows";
 
+/** Soon after a tap: what it did is known by then, mostly. */
+const AFTER_TAP_MS = 1000;
+/** An answer was lost: asked until one comes. */
+const LOST_MS = 2000;
 /** How long the message after ✕ stays, with its Put back. */
 const UNDO_MS = 6000;
 /** How long Put back is followed for its message; after that the link's own row says how it goes. */
@@ -31,14 +36,15 @@ const whose = (link: DriveLink) => `${link.pastedBy} for ${link.onBehalfOf ?? ""
 /**
  * A version's pasted Google Drive links, live (v5.5, WORKFLOWS §5D): read again every 2 seconds while one is
  * looked at and every 10 while it is copied, with the card on screen (ARCHITECTURE §10a's exception for a
- * task's Uploads); nothing runs once nothing moves. The page itself is read again only when a link's standing
- * changes (`standings`), for the parts that hang on it; a tap's own answer brings the page with it.
+ * task's Uploads); nothing runs once nothing moves. The page itself is read again only when what its own parts
+ * hang on has changed (`page-follows.ts`).
  */
 export function useDriveLinks({
   taskId,
   version,
   onBehalfOf,
   listed,
+  says,
   connected,
   root,
 }: {
@@ -48,71 +54,97 @@ export function useDriveLinks({
   onBehalfOf: string | null;
   /** Its links as the page read them; the left-out ones too. */
   listed: readonly ListedLink[];
+  /** What the page's own parts hang on, as the page read it (`standing`). */
+  says: string;
   /** The studio's Drive is connected. */
   connected: boolean;
   root: RefObject<HTMLElement | null>;
 }) {
   const router = useRouter();
-  const [links, setLinks] = useState(listed);
+  const [links, setLinks] = useState<readonly DriveLink[]>(listed);
   const [online, setOnline] = useState(connected);
-  /** The card isn't sure of what it shows (the read after a paste failed, say): it is asked again soon. */
-  const [awaited, setAwaited] = useState(false);
+  /** What the card was told last, by its own read or by the page's. */
+  const [known, setKnown] = useState(says);
+  /** The card isn't sure of what it shows: when it is asked again. */
+  const [unsure, setUnsure] = useState<number | null>(null);
+  /** The card has read itself since a tap: the page that comes with the tap's answer is older than that. */
+  const [ahead, setAhead] = useState(false);
   /** Links whose tap is on its way. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /** The same, known within the tap: a double tap acts once. */
   const running = useRef(new Set<string>());
-  // The page's own read replaces the card's. Where they differ it may be the older one, only later in: one more
-  // read says, or a link that waits for nobody would stay as it was a moment before.
+  // The page's own read replaces the card's, unless a tap brought it along. Where they differ it may still be the
+  // older one, only later in: one more read says, or a link that waits for nobody would stay as it was before.
   const [fromPage, setFromPage] = useState(listed);
   if (listed !== fromPage) {
     setFromPage(listed);
-    if (standings(listed) !== standings(links)) setAwaited(true);
-    setLinks(listed);
-    setOnline(connected);
+    if (ahead) setAhead(false);
+    else {
+      setLinks(listed);
+      setOnline(connected);
+      setKnown(says);
+    }
+    if (says !== known) setUnsure((soon) => soon ?? LOST_MS);
   }
+  const follows = useRef(pageFollows(says));
+  useEffect(() => {
+    follows.current = pageCame(follows.current, says);
+  }, [listed, says]);
 
-  const names = useMemo(
-    () =>
-      new Map(
-        listed.flatMap((link) => [
-          [link.id, link.by],
-          [whose(link), link.by],
-        ]),
-      ),
-    [listed],
-  );
-  /** What the page was last read again for, so a change it never shows is asked for once. */
-  const asked = useRef("");
+  /** The page knows the names. A link it hasn't seen yet has whoever pasted another one's. */
+  const named = useMemo(() => {
+    const names = new Map(
+      listed.flatMap((link) => [
+        [link.id, link.by],
+        [whose(link), link.by],
+      ]),
+    );
+    return links.map((link): ListedLink => ({
+      ...link,
+      by: names.get(link.id) ?? names.get(whose(link)) ?? "Someone",
+    }));
+  }, [links, listed]);
   /** The reads in their order: an old answer that lands late undoes nothing. */
   const reads = useRef({ asked: 0, shown: 0 });
 
-  /** `page` false: right after a tap that was taken, whose answer has the page in it. */
+  /** `tapped`: right after a tap that was taken. Its answer brings the page along, so the next read compares. */
   const reread = useCallback(
-    async (page = true): Promise<ListedLink[] | null> => {
+    async (tapped = false): Promise<readonly DriveLink[] | null> => {
       const turn = ++reads.current.asked;
       const read = await getInBackground<HandinRead>("/api/handin/versions", { task: taskId });
       if (!read.ok) return null;
       const now = read.data.versions.find((one) => one.version === version)?.driveLinks ?? [];
-      const named = now.map((link) => ({
-        ...link,
-        by: names.get(link.id) ?? names.get(whose(link)) ?? "Someone",
-      }));
-      if (turn < reads.current.shown) return named;
+      if (turn < reads.current.shown) return now;
       reads.current.shown = turn;
-      setLinks(named);
-      setAwaited(false);
+      const stands = standing(read.data, now);
+      setLinks(now);
       setOnline(read.data.drive === "connected");
-      const stands = standings(named);
-      if (page && stands !== standings(listed) && stands !== asked.current) {
-        asked.current = stands;
-        void rereadPage(() => router.refresh());
-      }
-      return named;
+      setKnown(stands);
+      setAhead(tapped);
+      setUnsure(tapped ? AFTER_TAP_MS : null);
+      if (tapped) return now;
+      const answer = cardSays(follows.current, stands);
+      follows.current = answer.next;
+      if (answer.read)
+        void rereadPage(() => router.refresh()).then((went) => {
+          if (went) return;
+          // Files are on their way and nobody could say that the server is the same: with the next read.
+          follows.current = { ...follows.current, asked: null };
+          setUnsure(LOST_MS);
+        });
+      return now;
     },
-    [taskId, version, names, listed, router],
+    [taskId, version, router],
   );
 
-  useReadAgain(root, awaited ? 2_000 : readAgainIn(links, { connected: online }), reread);
+  useReadAgain(root, unsure ?? readAgainIn(links, { connected: online }), reread);
+
+  /** What a tap has done. Without an answer nobody knows, so the card is asked until it has one. */
+  async function settle(taken: boolean): Promise<readonly DriveLink[] | null> {
+    const now = await reread(taken);
+    if (now === null) setUnsure(LOST_MS);
+    return now;
+  }
 
   /** One tap on a link at a time; null: another is on its way. */
   async function once<T>(id: string, run: () => Promise<T>): Promise<T | null> {
@@ -127,15 +159,18 @@ export function useDriveLinks({
     }
   }
 
-  /** Reads every second until `answer` says something of the link, the card is gone or the time is up. */
+  /**
+   * After a tap on it: reads every second until `answer` says something of the link, the card is gone or the time
+   * is up.
+   */
   async function follow<T>(
     id: string,
     ms: number,
-    answer: (link: ListedLink | undefined) => T | null,
+    answer: (link: DriveLink | undefined) => T | null,
   ): Promise<T | null> {
     const until = performance.now() + ms;
-    for (;;) {
-      const now = await reread();
+    for (let first = true; ; first = false) {
+      const now = await reread(first);
       const said = now ? answer(now.find((link) => link.id === id)) : null;
       if (said !== null || !root.current || performance.now() > until) return said;
       await new Promise((go) => window.setTimeout(go, 1000));
@@ -151,15 +186,24 @@ export function useDriveLinks({
     text: string;
     id: string;
   }): Promise<{ id: string } | { problem: string; again: boolean }> {
-    const result = await pasteDriveLink({ taskId, text: pasted.text, onBehalfOf });
+    const there = async () =>
+      (await settle(false))?.find(
+        (link) => link.mine && link.state !== "left_out" && link.url?.includes(pasted.id),
+      );
+    let result: Awaited<ReturnType<typeof pasteDriveLink>>;
+    try {
+      result = await pasteDriveLink({ taskId, text: pasted.text, onBehalfOf });
+    } catch (error) {
+      const link = await there();
+      if (link) return { id: link.id };
+      throw error;
+    }
     if (result.ok) {
-      if ((await reread(false)) === null) setAwaited(true);
+      await settle(true);
       return { id: result.data.linkId };
     }
-    const mine = (await reread())?.find(
-      (link) => link.mine && link.state !== "left_out" && link.url?.includes(pasted.id),
-    );
-    if (mine) return { id: mine.id };
+    const link = await there();
+    if (link) return { id: link.id };
     const { title, description } = describeError(result.error);
     return { problem: description ?? title, again: result.error.code === "INTERNAL" };
   }
@@ -168,73 +212,82 @@ export function useDriveLinks({
   async function start(id: string, success: string): Promise<boolean> {
     const started = await once(id, async () => {
       try {
-        const result = await startDriveLink({ linkId: id, onBehalfOf });
-        if (!result.ok) {
-          toastResult(result);
+        if (!toastResult(await startDriveLink({ linkId: id, onBehalfOf }), { success }))
           return false;
-        }
-        toast.success(success);
-        setLinks((now) =>
-          now.map((one) => (one.id === id ? { ...one, started: true, canStart: false } : one)),
-        );
-        return true;
       } catch (error) {
         toastThrown(error);
         return false;
       }
+      setLinks((now) =>
+        now.map((one) => (one.id === id ? { ...one, started: true, canStart: false } : one)),
+      );
+      return true;
     });
-    void reread(started !== true);
+    void settle(started === true);
     return started === true;
   }
 
   const retry = (id: string) =>
     once(id, async () => {
+      let taken = false;
       try {
-        const result = await retryDriveLink({ linkId: id, onBehalfOf });
-        toastResult(result);
-        await reread(!result.ok);
+        taken = toastResult(await retryDriveLink({ linkId: id, onBehalfOf }));
       } catch (error) {
         toastThrown(error);
       }
+      await settle(taken);
     });
 
   /** Out of Drive's trash and on with its copy: said once it is so. If Drive refuses, its row says that. */
   const putBack = (id: string, name: string) =>
     once(id, async () => {
+      let taken = false;
       try {
-        const result = await putBackDriveLink({ linkId: id, onBehalfOf });
-        if (!result.ok) {
-          toastResult(result);
-          await reread();
-          return;
-        }
-        const back = await follow(id, PUT_BACK_MS, (link) =>
-          !link || link.cleanupFailed || link.gone
-            ? "no"
-            : link.state !== "left_out"
-              ? "yes"
-              : null,
-        );
-        if (back === "yes") toast.success(`${name} is back`);
+        taken = toastResult(await putBackDriveLink({ linkId: id, onBehalfOf }));
       } catch (error) {
         toastThrown(error);
       }
+      if (!taken) return void (await settle(false));
+      const back = await follow(id, PUT_BACK_MS, (link) =>
+        !link || link.cleanupFailed || link.gone ? "no" : link.state !== "left_out" ? "yes" : null,
+      );
+      if (back === "yes") toast.success(`${name} is back`);
     });
 
-  /** ✕. False: it didn't happen, and whoever asked keeps asking. */
-  async function leaveOut(link: ListedLink, quietly = false): Promise<boolean> {
+  /**
+   * ✕. `done` false: it didn't happen, and whoever asked keeps asking. `started`: nobody had asked for its copy when
+   * this card last looked, so the person wasn't asked anything, but somebody has since: it stays, to be asked first.
+   */
+  async function leaveOut(
+    link: ListedLink,
+    quietly = false,
+  ): Promise<{ done: boolean; started: ListedLink | null }> {
     const name = linkName(link);
-    const done = await once(link.id, async () => {
-      const result = await leaveOutDriveLink({ linkId: link.id, onBehalfOf });
-      if (!result.ok) toastResult(result);
-      else if (!quietly) {
-        const message = toast.success(`${name} left out`, { duration: UNDO_MS });
-        if (link.started) void offerPutBack(message, link.id, name);
+    const left = await once(link.id, async () => {
+      let result: Awaited<ReturnType<typeof leaveOutDriveLink>>;
+      try {
+        result = await leaveOutDriveLink({
+          linkId: link.id,
+          onBehalfOf,
+          unstarted: !link.started,
+        });
+      } catch (error) {
+        void settle(false);
+        throw error;
       }
-      await reread(!result.ok);
-      return result.ok || result.error.code !== "INTERNAL";
+      const since = !result.ok && result.error.code === "CONFLICT";
+      if (!since) toastResult(result);
+      const message =
+        result.ok && !quietly ? toast.success(`${name} left out`, { duration: UNDO_MS }) : null;
+      const now = await settle(result.ok);
+      if (message !== null && link.started) void offerPutBack(message, link.id, name);
+      if (since) {
+        const fresh = now?.find((one) => one.id === link.id) ?? link;
+        return { done: false, started: { ...fresh, by: link.by, started: true } };
+      }
+      return { done: result.ok || result.error.code !== "INTERNAL", started: null };
     });
-    return done === true;
+    return left ?? { done: false, started: null };
   }
 
   /** The message gains Put back once Drive has the copy in its trash, a moment after ✕: before, it is refused. */
@@ -253,11 +306,12 @@ export function useDriveLinks({
   }
 
   return {
-    rows: links.filter((link) => link.state !== "left_out"),
+    rows: named.filter((link) => link.state !== "left_out"),
     /** Left out once its copy was asked for: before that there was nothing to put back. */
-    leftOut: links.filter((link) => link.state === "left_out" && link.started),
+    leftOut: named.filter((link) => link.state === "left_out" && link.started),
     connected: online,
-    awaited,
+    /** The next read is on its way: a link that isn't there may only not be known yet. */
+    awaited: unsure !== null,
     busy,
     paste,
     start,

@@ -163,13 +163,17 @@ export type DriveLinkTap = "start" | "retry" | "left_out" | "put_back";
 
 export async function tapDriveLink(
   tap: DriveLinkTap,
-  linkId: string,
-  onBehalfOf: string | null,
+  {
+    linkId,
+    onBehalfOf,
+    unstarted,
+  }: { linkId: string; onBehalfOf: string | null; unstarted: boolean },
 ): Promise<void> {
   const supabase = await createServerSupabase();
   const { error } = await supabase.rpc(`drive_link_${tap}`, {
     p_link_id: linkId,
     ...(onBehalfOf ? { p_on_behalf_of: onBehalfOf } : {}),
+    ...(tap === "left_out" && unstarted ? { p_unstarted: true } : {}),
   });
   if (error) throw error;
 }

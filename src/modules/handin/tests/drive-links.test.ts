@@ -147,6 +147,24 @@ describe("the taps on a link", () => {
   );
 });
 
+describe("✕ on a link nobody had asked to copy", () => {
+  it("says so, and is refused once somebody has: the card asks first then", async () => {
+    answer = {
+      data: null,
+      error: {
+        message: "CONFLICT",
+        details: "Somebody has started copying this link.",
+        code: "P0001",
+      },
+    };
+    await expect(
+      actions.leaveOutDriveLink({ linkId: LINK, onBehalfOf: null, unstarted: true }),
+    ).resolves.toMatchObject({ ok: false, error: { code: "CONFLICT" } });
+    expect(asked).toEqual([["drive_link_left_out", { p_link_id: LINK, p_unstarted: true }]]);
+    expect(later).toEqual([]);
+  });
+});
+
 describe("a link as it is read", () => {
   const raw = {
     id: LINK,

@@ -85,6 +85,8 @@ export function heldWords({
   }
   if (choices.files.reason === "too_many")
     return { words: "This task holds as many files as it can.", href: null, link: null };
+  if (choices.drive.reason === "too_many")
+    return { words: "A version holds at most 10 Drive links.", href: null, link: null };
   // After Mark done: only for whoever would look for the button. Reviewers have Request changes itself.
   if (choices.files.reason === "task_closed" && working && toDecide)
     return { words: "To add more, ask for changes.", href: null, link: null };

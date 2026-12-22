@@ -77,6 +77,8 @@ export type UploadsCardProps = {
   files: ListedFile[];
   /** The Google Drive links pasted into it, the left-out ones too. */
   pasted: ListedLink[];
+  /** What this page's own parts say of them (`standing`): the card has it read again once that is no longer so. */
+  says: string;
   /** The studio's Google Drive is connected: links are copied. */
   connected: boolean;
   handedIn: string | null;
@@ -161,6 +163,7 @@ export function UploadsCard(props: UploadsCardProps) {
     version: props.inView,
     onBehalfOf: props.onBehalfOf,
     listed: props.pasted,
+    says: props.says,
     connected: props.connected,
     root,
   });
@@ -241,8 +244,11 @@ export function UploadsCard(props: UploadsCardProps) {
     setAsking({ kind: "leave", key: row.key, name: row.name, coming: row.status !== "in" });
   };
   const leaveLink = (one: ListedLink) => {
-    if (!one.started && one.filesCopied === 0) return dropOnce(() => drive.leaveOut(one));
-    setAsking({ kind: "leave-link", link: one });
+    if (one.started) return setAsking({ kind: "leave-link", link: one });
+    dropOnce(async () => {
+      const { started } = await drive.leaveOut(one);
+      if (started) setAsking({ kind: "leave-link", link: started });
+    });
   };
   const stop = () => setAsking({ kind: "stop", tell: link.senders.length > 0 ? tell : null });
 
@@ -257,7 +263,8 @@ export function UploadsCard(props: UploadsCardProps) {
     received === null &&
     earlier.length === 0;
 
-  const windowed = ways.link || ways.drive || live || drive.rows.some((one) => one.canStart);
+  // Also at a link of theirs that can't be copied, when it was the tenth and there is no way to paste another.
+  const windowed = ways.link || ways.drive || live || drive.rows.some((one) => one.canLeaveOut);
   // What was open goes with what it was about, and never comes back by itself with the next file or link.
   if (empty && panel) setPanel(false);
   if (!windowed && choosing !== null) setChoosing(null);
@@ -491,7 +498,7 @@ export function UploadsCard(props: UploadsCardProps) {
             asking,
             onClose: () => setAsking(null),
             onLeave: files.leaveOut,
-            onLeaveLink: (one: ListedLink) => drive.leaveOut(one),
+            onLeaveLink: async (one: ListedLink) => (await drive.leaveOut(one)).done,
             onStop: link.stop,
           }}
         />

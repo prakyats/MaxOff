@@ -21,7 +21,6 @@ import {
   linkWords,
   readAgainIn,
   restLinkWords,
-  standings,
 } from "../domain/drive-rows";
 
 const GB = 1024 ** 3;
@@ -320,30 +319,6 @@ describe("a pasted link that can't be copied", () => {
   });
 });
 
-describe("what the page is read again for", () => {
-  it("a link that begins to wait, ends or needs somebody; not each step of a copy", () => {
-    const at = (patch: Partial<DriveLink>) => standings([link(patch)]);
-    for (const patch of [
-      { state: "checking" },
-      { state: "counting", files: 40 },
-      { state: "verifying", filesCopied: 118 },
-      { problem: "daily_limit" },
-    ] as const)
-      expect(at(patch)).toBe(standings([LINK]));
-    for (const patch of [
-      { state: "ready", started: false },
-      { state: "done" },
-      { state: "partly" },
-      { state: "failed", problem: "no_room" },
-      { state: "left_out" },
-      { stuck: true },
-      { missing: true },
-    ] as const)
-      expect(at(patch)).not.toBe(standings([LINK]));
-    expect(standings([LINK, link({ id: "2" })])).not.toBe(standings([LINK]));
-  });
-});
-
 describe("who it is for", () => {
   it("lets the Owner and the task's Admins try again, without calling it theirs", () => {
     const stuck = said(link({ ...REVIEWS, stuck: true }), CREW);
@@ -495,10 +470,36 @@ describe("Mark done", () => {
         true,
       ),
     ).toEqual([
-      "Nothing of the Drive link is copied, so it isn't handed in.",
       "Marigold shoot day 1: 80 of 118 files are copied. Only those are handed in.",
       "1 file of Marigold shoot day 1 wasn't copied, so it isn't handed in.",
       "Marigold shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+      "Nothing of the Drive link is copied, so it isn't handed in.",
+    ]);
+  });
+
+  it("calls what is missing by what it is: a folder is no file, and of closed things only the number is known", () => {
+    const short = (patch: Partial<DriveLink>) =>
+      handedInShort([link({ state: "partly", filesCopied: 100, name: "Day 1", ...patch })], true);
+    expect(short({ filesRefused: 1, foldersRefused: 1 })).toEqual([
+      "1 folder of Day 1 wasn't copied, so it isn't handed in.",
+    ]);
+    expect(short({ filesRefused: 5, foldersRefused: 2 })).toEqual([
+      "3 files and 2 folders of Day 1 weren't copied, so they aren't handed in.",
+    ]);
+    expect(short({ notOpen: 1 })).toEqual([
+      "1 item of Day 1 wasn't copied, so it isn't handed in.",
+    ]);
+    expect(short({ filesRefused: 3, notOpen: 2 })).toEqual([
+      "5 items of Day 1 weren't copied, so they aren't handed in.",
+    ]);
+  });
+
+  it("says nothing of one file that is in, and one line for all links without a name", () => {
+    const file = link({ kind: "file", files: 1, filesCopied: 1, state: "copying" });
+    expect(handedInShort([file], false)).toEqual([]);
+    const closed = link({ state: "private", name: null, filesCopied: 0 });
+    expect(handedInShort([closed, closed, closed], true)).toEqual([
+      "Nothing of 3 Drive links is copied, so they aren't handed in.",
     ]);
   });
 
@@ -540,6 +541,7 @@ describe("a link that was left out", () => {
       "In Drive's trash, where it can be restored for 30 days.",
     );
     expect(leftOutLinkNote(out({ cleanup: "untrash" }))).toBe("Putting it back…");
+    expect(leftOutLinkNote(out({ cleanup: "trash" }))).toBe("On its way to Drive's trash…");
     expect(leftOutLinkNote(out({ cleanup: "trash", cleanupFailed: true }))).toBe(
       "Drive didn't move it to the trash yet.",
     );
@@ -675,10 +677,14 @@ describe("the window a link is pasted in", () => {
   });
 
   it("says that nothing of it needs this phone once it is started", () => {
-    expect(startedWords(link(ready))).toBe("Copying 118 files. You can close MaxOff.");
-    expect(startedWords(link({ ...ready, kind: "file", files: 1 }))).toContain("Copying the file.");
-    expect(startedWords(link({ ...ready, state: "counting" }))).toContain("once it's counted");
-    expect(startedWords(link({ ...ready, state: "private" }))).toContain("once it opens");
+    const said = (patch: Partial<DriveLink> = {}, connected = true) =>
+      startedWords(link({ ...ready, ...patch }), connected);
+    expect(said()).toBe("Copying 118 files. You can close MaxOff.");
+    expect(said({ kind: "file", files: 1 })).toContain("Copying the file.");
+    expect(said({ state: "counting" })).toContain("once it's counted");
+    expect(said({ state: "private" })).toContain("once it opens");
+    // Its row says "Paused" then.
+    expect(said({}, false)).toContain("once Google Drive is connected again");
   });
 });
 

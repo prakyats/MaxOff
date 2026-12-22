@@ -548,6 +548,11 @@ test.describe("the Crew", () => {
     expect(await row(page).count()).toBe(1);
     await steer("slow", 0);
     await expect(wordOf(page)).toHaveText("2 files · In Drive", READ_AGAIN);
+    // Mark done knows it too: nothing is being put back any more.
+    await openMarkDone(page);
+    await expect(doneDialog(page).getByRole("status")).toHaveCount(0, READ_AGAIN);
+    await expect(doneDialog(page)).toContainText("2 files");
+    await doneDialog(page).getByRole("button", { name: "Cancel" }).click();
 
     await leaveItOut();
     const out = place(page).locator('[data-slot="uploads-left-out"]');
@@ -738,20 +743,125 @@ test.describe("the Crew", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
-  test("Drive isn't connected: Mark done waits for nothing, and says what goes in half", async ({
+  test("Drive goes while the page is open: Mark done waits for nothing, and says what goes in half", async ({
     page,
   }, info) => {
     test.skip(!wide(page), "once, at 1280: no width changes it");
     const taskId = await crewTask(info, "half way");
     await linkRow(taskId);
-    await serviceUpdate("drive_account?org_id=not.is.null", { state: "needs_reconnect" });
     await openTask(page, taskId);
-    await expect(wordOf(page)).toHaveText("34 of 118 · Paused");
+    await expect(wordOf(page)).toHaveText("34 of 118 copied");
+    await serviceUpdate("drive_account?org_id=not.is.null", { state: "needs_reconnect" });
+    await expect(wordOf(page)).toHaveText("34 of 118 · Paused", READ_AGAIN);
     await openMarkDone(page);
     await expect(doneDialog(page).locator('[data-slot="uploads-done-short"]')).toHaveText(
       "Shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+      READ_AGAIN,
     );
     await expect(doneDialog(page).getByRole("status")).toHaveCount(0);
+  });
+
+  test("looked at again and still private: Mark done waits for nothing, however often it is tried", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const day = await shoot("Shoot day 6", 2, 0, { open: false });
+    await openTask(page, await crewTask(info, "still private"));
+    await openPaste(page);
+    await pasteText(page, folderUrl(day));
+    await expect(found(page)).toContainText("This link is private");
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    for (let time = 0; time < 2; time += 1) {
+      await openPanel(page);
+      const again = detail(page).getByRole("button", { name: "Check again" });
+      await again.click();
+      await expect(again).toBeEnabled();
+      await expect(detail(page)).toContainText("MaxOff looks again every day.");
+      await page.keyboard.press("Escape");
+      await expect(panel(page)).toBeHidden();
+      await openMarkDone(page);
+      await expect(doneDialog(page).locator('[data-slot="uploads-done-short"]')).toHaveText(
+        "Nothing of the Drive link is copied, so it isn't handed in.",
+        READ_AGAIN,
+      );
+      await expect(doneDialog(page).getByRole("status")).toHaveCount(0);
+      await doneDialog(page).getByRole("button", { name: "Cancel" }).click();
+    }
+  });
+
+  test("somebody else has started it since: ✕ asks first, as for any copy", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const day = await shoot("Shoot day 8", 2);
+    const taskId = await crewTask(info, "two people");
+    await openTask(page, taskId);
+    await openPaste(page);
+    await pasteText(page, folderUrl(day));
+    await expect(found(page)).toContainText("Shoot day 8");
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await expect(wordOf(page)).toHaveText("2 files · Not copied yet");
+    const link = async () =>
+      (
+        await serviceSelect<{ id: string; state: string }>(
+          `drive_links?task_id=eq.${taskId}&select=id,state`,
+        )
+      )[0]!;
+    // On another phone. A page with nothing on its way doesn't read itself again.
+    await rpcAs(crew.email, crew.password, "drive_link_start", { link_id: (await link()).id });
+    await row(page).getByRole("button", { name: "Leave out Shoot day 8" }).click();
+    const question = page.getByRole("alertdialog", { name: "Leave out Shoot day 8?" });
+    await expect(question).toContainText("The copy stops.");
+    await question.getByRole("button", { name: "Keep it" }).click();
+    await expect(wordOf(page)).toHaveText("0 of 2 copied");
+    expect((await link()).state).not.toBe("left_out");
+  });
+
+  test("opened at one file, Enter copies it", async ({ page }, info) => {
+    test.skip(!wide(page), "the keyboard is a laptop's");
+    const file = await theirs("drone.mp4", { size: 12_000_000 });
+    await openTask(page, await crewTask(info, "enter"));
+    await openPaste(page);
+    await pasteText(page, fileUrl(file));
+    await expect(found(page)).toContainText("drone.mp4");
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await row(page).getByRole("button", { name: "Copy drone.mp4" }).click();
+    await expect(startButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(asked(page)).toBeHidden();
+    await expect(toastSaying(page, "Copying the file.")).toBeVisible();
+  });
+
+  test("the answer to a paste is lost: the link is there all the same; one that never arrived is forgotten with its words", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const [day, other] = [await shoot("Shoot day 9", 2), await shoot("Shoot day 10", 2)];
+    await openTask(page, await crewTask(info, "lost answer"));
+    await openPaste(page);
+    let lost: "the answer" | "the question" | null = "the answer";
+    await page.route("**/tasks/*", async (route) => {
+      if (route.request().method() !== "POST" || lost === null) return route.continue();
+      if (lost === "the answer") await route.fetch();
+      lost = null;
+      await route.abort("connectionreset");
+    });
+    await pasteText(page, folderUrl(day));
+    await expect(found(page)).toContainText("Shoot day 9", READ_AGAIN);
+    await expect(row(page)).toHaveCount(1);
+    await tick(page).click();
+    await startButton(page).click();
+    await expect(asked(page)).toBeHidden();
+
+    await openPaste(page);
+    lost = "the question";
+    await pasteText(page, folderUrl(other));
+    await expect(paste(page)).toContainText("Couldn't reach MaxOff");
+    // Its Retry would send the first link, whatever is in the box by now.
+    await box(page).fill("");
+    await expect(paste(page)).not.toContainText("Couldn't reach MaxOff");
+    await expect(row(page)).toHaveCount(1);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("a wrong link pasted over another as long: what is wrong is said each time", async ({

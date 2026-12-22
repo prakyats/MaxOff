@@ -42,13 +42,18 @@ export const pasteDriveLink = action(
   },
 );
 
-const linkSchema = z.object({ linkId: z.uuid(), onBehalfOf: z.uuid().nullable() });
+const linkSchema = z.object({
+  linkId: z.uuid(),
+  onBehalfOf: z.uuid().nullable(),
+  /** ✕ on a link nobody had asked to copy yet: refused (`CONFLICT`) once somebody has, so that it is asked first. */
+  unstarted: z.boolean().default(false),
+});
 type LinkInput = z.input<typeof linkSchema>;
 
 async function tap(what: repo.DriveLinkTap, input: LinkInput): Promise<Result<null>> {
   const data = linkSchema.parse(input);
   await assertPermission("tasks.work");
-  await repo.tapDriveLink(what, data.linkId, data.onBehalfOf);
+  await repo.tapDriveLink(what, data);
   revalidateScreens();
   after(() => lookNow(data.linkId));
   return ok(null);

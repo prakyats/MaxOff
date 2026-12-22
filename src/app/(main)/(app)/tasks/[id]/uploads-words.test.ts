@@ -63,6 +63,13 @@ describe("one quiet line where the button would be", () => {
     expect(heldWords({ ...base, choices: choices() })).toBeNull();
   });
 
+  it("says why there is no way to paste an eleventh Drive link", () => {
+    const given = choices({ files: shown, drive: { shown: false, reason: "too_many" } });
+    expect(heldWords({ ...base, choices: given })?.words).toBe(
+      "A version holds at most 10 Drive links.",
+    );
+  });
+
   it("says who reconnects Google Drive, and takes the Owner there", () => {
     const given = choices({ files: off, link: off });
     expect(heldWords({ ...base, choices: given, drive: "needs_reconnect" })).toEqual({

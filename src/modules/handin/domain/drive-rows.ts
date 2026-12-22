@@ -119,19 +119,6 @@ const FAILED: Record<
 export const isLookedAt = (link: DriveLink) =>
   link.state === "checking" || (link.state === "counting" && link.kind !== "folder");
 
-/**
- * What the page's own parts hang on (Mark done, the folder in Drive): which links there are, and where each one
- * stands. One on its way stands in one place, whether it is looked at, counted or copied.
- */
-export function standings(links: readonly DriveLink[]): string {
-  return links
-    .map(({ id, state, problem, started, stuck, missing, cleanup }) => {
-      const moves = ["checking", "counting", "copying", "verifying"].includes(state);
-      return [id, started, stuck, missing, cleanup, moves ? "moves" : `${state} ${problem}`].join();
-    })
-    .join(";");
-}
-
 export function linkWords(link: DriveLink, viewer: LinkViewer): LinkWords {
   const words = standing(link, viewer);
   // The Owner and the task's Admins may always try again (the owner, 22 Dec 2026), but it isn't theirs to do:

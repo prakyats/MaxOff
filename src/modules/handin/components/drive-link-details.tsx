@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { DetailRow, OpenElsewhere, RowTile, WholeName } from "@/core/ui/composites/quiet-row";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
@@ -128,7 +128,11 @@ function LinkDetail({
               <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
             ) : link.url && (words.status === "partly" || help.acts.includes("ask")) ? (
               // To look at it oneself, or to fetch by hand what couldn't be copied.
-              <OpenElsewhere href={link.url} label="Open the pasted link" className="-mr-3" />
+              <OpenElsewhere
+                href={link.url}
+                label={`Open the pasted link: ${name}`}
+                className="-mr-3"
+              />
             ) : null}
           </>
         }
@@ -190,14 +194,14 @@ export function LinkActs({
     >
       {acts.map((act) =>
         act === "reconnect" ? (
-          <Link
+          <OverlayLink
             key={act}
             href="/settings/drive"
             data-slot="uploads-drive-reconnect"
-            className="pressable text-foreground inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 md:min-h-8"
+            className="text-foreground inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4 md:min-h-8"
           >
             Reconnect
-          </Link>
+          </OverlayLink>
         ) : (
           <Button
             key={act}
@@ -205,6 +209,7 @@ export function LinkActs({
             variant="secondary"
             className="h-11 md:h-8"
             data-slot={`uploads-drive-${act}`}
+            aria-label={`${ACT_WORDS[act]}: ${linkName(link)}`}
             pending={busy && (act === "check" || act === "again")}
             pendingLabel={act === "check" ? "Looking…" : "Trying again…"}
             onClick={act === "copy" ? onCopy : act === "ask" ? () => void askSender(link) : onRetry}
@@ -252,6 +257,7 @@ export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: s
             <button
               type="button"
               data-slot="uploads-see-not-copied"
+              aria-label={items === null ? `See which: ${linkName(link)}` : undefined}
               disabled={items === "loading"}
               onClick={() => void load()}
               className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"

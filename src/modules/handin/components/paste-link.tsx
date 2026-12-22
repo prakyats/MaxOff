@@ -2,12 +2,19 @@
 
 import { Loader2Icon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { type PastedLink, pastedLinkProblem, readPastedLink } from "@/core/drive/pasted-link";
+import {
+  PASTED_TEXT_MAX,
+  type PastedLink,
+  pastedLinkProblem,
+  readPastedLink,
+} from "@/core/drive/pasted-link";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { WholeName } from "@/core/ui/composites/quiet-row";
+import { finePointer } from "@/core/ui/keyboard/pointer";
 import { noteDismiss } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
@@ -60,6 +67,8 @@ export function PasteStep({
   onClose: () => void;
 }) {
   const [text, setText] = useState("");
+  /** Changed by hand: a failure was about what stood there before, so its Retry goes with it. */
+  const [edits, setEdits] = useState(0);
   const [id, setId] = useState(at);
   const [allIn, setAllIn] = useState(false);
   /** Why the link in the box won't do; `again`: MaxOff couldn't look just now, and may be asked once more. */
@@ -75,31 +84,43 @@ export function PasteStep({
     };
   }, []);
 
-  const looking = useAction(async (pasted: { text: string; id: string }) => {
-    const answer = await links.paste(pasted);
-    if ("problem" in answer) return setProblem({ words: answer.problem, again: answer.again });
-    setId(answer.id);
-    setText("");
-    setAllIn(false);
-  });
+  const looking = useAction(
+    async (pasted: { text: string; id: string }) => {
+      const answer = await links.paste(pasted);
+      if ("problem" in answer) return setProblem({ words: answer.problem, again: answer.again });
+      setId(answer.id);
+      setText("");
+      setAllIn(false);
+    },
+    { resetKey: edits },
+  );
   const starting = useAction(async () => {
     if (!link) return;
-    if ((await links.start(link.id, startedWords(link))) && here.current) onClose();
+    const said = startedWords(link, links.connected);
+    if ((await links.start(link.id, said)) && here.current) onClose();
   });
-  const removing = useAction(async () => {
-    if (!link) return;
-    if (await links.leaveOut(link, true)) setId(null);
-  });
-  /** Nothing of it was copied, and nothing will be. */
+  const removing = useAction(
+    async () => {
+      if (!link) return;
+      const { done, started } = await links.leaveOut(link, true);
+      if (done) setId(null);
+      if (started) toast("Somebody has started copying this link, so it stays.");
+    },
+    { resetKey: id },
+  );
+  /** Nobody asked for its copy, or nothing will ever come of it. */
   const goes =
-    link !== null && (!link.started || (link.state === "failed" && link.filesCopied === 0));
+    link !== null &&
+    (!link.started ||
+      (link.state === "failed" && link.filesCopied === 0 && link.resumesAt === null));
   const makeRoom = () => (goes ? removing.run() : setId(null));
 
   function look(pasted: string) {
     const read = readPastedLink(pasted);
     if (!read.ok) return setProblem({ words: pastedLinkProblem(read.reason), again: false });
     setProblem(null);
-    looking.run({ text: pasted, id: read.id });
+    // As much of a long message as was read here for the link.
+    looking.run({ text: pasted.slice(0, PASTED_TEXT_MAX), id: read.id });
   }
 
   /** Pasted: looked at (or refused) at once. Typed: only once it is sent, so half a link is never an error. */
@@ -109,6 +130,7 @@ export function PasteStep({
     setText(next);
     setProblem(null);
     if (atOnce && next.trim() !== "") look(next);
+    else setEdits((count) => count + 1);
   }
 
   const typed: PastedLink | null = text.trim() === "" ? null : readPastedLink(text);
@@ -183,6 +205,7 @@ export function PasteStep({
           </Button>
         ) : null}
         <MainButton
+          first={at !== null}
           link={link}
           typed={typed?.ok === true && (problem === null || problem.again)}
           again={problem?.again === true}
@@ -202,6 +225,7 @@ export function PasteStep({
 
 /** The one solid button: what is left to do with the link, in its own words. */
 function MainButton({
+  first,
   link,
   typed,
   again,
@@ -214,6 +238,8 @@ function MainButton({
   onAnother,
   onClose,
 }: {
+  /** The window opened at a link: its next step comes first for the keyboard, not the ✕ beside its name. */
+  first: boolean;
   link: ListedLink | null;
   /** A whole Drive link is in the box, typed by hand. */
   typed: boolean;
@@ -275,6 +301,8 @@ function MainButton({
       type="submit"
       variant="primary"
       data-slot="uploads-start-copy"
+      // A folder's tick has it: that comes before the button.
+      autoFocus={first && !next.tick && finePointer()}
       disabled={link ? !link.canStart || next.wait === true || (next.tick && !allIn) : !typed}
       pending={starting || looking}
       pendingLabel={looking ? "Looking…" : "Starting…"}
