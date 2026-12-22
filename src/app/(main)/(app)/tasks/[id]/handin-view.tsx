@@ -93,10 +93,12 @@ function nameOf(names: Record<string, string>, id: string | null): string {
 }
 
 function shown(files: HandinFile[]): { visible: HandinFile[]; leftOut: HandinFile[] } {
+  // A left-out file Drive refused to trash stays in view, with its Try again (owner 18 Dec 2026).
+  const settled = (file: HandinFile) =>
+    file.state === "left_out" && !(file.cleanup && file.cleanupFailed);
   return {
-    // A left-out file Drive refused to trash stays in view, with its Try again (owner 18 Dec 2026).
-    visible: files.filter((file) => file.state !== "left_out" || file.cleanupFailed),
-    leftOut: files.filter((file) => file.state === "left_out" && !file.cleanupFailed),
+    visible: files.filter((file) => !settled(file)),
+    leftOut: files.filter(settled),
   };
 }
 
@@ -511,6 +513,29 @@ function VersionFiles({
   );
 }
 
+/** What a left-out file's row says of Drive: what is still owed there, or how the last step ended. */
+function leftOutNote(file: HandinFile): string | null {
+  const { cleanup, cleanupFailed, checkDrive, trashedAt } = file;
+  if (file.gone) return "No longer in Drive, so it stays left out.";
+  if (cleanup === "untrash") {
+    return cleanupFailed ? "Drive didn't put it back yet." : "Putting it back…";
+  }
+  if (cleanup === null && cleanupFailed) {
+    return checkDrive
+      ? "Still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back."
+      : "Drive didn't put it back.";
+  }
+  if (checkDrive) {
+    return "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.";
+  }
+  if (cleanupFailed) {
+    return cleanup === "cancel"
+      ? "Drive didn't stop its upload yet."
+      : "Drive didn't move it to the trash yet.";
+  }
+  return trashedAt ? "Moved to Drive's trash. It can be restored there for 30 days." : null;
+}
+
 function FileRow({
   taskId,
   file,
@@ -539,21 +564,7 @@ function FileRow({
   const leaveable = canLeaveOut && file.state !== "left_out" && file.state !== "missing_in_drive";
   const left = file.state === "left_out";
   const note = left
-    ? file.checkDrive
-      ? file.cleanup === "untrash"
-        ? "Still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back."
-        : "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash."
-      : file.cleanupFailed
-        ? file.cleanup === "untrash"
-          ? "Drive didn't put it back yet."
-          : file.cleanup === "cancel"
-            ? "Drive didn't stop its upload yet."
-            : "Drive didn't move it to the trash yet."
-        : file.cleanup === "untrash"
-          ? "Putting it back…"
-          : file.trashedAt
-            ? "Moved to Drive's trash. It can be restored there for 30 days."
-            : null
+    ? leftOutNote(file)
     : file.redoneIn !== null
       ? file.movedEarlier
         ? `In "Earlier versions"`
@@ -619,9 +630,8 @@ function FileRow({
           uploading={file.state === "uploading" || file.state === "failed"}
         />
       ) : left &&
-        file.cleanupFailed &&
-        // A Put back can work once the file is right in Drive again; a trash would find the same.
-        (!file.checkDrive || file.cleanup === "untrash") &&
+        // A refused trash or stop; or a Put back whose answer never came.
+        (file.cleanup === "untrash" || (file.cleanup && file.cleanupFailed && !file.checkDrive)) &&
         canRetry ? (
         <HandinRetryCleanup fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
       ) : left && file.trashedAt && file.cleanup === null && canPutBack ? (

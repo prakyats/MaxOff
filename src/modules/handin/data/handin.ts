@@ -64,6 +64,8 @@ export type HandinFile = {
   cleanupFailed: boolean;
   /** Left out while uploading, and MaxOff could not match it to exactly one file in Drive. */
   checkDrive: boolean;
+  /** Left out, and Drive no longer has it: nothing to put back (22 Dec 2026). */
+  gone: boolean;
   /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
   redo: boolean;
   redoneIn: number | null;
@@ -160,6 +162,9 @@ function toFile(raw: RawFile): HandinFile {
     cleanup: raw.cleanup ?? null,
     cleanupFailed: raw.cleanup_failed ?? false,
     checkDrive: raw.check_drive ?? false,
+    // The step ended without an owed one and without a place in the trash (`handin_cleanup_done`).
+    gone:
+      raw.state === "left_out" && !raw.cleanup && (raw.cleanup_failed ?? false) && !raw.trashed_at,
     redo: raw.redo ?? false,
     redoneIn: raw.redone_in ?? null,
     movedEarlier: raw.moved_earlier ?? false,
@@ -526,23 +531,23 @@ export type CleanupOutcome =
       ok: boolean;
       /** A left-out upload MaxOff could not match to exactly one file: nothing trashed; check Drive. */
       checkDrive?: true;
+      /** Drive no longer has the file: nothing to trash or to put back. */
+      gone?: true;
     };
 
-/** The recorded reason of a Leave out or Put back that could not tell which file in Drive was it. */
-const CHECK_DRIVE = "check_drive";
-
 /**
- * Not certain which file in Drive it is (advisor's guard, 19 Dec 2026): nothing is moved on a guess;
- * the step still owed is recorded as "check Drive" and the person is told so.
+ * Why nothing was moved: MaxOff could not tell which file in Drive it is (advisor's guard, 19 Dec
+ * 2026: never on a guess), or Drive no longer has it. Recorded, and the person is told so.
  */
-async function recordCheckDrive(
+async function recordNotMoved(
   service: ReturnType<typeof createServiceSupabase>,
   fileId: string,
+  why: "check_drive" | "gone",
 ): Promise<void> {
   const { error } = await service.rpc("handin_cleanup_done", {
     p_file_id: fileId,
     p_ok: false,
-    p_error: CHECK_DRIVE,
+    p_error: why,
   });
   if (error) throw error;
 }
@@ -585,7 +590,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         now: systemClock(),
       });
       if ("checkDrive" in settled) {
-        await recordCheckDrive(service, fileId);
+        await recordNotMoved(service, fileId, "check_drive");
         return { step: "cancel", ok: false, checkDrive: true };
       }
       if ("finished" in settled) {
@@ -610,6 +615,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
           sizeBytes: Number(orgRow.size_bytes),
           parentId: file.drive_parent_id,
         },
+        accountId: file.account_sub,
         trashed: done === "trash",
         fetchImpl: fetch,
         now: systemClock(),
@@ -618,8 +624,8 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
   } catch (caught) {
     if (caught instanceof NotTheRecordedFileError) {
       // Only the row's own file is ever put away or brought back.
-      await recordCheckDrive(service, fileId);
-      return { step: done, ok: false, checkDrive: true };
+      await recordNotMoved(service, fileId, caught.gone ? "gone" : "check_drive");
+      return { step: done, ok: false, ...(caught.gone ? { gone: true } : { checkDrive: true }) };
     }
     ok = false;
     problem = caught instanceof Error ? caught.message.slice(0, 200) : "Drive did not answer.";
