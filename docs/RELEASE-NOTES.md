@@ -24,9 +24,35 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **After the release, on its own:** phones start reporting as they are used; the first comparison is possible after the
 release that follows. The day-after look: `docs/runbooks/phone-speed.md`. No migration.
 
+## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
+
+**Merged 22 Dec 2026** (PR #244, main `086fa78e`; the tag `v4.10.1` goes on that commit). No screen is redesigned, no migration.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A dropped connection no longer brings up the "MaxOff was updated" card** (it could, when the live bell or pull to
+  refresh was lost to a weak signal). MaxOff asks its server first and shows the card only when there really was an
+  update.
+- **Two small notification parts no longer take the whole app away when they don't load:** the background check of this
+  device, and the "Turn on notifications" band. The page stays as it is.
+- **In a tab left open over an update,** a small part that can no longer load, such as the sidebar's names on a laptop,
+  now brings up that same card instead of doing nothing. The card never reloads by itself.
+- **Me → Your devices:** after you turn notifications on there, this phone says "This device" straight away. It used to
+  offer "Remove" until the next visit.
+- **Hand-in:** a left-out file is matched with Drive before it is put away.
+
+**Not in this release:** when a bigger part can't load, such as the New task form or the approvals on the Owner's Today,
+the full-page "MaxOff was updated" still takes the screen's place, on a dropped connection too.
+
+### What happens on its own
+- A script error that every page threw in the background is gone. Nothing looked different because of it.
+- MaxOff's server program is about a tenth smaller. Opening MaxOff should feel the same as before.
+- **This release touches the production smoke script:** the check after each deploy (`scripts/smoke-deploy.sh`) now fails
+  if that script error comes back.
+
 ## v6.5: Team view
 
-**Not released yet.** Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
+**Released 20 Dec 2026** (tag `v4.10.0` on `2d438499`, PR #241). Notes as written before the release:
+Release candidate: `phase-v65b` at the head named in the READY FOR OWNER post. Ships on its own tag
 after the sidebar release. The Owner tags it after the Owner's phone walk (`docs/handoff/v6.5-owner-walk-script.md`).
 
 **What ships (the approved samples S1, S2 and S3, 19–20 Dec 2026):**
@@ -56,7 +82,8 @@ People uses, and `v65_compact_db_times` makes the times in new alerts short.
 
 ## Laptop sidebar: slimmer, with an icon rail (`sidebar-rail`)
 
-**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;
+**Released 20 Dec 2026** (tag `v4.9.0` on `877612e2`, PR #240). Notes as written before the release:
+Ships on its own tag after its PR run, speed gate and the Owner's walk. Laptop only;
 phones keep their bottom bar.
 
 ### What everyone will notice (Owner, Admins, Crew)
@@ -80,9 +107,20 @@ phones keep their bottom bar.
 ### What happens on its own
 - Nothing: no database change, no job.
 
+## v4.8.1: Crash reports
+
+**Released 20 Dec 2026** (tag `v4.8.1` on `a184d2df`, PR #239). When a request or a timed job fails outside MaxOff's own pages (error 1101), a crash report now goes out, so the cause can be found.
+
+### What everyone will notice (Owner, Admins, Crew)
+- Nothing. What people see is unchanged.
+
+### What happens on its own
+- A crash report is sent only when such a failure happens. No database change.
+
 ## v6.0: Admin calendar
 
-**Not released yet.** Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its
+**Released 20 Dec 2026** (tag `v4.8.0` on `5055dbe5`, PR #238). Notes as written before the release:
+Release candidate: `phase-v60` at the head named in #89's READY FOR OWNER post. Ships on its
 own tag in the one-at-a-time queue (after v5.5). The Owner tags it after his phone walk
 (`docs/handoff/v6.0-owner-walk-script.md`).
 
@@ -229,7 +267,8 @@ confirm.
 
 ## v4.7.2: The Owner's audit fixes
 
-**Not released yet.** Release candidate: `fix-v472`, on top of v4.7.1.
+**Released 19 Dec 2026** (tag `v4.7.2` on `480b4687`, PR #237). Notes as written before the release:
+Release candidate: `fix-v472`, on top of v4.7.1.
 
 ### What the Owner will notice
 - **Clients:** each client's "N open" counts open deliverables in every cycle, not only this period's, and "N late" counts them as the client's page does: a deliverable left undated in an ended cycle is late (it read "Nothing due"). Under the list, "+N other clients with open work (1 Paused)" names the clients the State filter hides; a tap shows every state.
@@ -244,9 +283,101 @@ confirm.
 - **Admins:** Approve in the task review sheet, as the Owner.
 - **The tab title** says "Task" while a task opens from an alert, never blank.
 
+## v4.7.1: The tab's name, Leave out
+
+**Released 19 Dec 2026** (tag `v4.7.1` on `d8c0fa80`, PR #234). Follow-ups from the Owner's check of v4.7.0.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **The browser tab names the task you open.** It says "Task" while the task loads, then the task's title. It never shows the name of a page seen before.
+- **Leave out is one button from adding to sending.** A tap on it just as a file starts to send is no longer lost. Once a file says "Left out", its Leave out button is gone.
+
+### What happens on its own
+- Nothing: no database change.
+
+## v4.7.0: Hand in work (v5.0 on the roadmap)
+
+**Released 19 Dec 2026** (tag `v4.7.0` on `8d8b948a`, PRs #230 and #232). The people on a task hand in their photos and videos inside MaxOff, and the task page is tidier.
+
+### What the Crew will notice
+- **Add photos and videos on the task.** The Hand-in panel sends them straight to the studio's Google Drive at full quality; MaxOff keeps no copy. Keep MaxOff open until every file says "In Drive".
+- **Mark done hands them in as a version** ("Hand-in v1 · 12 files"). If changes are requested, new files go into v2, and v1 stays as it was. Files are never required.
+- **Leave out** takes back a wrong file before Mark done. One still uploading stops; one already in Drive goes to Drive's trash for 30 days, and **Put back** returns it until the task is marked done.
+- Everyone on the task can add files. Only the primary owner marks it done.
+
+### What the Owner and Admins will notice
+- **Each version on the task page:** who handed it in, when, the note and the files. The Owner and the task's Admins can open each file in Drive. Approvals says it too ("v2 · 14 files").
+- **Request changes lists the files.** Tick the ones to redo; they are named in the reason.
+- **The Owner:** Settings → Task types has "Has hand-in", on for every type. Untick it for a type that never has files, such as a meeting.
+
+### What everyone will notice
+- **The task page keeps one order:** Hand-in, the brief, the stages. Your next step sits in a box at the top right on a laptop, and in the bar at the bottom on a phone.
+- A completed task shows no due date, and its stages fold to one line. The stage controls sit behind "Edit stages".
+
+### What happens on its own
+- When a redo is handed in, the files ticked for redoing move into the task folder's "Earlier versions" folder in Drive.
+- When the studio's Drive is nearly full, a file that would not fit is refused, and the Owner is told once a day.
+
+## v4.6.3: Back from a day, to the person's month
+
+**Released 17 Dec 2026** (tag `v4.6.3` on `c5233bef`, PR #229). In Reports → Month → a person → a day, the back button at the top returns to that person's month. It went to People before. Owner only; Admins and the Crew notice nothing. Nothing runs on its own.
+
+## v4.6.2: Reports polish, the second half
+
+**Released 17 Dec 2026** (tag `v4.6.2` on `525c8ae8`, PR #228).
+
+### What the Owner will notice
+- **Where work is stuck:** Stuck now shows 8 rows on a laptop and 4 on a phone, then "+ n more"; "Show fewer" closes them again.
+- **Month:** when every approved claim is paid, Expenses to pay is one line. The "Also" column goes when nobody has anything in it.
+- **A person's month:** "Days away" says what it is made of ("1 leave + 1 absent"). The line for their tasks says how many are open and how many are overdue.
+- **Revenue:** two or more months in a row with no revenue fold into one line ("No revenue Jul–Sep"), and a key says what the bars mean. "Additional Work" is now "Extra work" everywhere.
+- **Exports:** "Export everything (.md)" is one full-width button.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- Nothing: no database change.
+
+## v4.6.1: Reports polish, the first half
+
+**Released 17 Dec 2026** (tag `v4.6.1` on `84803b2f`, PR #227).
+
+### What the Owner will notice
+- **End of day:** the tile "Wait for you" is now "Waiting in Approvals". On the month's calendar the bars are no longer capped, and a day with overdue work shows the number in red. In an Admin's sheet, each overdue deliverable says how late it is ("3 days late"), oldest first.
+- **Tasks by person:** one heading line (Person · Done · Open · Overdue · Sent back · First handed in · Noted within), numbers instead of bars, and a small note under the table on what each one counts.
+- **Late and overdue tasks:** the two charts show only from three late tasks.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- From this release on, each day's saved report keeps the dates of its overdue deliverables. Days saved before it show no "days late".
+
+## v4.6.0: The Admin release (v3.14 and v3.16 on the roadmap)
+
+**Released 17 Dec 2026** (tag `v4.6.0` on `2bda9ea9`, PR #223). Three things change for Admins at once: their Reports, dates on deliverables, and a client's Overview.
+
+### What Admins will notice
+- **Reports** opens on this month with four cards: Your clients, Where your deliverables sit, Tasks you can see, and Who is loaded this week. It never shows money.
+- **Dates first.** Add deliverable asks for a planned date; "Not sure yet" adds it without one. A project lists "Needs a date" first, and Today shows "Date 3 deliverables" until each has a date. **Set dates** gives several their dates in one go.
+- **A client's Overview** has the work on the left and the client on the right on a laptop, and one column on a phone. It starts with what needs a date, then each active project with its next deliverable and a one-tap tick of its next stage.
+- **Their own client's page** has the Deliverables card the Owner sees, without money.
+
+### What the Owner will notice
+- A client's Overview opens on the deliverables summary. "Needs a date" shows only for a client the Owner runs.
+- On Reports, the On time line reads "84% by now in Nov".
+
+### What everyone will notice (the Crew too)
+- On a laptop, a click anywhere on a date or time field opens its calendar.
+
+### What happens on its own
+- At 08:00 on each working day, an Admin with undated deliverables gets one notice, until every one has a date.
+- After 2 working days without a date, the Owner gets one notice a morning for each Admin, naming the oldest.
+
 ## v4.5.2: Mark one claim paid
 
-**Not released yet.** Release candidate: `fix-v452-claim-mark-paid`, on top of v4.5.1.
+**Released 15 Dec 2026** (tag `v4.5.2` on `95eb35c9`, PR #221). Notes as written before the release:
+Release candidate: `fix-v452-claim-mark-paid`, on top of v4.5.1.
 
 ### What the Owner will notice (People → a person → Month)
 - **"Mark paid" is back on each approved claim**, so one claim can be paid on its own (it went missing in v3.12's redraw). "Mark paid" at the top still pays them all.
@@ -257,7 +388,8 @@ confirm.
 
 ## v4.5.1: Upload counts
 
-**Not released yet.** Release candidate: `fix-v451-upload-counts`, on top of v4.5.0.
+**Released 11 Dec 2026** (tag `v4.5.1` on `472652b2`, PR #220). Notes as written before the release:
+Release candidate: `fix-v451-upload-counts`, on top of v4.5.0.
 
 ### What the Owner and Admins will notice
 - **A folder binned or deleted in the studio's Drive reads "Removed in Drive" for every file at once** on the uploader's sheet. Before, files looked at in the last 10 minutes could still say "Done" beside the ones already marked removed.
@@ -285,7 +417,7 @@ confirm.
 
 ## v4.5: Upload link
 
-**Released 10 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
+**Released 11 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
 
 ### What the Owner and Admins will notice
 - **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.
@@ -327,6 +459,35 @@ confirm.
 - To confirm at the walk: J9 (keep `app.maxoff.in/upload`, the advisor's recommendation) and A10 (no time limit on a link).
 - Staging uses a test override of the space guard (S7); production ignores it.
 - **This release touches the production smoke script:** `scripts/smoke-deploy.sh` gains read-only `/upload` checks.
+
+## v4.1.0: Reports, as drawn
+
+**Released 10 Dec 2026** (tag `v4.1.0` on `10566240`, PR #218). The live Reports pages brought to the locked drawing.
+
+### What the Owner will notice
+- **Client work:** the tiles compare in words ("4 fewer than Nov"): this month against the same working day of last month. By Admin lists the Admins under its tiles; tap one to reach their card. A laptop shows two cards a row.
+- **A client's page:** the deliverables summary comes first, and its arrows name the month.
+- **Where work is stuck:** a phone shows the 4 oldest, then "+ n more".
+- **End of day, one day:** arrows step to the day before or after, and each row opens its details in a sheet.
+
+### What Admins will notice
+- A client's page says who runs it ("Admin ‹name›") under the client's name.
+
+### What the Crew will notice
+- Nothing.
+
+### What happens on its own
+- Nothing: no database change.
+
+## v4.0.1: A tab left open during a release
+
+**Released 10 Dec 2026** (tag `v4.0.1` on `fcd3003b`, PR #217).
+
+### What everyone will notice (Owner, Admins, Crew)
+- A MaxOff tab that was open when a new version went out says **"MaxOff was updated"**, with a Reload button. Before, the first Save from such a tab failed and the page could not load. What you typed stays on the screen until you tap Reload; MaxOff never reloads by itself.
+
+### What happens on its own
+- When you come back to an open tab, MaxOff checks for a newer version, at most once a minute. No database change.
 
 ## v4.0.0: Google Drive connected
 
@@ -997,7 +1158,7 @@ Signed in as each role on the phase preview (never production); the Crew and Adm
 
 **Released 2026-10-16 ~19:30 IST** (the owner's tag `v1.7.1` on `36b4b95`; production Deploy green, eight expand-only migrations applied in order).
 
-**Not released yet** (PR `phase-6b-r2` → `main`; the Owner tags after his staging walk). Eight expand-only
+Notes as written before the release (PR `phase-6b-r2` → `main`; the Owner tags after his staging walk). Eight expand-only
 migrations; nothing is removed or rewritten. Money is not part of this release. Build log: issue #89.
 
 ### What ships

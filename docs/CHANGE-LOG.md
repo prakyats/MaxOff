@@ -4,6 +4,33 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 22 Dec 2026 | **Merged for `v4.10.1`** (its tag goes on `086fa78e`). A small part of a page that doesn't load no longer takes the screen away, and "MaxOff was updated" shows only after a real update. | The owner's phone check, 22 Dec: all four steps passed. | PR #244 |
+| 22 Dec 2026 | **One line of the web framework's router corrected** (not released yet; it ships with the small fixes). A quick tap, made while a page is still opening, shows the loading screen, never an empty page. | Owner, 22 Dec, through the advisor: "Yes, correct it". | branch `fix-taps-text`, with its ADR-0018 amendment |
+| 22 Dec 2026 | **Three working rules added.** A sample shows the flow, in dark only: each tap, and the screen it opens. A list row says only what that role needs to act. Messages to the owner are a short bullet summary. | Owner, 22 Dec. | `CLAUDE.md` "How to work" and "How we ship"; `docs/DESIGN.md` |
+| 20 Dec 2026 | **Released `v4.10.0`** (owner tagged `2d438499`). v6.5 Team view: Team today on Today, upcoming shoots and visits on Tasks, Today and Next booked on an Admin's People page. Short lists use first names, and times are shorter everywhere. | Samples S1 to S3, approved 19 and 20 Dec. | tag `v4.10.0`, PR #241 |
+| 20 Dec 2026 | **Released `v4.9.0`** (owner tagged `877612e2`). The laptop sidebar is slimmer and folds to a rail of icons. "Attendance & leave" is now "Attendance"; "Extra work & expenses" is now "Claims". | Owner, 20 Dec. | tag `v4.9.0`, PR #240 |
+| 20 Dec 2026 | **Released `v4.8.1`** (owner tagged `a184d2df`). A failure outside MaxOff's pages (error 1101) now sends a crash report. Nobody sees a change. | Owner's OK, 19 Dec, through the advisor. | tag `v4.8.1`, PR #239 |
+| 20 Dec 2026 | **Released `v4.8.0`** (owner tagged `5055dbe5`). v6.0 Admin calendar: each day says who is busy, on leave and free, and New task asks the type first. | Samples approved 19 Dec. | tag `v4.8.0`, PR #238 |
+| 19 Dec 2026 | **The design flow, final.** A real-render sample is approved before any code; the builder compares its build with it; then the owner walks the preview. Small bug fixes need no sample. | Owner, 19 Dec. | `CLAUDE.md` "How we ship" (written down 22 Dec) |
+| 19 Dec 2026 | **Released `v4.7.2`** (owner tagged `480b4687`). Clients counts open and late work in every cycle, the task review sheet has Approve, and "Approve all" covers on-time days only, with Undo. | Owner's audit, 19 Dec. | tag `v4.7.2`, PR #237 |
+| 19 Dec 2026 | **Released `v4.7.1`** (owner tagged `d8c0fa80`). The browser tab names the task as it opens, and a file keeps one Leave out button from adding to sending. | Owner's check of v4.7.0. | tag `v4.7.1`, PR #234 |
+| 19 Dec 2026 | **Release speed-up.** The builder walks each release before the owner does, nothing new enters a release after the owner's walk, and the owner walks while the final tests run. Every quality gate stays. | Owner: "reduce the time from built to live, but everything tested properly". | PR #233, `CLAUDE.md` "How we ship" |
+| 19 Dec 2026 | **Released `v4.7.0`** (owner tagged `8d8b948a`). v5.0 Hand in work: the people on a task add photos and videos that go straight to the studio's Drive, version by version. The task page has a new layout. | Owner, 25 Nov, 10 Dec and 18 Dec. | tag `v4.7.0`, PRs #230, #232 |
+| 17 Dec 2026 | **Released `v4.6.3`** (owner tagged `c5233bef`). Back from a day opened on a person's month returns to that month. | Owner, 17 Dec, on the phone. | tag `v4.6.3`, PR #229 |
+| 17 Dec 2026 | **Released `v4.6.2`** (owner tagged `525c8ae8`). Reports polish, the second half: Where work is stuck, Month, Revenue and Exports. | Owner's picks, 10 Dec. | tag `v4.6.2`, PR #228 |
+| 17 Dec 2026 | **Released `v4.6.1`** (owner tagged `84803b2f`). Reports polish, the first half: End of day, Tasks by person, and late and overdue tasks. | Owner's picks, 10 Dec. | tag `v4.6.1`, PR #227 |
+| 17 Dec 2026 | **Released `v4.6.0`** (owner tagged `2bda9ea9`). The Admin release: the Admin's Reports, Dates first (a new deliverable asks for its planned date) and a new client Overview. | Owner, 17 Dec: all of the Admins' changes in one release. | tag `v4.6.0`, PR #223 |
+| 17 Dec 2026 | **Design samples are the real screens.** A sample starts from MaxOff's current screen and shows the exact change, drawn with the same parts. | Owner: "take live or the staging app's exact screens and provide me the exact changes". | PR #224, `CLAUDE.md` "How to work" |
+| 17 Dec 2026 | **The advisor approves builder pushes.** A message from the advisor counts as the owner's approval for one push of one head. Never for `main`, a tag or production. | Owner: "a msg from you counts as approval for push, or else work might be stuck". | PR #222, `CLAUDE.md` "How we ship" |
+| 15 Dec 2026 | **Released `v4.5.2`** (owner tagged `95eb35c9`). "Mark paid" is back on each approved claim, so one claim can be paid on its own. | Owner, 15 Dec: it went missing in v3.12's redraw. | tag `v4.5.2`, PR #221 |
+| 11 Dec 2026 | **Released `v4.5.1`** (owner tagged `472652b2`). Upload counts leave out files removed in Drive, and a script error on every page is gone. | Owner's check and walk of v4.5.0. | tag `v4.5.1`, PR #220 |
+| 11 Dec 2026 | **Released `v4.5.0`** (owner tagged `cd518ae8`). Upload link: a private link on a task, so people outside MaxOff send files straight to the studio's Drive. | Phase 8, Drive; sample approved 19 Nov. | tag `v4.5.0`, PR #219 |
+| 10 Dec 2026 | **Released `v4.1.0`** (owner tagged `10566240`). Reports parity: the live Reports pages brought to the locked drawing. | Owner's rule, 8 Dec. | tag `v4.1.0`, PR #218 |
+| 10 Dec 2026 | **Released `v4.0.1`** (owner tagged `fcd3003b`). A tab left open during a release says "MaxOff was updated" with a Reload button, and keeps what was typed. | Owner's walk, 8 Dec. | tag `v4.0.1`, PR #217 |
+| 10 Dec 2026 | **Released `v4.0.0`** (owner tagged `5d1cb72f`). Google Drive connected: the Owner connects the studio's account in Settings and sees the space left. | Phase 8, Drive. | tag `v4.0.0`, PR #216 |
+| 8 Dec 2026 | **Released `v3.13.0`** (owner tagged `44e2b029`). End of day opens on the month's calendar with the day's pace, and the Owner gets a pay-day reminder. | Locked Reports design, page 9; the reminder, owner, 8 Dec. | tag `v3.13.0`, PR #212 |
+| 8 Dec 2026 | **Released `v3.12.0`** (owner tagged `17844fb6`). Month and Revenue, the rest: Expenses to pay, a person's month as a calendar, Revenue by category and by client. | Locked Reports design. | tag `v3.12.0`, PR #214 |
+| 8 Dec 2026 | **Released `v3.11.0`** (owner tagged `2d5bc8f5`). Tasks by person: one row per person, each task counted once, for its primary owner. | Locked Reports design, page 6. | tag `v3.11.0`, PR #213 |
 | 22 Dec 2026 | **Phone speed timing built** (not released yet). Every shared screen a phone opens from the server, by a tap or by opening the app, sends two times to Sentry: tap to first answer, tap to the whole answer in, with the screen's pattern, the version, how it opened and whether the server was just starting. No name, member, role, record or IP address; the Owner's own screens are left out; laptops send nothing; kept 30 days. **Also switched off:** two requests the error reporter sent on every tap, each with the member's id and the time. No screen changes. | Owner, 2 Dec: real numbers from the team's phones for each release, instead of the India check. | branch `phone-speed`, `docs/runbooks/phone-speed.md` |
 | 8 Dec 2026 | **Released `v3.10.0`** (owner tagged `fa75af21`). Where work is stuck: who to ask (Stuck now split by Admin), waiting by age, open work by stage. | Locked Reports design, page 5. | tag `v3.10.0`, PR #211 |
 | 7 Dec 2026 | **Released `v3.9.0`** (owner tagged `6013c021`). Client work: By client ordered by need, the client page as locked. | Locked Reports design. | tag `v3.9.0`, PR #210 |
@@ -39,17 +66,24 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | Decision | Where |
 |---|---|---|
-| 30 Nov 2026 | **v3.1 samples approved** (the end-of-day report, the morning message with the escalated marker). The morning message **also arrives as a phone push** that opens Today: the only new channel; quiet hours apply. | Chat; samples `docs/handoff/samples/v31-*.png` on `phase-v31-one-truth` |
-| 30 Nov 2026 | **Redesign samples approved** (Today, the morning message, the end-of-day report, the shared definitions, the no-accidental-taps rules). The builder's spec is `docs/handoff/one-truth-spec.md`. | Chat; samples page v3 |
-| 30 Nov 2026 | **Owner as a client's assignee: reading confirmed, building now** for v3.0.1 (Owner in the picker; Active allowed; reminders not escalations; no self-notification; only the Owner assigns; an Owner card in By Admin). | #89 owner confirmation; branch `feat-owner-assignee` |
-| 30 Nov 2026 | **By Admin on a laptop: two Admin cards per row** (one column on phones). Plus the **no accidental taps** rules for every redesigned screen: 44 px targets, gaps, a row never decides, "Approve all" through a confirm sheet, nothing moves while loading. | Chat; samples page "No accidental taps" and "Laptop samples" |
-| 30 Nov 2026 | **By Admin view approved** as in the re-cut sample, with the add-up rules: Done + Overdue + On track + On hold = Planned; earlier overdue on its own line; one "on time" format. | #89 / chat, sample `docs/handoff/samples/v30-by-admin-v2-*.png` on `phase-v30-reports` |
-| 30 Nov 2026 | **Client summary: the trimmed design** chosen: an overdue headline, the add-up bar, one line of extras; the seven rows removed. | Sample 2 in "MaxOff Redesign Samples" |
-| 30 Nov 2026 | Faster CI, the free part first | #89 7276829775 |
-| 30 Nov 2026 | Reports must be visual; every report change gets a sample first | #89 7276747719 |
-| 30 Nov 2026 | The Owner can be a client's assignee | #89 7275905224 |
-| 29 Nov 2026 | "By Admin" view in Reports → Client work | #89 7252669735 |
+| 22 Dec 2026 | The calm Today, the calm Approvals (the Owner's), one Uploads place, the page inside a task, two-step sign-in (optional, off by default), the Me page, and the new look at the very end. | `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026" |
+| 17 Dec 2026 | The facts people can still skip when they enter work (the data-entry gaps): the owner picks the order. | `docs/PROGRESS.md`, "Owner decisions not yet built" |
+
+### Built since
+
+| Date | Decision | Where | Built in |
+|---|---|---|---|
+| 30 Nov 2026 | **v3.1 samples approved** (the end-of-day report, the morning message with the escalated marker). The morning message **also arrives as a phone push** that opens Today: the only new channel; quiet hours apply. | Chat; samples `docs/handoff/samples/v31-*.png` on `phase-v31-one-truth` | `v3.1.0` |
+| 30 Nov 2026 | **Redesign samples approved** (Today, the morning message, the end-of-day report, the shared definitions, the no-accidental-taps rules). The builder's spec is `docs/handoff/one-truth-spec.md`. | Chat; samples page v3 | `v3.1.0`, `v3.2.0` |
+| 30 Nov 2026 | **Owner as a client's assignee: reading confirmed, building now** for v3.0.1 (Owner in the picker; Active allowed; reminders not escalations; no self-notification; only the Owner assigns; an Owner card in By Admin). | #89 owner confirmation; branch `feat-owner-assignee` | `v3.0.1` |
+| 30 Nov 2026 | **By Admin on a laptop: two Admin cards per row** (one column on phones). Plus the **no accidental taps** rules for every redesigned screen: 44 px targets, gaps, a row never decides, "Approve all" through a confirm sheet, nothing moves while loading. | Chat; samples page "No accidental taps" and "Laptop samples" | `v4.1.0` (two cards a row) |
+| 30 Nov 2026 | **By Admin view approved** as in the re-cut sample, with the add-up rules: Done + Overdue + On track + On hold = Planned; earlier overdue on its own line; one "on time" format. | #89 / chat, sample `docs/handoff/samples/v30-by-admin-v2-*.png` on `phase-v30-reports` | `v3.0.1` |
+| 30 Nov 2026 | **Client summary: the trimmed design** chosen: an overdue headline, the add-up bar, one line of extras; the seven rows removed. | Sample 2 in "MaxOff Redesign Samples" | `v3.0.1` |
+| 30 Nov 2026 | Faster CI, the free part first | #89 7276829775 | PR #168 (30 Nov), then PR #235 (19 Dec) |
+| 30 Nov 2026 | Reports must be visual; every report change gets a sample first | #89 7276747719 | `v3.4.0` to `v3.13.0`, `v4.1.0` |
+| 30 Nov 2026 | The Owner can be a client's assignee | #89 7275905224 | `v3.0.1` |
+| 29 Nov 2026 | "By Admin" view in Reports → Client work | #89 7252669735 | `v3.0.1` |
 
 ## Samples waiting for the owner's OK
 
-- None. Every sample shown on 30 Nov is approved.
+- 22 Dec 2026: none. The calm Calendar and Tasks are being drawn. The current list is in `docs/PROGRESS.md`, "Waiting on the owner".

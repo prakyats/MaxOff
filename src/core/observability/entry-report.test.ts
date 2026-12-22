@@ -64,10 +64,12 @@ describe("the Worker entry's error report (the 1101, issue #52)", () => {
 
   it("passes an answer through untouched and reports nothing", async () => {
     const answer = new Response("ok", { status: 201 });
-    const { reporter, calls } = recorder();
+    const { reporter, calls, order } = recorder();
     const worker = withEntryReport({ fetch: () => answer, scheduled: () => undefined }, reporter);
     await expect(worker.fetch(request(), env, ctx)).resolves.toBe(answer);
     expect(calls).toHaveLength(0);
+    // A normal request never waits on the 2 s flush (fix-startup-crash step 1).
+    expect(order).toEqual([]);
   });
 
   it("reports a scheduled failure with its cron, then rethrows", async () => {

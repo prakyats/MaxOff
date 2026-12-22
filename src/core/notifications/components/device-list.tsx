@@ -26,6 +26,8 @@ export function DeviceList({ rows }: { rows: readonly DeviceRow[] }) {
   const [here, setHere] = useState<string | null | undefined>(undefined);
   const [removing, setRemoving] = useState<DeviceRow | null>(null);
 
+  // Asked again with every new list: this browser may join it while the page is open, stored by the
+  // check after the page (`PushSync`) or by "Turn on here".
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -41,7 +43,7 @@ export function DeviceList({ rows }: { rows: readonly DeviceRow[] }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [rows]);
 
   if (rows.length === 0) {
     return (
