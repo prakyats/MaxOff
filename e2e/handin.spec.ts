@@ -1130,6 +1130,45 @@ test.describe("adding files (fake Google)", () => {
     await expect(fileRow(page, "quick.jpg")).toContainText("In Drive");
   });
 
+  test("changes asked for, MaxOff never closed: the next version starts empty, and takes the same file again", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "second version");
+    await addFiles(page, [{ name: "first.jpg", bytes: 1600 }]);
+    await inDrive(page, "first.jpg");
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: null });
+    await rpcAs(USERS.admin.email, USERS.admin.password, "task_review_files", {
+      p_task_id: taskId,
+      p_reason: "Once more",
+      p_file_ids: [],
+    });
+
+    // Away to another screen, and back to the task through the menu: nothing is loaded anew.
+    await page.locator('a[href="/my-day"]:visible').first().click();
+    await expect(page).toHaveURL(/\/my-day$/);
+    await page.locator('a[href="/tasks"]:visible').first().click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.locator(`a[href="/tasks/${taskId}"]:visible`).first().click();
+    await uploadsReady(page);
+    await expect(place(page)).toContainText("Once more");
+    // Version 1's file is behind its own row, and none of it stands on the new one.
+    await expect(fileRow(page, "first.jpg")).toHaveCount(0);
+    await addFiles(page, [{ name: "first.jpg", bytes: 1600 }]);
+    await inDrive(page, "first.jpg");
+    await expect
+      .poll(() =>
+        serviceSelect<{ version: number; state: string }>(
+          `handin_files?task_id=eq.${taskId}&select=version,state&order=version`,
+        ),
+      )
+      .toEqual([
+        { version: 1, state: "done" },
+        { version: 2, state: "done" },
+      ]);
+    expect(await fakeFile("v2 - first.jpg")).toBeDefined();
+  });
+
   test("a colleague got the same file in first: said by name, and theirs is there", async ({
     page,
   }, info) => {
