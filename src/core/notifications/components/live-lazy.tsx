@@ -13,9 +13,10 @@ import type { LiveUpdatesProps } from "./live-updates";
  * explains (a Suspense boundary in the shell stopped the view transitions).
  *
  * **Last in its turn** (`idle-queue.ts`), never straight from the effect: evaluating the client is
- * one long task, and it landed under a phone's first tap. Nothing is missed while it waits: the
- * first join catches up on whatever came between the server's count and the join
- * (`catchUpRefreshes`).
+ * one long task, and it landed under a phone's first tap. While it waits, no alert is missed: the
+ * first join asks for the count again (`catchUpRefreshes`). A task or a day changed in that moment
+ * sends no event, so a day screen shows it with the next change or when it is next read, as it
+ * always did between the page and the join.
  */
 export function LiveUpdatesLazy(props: LiveUpdatesProps) {
   const [Live, setLive] = useState<ComponentType<LiveUpdatesProps> | null>(null);

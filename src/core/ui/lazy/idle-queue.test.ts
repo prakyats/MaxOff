@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { inTurn as InTurn } from "./idle-queue";
+import { type inTurn as InTurn, TURN_WAIT_MS } from "./idle-queue";
 import { LAZY_FAILED_EVENT } from "./lazy-failed";
 
 /**
@@ -105,6 +105,29 @@ describe("inTurn: the after-page parts, one idle moment each", () => {
     expect(loaded).toEqual(["never arrives"]);
     await vi.advanceTimersByTimeAsync(1);
     expect(loaded).toEqual(["never arrives", "asked at 500"]);
+  });
+
+  it("ends a turn whose download hangs: a part that asks later still gets an idle moment", async () => {
+    const hung = slow("hung");
+    inTurn(hung.load, {});
+    await idleMoment();
+    expect(loaded).toEqual(["hung"]);
+    await vi.advanceTimersByTimeAsync(TURN_WAIT_MS);
+    inTurn(part("later"), {});
+    await idleMoment();
+    expect(loaded, "at the next idle moment, not at its own deadline").toEqual(["hung", "later"]);
+    // Should the hung one still arrive, its old turn takes nothing from the one running now.
+    const now = slow("now");
+    inTurn(now.load, {});
+    await idleMoment();
+    hung.arrive();
+    inTurn(part("last"), {});
+    await settle();
+    expect(idle, "one turn at a time, still").toHaveLength(0);
+    now.arrive();
+    await settle();
+    await idleMoment();
+    expect(loaded).toEqual(["hung", "later", "now", "last"]);
   });
 
   it("loads a part once, when its deadline and its turn meet", async () => {

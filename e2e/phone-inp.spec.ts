@@ -5,7 +5,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { systemClock } from "../src/core/time";
 import { hydrated, storageStateFor } from "./helpers";
 
 /**
@@ -210,22 +209,33 @@ test.describe("nothing heavy lands on a tap", () => {
     page,
   }) => {
     const chunk = realtimeChunk();
-    const asked: number[] = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname.endsWith(`/${chunk}`))
-        asked.push(systemClock().getTime());
-    });
     // A page that is never idle: only a part's own deadline (`TURN_WAIT_MS`, 2 s) lets it load.
+    // Both moments are the page's own (its clock, its mark), so a busy test run changes neither.
     await page.addInitScript(() => {
       window.requestIdleCallback = () => 0;
+      new MutationObserver((_, observer) => {
+        if (!document.documentElement.hasAttribute("data-chrome")) return;
+        observer.disconnect();
+        performance.mark("page-live");
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-chrome"] });
     });
     await page.goto("/today");
-    await hydrated(page);
-    await expect(page.locator('[data-slot="loading-state"]')).toHaveCount(0);
-    const live = systemClock().getTime();
-    expect(asked, "not asked for while the page hydrates").toEqual([]);
-    await expect.poll(() => asked.length, { message: "never lost" }).toBe(1);
-    expect(asked[0]! - live, "well after the page's first second").toBeGreaterThan(1_000);
+    const times = () =>
+      page.evaluate((file) => {
+        const starts = (entries: PerformanceEntryList) => entries.map((entry) => entry.startTime);
+        return {
+          live: starts(performance.getEntriesByName("page-live")),
+          asked: starts(
+            performance
+              .getEntriesByType("resource")
+              .filter((entry) => new URL(entry.name).pathname.endsWith(`/${file}`)),
+          ),
+        };
+      }, chunk);
+    await expect.poll(async () => (await times()).asked.length, { message: "never lost" }).toBe(1);
+    const { live, asked } = await times();
+    expect(live).toHaveLength(1);
+    expect(asked[0]! - live[0]!, "well after the page's first second").toBeGreaterThan(1_000);
   });
 });
 

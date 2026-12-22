@@ -10,16 +10,18 @@ import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
  * formatter 60–95 ms, and each part's own render follows. So they go **one at a time**: each turn
  * waits for an idle moment, and the next one for the turn before it to have loaded.
  *
- * Three rules keep a part from ever being later than it was before the queue:
+ * Taking turns costs a slow network a little: a part whose chunk could have come beside another's
+ * now asks after it. Three rules keep that small:
  *
  * - **What someone may tap goes first** (`rank`): a part whose stand-in is on screen (More, a ⋯,
  *   the ⓘ), then the parts that draw nothing yet, then the live bell.
  * - **One loader, one turn** (`key`): forty rows' ⋯ menus are one chunk, not forty turns.
  * - **Nobody waits past `wait`**, counted from when the part asked: a chunk still on its way over a
- *   slow network, or a page that is never idle, holds no other part back longer than that.
+ *   slow network, or a page that is never idle, holds no other part back longer than that. A turn
+ *   itself ends after `TURN_WAIT_MS`, so a download that hangs holds back nobody who asks later.
  */
 
-/** The longest a part waits for its turn (a busy page still gets its parts). */
+/** The longest a part waits for its turn, and the longest a turn lasts. */
 export const TURN_WAIT_MS = 2_000;
 /** Where the browser cannot say when it is idle (Safari): a short wait after the page instead. */
 const NO_IDLE_WAIT_MS = 200;
@@ -78,10 +80,16 @@ function nextTurn(): void {
     );
     // Nobody left: each has gone (its screen was left) or loaded at its own deadline.
     const turn = first ? waiting.filter((part) => part.key === first.key) : [];
-    void Promise.all(turn.map(start)).then(() => {
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      window.clearTimeout(limit);
       taking = false;
       nextTurn();
-    });
+    };
+    const limit = window.setTimeout(end, TURN_WAIT_MS);
+    void Promise.all(turn.map(start)).then(end);
   }, oldest.asked);
 }
 
