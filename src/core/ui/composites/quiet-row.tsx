@@ -149,7 +149,7 @@ export function WorkingRow({
         {line ? (
           <span
             data-slot="row-state"
-            className={cn("text-xs tabular-nums [overflow-wrap:anywhere]", TONES[tone])}
+            className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}
           >
             {line}
           </span>
@@ -197,7 +197,7 @@ export function DetailRow({
       {mark}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm font-medium [overflow-wrap:anywhere]">{title}</span>
-        <span className={cn("text-xs tabular-nums [overflow-wrap:anywhere]", TONES[tone])}>
+        <span className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}>
           {line}
         </span>
         {note ? (

@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  ExternalLinkIcon,
-  LinkIcon,
-  PlusIcon,
-  UploadIcon,
-  XIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, LinkIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 
@@ -231,7 +225,7 @@ export function UploadsCard(props: UploadsCardProps) {
             ) : null}
           </Head>
           {props.asked}
-          <ul className="flex min-w-0 flex-col pb-2" aria-label="Uploads" data-slot="uploads-list">
+          <ul className="flex min-w-0 flex-col pb-2" aria-label="Files" data-slot="uploads-list">
             <FileRows
               rows={files.rows}
               recent={files.recent}
@@ -324,7 +318,7 @@ export function UploadsCard(props: UploadsCardProps) {
         </div>
       ) : null}
 
-      {ways.link ? (
+      {ways.link || live ? (
         <AfterPage
           load={loadWindow}
           props={{

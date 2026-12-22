@@ -4,27 +4,20 @@ import type { UploadCard, UploadCardUploader, UploaderSheetFile } from "../domai
 import {
   activityWords,
   bytesOf,
-  cardChip,
   cardIsMoving,
-  cardShown,
-  cardSummary,
   checkBeforeOpening,
   driveFileUrl,
-  driveFolderUrl,
+  everyoneSent,
   fileChip,
   fileLine,
   fileNotes,
   fileTag,
-  peopleWords,
-  receivedCopy,
-  receivedTotals,
   removedGroupWords,
+  senderFacts,
+  senderWord,
   sheetGroups,
   stoppedLine,
-  uploaderChips,
-  uploaderFilesLine,
   uploaderProgress,
-  closedSummary,
 } from "../domain/card-view";
 
 // 18 Nov 2026, 2:30 pm IST.
@@ -108,22 +101,6 @@ function file(over: Partial<UploaderSheetFile> = {}): UploaderSheetFile {
 
 const NBSP = String.fromCharCode(160);
 
-describe("the card is drawn", () => {
-  it("before a link only where Get upload link can work", () => {
-    const none = card({ state: "none", link: null });
-    expect(cardShown(none, "in_progress")).toBe(true);
-    expect(cardShown(none, "changes_requested")).toBe(true);
-    expect(cardShown({ ...none, driveState: "needs_reconnect" }, "todo")).toBe(true);
-    expect(cardShown({ ...none, driveState: "disconnected" }, "todo")).toBe(false);
-    expect(cardShown(none, "submitted")).toBe(false);
-    expect(cardShown(none, "completed")).toBe(false);
-  });
-  it("always once the task has had a link, its history stays", () => {
-    expect(cardShown(card({ state: "stopped" }), "completed")).toBe(true);
-    expect(cardShown(card({ state: "stopped" }), "cancelled")).toBe(true);
-  });
-});
-
 describe("the card's words", () => {
   it("bytes share a unit where they can", () => {
     expect(bytesOf(3_100_000_000, 5_400_000_000)).toBe("2.9 of 5 GB");
@@ -134,20 +111,6 @@ describe("the card's words", () => {
     expect(activityWords(ago(18), NOW)).toBe("18 min ago");
     expect(activityWords("2026-11-18T07:44:00.000Z", NOW)).toBe("1:14 pm");
     expect(activityWords("2026-11-17T12:10:00.000Z", NOW)).toBe("17 Nov, 5:40 pm");
-  });
-  it("the summary counts the shown link's people, files received of all, and data", () => {
-    const c = card({
-      files: 43,
-      bytes: 51_900_000_000,
-      uploaders: [
-        uploader({ filesDone: 8, filesUploading: 2, filesHeld: 0, filesFailed: 2 }),
-        uploader({ id: "u2", filesDone: 4, filesFailed: 1, filesUploading: 4 }),
-        uploader({ id: "u3", filesDone: 31 }),
-        uploader({ id: "old", currentLink: false, filesDone: 9 }),
-      ],
-    });
-    expect(cardSummary(c)).toBe("3 people · 43 of 52 files · 48.3 GB");
-    expect(cardSummary(card())).toBeNull();
   });
   it("a row's bytes while files are still to send say what arrived, the bar by files (W3)", () => {
     // The walk: 3 of 41 in, the started files' 2.1 MB known, 38 not started yet.
@@ -179,99 +142,6 @@ describe("the card's words", () => {
     });
   });
 
-  it("a closed link counts its never-sent files on their own line (re-check, step 10/11)", () => {
-    const stopped = uploader({ filesDone: 286, declaredFiles: 379, bytesDone: 822 * 1024 ** 2 });
-    expect(uploaderFilesLine(stopped, false)).toBe("286 of 379 done · 93 not sent");
-    expect(uploaderFilesLine(stopped, true)).toBe("286 of 379 done · 93 still to send");
-  });
-
-  it("a closed card's headline counts every link's files (re-check, step 11)", () => {
-    const c = card({
-      state: "stopped",
-      files: 0,
-      bytes: 0,
-      people: 0,
-      uploaders: [
-        uploader({
-          id: "old",
-          currentLink: false,
-          filesDone: 285,
-          filesRemoved: 1,
-          bytesDone: 822 * 1024 ** 2,
-        }),
-      ],
-    });
-    // v4.5.1 F2: the removed file is not received; it has its own words.
-    expect(closedSummary(c)).toBe("285 files · 822 MB from 1 person · 1 removed in Drive");
-    expect(closedSummary(card({ state: "stopped", uploaders: [] }))).toBe("No files received");
-  });
-
-  it("a row's files line: removed in Drive is not received, it has its own words (v4.5.1 F2)", () => {
-    expect(
-      uploaderFilesLine(
-        uploader({
-          filesDone: 7,
-          filesRemoved: 1,
-          filesUploading: 2,
-          filesHeld: 1,
-          filesFailed: 1,
-        }),
-      ),
-    ).toBe("7 of 11 done · 2 in progress · 1 waiting for space · 1 failed · 1 removed in Drive");
-    expect(uploaderFilesLine(uploader({ filesDone: 31 }))).toBe("31 of 31 done");
-    // The owner's staging check: a binned folder's 118, then the same 118 again.
-    expect(uploaderFilesLine(uploader({ filesDone: 118, filesRemoved: 118 }))).toBe(
-      "118 of 118 done · 118 removed in Drive",
-    );
-    // Everything removed and nothing sent again: no "0 of 0 done".
-    expect(uploaderFilesLine(uploader({ filesRemoved: 3 }))).toBe("3 removed in Drive");
-  });
-
-  it("the headline leaves removed files out and names them (v4.5.1 F2)", () => {
-    const c = card({
-      files: 118,
-      bytes: 363 * 1024 ** 2,
-      uploaders: [
-        uploader({
-          filesDone: 118,
-          filesRemoved: 118,
-          bytesDone: 363 * 1024 ** 2,
-          bytesTotal: 363 * 1024 ** 2,
-        }),
-      ],
-    });
-    expect(cardSummary(c)).toBe("1 person · 118 of 118 files · 363 MB · 118 removed in Drive");
-    expect(
-      uploaderProgress(uploader({ filesDone: 118, filesRemoved: 118, declaredFiles: 300 })),
-    ).toMatchObject({
-      done: 118,
-      total: 182,
-    });
-  });
-  it("a row's chips: Stuck (red) wins over Uploading; a name not on the task is never shown (owner, 10 Dec); said done or looks finished", () => {
-    expect(uploaderChips(uploader({ filesUploading: 2 }), NOW)).toEqual([
-      { label: "Uploading", tone: "info" },
-    ]);
-    expect(
-      uploaderChips(uploader({ filesUploading: 1, stuckSince: ago(18), onTask: false }), NOW),
-    ).toEqual([{ label: "Stuck 18 min", tone: "danger" }]);
-    expect(uploaderChips(uploader({ saidDoneAt: ago(5), looksFinished: true }), NOW)).toEqual([
-      { label: 'Said "I\'m done"', tone: "success" },
-    ]);
-    expect(uploaderChips(uploader({ looksFinished: true }), NOW)).toEqual([
-      { label: "Looks finished", tone: "attention" },
-    ]);
-  });
-  it("the header chip follows the card's state and how the link stopped", () => {
-    expect(cardChip(card())).toEqual({ label: "Link active", tone: "info" });
-    expect(cardChip(card({ state: "looks_finished" }))?.label).toBe("Looks finished");
-    expect(cardChip(card({ state: "none", link: null }))).toBeNull();
-    const stopped = card({ state: "stopped" });
-    expect(cardChip(stopped)).toEqual({ label: "Link stopped", tone: "neutral" });
-    expect(
-      cardChip({ ...stopped, link: { ...stopped.link!, stopReason: "files_received" } }),
-    ).toEqual({ label: "All files received", tone: "success" });
-  });
   it("the stopped line names who closed it, 'you' for the viewer", () => {
     const base = card({ state: "stopped" });
     const link = { ...base.link!, stoppedAt: "2026-11-18T12:10:00.000Z" };
@@ -294,7 +164,6 @@ describe("the card's words", () => {
     expect(stoppedLine(card(), null)).toBeNull();
   });
   it("Drive addresses are Google's own pages, ids encoded", () => {
-    expect(driveFolderUrl("abc_1-x")).toBe("https://drive.google.com/drive/folders/abc_1-x");
     expect(driveFileUrl("a/b")).toBe("https://drive.google.com/file/d/a%2Fb/view");
   });
 });
@@ -370,103 +239,146 @@ describe("a file on the uploader's sheet", () => {
   });
 });
 
-describe("All files received", () => {
-  const c = card({
-    files: 52,
-    bytes: 55_700_000_000,
-    uploaders: [
-      uploader({ name: "Sam", filesDone: 12, bytesDone: 12_000_000_000 }),
-      uploader({
-        id: "u2",
-        name: "Alex",
-        filesDone: 9,
-        filesUploading: 1,
-        bytesDone: 9_000_000_000,
+/** v5.5: a word on the calm card, and everything else one tap in. */
+describe("a sender on the calm card: a word only while something isn't in", () => {
+  const word = (over: Partial<UploadCardUploader>, linkOpen = true) =>
+    senderWord(uploader(over), NOW, linkOpen);
+
+  it("says nothing once everything is in", () => {
+    expect(word({ filesDone: 24, saidDoneAt: ago(5) })).toBeNull();
+    expect(word({ filesDone: 24, declaredFiles: 24 })).toBeNull();
+    expect(word({ filesDone: 24, saidDoneAt: ago(5) }, false)).toBeNull();
+  });
+
+  it("is uploading while files move, or are still to start", () => {
+    expect(word({ filesDone: 6, filesUploading: 3 })).toEqual({
+      word: "Uploading",
+      kind: "coming",
+    });
+    // Between two files of a big batch: 713 more were declared.
+    expect(word({ filesDone: 44, declaredFiles: 757, lastActivityAt: ago(2) })?.kind).toBe(
+      "coming",
+    );
+  });
+
+  it("is stuck once nothing has moved for 15 minutes", () => {
+    expect(word({ filesDone: 6, filesNotFinished: 1, stuckSince: ago(18) })).toEqual({
+      word: "Stuck",
+      kind: "stuck",
+    });
+    // The page was closed with files never started: no file is "uploading", yet they aren't coming.
+    expect(word({ filesDone: 40, declaredFiles: 757, lastActivityAt: ago(16) })?.kind).toBe(
+      "stuck",
+    );
+  });
+
+  it("waits for room in Drive, and says what failed", () => {
+    expect(word({ filesDone: 2, filesHeld: 3, filesUploading: 1 })).toEqual({
+      word: "Waiting for space",
+      kind: "held",
+    });
+    expect(word({ filesDone: 2, filesFailed: 1 })).toEqual({ word: "1 failed", kind: "failed" });
+  });
+
+  it("on a stopped link counts what was never sent, and raises no alarm", () => {
+    expect(word({ filesDone: 372, filesUploading: 3, stuckSince: ago(23) }, false)).toEqual({
+      word: "3 not sent",
+      kind: "missing",
+    });
+    expect(word({ filesDone: 286, declaredFiles: 379 }, false)?.word).toBe("93 not sent");
+  });
+});
+
+describe("a sender in full", () => {
+  const facts = (over: Partial<UploadCardUploader>, linkOpen = true) =>
+    senderFacts(uploader(over), NOW, linkOpen);
+  const GB = 1024 ** 3;
+
+  it("how far, how much, and when it last moved", () => {
+    expect(
+      facts({
+        filesDone: 6,
+        filesUploading: 3,
+        bytesDone: 12.8 * GB,
+        bytesTotal: 19.2 * GB,
+        lastActivityAt: ago(5),
       }),
-      uploader({ id: "u3", name: "Jordan", filesDone: 31, bytesDone: 34_700_000_000 }),
-    ],
+    ).toBe("6 of 9 files · 12.8 of 19.2 GB · 5 min ago");
   });
-  it("on every link, without removed files, one person across links (v4.5.1 F7, F8)", () => {
-    // The walk: one tester on two links, 118 of the first link's files removed in Drive.
-    const walk = card({
-      state: "stopped",
-      files: 0,
-      bytes: 0,
-      uploaders: [
-        uploader({
-          id: "a",
-          linkId: "l1",
-          currentLink: false,
-          name: "Walk Tester",
-          filesDone: 7,
-          filesRemoved: 118,
-          bytesDone: 99 * 1024 ** 2,
-        }),
-        uploader({
-          id: "b",
-          linkId: "l2",
-          currentLink: true,
-          name: "walk tester ",
-          filesDone: 118,
-          bytesDone: 363 * 1024 ** 2,
-        }),
-      ],
-    });
-    expect(closedSummary(walk)).toBe("125 files · 462 MB from 1 person · 118 removed in Drive");
-    expect(
-      receivedCopy({ card: walk, taskTitle: "T", markDoneFor: null, primaryName: "Jo" }).facts,
-    ).toBe("125 files · 462 MB from Walk Tester · 118 removed in Drive");
-    // Accents and case are one name; two devices with one name on one link stay two people.
-    const two = card({
-      uploaders: [
-        uploader({ id: "x", linkId: "l1", name: "José", filesDone: 1 }),
-        uploader({ id: "y", linkId: "l2", name: "JOSE", filesDone: 1 }),
-        uploader({ id: "z", linkId: "l2", name: "jose", filesDone: 1 }),
-      ],
-    });
-    expect(receivedTotals(two).people).toHaveLength(2);
+
+  it("a big batch never looks nearly done (walk fix F2)", () => {
+    expect(facts({ filesDone: 40, filesUploading: 4, declaredFiles: 757, bytesDone: 2 * GB })).toBe(
+      "40 of 757 files · 2 GB so far · just now",
+    );
+    // A declare smaller than what is known never lowers the count.
+    expect(facts({ filesDone: 10, declaredFiles: 4, bytesDone: GB })).toBe(
+      "10 files · 1 GB · just now",
+    );
   });
-  it("as the freelancer's coordinator: stops and marks Done for them", () => {
+
+  it("all in: the total, and that they said so", () => {
+    expect(facts({ filesDone: 24, bytesDone: 38.6 * GB, saidDoneAt: ago(18) })).toBe(
+      '24 files · 38.6 GB · said "I\'m done" 18 min ago',
+    );
+    expect(facts({ filesDone: 1, bytesDone: GB })).toBe("1 file · 1 GB · just now");
+  });
+
+  it("what is wrong comes before the time", () => {
     expect(
-      receivedCopy({
-        card: c,
-        taskTitle: "Brand reel",
-        markDoneFor: "Jordan",
-        primaryName: "Jordan",
+      facts({
+        filesDone: 7,
+        filesUploading: 2,
+        filesHeld: 1,
+        filesFailed: 1,
+        filesRemoved: 1,
+        hiddenSkipped: 412,
+        bytesDone: GB,
+        bytesTotal: 2 * GB,
       }),
-    ).toEqual({
-      description:
-        "This stops the upload link and marks Brand reel Done for Jordan. It then goes for approval as usual.",
-      facts: "52 files · 51.9 GB from Sam, Alex and Jordan",
-      stillUploading:
-        '1 file is still uploading from Alex. If it finishes, it\'s kept and marked "arrived after the link stopped".',
-      confirm: "Received, mark Done",
-    });
-  });
-  it("as the primary owner themself: no 'for'", () => {
-    expect(
-      receivedCopy({ card: c, taskTitle: "Brand reel", markDoneFor: "", primaryName: "Asha" })
-        .description,
     ).toBe(
-      "This stops the upload link and marks Brand reel Done. It then goes for approval as usual.",
+      "7 of 11 files · 1 of 2 GB · 1 waiting for space · 1 failed · 1 removed in Drive · 412 hidden files skipped · just now",
+    );
+    expect(facts({ filesDone: 2, filesNotFinished: 1, stuckSince: ago(18) })).toContain(
+      "stuck 18 min",
     );
   });
-  it("with a Crew primary: the primary is told", () => {
-    const copy = receivedCopy({
-      card: c,
-      taskTitle: "Brand reel",
-      markDoneFor: null,
-      primaryName: "Jo",
-    });
-    expect(copy.description).toBe(
-      'This stops the upload link. Jo (the task\'s primary owner) gets "Files received for Brand reel: mark it done".',
+
+  it("a stopped link: what was never sent", () => {
+    expect(facts({ filesDone: 286, declaredFiles: 379, bytesDone: 822 * 1024 ** 2 }, false)).toBe(
+      "286 of 379 files · 822 MB received · 93 not sent · just now",
     );
-    expect(copy.confirm).toBe("Files received");
   });
-  it("people past three are counted", () => {
-    expect(peopleWords(["A", "B", "C", "D"])).toBe("4 people");
-    expect(peopleWords(["A", "B"])).toBe("A and B");
-    expect(peopleWords([])).toBe("nobody yet");
+
+  it("removed files are not received (v4.5.1 F2)", () => {
+    // A binned folder's 118, then the same 118 again.
+    expect(facts({ filesDone: 118, filesRemoved: 118, bytesDone: 363 * 1024 ** 2 })).toBe(
+      "118 files · 363 MB · 118 removed in Drive · just now",
+    );
+    expect(facts({ filesRemoved: 3 })).toBe("3 removed in Drive · just now");
+  });
+});
+
+describe("everyone has finished: the one moment the card asks to stop the link", () => {
+  const done = { filesDone: 3, saidDoneAt: ago(1) };
+  const sent = (...senders: Partial<UploadCardUploader>[]) =>
+    everyoneSent(
+      card({ uploaders: senders.map((one, index) => uploader({ id: `u${index}`, ...one })) }),
+    );
+
+  it("when each said so, or went quiet with everything in", () => {
+    expect(sent(done, { filesDone: 9, looksFinished: true })).toBe(true);
+  });
+
+  it("not while someone may still be sending", () => {
+    expect(sent(done, { filesDone: 9 })).toBe(false);
+    expect(sent(done, { filesDone: 1, filesUploading: 1, saidDoneAt: ago(1) })).toBe(false);
+    expect(sent(done, { filesDone: 1, filesHeld: 1, saidDoneAt: ago(1) })).toBe(false);
+    expect(sent()).toBe(false);
+  });
+
+  it("only on the link that works, whatever came by an earlier one", () => {
+    expect(sent(done, { currentLink: false, filesDone: 1, filesUploading: 1 })).toBe(true);
+    expect(everyoneSent(card({ state: "stopped", uploaders: [uploader(done)] }))).toBe(false);
   });
 });
 
@@ -480,54 +392,8 @@ describe("the card re-reads itself only while something moves", () => {
   });
 });
 
-describe("a big batch never looks nearly done (walk fix F2)", () => {
-  it("counts the files the page declared, with the rest still to send", () => {
-    const u = uploader({ filesDone: 40, filesUploading: 4, declaredFiles: 757 });
-    expect(uploaderFilesLine(u)).toBe("40 of 757 done · 4 in progress · 713 still to send");
-  });
-  it("without a declare (an older page), the files known", () => {
-    expect(uploaderFilesLine(uploader({ filesDone: 3, filesUploading: 1 }))).toBe(
-      "3 of 4 done · 1 in progress",
-    );
-  });
-  it("a declare smaller than what is known never lowers the count", () => {
-    expect(uploaderFilesLine(uploader({ filesDone: 10, declaredFiles: 4 }))).toBe("10 of 10 done");
-  });
-});
-
-describe("a sender who went away, and hidden files skipped (walk fixes N2, R3)", () => {
-  it("files stopped for 15 minutes read as not finished, never in progress for ever", () => {
-    expect(uploaderFilesLine(uploader({ filesDone: 372, filesNotFinished: 3 }))).toBe(
-      "372 of 375 done · 3 not finished",
-    );
-  });
-  it("says how many hidden files the page left out", () => {
-    expect(uploaderFilesLine(uploader({ filesDone: 345, hiddenSkipped: 412 }))).toBe(
-      "345 of 345 done · 412 hidden files skipped",
-    );
-  });
-});
-
-describe("a closed link's rows (walk K3)", () => {
-  it("no chips, and nothing in progress: not finished", () => {
-    const u = uploader({
-      filesDone: 372,
-      filesUploading: 3,
-      stuckSince: ago(23),
-      saidDoneAt: ago(30),
-    });
-    // Calm (design 4): no chip at all; "said I'm done" is plain words in the line.
-    expect(uploaderChips(u, NOW, false)).toEqual([]);
-    expect(uploaderFilesLine(u, false)).toBe('372 of 375 done · 3 not finished · said "I\'m done"');
-  });
-  it("an open link keeps its alarm", () => {
-    const u = uploader({ filesUploading: 3, stuckSince: ago(23) });
-    expect(uploaderChips(u, NOW)[0]?.tone).toBe("danger");
-  });
-});
-
 describe("walk fixes, 10 Dec 2026", async () => {
-  const { browserWords, maskedLink, nameParts } = await import("../domain/card-view");
+  const { browserWords, nameParts } = await import("../domain/card-view");
 
   it("cuts a long name in the middle, keeping its ending; never a name to check first", () => {
     expect(nameParts("A001_C002_0101XY_001.mov")).toEqual({
@@ -538,12 +404,6 @@ describe("walk fixes, 10 Dec 2026", async () => {
     expect(nameParts("holiday_video_from_the_beach_trip.mp4.exe")).toBeNull();
     // Emoji and other wide characters are never split in half.
     expect(nameParts("🎬".repeat(30))?.tail).toBe("🎬".repeat(12));
-  });
-
-  it("masks the link's secret part", () => {
-    expect(maskedLink("https://app.example.in")).toBe("app.example.in/upload#…");
-    expect(maskedLink(undefined)).toBe("/upload#…");
-    expect(maskedLink("not a url")).toBe("/upload#…");
   });
 
   it("says a browser in words", () => {

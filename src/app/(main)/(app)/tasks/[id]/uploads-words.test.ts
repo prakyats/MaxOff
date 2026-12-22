@@ -13,9 +13,9 @@ const choices = (more: Partial<UploadChoices> = {}): UploadChoices => ({
   ...more,
 });
 
-describe("the empty card says only the ways the viewer has", () => {
+describe("the empty card names the choice, or lets the one button speak", () => {
   it.each([
-    ["the Crew", choices({ files: shown }), "Upload your files."],
+    ["the Crew", choices({ files: shown }), "No files yet."],
     [
       "the task's Admin",
       choices({ files: shown, link: shown }),
@@ -44,7 +44,9 @@ describe("one quiet line where the button would be", () => {
       href: null,
       link: null,
     });
-    expect(heldWords({ ...base, managesDrive: true, choices: given, drive: "needs_reconnect" })).toEqual({
+    expect(
+      heldWords({ ...base, managesDrive: true, choices: given, drive: "needs_reconnect" }),
+    ).toEqual({
       words: "Google Drive needs reconnecting.",
       href: "/settings/drive",
       link: "Reconnect",

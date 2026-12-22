@@ -199,7 +199,10 @@ export function outcomeWords(name: string, outcome: CleanupOutcome): { ok: boole
         );
       return outcome.ok
         ? said(true, "Moved to Drive's trash")
-        : said(false, `${name} is left out, but Drive didn't move it to the trash. Try again on the file.`);
+        : said(
+            false,
+            `${name} is left out, but Drive didn't move it to the trash. Try again on the file.`,
+          );
     case "untrash":
       if (outcome.gone)
         return said(
@@ -221,7 +224,10 @@ export function outcomeWords(name: string, outcome: CleanupOutcome): { ok: boole
           false,
           `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
         );
-      return said(false, `${name} is left out, but Drive didn't stop its upload. Try again on the file.`);
+      return said(
+        false,
+        `${name} is left out, but Drive didn't stop its upload. Try again on the file.`,
+      );
   }
 }
 

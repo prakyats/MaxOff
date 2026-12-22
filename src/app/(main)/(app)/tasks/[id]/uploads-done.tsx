@@ -12,9 +12,7 @@ import { filesWords, receivedWords } from "./uploads-words";
 export async function UploadsDoneSummary({ read: reading }: { read: Promise<HandinRead> }) {
   const read = await reading;
   const open = read.versions.find((version) => !version.handedIn) ?? null;
-  const inDrive = (open?.files ?? []).filter(
-    (file) => file.state === "done" && file.link === null,
-  );
+  const inDrive = (open?.files ?? []).filter((file) => file.state === "done" && file.link === null);
   const byLink = read.received?.files ?? open?.link?.files ?? 0;
   const wait = markDoneBlock(read.waiting);
   const sending = read.received?.more || (read.linkSending ?? 0) > 0;
