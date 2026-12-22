@@ -24,6 +24,7 @@ import {
   taskTypeId,
   USERS,
 } from "./helpers";
+import { ranBetween, watchLateFrames } from "./late-frames";
 
 /**
  * The instant skeleton (P2, ADR-0014; ARCHITECTURE §14 and §19). A tap shows its destination's
@@ -446,7 +447,7 @@ async function fingerTap(target: Locator): Promise<void> {
 }
 
 /** What a tap came to: the skeleton's time, and what happened when it never showed. */
-type TapOutcome = { ms: number | null; trace: string };
+type TapOutcome = { ms: number | null; trace: string; ran: string };
 
 /**
  * Taps `target` like a finger and returns how long after the finger went down `skeleton` was
@@ -507,7 +508,7 @@ async function tapUntilSkeleton(target: Locator, skeleton: string): Promise<TapO
       },
     )
     .catch(() => undefined);
-  return page.evaluate(() => {
+  const outcome = await page.evaluate(() => {
     const w = window as unknown as {
       __skeletonAt?: number | null;
       __tapAt?: number;
@@ -517,14 +518,21 @@ async function tapUntilSkeleton(target: Locator, skeleton: string): Promise<TapO
     const trace = w.__tapTrace
       ? `touch ${w.__tapAt == null ? "never seen" : "seen"}; click ${w.__tapTrace.click ?? "none"}; skeleton ${w.__tapTrace.hidden ? "in the page but hidden" : "never in the page"}; now at ${location.pathname}`
       : `the document was replaced (now at ${location.pathname})`;
-    return { ms: at == null ? null : Math.round(at), trace };
+    return { ms: at == null ? null : Math.round(at), trace, tapAt: w.__tapAt ?? null };
   });
+  const { ms, trace, tapAt } = outcome;
+  // What held the page between the finger and the skeleton, for a red to say (never a gate).
+  const ran = tapAt === null || ms === null ? "" : await ranBetween(page, tapAt, tapAt + ms);
+  return { ms, trace, ran };
 }
 
-function expectInstant(name: string, { ms, trace }: TapOutcome) {
+function expectInstant(name: string, { ms, trace, ran }: TapOutcome) {
   test.info().annotations.push({ type: "tap to skeleton", description: `${name}: ${ms} ms` });
+  test.info().annotations.push({ type: "tap to skeleton why", description: `${name}: ran ${ran}` });
   expect(ms, `${name}: the traced skeleton after the tap (${trace})`).not.toBeNull();
-  expect(ms!, `${name}: within ${INSTANT_MS} ms of the tap`).toBeLessThanOrEqual(INSTANT_MS);
+  expect(ms!, `${name}: within ${INSTANT_MS} ms of the tap (ran: ${ran})`).toBeLessThanOrEqual(
+    INSTANT_MS,
+  );
 }
 
 /**
@@ -652,6 +660,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
         await prep.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
         await prep.close();
         await runInstalled(page);
+        await watchLateFrames(page);
 
         // A warm visit: home, then Tasks, where the task's row is seen. Tasks' own row: home links
         // the task too, and stays on screen until Tasks commits (a row found there is gone a moment
@@ -788,6 +797,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
           await prep.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
           await prep.close();
           await runInstalled(page);
+          await watchLateFrames(page);
 
           // Tasks seen once: the worker keeps the task page's skeleton.
           await page.goto("/tasks");
@@ -877,6 +887,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
           await prep.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
           await prep.close();
           await runInstalled(page);
+          await watchLateFrames(page);
           await page.goto(USERS[role].home);
           await hydrated(page);
           await page.locator('[data-slot="bottom-nav"] a[href="/tasks"]').click();
@@ -976,6 +987,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
             await prep.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
             await prep.close();
             await runInstalled(page);
+            await watchLateFrames(page);
             await page.goto("/tasks");
             await hydrated(page);
             const row = page
@@ -1060,6 +1072,7 @@ test.describe("sign-out drops what the worker keeps", () => {
     // A session of this test's own: signing it out ends no other test's.
     await ownSession(page, USERS.staff.email, USERS.staff.password);
     await runInstalled(page);
+    await watchLateFrames(page);
 
     await page.goto("/my-day");
     await hydrated(page);

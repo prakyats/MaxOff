@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import { hydrated, storageStateFor } from "./helpers";
+import { ranBetween, watchLateFrames } from "./late-frames";
 
 /**
  * INP and long tasks on a phone profile (v2.0 X3 (c), the advisor on #89): each role's tabs at
@@ -25,10 +26,15 @@ const TABS: Record<Role, string[]> = {
 };
 const CPU_SLOWDOWN = 4;
 
+/** One event of a tap: when it came, when its handlers ran, and how long until the next paint. */
+type TapEvent = { id: number; ms: number; at: number; from: number; to: number };
+type Collected = { __long: number[]; __events: TapEvent[] };
+
 /** Starts collecting long tasks and interactions in the page (before any script runs). */
 async function observe(page: Page): Promise<void> {
+  await watchLateFrames(page);
   await page.addInitScript(() => {
-    const w = window as unknown as { __long: number[]; __events: { id: number; ms: number }[] };
+    const w = window as unknown as Collected;
     w.__long = [];
     w.__events = [];
     new PerformanceObserver((list) => {
@@ -36,7 +42,14 @@ async function observe(page: Page): Promise<void> {
     }).observe({ type: "longtask", buffered: true });
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as PerformanceEventTiming[]) {
-        if (entry.interactionId) w.__events.push({ id: entry.interactionId, ms: entry.duration });
+        if (!entry.interactionId) continue;
+        w.__events.push({
+          id: entry.interactionId,
+          ms: entry.duration,
+          at: entry.startTime,
+          from: entry.processingStart,
+          to: entry.processingEnd,
+        });
       }
     }).observe({ type: "event", durationThreshold: 16, buffered: true } as PerformanceObserverInit);
   });
@@ -45,13 +58,13 @@ async function observe(page: Page): Promise<void> {
 /** Forgets the interactions so far, so the next reading is the next tap's alone. */
 async function forget(page: Page): Promise<void> {
   await page.evaluate(() => {
-    (window as unknown as { __events: unknown[] }).__events = [];
+    (window as unknown as Collected).__events = [];
   });
 }
 
 async function read(page: Page) {
   return page.evaluate(() => {
-    const w = window as unknown as { __long: number[]; __events: { id: number; ms: number }[] };
+    const w = window as unknown as Collected;
     const byInteraction = new Map<number, number>();
     for (const event of w.__events) {
       byInteraction.set(event.id, Math.max(byInteraction.get(event.id) ?? 0, event.ms));
@@ -67,17 +80,33 @@ async function read(page: Page) {
 }
 
 /**
+ * Where the last tap's slowest event spent its time, so a red says why by itself: before its
+ * handlers ran (something else held the page), in them, and until the paint; then what ran.
+ */
+async function whyThisLong(page: Page): Promise<string> {
+  const slowest = await page.evaluate(
+    () => [...(window as unknown as Collected).__events].sort((a, b) => b.ms - a.ms)[0]!,
+  );
+  const { at, from, to, ms } = slowest;
+  const spent = [from - at, to - from, at + ms - to].map(Math.round);
+  return (
+    `waited ${spent[0]} ms, handled ${spent[1]} ms, painted ${spent[2]} ms; ` +
+    `ran: ${await ranBetween(page, at, at + ms)}`
+  );
+}
+
+/**
  * The tap's INP once its Event Timing entry is in (X6 review): entries arrive after the next
  * paint, so a reading taken before then said 0 and passed without measuring anything. Waits for
  * at least one interaction since `forget`, and fails if none arrives.
  */
-async function tapInp(page: Page, name: string): Promise<number> {
+async function tapInp(page: Page, name: string): Promise<{ inp: number; why: string }> {
   await expect
     .poll(async () => (await read(page)).interactions, {
       message: `${name}: no Event Timing entry arrived for the tap`,
     })
     .toBeGreaterThan(0);
-  return (await read(page)).inp;
+  return { inp: (await read(page)).inp, why: await whyThisLong(page) };
 }
 
 for (const role of ["owner", "admin", "staff"] as const) {
@@ -100,31 +129,36 @@ for (const role of ["owner", "admin", "staff"] as const) {
         await expect(page.locator('[data-slot="loading-state"]')).toHaveCount(0);
         const load = await read(page);
         const bar = page.locator(`[data-slot="bottom-nav"] a[href="${next}"]`);
-        const taps: { name: string; inp: number }[] = [];
+        const taps: { name: string; inp: number; why: string }[] = [];
         if ((await bar.count()) > 0) {
           await forget(page);
           await bar.first().tap();
           await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
           await hydrated(page);
-          taps.push({ name: "the tab", inp: await tapInp(page, "the tab") });
+          taps.push({ name: "the tab", ...(await tapInp(page, "the tab")) });
         } else {
           await forget(page);
           await page.locator('[data-slot="bottom-nav"] button').first().tap();
           const row = page.locator(`[data-slot="more-sheet"] a[href="${next}"]`);
           await expect(row).toBeVisible();
-          taps.push({ name: "More", inp: await tapInp(page, "More") });
+          taps.push({ name: "More", ...(await tapInp(page, "More")) });
           await forget(page);
           await row.tap();
           await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
           await hydrated(page);
-          taps.push({ name: "the row", inp: await tapInp(page, "the row") });
+          taps.push({ name: "the row", ...(await tapInp(page, "the row")) });
         }
         info.annotations.push({
           type: "phone-inp",
           description: `${path}: long tasks ${load.longTasks} (longest ${load.longestTask} ms, blocking ${load.blocking} ms); tap → ${next}: ${taps.map((tap) => `${tap.name} ${tap.inp} ms`).join(", ")} (CPU ×${CPU_SLOWDOWN})`,
         });
         for (const tap of taps) {
-          expect(tap.inp, `${path} → ${next}: ${tap.name}'s INP`).toBeLessThanOrEqual(MAX_INP_MS);
+          info.annotations.push({ type: "phone-inp why", description: `${tap.name}: ${tap.why}` });
+        }
+        for (const tap of taps) {
+          expect(tap.inp, `${path} → ${next}: ${tap.name}'s INP (${tap.why})`).toBeLessThanOrEqual(
+            MAX_INP_MS,
+          );
         }
       });
     }
