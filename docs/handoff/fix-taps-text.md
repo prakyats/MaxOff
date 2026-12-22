@@ -82,6 +82,9 @@ Two reds:
   | More, Owner | median 200 ms, 10 of 21 over 200 | 96 ms, 6 of 21 |
   | More, Admin | 112 ms, 2 of 21 | 112 ms, 5 of 21 |
   | All of `phone-inp`'s taps | 168 ms, 12 of 57 | 152 ms, 8 of 57 |
+
+  The CI builder measured it again on another machine (bfe513f4 against main f2212d4a, 152 taps a side, four times slowed): a row in
+  More 152 → 88 ms, over 200: 3 → 0; the More button 2 → 0; the bar's tabs 12 and 14 of 88, no difference.
 - **`sidebar-rail.spec` "the move…" [desktop]**: the test's, the same on main. It counted the frames of the closing move while the
   page's late parts were still loading. It waits for them now; its limit is unchanged.
 
