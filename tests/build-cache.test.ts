@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
-import { jobs, runScript, script, workflow } from "./workflows";
+import { jobs, runScript, workflow } from "./workflows";
 
 /**
  * main's build cache (`build-cache.yml`): the shards must find it, and it never takes a machine
@@ -37,15 +39,24 @@ describe("main's build cache", () => {
     }
   });
 
-  it("does every step after the question only when nothing is being tested", () => {
-    const [, ...steps] = save.slice(save.indexOf("\n    steps:\n")).split("\n      - ");
-    const after = steps.slice(1);
-    expect(after.length).toBeGreaterThan(5);
-    for (const step of after) expect(step).toContain("if: steps.busy.outputs.save == 'true'");
+  it("does nothing while something is being tested, asked at the start and before the build", () => {
+    const [, checkout, first, ...after] = save
+      .slice(save.indexOf("\n    steps:\n"))
+      .split("\n      - ");
+    expect(checkout).toContain("actions/checkout");
+    expect(first).toContain("id: first\n        run: scripts/pull-request-tests-running.sh");
+    const again = after.findIndex((step) => step.includes("\n        id: again\n"));
+    expect(after[again]).toContain("run: scripts/pull-request-tests-running.sh");
+    for (const step of after.slice(0, again + 1)) {
+      expect(step).toContain("if: steps.first.outputs.free == 'true'");
+    }
+    const rest = after.slice(again + 1);
+    expect(rest).toHaveLength(2); // The build and the save.
+    for (const step of rest) expect(step).toContain("if: steps.again.outputs.free == 'true'");
   });
 
   describe("whether a pull request is being tested", () => {
-    const ask = script(save, "Is a pull request being tested?");
+    const ask = readFileSync("scripts/pull-request-tests-running.sh", "utf8");
     /** The runs GitHub lists for each status; the step's own `--jq` is applied to them. */
     const answer = (runs: Record<string, string[]>, down = false) =>
       runScript(
@@ -73,8 +84,8 @@ jq -r "$filter" <<<"$body"`,
       );
 
     it("saves when nothing runs, or only main's own run", () => {
-      expect(answer({})).toMatchObject({ code: 0, output: "save=true\n" });
-      expect(answer({ in_progress: ["push"] })).toMatchObject({ code: 0, output: "save=true\n" });
+      expect(answer({})).toMatchObject({ code: 0, output: "free=true\n" });
+      expect(answer({ in_progress: ["push"] })).toMatchObject({ code: 0, output: "free=true\n" });
     });
 
     it.each([
@@ -84,12 +95,12 @@ jq -r "$filter" <<<"$body"`,
     ])("stands aside when %s", (_, runs) => {
       expect(answer(runs as Record<string, string[]>)).toMatchObject({
         code: 0,
-        output: "save=false\n",
+        output: "free=false\n",
       });
     });
 
     it("stands aside when GitHub does not answer", () => {
-      expect(answer({}, true)).toMatchObject({ code: 0, output: "save=false\n" });
+      expect(answer({}, true)).toMatchObject({ code: 0, output: "free=false\n" });
     });
   });
 });

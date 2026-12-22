@@ -9,9 +9,10 @@
 # app code (tests, CI), 12 with one file changed, 78 → 55 with 23 (#244), and nothing with 63
 # (v4.10.2): a release builds from nothing either way.
 #
-# Never required, never in the way: the account runs about 20 jobs at once, which one pull request
-# fills, so this stands aside whenever a CI run is waiting or running. A skipped or failed save only
-# means the next pull request starts from an older cache.
+# Never required: the account runs about 20 jobs at once, which one pull request fills, so this stands
+# aside whenever one is waiting or being tested, asked at the start and again before the build (one
+# opened in the minute and a half after that shares the machines with it). A skipped or failed save
+# only means the next pull request starts from an older cache.
 name: Build cache
 
 on:
@@ -45,52 +46,40 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      # main's own CI run on this push is not in the way: it is two short jobs.
-      - name: Is a pull request being tested?
-        id: busy
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          busy=0
-          for status in queued in_progress waiting pending; do
-            count="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-              -f status="$status" -f per_page=100 \
-              --jq '[.workflow_runs[] | select(.event != "push")] | length')" || count=unknown
-            echo "$status: $count"
-            [ "$count" = 0 ] || busy=1
-          done
-          if [ "$busy" = 1 ]; then
-            echo "save=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Not saved: a pull request's tests need the machines."
-          else
-            echo "save=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
-        if: steps.busy.outputs.save == 'true'
-      # The shards' own path and key (ci.yml), so they find it: exactly this code's, or the newest of
-      # the same lockfile.
+      # Asked twice: a pull request may have been opened while the packages were installed.
+      - name: Is a pull request being tested?
+        id: first
+        run: scripts/pull-request-tests-running.sh
+      # The shards' own path and key (ci.yml), so they find it. Exactly this code's is there already:
+      # nothing to do.
       - uses: actions/cache/restore@v4
         id: cache
-        if: steps.busy.outputs.save == 'true'
+        if: steps.first.outputs.free == 'true'
         with:
           path: .next/cache
           key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
           lookup-only: true
       - uses: pnpm/action-setup@v4
-        if: steps.busy.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
       - uses: actions/setup-node@v4
-        if: steps.busy.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-        if: steps.busy.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+      - name: Is one being tested now?
+        id: again
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: scripts/pull-request-tests-running.sh
       - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
-        if: steps.busy.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.again.outputs.free == 'true'
       - uses: actions/cache/save@v4
-        if: steps.busy.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.again.outputs.free == 'true'
         with:
           path: .next/cache
           key: ${{ steps.cache.outputs.cache-primary-key }}

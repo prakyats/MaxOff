@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { markStepsBack, stepBackLanded } from "../e2e/step-back";
+import { LANDS_WITHIN_MS, markStepsBack, stepBackLanded } from "../e2e/step-back";
 
 /**
  * The browser tests' `goto` and `reload` wait while a step back of the app's is under way
@@ -80,9 +80,30 @@ describe("a step back of the app's, under way", () => {
     expect(asked.times).toBe(1);
     history.go(-2);
     expect(steps).toEqual([0, -2]);
-    const waiting = stepBackLanded(fake);
+    let landed = false;
+    const waiting = stepBackLanded(fake).then(() => (landed = true));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(landed, "a step of two counts too: the header's back").toBe(false);
     fire("popstate");
     await waiting;
+  });
+
+  it("gives a step that never lands up, and says so", async () => {
+    vi.useFakeTimers();
+    try {
+      const { page: fake, history } = page();
+      history.back();
+      const waiting = stepBackLanded(fake);
+      await vi.advanceTimersByTimeAsync(LANDS_WITHIN_MS - 100);
+      let settled = false;
+      void waiting.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await waiting).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("goes on when the page is already on its way to another document", async () => {

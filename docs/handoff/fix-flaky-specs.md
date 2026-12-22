@@ -5,11 +5,11 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 ## Built
 
 - **`e2e/step-back.ts`**, used by the shared page wrapper (`e2e/document-loads.ts`): `page.goto` and `page.reload` wait while a `history.back()`/`history.go()` of the app's is under way, until its `popstate`. One question to the page when none is. `page.goBack` is left alone: a person's back press may come at any moment. Unit test: `tests/step-back.test.ts`.
-- **`e2e/late-frames.ts`**: what ran in a page between two moments (the browser's Long Animation Frames). `phone-inp` puts it with every tap ("phone-inp why") and in the red's message; `instant-skeleton` with every skeleton ("tap to skeleton why") and in the red's message. Read only, never a gate.
+- **`e2e/late-frames.ts`**: what a page did between two moments, scripts and drawing (the browser's Long Animation Frames). `phone-inp` puts it with every tap ("phone-inp why") and in the red's message; `instant-skeleton` with every skeleton ("tap to skeleton why") and in the red's message. Read only, never a gate.
 - **`e2e/fake-google.ts`**: a PUT left over from the test before gets "Session gone" (the v5.5 builder's patch; the same fix is on their branch, whoever merges second drops the duplicate).
 
-- **`ci.yml`: main does not repeat what its pull request passed.** `changes` has a `tested` answer, asked only when `e2e` is 'false' (push to main, merge commit, the head's own tree, every shard green there); `check` and `db` keep running with every step under `if: … tested != 'true'`, so both end in a real `success`. Every case that must run them in full is in `tests/tested-on-the-pull-request.test.ts`. `deploy.yml` is untouched.
-- **`build-cache.yml`: main's Next build cache**, for the first run of the next pull request. Stands aside while any CI run but main's own is waiting or running.
+- **`ci.yml`: main does not repeat what its pull request passed.** `changes` has a `tested` answer, asked only when `e2e` is 'false' (push to main, merge commit, the head's own tree, every shard green there); `check` and `db` keep running with every step under `if: … tested != 'true'`, so both end in a real `success`. It rests on the older `e2e` step, which had no test of its own: both are now run against real merges in throwaway repositories, with every case that must run in full (`tests/tested-on-the-pull-request.test.ts`; each rule removed on purpose turns it red). Two holes closed on the reviewer's advice: CI runs only for pull requests aimed at main, and main before the merge must be in the head. `deploy.yml` is untouched.
+- **`build-cache.yml`: main's Next build cache**, for the first run of the next pull request. Stands aside while any CI run but main's own is waiting or running (`scripts/pull-request-tests-running.sh`, asked at the start and before the build).
 - **Two lines about the taps in every run's summary** (`ci-shards.mjs taps`, advisor's idea): the first tap after a page loads, and the one after it.
 
 ## Checked
@@ -20,6 +20,10 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 - The slow taps: 152 taps on main's app, causes in IDEAS.
 - The `tested` step run against GitHub's real answers: #243, #244 and #242's merges → true; the docs-only #245 (skipped checks) → false.
 - The build cache, `next build` on one machine: no app change 80 s → 13 (#242), one file 12, 23 files 78 → 55 (#244), 63 files 70 → 70 (v4.10.2). Saved with the placeholder key and another commit's id, then built as a shard: 86 → 17.
+
+- The specs most likely to notice the shared wait (clock, offline, reloads, back; about 40 files): 344 passed at 430 px and 327 at 1280, none failed.
+- The explaining helper costs the taps nothing: with it 40 rows and 40 More taps, median 176 and 88 ms; without it 60 of each, 192 and 96 (in turns, the same machine).
+- An independent review of the whole branch: no must-fix; its three should-fixes and its nits are in.
 
 ## Lessons
 

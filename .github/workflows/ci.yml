@@ -30,7 +30,11 @@ on:
       - "docs/**"
       - "**/*.md"
       - "screenshots/**"
+  # To main only. A run tests the head merged with its base, and `main` later trusts it (`changes`):
+  # one aimed at another branch would have tested something else. Pointed at main afterwards, it gets
+  # its run with its next push, and can't merge before that.
   pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       full:
@@ -147,6 +151,12 @@ jobs:
           pr_head="$(git rev-parse 'HEAD^2')"
           if [ "$tree" != "$pr_tree" ]; then
             run_them "the merge's tree ($tree) is not its pull request head's ($pr_tree)."
+          fi
+          # main as it was before the merge must be in that head, or the pull request's run (its head
+          # merged with the main of that moment) can have tested another tree: something main had then
+          # and took back since.
+          if ! git merge-base --is-ancestor 'HEAD^1' 'HEAD^2'; then
+            run_them "main before the merge ($(git rev-parse 'HEAD^1')) is not in the pull request's head."
           fi
           # Only this workflow's own check runs count (#201 review): the check suites of the CI
           # workflow's runs on the head, from the github-actions app. A same-named check from

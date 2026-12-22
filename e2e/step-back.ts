@@ -38,17 +38,22 @@ export function markStepsBack(): void {
 }
 
 /** The longest a step is waited for; after it the address is opened as before. */
-const LANDS_WITHIN_MS = 5_000;
+export const LANDS_WITHIN_MS = 5_000;
 
-/** Waits while a step back of the app's is under way; returns at once when none is. */
-export async function stepBackLanded(page: Page): Promise<void> {
+/**
+ * Waits while a step back of the app's is under way; returns at once when none is. False when it never
+ * landed: a fault of the app's, for the caller to say.
+ */
+export async function stepBackLanded(page: Page): Promise<boolean> {
   const until = performance.now() + LANDS_WITHIN_MS;
   const underWay = () =>
     page
       .evaluate(() => (window as unknown as Stepping).__stepBack === true)
       // The page is on its way to another document: the step has done its work.
       .catch(() => false);
-  while ((await underWay()) && performance.now() < until) {
+  while (await underWay()) {
+    if (performance.now() >= until) return false;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  return true;
 }
