@@ -201,6 +201,7 @@ export default async function MyDayPage() {
                               { ...context, peopleSaid: withWhom !== null },
                               eventLead(row, today),
                             )}
+                            wrapMeta
                             status={row.state}
                             statusLabel={stateLabel(row)}
                             flag={rowFlag(row, now)}

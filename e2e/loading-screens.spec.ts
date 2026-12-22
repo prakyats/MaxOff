@@ -249,18 +249,17 @@ async function studioDriveConnected(): Promise<void> {
 }
 
 const LOADING_SCREENS: readonly LoadingScreen[] = [
-  // Today (6.2, 6.3): the Owner's attendance card, then the Approvals section; an Admin's strip
-  // (2.3), then Needs you. Each held by a read only its page makes (a dashboard read).
+  // Today (6.2, 6.3): the Owner's Needs you; an Admin's strip (2.3), then Needs you. Each held by a
+  // read only its page makes (a dashboard read).
   {
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
     hold: "/rest/v1/rpc/emails_held_today",
-    // Since the Today refresh (owner 2026-10-09) "Needs you" comes first, then the card: the
-    // heading, then the first compact approval row (every run has the Owner's approvals; with
-    // nothing waiting, V5b's one quiet line takes the section's place). The card follows however
-    // many rows wait (up to five, from every spec's Owner approvals), so its place is traced by
-    // the static render at two rows (PROGRESS "Today refresh"), not here.
+    // Since the Today refresh (owner 2026-10-09) "Needs you" comes first: the heading, then the
+    // first compact approval row (every run has the Owner's approvals; with nothing waiting, V5b's
+    // one quiet line takes the section's place). What follows comes after however many rows wait
+    // (up to five, from every spec's Owner approvals), so its place is not traced here.
     trace: {
       "needs you heading": {
         held: '[data-slot="loading-today"] > section > :first-child',
@@ -1662,11 +1661,18 @@ for (const role of ["owner", "admin", "staff"] as const) {
  * #89 comment 6370526089): from an **896 px content width** (the owner asked for 1024 px; a 1280 px laptop’s content is about 960 px wide), so a 1280 px laptop shows it, at no
  * more than 30% of the width. Held at 1280 and 1440 px, the skeleton's column (`ThisWeekSkeleton`)
  * is where the page's is, on Today (the Owner), My Day and My tasks (Crew): the same left edge,
- * width and top, and its first day and first row at the page's. On a phone My tasks shows no
- * column at all (as live); My Day's and Today's sit under the rest (their own specs).
+ * width and top, and its first day and first row at the page's. **On Today the column starts with
+ * Team today** (v6.5), whose lines are as many as the people booked right now: its own heading and
+ * first line are traced where they are, and This week's day and row from This week's own top. On a
+ * phone My tasks shows no column at all (as live); My Day's and Today's sit under the rest (their own
+ * specs).
  */
 const WEEK_COLUMN: Record<string, Point> = {
   column: { held: '[data-slot="day-week"]', settled: '[data-slot="day-week"]' },
+  week: {
+    held: '[data-slot="loading-this-week"]',
+    settled: 'section:has(> [data-slot="week-blocks"])',
+  },
   "first day": {
     held: '[data-slot="loading-this-week"] ul > li:first-child',
     settled: '[data-slot="week-blocks"] > ul > li:first-child',
@@ -1677,12 +1683,25 @@ const WEEK_COLUMN: Record<string, Point> = {
   },
 };
 
+/** Team today at the top of the Owner's column. */
+const TEAM_CARD: Record<string, Point> = {
+  "team today": {
+    held: '[data-slot="loading-team-today"]',
+    settled: 'section[data-slot="team-today"]',
+  },
+  "team today's first line": {
+    held: '[data-slot="loading-team-today"] > :last-child > :first-child',
+    settled: '[data-slot="team-today"] [data-slot="team-today-line"]',
+  },
+};
+
 const WEEK_SCREENS = [
   {
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
     hold: "/rest/v1/rpc/emails_held_today",
+    underTeamToday: true,
   },
   {
     role: "staff",
@@ -1733,14 +1752,28 @@ for (const width of [1280, 1440] as const) {
             const loading = page.locator(`[${screen.marker}]`);
             await expect(loading).toBeVisible();
             await expect.poll(() => held.caught()).toBe(true);
-            const skeleton = await boxesOf(page, pick(WEEK_COLUMN, "held"));
+            const underTeam = "underTeamToday" in screen;
+            const trace = underTeam ? { ...WEEK_COLUMN, ...TEAM_CARD } : WEEK_COLUMN;
+            // Under Team today the week's own parts are measured from the week's top.
+            const placed = async (side: "held" | "settled") => {
+              const boxes = await boxesOf(page, pick(trace, side));
+              const top = boxes.week?.y ?? 0;
+              if (underTeam) {
+                for (const name of ["week", "first day", "first row"]) {
+                  const box = boxes[name];
+                  if (box) box.y -= top;
+                }
+              }
+              return boxes;
+            };
+            const skeleton = await placed("held");
             held.release();
             await expect(loading).toHaveCount(0);
             await expectSettled(page);
             await hydrated(page);
             await expect(page.locator('[data-slot="week-day"]').first()).toBeVisible();
-            const settled = await boxesOf(page, pick(WEEK_COLUMN, "settled"));
-            const moves = Object.keys(WEEK_COLUMN).flatMap((name) => {
+            const settled = await placed("settled");
+            const moves = Object.keys(trace).flatMap((name) => {
               const from = skeleton[name];
               const to = settled[name];
               if (!from) return [`${name}: not in the skeleton`];

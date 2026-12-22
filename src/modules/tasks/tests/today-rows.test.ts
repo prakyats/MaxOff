@@ -127,6 +127,15 @@ describe("the Crew's row: what to hand in", () => {
     expect(rowBrief(null)).toBeNull();
   });
 
+  it("says a pasted address as (link), so the words beside it show", () => {
+    expect(rowBrief("https://drive.google.com/drive/folders/1a2B3c?usp=sharing slower, 20 s")).toBe(
+      "(link) slower, 20 s",
+    );
+    expect(rowBrief("Match this: HTTP://example.com/a\nand https://example.com/b")).toBe(
+      "Match this: (link) and (link)",
+    );
+  });
+
   it("cuts a long one at a whole word, inside its limit, with no loose comma", () => {
     const long = `${"word, ".repeat(100)}end`;
     const cut = rowBrief(long) ?? "";

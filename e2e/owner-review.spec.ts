@@ -311,22 +311,16 @@ async function requestAction(page: Page, info: TestInfo, text: string, action: s
   }
 }
 
-test("Today: the card and the board, and a person's history with Edit and Cancel", async ({
+test("Today: the attendance line and the board, and a person's history with Edit and Cancel", async ({
   page,
 }, info) => {
   await page.goto("/today");
-  const card = page.locator('[data-slot="today-attendance-card"]');
-  await expect(card).toBeVisible();
-  // The three groups always, in one row (v3.2: "In n (k await your OK) · Not started · On
-  // leave"); Absent and "End of day not recorded" are red lines under them above zero, never
-  // another count (decision 24; owner 2026-10-09).
-  await expect(card.locator('[data-slot="today-count"]')).toHaveCount(3);
-  // Every count is tappable (6.2): In opens the whole board, the others the board on that group.
-  await expect(card.locator('[data-bucket="in"]')).toHaveAttribute("href", "/today/people");
-  await expect(card.locator('[data-bucket="not_chosen"]')).toHaveAttribute(
-    "href",
-    "/today/people?group=not_chosen",
-  );
+  // One line (owner 22 Dec 2026): who is in, then only what is out of the ordinary; the whole line
+  // opens everyone.
+  const line = page.locator('[data-slot="today-attendance-row"]');
+  await expect(line).toBeVisible();
+  await expect(line.locator('[data-slot="today-attendance-fact"]').first()).toHaveText(/^\d+ in$/);
+  await expect(line.getByRole("link")).toHaveAttribute("href", "/today/people");
 
   // Approved this morning, so on the board as present (the full board, one tap under Today
   // since 6.2); the board opens the person.
@@ -551,8 +545,8 @@ test("installed: Today → the board → person → tabs and months → back to 
   await runInstalled(page);
   await page.goto("/today");
   await hydrated(page);
-  // The full board is one tap under Today since 6.2 ("See all N people").
-  await page.locator('[data-slot="today-see-all-people"]').click();
+  // The full board is one tap under Today since 6.2 (the attendance line since 22 Dec 2026).
+  await page.locator('[data-slot="today-attendance-row"] a').click();
   await expect(page).toHaveURL(/\/today\/people$/);
   await page
     .locator('[data-slot="board-row"]')

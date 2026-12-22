@@ -79,9 +79,15 @@ export function withPeople(
 /** How much of a task's brief its row carries (two lines of it show; the page has it whole). */
 export const ROW_BRIEF_MAX = 240;
 
-/** A task's description as its row says it: one run of words, cut at a whole word; null when empty. */
+/**
+ * A task's description as its row says it: one run of words, cut at a whole word; null when empty. A
+ * pasted address is "(link)": it opens from the task's page, and in full it would push out the words.
+ */
 export function rowBrief(description: string | null): string | null {
-  const words = (description ?? "").replace(/\s+/g, " ").trim();
+  const words = (description ?? "")
+    .replace(/\bhttps?:\/\/\S+/gi, "(link)")
+    .replace(/\s+/g, " ")
+    .trim();
   if (words === "") return null;
   if (words.length <= ROW_BRIEF_MAX) return words;
   const cut = words.slice(0, ROW_BRIEF_MAX);

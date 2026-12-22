@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { ListRow, ListRowSkeleton } from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { OnHoldBadge, type StatusTone, StatusBadge } from "@/core/ui/composites/status-badge";
@@ -30,6 +31,7 @@ export function TaskRow({
   unread = 0,
   person,
   onHold = false,
+  wrapMeta = false,
   waitForTab,
 }: {
   id: string;
@@ -50,6 +52,8 @@ export function TaskRow({
   person?: AvatarPerson | undefined;
   /** On hold (v1.9 W8): the amber "On hold" chip stands for the state, and no flag shows. */
   onHold?: boolean;
+  /** My Day: the meta line takes a second line rather than cut the place (owner 22 Dec 2026). */
+  wrapMeta?: boolean;
   /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
   waitForTab?: string;
 }) {
@@ -70,8 +74,11 @@ export function TaskRow({
       titleBadge={<UnreadMarker count={unread} />}
       lead={person ? <PersonAvatar person={person} size={20} /> : undefined}
       meta={
-        <span data-slot="task-row-meta" className="block truncate">
-          {meta}
+        <span
+          data-slot="task-row-meta"
+          className={wrapMeta ? "line-clamp-2 break-words whitespace-normal" : "block truncate"}
+        >
+          {wrapMeta ? <KeepTogether text={meta} /> : meta}
         </span>
       }
       note={note ? <span data-slot="task-row-note">{note}</span> : undefined}

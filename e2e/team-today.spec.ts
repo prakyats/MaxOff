@@ -2,7 +2,10 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  acceptFixtureInvite,
   expectBackStack,
+  inviteFixturePerson,
+  removeFixturePerson,
   removeTasksTitled,
   resetAttendanceAndLeave,
   rpcAs,
@@ -16,11 +19,12 @@ import {
 import { addISTDays, istInstant, systemClock, timeRange, todayIST } from "../src/core/time";
 
 /**
- * Team today on Today (v6.5, the approved sample S1, 19 Dec 2026, amended 20 Dec): for the Owner and
- * Admins, from member_availability() only. Three counts, one line per person (booked first, the
- * type's colour and who booked it; free; away, "Leave requested" counted in no tile), five lines then
- * "Show all N" in place (a view control: no history), "Calendar ›" to today's Day. Freelancers are
- * never on it (owner, 20 Dec 2026).
+ * Team today on Today (v6.5, the approved sample S1, 19 Dec 2026, amended 20 Dec; calmer since the
+ * owner's 22 Dec 2026): for the Owner and Admins, from member_availability() only. One line a person
+ * booked (the type's colour, then when; an Admin also reads who booked them) or away ("Leave
+ * requested" among them), everyone free all day on one line; no counts: the names are the counts. Five
+ * lines, then "Show all N" in place (a view control: no history), "Calendar ›" to today's Day.
+ * Freelancers are never on it (owner, 20 Dec 2026).
  *
  * Proof against the clock: the booking spans the moment the test runs (from half an hour before to an
  * hour after, inside today), so it is the line's "now" booking at any hour; the deadline is tomorrow,
@@ -124,33 +128,74 @@ async function fixture(info: TestInfo) {
   };
 }
 
-/** The card on screen (the laptop's beside the list, the phone's after Needs you), opened in full. */
+/** The card on screen (the laptop's beside the list, the phone's after Needs you), every line in view. */
 async function openCard(page: Page) {
   const card = page.locator('[data-slot^="team-today"]:visible').first();
   await expect(card.getByRole("heading", { name: "Team today" })).toBeVisible();
   const more = card.locator('[data-slot="team-today-more"]');
-  const before = await page.evaluate(() => history.length);
-  await expect(more.locator("span:visible")).toHaveText(/^Show all \d+$/);
-  await more.click();
-  await expect(more.locator("span:visible")).toHaveText("Show fewer");
-  expect(await page.evaluate(() => history.length), "Show all adds no history").toBe(before);
-  await expect(page).toHaveURL(/\/today$/);
+  // Cut only when it hides two lines or more, which depends on who else is booked right now.
+  if ((await more.count()) > 0) {
+    await more.click();
+    await expect(more.locator("span:visible")).toHaveText("Show fewer");
+  }
   return card;
 }
 
-test.describe("Team today (v6.5)", () => {
+const ROW_PASSWORD = "team-today-local-password";
+const rowEmail = (info: TestInfo, n: number) => `team-today-${n}-${info.project.name}@maxoff.local`;
+
+/**
+ * Seven people of this project's own, booked together around now: more lines than the card shows, so
+ * "Show all" is there whoever else is on the team. Removed again by `removeCrowd`.
+ */
+async function crowd(info: TestInfo): Promise<string[]> {
+  const ids: string[] = [];
+  for (let n = 1; n <= 7; n += 1) {
+    const person = await inviteFixturePerson(
+      rowEmail(info, n),
+      `Test Row ${n} (${info.project.name})`,
+    );
+    await acceptFixtureInvite(person.id, rowEmail(info, n), ROW_PASSWORD);
+    ids.push(person.id);
+  }
+  const today = todayIST();
+  const { from, to } = aroundNow(today);
+  await rpcAs(USERS.owner.email, USERS.owner.password, "task_create", {
+    title: `${prefixOf(info)}crowd`,
+    description: null,
+    task_type_id: await taskTypeId(SHOOT),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(today, 1), "18:00"),
+    assignee_ids: ids,
+    primary_owner_id: ids[0],
+    approving_admin_id: null,
+    stages: [],
+    event_date: today,
+    event_start_at: istInstant(today, from as "10:00"),
+    event_end_at: istInstant(today, to as "11:00"),
+    location: null,
+  });
+  return ids;
+}
+
+async function removeCrowd(info: TestInfo) {
+  await removeTasksTitled(`${prefixOf(info)}crowd`);
+  for (let n = 1; n <= 7; n += 1) await removeFixturePerson(rowEmail(info, n));
+}
+
+test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
   // One person and one leave request per project, so the tests take turns (each cleans up after itself).
   test.describe.configure({ mode: "serial" });
-  test("an Admin: the counts, a booking now, a request waiting, no freelancer, Show all in place, Calendar", async ({
+  test("an Admin: a booking now and who made it, a request waiting, the free on one line, no freelancer, no counts, Calendar", async ({
     page,
   }, info) => {
     const fx = await fixture(info);
     await signIn(page, USERS.admin.email, USERS.admin.password);
     await page.goto("/today");
     const card = await openCard(page);
-    for (const label of ["Free now", "Booked today", "On leave"]) {
-      await expect(card.locator('[data-slot="team-today-counts"]')).toContainText(label);
-    }
+    // The names are the counts: no tiles over them.
+    await expect(card).not.toContainText(/Free now|Booked today/);
     const line = (id: string) => card.locator(`[data-slot="team-today-line"][data-member="${id}"]`);
     await expect(line(fx.crewId)).toHaveAttribute("data-kind", "booked");
     // The type's name is not shown (its colour dot says it); it stays for screen readers and the
@@ -164,6 +209,17 @@ test.describe("Team today (v6.5)", () => {
     await expect(line(fx.askerId)).toHaveAttribute("data-kind", "requested");
     await expect(line(fx.askerId)).toContainText("Leave requested");
     await expect(line(fx.freelancerId)).toHaveCount(0);
+    // Everyone free all day shares one line, each named (the seeded Admin, booked for nothing).
+    const free = card.locator('[data-slot="team-today-line"][data-kind="free"]:not([data-member])');
+    await expect(free).toHaveCount(1);
+    await expect(free).toContainText("Free all day · ");
+    const [self] = await serviceSelect<{ full_name: string }>(
+      `members?email=eq.${encodeURIComponent(USERS.admin.email)}&select=full_name`,
+    );
+    await expect(free.getByTitle(self!.full_name, { exact: true })).toHaveCount(1);
+    await expect(
+      free.getByTitle(new RegExp(`^Test Day Crew \\(${info.project.name}\\)$`)),
+    ).toHaveCount(0);
     await expect(card.locator('[data-slot="team-today-calendar"]')).toHaveAttribute(
       "href",
       `/calendar?view=day&date=${fx.today}`,
@@ -172,7 +228,7 @@ test.describe("Team today (v6.5)", () => {
     await resetAttendanceAndLeave(fx.askerId);
   });
 
-  test("the Owner: who booked it reads you; the Owner's own Today has the card too", async ({
+  test("the Owner: a name and when; who booked it is one tap in, on the Calendar's day", async ({
     page,
   }, info) => {
     const fx = await fixture(info);
@@ -180,12 +236,46 @@ test.describe("Team today (v6.5)", () => {
     await page.goto("/today");
     const card = await openCard(page);
     const line = card.locator(`[data-slot="team-today-line"][data-member="${fx.crewId}"]`);
-    await expect(seen(line)).resolves.toBe(`${fx.time} · booked by you`);
+    await expect(seen(line)).resolves.toBe(fx.time);
     await expect(
       card.locator(`[data-slot="team-today-line"][data-member="${fx.freelancerId}"]`),
     ).toHaveCount(0);
+    await card.locator('[data-slot="team-today-calendar"]').click();
+    await expect(page).toHaveURL(new RegExp(`/calendar\\?view=day&date=${fx.today}$`));
+    await expect(page.locator("main")).toContainText("booked by you");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today$/);
     await removeTasksTitled(fx.prefix);
     await resetAttendanceAndLeave(fx.askerId);
+  });
+
+  test("more people than it shows: five lines, then Show all in place, adding no history", async ({
+    page,
+  }, info) => {
+    try {
+      const ids = await crowd(info);
+      await signIn(page, USERS.owner.email, USERS.owner.password);
+      await page.goto("/today");
+      const card = page.locator('[data-slot^="team-today"]:visible').first();
+      const more = card.locator('[data-slot="team-today-more"]');
+      await expect(more.locator("span:visible")).toHaveText(/^Show all \d+$/);
+      const shown = card.locator('[data-slot="team-today-line"]:visible');
+      await expect(shown).toHaveCount(5);
+      const before = await page.evaluate(() => history.length);
+      await more.click();
+      await expect(more.locator("span:visible")).toHaveText("Show fewer");
+      for (const id of ids) {
+        await expect(
+          card.locator(`[data-slot="team-today-line"][data-member="${id}"]`),
+        ).toBeVisible();
+      }
+      expect(await page.evaluate(() => history.length), "Show all adds no history").toBe(before);
+      await expect(page).toHaveURL(/\/today$/);
+      await more.click();
+      await expect(shown).toHaveCount(5);
+    } finally {
+      await removeCrowd(info);
+    }
   });
 
   test("the Crew have no Team today", async ({ page }) => {
@@ -200,19 +290,24 @@ test.describe("Team today, installed (§14.2)", () => {
 
   test("Show all opens in place; Calendar is a drill-down; back returns to Today", async ({
     page,
-  }) => {
-    await runInstalled(page);
-    await signIn(page, USERS.admin.email, USERS.admin.password);
-    await expect(page).toHaveURL(/\/today$/);
-    const card = page.locator('[data-slot="team-today-narrow"]');
-    await expect(card).toBeVisible();
-    const more = card.locator('[data-slot="team-today-more"]');
-    const before = await page.evaluate(() => history.length);
-    await more.click();
-    await expect(more.locator("span:visible")).toHaveText("Show fewer");
-    expect(await page.evaluate(() => history.length)).toBe(before);
-    await card.locator('[data-slot="team-today-calendar"]').click();
-    await expect(page).toHaveURL(/\/calendar\?view=day&date=/);
-    await expectBackStack(page, [{ url: /\/today$/ }]);
+  }, info) => {
+    try {
+      await crowd(info);
+      await runInstalled(page);
+      await signIn(page, USERS.admin.email, USERS.admin.password);
+      await expect(page).toHaveURL(/\/today$/);
+      const card = page.locator('[data-slot="team-today-narrow"]');
+      await expect(card).toBeVisible();
+      const more = card.locator('[data-slot="team-today-more"]');
+      const before = await page.evaluate(() => history.length);
+      await more.click();
+      await expect(more.locator("span:visible")).toHaveText("Show fewer");
+      expect(await page.evaluate(() => history.length)).toBe(before);
+      await card.locator('[data-slot="team-today-calendar"]').click();
+      await expect(page).toHaveURL(/\/calendar\?view=day&date=/);
+      await expectBackStack(page, [{ url: /\/today$/ }]);
+    } finally {
+      await removeCrowd(info);
+    }
   });
 });

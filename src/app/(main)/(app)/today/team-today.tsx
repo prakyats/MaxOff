@@ -163,7 +163,10 @@ function Row({
   );
 }
 
-/** "Free all day · Arjun, Asha, Joel": first names at the lines' word size, a name never split. */
+/**
+ * "Free all day · Arjun, Asha, Joel": first names at the lines' word size. A name goes to the next
+ * line whole; only one longer than the line itself (very large text) wraps inside, never past the card.
+ */
 function FreeAllDay({
   people,
   short,
@@ -178,7 +181,7 @@ function FreeAllDay({
         <span className="text-muted-foreground"> · </span>
         {people.map((person, index) => (
           <Fragment key={person.memberId}>
-            <span className="font-medium whitespace-nowrap" title={person.name}>
+            <span className="inline-block max-w-full font-medium break-words" title={person.name}>
               {short(person.name)}
               {index < people.length - 1 ? "," : ""}
             </span>{" "}
