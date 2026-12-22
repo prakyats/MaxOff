@@ -70,17 +70,28 @@ All settled in the branch; nothing private found.
 | A hand-in file left out while it waited, or on another device, came back by itself (in mid-upload on main too) | the page names the file it asked for before, and the server refuses one that was left out (`startFile`, `handin-adder.tsx`); no SQL changed |
 | "Never blocked" and "always saved" in the notes | "never for good"; "saved even if you refresh or move to another page" |
 
+## The first push (8b042f14, 22 Dec 21:22 IST) and what its run taught
+CI run 51101593930: 13 of 15 browser shards, database, build and speed green (every route within 27 ms of main, reads identical).
+Two reds:
+- **`phone-inp.spec` [mobile]: the first tap on More took 264 and 224 ms** (Owner and Admin; 200 is the limit). Mine: a queue that
+  loaded the parts that come after a page one by one put them under the first finger. My machine was too fast to show it. The queue
+  is out (IDEAS has its numbers and the conditions for a next try). With the processor slowed seven times, in turn on one machine:
+
+  | First tap | Main | This branch |
+  |---|---|---|
+  | More, Owner | median 200 ms, 10 of 21 over 200 | 96 ms, 6 of 21 |
+  | More, Admin | 112 ms, 2 of 21 | 112 ms, 5 of 21 |
+  | All of `phone-inp`'s taps | 168 ms, 12 of 57 | 152 ms, 8 of 57 |
+- **`sidebar-rail.spec` "the move…" [desktop]**: the machine's speed, the same on main (IDEAS, 22 Dec).
+
+The walk on that preview met React's error 419: main's too, and harmless (IDEAS, 22 Dec).
+
 ## Checked
-- **`pnpm check` on the final contents**, on a fresh database (e38341df; only the walk's scripts and this file changed after
-  it): typecheck, lint, format, 3,864 unit tests, 9,231 pgTAP assertions, build, budgets.
-- **The last pieces' database tests** (55, 64, 145, 186, 188, 204) also on ten awkward dates, month ends and Sundays: all pass.
-- **Browser, three widths.** A wide run before main came in: 1,648 passed, 13 red, all explained: 8 needed file storage, 3 met
-  other specs' leftovers or a line that is short on main too (IDEAS), 1 was two workers sharing one task, 1 was a real fault of
-  main's (the client's name in the Client work report), fixed. Then the touched specs on the final build: 757 passed, 148
-  skipped by design, and one red that only two workers side by side can make (one removes the other's task; 24 of 24 with one
-  worker, as CI runs it). With file storage: hand-in 33 passed, the client logo and receipts too, also run by the Uploads
-  backend builder.
-- **Red without the fix:** the three tests the review added fail on a build without them; the refused chat message, the
-  report's name and the large-text rows also fail on main.
-- **`e2e/walks/v4102.walk.ts`** on the local build as Owner, Admin and Crew, and `v4102-items.walk.ts`, which makes what the
-  Owner's walk needs on staging (staff, then owner, then staff).
+- **The whole check on the final contents**, on a fresh database: typecheck, lint, format, unit, pgTAP, build, budgets.
+- **The database tests** of the last pieces also on ten awkward dates, month ends and Sundays: all pass.
+- **Browser**, the touched specs at three widths, and hand-in, receipts and logos with file storage.
+- **Red without the fix:** the reviews' tests fail on a build without their fixes; the refused chat message, the report's name,
+  the amounts on Revenue and the large-text rows also fail on main.
+- **The builder's walks:** `v4102` (nothing saved), `v4102-steps` (the steps that save something, on things of its own, in four
+  turns: Crew, Owner, Crew, Owner; the last one cancels them), `quick-tabs` (step 1 counted, to compare two previews), and
+  `v4102-items`, which makes what the Owner's walk needs on staging.
