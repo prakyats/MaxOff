@@ -2,6 +2,8 @@
 
 import { type ComponentType, useEffect, useState } from "react";
 
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
+
 import type { LiveUpdatesProps } from "./live-updates";
 
 /**
@@ -17,7 +19,7 @@ export function LiveUpdatesLazy(props: LiveUpdatesProps) {
     let cancelled = false;
     void import("./live-updates").then((module) => {
       if (!cancelled) setLive(() => module.LiveUpdates);
-    });
+    }, reportLazyFailure);
     return () => {
       cancelled = true;
     };

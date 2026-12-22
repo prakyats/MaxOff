@@ -2,6 +2,8 @@
 
 import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
+
 /** The longest an import waits for the browser to be idle (a busy page still gets its parts). */
 const IDLE_WAIT_MS = 2_000;
 /** Where the browser cannot say when it is idle (Safari): a short wait after the page instead. */
@@ -35,7 +37,8 @@ function whenIdle(run: () => void): () => void {
  * (`defaultOpen`), and the menu opens once its code is in (16 of 16).
  *
  * `load` is read once per mount: pass a module-level function. A failed import (offline, a chunk
- * from an older deploy) leaves the fallback in place; the next mount tries again.
+ * from an older deploy) leaves the fallback in place; the next mount tries again. A chunk from
+ * an older deploy also turns on "MaxOff was updated · Reload" (`reportLazyFailure`, `lazy-failed.ts`).
  */
 export function AfterPage<P extends object>({
   load,
@@ -50,12 +53,9 @@ export function AfterPage<P extends object>({
   useEffect(() => {
     let cancelled = false;
     const start = () => {
-      load().then(
-        (component) => {
-          if (!cancelled) setLoaded(() => component);
-        },
-        () => undefined,
-      );
+      load().then((component) => {
+        if (!cancelled) setLoaded(() => component);
+      }, reportLazyFailure);
     };
     const stop = whenIdle(start);
     return () => {
