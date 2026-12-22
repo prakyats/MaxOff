@@ -208,6 +208,8 @@ export type RiskTask = {
   eventDate?: ISODate | null;
   /** On hold since (v1.9 W7): a held task is never an overdue risk. */
   heldAt?: string | null;
+  /** v5.5: nor is one whose Drive link, pasted in time, is still being copied. */
+  copyingSince?: string | null;
 };
 
 const REVIEW_STATES = ["submitted", "admin_approved"];
@@ -224,6 +226,7 @@ export function overdueRisks(tasks: readonly RiskTask[], now: Date): Risk[] {
         !FINAL_STATES.includes(task.state) &&
         !REVIEW_STATES.includes(task.state) &&
         !task.heldAt &&
+        !task.copyingSince &&
         Date.parse(task.dueAt) < now.getTime(),
     )
     .map((task) => ({
@@ -450,6 +453,7 @@ export function clientCounts<C extends { id: string }>(
     state: string;
     dueAt: string;
     heldAt?: string | null;
+    copyingSince?: string | null;
   }[],
   now: Date,
 ): { client: C; open: number; overdue: number }[] {

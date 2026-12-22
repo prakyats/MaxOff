@@ -4,25 +4,35 @@
  * only), and so do the browser's resumable PUTs (the session address it hands out is its own). It
  * keeps everything in memory and answers as Google does, as far as MaxOff reads the answers:
  *
- * - `POST /token`: an access token for any refresh token.
+ * - `POST /token`: an access token for any refresh token or code (a code also gives a refresh
+ *   token), with the permission its app has: a client id that starts with "own-" is the studio's
+ *   own app, for the whole Drive (ADR-0020).
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
  * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
  *   folders and files by id, with their name and type; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
+ * - `GET /drive/v3/files?q=…`: a folder's files, by name, whole (every fact MaxOff asks for), or by a copy's
+ *   marker; in pages.
+ * - `GET /drive/v3/files/generateIds`, `POST /drive/v3/files/:id/copy` (v5.5): a file copied under the id
+ *   chosen for it (409 when that is taken), as Google documents. A call with an API key and no account sees
+ *   only what `add` put there as somebody else's, open to anyone with its link.
  * - `PUT` on a session: `Content-Range: bytes a-b/total` adds what the session lacks, never past a gap
  *   (308 with `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks
  *   where it stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `add/:json` (a file or folder already there), `remove/:id`,
+ * twice), `add/:json` (a file or folder already there; `owner: "other"` makes it somebody else's, with
+ * `open`, `canCopy`, `canList`, `mimeType`, `md5`, `key`), `change/:json` (the same item, changed), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
  * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `damage/:name` (the next file
- * of that name arrives with another checksum), `reset`.
+ * of that name arrives with another checksum), `copy-fault/:json` (v5.5: the next `times` copies are
+ * refused with `status`, `reason` and `message`, or with `drop` made and never answered), `used/:bytes`
+ * (how full the Drive is), `reset`.
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
@@ -53,6 +63,27 @@ type DriveFile = {
   md5: string;
   parents: string[];
   trashed: boolean;
+  /** Somebody else's file or folder (v5.5): what a pasted link leads to. The studio's own when left out. */
+  owner?: "other";
+  /** Anyone with its link may open it, with no account. */
+  open?: boolean;
+  canCopy?: boolean;
+  /** False: its owner limited who sees what is in this folder; Google lists it as empty, with no error. */
+  canList?: boolean;
+  mimeType?: string;
+  /** The resource key it needs. */
+  key?: string;
+  createdTime?: string;
+  modifiedTime?: string;
+  marker?: Record<string, string>;
+};
+/** The next copies' answer: a refusal, or the work done and the line dropped. */
+type CopyFault = {
+  times: number;
+  drop?: boolean;
+  status?: number;
+  reason?: string;
+  message?: string;
 };
 
 // `node e2e/fake-google.ts` with FAKE_GOOGLE_PORT (playwright.config.ts passes it).
@@ -70,6 +101,12 @@ let drops = 0;
 let fails = 0;
 /** v5.0 (owner 18 Dec): the next N file updates (trash, untrash, move) answer 500, as a Drive outage. */
 let patchFails = 0;
+let copyFault: CopyFault | null = null;
+/** Copies made, in order, by name; ids handed out so far. */
+let copied: string[] = [];
+let idsGiven = 0;
+let usedBytes = 1_000_000_000_000;
+const LONG_AGO = "2026-12-01T04:00:00.000Z";
 /** Sessions cancelled with a DELETE (Leave out while uploading), by name. */
 let cancelled: string[] = [];
 /** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
@@ -79,6 +116,8 @@ let statusIncomplete = new Set<string>();
 let damaged = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
+/** Which app each token call named, in order ("sign-in ‹client id›", "renewal ‹client id›"). */
+let tokenCalls: string[] = [];
 const KIB256 = 256 * 1024;
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 /** Each chunk PUT's answer is held this long (`slow/:ms`). */
@@ -142,6 +181,52 @@ function standing(id: string): "ok" | "trashed" | "gone" {
   return trashed ? "trashed" : "ok";
 }
 
+const isFolder = (file: DriveFile) =>
+  file.mimeType === FOLDER_MIME || (!file.mimeType && file.id.startsWith("folder-"));
+
+/** Who asks: an account, or a stranger with an API key, who sees only what is open to anyone. */
+function sees(req: IncomingMessage, file: DriveFile | undefined, byFolder = false): boolean {
+  if (!file || standing(file.id) === "gone") return false;
+  if (req.headers["x-goog-api-key"] !== undefined && !(file.owner === "other" && file.open)) {
+    return false;
+  }
+  const keys = String(req.headers["x-goog-drive-resource-keys"] ?? "").split(",");
+  // Found in its folder, it is shown with the key it needs.
+  return byFolder || !file.key || keys.includes(`${file.id}/${file.key}`);
+}
+
+/** A file as Google describes it, whole. */
+function described(file: DriveFile): Record<string, unknown> {
+  const folder = isFolder(file);
+  const doc = !folder && (file.mimeType ?? "").startsWith("application/vnd.google-apps.");
+  return {
+    id: file.id,
+    name: file.name,
+    mimeType: folder ? FOLDER_MIME : (file.mimeType ?? "application/octet-stream"),
+    // As Google: a folder has no size and no checksum of its own, nor has a Google document.
+    ...(folder || doc ? {} : { size: String(file.size), md5Checksum: file.md5 }),
+    parents: file.parents,
+    trashed: standing(file.id) === "trashed",
+    ownedByMe: file.owner !== "other",
+    createdTime: file.createdTime ?? LONG_AGO,
+    modifiedTime: file.modifiedTime ?? LONG_AGO,
+    capabilities: {
+      canCopy: !folder && file.canCopy !== false,
+      canListChildren: folder && file.canList !== false,
+    },
+    ...(file.key ? { resourceKey: file.key } : {}),
+  };
+}
+
+const notFound = (res: ServerResponse, id: string) =>
+  json(res, 404, {
+    error: {
+      code: 404,
+      message: `File not found: ${id}.`,
+      errors: [{ domain: "global", reason: "notFound", message: `File not found: ${id}.` }],
+    },
+  });
+
 function finish(session: Session): DriveFile {
   for (const parent of session.parents) {
     if (!parent.startsWith("fake-root") && standing(parent) !== "ok") {
@@ -178,10 +263,14 @@ const server = createServer(async (req, res) => {
     drops = 0;
     fails = 0;
     patchFails = 0;
+    copyFault = null;
+    copied = [];
+    usedBytes = 1_000_000_000_000;
     cancelled = [];
     statusIncomplete = new Set();
     damaged = new Set();
     violations = [];
+    tokenCalls = [];
     slowMs = 0;
     lineRate = 0;
     lineFreeAt = 0;
@@ -190,7 +279,9 @@ const server = createServer(async (req, res) => {
   if (path === "/__fake/state") {
     return json(res, 200, {
       violations,
+      tokenCalls,
       cancelled,
+      copied,
       sessions: [...sessions.values()].map((s) => ({
         name: s.name,
         size: s.size,
@@ -205,11 +296,13 @@ const server = createServer(async (req, res) => {
         trashed: f.trashed,
         parents: f.parents,
         shared: permissions.get(f.id) ?? [],
+        ...(f.owner ? { owner: f.owner } : {}),
+        ...(standing(f.id) === "gone" ? { gone: true } : {}),
       })),
     });
   }
   const control =
-    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|change|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|copy-fault|used|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -217,8 +310,14 @@ const server = createServer(async (req, res) => {
     // A file or folder already there (JSON: id, name, size, parents), as an earlier upload left it.
     if (what === "add") {
       const file = JSON.parse(decodeURIComponent(arg!)) as Omit<DriveFile, "md5" | "trashed">;
-      files.set(file.id, { ...file, md5: "", trashed: false });
+      files.set(file.id, { md5: "", trashed: false, ...file });
     }
+    if (what === "change") {
+      const change = JSON.parse(decodeURIComponent(arg!)) as Partial<DriveFile> & { id: string };
+      files.set(change.id, { ...files.get(change.id)!, ...change });
+    }
+    if (what === "copy-fault") copyFault = JSON.parse(decodeURIComponent(arg!)) as CopyFault;
+    if (what === "used") usedBytes = Number(arg);
     if (what === "remove") removed.add(arg!);
     if (what === "trash") {
       const file = files.get(arg!);
@@ -266,11 +365,15 @@ const server = createServer(async (req, res) => {
 
   // --- OAuth -----------------------------------------------------------------------------------
   if (path === "/token" && req.method === "POST") {
-    await body(req);
+    const asked = new URLSearchParams((await body(req)).toString());
+    const app = asked.get("client_id") ?? "";
+    const signIn = asked.get("grant_type") === "authorization_code";
+    tokenCalls.push(`${signIn ? "sign-in" : "renewal"} ${app}`);
     return json(res, 200, {
       access_token: `fake-access-${randomUUID()}`,
       expires_in: 3600,
-      scope: "https://www.googleapis.com/auth/drive.file",
+      scope: `https://www.googleapis.com/auth/${app.startsWith("own-") ? "drive" : "drive.file"}`,
+      ...(signIn ? { refresh_token: `fake-refresh-${randomUUID()}` } : {}),
     });
   }
   if (path === "/revoke") return json(res, 200, {});
@@ -279,8 +382,16 @@ const server = createServer(async (req, res) => {
   if (path === "/drive/v3/about") {
     return json(res, 200, {
       user: { emailAddress: "test-drive@example.com", permissionId: "fake-account" },
-      storageQuota: { limit: "2000000000000", usage: "1000000000000" },
+      storageQuota: { limit: "2000000000000", usage: String(usedBytes) },
     });
+  }
+  // Ids for files about to be made (v5.5).
+  if (path === "/drive/v3/files/generateIds") {
+    const ids = Array.from({ length: Number(url.searchParams.get("count") ?? 10) }, () => {
+      idsGiven += 1;
+      return `1Made${String(idsGiven).padStart(12, "0")}${randomUUID().slice(0, 8)}`;
+    });
+    return json(res, 200, { ids });
   }
   // files.list by name in a folder (v5.0: a finished session's file, looked for by its name).
   if (path === "/drive/v3/files" && req.method === "GET") {
@@ -288,21 +399,39 @@ const server = createServer(async (req, res) => {
     const name = /name = '((?:[^'\\]|\\.)*)'/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
     const parent = /'((?:[^'\\]|\\.)*)' in parents/.exec(q)?.[1]?.replace(/\\(.)/g, "$1");
     const notTrashed = q.includes("trashed = false");
-    const found = [...files.values()].filter(
-      (file) =>
-        (name === undefined || file.name === name) &&
-        (parent === undefined || file.parents.includes(parent)) &&
-        (!notTrashed || !file.trashed) &&
-        !removed.has(file.id),
-    );
+    const marker = /appProperties has \{ key='([^']+)' and value='([^']+)' \}/.exec(q);
+    const holder = parent === undefined ? undefined : files.get(parent);
+    // A stranger is told a closed folder isn't there; an account gets an empty list, with no error.
+    if (holder && !sees(req, holder)) {
+      return req.headers["x-goog-api-key"] !== undefined
+        ? notFound(res, holder.id)
+        : json(res, 200, { files: [] });
+    }
+    const found =
+      holder?.canList === false
+        ? []
+        : [...files.values()].filter(
+            (file) =>
+              (name === undefined || file.name === name) &&
+              (parent === undefined || file.parents.includes(parent)) &&
+              (!notTrashed || !file.trashed) &&
+              (!marker || file.marker?.[marker[1]!] === marker[2]) &&
+              !removed.has(file.id) &&
+              sees(req, file, true),
+          );
+    const from = Number(url.searchParams.get("pageToken") ?? 0);
+    const size = Number(url.searchParams.get("pageSize") ?? 100);
     return json(res, 200, {
-      files: found.map((file) => ({ id: file.id, size: String(file.size) })),
+      files: found.slice(from, from + size).map(described),
+      ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}),
     });
   }
   if (path === "/drive/v3/files" && req.method === "POST") {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {
+      id?: string;
       name?: string;
       parents?: string[];
+      appProperties?: Record<string, string>;
     };
     for (const parent of meta.parents ?? []) {
       if (!parent.startsWith("fake-root") && standing(parent) === "gone") {
@@ -310,8 +439,15 @@ const server = createServer(async (req, res) => {
         return json(res, 404, { error: { code: 404, message: `File not found: ${parent}` } });
       }
     }
+    if (meta.id && files.has(meta.id)) {
+      return json(res, 409, {
+        error: { code: 409, message: "A file already exists with the provided ID." },
+      });
+    }
     const file: DriveFile = {
-      id: `folder-${randomUUID().slice(0, 12)}`,
+      id: meta.id ?? `folder-${randomUUID().slice(0, 12)}`,
+      mimeType: FOLDER_MIME,
+      marker: meta.appProperties ?? {},
       name: meta.name ?? "",
       size: 0,
       md5: "",
@@ -320,6 +456,55 @@ const server = createServer(async (req, res) => {
     };
     files.set(file.id, file);
     return json(res, 200, { id: file.id });
+  }
+  // A copy on Google's side (v5.5): under the id chosen for it, into the folder named.
+  const copyOf = /^\/drive\/v3\/files\/([^/]+)\/copy$/.exec(path);
+  if (copyOf && req.method === "POST") {
+    const source = files.get(decodeURIComponent(copyOf[1]!));
+    const meta = JSON.parse((await body(req)).toString() || "{}") as {
+      id?: string;
+      name?: string;
+      parents?: string[];
+      appProperties?: Record<string, string>;
+    };
+    const parent = meta.parents?.[0] ?? "";
+    const refuse = (status: number, reason: string, message: string) =>
+      json(res, status, {
+        error: { code: status, message, errors: [{ domain: "global", reason, message }] },
+      });
+    if (!source || !sees(req, source)) return notFound(res, decodeURIComponent(copyOf[1]!));
+    if (!parent) violations.push(`a copy of ${source.name} names no folder`);
+    if (standing(parent) === "gone") return notFound(res, parent);
+    if (meta.id && files.has(meta.id)) {
+      return refuse(409, "conflict", "A file already exists with the provided ID.");
+    }
+    const doc = (source.mimeType ?? "").startsWith("application/vnd.google-apps.");
+    if (meta.id && doc) {
+      return refuse(400, "invalid", "Generated IDs are not supported for Docs Editors formats.");
+    }
+    if (isFolder(source) || source.canCopy === false) {
+      return refuse(403, "cannotCopyFile", "This file cannot be copied by the user.");
+    }
+    const fault = copyFault && copyFault.times > 0 ? copyFault : null;
+    if (fault) fault.times -= 1;
+    if (fault && !fault.drop) {
+      return refuse(fault.status ?? 500, fault.reason ?? "", fault.message ?? "Backend Error");
+    }
+    const made: DriveFile = {
+      id: meta.id ?? `1Doc${randomUUID().slice(0, 12)}`,
+      name: meta.name ?? source.name,
+      size: source.size,
+      md5: source.md5,
+      ...(source.mimeType ? { mimeType: source.mimeType } : {}),
+      parents: [parent],
+      trashed: false,
+      marker: meta.appProperties ?? {},
+    };
+    files.set(made.id, made);
+    copied.push(made.name);
+    // The line drops once the work is done: the app never hears that it was.
+    if (fault) return void req.socket.destroy();
+    return json(res, 200, described(made));
   }
   // Sharing (owner, 10 Dec 2026): a file's permissions, listed and added.
   const perms = /^\/drive\/v3\/files\/([^/]+)\/permissions$/.exec(path);
@@ -378,19 +563,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { id, name: "MaxOff", mimeType, parents: [], trashed: false });
     }
     const file = files.get(id);
-    const where = standing(id);
-    if (!file || where === "gone")
-      return json(res, 404, { error: { code: 404, message: "File not found" } });
-    // As Google: a folder has no size and no checksum of its own.
-    const folder = id.startsWith("folder-");
-    return json(res, 200, {
-      id,
-      name: file.name,
-      mimeType: folder ? FOLDER_MIME : "application/octet-stream",
-      ...(folder ? {} : { size: String(file.size), md5Checksum: file.md5 }),
-      parents: file.parents,
-      trashed: where === "trashed",
-    });
+    return file && sees(req, file) ? json(res, 200, described(file)) : notFound(res, id);
   }
 
   // --- resumable uploads ----------------------------------------------------------------------

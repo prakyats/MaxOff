@@ -27,6 +27,64 @@ describe("scrubString", () => {
   });
 });
 
+// Made-up values in Google's shapes; none was ever issued.
+const DRIVE_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+
+describe("Google Drive access and links (v5.5)", () => {
+  it.each([
+    ["Bearer ya29.a0AfB_byC-example.token_123 was refused", `Bearer ${SCRUBBED} was refused`],
+    ["refresh 1//0gExample-refresh_token failed", `refresh ${SCRUBBED} failed`],
+    ["secret GOCSPX-abc_DEF-123", `secret ${SCRUBBED}`],
+    ["sealed v1.AbCdEfGhIjKlMnOp.QrStUvWxYz0123456789 unreadable", `sealed ${SCRUBBED} unreadable`],
+    [`File not found: ${DRIVE_ID}.`, `File not found: ${SCRUBBED}.`],
+    [`q='${DRIVE_ID}' in parents`, `q='${SCRUBBED}' in parents`],
+    [
+      `pasted https://drive.google.com/drive/folders/${DRIVE_ID}?resourcekey=0-abc today`,
+      `pasted ${SCRUBBED} today`,
+    ],
+    ["see https://docs.google.com/document/d/short/edit", `see ${SCRUBBED}`],
+    [
+      "PUT https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=AB12 lost",
+      `PUT ${SCRUBBED} lost`,
+    ],
+  ])("scrubs %s", (text, kept) => {
+    expect(scrubString(text)).toBe(kept);
+  });
+
+  it("keeps MaxOff's own ids and names, which a report needs", () => {
+    for (const text of [
+      "/tasks/3f2b8c1e-9d4a-4e6b-8f10-2a7c5d9e0b31",
+      "handin_left_out_finished: permission denied",
+      "relation v50_handin_trash_one_folder does not exist",
+      "drive_store_access_token: canceling statement due to statement timeout",
+    ]) {
+      expect(scrubString(text)).toBe(text);
+    }
+  });
+
+  it("takes a Drive id out of a network breadcrumb's path", () => {
+    const crumb = scrubBreadcrumb({
+      category: "fetch",
+      data: {
+        method: "GET",
+        status_code: 404,
+        url: `https://www.googleapis.com/drive/v3/files/${DRIVE_ID}?fields=id`,
+      },
+    });
+    expect(JSON.stringify(crumb)).not.toContain(DRIVE_ID);
+    expect(crumb.data?.url).toBe(`https://www.googleapis.com/drive/v3/files/${SCRUBBED}`);
+    // The Node SDK's own shape: the query sits beside the address.
+    const http = scrubBreadcrumb({
+      category: "http",
+      data: {
+        "http.query": `?q=%27${DRIVE_ID}%27%20in%20parents`,
+        url: `https://www.googleapis.com/drive/v3/files/${DRIVE_ID}/copy`,
+      },
+    });
+    expect(JSON.stringify(http)).not.toContain(DRIVE_ID.slice(1));
+  });
+});
+
 describe("scrubUrl", () => {
   it("drops query strings and fragments", () => {
     expect(scrubUrl("https://maxoff.example/reports?client=Acme&min_amount=5000#x")).toBe(

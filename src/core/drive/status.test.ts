@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { outcomeLine, sizeWords, spaceView, stateLine, toDriveStatus } from "./status";
+import { type DriveEnv, readDriveEnv } from "./env";
+import {
+  connectionView,
+  outcomeLine,
+  sizeWords,
+  spaceView,
+  stateLine,
+  toDriveStatus,
+} from "./status";
 
 const TB2 = 2 * 1024 ** 4; // Google's "2 TB" plan, in bytes
 
@@ -52,13 +60,111 @@ describe("the Drive status in words", () => {
 
   it("has a line for each state and each known outcome only", () => {
     expect(stateLine(toDriveStatus({ state: "needs_reconnect" }))).toContain("Reconnect");
-    // v4.5: upload links already save files in the connected account.
-    expect(stateLine(toDriveStatus({ state: "connected" }))).toMatch(
-      /^Files sent through upload links are saved/,
-    );
+    // What is saved there today, and nothing that isn't built.
+    for (const state of ["connected", "disconnected"]) {
+      expect(stateLine(toDriveStatus({ state }))).toMatch(
+        /files handed in on tasks and sent through upload links are saved in/i,
+      );
+    }
     expect(outcomeLine("connected")?.tone).toBe("success");
     expect(outcomeLine("no_access")?.tone).toBe("error");
     expect(outcomeLine("<script>")).toBeNull();
     expect(outcomeLine(null)).toBeNull();
+  });
+});
+
+describe("what Settings offers for the connection (ADR-0020)", () => {
+  const main = {
+    GOOGLE_OAUTH_CLIENT_ID: "main.apps.googleusercontent.com",
+    GOOGLE_OAUTH_CLIENT_SECRET: "a-secret-value",
+    DRIVE_TOKEN_KEY: btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i))),
+  };
+  const own = {
+    GOOGLE_PERSONAL_CLIENT_ID: "own.apps.googleusercontent.com",
+    GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret",
+  };
+  const on = (values: Record<string, string>) => readDriveEnv(values) as DriveEnv & { mode: "on" };
+  const view = (row: Record<string, unknown>, values: Record<string, string>) =>
+    connectionView(toDriveStatus(row), on(values), (iso) => `at ${iso}`);
+  const nothingNew = { notice: null, consent: null, through: null };
+
+  it("is what it always was while only the main app is set up", () => {
+    const today = (state: string) => view({ state, oauth_app: "main" }, main);
+    expect(today("connected")).toEqual({ primary: null, another: true, ...nothingNew });
+    expect(today("needs_reconnect")).toEqual({
+      primary: "Reconnect",
+      another: false,
+      ...nothingNew,
+    });
+    expect(today("disconnected")).toEqual({
+      primary: "Connect Google Drive",
+      another: false,
+      ...nothingNew,
+    });
+    // Never connected: no row, so no app.
+    expect(view({ state: "disconnected" }, main)).toEqual(today("disconnected"));
+  });
+
+  it("asks a connection on the main app to reconnect once, and says what Google will ask", () => {
+    const moved = view({ state: "connected", oauth_app: "main" }, { ...main, ...own });
+    expect(moved).toMatchObject({ primary: "Reconnect", another: true, through: null });
+    expect(moved.notice).toMatch(/^Reconnect once, with this same Google account/);
+    expect(moved.consent).toMatch(/^Google will ask to let MaxOff see, edit, create and delete/);
+  });
+
+  it("once moved there is nothing to do, and it says which app", () => {
+    expect(view({ state: "connected", oauth_app: "personal" }, { ...main, ...own })).toEqual({
+      primary: null,
+      another: true,
+      notice: null,
+      consent: null,
+      through: "Through the studio's own Google app.",
+    });
+  });
+
+  it("says what Google will ask before every sign-in through the studio's own app", () => {
+    for (const row of [
+      { state: "disconnected" },
+      { state: "disconnected", oauth_app: "personal" },
+      { state: "needs_reconnect", oauth_app: "main" },
+      { state: "needs_reconnect", oauth_app: "personal" },
+    ]) {
+      const offered = view(row, { ...main, ...own });
+      expect(offered.primary).not.toBeNull();
+      expect(offered.consent).not.toBeNull();
+      expect(offered.notice).toBeNull();
+    }
+  });
+
+  it("offers no sign-in that would fail when the settings of the connection's app are missing", () => {
+    for (const state of ["connected", "needs_reconnect"]) {
+      const stuck = view({ state, oauth_app: "personal" }, main);
+      expect(stuck).toMatchObject({ primary: null, another: false, consent: null });
+      expect(stuck.notice).toContain("are missing on this environment");
+    }
+    // Disconnected, another account can still be connected through the main app.
+    expect(view({ state: "disconnected", oauth_app: "personal" }, main).primary).toBe(
+      "Connect Google Drive",
+    );
+  });
+
+  it("says when Google itself ends the access, and offers the reconnect", () => {
+    const row = {
+      state: "connected",
+      oauth_app: "personal",
+      grant_ends_at: "2026-12-29T10:00:00Z",
+    };
+    const ending = view(row, { ...main, ...own });
+    expect(ending.primary).toBe("Reconnect");
+    expect(ending.notice).toBe(
+      "Google ends this access on at 2026-12-29T10:00:00Z. Reconnect before then.",
+    );
+    // A connection that is gone already says "Needs reconnecting", not when it would have ended.
+    expect(view({ ...row, state: "needs_reconnect" }, { ...main, ...own }).notice).toBeNull();
+  });
+
+  it("explains an account that can't go back to the main app", () => {
+    expect(outcomeLine("other_app")).toMatchObject({ tone: "error" });
+    expect(outcomeLine("other_app")?.text).toContain("use another account");
   });
 });

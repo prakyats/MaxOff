@@ -31,7 +31,8 @@ const CRON_ROUTES = {
   "30 21 * * *": ["/api/cron/storage-cleanup"],
   // Every minute (5.2): queued push and email deliveries, retries, the 07:00 IST quiet-hours
   // summary. v4.5: `upload_watch`, Google's offsets of quiet upload-link sessions and the signals.
-  "* * * * *": ["/api/cron/push-dispatch", "/api/cron/upload-watch"],
+  // v5.5: `drive_copy`, what is behind the pasted Google Drive links.
+  "* * * * *": ["/api/cron/push-dispatch", "/api/cron/upload-watch", "/api/cron/drive-copy"],
   // 09:05 IST = 03:35 UTC, daily (v4.0): the connected Google Drive's space, alerts at 80 % / 90 %;
   // v4.5: the daily "Removed in Drive" check of upload-link files.
   "35 3 * * *": ["/api/cron/drive-space-check"],

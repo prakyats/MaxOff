@@ -11,15 +11,23 @@ export const TASK_WORK_STATES = ["todo", "in_progress", "changes_requested"] as 
 
 /**
  * **Overdue** (tasks), `app.task_is_overdue`: still with its people, not held, deadline passed. A task
- * handed in (submitted, admin approved) waits for a decision: "waiting for you", never overdue.
+ * handed in (submitted, admin approved) waits for a decision: "waiting for you", never overdue. Nor is one
+ * whose Drive link was pasted before the deadline while Google copies it (v5.5, `tasks.copying_since`: the
+ * SQL callers pass it where they pass the hold).
  */
 export function isTaskOverdue(
-  task: { state: string; dueAt: string | null; heldAt?: string | null },
+  task: {
+    state: string;
+    dueAt: string | null;
+    heldAt?: string | null;
+    copyingSince?: string | null;
+  },
   now: Date,
 ): boolean {
   return (
     (TASK_WORK_STATES as readonly string[]).includes(task.state) &&
     !task.heldAt &&
+    !task.copyingSince &&
     task.dueAt !== null &&
     Date.parse(task.dueAt) < now.getTime()
   );

@@ -1,10 +1,11 @@
 import "server-only";
 
 import { createServiceSupabase, type ServiceSupabase } from "@/core/db/service";
+import { captureException } from "@/core/observability/capture";
 import type { Clock } from "@/core/time";
 
 import { type CachedFolder, type FolderClaim, type FolderStore } from "./ensure";
-import { readDriveEnv } from "./env";
+import { driveApp, readDriveEnv } from "./env";
 import type { FolderStep } from "./folders";
 import { about, DriveAuthError, type Fetch, refreshAccess } from "./google";
 import { filesSeen } from "./resumable";
@@ -34,10 +35,12 @@ export type AccountRow = {
   access_token_encrypted: string | null;
   token_expires_at: string | null;
   root_folder_id: string | null;
+  /** The Google app that issued the connection: the only one that can renew it (ADR-0020). */
+  oauth_app: string;
 };
 
-const ACCOUNT_COLUMNS =
-  "org_id, google_sub, refresh_token_encrypted, access_token_encrypted, token_expires_at, root_folder_id";
+export const ACCOUNT_COLUMNS =
+  "org_id, google_sub, refresh_token_encrypted, access_token_encrypted, token_expires_at, root_folder_id, oauth_app";
 
 /** The error the database keeps for the Owner: short, and never a token. */
 function errorWords(error: unknown): string {
@@ -54,6 +57,8 @@ const KEY_CHANGED =
  * `forceRefresh`), otherwise a refresh (stored again, sealed). `null` when Drive is not set up
  * here or the account is not connected. A refused refresh, or a stored grant this server can no
  * longer open (`DRIVE_TOKEN_KEY` changed), marks the account `needs_reconnect` and returns `null`.
+ * The renewal goes through the app that issued the connection; when that app's settings are missing
+ * here, that is ours to fix: reported, `null`, and the connection stays as it is.
  * Every write names the sealed refresh token this read saw, so nothing lands on a connection the
  * Owner has replaced in the meantime (review S4).
  */
@@ -84,6 +89,12 @@ export async function connectionFor(input: {
     }
   }
 
+  const app = driveApp(input.row.oauth_app);
+  const client = app && env.apps[app];
+  if (!client) {
+    reportMissingApp(input.row.oauth_app);
+    return null;
+  }
   let refreshToken: string;
   try {
     refreshToken = await decryptToken(sealedRefresh, env.tokenKey);
@@ -92,11 +103,7 @@ export async function connectionFor(input: {
     return null;
   }
   try {
-    const grant = await refreshAccess(
-      input.fetchImpl,
-      { refreshToken, clientId: env.clientId, clientSecret: env.clientSecret },
-      input.now,
-    );
+    const grant = await refreshAccess(input.fetchImpl, { refreshToken, client }, input.now);
     const { error } = await input.service.rpc("drive_store_access_token", {
       p_org: input.row.org_id,
       p_read_refresh_enc: sealedRefresh,
@@ -110,6 +117,19 @@ export async function connectionFor(input: {
     await markNeedsReconnect(input.service, input.row, errorWords(error));
     return null;
   }
+}
+
+let missingAppReported = false;
+
+/** Once per running server: every upload asks, and one report is enough to act on. */
+function reportMissingApp(app: string) {
+  if (missingAppReported) return;
+  missingAppReported = true;
+  captureException(
+    new Error(
+      `Google Drive is connected through the "${app}" app, whose settings are missing here`,
+    ),
+  );
 }
 
 async function markNeedsReconnect(service: ServiceSupabase, row: AccountRow, words: string) {
@@ -146,6 +166,47 @@ export async function withDrive<T>(
       return null;
     }
   }
+}
+
+/**
+ * `withDrive` for the many calls of one run (the copier, v5.5): the connection is opened once and kept, and
+ * when Google drops the token in the middle, the calls refused together share one renewal.
+ */
+export function driveCalls(input: {
+  service: ServiceSupabase;
+  row: AccountRow;
+  fetchImpl: Fetch;
+  clock: Clock;
+}): <T>(call: (connection: DriveConnection) => Promise<T>) => Promise<T | null> {
+  const open = (forceRefresh: boolean) => {
+    const opening = connectionFor({ ...input, now: input.clock(), forceRefresh });
+    // A failure to connect is the next call's to try again.
+    opening.catch(() => {
+      if (current === opening) current = null;
+    });
+    return opening;
+  };
+  let current: Promise<DriveConnection | null> | null = null;
+  return async (call) => {
+    const used = (current ??= open(false));
+    const connection = await used;
+    if (!connection) return null;
+    try {
+      return await call(connection);
+    } catch (error) {
+      if (!(error instanceof DriveAuthError)) throw error;
+      if (current === used) current = open(true);
+      const renewed = await (current ??= open(true));
+      if (!renewed) return null;
+      try {
+        return await call(renewed);
+      } catch (again) {
+        if (!(again instanceof DriveAuthError)) throw again;
+        await markNeedsReconnect(input.service, input.row, errorWords(again));
+        return null;
+      }
+    }
+  };
 }
 
 export type SpaceCheckReport = {

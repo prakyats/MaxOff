@@ -9,6 +9,8 @@ import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
  * - The user is reduced to `{ id }` (a member id), never a name, email or IP.
  * - Any field whose key looks financial is replaced, however deep it sits, and rupee amounts,
  *   email addresses and Indian phone numbers are replaced inside every string.
+ * - Google Drive access is replaced too (v5.5): the tokens themselves, sealed ones, upload addresses,
+ *   Drive links and file ids (a link-shared file opens for anyone who has its id).
  *   Scrubbing too much is fine; too little is not.
  */
 export const FINANCIAL_KEY = /amount|value|billing|revenue|price|rate|fee|inr|money/i;
@@ -18,6 +20,16 @@ const STRING_PATTERNS: RegExp[] = [
   /\b(?:Rs\.?|INR)\s?[\d,.]+/g, // Rs. 500, Rs 500, INR 12,000
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, // email addresses
   /(?:\+91[\s-]?)?\b[6-9]\d{9}\b/g, // Indian mobile numbers
+  // Google Drive. The addresses first, so an id inside one goes with it.
+  /https?:\/\/(?:drive|docs|drive\.usercontent)\.google\.com\/[^\s"'<>]*/gi, // Drive links
+  /https?:\/\/www\.googleapis\.com\/upload\/[^\s"'<>]*/gi, // an upload address is a credential
+  /\bya29\.[\w.-]+/g, // access tokens
+  /\b1\/\/[\w-]+/g, // refresh tokens
+  /\bGOCSPX-[\w-]+/g, // client secrets
+  /\bv1\.[\w-]{10,}\.[\w-]{10,}/g, // sealed by `core/drive/token-crypto`
+  // A Drive id: 25 or more letters, digits, "-" and "_" in one run, mixing capitals, small letters
+  // and digits. MaxOff's own ids and names never mix all three, so they stay readable.
+  /(?<![\w-])(?=[\w-]*[A-Z])(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{25,}(?![\w-])/g,
 ];
 const MAX_DEPTH = 12;
 
@@ -25,17 +37,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Replaces money, emails and phone numbers inside a string; the rest of the message stays. */
+/** Replaces money, emails, phone numbers and Drive access inside a string; the rest stays. */
 export function scrubString(value: string): string {
   return STRING_PATTERNS.reduce((text, pattern) => text.replace(pattern, SCRUBBED), value);
 }
 
-/** Origin + path only: query strings and fragments can carry filter values or search text. */
+/**
+ * Origin + path only: query strings and fragments can carry filter values or search text. A Drive id
+ * in the path (`/drive/v3/files/<id>`) goes too.
+ */
 export function scrubUrl(value: string): string {
   try {
     const url = new URL(value, "http://relative.invalid");
     const path = url.pathname;
-    return url.origin === "http://relative.invalid" ? path : `${url.origin}${path}`;
+    return scrubString(url.origin === "http://relative.invalid" ? path : `${url.origin}${path}`);
   } catch {
     return SCRUBBED;
   }

@@ -229,10 +229,22 @@ insert into app_internal values
   -- v6.5: the day someone on leave is back (migration v65_team_view_reads, pgTAP 192), read by
   -- member_people_glance() only, as app.leave_covering
   ('member_back_on'),
+  -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
+  -- (migration drive_two_google_apps, pgTAP 211)
+  ('drive_connect_store'),
   -- v5.5 "One Uploads place" (migration uploads_one_place, pgTAP 210): the one rule for who may add files
   -- and which way, who acts on a file, what Mark done waits for, and what came by the upload link (it
   -- holds outside people's names, so only handin_versions asks it, for the task's Admins)
-  ('upload_way'), ('handin_actor'), ('handin_waits_for'), ('handin_link_files');
+  ('upload_way'), ('handin_actor'), ('handin_waits_for'), ('handin_link_files'),
+  -- v5.5 pasted Drive links (migration v55_drive_links, pgTAP 212): the copier's own steps and words, called
+  -- by its functions, by the watch inside Postgres (pg_cron) and by the rule above; none is a member's
+  ('drive_can_copy'), ('drive_link_words'), ('drive_link_history'), ('drive_link_for_change'), ('drive_link_back'),
+  ('drive_link_held'), ('drive_link_told'), ('drive_link_person'), ('drive_link_notice'), ('drive_link_fails'),
+  ('drive_copy_left'), ('drive_room'), ('drive_link_counted'), ('drive_link_finished'), ('drive_link_idle'),
+  ('drive_top_name'), ('drive_link_limited'), ('drive_links_on_task'), ('drive_links_watch'),
+  -- and in a hand-in (migration v55_drive_links_handed_in, pgTAP 213): what Mark done waits for, when a version
+  -- was all there, the trigger that keeps tasks.copying_since, and a version's links as handin_versions reads them
+  ('drive_links_wait_for'), ('drive_links_judged_at'), ('drive_links_copying'), ('drive_links_read');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -253,7 +265,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 177::bigint,
+             and p.proname in (select name from app_internal)), 201::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

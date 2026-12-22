@@ -1,6 +1,13 @@
 import { formatIST, formatTime, overdueWords, spanWords, toISTDate } from "@/core/time";
 
-import { isFinal, isLocked, statusLine, type ActingFor, type TaskActions } from "./task";
+import {
+  type ActingFor,
+  type DueTask,
+  isFinal,
+  isLocked,
+  statusLine,
+  type TaskActions,
+} from "./task";
 import type { Task, TaskAssignee, TaskReview, TaskState, TaskSubmission } from "./types";
 import { parseTaskView, TASK_VIEWS, type TaskView } from "./views";
 
@@ -39,10 +46,7 @@ function dayDistance(from: string, to: string): number {
  * within the week ahead), else the date, with the year when it is not this one. A completed,
  * cancelled or held task keeps the date and drops the distance.
  */
-export function relativeDeadline(
-  task: Pick<Task, "dueAt" | "state"> & { heldAt?: string | null },
-  now: Date,
-): RelativeDeadline {
+export function relativeDeadline(task: DueTask, now: Date): RelativeDeadline {
   const today = toISTDate(now);
   const day = toISTDate(task.dueAt);
   const days = dayDistance(today, day);
@@ -69,6 +73,8 @@ export function relativeDeadline(
   const left = Date.parse(task.dueAt) - now.getTime();
   if (left >= 0)
     return { label, relative: left < MINUTE ? "now" : `in ${spanWords(left)}`, overdue: false };
+  // v5.5: pasted in time and still being copied: the date stays, as for a held one.
+  if (task.copyingSince) return { label, relative: null, overdue: false };
   return { label, relative: overdueWords(-left), overdue: true };
 }
 

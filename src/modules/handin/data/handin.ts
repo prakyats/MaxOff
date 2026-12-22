@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 
 import { createServerSupabase } from "@/core/db/server";
 import { createServiceSupabase } from "@/core/db/service";
+import { canPasteDriveLinks } from "@/core/drive/env";
 import { DriveApiError } from "@/core/drive/google";
 import { uploadRefusal } from "@/core/drive/refusals";
 import {
@@ -37,8 +38,10 @@ import {
   type UploadChoices,
   type WaitingFor,
 } from "../domain/choices";
+import type { DriveLink } from "../domain/drive-links";
 import { handinFolderPath } from "../domain/files";
 import type { FileState } from "../domain/summary";
+import { type RawDriveLink, toDriveLink } from "./drive-links";
 
 /**
  * v5.0 hand-in, the data layer (DATA-MODEL §8b): the member functions run as the caller
@@ -116,6 +119,8 @@ export type HandinVersion = {
   files: HandinFile[];
   /** The upload link's share of it; null for the Crew, and when nothing came by link. */
   link: LinkFiles | null;
+  /** The Google Drive links pasted into it (v5.5), each one line whatever is behind it. */
+  driveLinks: DriveLink[];
 };
 
 export type HandinRead = {
@@ -133,6 +138,13 @@ export type HandinRead = {
   linkSending: number | null;
   /** Whose uploads Mark done waits for. */
   waiting: WaitingFor[];
+  /** What Mark done waits for among the pasted links, in the words it refuses with; null: nothing. */
+  copying: string | null;
+  /**
+   * With a pasted link in the open version: when the version was all there. Mark done is late only when this
+   * is past the deadline (`lateNow`), however long Google takes. Null: judged at the tap.
+   */
+  judgedAt: string | null;
   versions: HandinVersion[];
 };
 
@@ -179,6 +191,7 @@ type RawVersion = {
   folder_id: string | null;
   files: RawFile[];
   link?: (LinkFiles & { rows: RawFile[] }) | null;
+  drive_links?: RawDriveLink[];
 };
 
 type RawRead = {
@@ -191,6 +204,8 @@ type RawRead = {
   received?: ReceivedByLink | null;
   link_sending?: number | null;
   waiting?: { member_id: string; name: string; files: number; mine: boolean }[];
+  copying?: string | null;
+  judged_at?: string | null;
   versions: RawVersion[];
 };
 
@@ -249,7 +264,8 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
     choices: {
       files: raw.choices?.files ?? NO_CHOICE,
       link: raw.choices?.link ?? NO_CHOICE,
-      drive: raw.choices?.drive ?? NO_CHOICE,
+      // Without the key a link is looked at with, nobody is offered to paste one.
+      drive: (canPasteDriveLinks() && raw.choices?.drive) || NO_CHOICE,
     },
     received: raw.received ?? null,
     linkSending: raw.link_sending ?? null,
@@ -259,19 +275,26 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
       files: w.files,
       mine: w.mine,
     })),
-    versions: raw.versions.map((v) => ({
-      version: v.version,
-      handedIn: v.handed_in,
-      submissionId: v.submission_id,
-      submittedAt: v.submitted_at,
-      submittedBy: v.submitted_by,
-      onBehalfOf: v.on_behalf_of,
-      folderId: v.folder_id,
-      files: [...v.files, ...(v.link?.rows ?? [])].map(toFile),
-      link: v.link
-        ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
-        : null,
-    })),
+    copying: raw.copying ?? null,
+    judgedAt: raw.judged_at ?? null,
+    versions: await Promise.all(raw.versions.map(toVersion)),
+  };
+}
+
+async function toVersion(v: RawVersion): Promise<HandinVersion> {
+  return {
+    version: v.version,
+    handedIn: v.handed_in,
+    submissionId: v.submission_id,
+    submittedAt: v.submitted_at,
+    submittedBy: v.submitted_by,
+    onBehalfOf: v.on_behalf_of,
+    folderId: v.folder_id,
+    files: [...v.files, ...(v.link?.rows ?? [])].map(toFile),
+    link: v.link
+      ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
+      : null,
+    driveLinks: await Promise.all((v.drive_links ?? []).map(toDriveLink)),
   };
 }
 
@@ -634,6 +657,7 @@ async function settleLeftOutAgain(
     size: file.size,
     parentId: file.parentId,
     name: drive.drive_name ?? "",
+    elsewhere: idsElsewhere(service, fileId),
     fetchImpl: fetch,
     now: systemClock(),
   });
@@ -645,6 +669,18 @@ async function settleLeftOutAgain(
   if (owedError) throw owedError;
   if (owed) await runCleanup(fileId);
 }
+
+/** Leave out never takes a file MaxOff recorded for something else (v5.5): the database says which. */
+const idsElsewhere =
+  (service: ReturnType<typeof createServiceSupabase>, fileId: string) =>
+  async (ids: string[]): Promise<string[]> => {
+    const { data, error } = await service.rpc("drive_ids_elsewhere", {
+      p_file_id: fileId,
+      p_ids: ids,
+    });
+    if (error) throw error;
+    return data ?? [];
+  };
 
 /** What a Leave out, a Put back or a Try again did in Drive (owner 18 Dec 2026). */
 export type CleanupOutcome =
@@ -709,6 +745,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         size: Number(orgRow.size_bytes),
         parentId: file.drive_parent_id,
         name: file.drive_name ?? "",
+        elsewhere: idsElsewhere(service, fileId),
         fetchImpl: fetch,
         now: systemClock(),
       });
@@ -825,7 +862,7 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
       service
         .from("handin_redo")
         .select(
-          "handin_files(name, drive_name, relative_path, version), upload_files(name, upload_uploaders(folder_name))",
+          "handin_files(name, drive_name, relative_path, version), upload_files(name, upload_uploaders(folder_name)), drive_links(drive_name)",
         )
         .eq("task_id", taskId)
         .not("moved_at", "is", null),
@@ -847,6 +884,7 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
     if (row.upload_files) {
       taken.add(`${row.upload_files.upload_uploaders.folder_name} - ${row.upload_files.name}`);
     }
+    if (row.drive_links?.drive_name) taken.add(row.drive_links.drive_name);
   }
   const files = due
     .filter((row) => row.account_sub === accountSub && row.drive_file_id && row.drive_parent_id)
@@ -928,8 +966,8 @@ export async function countHandinFiles(
 
 /**
  * "Removed in Drive" (WORKFLOWS §5C, as §5B): for a reviewer with the card on screen, the
- * handed-in files of this task, and those that came by its upload link (v5.5), not checked in the last
- * 10 minutes are claimed (one Drive read for two reviewers opening at once), then asked of Google by
+ * handed-in files of this task, the copies of its pasted links, and what came by its upload link (v5.5),
+ * not checked in the last 10 minutes are claimed (one Drive read for two reviewers opening at once), then asked of Google by
  * metadata only. Only 404 or the bin counts as removed; any other answer records nothing. Never on the
  * page's first render. Returns how many files Google answered for (the card re-reads when any were).
  */
@@ -941,6 +979,11 @@ export async function checkHandinFiles(taskId: string): Promise<number> {
     .flatMap((version) => version.files)
     .filter((file) => file.state === "done" || file.state === "missing_in_drive")
     .map((file) => file.id);
+  const pasted = read.versions
+    .filter((version) => version.handed_in)
+    .flatMap((version) => version.drive_links ?? [])
+    .filter((link) => link.drive_id)
+    .map((link) => link.id);
   const sent = new Map<string, string[]>();
   for (const row of read.versions.flatMap((version) => version.link?.rows ?? [])) {
     if (row.state !== "done" || !row.sender_id) continue;
@@ -951,6 +994,7 @@ export async function checkHandinFiles(taskId: string): Promise<number> {
   const claimed = (
     await Promise.all([
       ids.length === 0 ? [] : claimAdded(service, ids),
+      pasted.length === 0 ? [] : claimPasted(service, pasted),
       ...[...sent].map(([senderId, fileIds]) => claimSent(service, senderId, fileIds, now)),
     ])
   ).flat();
@@ -965,8 +1009,13 @@ export async function checkHandinFiles(taskId: string): Promise<number> {
   return checked;
 }
 
-/** A file due for a look in Drive, and where the answer is recorded. */
-type DueCheck = { fileId: string; driveFileId: string | null; byLink?: true };
+/** A file due for a look in Drive, and how it came, which says where the answer is recorded. */
+type DueCheck = {
+  fileId: string;
+  driveFileId: string | null;
+  /** Added on the task, sent by the upload link, or the copy of a pasted link (its one top item). */
+  came: "added" | "sent" | "pasted";
+};
 
 async function claimAdded(
   service: ReturnType<typeof createServiceSupabase>,
@@ -974,7 +1023,24 @@ async function claimAdded(
 ): Promise<DueCheck[]> {
   const { data, error } = await service.rpc("handin_drive_check_claim", { p_file_ids: fileIds });
   if (error) throw error;
-  return (data ?? []).map((file) => ({ fileId: file.file_id, driveFileId: file.drive_file_id }));
+  return (data ?? []).map((file) => ({
+    fileId: file.file_id,
+    driveFileId: file.drive_file_id,
+    came: "added",
+  }));
+}
+
+async function claimPasted(
+  service: ReturnType<typeof createServiceSupabase>,
+  linkIds: string[],
+): Promise<DueCheck[]> {
+  const { data, error } = await service.rpc("drive_links_check_claim", { p_link_ids: linkIds });
+  if (error) throw error;
+  return (data ?? []).map((link) => ({
+    fileId: link.link_id,
+    driveFileId: link.drive_id,
+    came: "pasted",
+  }));
 }
 
 async function claimSent(
@@ -992,8 +1058,28 @@ async function claimSent(
   return (data ?? []).map((file) => ({
     fileId: file.file_id,
     driveFileId: file.drive_file_id,
-    byLink: true,
+    came: "sent",
   }));
+}
+
+async function recordAnswer(
+  service: ReturnType<typeof createServiceSupabase>,
+  file: DueCheck,
+  seen: FileSeen,
+  now: Date,
+): Promise<{ error: unknown }> {
+  switch (file.came) {
+    case "added":
+      return service.rpc("handin_drive_seen", { p_file_id: file.fileId, p_seen: seen });
+    case "sent":
+      return service.rpc("upload_drive_seen", {
+        p_file_id: file.fileId,
+        p_outcome: seen,
+        p_at: now.toISOString(),
+      });
+    case "pasted":
+      return service.rpc("drive_link_seen", { p_link_id: file.fileId, p_seen: seen });
+  }
 }
 
 /**
@@ -1026,13 +1112,7 @@ async function recordSeen(
   for (const file of withIds) {
     const answer = seen.get(file.driveFileId);
     if (!answer) continue;
-    const { error } = file.byLink
-      ? await service.rpc("upload_drive_seen", {
-          p_file_id: file.fileId,
-          p_outcome: answer,
-          p_at: now.toISOString(),
-        })
-      : await service.rpc("handin_drive_seen", { p_file_id: file.fileId, p_seen: answer });
+    const { error } = await recordAnswer(service, file, answer, now);
     if (error) throw error;
     checked += 1;
   }
@@ -1049,19 +1129,24 @@ export type HandinDailyReport = { checked: number; skipped: number; moved?: numb
  */
 export async function runHandinDailyCheck(now: Date): Promise<HandinDailyReport> {
   const service = createServiceSupabase();
-  const { data: due, error } = await service.rpc("handin_drive_check_daily", {
-    p_now: now.toISOString(),
-  });
-  if (error) throw error;
+  const [files, links] = await Promise.all([
+    service.rpc("handin_drive_check_daily", { p_now: now.toISOString() }),
+    service.rpc("drive_links_check_daily", { p_now: now.toISOString() }),
+  ]);
+  if (files.error) throw files.error;
+  if (links.error) throw links.error;
   const report: HandinDailyReport = { checked: 0, skipped: 0 };
-  const byOrg = new Map<string, { fileId: string; driveFileId: string | null }[]>();
-  for (const file of due ?? []) {
-    const list = byOrg.get(file.org_id) ?? [];
-    list.push({ fileId: file.file_id, driveFileId: file.drive_file_id });
-    byOrg.set(file.org_id, list);
+  const byOrg = new Map<string, DueCheck[]>();
+  const add = (orgId: string, check: DueCheck) =>
+    byOrg.set(orgId, [...(byOrg.get(orgId) ?? []), check]);
+  for (const file of files.data ?? []) {
+    add(file.org_id, { fileId: file.file_id, driveFileId: file.drive_file_id, came: "added" });
   }
-  for (const [orgId, files] of byOrg) {
-    const part = await recordSeen(service, orgId, files, now);
+  for (const link of links.data ?? []) {
+    add(link.org_id, { fileId: link.link_id, driveFileId: link.drive_id, came: "pasted" });
+  }
+  for (const [orgId, checks] of byOrg) {
+    const part = await recordSeen(service, orgId, checks, now);
     report.checked += part.checked;
     report.skipped += part.skipped;
   }

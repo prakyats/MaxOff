@@ -1,4 +1,13 @@
+import { type ChildProcess, spawn } from "node:child_process";
+
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
+
+import { encryptToken } from "../src/core/drive/token-crypto";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
+
+import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 
 import {
   expectBackStack,
@@ -9,6 +18,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   USERS,
 } from "./helpers";
@@ -108,7 +118,7 @@ test.describe("the Owner", () => {
     // Reconnect is only for "Needs reconnecting" (v4.0 walk check 3).
     await expect(page.getByRole("link", { name: "Reconnect" })).toHaveCount(0);
     await expect(
-      page.getByText(/^Files sent through upload links are saved in this Google account/),
+      page.getByText(/^Files handed in on tasks and sent through upload links are saved in/),
     ).toBeVisible();
     await expectNoHorizontalScroll(page);
 
@@ -202,6 +212,162 @@ test.describe("the Owner", () => {
       // nothing (files other specs handed in are skipped, so their count is not pinned here).
       handin: { checked: 0, skipped: expect.any(Number) },
     });
+  });
+});
+
+/**
+ * The studio's own Google app (ADR-0020). The run's server hasn't got its settings, as production
+ * hasn't until the Owner makes it, so everything above is what the Owner sees until then. Here a second
+ * server runs the same build with them. Google's consent screen is stood in for: its address is
+ * checked and its answer opened; the token and Drive calls go to the fake Google.
+ */
+test.describe("with the studio's own Google app set up", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  const OWN_APP = "own-e2e.apps.googleusercontent.com";
+  const MAIN_APP = "e2e-only.apps.googleusercontent.com";
+  const PORT = 3077;
+  const own = `http://localhost:${PORT}`;
+  let server: ChildProcess | null = null;
+
+  const fake = async (path: string) =>
+    (await fetch(`${FAKE_GOOGLE_URL}/__fake/${path}`)).json() as Promise<{ tokenCalls: string[] }>;
+
+  test.beforeAll(async () => {
+    server = spawn(
+      process.execPath,
+      ["node_modules/next/dist/bin/next", "start", "--port", String(PORT)],
+      {
+        stdio: "ignore",
+        env: {
+          ...process.env,
+          CRON_SECRET: "e2e-only-cron-secret-not-used-anywhere-else",
+          GOOGLE_OAUTH_CLIENT_ID: MAIN_APP,
+          GOOGLE_OAUTH_CLIENT_SECRET: "e2e-only-google-secret",
+          GOOGLE_PERSONAL_CLIENT_ID: OWN_APP,
+          GOOGLE_PERSONAL_CLIENT_SECRET: "e2e-only-own-google-secret",
+          DRIVE_TOKEN_KEY: E2E_DRIVE_TOKEN_KEY,
+          GOOGLE_API_ORIGIN_FOR_TESTS: FAKE_GOOGLE_URL,
+        },
+      },
+    );
+    await expect
+      .poll(
+        async () =>
+          fetch(`${own}/offline`)
+            .then((r) => r.status)
+            .catch(() => 0),
+        { timeout: 60_000 },
+      )
+      .toBe(200);
+  });
+  test.afterAll(() => {
+    server?.kill();
+  });
+
+  /** Taps Connect on `origin`, checks Google's own address, and opens Google's answer there. */
+  async function signIn(page: Page, origin: string, app: string, scope: string): Promise<void> {
+    const start = await page.request.get(`${origin}/api/drive/connect`, { maxRedirects: 0 });
+    const google = new URL(start.headers()["location"]!);
+    expect(google.origin).toBe("https://accounts.google.com");
+    expect(google.searchParams.get("client_id")).toBe(app);
+    expect(google.searchParams.get("scope")).toBe(`https://www.googleapis.com/auth/${scope}`);
+    const state = google.searchParams.get("state");
+    await page.goto(`${origin}/api/drive/callback?state=${state}&code=a-code`);
+  }
+
+  const connection = async () => {
+    const [row] = await serviceSelect<{
+      state: string;
+      oauth_app: string;
+      scopes: string[];
+      root_folder_id: string;
+    }>("drive_account?select=state,oauth_app,scopes,root_folder_id");
+    return row;
+  };
+
+  test("asks for one reconnect, moves the same account, renews it through that app, and never goes back", async ({
+    page,
+  }) => {
+    await fake("reset");
+    await resetDrive();
+    await serviceDelete("drive_folders?id=not.is.null");
+    await serviceDelete("drive_folder_claims?account_sub=not.is.null");
+    const org = await orgId();
+    await serviceInsert("drive_account", {
+      org_id: org,
+      google_email: "test-drive@example.com",
+      google_sub: "fake-account",
+      refresh_token_encrypted: await encryptToken("fake-refresh", E2E_DRIVE_TOKEN_KEY),
+      state: "connected",
+      connected_by: await memberIdOf(USERS.owner.email),
+      connected_at: systemClock().toISOString(),
+      root_folder_id: "fake-root",
+    });
+    await serviceInsert("drive_folders", {
+      org_id: org,
+      account_sub: "fake-account",
+      kind: "root",
+      drive_folder_id: "fake-root",
+      name: "MaxOff",
+    });
+
+    // The run's own server, without that app: nothing new.
+    await page.goto("/settings/drive");
+    await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
+    await expect(page.locator('[data-slot="drive-notice"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Reconnect" })).toHaveCount(0);
+
+    // With it: one reconnect, and what Google will ask.
+    await page.goto(`${own}/settings/drive`);
+    const notice = page.locator('[data-slot="drive-notice"]');
+    await expect(notice).toContainText("Reconnect once, with this same Google account");
+    await expect(notice).toContainText(
+      "Google will ask to let MaxOff see, edit, create and delete all files in this Drive.",
+    );
+    await expect(page.getByRole("link", { name: "Reconnect" })).toHaveAttribute(
+      "data-variant",
+      "primary",
+    );
+    await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+
+    await signIn(page, own, OWN_APP, "drive");
+    await expect(page.locator('[data-slot="drive-outcome"]')).toHaveText(
+      "Google Drive is reconnected.",
+    );
+    await expect(page.locator('[data-slot="drive-through"]')).toHaveText(
+      "Through the studio's own Google app.",
+    );
+    await expect(notice).toHaveCount(0);
+    expect(await connection()).toEqual({
+      state: "connected",
+      oauth_app: "personal",
+      scopes: ["https://www.googleapis.com/auth/drive"],
+      // The folder the first app made is the one it goes on with.
+      root_folder_id: "fake-root",
+    });
+
+    // Its access runs out: the renewal goes through the app that issued it.
+    await serviceUpdate("drive_account?org_id=not.is.null", {
+      token_expires_at: `${addISTDays(todayIST(), -1)}T00:00:00Z`,
+    });
+    const run = await page.request.post(`${own}/api/cron/drive-space-check`, { headers: CRON });
+    expect(await run.json()).toMatchObject({ checked: 1, needsReconnect: 0, failed: [] });
+    expect((await fake("state")).tokenCalls).toEqual([`sign-in ${OWN_APP}`, `renewal ${OWN_APP}`]);
+
+    // A server without that app's settings can't renew it, says so, and offers no sign-in...
+    await page.goto("/settings/drive");
+    await expect(notice).toContainText(
+      "The settings of the Google app this account is connected through are missing on this environment",
+    );
+    await expect(page.locator('[data-slot="drive-actions"] a')).toHaveCount(0);
+    // ...and one through the first app is refused, with the connection left as it is.
+    await signIn(page, "", MAIN_APP, "drive.file");
+    await expect(page.locator('[data-slot="drive-outcome"]')).toContainText(
+      "This account is connected through the studio's own Google app",
+    );
+    expect(await connection()).toMatchObject({ state: "connected", oauth_app: "personal" });
+    await resetDrive();
   });
 });
 
