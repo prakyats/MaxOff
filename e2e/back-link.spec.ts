@@ -60,11 +60,15 @@ const STATIC_SCREENS: Screen[] = [
     "job-titles",
     "expenses",
     "templates",
-    "notifications",
     "company",
-    "thresholds",
     "custom-fields",
   ].map((section) => ({ path: `/settings/${section}`, parent: "/settings" })),
+  // Attention on the Owner's Today opens these two: back to Today from there (owner 22 Dec 2026).
+  ...["notifications", "thresholds"].map((section) => ({
+    path: `/settings/${section}`,
+    parent: "/settings",
+    fromToday: "/today",
+  })),
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
   {

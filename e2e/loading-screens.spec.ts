@@ -1745,6 +1745,10 @@ for (const width of [1280, 1440] as const) {
           // A deadline of the Crew member's in three days: a row in every reader's week.
           const prefix = `Week ${width} ${screen.role} ${screen.path} `;
           const made = await makeFixture(prefix, "staff task", screen.role);
+          // Noted: My Day's week leaves out what its list says ("Not noted"; owner 22 Dec 2026).
+          await rpcAs(USERS.staff.email, USERS.staff.password, "task_acknowledge", {
+            task_id: made.task,
+          });
           const session = await ownSession(page, user.email, user.password);
           const held = await holdReads(screen.hold, session);
           try {

@@ -10,8 +10,11 @@ import {
   removeClientFixture,
   removeFixturePerson,
   removeTasksTitled,
+  resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
+  scrollByHand,
+  scrollPlace,
   serviceDelete,
   serviceInsert,
   serviceSelect,
@@ -129,43 +132,6 @@ async function handedIn(info: TestInfo, id: string, who: Person, note: string): 
   await rpcAs(admin.email, admin.password, "task_review", { task_id: id, decision: "approved" });
 }
 
-/** Where the page is scrolled to, once it has stood still for ten frames. */
-const place = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let at = window.scrollY;
-        let still = 0;
-        const step = () => {
-          still = window.scrollY === at ? still + 1 : 0;
-          at = window.scrollY;
-          if (still < 10) requestAnimationFrame(step);
-          else resolve(Math.round(at));
-        };
-        requestAnimationFrame(step);
-      }),
-  );
-
-/**
- * Turns the wheel until `target` is mid-screen (or the page ends), and says where that is. By hand,
- * never from code: after a Back, Chromium keeps a screen's new place only once a person has scrolled
- * it, so the Back after a `scrollIntoViewIfNeeded` lands on the older place, on any page of the app.
- */
-async function scrollByHand(page: Page, target: Locator): Promise<number> {
-  const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height / 2);
-  for (let at = await place(page); ;) {
-    const box = await target.boundingBox();
-    if (!box) throw new Error("the row to tap is not on the page");
-    const off = box.y + box.height / 2 - height / 2;
-    if (Math.abs(off) <= 40) return at;
-    await page.mouse.wheel(0, off);
-    const now = await place(page);
-    if (now === at) return at;
-    at = now;
-  }
-}
-
 /**
  * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
  * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
@@ -189,7 +155,7 @@ async function tapAndBack(
   await hydrated(page);
   await expect(target).toBeVisible();
   await expect
-    .poll(async () => Math.abs((await place(page)) - tapped), {
+    .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
       message: "Back returns to the same place on the screen",
     })
     .toBeLessThanOrEqual(2);
@@ -1039,7 +1005,22 @@ test.describe("very large text on a phone", () => {
             location: "Church Street",
           },
         );
+        // Someone on it is away that day: Attention's line, an Admin's issue with its whole reason.
+        await resetAttendanceAndLeave(ids.chitra);
+        await serviceInsert("leave_requests", {
+          member_id: ids.chitra,
+          type: "leave",
+          state: "approved",
+          start_date: today,
+          end_date: today,
+          source: "form",
+          decided_at: systemClock().toISOString(),
+          decided_by: await memberIdOf(owner.email),
+        });
         await openToday(page, info);
+        await expect(
+          page.locator('[data-slot="risk-row"]:visible').filter({ hasText: "on leave" }),
+        ).toHaveCount(1);
         await page.evaluate(() => {
           document.documentElement.style.fontSize = "200%";
         });
@@ -1054,6 +1035,7 @@ test.describe("very large text on a phone", () => {
               '[data-slot="week-row-title"]',
               '[data-slot="today-attendance-fact"]',
               '[data-slot="attendance-status"]',
+              '[data-slot="risk-detail"]',
             ]
               .map((slot) => `main ${slot}`)
               .join(", "),
