@@ -93,8 +93,9 @@ describe("a pasted link that is on its way", () => {
     expect(said(link({ state: "checking", name: null, kind: null, files: 0 }), CREW)).toMatchObject(
       { status: "looking", word: "Looking…", yours: false, acts: [], bar: null },
     );
-    expect(said(link({ state: "counting", files: 0 }), CREW).line).toBe("Counting the files…");
-    expect(said(link({ state: "counting", files: 1240 }), CREW).line).toBe("1,240 files so far…");
+    const first = { state: "counting", bytes: 0, filesCopied: 0 } as const;
+    expect(said(link({ ...first, files: 0 }), CREW).line).toBe("Counting the files…");
+    expect(said(link({ ...first, files: 1240 }), CREW).line).toBe("1,240 files so far…");
     expect(said(LINK, CREW)).toMatchObject({
       status: "copying",
       word: "Copying",
@@ -106,6 +107,20 @@ describe("a pasted link that is on its way", () => {
     expect(said(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
       "118 of 118 copied · Checking",
     );
+  });
+
+  it("stays the copy it is while its folder is counted once more, as it is before every copy", () => {
+    for (const state of ["ready", "checking", "counting", "copying"] as const) {
+      expect(linkWords(link({ state, filesCopied: 0, bytesCopied: 0 }), CREW)).toMatchObject({
+        status: "copying",
+        line: "0 of 118 copied",
+      });
+      // Tried again: what is in is in.
+      expect(linkWords(link({ state, filesCopied: 80 }), CREW).line).toBe("80 of 118 copied");
+    }
+    // Not asked for yet, or nothing of it could be copied: only the look can tell.
+    for (const patch of [{ started: false }, { filesRefused: 118 }])
+      expect(linkWords(link({ state: "checking", ...patch }), CREW).status).toBe("looking");
   });
 
   it("counts by number where nothing has a size: Google's own documents", () => {
@@ -567,8 +582,8 @@ describe("the window a link is pasted in", () => {
   });
 
   it("has nothing more to do once it is started", () => {
-    expect(next({})).toMatchObject({ does: "close", words: "Done" });
-    expect(next({ state: "private", started: true })).toMatchObject({ does: "close" });
+    for (const state of ["checking", "counting", "copying", "private"] as const)
+      expect(next({ state })).toMatchObject({ does: "close", words: "Done" });
   });
 
   it("goes on from where a link pasted once more had stopped", () => {

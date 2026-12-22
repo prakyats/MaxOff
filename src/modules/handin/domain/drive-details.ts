@@ -322,10 +322,10 @@ export function startWords(link: DriveLink | null): NextStart {
   // Pasted once more after it stopped or left something behind: it goes on from there.
   if (link && (link.stuck || link.state === "partly" || link.state === "stopped"))
     return link.canRetry ? again : close;
-  if (!link || link.state === "checking")
-    return { ...start("Copy the files", false), ...(link?.started ? {} : { wait: true }) };
+  // Asked for already: it goes on by itself.
+  if (link?.started && link.state !== "failed") return close;
+  if (!link || link.state === "checking") return { ...start("Copy the files", false), wait: true };
   const folder = isFolder(link);
-  if (link.started && link.state !== "failed") return close;
   switch (link.state) {
     case "counting":
       return start("Copy the files");

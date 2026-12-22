@@ -173,8 +173,12 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
     return say("waits_for_owner", "Paused", join(some, "Paused"), { bar: some ? bar : null });
   if (link.stuck)
     return say("stuck", "Stuck", join(some, "Stuck"), { ...theirs, bar: some ? bar : null });
-  if (link.state === "checking") return say("looking", "Looking…", "Looking at it…");
-  if (link.state === "counting")
+  // Once it is asked for, a folder is looked at and counted again before it is copied: its row stays the copy it
+  // is, with what was counted before. Where nothing could be copied, only that look can tell.
+  const recounted =
+    link.started && soFar !== null && link.bytes > 0 && link.filesRefused < link.files;
+  if (link.state === "checking" && !recounted) return say("looking", "Looking…", "Looking at it…");
+  if (link.state === "counting" && !recounted)
     return say(
       "counting",
       "Counting…",

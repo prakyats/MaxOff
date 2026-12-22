@@ -60,9 +60,9 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 - On the page: `uploads-window.tsx` (the step), `uploads-card.tsx`, `uploads-panel.tsx`, `uploads-questions.tsx` (✕'s question), `uploads-done.tsx` (what Mark done says of a link), `page.tsx` (a link among what can be ticked to redo).
 - Both Mark done sheets ask for the late reason by `judgedAt` (`core/lib/one-truth.ts` `isLateNow`), no longer by the phone's clock alone.
 - Shared pieces: `core/ui/use-read-again.ts` (now also under the upload link), `core/ui/share-text.ts`, `core/lib/size-words.ts` `sizeOfWords`, `WorkingRow`'s own tap (`quiet-row.tsx`).
-- **The task page's first load:** 820.1 KB, 6.5 more than without pasted links. What a tap needs loads after the page: the window, the panel, the card's questions (`UploadsQuestions`), and their words (`drive-details.ts`, `left-out.ts`, and the upload link's `uploads/domain/panel-view.ts`, split from `card-view.ts`). A word the card shows belongs in `drive-rows.ts` or `card-view.ts`; any other in its half.
+- **The task page's first load:** 829.6 KB of 835, 5.8 more than the first release's (823.8). What a tap needs loads after the page: the window, the panel, the card's questions (`UploadsQuestions`), and their words (`drive-details.ts`, `left-out.ts`, and the upload link's `uploads/domain/panel-view.ts`, split from `card-view.ts`). A word the card shows belongs in `drive-rows.ts` or `card-view.ts`; any other in its half.
 - The guide has "Paste a Drive link" for the Owner, Admins and Crew.
-- `e2e/paste-link.spec.ts`: 12 stories against the real copier and the pretend Google, at 1280, 375 and 430. It sets the organisation's one Drive connection, so it runs among `WORKING_HOURS_SPECS` (about two minutes more on each of those three shards).
+- `e2e/paste-link.spec.ts`: 19 stories against the real copier and the pretend Google: 10 at every width (1280, 375 and 430), 7 at 1280 only, 2 on phones only. It sets the organisation's one Drive connection, so it runs among `WORKING_HOURS_SPECS` (about two minutes more on each of those three shards).
 
 **The Owner's walk of this part** (on the preview, while `drive-copier` runs; the test Drive connected through the new app)
 
