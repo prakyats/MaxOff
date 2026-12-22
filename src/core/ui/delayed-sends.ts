@@ -96,10 +96,10 @@ export class DelayedSends {
  * full load (a reload, a typed address). Returns the way to stop.
  *
  * A full load needs `beforeunload`, while the page still lives. A request made later, in
- * `pagehide`, is lost in Chrome even with `keepalive`: the service worker hands back every request
- * it does not answer itself, to a page that is gone by then (22 Dec 2026: 5 of 6 marks left by a
- * full load never arrived, 0 of 6 without the worker). `pagehide` stays for a browser that never
- * says `beforeunload`. Whichever comes second finds nothing waiting.
+ * `pagehide`, is mostly lost in Chrome even with `keepalive`: the service worker hands back every
+ * request it does not answer itself, to a page that is gone by then (22 Dec 2026, 20 reloads each:
+ * 4 arrived from `pagehide`, 20 from `beforeunload`; Safari's engine kept all of both). `pagehide`
+ * stays for a browser that never says `beforeunload`. Whichever comes second finds nothing waiting.
  */
 export function onLeaving(send: () => void): () => void {
   const onHidden = () => {
