@@ -10,12 +10,11 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 (`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)
-- **The first taps on a phone are not held up.** What MaxOff loads after a page now waits its turn instead of getting in
-  the way of your tap.
 - **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until
   it was ready. Its outline now shows at once.
 - **A click held while the page arrives still counts.** With a mouse, a back arrow pressed on the loading screen and let
   go on the page did nothing.
+- **A row in More answers at once.** The tap shows first, then the sheet closes.
 - **Chat keeps what you are typing.** Words typed while the message before them was still being sent disappeared.
 - **A claim or an extra-work note you are typing stays open** when the list behind it updates. It used to disappear with
   everything you had typed, when it was your first one.

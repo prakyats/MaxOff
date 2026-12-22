@@ -9,7 +9,7 @@ back; the timer of the Owner's 08:00 message, `owner-morning-message.md`). Nothi
 
 | What people met | Cause and fix | Main | Here |
 |---|---|---|---|
-| **The first taps on a phone were held up** | What loads after a page evaluated in one busy stretch under them; the parts now take turns, what can be tapped first, the live bell last (`core/ui/lazy/idle-queue.ts`). A row of More paints before its sheet closes | 3 of 165 taps over 200 ms, max 240 (375 px, CPU ×4) | 0 of 120, max 168; through More 112 → 72 ms |
+| **A tap on a row of More was slow to show** | Its sheet closed inside the tap; now the tap paints first (`more-sheet.tsx`) | CI: median 112 ms | 84 ms |
 | **A quick tap showed an empty page** | Next's router took a missing page for its content: one line in `patches/next@16.3.5.patch` (the owner's OK is in ADR-0018) | 36 of 48 taps empty | 0 of 48 |
 | **A mouse press held while the page arrives did nothing** | The loading screen's back control is a new element once the page is in; the head script clicks its replacement once (`press-replay.ts`) | lost | `held-press.spec`, three widths |
 | **Mark done on a deliverable shown, never sent** | The Undo's sender was made in an effect; a tap can come before it. It exists from the first render (`useDelayedSends`) | 4 of 4 lost | 40 of 40 sent |
@@ -47,7 +47,6 @@ Also: 61, 69, 70 and 71 could deadlock with a scheduled job at any time (`drop t
 ## Read with other branches
 - **Main c4de3b8f is merged in**: v4.10.1 as it shipped, without the New task form change, so `task-form-dialog.tsx` and
   `tasks.spec.ts` equal main's. `task-form-still` comes in only if it is green by 23 Dec 10:00.
-- **`idle-queue.ts` reports a part that did not load** (`reportLazyFailure`), so `AfterPage` and the live bell do not.
 - **calm-today** redraws rows this branch touches (`day-blocks.tsx`): keep `mobile.spec` "large text with long words".
 - **The CI builder** has the other flaky-spec fixes (`fix-flaky-specs`). New specs here: `quick-tap`, `undo-sends`, `held-press`.
 
@@ -65,8 +64,7 @@ One must-fix and four smaller points, all settled in the branch; nothing private
 | After a pause for Google's limit, files the server did not know yet could fill the queue and hold the others back | the ones the server knows go first (`hold.ts`, `hold-many.test.ts`: red without it) |
 | After Approve and a reload the decided row could be back in the list | the page reads itself again |
 | A refused chat message replaced what was typed since | both are kept |
-| The bell's timing test depended on the machine's speed | both moments are read on the page's clock |
-| "Never blocked" in the notes, and a download that hangs kept its turn | "never for good"; a turn ends after two seconds |
+| "Never blocked" in the notes | "never for good" |
 
 ## Checked
 - **`pnpm check` on the final contents**, on a fresh database (e38341df; only the walk's scripts and this file changed after

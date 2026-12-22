@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
@@ -135,10 +132,11 @@ for (const role of ["owner", "admin", "staff"] as const) {
 }
 
 /**
- * What keeps those taps short, each on its own and without a stopwatch (fix-taps-text, 22 Dec 2026).
+ * A row of More, without a stopwatch (fix-taps-text, 22 Dec 2026): the tap shows before the sheet
+ * closes, and the sheet never waits for the next page.
  */
-test.describe("nothing heavy lands on a tap", () => {
-  test.skip(({ isMobile }) => !isMobile, "the bottom bar and More are the phone's");
+test.describe("a row of More answers the tap first", () => {
+  test.skip(({ isMobile }) => !isMobile, "More is the phone's");
   test.use({ storageState: storageStateFor("owner") });
   // `page.route` must see the app's own requests, and every script it asks for.
   test.use({ serviceWorkers: "block" });
@@ -204,47 +202,4 @@ test.describe("nothing heavy lands on a tap", () => {
     answer();
     await expect(page).toHaveURL(/\/clients$/);
   });
-
-  test("the live bell's code waits for its turn after the page, and still comes", async ({
-    page,
-  }) => {
-    const chunk = realtimeChunk();
-    // A page that is never idle: only a part's own deadline (`TURN_WAIT_MS`, 2 s) lets it load.
-    // Both moments are the page's own (its clock, its mark), so a busy test run changes neither.
-    await page.addInitScript(() => {
-      window.requestIdleCallback = () => 0;
-      new MutationObserver((_, observer) => {
-        if (!document.documentElement.hasAttribute("data-chrome")) return;
-        observer.disconnect();
-        performance.mark("page-live");
-      }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-chrome"] });
-    });
-    await page.goto("/today");
-    const times = () =>
-      page.evaluate((file) => {
-        const starts = (entries: PerformanceEntryList) => entries.map((entry) => entry.startTime);
-        return {
-          live: starts(performance.getEntriesByName("page-live")),
-          asked: starts(
-            performance
-              .getEntriesByType("resource")
-              .filter((entry) => new URL(entry.name).pathname.endsWith(`/${file}`)),
-          ),
-        };
-      }, chunk);
-    await expect.poll(async () => (await times()).asked.length, { message: "never lost" }).toBe(1);
-    const { live, asked } = await times();
-    expect(live).toHaveLength(1);
-    expect(asked[0]! - live[0]!, "well after the page's first second").toBeGreaterThan(1_000);
-  });
 });
-
-/** The build's chunk that holds the Realtime client (named by the protocol's own word). */
-function realtimeChunk(): string {
-  const folder = join(process.cwd(), ".next", "static", "chunks");
-  const found = readdirSync(folder).filter(
-    (file) => file.endsWith(".js") && readFileSync(join(folder, file), "utf8").includes("phx_join"),
-  );
-  expect(found, "one chunk holds the Realtime client").toHaveLength(1);
-  return found[0]!;
-}
