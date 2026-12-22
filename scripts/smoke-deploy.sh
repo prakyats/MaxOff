@@ -23,10 +23,11 @@
 #      with its 12-character sha (DEPLOY_SHA, else GITHUB_SHA, which every Actions step has), asked
 #      every 5 s for up to 120 s; a rollout still reaching the edge once made the checks read the
 #      previous build. Skipped when neither is set (a run by hand).
-#   6. The first script on every page (pre-hydration) carries two functions as text; the Worker
-#      build (OpenNext's esbuild, keepNames) adds `__name(...)` calls to them, which threw
-#      "__name is not defined" on every page for a month: the script must define its own
-#      `__name` before using it. `next start` (the e2e) has no __name, so only this sees it.
+#   6. No script on the page carries the Worker build's `__name(...)` wrapper. Two scripts are
+#      functions written into the page as text (pre-hydration and next-themes' theme script), where
+#      `__name` does not exist: every page threw "__name is not defined" (20 Dec 2026), so
+#      `keep_names` is off in wrangler.jsonc. `next start` (the e2e) never adds it: only this check
+#      and `tests/wrangler-keep-names.test.ts` see it.
 #
 # Only curl. Exit 1 on the first failure, naming it.
 set -euo pipefail
@@ -158,14 +159,11 @@ api_status="$(curl -sS -o /dev/null -w '%{http_code}' --max-redirs 0 "$origin/ap
 [ "$api_status" = "405" ] || fail "GET $origin/api/upload/resolve answered $api_status, expected 405 (POST only)"
 echo "smoke: the upload page ok"
 
-# 6. The pre-hydration script defines __name before any use of it.
+# 6. No script on the page calls the Worker build's __name.
 login_html="$(curl -sS --max-redirs 0 "$origin/login")"
-name_check="$(printf '%s' "$login_html" | awk 'BEGIN { RS = "\001" } {
-  use = index($0, "__name("); def = index($0, "var __name=");
-  if (use == 0) print "none"; else if (def > 0 && def < use) print "defined"; else print "undefined";
-}')"
-[ "$name_check" != "undefined" ] \
-  || fail "$origin/login: the page's first script calls __name( without defining it (the Worker build's keepNames; src/core/ui/navigation/pre-hydration.ts)"
-echo "smoke: the pre-hydration script's __name ok ($name_check)"
+case "$login_html" in
+  *"__name("*) fail "$origin/login: a script on the page calls __name(, which no browser has (keep_names must stay off in wrangler.jsonc)" ;;
+esac
+echo "smoke: no __name( on the page ok"
 
 echo "smoke: all checks passed for $origin"

@@ -129,7 +129,8 @@ const INTERACTIVE = "button,a,[role=button],input,select,textarea";
 // The Worker's bundler (OpenNext's esbuild, keepNames) wraps named inner functions in
 // `__name(fn, "fn")`, which `backSteps.toString()` and `startsNavigation.toString()` carry into
 // this inline script where no `__name` exists: "ReferenceError: __name is not defined" on every
-// page (v4.5.0 owner check). The script defines its own, which only hands the function back.
+// page (v4.5.0 owner check). The script defines its own, which only hands the function back. Since
+// 22 Dec 2026 `keep_names` is off (`wrangler.jsonc`), so nothing is wrapped; this stays as a net.
 export const PRE_HYDRATION_SCRIPT = `(function(){try{
 var __name=function(f){return f};
 var d=document,held=false;
