@@ -69,6 +69,9 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A colleague's file left out while their phone sends it stops there, and no longer comes back as a new one (`fileId` in `/api/handin/start`).
 - One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
 - A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
+- Removed at the very moment MaxOff says "wait" (six at once, or Google busy), a file no longer comes back by itself.
+
+**Shared pieces this part changes:** `core/upload/engine.ts` (`askAgain`; a cancelled session, 499, is a gone one; a start with no answer waits behind the others), `core/upload/sending.ts` (new), the app's own re-reads (`refresh-on-return`, `live-updates`, `pull-to-refresh`), `alert-dialog.tsx` (a long title wraps), `modal-surface.ts` (a phone question's buttons take two lines when large text leaves no room; at the normal size nothing changes).
 
 **Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
 

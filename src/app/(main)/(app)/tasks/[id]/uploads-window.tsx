@@ -226,7 +226,7 @@ function LinkStep({
   });
   const ready = link.live !== null;
   /** Refused, or stopped by somebody else while this was open. */
-  const again = !ready && !making.pending && !making.failed;
+  const again = !ready && !making.failed && (refused !== null || !making.pending);
   return (
     <div
       data-slot="uploads-link-ready"
@@ -255,7 +255,9 @@ function LinkStep({
         </span>
       </div>
       {link.address ? <AddressToCopy address={link.address} /> : null}
-      {refused && again ? <ErrorText slot="uploads-link-error">{refused}</ErrorText> : null}
+      {refused && again && !making.pending ? (
+        <ErrorText slot="uploads-link-error">{refused}</ErrorText>
+      ) : null}
       <ActionStatus action={ready ? copying : making} />
       <DialogFooter className={onBack ? "max-md:grid max-md:grid-cols-2" : undefined}>
         {onBack ? (
@@ -276,7 +278,7 @@ function LinkStep({
             variant="primary"
             data-slot="uploads-make-again"
             pending={making.pending}
-            pendingLabel="Making the link…"
+            pendingLabel="Making it…"
             onClick={() => making.run()}
           >
             Try again
