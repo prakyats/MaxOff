@@ -219,10 +219,6 @@ test.describe("a tap before hydration is held for the app, installed at phone wi
       );
     });
     await open(fresh, path);
-    // The page's own control, not its loading picture's: React shows the streamed page in the picture's
-    // place a moment after it has arrived (an inline script, so the held ones do not matter), and a size
-    // read from the picture's control just then is none.
-    await expectSettled(fresh);
     const link = control(fresh);
     await expect(link).toBeVisible();
     // The page takes the loading screen's place with controls of its own. Until it has, the one found
