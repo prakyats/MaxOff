@@ -850,17 +850,76 @@ begin
 end;
 $$;
 
--- A file that came by the upload link is never moved (owner, 19 Nov 2026): ticked to redo, it stays in its sender's
--- folder, so nothing is due for it (handin_redo_claim and handin_redo_moved are v5.0's, unchanged).
-create or replace function public.handin_redo_due(p_limit integer default 50)
-returns table (task_id uuid)
-language sql
+create or replace function public.handin_redo_claim(p_task_id uuid)
+returns table(redo_id uuid, file_id uuid, task_id uuid, account_sub text, drive_file_id text, drive_parent_id text, drive_name text, name text, version integer)
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select distinct r.task_id from public.handin_redo r
-  where r.redone_in is not null and r.moved_at is null and r.file_id is not null
-  limit least(greatest(coalesce(p_limit, 50), 1), 500);
+begin
+  -- Claimed in the same statement (as handin_drive_check_claim): two views of the page at once never
+  -- move the same file twice; a claim left by a run that died is taken again after 2 minutes.
+  return query
+  with claimed as (
+    update public.handin_redo r set move_claimed_at = now()
+    where r.task_id = p_task_id and r.redone_in is not null and r.moved_at is null
+      and (r.move_claimed_at is null or r.move_claimed_at < now() - interval '2 minutes')
+      and (exists (select 1 from public.handin_files h where h.id = r.file_id and h.drive_file_id is not null)
+           or exists (select 1 from public.upload_files f
+                      where f.id = r.upload_file_id and f.drive_file_id is not null))
+    returning r.id, r.file_id, r.upload_file_id, r.created_at)
+  select x.redo_id, x.file_id, x.task_id, x.account_sub, x.drive_file_id, x.drive_parent_id, x.drive_name, x.name, x.version
+  from (select c.id as redo_id, h.id as file_id, h.task_id, h.account_sub, h.drive_file_id, h.drive_parent_id,
+               coalesce(h.drive_name, h.name) as drive_name, h.name, h.version, c.created_at
+        from claimed c join public.handin_files h on h.id = c.file_id
+        union all
+        -- v5.5: by the upload link. It goes there under its sender's name, as "Sam - clip.mp4".
+        select c.id, f.id, f.task_id, f.account_sub, f.drive_file_id, f.drive_parent_id,
+               u.folder_name || ' - ' || f.name, f.name, f.version, c.created_at
+        from claimed c join public.upload_files f on f.id = c.upload_file_id
+        join public.upload_uploaders u on u.id = f.uploader_id) x
+  order by x.created_at;
+end;
+$$;
+
+create or replace function public.handin_redo_moved(p_redo_id uuid, p_ok boolean, p_error text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.handin_redo;
+  v_file public.handin_files;
+  v_sent public.upload_files;
+begin
+  select r.* into v from public.handin_redo r where r.id = p_redo_id for update;
+  if v.id is null or v.moved_at is not null or v.redone_in is null then
+    return;
+  end if;
+  if not p_ok then
+    update public.handin_redo
+    set move_failed_at = now(), move_error = left(coalesce(p_error, 'Drive did not answer.'), 200),
+        move_claimed_at = null
+    where id = v.id;
+    return;
+  end if;
+  update public.handin_redo set moved_at = now(), move_failed_at = null, move_error = null where id = v.id;
+  if v.upload_file_id is not null then
+    -- Its name is for the task's Admins: the history is the file's own, not the task's, which the Crew read.
+    select f.* into v_sent from public.upload_files f where f.id = v.upload_file_id;
+    insert into public.activity_log (org_id, actor_id, entity, entity_id, action, meta)
+    values (v.org_id, v.ticked_by, 'upload_files', v_sent.id, 'moved_earlier',
+            jsonb_build_object('task_id', v.task_id, 'uploader_id', v_sent.uploader_id, 'name', v_sent.name,
+                               'version', v_sent.version, 'redone_in', v.redone_in));
+    return;
+  end if;
+  select h.* into v_file from public.handin_files h where h.id = v.file_id;
+  insert into public.activity_log (org_id, actor_id, entity, entity_id, action, meta)
+  values (v.org_id, v.ticked_by, 'tasks', v.task_id, 'handin_file_moved_earlier',
+          jsonb_build_object('file_id', v_file.id, 'name', coalesce(v_file.drive_name, v_file.name),
+                             'version', v_file.version, 'redone_in', v.redone_in));
+end;
 $$;
 
 -- 6. The read --------------------------------------------------------------------------------------------------

@@ -800,7 +800,9 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
         .maybeSingle(),
       service
         .from("handin_redo")
-        .select("handin_files(name, drive_name, relative_path, version)")
+        .select(
+          "handin_files(name, drive_name, relative_path, version), upload_files(name, upload_uploaders(folder_name))",
+        )
         .eq("task_id", taskId)
         .not("moved_at", "is", null),
     ]);
@@ -813,9 +815,14 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
     relative_path: string;
     version: number;
   }) => (f.relative_path === "" ? (f.drive_name ?? f.name) : `v${f.version} - ${f.name}`);
+  // The names already there. One that came by the upload link has its sender's before it, as
+  // `handin_redo_claim` gives it ("Sam - clip.mp4").
   const taken = new Set<string>();
   for (const row of moved ?? []) {
     if (row.handin_files) taken.add(nameIn(row.handin_files));
+    if (row.upload_files) {
+      taken.add(`${row.upload_files.upload_uploaders.folder_name} - ${row.upload_files.name}`);
+    }
   }
   const files = due
     .filter((row) => row.account_sub === accountSub && row.drive_file_id && row.drive_parent_id)
