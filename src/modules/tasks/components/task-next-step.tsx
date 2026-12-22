@@ -92,8 +92,8 @@ export function TaskNextStep({
   /** What the Mark done sheet shows above the note (the files that go with it), from the page. */
   doneExtra?: ReactNode;
   /**
-   * v5.0 (the sample §6): the task's type takes files, so Request changes asks the reviewer to
-   * name the files (WORKFLOWS §5C, Q5: the reason only, no file ticks).
+   * v5.0 (the sample §6): the task's type takes files, so Request changes asks which ones: to tick
+   * (`redoChoices`) or, with none in Drive yet, to name in the reason.
    */
   handin?: boolean;
   /**
@@ -117,6 +117,10 @@ export function TaskNextStep({
   if (review !== null && (deciding.review !== review || deciding.redoChoices !== redoChoices)) {
     setDeciding({ review, redoChoices });
   }
+  // So does Mark done's, with its note: a hold or a cancel that comes in while it is open leaves it to
+  // the reader to close, and the server says why it can't go now.
+  const [doing, setDoing] = useState(done);
+  if (done !== null && doing !== done) setDoing(done);
   const keyboard = isKeyboardOpen(useKeyboard());
   const [doneLoaded, setDoneLoaded] = useState(false);
   const action = useAction(async (work: () => Promise<unknown>) => {
@@ -252,16 +256,16 @@ export function TaskNextStep({
         </StickyActions>
       ) : null}
 
-      {done && doneLoaded ? (
+      {doing && doneLoaded ? (
         <DoneDialog
           open={dialog === "done"}
           onOpenChange={(open) => setDialog(open ? "done" : null)}
           taskId={taskId}
           dueAt={dueAt}
           judgedAt={judgedAt}
-          onBehalfOf={done.onBehalfOf}
-          forName={forName(done)}
-          completes={done.completes}
+          onBehalfOf={doing.onBehalfOf}
+          forName={forName(doing)}
+          completes={doing.completes}
           onDone={() => answer("done")}
           extra={doneExtra}
           handin={handin}

@@ -1,4 +1,4 @@
-import { deploymentChanged } from "@/core/ui/action/stale-deploy";
+import { serverRunsAnotherBuild } from "@/core/ui/action/stale-deploy";
 
 /**
  * What this device is sending right now, whatever screen is open (v5.5). A module-level registry, like
@@ -37,15 +37,10 @@ export async function rereadPage(refresh: () => void): Promise<boolean> {
 }
 
 async function sameServerAnswers(): Promise<boolean> {
-  const html = document.documentElement;
   const page = location.pathname;
-  try {
-    const answer = await fetch("/api/deployment", { cache: "no-store" });
-    const { id } = (await answer.json()) as { id?: string | null };
-    if (!answer.ok || deploymentChanged(html.dataset.dplId, id)) return false;
-  } catch {
-    return false;
-  }
+  // The page's own build is asked of the code, as the update notice does: Next takes it off the
+  // document as the page starts. No answer proves nothing, so it stops the read too.
+  if ((await serverRunsAnotherBuild(process.env.NEXT_DEPLOYMENT_ID)) !== false) return false;
   // Moved on meanwhile: the next page is read anyway.
-  return location.pathname === page && !html.hasAttribute("data-nav-pending");
+  return location.pathname === page && !document.documentElement.hasAttribute("data-nav-pending");
 }

@@ -47,6 +47,7 @@ import {
   reopenAfterHandIn,
   isFinal,
   isLocked,
+  lateReasonNow,
   latestChangeRequest,
   listUnreadCounts,
   LinkedText,
@@ -54,6 +55,7 @@ import {
   newestCommentAt,
   nextStep,
   notNotedLine,
+  othersOn,
   pairName,
   PRIORITY_LABELS,
   relativeDeadline,
@@ -187,11 +189,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       },
     ]),
   );
-  const actions = taskActions(task, data.assignees, people, {
-    id: viewer.id,
-    role: viewer.role,
-    coordinates: data.ownFreelancers,
-  });
+  const reader = { id: viewer.id, role: viewer.role, coordinates: data.ownFreelancers };
+  const actions = taskActions(task, data.assignees, people, reader);
   const next = nextStep(actions);
   const more = moreSteps(actions, next);
   const deadline = relativeDeadline(task, systemClock());
@@ -227,9 +226,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ownerId = directory.find((member) => member.role === "owner")?.id ?? null;
   const remindAt = actions.remind ? remindAgainAt(data.activity, systemClock()) : null;
   // Whom Remind reaches (the others on the task), named on the button; unnamed, "everyone".
-  const remindNames = active
-    .filter((assignee) => assignee.memberId !== viewer.id)
-    .map((assignee) => shortNames[assignee.memberId]);
+  const others = othersOn(active, reader);
+  const remindNames = others.map((assignee) => shortNames[assignee.memberId]);
   const remindTo = remindWho(
     remindNames.every((one) => one !== undefined) ? (remindNames as string[]) : [],
   );
@@ -247,7 +245,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   ];
   const landed = answers.map((step) => ({
     step,
-    task: taskAfter(task, data.assignees, step, {
+    task: taskAfter(task, data.assignees, people, step, {
       completes: actions.done?.completes ?? false,
       review: actions.review,
     }),
@@ -263,7 +261,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     dueLabel: formatDateTime(task.dueAt, "EEE d MMM"),
     needsDeadline: resumeNeedsDeadline(task, systemClock()),
   };
-  // Whom a hold tells: everyone on the task but the viewer (WORKFLOWS §9 "Task put on hold").
+  // Whom a hold tells: the others on the task (WORKFLOWS §9 "Task put on hold").
   const told = remindNames.filter((one): one is string => one !== undefined);
   const holdTold =
     told.length === 0
@@ -333,11 +331,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       }
       handin={hasHandin}
       redoChoices={redoChoices}
-      waiting={
-        next !== null && !isLocked(task.state)
-          ? notNotedLine(data.assignees, viewer.id, shortName)
-          : null
-      }
+      waiting={next !== null && !isLocked(task.state) ? notNotedLine(others, shortName) : null}
       standsAfter={Object.fromEntries(
         landed.map((after) => [after.step, standingLine(after.task, data.assignees, shortOrYou)]),
       )}
@@ -352,8 +346,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     />
   ) : null;
 
-  const wrote: Pair = (actorId, onBehalfOf) =>
-    pairName({ ...shortNames, [viewer.id]: "You" }, actorId, onBehalfOf);
+  // By their first names, the reader as "You" at the start of a line and "you" inside one.
+  const written =
+    (self: "You" | "you"): Pair =>
+    (actorId, onBehalfOf) =>
+      pairName({ ...shortNames, [viewer.id]: self }, actorId, onBehalfOf);
+  const wrote = written("You");
+  const lateReason = lateReasonNow(task, data.activity);
   // The task's one Uploads place (v5.5, `uploads-slot.tsx`), and under it what whoever handed those
   // files in wrote with them. The notes of the versions before are in the place's own panel.
   const handedInNow = hasHandin && isLocked(task.state) ? (data.submissions[0] ?? null) : null;
@@ -381,7 +380,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <HandInNote
           who={wrote(handedInNow.submittedBy, handedInNow.onBehalfOf)}
           note={handedInNow.note}
-          lateReason={task.lateReason}
+          lateReason={lateReason}
         />
       ) : null}
     </div>
@@ -391,13 +390,15 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     task,
     actions,
     pair,
-    wrote,
+    notes: hasHandin ? null : (
+      <DoneNotes key="notes" data={data} task={task} written={written} lateReason={lateReason} />
+    ),
     files,
-    filesHoldHandIn: hasHandin,
-    // Whoever works on the task ticks its stages and reads the whole brief. For anyone else the
-    // Owner's checklist is one row, an Admin's a short one, and a long brief folds.
+    // Whoever works on the task, or for their freelancer on it, ticks its stages and reads the whole
+    // brief, whatever state it is in. For anyone else the Owner's checklist is one row, an Admin's a
+    // short one, and a long brief folds.
     look:
-      viewer.role === "staff" || actions.tick !== null || selfOnTask
+      viewer.role === "staff" || selfOnTask || actions.handin.onBehalfOf !== null
         ? "tick"
         : viewer.role === "owner"
           ? "fold"
@@ -547,7 +548,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                   </MetaLine>
                 ) : null}
                 {when.place ? (
-                  <MetaLine slot="task-place" icon={<MapPinIcon aria-hidden />}>
+                  <MetaLine slot="task-place" icon={<MapPinIcon aria-hidden />} says="Place">
                     {when.place}
                   </MetaLine>
                 ) : null}
@@ -568,7 +569,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 ) : null}
                 {/* The Crew see whose work it is without a tap; the Owner and Admins, in Details. */}
                 {viewer.role === "staff" && client ? (
-                  <MetaLine slot="task-client" icon={<BriefcaseIcon aria-hidden />} quiet>
+                  <MetaLine
+                    slot="task-client"
+                    icon={<BriefcaseIcon aria-hidden />}
+                    says="Client"
+                    quiet
+                  >
                     {client.name}
                   </MetaLine>
                 ) : null}
@@ -682,7 +688,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 newestAt={newestCommentAt(data.comments)}
                 people={chat.people}
                 solidSend={free}
-                placeholder={chat.placeholder}
                 forOptions={commentFor}
                 defaultFor={selfOnTask ? null : (commentFor[0]?.id ?? null)}
                 // The large chat's head (⤢, a laptop's): "Edit · chat with Asha", the state, and
@@ -716,21 +721,18 @@ function workPanel({
   task,
   actions,
   pair,
-  wrote,
+  notes,
   files,
-  filesHoldHandIn,
   look,
 }: {
   data: TaskReads;
   task: LoadedTask;
   actions: ReturnType<typeof taskActions>;
   pair: Pair;
-  /** Whoever wrote a note, by their first name: "You", "Rohan", "You for Asha". */
-  wrote: Pair;
+  /** What was written at Mark done, where no Uploads place holds it (`DoneNotes`). */
+  notes: ReactNode;
   /** The Uploads place and the note under it, or nothing. */
   files: ReactNode;
-  /** The task's type takes files, so their place holds each version with its note. */
-  filesHoldHandIn: boolean;
   /** Whose page it is (`TaskStages`): to work from, to follow or to check. */
   look: "tick" | "read" | "fold";
 }): ReactNode {
@@ -791,7 +793,7 @@ function workPanel({
     ) : null;
 
   return [
-    filesHoldHandIn ? null : <DoneNotes key="notes" data={data} task={task} wrote={wrote} />,
+    notes,
     files,
     brief,
     stages,
@@ -806,9 +808,12 @@ function workPanel({
   ];
 }
 
-/** Whether a brief folds where a phone's line holds about 48 characters, and a laptop's about 85. */
+/**
+ * Whether a brief folds, by the widest line it can have: about 62 characters on a large phone and 120
+ * on a large laptop. Narrower only has more to hide, so "Show all" always has something to show.
+ */
 function briefFold(text: string): BriefFold {
-  return { phone: briefFolds(text, 48), laptop: briefFolds(text, 85) };
+  return { phone: briefFolds(text, 62), laptop: briefFolds(text, 120) };
 }
 
 /**
@@ -816,7 +821,19 @@ function briefFold(text: string): BriefFold {
  * hold it, it leads the work while the task is with the reviewers or finished. Once the task is with
  * its people again, that is earlier work: one row to open, naming why it came back (B5).
  */
-function DoneNotes({ data, task, wrote }: { data: TaskReads; task: LoadedTask; wrote: Pair }) {
+function DoneNotes({
+  data,
+  task,
+  written,
+  lateReason,
+}: {
+  data: TaskReads;
+  task: LoadedTask;
+  /** Whoever wrote a note, by their first name: "You", "Rohan", "You for Asha". */
+  written: (self: "You" | "you") => Pair;
+  /** Why the work now with the reviewers was late (`lateReasonNow`). */
+  lateReason: string | null;
+}) {
   const latest = data.submissions[0] ?? null;
   const reopened = reopenAfterHandIn(latest, data.activity);
   const stands = isLocked(task.state) && !reopened ? latest : null;
@@ -827,9 +844,9 @@ function DoneNotes({ data, task, wrote }: { data: TaskReads; task: LoadedTask; w
     <>
       {stands ? (
         <HandInNote
-          who={wrote(stands.submittedBy, stands.onBehalfOf)}
+          who={written("You")(stands.submittedBy, stands.onBehalfOf)}
           note={stands.note}
-          lateReason={task.lateReason}
+          lateReason={lateReason}
         />
       ) : null}
       {earlier.length > 0 ? (
@@ -848,8 +865,10 @@ function DoneNotes({ data, task, wrote }: { data: TaskReads; task: LoadedTask; w
               <li key={submission.id} className="flex min-w-0 flex-col gap-0.5 text-sm">
                 <span className="text-muted-foreground text-xs break-words">
                   {submission.version > 1 ? `Version ${submission.version} · ` : ""}
-                  Marked done by {wrote(submission.submittedBy, submission.onBehalfOf)},{" "}
-                  {formatDateTime(submission.at)}
+                  Marked done by {written("you")(
+                    submission.submittedBy,
+                    submission.onBehalfOf,
+                  )}, {formatDateTime(submission.at)}
                 </span>
                 {submission.note ? <LinkedText text={submission.note} /> : null}
               </li>
@@ -896,12 +915,15 @@ function HandInNote({
 function MetaLine({
   slot,
   icon,
+  says,
   overdue,
   quiet = false,
   children,
 }: {
   slot: string;
   icon: ReactNode;
+  /** What the icon says, for a screen reader, where the words alone don't. */
+  says?: string;
   /** The deadline's: red once it has passed. */
   overdue?: boolean;
   quiet?: boolean;
@@ -919,7 +941,10 @@ function MetaLine({
       )}
     >
       {icon}
-      <span className="min-w-0 break-words">{children}</span>
+      <span className="min-w-0 break-words">
+        {says ? <span className="sr-only">{says}: </span> : null}
+        {children}
+      </span>
     </p>
   );
 }
@@ -968,11 +993,7 @@ async function chatData({
         self: assignee.memberId === viewerId,
       };
     });
-  const others = people.filter((person) => person.id !== viewerId).map((person) => person.name);
-  // One line, the first name only (the design gate, 23 Oct): "Message Asha…".
-  const placeholder =
-    others.length === 1 ? `Message ${others[0]?.split(/\s+/)[0] ?? ""}…` : "Message…";
-  return { messages, events, firstUnread, unread, people, placeholder };
+  return { messages, events, firstUnread, unread, people };
 }
 
 /** Activity (decision 29): every change as a sentence, ticks collapsed, the newest five first. */
@@ -1137,7 +1158,9 @@ function detailsPanel({
             </Fact>
           ) : null}
           <Fact label="Approval">
-            <span data-slot="task-route">{routeLine(task, data.assignees, name, ownerId)}</span>
+            <span data-slot="task-route">
+              {routeLine(task, data.assignees, people, name, ownerId)}
+            </span>
           </Fact>
           <Fact label="Created by">
             {name(task.createdBy)}, {formatDateTime(task.createdAt)}

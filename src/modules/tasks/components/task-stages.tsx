@@ -10,7 +10,7 @@ import {
   XIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useOptimistic, useState } from "react";
+import { useEffect, useOptimistic, useRef, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -97,10 +97,26 @@ export function TaskStages({
   // never stay open under "Locked while it's with the reviewers" (walk 18 Dec, N2).
   const stateKey = `${lockedNote ?? ""}|${held ? 1 : 0}|${completed ? 1 : 0}`;
   const [editedIn, setEditedIn] = useState(stateKey);
+  // The one row and the list to edit are two views of the same stages: the button that changes them
+  // keeps the focus, and the row is as open after "Done editing" as it was before.
+  const editRef = useRef<HTMLButtonElement>(null);
+  const editTapped = useRef(false);
+  const [unfolded, setUnfolded] = useState(false);
   if (editedIn !== stateKey) {
     setEditedIn(stateKey);
     setEditing(false);
+    setUnfolded(false);
   }
+  const setEdit = (on: boolean) => {
+    editTapped.current = true;
+    setUnfolded(true);
+    setEditing(on);
+  };
+  useEffect(() => {
+    if (!editTapped.current) return;
+    editTapped.current = false;
+    editRef.current?.focus({ preventScroll: true });
+  }, [editing]);
   const [busy, setBusy] = useState<string | null>(null);
   const online = useOnline();
   // A tick or a move shows at once and holds until the saved stages arrive with the action's
@@ -198,6 +214,7 @@ export function TaskStages({
     return (
       <>
         <details
+          open={unfolded}
           data-slot="task-stages"
           className="group border-border bg-card min-w-0 scroll-mt-[calc(var(--app-top-bar-h)+1rem)] scroll-mb-6 rounded-lg border max-md:scroll-mb-44"
           // Opened at the foot of the screen, the list comes into view by itself.
@@ -222,11 +239,12 @@ export function TaskStages({
             {canManage && !completed ? (
               <li className="px-2">
                 <Button
+                  ref={editRef}
                   type="button"
                   variant="ghost"
                   className="text-muted-foreground h-11 px-2 md:h-8"
                   data-slot="task-stages-edit"
-                  onClick={() => setEditing(true)}
+                  onClick={() => setEdit(true)}
                 >
                   <PencilIcon aria-hidden className="size-3.5" />
                   Edit stages
@@ -257,12 +275,13 @@ export function TaskStages({
             </span>
             {canManage ? (
               <Button
+                ref={editRef}
                 type="button"
                 variant="ghost"
                 className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
                 aria-pressed={editing}
                 data-slot="task-stages-edit"
-                onClick={() => setEditing((now) => !now)}
+                onClick={() => setEdit(!editing)}
               >
                 {editing ? null : <PencilIcon aria-hidden className="size-3.5" />}
                 {editing ? "Done editing" : "Edit stages"}

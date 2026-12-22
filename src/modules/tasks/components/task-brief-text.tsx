@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDownIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type FocusEvent, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { cn } from "@/core/lib/utils";
 
@@ -14,16 +15,26 @@ export type BriefFold = { phone: boolean; laptop: boolean };
  * The brief's own words (the final task page, owner 22 Dec 2026). Whoever does the work reads all of
  * it (`fold` null). Whoever wrote it or only checks it sees the first four lines of a long one, and
  * **Show all** opens the rest in place: a view control, never a history step (ARCHITECTURE §14.2 d).
- * What folds is decided before the page is drawn, so nothing moves once it is in.
+ * What folds is decided before the page is drawn, so nothing moves once it is in. A link further down
+ * that the keyboard reaches opens it too: nobody is on a link they can't see.
  */
 export function TaskBriefText({ text, fold }: { text: string; fold: BriefFold | null }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const folds = fold !== null && (fold.phone || fold.laptop);
+  const openForLink = ({ currentTarget, target }: FocusEvent<HTMLElement>) => {
+    // Chrome has already moved the folded text to the link by now; others move it after this.
+    const moved = (currentTarget.firstElementChild?.scrollTop ?? 0) > 0;
+    const below =
+      target.getBoundingClientRect().bottom > currentTarget.getBoundingClientRect().bottom + 1;
+    if (!moved && !below) return;
+    setOpen(true);
+    requestAnimationFrame(() => target.scrollIntoView({ block: "nearest" }));
+  };
   return (
     <div ref={ref} className="min-w-0 scroll-mt-[calc(var(--app-top-bar-h)+4rem)] text-sm">
-      <div id={id}>
+      <div id={id} onFocus={folds && !open ? openForLink : undefined}>
         <LinkedText
           text={text}
           slot="task-brief-text"
@@ -40,8 +51,8 @@ export function TaskBriefText({ text, fold }: { text: string; fold: BriefFold | 
           aria-expanded={open}
           aria-controls={id}
           onClick={() => {
-            setOpen(!open);
-            // Folded again from the foot of a long one: back to where it starts.
+            // Drawn at once, so folding a long one from its foot leaves the reader at the brief.
+            flushSync(() => setOpen(!open));
             if (open) ref.current?.scrollIntoView({ block: "nearest" });
           }}
           className={cn(

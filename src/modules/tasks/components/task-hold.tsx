@@ -2,6 +2,7 @@
 
 import { PauseIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -79,6 +80,8 @@ export function TaskHoldLine({
 }) {
   const { dialog, setDialog } = useTaskView();
   const resume = useResumeTask(facts);
+  // Resumed by someone else while its sheet was open: the next hold doesn't open it by itself.
+  useEffect(() => () => setDialog((open) => (open === "resume" ? null : open)), [setDialog]);
   return (
     <div
       role="status"

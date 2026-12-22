@@ -1,12 +1,5 @@
 import { isTaskOverdue } from "@/core/lib/one-truth";
-import {
-  compactTime,
-  formatDateTime,
-  formatIST,
-  formatTime,
-  lateWords,
-  timeRange,
-} from "@/core/time";
+import { formatDateTime, formatTime, lateWords } from "@/core/time";
 
 import type {
   MemberRole,
@@ -106,23 +99,43 @@ export function deadlineLabel(dueAt: string): string {
   return `Due ${formatDateTime(dueAt, "EEE d MMM")}`;
 }
 
-/** An event's day and time: "Shoot on Sat 3 Oct, 10:00 am – 12:00 pm". */
-export function eventLabel(
-  task: Pick<Task, "eventDate" | "eventStartAt" | "eventEndAt">,
-): string | null {
-  if (!task.eventDate) return null;
-  const day = formatIST(`${task.eventDate}T12:00:00+05:30`, "EEE d MMM");
-  if (!task.eventStartAt) return day;
-  // Compact, as every event time (owner 20 Dec 2026): "Sat 3 Oct, 10 am – 12 pm".
-  return task.eventEndAt
-    ? `${day}, ${timeRange(task.eventStartAt, task.eventEndAt)}`
-    : `${day}, ${compactTime(task.eventStartAt)}`;
-}
-
 export function activeAssignees<T extends Pick<TaskAssignee, "removedAt">>(
   assignees: readonly T[],
 ): T[] {
   return assignees.filter((assignee) => assignee.removedAt === null);
+}
+
+/**
+ * The approving Admin is on the task: themselves, or through a freelancer they coordinate (Kickoff 4
+ * decision 34). Their check is skipped then (WORKFLOWS §3.1, `app.task_approver_on_task`).
+ */
+function approverOnTask(
+  task: Pick<Task, "approvingAdminId">,
+  assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
+): boolean {
+  const admin = task.approvingAdminId;
+  if (admin === null) return false;
+  return activeAssignees(assignees).some(({ memberId }) => {
+    const person = people[memberId];
+    return (
+      memberId === admin || (person?.engagement === "freelance" && person.coordinatorId === admin)
+    );
+  });
+}
+
+/**
+ * The others on a task, for the lines that name somebody else: never the viewer, nor a freelancer
+ * they coordinate, whom they answer for themselves (ADR-0013: what is sent to one reaches their
+ * coordinator, and nobody is told of their own tap).
+ */
+export function othersOn<T extends Pick<TaskAssignee, "memberId" | "removedAt">>(
+  assignees: readonly T[],
+  viewer: Pick<TaskViewer, "id" | "coordinates">,
+): T[] {
+  return activeAssignees(assignees).filter(
+    ({ memberId }) => memberId !== viewer.id && !viewer.coordinates.includes(memberId),
+  );
 }
 
 /**
@@ -133,6 +146,7 @@ export function activeAssignees<T extends Pick<TaskAssignee, "removedAt">>(
 export function routeLine(
   task: Pick<Task, "approvingAdminId" | "adminStep" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
   nameOf: (id: string) => string,
   ownerId: string | null = null,
 ): string {
@@ -140,8 +154,7 @@ export function routeLine(
     return "The Owner's own task: Done completes it, with no check or approval";
   }
   if (!task.approvingAdminId) return "The Owner approves it";
-  const onTask = activeAssignees(assignees).some((a) => a.memberId === task.approvingAdminId);
-  if (task.adminStep === "skipped" || onTask) {
+  if (task.adminStep === "skipped" || approverOnTask(task, assignees, people)) {
     return `The Owner approves it (${nameOf(task.approvingAdminId)} is on the task, so no Admin check)`;
   }
   return `${nameOf(task.approvingAdminId)} checks it, then the Owner approves it`;
@@ -190,19 +203,40 @@ export function standingLine(
   }
 }
 
-/** Who else on the task hasn't noted it, for whoever has a step of their own; null when all have. */
+/** Which of the others (`othersOn`) hasn't noted it, for whoever has a step of their own. */
 export function notNotedLine(
-  assignees: readonly TaskAssignee[],
-  viewerId: string,
+  others: readonly Pick<TaskAssignee, "memberId" | "acknowledgedAt">[],
   nameOf: (id: string) => string,
 ): string | null {
-  const others = activeAssignees(assignees).filter(
-    (a) => a.acknowledgedAt === null && a.memberId !== viewerId,
-  );
-  if (others.length === 0) return null;
-  return others.length === 1
-    ? `${nameOf(others[0]?.memberId ?? "")} hasn't noted it`
-    : `${others.length} haven't noted it`;
+  const missing = others.filter((a) => a.acknowledgedAt === null);
+  if (missing.length === 0) return null;
+  return missing.length === 1
+    ? `${nameOf(missing[0]?.memberId ?? "")} hasn't noted it`
+    : `${missing.length} haven't noted it`;
+}
+
+/**
+ * Why the version now with the reviewers came late, or null when it came in time: the task keeps the
+ * reason of an earlier late one (`tasks.late_reason`), which says nothing about this one. The latest
+ * hand-in's own entry decides; a history read that stops before it leaves the reason standing.
+ */
+export function lateReasonNow(
+  task: Pick<Task, "lateReason">,
+  activity: readonly {
+    entity: string;
+    action: string;
+    at: string;
+    meta: Record<string, unknown>;
+  }[],
+): string | null {
+  let latest: { at: number; late: boolean } | null = null;
+  for (const entry of activity) {
+    if (entry.entity !== "tasks" || typeof entry.meta.late !== "boolean") continue;
+    if (entry.action !== "submitted" && entry.action !== "completed") continue;
+    const at = Date.parse(entry.at);
+    if (latest === null || at > latest.at) latest = { at, late: entry.meta.late };
+  }
+  return latest === null || latest.late ? task.lateReason : null;
 }
 
 /** A step that ends with the task somewhere else: handed in, approved or sent back. */
@@ -217,6 +251,7 @@ export type AnsweredStep = "done" | "approved" | "rejected";
 export function taskAfter(
   task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
   step: AnsweredStep,
   by: { completes: boolean; review: "admin" | "owner" | null },
 ): Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId"> {
@@ -228,10 +263,7 @@ export function taskAfter(
   }
   if (by.completes) return { ...task, state: "completed" };
   // The Admin step is skipped without an approving Admin, or with one who is on the task (§3.1).
-  const checked =
-    task.approvingAdminId !== null &&
-    !activeAssignees(assignees).some((a) => a.memberId === task.approvingAdminId);
-  return checked
+  return task.approvingAdminId !== null && !approverOnTask(task, assignees, people)
     ? { ...task, state: "submitted", adminStep: "required" }
     : { ...task, state: "admin_approved", adminStep: "skipped" };
 }
@@ -402,8 +434,8 @@ export function taskActions(
       stages: isManager && !final,
     },
     changeApprover: viewer.role === "owner" && !final,
-    // Someone else to ask: the database refuses a reminder that would reach nobody.
-    remind: isManager && !locked && active.some((a) => a.memberId !== viewer.id),
+    // Someone else to ask: a reminder never reaches the one who sends it (`othersOn`).
+    remind: isManager && !locked && othersOn(active, viewer).length > 0,
     commentFor: coordinated.map((a) => a.memberId),
   };
 }

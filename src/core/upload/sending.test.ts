@@ -6,15 +6,13 @@ import { anySending, rereadPage, setSending } from "./sending";
 function page() {
   const events = new EventTarget();
   const attributes = new Set<string>();
-  const html = {
-    dataset: { dplId: "build-1" },
-    hasAttribute: (name: string) => attributes.has(name),
-  };
+  const html = { hasAttribute: (name: string) => attributes.has(name) };
   const location = { pathname: "/tasks/1" };
   vi.stubGlobal("addEventListener", events.addEventListener.bind(events));
   vi.stubGlobal("removeEventListener", events.removeEventListener.bind(events));
   vi.stubGlobal("document", { documentElement: html });
   vi.stubGlobal("location", location);
+  vi.stubEnv("NEXT_DEPLOYMENT_ID", "build-1");
   return {
     attributes,
     location,
@@ -29,6 +27,7 @@ afterEach(() => {
   setSending(list, false);
   setSending(other, false);
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("closing MaxOff while this device sends files", () => {

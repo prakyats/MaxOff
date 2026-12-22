@@ -200,6 +200,14 @@ async function openChat(page: Page): Promise<Locator> {
   return chat;
 }
 
+/** The page goes behind another tab or window, or comes back, as the browser tells it. */
+async function tabIs(page: Page, state: "hidden" | "visible"): Promise<void> {
+  await page.evaluate((next) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => next });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
 /** Signs in as one of the task people, on a clean cookie jar. */
 async function as(page: Page, kind: Kind, info: TestInfo): Promise<void> {
   await page.context().clearCookies();
@@ -433,7 +441,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await expect(earlier.getByText("First cut")).toBeHidden();
     await earlier.locator("summary").click();
     await expect(earlier.getByText("First cut")).toBeVisible();
-    await expect(earlier).toContainText("Marked done by You,");
+    await expect(earlier).toContainText("Marked done by you,");
   });
 });
 
@@ -874,6 +882,54 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     await expect(row.locator('[data-slot="task-unread"]')).toHaveCount(0);
   });
 
+  test("a task left open in the background marks nothing read; what came meanwhile is under New on return", async ({
+    page,
+  }, info) => {
+    const prefix = `Behind ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const helper = person("helper", info);
+    const [staffId, helperId] = await Promise.all([
+      memberIdOf(staff.email),
+      memberIdOf(helper.email),
+    ]);
+    const taskId = await ownerCreates({
+      title: `${prefix}teaser`,
+      assignees: [staffId, helperId],
+      primary: staffId,
+      day: 36,
+    });
+    const says = (body: string) =>
+      insertAs(helper.email, PASSWORD, "task_comments", { task_id: taskId, body });
+    const unread = async () =>
+      (
+        await rpcAs<{ unread: number }[]>(staff.email, PASSWORD, "task_unread_counts", {
+          task_ids: [taskId],
+        })
+      )[0]?.unread ?? 0;
+    await says("The music file is in the shared folder.");
+    await as(page, "staff", info);
+    await page.goto(`/tasks/${taskId}`);
+    await live(page);
+    const chat = await openChat(page);
+    await expect.poll(unread).toBe(0);
+
+    await tabIs(page, "hidden");
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    await says("Sent while the page was behind another window.");
+    // The page is read again behind the scenes, and the message is in it.
+    const missed = chat.locator('[data-slot="task-comment"]', { hasText: "behind another window" });
+    await expect(missed).toHaveCount(1);
+    await receiptsSettled(page);
+    expect(await unread()).toBe(1);
+
+    await tabIs(page, "visible");
+    await expect(chat.locator('[data-slot="chat-new-line"]')).toBeInViewport();
+    await expect(missed).toBeInViewport();
+    await expect.poll(unread).toBe(0);
+    if (phone(page)) await page.goBack();
+  });
+
   test("keys: a laptop sends on Enter and Shift+Enter adds a line; a phone's Enter is a new line (§14.3 rule 1)", async ({
     page,
   }, info) => {
@@ -901,8 +957,8 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     const own = chat.locator('[data-slot="task-comment"][data-own="true"]');
     const hint = chat.locator('[data-slot="composer-hint"]');
     await expect(box).toBeVisible();
-    // The design gate (23 Oct): "Message <first name>…" on one line, in the sample's raised bar.
-    await expect(box).toHaveAttribute("placeholder", /^Message [^\s…]+…$/);
+    // Whom it reaches (22 Dec 2026), on one line, in the sample's raised bar.
+    await expect(box).toHaveAttribute("placeholder", "Message everyone on this task…");
     expect((await box.boundingBox())?.height ?? 0, "one line").toBeLessThanOrEqual(48);
     const surfaces = await chat
       .locator('[data-slot="task-chat-composer-row"]')
@@ -913,6 +969,15 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     expect(surfaces[0], "the bar is raised above the field").not.toBe(surfaces[1]);
 
     if (phone(page)) {
+      // Large text leaves no room for all of it on one line: the short words, and back.
+      const text = (size: string) =>
+        page.evaluate((to) => {
+          document.documentElement.style.fontSize = to;
+        }, size);
+      await text("150%");
+      await expect(box).toHaveAttribute("placeholder", "Message the task…");
+      await text("");
+      await expect(box).toHaveAttribute("placeholder", "Message everyone on this task…");
       // Touch: Enter is a new line and never sends; Send sends. No hint.
       expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
       await box.click();
@@ -1090,6 +1155,12 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
     await expect(chat.locator('[data-slot="chat-load-earlier"]')).toHaveCount(0);
     await expect(bubbles.filter({ hasText: "Earlier 06" })).toBeInViewport();
     await expect(bubbles.first()).toContainText("Earlier 01");
+
+    // Another tab in front for a moment, and nothing new: the reader is where they were.
+    const top = await thread.evaluate((node) => node.scrollTop);
+    await tabIs(page, "hidden");
+    await tabIs(page, "visible");
+    expect(await thread.evaluate((node) => node.scrollTop)).toBe(top);
 
     // Scrolled up, a new message arrives (its notification re-reads the page): Jump to latest.
     await expect(page.locator("html")).toHaveAttribute("data-live", "on");
@@ -1519,10 +1590,10 @@ test.describe("the first screen, drawn for whoever reads it", () => {
       await expect(page.locator('[data-slot="task-event"]')).toHaveText(
         /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} · 10 am – 1 pm$/,
       );
-      await expect(page.locator('[data-slot="task-place"]')).toHaveText("Hill Road");
+      await expect(page.locator('[data-slot="task-place"]')).toHaveText("Place: Hill Road");
       // Due the moment it ends: said once.
       await expect(page.locator('[data-slot="task-deadline"]')).toHaveCount(0);
-      await expect(page.locator('[data-slot="task-client"]')).toHaveText(clientName);
+      await expect(page.locator('[data-slot="task-client"]')).toHaveText(`Client: ${clientName}`);
       // Another deadline says itself.
       await page.goto(`/tasks/${later}`);
       await live(page);
@@ -1587,6 +1658,46 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     await expect(page).toHaveURL(/\/tasks$/);
   });
 
+  test("a very long brief: Show less leaves the reader at its start; the keyboard never lands on a hidden link", async ({
+    page,
+  }, info) => {
+    const prefix = `Long brief ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staffId = await memberIdOf(person("staff", info).email);
+    const admin = person("admin", info);
+    const lines = Array.from({ length: 60 }, (_, index) => `Line ${index + 1} of the brief.`);
+    // An Admin's page: the brief folds, and a long checklist under it keeps the page long.
+    const taskId = await ownerCreates({
+      title: `${prefix}film`,
+      assignees: [staffId],
+      primary: staffId,
+      approver: await memberIdOf(admin.email),
+      day: 56,
+      description: `${lines.join("\n")}\nhttps://example.com/the-music`,
+      stages: Array.from({ length: 30 }, (_, index) => `Stage ${index + 1}`),
+    });
+    await fixtureNotificationsRead(taskId);
+    await as(page, "admin", info);
+    await page.goto(`/tasks/${taskId}`);
+    await live(page);
+    const text = page.locator('[data-slot="task-brief-text"]');
+    const more = page.locator('[data-slot="task-brief-more"]');
+    await more.click();
+    await expect(more).toHaveText("Show less");
+    await more.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await expect(page.getByRole("heading", { name: "Brief", exact: true })).not.toBeInViewport();
+    await more.click();
+    await expect(more).toHaveText("Show all");
+    await expect(text).toBeInViewport({ ratio: 1 });
+
+    // Its one link is on the last line: reached by the keyboard, the brief opens to it.
+    await more.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(text.getByRole("link")).toBeFocused();
+    await expect(more).toHaveText("Show less");
+    await expect(text.getByRole("link")).toBeInViewport();
+  });
+
   test("a task with no stages shows none; the first one is added from ⋯, then the checklist has its own", async ({
     page,
   }, info) => {
@@ -1612,6 +1723,14 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     await expect(dialog).toBeHidden();
     const stages = page.locator('[data-slot="task-stages"]');
     await expect(stages.locator("summary")).toHaveText(/Stages\s*0 of 1 done/);
+    // Changing them by the keyboard: the button that swaps the row for the list keeps the focus, and
+    // the row is open again after.
+    await stages.locator("summary").click();
+    await page.getByRole("button", { name: "Edit stages" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Done editing" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Edit stages" })).toBeFocused();
     // From now on it is the checklist's own Edit stages, and ⋯ is short again.
     await page.getByRole("button", { name: "Task actions" }).click();
     await expect(page.getByRole("menuitem", { name: "Edit task" })).toBeVisible();
@@ -1661,6 +1780,12 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     );
     await expect(page.getByRole("button", { name: "Edit stages" })).toHaveCount(0);
   });
+});
+
+test.describe("before the app's code is there", () => {
+  test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
+  // The service worker would hand the page its code from its own store.
+  test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
 
   test("the first paint is where everything stays: nothing is placed by a script", async ({
     page,
@@ -1713,13 +1838,19 @@ test.describe("the first screen, drawn for whoever reads it", () => {
         ),
       );
     for (const query of ["", "?tab=details"]) {
-      // The page as the server drew it: the app's code never arrives, so no script places anything.
-      const code = "**/_next/static/chunks/**";
+      // The page as the server drew it, styles and all: the app's code never arrives, so no script
+      // places anything.
+      const code = /\/_next\/static\/chunks\/[^?]*\.js(\?|$)/;
       await page.route(code, (route) => route.abort());
       await page.goto(`/tasks/${taskId}${query}`);
       await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
       await expect(page.locator('[data-slot="loading-task"]:visible')).toHaveCount(0);
       const drawn = await parts();
+      // The chat is its outline until it can open at its place: never the oldest message first.
+      if (!phone(page) && query === "") {
+        await expect(panel(page, "chat").locator('[data-slot="loading-chat-day"]')).toBeVisible();
+        await expect(page.locator('[data-slot="task-comment"]')).toHaveCount(0);
+      }
       await page.unroute(code);
       await page.goto(`/tasks/${taskId}${query}`);
       await hydrated(page);
@@ -2299,8 +2430,17 @@ test.describe("the laptop's chat", () => {
     await expect(panel(page, "chat")).toBeVisible();
     expect(await reading(thread)).toBe("Cut note 8");
     await receiptsSettled(page);
-    // Longer than the screen, so there is a place on the page to keep.
-    await page.locator('[data-slot="task-stages"] summary').click();
+    // Longer than the screen, so there is a place on the page to keep. The list brings itself into view
+    // as it opens, a moment after the tap: only then does the test scroll.
+    const stages = page.locator('details[data-slot="task-stages"]');
+    const opened = stages.evaluate(
+      (node) =>
+        new Promise((resolve) =>
+          node.addEventListener("toggle", () => requestAnimationFrame(resolve), { once: true }),
+        ),
+    );
+    await stages.locator("summary").click();
+    await opened;
 
     const enlarged = page.locator('[data-slot="task-chat-enlarged"]');
     const enlarge = page.locator('[data-slot="task-chat-enlarge"]:visible');
@@ -2336,7 +2476,8 @@ test.describe("the laptop's chat", () => {
     expect(bigBox.height).toBeGreaterThan(viewport.height - 64);
     expect(bigBox.width).toBeGreaterThan(viewport.width * 0.7);
     await expect(enlarged.getByRole("heading")).toHaveText(
-      `${prefix}edit · chat with ${person("staff", info).name.split(" ")[0]}`,
+      // Whole, because the test people share a first name and its next letter (`nameShortener`).
+      `${prefix}edit · chat with ${person("staff", info).name}`,
     );
     // The large chat opens where the reader was, never back at the latest.
     const bigThread = enlarged.locator('[data-slot="task-chat-thread"]');

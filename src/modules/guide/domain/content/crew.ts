@@ -869,14 +869,14 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task. On a laptop the chat is on the right and stays there while you scroll. On a phone, tap “Chat”: it opens full screen, and ‹ takes you back to the task.",
-                'Tap "Message…" at the bottom and type. The box grows as you write.',
+                'Tap "Message everyone on this task…" at the bottom and type. The box grows as you write.',
                 "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
                 "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
               ],
             },
             {
               kind: "next",
-              text: 'Everyone on the task sees your message. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read.',
+              text: 'Everyone on the task, its Admin and the Owner see your message. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read.',
             },
             {
               kind: "text",

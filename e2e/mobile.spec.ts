@@ -10,6 +10,7 @@ import {
   dockTop,
   expectNoHorizontalScroll,
   expectSettled,
+  hydrated,
   memberIdOf,
   pageHeader,
   removeClientFixture,
@@ -784,6 +785,8 @@ test.describe("Settings is a list of rows", () => {
 
   test("the explanation is behind the help sheet, not above the first row", async ({ page }) => {
     await page.goto("/settings");
+    // Tapped once the app is running, as the other specs do: before that the button has no handler.
+    await hydrated(page);
     await page.getByRole("button", { name: "About this screen" }).click();
     await expect(page.locator('[data-slot="help-sheet"]')).toContainText("Everything configurable");
   });

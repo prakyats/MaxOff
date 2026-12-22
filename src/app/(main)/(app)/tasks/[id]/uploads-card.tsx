@@ -249,6 +249,7 @@ export function UploadsCard(props: UploadsCardProps) {
   const empty =
     files.rows.length === 0 &&
     drive.rows.length === 0 &&
+    !files.leaving &&
     outRow === 0 &&
     link.senders.length === 0 &&
     !live &&

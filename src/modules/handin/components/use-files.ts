@@ -191,6 +191,8 @@ export function useFiles({
     recent: useMemo(() => new Set(files.keys()), [files]),
     hold,
     sending,
+    /** One was left out by a tap, and the page hasn't read it as left out yet. */
+    leaving: leaving.size > 0,
     soFar: sentSoFar(files.values()),
     add,
     again: (keys: readonly string[]) => sendAgain(addingFor(whose), keys),

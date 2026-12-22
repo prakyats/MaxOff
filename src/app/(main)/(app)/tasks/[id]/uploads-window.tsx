@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRightIcon, FolderInputIcon, LinkIcon, UploadIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -210,6 +210,7 @@ function Choice({
   line: ReactNode;
   extra?: ReactNode;
 }) {
+  const said = useId();
   return (
     <li className="border-border relative flex min-h-16 min-w-0 items-center gap-3 rounded-lg border px-3 py-2.5">
       <button
@@ -218,6 +219,7 @@ function Choice({
         data-way={way}
         data-dismiss={dismisses ? "" : undefined}
         aria-label={title}
+        aria-describedby={said}
         aria-busy={busy || undefined}
         disabled={busy}
         onClick={onChoose}
@@ -231,7 +233,9 @@ function Choice({
       </span>
       <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-base font-medium md:text-sm">{title}</span>
-        <span className="text-muted-foreground text-sm md:text-xs">{busy ? "Copying…" : line}</span>
+        <span id={said} className="text-muted-foreground text-sm md:text-xs">
+          {busy ? "Copying…" : line}
+        </span>
       </span>
       {extra}
       <ChevronRightIcon

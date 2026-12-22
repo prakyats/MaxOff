@@ -3,8 +3,10 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   createContext,
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -18,6 +20,7 @@ import { markLive } from "@/core/ui/navigation/attributes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
+import { useInFront } from "@/core/ui/viewport/use-in-front";
 
 import { barStuck } from "../domain/chat-space";
 import { chatLabel, parseTaskView, shownView, type TaskView, viewQuery } from "../domain/page";
@@ -43,17 +46,17 @@ type TaskViewState = {
   setEnlarged: (open: boolean) => void;
   /** A laptop's Work | Chat bar is stuck under the top bar (the header has scrolled away). */
   stuck: boolean;
-  /** The views' bar registers its band here, so the stuck state is the page's. */
-  setBand: (node: HTMLDivElement | null) => void;
+  /** The views' bar's band, so the stuck state is the page's. */
+  bandRef: RefObject<HTMLDivElement | null>;
   /**
    * The work and the right side stand beside each other (the final task page, owner 22 Dec 2026):
    * the page's content is 50rem wide or more, the container query's own line. What is drawn is
    * CSS alone, so the first paint is right; this only answers what a script has to know (is the chat
-   * in front of the reader, whose button takes the focus back).
+   * in front of the reader, whose button takes the focus back). Never on a phone.
    */
   wide: boolean;
   /** The page's frame, the container that line is asked of (`TaskPageFrame`). */
-  setFrame: (node: HTMLDivElement | null) => void;
+  frameRef: RefObject<HTMLDivElement | null>;
   /** The right side's ⤢, which takes the focus back when the large chat closes. */
   enlargeRef: RefObject<HTMLButtonElement | null>;
   /** Where the page was when the large chat opened (`setEnlarged`). */
@@ -69,14 +72,16 @@ type TaskViewState = {
   answer: (step: AnsweredStep) => void;
   /** Chat, whichever way this screen has it: the view on a desktop, the sheet on a phone. */
   openChat: () => void;
-  /** Whether the viewer has Chat in front of them now (the view, the enlarged panel, the sheet). */
+  /** Whether the screen shows Chat now: beside the work, the view, the enlarged panel, the sheet. */
+  chatShown: boolean;
+  /** Shown, and the page itself in front of the viewer: what they have in sight counts as read. */
   chatVisible: boolean;
   /** The unread comments, gone as soon as Chat has been open (the server confirms on refresh). */
   unread: number;
   /** Chat marked read up to this comment (the newest shown): the unread count is gone. */
   markSeen: (upTo: string) => void;
   dialog: StepDialog | null;
-  setDialog: (dialog: StepDialog | null) => void;
+  setDialog: Dispatch<SetStateAction<StepDialog | null>>;
   /**
    * A part of the page has its one solid button now (one a screen, ADR-0015): the end of the upload
    * link, once everyone has sent. The chat's Send gives way beside it (`useTakesSolid`).
@@ -134,12 +139,14 @@ export function TaskViewProvider({
   const pathname = usePathname();
   const [view, setView] = useState<TaskView>(() => parseTaskView(params.get("tab")));
   const desktop = useIsDesktop();
+  const inFront = useInFront();
   const [chatOpen, setChatOpen] = useState(false);
   const [enlarged, setEnlargedState] = useState(false);
-  const [band, setBand] = useState<HTMLDivElement | null>(null);
-  const stuck = useStuckBar(band, desktop === true);
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
-  const wide = useWide(frame);
+  // Refs, not state: the page has them from its first paint, and is drawn once as it comes alive.
+  const bandRef = useRef<HTMLDivElement>(null);
+  const stuck = useStuckBar(bandRef, desktop === true);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const wide = useWide(frameRef, desktop === true);
   const enlargeRef = useRef<HTMLButtonElement>(null);
   const openedAtRef = useRef(0);
   // An answered step belongs to the page it was answered on: the refreshed one ends it.
@@ -178,6 +185,10 @@ export function TaskViewProvider({
     };
     const seen =
       seenUpTo !== null && newestAt !== null && Date.parse(newestAt) <= Date.parse(seenUpTo);
+    const chatShown =
+      desktop === true
+        ? (wide && view !== "details") || view === "chat" || enlarged
+        : desktop === false && chatOpen;
     return {
       view,
       choose,
@@ -191,19 +202,17 @@ export function TaskViewProvider({
         setEnlargedState(open);
       },
       stuck,
-      setBand,
+      bandRef,
       wide,
-      setFrame,
+      frameRef,
       enlargeRef,
       openedAtRef,
       openChat: () => {
         if (window.matchMedia("(min-width: 768px)").matches) choose("chat");
         else setChatOpen(true);
       },
-      chatVisible:
-        desktop === true
-          ? (wide && view !== "details") || view === "chat" || enlarged
-          : desktop === false && chatOpen,
+      chatShown,
+      chatVisible: chatShown && inFront,
       unread: seen ? 0 : unread,
       markSeen: setSeenUpTo,
       dialog,
@@ -216,6 +225,7 @@ export function TaskViewProvider({
   }, [
     view,
     desktop,
+    inFront,
     chatOpen,
     enlarged,
     stuck,
@@ -246,19 +256,23 @@ const PANEL = {
 
 /** The page's frame: the container the two columns are asked of. */
 export function TaskPageFrame({ children }: { children: ReactNode }) {
-  const { setFrame } = useTaskView();
+  const { frameRef } = useTaskView();
   return (
-    <div ref={setFrame} className="@container min-w-0">
+    <div ref={frameRef} className="@container min-w-0">
       {children}
     </div>
   );
 }
 
-/** The two columns' own line (`@min-[50rem]`), read from the same box: 50 times the root text size. */
-function useWide(node: HTMLDivElement | null): boolean {
+/**
+ * The two columns' own line (`@min-[50rem]`), read from the same box: 50 times the root text size. A
+ * phone never asks: a measurement as the page comes alive holds up the first tap.
+ */
+function useWide(frame: RefObject<HTMLDivElement | null>, active: boolean): boolean {
   const [wide, setWide] = useState(false);
   useLayoutEffect(() => {
-    if (!node) return;
+    const node = frame.current;
+    if (!active || !node) return;
     const read = () => {
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       setWide(node.clientWidth >= 50 * rem);
@@ -267,8 +281,8 @@ function useWide(node: HTMLDivElement | null): boolean {
     const observer = new ResizeObserver(read);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [node]);
-  return wide;
+  }, [frame, active]);
+  return active && wide;
 }
 
 /**
@@ -354,13 +368,17 @@ export function TaskTabs({
   /** A finished task nags about nothing: no "2 new" (the owner's v5.0 walk, 18 Dec 2026). */
   quiet?: boolean;
 }) {
-  const { view, choose, desktop, openChat, unread, stuck, setBand } = useTaskView();
+  const { view, choose, desktop, openChat, unread, stuck, bandRef } = useTaskView();
   const bar = useRef<HTMLDivElement>(null);
   const shown = shownView(view, desktop === true);
   usePublishedHeaderHeight(bar);
 
-  // Keep the chosen view in sight when the bar scrolls (large text).
+  // Keep the chosen view in sight when the bar scrolls (large text). The page lands on Work, the first
+  // one, which is in sight already: nothing is measured until another has been chosen.
+  const landed = useRef(shown === "work");
   useEffect(() => {
+    if (landed.current && shown === "work") return;
+    landed.current = false;
     const scroller = bar.current;
     const active = scroller?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!scroller || !active) return;
@@ -381,7 +399,7 @@ export function TaskTabs({
 
   return (
     <div
-      ref={setBand}
+      ref={bandRef}
       data-slot="task-tabs-band"
       data-stuck={stuck ? "true" : "false"}
       // A laptop's bar sticks under the top bar with the same left edge; once stuck, a hairline
@@ -453,9 +471,10 @@ export function TaskTabs({
  * Whether the laptop's bar is stuck under the top bar (task chat height): read on scroll and
  * resize, once a frame at most. A phone never asks (its bar is unchanged).
  */
-function useStuckBar(node: HTMLDivElement | null, active: boolean): boolean {
+function useStuckBar(band: RefObject<HTMLDivElement | null>, active: boolean): boolean {
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
+    const node = band.current;
     if (!active || !node) return;
     let frame = 0;
     const read = () => {
@@ -474,7 +493,7 @@ function useStuckBar(node: HTMLDivElement | null, active: boolean): boolean {
       window.removeEventListener("scroll", soon);
       window.removeEventListener("resize", soon);
     };
-  }, [node, active]);
+  }, [band, active]);
   return active && stuck;
 }
 
