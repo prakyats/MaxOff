@@ -193,9 +193,9 @@ export async function expectSteady(page: Page, slot: string): Promise<void> {
   expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
 }
 
-/** A tab in the bar (the sidebar on a laptop). */
+/** A tab in the bar (the sidebar on a laptop), whatever count stands on it. */
 export const tab = (page: Page, name: string) =>
-  page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
+  page.locator("nav").getByRole("link").filter({ hasText: name, visible: true }).first();
 
 /** An approval row by its name (`CompactLine`'s title). */
 export const approvalRow = (page: Page, title: string) =>
