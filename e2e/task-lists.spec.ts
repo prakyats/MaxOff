@@ -579,7 +579,7 @@ test.describe("the task lists, the flows", () => {
         event_end_at: istInstant(second, "11:00"),
       },
     });
-    // Not noted for five hours: past the Admin's escalation time, so it needs the Admin too.
+    // Not noted for five hours: past the Admin's escalation time, so it needs the Admin.
     await serviceUpdate(`task_assignees?task_id=eq.${meeting}`, {
       assigned_at: new Date(systemClock().getTime() - 5 * 3_600_000).toISOString(),
     });
@@ -615,15 +615,15 @@ test.describe("the task lists, the flows", () => {
     await page.goto("/tasks");
     await expect
       .poll(() => titles("tasks-upcoming"))
-      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
+      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`]);
     const cafeLine = metaOf("tasks-upcoming", `${prefix}cafe shoot`);
     await expect(cafeLine).toContainText(
       new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`),
     );
     await expect(cafeLine).not.toContainText("Due");
     // An empty place is left out.
-    await expect(metaOf("tasks-upcoming", `${prefix}team meeting`)).toContainText(
-      new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
+    await expect(metaOf("tasks-upcoming", `${prefix}site visit`)).toContainText(
+      /All day\s·\sHarbour Road\s·\s/,
     );
     const needsBox = await section(page, "tasks-needs-you").boundingBox();
     const upcomingBox = await section(page, "tasks-upcoming").boundingBox();
@@ -631,7 +631,8 @@ test.describe("the task lists, the flows", () => {
     expect(needsBox!.y).toBeLessThan(upcomingBox!.y);
     expect(upcomingBox!.y).toBeLessThan(openBox!.y);
     // Listed once: Open tasks leaves Upcoming's out and keeps the shoot beyond six days, its row
-    // led by its day and place; the one that needs the Admin stays under Needs you, its time too.
+    // led by its day and place; the one that needs the Admin is under Needs you alone (owner, 22 Dec
+    // 2026), its time too, and an empty place left out.
     const open = section(page, "tasks-open");
     await expect(open).toContainText(`${prefix}far shoot`);
     for (const title of ["cafe shoot", "team meeting", "site visit"]) {
@@ -641,8 +642,11 @@ test.describe("the task lists, the flows", () => {
     await expect(farLine).toContainText("All day · Hill Studio");
     await expect(farLine).not.toContainText("Due");
     const needsLine = metaOf("tasks-needs-you", `${prefix}team meeting`);
-    await expect(needsLine).toContainText(TEN_TO_ELEVEN);
+    await expect(needsLine).toContainText(
+      new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
+    );
     await expect(needsLine).not.toContainText("Due");
+    await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
 
     // All tasks: the column is "When", an event's cell its day, time and place; no client is "—".
     await section(page, "tasks-see-all").click();
@@ -713,6 +717,16 @@ test.describe("the task lists, the flows", () => {
     const myDayLine = metaOf("my-day-group-not_noted", `${prefix}team meeting`);
     await expect(myDayLine).toContainText(TEN_TO_ELEVEN);
     await expect(myDayLine).not.toContainText("Due");
+
+    // Noted, it needs nobody: the Admin has it under Upcoming again, and nowhere else.
+    await rpcAs(who.staff.email, PASSWORD, "task_acknowledge", { task_id: meeting });
+    await page.context().clearCookies();
+    await signIn(page, who.admin.email, PASSWORD);
+    await page.goto("/tasks");
+    await expect
+      .poll(() => titles("tasks-upcoming"))
+      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
+    await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
     // Leave no bookings behind: later specs read these days' Busy lists.
     await removeTasksTitled(prefix);
   });

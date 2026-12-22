@@ -27,12 +27,13 @@ post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-
 **Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the
 READY FOR OWNER post. The Owner tags it after the phone walk (`docs/handoff/calm-tasks-owner-walk-script.md`).
 
-**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once (a shoot that still
-needs you keeps its second place, as since v6.5), and whatever a line leaves off is one tap in, with Back to the same place.
+**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once, and whatever a line
+leaves off is one tap in, with Back to the same place.
 - **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, or "2 days late").
   "Open tasks" goes day by day, the time and then the name, beside it on a laptop.
 - **The Admin's Tasks:** every detail stays. A task waiting for their check is a row under "Needs you", so no line counts it
-  a second time and "Open tasks" no longer repeats it. On a phone a task's name is never cut.
+  a second time and "Open tasks" no longer repeats it. A shoot that is late or not noted is under "Needs you" only, and
+  back under "Upcoming shoots and visits" once it needs nobody. On a phone a task's name is never cut.
 - **The Crew's My tasks:** each task says who is with them and what to hand in, and nothing is cut. "This week" beside the
   list (laptop) says only what the list doesn't: a holiday, their own leave.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.

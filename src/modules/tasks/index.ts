@@ -109,6 +109,7 @@ export {
   UPCOMING_EVENT_DAYS,
   upcomingEvents,
   upcomingEventsUntil,
+  upcomingBesides,
   upcomingFromRows,
   upcomingIds,
   upcomingLine,

@@ -40,6 +40,7 @@ import {
   TaskRow,
   TaskRowList,
   type UpcomingEvent,
+  upcomingBesides,
   upcomingFromRows,
   upcomingIds,
   upcomingLine,
@@ -229,13 +230,12 @@ export default async function TasksPage() {
   // An Admin's tasks to check are rows here, with every detail, and nowhere else (22 Dec 2026).
   const needs = needsYou(rows, listViewer, now, settings, { toCheck: true });
   const shown = new Set(needs.map((item) => item.row.id));
-  // Listed once (S2): a shoot under Upcoming leaves Open tasks; one that needs the Admin stays
-  // under Needs you too.
+  // Each task stands once (owner, 22 Dec 2026): what needs the Admin is under Needs you, the other
+  // shoots under Upcoming, the rest under Open tasks.
+  const ahead = upcomingBesides(upcoming, shown);
   const open = openByDeadline(rows, new Set([...shown, ...onUpcoming]));
-  // The open tasks only Upcoming lists (held ones are on their own line), for "See all N".
-  const upcomingOnly = upcoming.filter(
-    (item) => !shown.has(item.row.id) && !item.row.heldAt,
-  ).length;
+  // Upcoming's open tasks (held ones are on their own line), for "See all N".
+  const aheadOpen = ahead.filter((item) => !item.row.heldAt).length;
   // B2: the heading counts the rows shown; the approvals link only for tasks not already rows (B3).
   const summary = needsYouSummary({ needs, toDecide: counts.toDecide, links: [requests] });
   const nothingNeeded = summary.count === 0;
@@ -330,7 +330,7 @@ export default async function TasksPage() {
         )}
 
         <Upcoming
-          upcoming={upcoming}
+          upcoming={ahead}
           line={(item) => upcomingLine(item, today, upcomingNameOf)}
           labelOf={(row) => stateLabel(row, labelViewer)}
           unread={unread}
@@ -339,7 +339,7 @@ export default async function TasksPage() {
         />
 
         {/* PP-tasks-1: with every open task under Needs you, Open tasks is not drawn at all. */}
-        {open.length === 0 && needs.length === 0 && upcoming.length === 0 ? (
+        {open.length === 0 && needs.length === 0 && ahead.length === 0 ? (
           <EmptyState
             title="No open tasks"
             description="Give out work with New task. Each one opens on its own page, where people note it and you approve it."
@@ -374,7 +374,7 @@ export default async function TasksPage() {
           ) : null}
           <MoreLink href="/tasks/all" slot="tasks-see-all">
             {open.length > OPEN_ON_FIRST_SCREEN
-              ? `See all ${open.length + needs.length + upcomingOnly} open tasks, and finished ones`
+              ? `See all ${open.length + needs.length + aheadOpen} open tasks, and finished ones`
               : "All tasks, with filters"}
           </MoreLink>
           <MoreLink href="/tasks/requests" slot="tasks-requests">

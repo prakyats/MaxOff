@@ -9,6 +9,7 @@ import {
   eventDayTime,
   eventLead,
   eventOf,
+  upcomingBesides,
   upcomingEvents,
   upcomingEventsUntil,
   upcomingFromRows,
@@ -245,6 +246,24 @@ describe("upcomingFromRows and upcomingLine (S2: the section's rows)", () => {
     expect(meeting && upcomingLine(meeting, TODAY, nameOf)).toBe(
       "Tomorrow · 10 – 11 am · Ravi Kumar",
     );
+  });
+});
+
+describe("upcomingBesides (owner, 22 Dec 2026: an Admin's shoot that needs them stands once)", () => {
+  const rows = ["late", "not-noted", "fine"].map((id) => row(id));
+  const upcoming = upcomingEvents(
+    rows.map((entry) => event(entry.id)),
+    rows,
+    TODAY,
+  );
+  const ids = (list: ReturnType<typeof upcomingBesides>) => list.map((item) => item.row.id);
+
+  it("leaves out what is under Needs you, and has it again once it needs nobody", () => {
+    expect(ids(upcomingBesides(upcoming, new Set(["late", "not-noted", "elsewhere"])))).toEqual([
+      "fine",
+    ]);
+    expect(ids(upcomingBesides(upcoming, new Set(["late"])))).toEqual(["fine", "not-noted"]);
+    expect(upcomingBesides(upcoming, new Set())).toEqual(upcoming);
   });
 });
 
