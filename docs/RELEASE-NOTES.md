@@ -4,6 +4,38 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.10.2: Every tap counts (`fix-taps-text`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **The first taps on a phone are not held up.** What MaxOff loads after a page now waits its turn instead of getting in
+  the way of your tap.
+- **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until
+  it was ready. Its outline now shows at once.
+- **A click held while the page arrives still counts.** With a mouse, a back arrow pressed on the loading screen and let
+  go on the page did nothing.
+- **Chat keeps what you are typing.** Words typed while the message before them was still being sent disappeared.
+- **Large text on a phone:** This week, the risks on Today, the End of day chips and the line about hidden clients wrap
+  instead of being cut or running off the screen. At normal text size nothing changes.
+
+### What the Owner and Admins will notice
+- **A decision you see on the screen is always saved.** Two rare cases lost one without a word: Mark done on a
+  deliverable, tapped in the first moment of a page; and Approve, Approve all or Mark done followed by a reload within
+  the 6 seconds of Undo.
+
+### What changes in Hand-in
+- **Google's daily upload limit:** the files say "Waiting" and carry on by themselves while MaxOff stays open. Before,
+  they failed.
+- **Put back always ends, so Mark done is never blocked by it.** A file that can't be brought back stays left out, and
+  the row says so. A file somebody renamed or moved in Drive can be put back too.
+- **A freelancer's coordinator** who isn't on the task can add files for them while it is on hold, and leave out what
+  they added.
+
+### What happens on its own
+- Nothing. One database change (hand-in's Put back); no data is touched.
+
 ## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
 
 **Not released yet.** Ships on its own tag after its PR run and speed gate. No screen is redesigned, no migration.
