@@ -33,7 +33,8 @@ export const NO_PULL_ROOTS: readonly string[] = ["/calendar"];
  * the same list the bar and `tab-history` use; never the calendar's, `NO_PULL_ROOTS`), scrolled to the very top, with no overlay open
  * (a sheet or dialog owns the gesture), no record in edit mode (typed text is never re-read
  * under the person), no approval inside its Undo window (the refresh-on-return guard: the list
- * would come back before the send has left), and not again within the throttle.
+ * would come back before the send has left), a connection while this device sends files (v5.5: the
+ * re-read would load the whole page and stop them), and not again within the throttle.
  */
 export function canPull({
   pathname,
@@ -42,6 +43,7 @@ export function canPull({
   overlayOpen,
   editing,
   sendWaiting,
+  stopsFiles,
   now,
   lastPull,
 }: {
@@ -51,6 +53,7 @@ export function canPull({
   overlayOpen: boolean;
   editing: boolean;
   sendWaiting: boolean;
+  stopsFiles: boolean;
   now: number;
   lastPull: number;
 }): boolean {
@@ -61,6 +64,7 @@ export function canPull({
     !overlayOpen &&
     !editing &&
     !sendWaiting &&
+    !stopsFiles &&
     now - lastPull >= PULL_THROTTLE_MS
   );
 }

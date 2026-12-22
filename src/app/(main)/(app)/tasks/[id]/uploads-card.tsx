@@ -98,6 +98,9 @@ export type UploadsCardProps = {
   corrected: boolean;
 };
 
+/** The second tap of a double one comes within this. */
+const DOUBLE_TAP_MS = 400;
+
 const loadWindow = () => import("./uploads-window").then((module) => module.UploadsWindow);
 const loadPanel = () => import("./uploads-panel").then((module) => module.UploadsPanel);
 
@@ -137,6 +140,7 @@ export function UploadsCard(props: UploadsCardProps) {
   const [panel, setPanel] = useState(false);
   const [choosing, setChoosing] = useState<Step | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
+  const droppedAt = useRef(Number.NEGATIVE_INFINITY);
   const dragging = useDrop(ways.files, files.add);
   useDriveCheck(taskId, props.checks);
 
@@ -171,8 +175,14 @@ export function UploadsCard(props: UploadsCardProps) {
     if ((await link.copy()) === "shown") setChoosing("link");
   };
   const leave = (row: Files["rows"][number]) => {
-    // Nothing of it was sent: it just goes.
-    if (row.id === null) return void files.leaveOut(row.key);
+    if (row.id === null) {
+      // Nothing of it was sent: it just goes, and the list moves up. A double tap's second lands on the
+      // next file's ✕, which nobody meant.
+      const now = performance.now();
+      if (now - droppedAt.current < DOUBLE_TAP_MS) return;
+      droppedAt.current = now;
+      return void files.leaveOut(row.key);
+    }
     setAsking({ kind: "leave", key: row.key, name: row.name, coming: row.status !== "in" });
   };
   const stop = () => setAsking({ kind: "stop", tell: link.senders.length > 0 ? tell : null });

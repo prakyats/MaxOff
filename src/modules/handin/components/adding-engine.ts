@@ -17,6 +17,15 @@ import type { StartAnswer } from "../data/handin";
 import { type Adding, publish, setId, setLeaving, setSend } from "./adding";
 import { createHold, type HoldReason } from "./hold";
 
+/** Each file's MD5 is read off the page's thread, once: a file sent again keeps the one it has. */
+const hasher = createFileHasher();
+const digests = new WeakMap<Blob, Promise<string | null>>();
+function digestOf(file: Blob): Promise<string | null> {
+  const digest = digests.get(file) ?? hasher(file);
+  digests.set(file, digest);
+  return digest;
+}
+
 /**
  * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
  * further apart (a file whose end never arrives would stay "Uploading" there). A refusal is an answer.
@@ -35,32 +44,37 @@ async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
 export function startEngine(adding: Adding): UploadEngine {
   const { taskId, onBehalfOf } = adding;
 
+  /** MaxOff has it already: it takes no new place among the six. */
+  const isKnown = (key: string) => (adding.files.get(key)?.id ?? null) !== null;
   const hold = createHold<UploadItem>({
     release: (items) => engine.add(items),
+    known: isKnown,
     onChange: () => publish(adding),
   });
   adding.hold = hold;
 
-  /** Google takes no more for now: this file waits with the others and starts again by itself. */
+  /** It can't start for now: this file waits with the others and starts again by itself. */
   function waits(item: UploadItem, why: HoldReason): SessionRefusal {
     hold.add(item.key, item, why);
     return { refused: "limit" };
   }
 
   /** The server has this file's end: the page reads it again (its checks are the server's). */
-  function settle() {
-    for (const listener of adding.settled) listener();
+  function settle(already?: string) {
+    for (const listener of adding.settled) listener(already);
   }
 
   const engine = createUploadEngine({
-    // Each file's MD5 is read off the page's thread, and a chunk's progress told as it leaves the
-    // device (a stalled chunk is given up and sent again).
-    hashFile: createFileHasher(),
+    hashFile: digestOf,
+    // A chunk's progress is told as it leaves the device; a stalled one is given up and sent again.
     sendChunk: xhrSendChunk,
+    // Mark done waits for what MaxOff knows is on its way.
+    askAgain: true,
     openSession: async (item, context): Promise<OpenedSession | SessionRefusal> => {
-      // Google took no more a moment ago: this one waits too, without asking.
+      // Nothing more could start a moment ago: this one waits too, without asking.
       const why = hold.reason();
-      if (why) return waits(item, why);
+      if (why && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
+      const file = adding.files.get(item.key);
       const result = await answered<StartAnswer>("/api/handin/start", {
         taskId,
         name: item.file.name,
@@ -68,7 +82,8 @@ export function startEngine(adding: Adding): UploadEngine {
         size: item.file.size,
         mimeType: item.file.type || null,
         onBehalfOf,
-        ...(context?.sessionGone ? { sessionGone: true } : {}),
+        // Google lost it, or somebody left the file out meanwhile: MaxOff knows which.
+        ...(context?.sessionGone ? { sessionGone: true, fileId: file?.id ?? undefined } : {}),
       });
       if (!result.ok) return { refused: "stopped" };
       const answer = result.data;
@@ -91,9 +106,12 @@ export function startEngine(adding: Adding): UploadEngine {
         return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
       }
       if (answer.kind === "already_added") {
-        settle();
+        settle(file?.name ?? item.file.name);
         return { refused: "already_sent" };
       }
+      // Six on their way as MaxOff counts them: one left out a moment ago, or another device's.
+      if (answer.refused === "limit") return waits(item, "six_at_once");
+      if (answer.refused === "left_out") settle();
       return { refused: answer.refused };
     },
     report: async (event) => {
@@ -109,7 +127,11 @@ export function startEngine(adding: Adding): UploadEngine {
           localMd5: event.localMd5,
         });
       } else {
-        await answered("/api/handin/fail", { fileId: event.fileId, reason: "gave_up" });
+        const unreadable = event.reason.startsWith("unreadable");
+        await answered("/api/handin/fail", {
+          fileId: event.fileId,
+          reason: unreadable ? "unreadable" : "gave_up",
+        });
       }
       settle();
     },

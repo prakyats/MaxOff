@@ -90,10 +90,11 @@ export function filesWords(files: number): string {
 
 /**
  * The line of whoever's own device is sending. With several files it also says how many are in; while
- * Google takes no more it says so, and that they carry on by themselves.
+ * Google takes no more it says so, and that they carry on by themselves. A file waiting for its turn is
+ * nothing to say: its row says Waiting.
  */
 export function keepOpenWords(
-  hold: "daily_limit" | "busy" | null,
+  hold: "daily_limit" | "busy" | "six_at_once" | null,
   { done, total }: { done: number; total: number },
 ): { lead: string; text: string } {
   if (hold === "daily_limit")

@@ -11,6 +11,7 @@ import { useActiveEditor } from "@/core/ui/edit/active-editor";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 
 import { nextScreenFetch } from "@/core/ui/navigation/screen-fetches";
+import { rereadWouldStopFiles } from "@/core/upload/sending";
 
 import { canPull, PULL_MAX_PX, PULL_TRIGGER_PX, pullDistance } from "./pull-rules";
 
@@ -122,6 +123,7 @@ export function PullToRefresh({ tabRoots }: { tabRoots: readonly string[] }) {
           overlayOpen: document.querySelector(OVERLAY) !== null,
           editing: activeEditor !== null || anyEditDirty(),
           sendWaiting: anySendWaiting(),
+          stopsFiles: rereadWouldStopFiles(),
           now: systemClock().getTime(),
           lastPull: lastPull.current,
         });
