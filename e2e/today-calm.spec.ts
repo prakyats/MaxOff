@@ -589,7 +589,8 @@ test.describe("the Owner", () => {
       client_id: ids.client,
       event_date: today,
       event_start_at: at(0, "23:00"),
-      event_end_at: at(0, "23:45"),
+      // To the day's last minute: booked, not yet free again, at whatever hour the test runs.
+      event_end_at: at(0, "23:59"),
       location: "Temple Road",
     });
     // Bhavin is on it too, on a half day.
@@ -601,7 +602,7 @@ test.describe("the Owner", () => {
         .locator(`[data-slot="team-today-line"][data-member="${ids[who]}"]`)
         .locator('[data-slot="team-today-words"]');
     // When, and who booked them (the Admin made it); the type is for a screen reader and on hover.
-    const booked = "Shoot / Site Visit 11 – 11:45 pm · booked by Local A";
+    const booked = "Shoot / Site Visit 11 – 11:59 pm · booked by Local A";
     await expect(wordsOf("anika")).toHaveText(booked);
     // Away and still booked: the line says both.
     await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);

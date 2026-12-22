@@ -19,7 +19,6 @@ import { DayColumns, ThisWeek } from "@/modules/dashboards";
 import {
   countTasks,
   eventLead,
-  forLabel,
   heldOpen,
   lateLabel,
   listTaskBriefs,
@@ -46,13 +45,13 @@ import {
   upcomingLine,
   waitedLabel,
   withoutUpcoming,
-  withPeople,
 } from "@/modules/tasks";
 import { NewTaskButton } from "@/modules/tasks/components/new-task-button";
 import { SuggestTaskButton } from "@/modules/tasks/components/suggest-task-button";
 import { TasksFreshOnReturn } from "@/modules/tasks/components/tasks-fresh-on-return";
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
 
+import { forNote, rowNote } from "../../my-day/words";
 import {
   ownWeek,
   readOwnWeek,
@@ -188,17 +187,14 @@ export default async function TasksPage() {
       const name = shortName(member.fullName);
       return member.engagement === "freelance" ? `${name} (freelancer)` : name;
     };
-    // A row's two lines, the same in every list here: when, where and for whom; then whose work it is
-    // when it is a freelancer's they coordinate ("For Asha"; under Not noted, who still has to note it),
-    // who is with them on their own, and what to hand in.
+    // A row's two lines, the same in every list here and on My Day (`rowNote`): when, where and for
+    // whom; then whose work it is, who is with them, and what to hand in.
     const words = (row: TaskListRow, notNoted = false): RowWords => {
-      const part = ownPart(row, listViewer);
-      const whose = notNoted ? part.notNoted : [...(part.self ? [viewer.id] : []), ...part.forIds];
-      const withWhom = part.self ? withPeople(row, new Set([viewer.id, ...whose]), withName) : null;
-      return {
-        meta: rowMeta(row, { ...context, peopleSaid: withWhom !== null }, lead(row)),
-        note: crewNote(forNote(whose, viewer.id, context.nameOf), withWhom, briefs[row.id] ?? null),
-      };
+      const { note, peopleSaid } = rowNote(
+        { row, part: ownPart(row, listViewer) },
+        { notNoted, viewerId: viewer.id, nameOf: context.nameOf, withName, brief: briefs[row.id] },
+      );
+      return { meta: rowMeta(row, { ...context, peopleSaid }, lead(row)), note };
     };
     return (
       <>
@@ -554,32 +550,8 @@ function Upcoming({
   );
 }
 
-/**
- * The Crew's third line (owner, 22 Dec 2026): for whom, who is with them, what to hand in; the row
- * keeps it to two lines (`whole`), the whole brief is on the task's page.
- */
-function crewNote(...parts: readonly (string | null)[]): string | null {
-  return parts.filter(Boolean).join(" · ") || null;
-}
-
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * Whose work a row is, when it is not only the viewer's (ADR-0013): "For Asha", or "You, and for
- * Asha" when both are on it. `ids` are the people concerned (for "Not noted": whose note is
- * missing).
- */
-function forNote(
-  ids: readonly string[],
-  viewerId: string,
-  nameOf: (id: string) => string,
-): string | null {
-  const others = ids.filter((id) => id !== viewerId);
-  if (others.length === 0) return null;
-  const forWho = forLabel(others, nameOf);
-  return ids.includes(viewerId) ? `You, and ${forWho}` : capitalise(forWho);
 }
 
 function rowFlag(
