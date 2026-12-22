@@ -34,6 +34,8 @@ const world = {
   damaged: false,
   hashed: 0,
   cancelled: 499,
+  /** Starts asked for. */
+  starts: 0,
   next: 0,
 };
 
@@ -48,6 +50,7 @@ function leaveOut(name: string): void {
 }
 
 function answerStart(body: Body): Result<unknown> {
+  world.starts += 1;
   if (world.rows.find((one) => one.id === body.fileId)?.state === "left_out")
     return ok({ kind: "refused", refused: "left_out" });
   const like = world.rows.filter((one) => one.name === body.name && one.size === body.size);
@@ -233,6 +236,45 @@ describe("sending files to a task", () => {
     expect(shown()).toHaveLength(8);
     expect(world.rows.filter((one) => one.state === "done")).toHaveLength(8);
     expect(row("A_1.jpg").state).toBe("left_out");
+  });
+
+  it("✕ while MaxOff is saying that six are on their way: it doesn't come back once there is room", async () => {
+    // Another device of theirs sends six.
+    const theirs = ["1", "2", "3", "4", "5", "6"].map((name) => ({
+      id: `other-${name}`,
+      name,
+      size: 9,
+      state: "uploading" as Row["state"],
+      reason: null,
+      session: null,
+    }));
+    world.rows.push(...theirs);
+    const answer = hold("answers");
+    addFiles(adding(), [photo("no.jpg")], nothing);
+    for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    dropUnknown(adding(), keyOf("no.jpg"));
+    answer();
+    for (const one of theirs) one.state = "done";
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(shown()).toEqual([]);
+    expect(world.rows.map((one) => one.name)).not.toContain("no.jpg");
+  });
+
+  it("✕ on a waiting file just as Google says it is still busy: it stays left out", async () => {
+    world.busy = true;
+    addFiles(adding(), [photo("reel.mp4")], nothing);
+    await until("Google's pause", () => adding().view.hold === "busy");
+    // It asks again by itself; ✕ comes before the answer.
+    const answer = hold("answers");
+    const asked = world.starts;
+    await until("asked again", () => world.starts > asked, 5000);
+    stopSending(adding(), keyOf("reel.mp4"));
+    leaveOut("reel.mp4");
+    answer();
+    world.busy = false;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(world.rows.map((one) => one.state)).toEqual(["left_out"]);
+    expect(shown()).toEqual([]);
   });
 
   it("twenty photos while Google is busy: all of them get in once it isn't, and none turns red", async () => {

@@ -867,19 +867,41 @@ test.describe("the task's Admin", () => {
       await animationsSettled(page);
       await expectNoHorizontalScroll(page);
       await stopQuestion(page).getByRole("button", { name: "Not yet" }).click();
+      await expect(stopQuestion(page)).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(panel(page)).toBeHidden();
+    }
+
+    // Everyone has finished: the card's own button, and its question.
+    await removeTasksTitled(title);
+    const finished = await adminTask(title);
+    await seedFinishedSenders(finished, await linkOn(finished));
+    for (const percent of [130, 200]) {
+      await openTask(page, finished);
+      await large(percent);
+      const end = place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button");
+      await expect(end).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      // Its words stay inside it.
+      expect(await end.evaluate((button) => button.scrollWidth - button.clientWidth)).toBe(0);
+      await end.click();
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await stopQuestion(page).getByRole("button", { name: "Not yet" }).click();
+      await expect(stopQuestion(page)).toHaveCount(0);
     }
   });
 
   test("installed: back closes the link's step, the question, then leaves the task", async ({
     page,
+    context,
     isMobile,
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const title = titleOf(info, "back question");
     await removeTasksTitled(title);
     const taskId = await adminTask(title);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await runInstalled(page);
     await page.goto("/tasks");
     await openTask(page, taskId);
@@ -893,7 +915,7 @@ test.describe("the task's Admin", () => {
       { url: /\/tasks$/ },
     ]);
 
-    // The step's own Back takes its place in the history with it: no press of the phone's back is lost.
+    // Copied by the tap, the question's place in the history goes with it: no press of back is lost.
     await openTask(page, taskId);
     await place(page).getByRole("button", { name: "Add more" }).click();
     await asked(page).locator('[data-way="link"]').click();
@@ -917,7 +939,10 @@ test.describe("the task's Admin", () => {
     await place(page).getByRole("button", { name: "Uploads" }).click();
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
-    await linkStep(page).getByRole("button", { name: "Back" }).click();
+    const back = linkStep(page).getByRole("button", { name: "Back" });
+    // A step back, beside the button it steps back from: outlined, never quiet text as a sheet's Cancel is.
+    await expect(back).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await back.click();
     await expect(asked(page)).toHaveAttribute("data-step", "choice");
     await expectBackStack(page, [
       { closes: asked(page), url: new RegExp(`/tasks/${taskId}$`) },

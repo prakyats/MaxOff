@@ -55,6 +55,9 @@ export function startEngine(adding: Adding): UploadEngine {
 
   /** It can't start for now: this file waits with the others and starts again by itself. */
   function waits(item: UploadItem, why: HoldReason): SessionRefusal {
+    const send = adding.files.get(item.key)?.send;
+    // ✕ was tapped before this answer came: waiting, it would come back by itself.
+    if (send?.state === "refused" && send.refused === "left_out") return { refused: "left_out" };
     hold.add(item.key, item, why);
     return { refused: "limit" };
   }

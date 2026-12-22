@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
-import { useOverlayHistory } from "@/core/ui/overlay/overlay-history";
+import { noteDismiss, useOverlayHistory } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import {
   Dialog,
@@ -226,7 +226,7 @@ function LinkStep({
   });
   const ready = link.live !== null;
   /** Refused, or stopped by somebody else while this was open. */
-  const again = !ready && !making.pending && !making.failed;
+  const again = !ready && !making.failed && (refused !== null || !making.pending);
   return (
     <div
       data-slot="uploads-link-ready"
@@ -255,17 +255,22 @@ function LinkStep({
         </span>
       </div>
       {link.address ? <AddressToCopy address={link.address} /> : null}
-      {refused && again ? <ErrorText slot="uploads-link-error">{refused}</ErrorText> : null}
+      {refused && again && !making.pending ? (
+        <ErrorText slot="uploads-link-error">{refused}</ErrorText>
+      ) : null}
       <ActionStatus action={ready ? copying : making} />
       <DialogFooter className={onBack ? "max-md:grid max-md:grid-cols-2" : undefined}>
         {onBack ? (
-          // Its own way out of the step: the step's history entry goes with it (ARCHITECTURE §14.2 a).
+          // Its own way out of the step: the step's history entry goes with it (ARCHITECTURE §14.2 a). Not
+          // marked `data-dismiss`, which on a phone also makes a button quiet text, as Cancel is.
           <Button
             type="button"
             variant="secondary"
             data-slot="uploads-back"
-            data-dismiss=""
-            onClick={onBack}
+            onClick={(event) => {
+              noteDismiss(event.nativeEvent);
+              onBack();
+            }}
           >
             Back
           </Button>
@@ -276,7 +281,7 @@ function LinkStep({
             variant="primary"
             data-slot="uploads-make-again"
             pending={making.pending}
-            pendingLabel="Making the link…"
+            pendingLabel="Making it…"
             onClick={() => making.run()}
           >
             Try again

@@ -98,7 +98,7 @@ export function toneOf(row: UploadRow): RowTone {
 
 /** A word only while a file isn't in, or when it came too late to count. */
 function quietWord(row: UploadRow, naming: boolean): string | null {
-  if (row.status === "in") return row.afterHandin ? "Arrived after hand-in" : null;
+  if (row.status === "in") return row.afterHandin ? "Arrived after Mark done" : null;
   if (row.status === "removed") return rowWords(row);
   return naming && !row.mine ? `${row.by} · ${rowWords(row)}` : rowWords(row);
 }
