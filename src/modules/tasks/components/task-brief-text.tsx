@@ -24,9 +24,13 @@ export function TaskBriefText({ text, fold }: { text: string; fold: BriefFold | 
   const ref = useRef<HTMLDivElement>(null);
   const folds = fold !== null && (fold.phone || fold.laptop);
   const openForLink = ({ currentTarget, target }: FocusEvent<HTMLElement>) => {
-    if (target.getBoundingClientRect().bottom > currentTarget.getBoundingClientRect().bottom + 1) {
-      setOpen(true);
-    }
+    // Chrome has already moved the folded text to the link by now; others move it after this.
+    const moved = (currentTarget.firstElementChild?.scrollTop ?? 0) > 0;
+    const below =
+      target.getBoundingClientRect().bottom > currentTarget.getBoundingClientRect().bottom + 1;
+    if (!moved && !below) return;
+    setOpen(true);
+    requestAnimationFrame(() => target.scrollIntoView({ block: "nearest" }));
   };
   return (
     <div ref={ref} className="min-w-0 scroll-mt-[calc(var(--app-top-bar-h)+4rem)] text-sm">
