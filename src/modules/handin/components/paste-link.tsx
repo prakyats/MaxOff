@@ -8,6 +8,7 @@ import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { WholeName } from "@/core/ui/composites/quiet-row";
+import { noteDismiss } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { DialogFooter, DialogHeader, DialogTitle } from "@/core/ui/primitives/dialog";
@@ -15,6 +16,7 @@ import { Input } from "@/core/ui/primitives/input";
 import { Label } from "@/core/ui/primitives/label";
 
 import {
+  cantCopyWords,
   foundWords,
   linkName,
   linkWords,
@@ -105,7 +107,7 @@ export function PasteStep({
       onSubmit={(event) => {
         event.preventDefault();
         if (link) starting.run();
-        else if (typed) look(text);
+        else if (text.trim() !== "") look(text);
       }}
     >
       <DialogHeader>
@@ -149,19 +151,22 @@ export function PasteStep({
 
       <DialogFooter className={onBack ? "max-md:grid max-md:grid-cols-[1fr_1.4fr]" : undefined}>
         {onBack ? (
+          // As the upload link's step: back out of the step, its history entry with it (ARCHITECTURE §14.2 a).
           <Button
             type="button"
             variant="secondary"
             data-slot="uploads-back"
-            data-dismiss=""
-            onClick={onBack}
+            onClick={(event) => {
+              noteDismiss(event.nativeEvent);
+              onBack();
+            }}
           >
             Back
           </Button>
         ) : null}
         <MainButton
           link={link}
-          typed={typed !== null}
+          typed={typed?.ok === true && problem === null}
           allIn={allIn}
           looking={looking.pending}
           starting={starting.pending}
@@ -190,7 +195,7 @@ function MainButton({
   onClose,
 }: {
   link: ListedLink | null;
-  /** Something is in the box, typed by hand. */
+  /** A whole Drive link is in the box, typed by hand. */
   typed: boolean;
   allIn: boolean;
   looking: boolean;
@@ -324,7 +329,9 @@ function Found({
           {found.more}
         </p>
       ) : null}
-      {link && missed > 0 && words?.status === "not_started" ? <NotCopiedList link={link} /> : null}
+      {link && missed > 0 && words?.status === "not_started" ? (
+        <NotCopiedList link={link} lead={cantCopyWords(link)} />
+      ) : null}
       {link && acts.length > 0 ? (
         <LinkActs
           link={link}

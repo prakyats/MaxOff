@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DriveLink } from "../domain/drive-links";
 import {
   askTheSender,
+  cantCopyWords,
   firstLinks,
   foundWords,
   handedInShort,
@@ -150,7 +151,7 @@ describe("a pasted link that waits for a person", () => {
   it("isn't copied until somebody says the folder is complete", () => {
     expect(linkWords(link(ready), CREW)).toMatchObject({
       status: "not_started",
-      line: "118 files · 64.2 GB · Not copied yet",
+      line: "118 files · Not copied yet",
       yours: true,
       acts: ["copy"],
     });
@@ -236,6 +237,10 @@ describe("a pasted link that can't be copied", () => {
       acts: ["again"],
     });
     expect(linkWords(failed("no_room"), OWNER).why).toContain("Free some space");
+    // Half way it is one line on a phone.
+    expect(linkWords(failed("no_room", { filesCopied: 34 }), CREW).line).toBe(
+      "34 of 118 · No room",
+    );
   });
 });
 
@@ -272,11 +277,12 @@ describe("a pasted link that is through", () => {
       acts: ["again"],
     });
     expect(linkWords({ ...partly, ...LOOKS }, CREW).yours).toBe(false);
-    expect([0, 1, 2].map(notOpenWords)).toEqual([
+    expect([0, 1, 2].map((closed) => notOpenWords(closed))).toEqual([
       null,
-      "1 more isn't open to anyone with the link.",
-      "2 more aren't open to anyone with the link.",
+      "1 isn't open to anyone with the link.",
+      "2 aren't open to anyone with the link.",
     ]);
+    expect(notOpenWords(2, true)).toBe("2 more aren't open to anyone with the link.");
   });
 
   it("says so when Drive no longer has it", () => {
@@ -430,8 +436,10 @@ describe("the window a link is pasted in", () => {
     expect(found({ ...ready, filesRefused: 3, today: false })).toEqual({
       title: null,
       line: "118 files · 64.2 GB",
-      more: "3 of them can't be copied. It may take until tomorrow.",
+      more: "It may take until tomorrow.",
     });
+    expect(cantCopyWords(link({ filesRefused: 3 }))).toBe("3 of them can't be copied.");
+    expect(cantCopyWords(link({}))).toBeNull();
     expect(found({ state: "private", name: null, kind: null, filesCopied: 0 })).toMatchObject({
       title: "This link is private",
     });
@@ -475,5 +483,19 @@ describe("a version with many links", () => {
         CREW,
       ),
     ).toBe("2 copying");
+  });
+});
+
+describe("a link's name", () => {
+  it("is its own, on the card and in the panel; the version it went to Drive with is Drive's", () => {
+    expect(linkName(link({ driveName: "v1 - Marigold shoot day 1" }))).toBe("Marigold shoot day 1");
+    const ready = {
+      ...link({ state: "ready", started: false, filesCopied: 0 }),
+      by: "Rohan",
+      mine: false,
+    };
+    expect(linkFacts(ready, linkWords(ready, CREW))).toBe(
+      "118 files · 64.2 GB · Not copied yet · Rohan",
+    );
   });
 });

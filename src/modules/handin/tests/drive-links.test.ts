@@ -115,7 +115,9 @@ describe("late or on time", () => {
     expect(isLateNow({ dueAt: due, judgedAt: null }, at("12:29"))).toBe(false);
     expect(isLateNow({ dueAt: due, judgedAt: null }, at("15:30"))).toBe(true);
     // Pasted at 5:00 pm, due at 6:00 pm, copied at 9:00 pm.
-    expect(isLateNow({ dueAt: due, judgedAt: "2026-12-22T11:30:00.000Z" }, at("15:30"))).toBe(false);
+    expect(isLateNow({ dueAt: due, judgedAt: "2026-12-22T11:30:00.000Z" }, at("15:30"))).toBe(
+      false,
+    );
     expect(isLateNow({ dueAt: due, judgedAt: "2026-12-22T13:00:00.000Z" }, at("15:30"))).toBe(true);
   });
 });

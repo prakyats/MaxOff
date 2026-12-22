@@ -63,8 +63,8 @@ export type LinkWords = {
 const count = (files: number) => files.toLocaleString("en-IN");
 
 /** Its own name; a link nobody can open yet never says what it is. */
-export function linkName(link: Pick<DriveLink, "name" | "driveName">): string {
-  return link.driveName ?? link.name ?? "Drive link";
+export function linkName(link: Pick<DriveLink, "name">): string {
+  return link.name ?? "Drive link";
 }
 
 export function isFolder(link: Pick<DriveLink, "kind">): boolean {
@@ -81,6 +81,11 @@ function whole(link: DriveLink): string {
   return link.kind === "folder"
     ? `${filesWord(link.files)} · ${sizeWords(link.bytes)}`
     : sizeWords(link.bytes);
+}
+
+/** "118 files", or one file's size: all a card has room for. */
+function size(link: DriveLink): string {
+  return link.kind === "folder" ? filesWord(link.files) : sizeWords(link.bytes);
 }
 
 /** "34 of 118", for a folder that has begun. */
@@ -229,7 +234,10 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
       return say(
         "failed",
         problem === "no_room" ? "No room" : "Not copied",
-        join(some && `${some} copied`, short),
+        // Beside "34 of 118 copied" a phone has room for two words.
+        some && problem === "no_room"
+          ? join(some, "No room")
+          : join(some && `${some} copied`, short),
         {
           yours: true,
           why:
@@ -250,11 +258,7 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
       );
     }
     case "done":
-      return say(
-        "in",
-        null,
-        join(link.kind === "folder" ? filesWord(link.files) : sizeWords(link.bytes), "In Drive"),
-      );
+      return say("in", null, join(size(link), "In Drive"));
   }
 
   // On its way: looked at, counted, copied, checked.
@@ -293,7 +297,7 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
         why: "The studio's Drive is nearly full.",
         acts: ["check"],
       });
-    return say("not_started", "Not copied yet", join(whole(link), "Not copied yet"), {
+    return say("not_started", "Not copied yet", join(size(link), "Not copied yet"), {
       yours: true,
       acts: ["copy"],
     });
@@ -321,6 +325,7 @@ export function linkFacts(link: ListedLink, words: LinkWords): string {
       by,
     );
   if (words.status === "in") return join(whole(link), by);
+  if (words.status === "not_started") return join(whole(link), "Not copied yet", by);
   return join(words.line, by);
 }
 
@@ -349,12 +354,18 @@ export const NOT_COPIED: Record<NotCopied["reason"], string> = {
   gave_up: "Google refused it for a whole day",
 };
 
-/** Closed files and folders in it: how many, never which. */
-export function notOpenWords(notOpen: number): string | null {
+/** Closed files and folders in it: how many, never which. `more`: others are named above. */
+export function notOpenWords(notOpen: number, more = false): string | null {
   if (notOpen === 0) return null;
+  const what = `${count(notOpen)}${more ? " more" : ""}`;
   return notOpen === 1
-    ? "1 more isn't open to anyone with the link."
-    : `${count(notOpen)} more aren't open to anyone with the link.`;
+    ? `${what} isn't open to anyone with the link.`
+    : `${what} aren't open to anyone with the link.`;
+}
+
+/** Before the copy: how many of the files it will leave behind, or null. */
+export function cantCopyWords(link: Pick<DriveLink, "filesRefused">): string | null {
+  return link.filesRefused === 0 ? null : `${count(link.filesRefused)} of them can't be copied.`;
 }
 
 /** How soon a page that shows these links reads them again; null: nothing of them moves by itself. */
@@ -473,14 +484,17 @@ export function foundWords(
     return { title: "This link is private", line: "It needs “Anyone with the link”.", more: null };
   // Its name first; a link nobody could name is called by what is wrong with it.
   const title = link.name === null && words.status === "failed" ? words.line : null;
-  if (words.status === "failed") return { title, line: title ? null : words.line, more: words.why };
+  if (words.status === "failed") {
+    const short =
+      link.problem === "no_room" || link.fits === false ? FAILED.no_room.short : words.line;
+    return { title, line: title ? null : short, more: words.why };
+  }
   if (words.status !== "not_started") return { title, line: words.line, more: words.why };
-  const missed = notCopied(link);
-  const more = [
-    missed > 0 ? `${count(missed)} of them can't be copied.` : null,
-    link.today === false ? "It may take until tomorrow." : null,
-  ].filter(Boolean);
-  return { title, line: whole(link), more: more.length > 0 ? more.join(" ") : null };
+  return {
+    title,
+    line: whole(link),
+    more: link.today === false ? "It may take until tomorrow." : null,
+  };
 }
 
 export type NextStart = {

@@ -119,9 +119,10 @@ function LinkDetail({
         action={
           <>
             {onLeave ? <LeaveOutLink name={name} onClick={onLeave} /> : null}
-            {copied ? (
+            {done && copied ? (
               <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
-            ) : link.url && !done ? (
+            ) : link.url && ["partly", "private", "failed"].includes(words.status) ? (
+              // To look at it oneself, or to fetch by hand what couldn't be copied.
               <OpenElsewhere href={link.url} label="Open the pasted link" className="-mr-3" />
             ) : null}
           </>
@@ -135,7 +136,11 @@ function LinkDetail({
           {words.why}
         </p>
       ) : null}
-      {missed > 0 && done ? <NotCopiedList link={link} className={`${UNDER} pb-2`} /> : null}
+      {missed > 0 && done ? (
+        <div className={`${UNDER} pb-2`}>
+          <NotCopiedList link={link} />
+        </div>
+      ) : null}
       <LinkActs
         link={link}
         acts={words.acts}
@@ -215,18 +220,14 @@ async function askSender(link: DriveLink): Promise<void> {
 }
 
 /**
- * "3 not copied": which, and why, asked for by the tap. Closed ones are only counted: MaxOff is never told
- * their names.
+ * What of a link can't be, or wasn't, copied: how many, and one tap for which and why. Closed ones are only
+ * counted: MaxOff is never told their names. `lead` says how many, where the row above doesn't.
  */
-export function NotCopiedList({ link, className }: { link: DriveLink; className?: string }) {
+export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: string | null }) {
   const [items, setItems] = useState<NotCopied[] | "loading" | "failed" | null>(null);
-  const mayRead = link.mine || link.canRetry || link.driveId !== null || link.url !== null;
-  if (link.filesRefused === 0 || !mayRead) {
-    const closed = notOpenWords(link.notOpen);
-    return closed ? (
-      <p className={`text-muted-foreground text-sm ${className ?? ""}`}>{closed}</p>
-    ) : null;
-  }
+  // Whoever may know the names (`drive_link_not_copied`): who pasted it, who marks it done, the reviewers.
+  const mayAsk =
+    link.filesRefused > 0 && (link.url !== null || link.driveId !== null || link.canRetry);
   async function load() {
     setItems("loading");
     try {
@@ -237,45 +238,50 @@ export function NotCopiedList({ link, className }: { link: DriveLink; className?
       toastThrown(error);
     }
   }
+  const listed = Array.isArray(items) ? items : null;
   return (
-    <div className={`flex min-w-0 flex-col gap-1 text-sm ${className ?? ""}`}>
-      {Array.isArray(items) ? (
-        <>
-          <ul
-            className="flex max-h-56 min-w-0 flex-col gap-2 overflow-y-auto"
-            aria-label="Not copied"
-            data-slot="uploads-not-copied"
-          >
-            {items.map((item, index) => (
-              <li key={index} className="flex min-w-0 flex-col">
-                <span className="[overflow-wrap:anywhere]">
-                  <WholeName name={item.name} />
-                </span>
-                <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
-                  {[NOT_COPIED[item.reason], item.path].filter(Boolean).join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {link.filesRefused > items.length ? (
-            <p className="text-muted-foreground text-xs">
-              {`and ${(link.filesRefused - items.length).toLocaleString("en-IN")} more`}
-            </p>
+    <div className="flex min-w-0 flex-col gap-1 text-sm">
+      {lead || (mayAsk && !listed) ? (
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {lead}
+          {mayAsk && !listed ? (
+            <button
+              type="button"
+              data-slot="uploads-see-not-copied"
+              disabled={items === "loading"}
+              onClick={() => void load()}
+              className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+            >
+              {items === "loading" ? "Loading…" : items === "failed" ? "Try again" : "See which"}
+            </button>
           ) : null}
-        </>
-      ) : (
-        <button
-          type="button"
-          data-slot="uploads-see-not-copied"
-          disabled={items === "loading"}
-          onClick={() => void load()}
-          className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center self-start rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+        </p>
+      ) : null}
+      {listed ? (
+        <ul
+          className="flex max-h-56 min-w-0 flex-col gap-2 overflow-y-auto py-1"
+          aria-label="Not copied"
+          data-slot="uploads-not-copied"
         >
-          {items === "loading" ? "Loading…" : items === "failed" ? "Try again" : "See which"}
-        </button>
-      )}
+          {listed.map((item, index) => (
+            <li key={index} className="flex min-w-0 flex-col">
+              <span className="[overflow-wrap:anywhere]">
+                <WholeName name={item.name} />
+              </span>
+              <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+                {[NOT_COPIED[item.reason], item.path].filter(Boolean).join(" · ")}
+              </span>
+            </li>
+          ))}
+          {link.filesRefused > listed.length ? (
+            <li className="text-muted-foreground text-xs">
+              {`and ${(link.filesRefused - listed.length).toLocaleString("en-IN")} more`}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
       {link.notOpen > 0 ? (
-        <p className="text-muted-foreground">{notOpenWords(link.notOpen)}</p>
+        <p className="text-muted-foreground">{notOpenWords(link.notOpen, link.filesRefused > 0)}</p>
       ) : null}
     </div>
   );
