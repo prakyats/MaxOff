@@ -8,10 +8,7 @@
 export {
   cleanFileName,
   cleanRelativePath,
-  isRiskyName,
   openVersion,
-  sameFileKey,
-  typeLabel,
   handinFolderPath,
   versionFolderName,
 } from "./domain/files";

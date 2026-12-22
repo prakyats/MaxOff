@@ -120,7 +120,7 @@ export type SenderWord = {
 
 /**
  * One sender on the task's calm Uploads card (v5.5): a word only while something of theirs isn't in,
- * null once it all is. Their counts and times are one tap in (`uploaderFilesLine`).
+ * null once it all is. Their counts and times are one tap in (`senderFacts`).
  */
 export function senderWord(u: UploadCardUploader, now: Date, linkOpen: boolean): SenderWord | null {
   const missing = missingOf(u);
