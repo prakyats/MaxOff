@@ -4,8 +4,10 @@ import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
+import { encryptToken } from "../src/core/drive/token-crypto";
 import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 
+import { E2E_DRIVE_TOKEN_KEY } from "./fake-google-config";
 import {
   animationsSettled,
   expectBackStack,
@@ -33,8 +35,9 @@ import {
  * is sending and how far they are, its end, and what each role sees of it. Adding files oneself is
  * `handin.spec.ts`. It needs the studio's Drive connection, one row per organisation, so this file runs
  * in the serial organisation-wide chain (`WORKING_HOURS_SPECS`, playwright.config.ts). Nothing reaches
- * Google: the stored token is a placeholder, the seeded files were "checked in Drive" a moment ago (so
- * the sheet's Drive check claims none of them), and the link's key is the run's throwaway one.
+ * Google: nothing answers at its address here (making a link readies a folder there, and gives up
+ * quietly), the seeded files were "checked in Drive" a moment ago (so the sheet's Drive check claims
+ * none of them), and the link's key is the run's throwaway one.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -57,7 +60,8 @@ async function connectDrive(): Promise<void> {
     org_id: await orgId(),
     google_email: "studio-drive-test@example.com",
     google_sub: ACCOUNT,
-    refresh_token_encrypted: "v1.placeholder.placeholder",
+    // One the server can open: with any other, the first call to Google would say "reconnect".
+    refresh_token_encrypted: await encryptToken("fake-refresh", E2E_DRIVE_TOKEN_KEY),
     state: "connected",
     connected_by: await memberIdOf(owner.email),
     connected_at: systemClock().toISOString(),
@@ -717,7 +721,7 @@ test.describe("the task's Admin", () => {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
     await rpcAs(admin.email, admin.password, "task_review", {
       task_id: taskId,
-      decision: "changes_requested",
+      decision: "rejected",
       reason: "Cut it shorter",
     });
     const folder = `v2-${taskId.slice(0, 8)}`;

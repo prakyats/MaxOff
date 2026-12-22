@@ -10,9 +10,9 @@
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
  *   folders and files by id, with their name and type; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
- * - `PUT` on a session: `Content-Range: bytes a-b/total` appends only at the current offset (308 with
- *   `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks where it
- *   stands. CORS lets the page read `Range` and the final answer.
+ * - `PUT` on a session: `Content-Range: bytes a-b/total` adds what the session lacks, never past a gap
+ *   (308 with `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks
+ *   where it stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
  * twice), `add/:json` (a file or folder already there), `remove/:id`,
@@ -486,19 +486,21 @@ const server = createServer(async (req, res) => {
       // A connection lost mid-file: the bytes never arrive.
       return void req.socket.destroy();
     }
-    const appending = start === session.received;
     let arrived = 0;
     if (start < session.received) session.twice += session.received - start;
     // The bytes cross the line as they arrive (`rate/:bytesPerSecond`), and Google keeps what
-    // arrived, as a real resumable session does when a PUT is cut off.
+    // arrived, as a real resumable session does when a PUT is cut off: each at its own place in the
+    // file, so the last of a cut-off PUT, arriving beside the next one, is not counted twice.
     try {
       for await (const piece of req) {
         const bytes = piece as Buffer;
         await throughLine(bytes.length);
+        const from = start + arrived;
         arrived += bytes.length;
-        if (appending) {
-          session.hash.update(bytes);
-          session.received += bytes.length;
+        if (from <= session.received && start + arrived > session.received) {
+          const fresh = bytes.subarray(session.received - from);
+          session.hash.update(fresh);
+          session.received += fresh.length;
         }
       }
     } catch {

@@ -545,7 +545,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "At review, either Approve, or Request changes.",
           blocks: [
             text(
-              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. Uploads comes first, so the files to check are on the first screen. A version sent back has a dot on its v1 / v2 switch, and its reason sits with it.',
+              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. Uploads comes first, so the files to check are on the first screen. A version sent back is a line under them, "Version 1 · Sent back": tap it for its files and the reason.',
             ),
             steps(
               "Open the task.",
