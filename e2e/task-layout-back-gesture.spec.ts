@@ -13,15 +13,16 @@ import {
   runInstalled,
   signIn,
   taskTypeId,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
 /**
  * The task page's layout (v5.0, owner 18 Dec 2026; the final task page, 22 Dec 2026): both sides
  * from a 50rem (800 px) content width, a container query; one column below it in the phone's order
- * (the action box tops the work); a phone's sticky bar. The Hand-in panel's v2 / v1 switch, the
- * Owner's row of stages and "Edit stages" are view controls: no history step, one back leaves the
- * task.
+ * (the action box tops the work); a phone's sticky bar. The version handed in before opens in the
+ * Uploads panel, a layer back closes; the Owner's row of stages and "Edit stages" are view controls:
+ * no history step, one back leaves the task.
  */
 
 const PASSWORD = "task-local-password";
@@ -59,10 +60,12 @@ async function waitingSecondVersion(title: string, info: TestInfo): Promise<stri
 }
 
 const now = (page: Page) => page.locator('[data-slot="task-now"]');
-const panel = (page: Page) => page.locator('[data-slot="handin-card"]');
+const uploads = (page: Page) => page.locator('[data-slot="uploads-place"]');
+/** What was handed in before, one quiet row. */
+const earlier = (page: Page) => uploads(page).locator('[data-slot="uploads-version"]');
+/** The Owner's checklist: one row that opens. */
+const stages = (page: Page) => page.locator('[data-slot="task-stages"] details');
 const details = (page: Page) => page.locator('aside[aria-label="Details"]');
-const option = (page: Page, label: string) =>
-  page.locator('[data-slot="handin-version-option"]', { hasText: label });
 
 async function box(locator: Locator) {
   const found = await locator.boundingBox();
@@ -74,7 +77,7 @@ test.describe("the task page's sides follow the content width", () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) < 768, "laptop widths; phones below");
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("both sides at 1280 and 1100; one column at 1024 and 900, the action box on top; resizing keeps the version shown", async ({
+  test("both sides at 1280 and 1100; one column at 1024 and 900, the action box on top; resizing keeps what was opened", async ({
     page,
   }, info) => {
     const prefix = `Layout ${info.project.name} `;
@@ -83,20 +86,20 @@ test.describe("the task page's sides follow the content width", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
+    await uploadsReady(page);
 
-    // 1280, and 1100 with the sidebar open: the step heads the right side, beside the Hand-in
-    // panel, over the conversation.
+    // 1280, and 1100 with the sidebar open: the step heads the right side, beside the files, over
+    // the conversation.
     let action = await box(now(page));
-    let files = await box(panel(page));
+    let files = await box(uploads(page));
     for (const width of [1280, 1100]) {
       await page.setViewportSize({ width, height: 800 });
       await expect(now(page).getByRole("button", { name: "Approve" })).toBeVisible();
       await expect
-        .poll(async () => (await box(now(page))).x - (await box(panel(page))).x)
+        .poll(async () => (await box(now(page))).x - (await box(uploads(page))).x)
         .toBeGreaterThan(400);
       action = await box(now(page));
-      files = await box(panel(page));
+      files = await box(uploads(page));
       expect(action.x, "the step is right of the work").toBeGreaterThan(files.x + files.width);
       const chat = await box(page.locator('[data-slot="task-conversation"]'));
       expect(chat.y, "the conversation under the step").toBeGreaterThan(action.y + action.height);
@@ -108,28 +111,27 @@ test.describe("the task page's sides follow the content width", () => {
       await page.screenshot({ path: info.outputPath(`owner-waiting-${width}-light.png`) });
     }
 
-    // The v1 the Owner sent back: its dot, then its reason pinned to it.
-    await option(page, "v1").click();
-    await expect(option(page, "v1")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator('[data-slot="handin-sent-back"]')).toContainText(
-      "Changes requested by",
-    );
-    await expect(page.locator('[data-slot="handin-sent-back"]')).toContainText("on v1");
+    // The version the Owner sent back is one quiet row under the one to check.
+    await expect(uploads(page).getByRole("heading")).toHaveText("Uploads v2");
+    await expect(earlier(page)).toContainText("Version 1");
+    await expect(earlier(page)).toContainText("Sent back");
+    await stages(page).locator("summary").click();
+    await expect(stages(page)).toHaveAttribute("open", "");
 
     for (const width of [1024, 900]) {
       await page.setViewportSize({ width, height: 800 });
       // One column: the action box tops the work, Details comes after it.
       await expect
-        .poll(async () => Math.abs((await box(now(page))).x - (await box(panel(page))).x))
+        .poll(async () => Math.abs((await box(now(page))).x - (await box(uploads(page))).x))
         .toBeLessThan(2);
       action = await box(now(page));
-      files = await box(panel(page));
-      expect(action.y + action.height, "the action box is above the panel").toBeLessThanOrEqual(
+      files = await box(uploads(page));
+      expect(action.y + action.height, "the action box is above the files").toBeLessThanOrEqual(
         files.y,
       );
       expect((await box(details(page))).y, "Details after the work").toBeGreaterThan(files.y);
-      // A reflow, not a reload: the version chosen before is still the one shown.
-      await expect(option(page, "v1")).toHaveAttribute("aria-pressed", "true");
+      // A reflow, not a reload: the stages opened before are still open.
+      await expect(stages(page)).toHaveAttribute("open", "");
       await expectNoHorizontalScroll(page);
       await page.screenshot({ path: info.outputPath(`owner-waiting-${width}-light.png`) });
       await info.attach(`owner-waiting-${width}-light`, {
@@ -140,11 +142,11 @@ test.describe("the task page's sides follow the content width", () => {
   });
 });
 
-test.describe("the task page on a phone, installed: the version switch and Edit stages add no history (v5.0 layout)", () => {
+test.describe("the task page on a phone, installed: back closes the Uploads panel, and Edit stages adds no history", () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) >= 768, "phones (375, 430)");
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("v1, then the row of stages and Edit stages, then one back leaves the task; the switch is 44 px; the action is the sticky bar", async ({
+  test("Version 1 and back, then the row of stages and Edit stages, then one back leaves the task; the row is 44 px; the action is the sticky bar", async ({
     page,
   }, info) => {
     const prefix = `Layout back ${info.project.name} `;
@@ -163,18 +165,26 @@ test.describe("the task page on a phone, installed: the version switch and Edit 
     const viewport = page.viewportSize();
     expect((await box(approve)).y).toBeGreaterThan((viewport?.height ?? 800) / 2);
 
-    // The Hand-in panel leads the Work view.
-    await expect(panel(page)).toBeVisible();
+    // The files lead the Work view.
+    await uploadsReady(page);
+    await expect(uploads(page)).toBeVisible();
     await page.screenshot({
       path: info.outputPath("owner-waiting-phone-light.png"),
       fullPage: true,
     });
-    // 44 px on a phone (measured on the option not just pressed: a press scales it for a moment).
-    expect(Math.round((await box(option(page, "v2"))).height)).toBeGreaterThanOrEqual(44);
-    await option(page, "v1").click();
-    await expect(option(page, "v1")).toHaveAttribute("aria-pressed", "true");
+    const row = earlier(page).getByRole("button");
+    expect(Math.round((await box(row)).height)).toBeGreaterThanOrEqual(44);
+    // The version before opens over the page, with why it went back and the words it came with; back
+    // closes it and nothing else.
+    await row.click();
+    const before = page.locator('[data-slot="uploads-earlier"]');
+    await expect(before).toContainText("Re-export the video");
+    await expect(before).toContainText("First cut");
+    await page.goBack();
+    await expect(before).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
 
-    await page.locator('[data-slot="task-stages"] summary').click();
+    await stages(page).locator("summary").click();
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.getByRole("button", { name: "Done editing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add stage" })).toBeVisible();

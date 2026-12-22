@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+
+import { ConfirmDialogLazy } from "@/core/ui/composites/confirm-dialog-lazy";
+import { Checkbox } from "@/core/ui/primitives/checkbox";
+import { Label } from "@/core/ui/primitives/label";
+
+/** What the card is asking before it does it; one at a time, over the card or its panel. */
+export type Asking =
+  | {
+      kind: "leave";
+      key: string;
+      name: string;
+      /** Not in Drive yet: it stops, and there is nothing to put back. */
+      coming: boolean;
+    }
+  | { kind: "stop"; tell: string | null };
+
+/** ✕ on a file. */
+export function LeaveQuestion({
+  asking,
+  onClose,
+  onLeave,
+}: {
+  asking: Asking | null;
+  onClose: () => void;
+  onLeave: (key: string) => Promise<void>;
+}) {
+  const file = useLast(asking?.kind === "leave" ? asking : null);
+  return (
+    <ConfirmDialogLazy
+      open={asking?.kind === "leave"}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={`Leave out ${file?.name ?? "this file"}?`}
+      description={
+        file?.coming
+          ? "It won't be handed in. You can add it again."
+          : "It goes to Drive's trash. You can put it back until the task is marked done."
+      }
+      destructive
+      confirmLabel="Leave it out"
+      pendingLabel="Leaving it out…"
+      cancelLabel="Keep it"
+      onConfirm={() => (file ? onLeave(file.key) : undefined)}
+    />
+  );
+}
+
+/**
+ * The end of the upload link. The tick tells whoever marks the task done that the files are in: unticked,
+ * the link stops and nobody is told.
+ */
+export function StopQuestion({
+  asking,
+  onClose,
+  onStop,
+}: {
+  asking: Asking | null;
+  onClose: () => void;
+  onStop: (tell: boolean) => Promise<boolean>;
+}) {
+  const open = asking?.kind === "stop";
+  const link = useLast(asking?.kind === "stop" ? asking : null);
+  const [tells, setTells] = useState(true);
+  // Every opening starts ticked.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setTells(true);
+  }
+  const tell = link?.tell ?? null;
+  return (
+    <ConfirmDialogLazy
+      open={open}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      title="Stop the upload link?"
+      description="Nobody can send more files with it."
+      confirmLabel={tell && tells ? `Stop link, tell ${tell}` : "Stop link"}
+      pendingLabel="Stopping the link…"
+      cancelLabel="Not yet"
+      onConfirm={() => onStop(tell !== null && tells)}
+    >
+      {tell ? (
+        <Label
+          data-slot="uploads-tell"
+          className="flex min-h-11 items-center gap-3 text-left leading-5 font-normal md:min-h-8"
+        >
+          <Checkbox checked={tells} onCheckedChange={(next) => setTells(next === true)} />
+          Tell {tell} the files are in
+        </Label>
+      ) : null}
+    </ConfirmDialogLazy>
+  );
+}
+
+/** What was last asked, so its words stay while the question closes. */
+function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value);
+  if (value !== null && value !== last) setLast(value);
+  return value ?? last;
+}

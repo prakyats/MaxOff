@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import type { UploadChoices } from "@/modules/handin";
+
+import { emptyWords, heldWords, keepOpenWords, receivedWords, waysOf } from "./uploads-words";
+
+const none = { shown: false, reason: null } as const;
+const shown = { shown: true, reason: null } as const;
+const choices = (more: Partial<UploadChoices> = {}): UploadChoices => ({
+  files: none,
+  link: none,
+  drive: none,
+  ...more,
+});
+
+describe("the empty card names the choice, or lets the one button speak", () => {
+  it.each([
+    ["the Crew", choices({ files: shown }), "No files yet."],
+    [
+      "the task's Admin",
+      choices({ files: shown, link: shown }),
+      "Upload files, or send someone a link.",
+    ],
+    ["the Owner, not on the task", choices({ link: shown }), "No files yet."],
+  ])("%s", (_, given, words) => {
+    expect(emptyWords(waysOf(given))).toBe(words);
+  });
+});
+
+describe("one quiet line where the button would be", () => {
+  const off = { shown: false, reason: "drive_off" } as const;
+  const closed = { shown: false, reason: "task_closed" } as const;
+  const base = { managesDrive: false, working: true, toDecide: false, drive: "connected" } as const;
+
+  it("says nothing while there is a way, or when none was ever theirs", () => {
+    expect(heldWords({ ...base, choices: choices({ files: shown }) })).toBeNull();
+    expect(heldWords({ ...base, choices: choices() })).toBeNull();
+  });
+
+  it("says who reconnects Google Drive, and takes the Owner there", () => {
+    const given = choices({ files: off, link: off });
+    expect(heldWords({ ...base, choices: given, drive: "needs_reconnect" })).toEqual({
+      words: "Uploads start again once the Owner reconnects Google Drive.",
+      href: null,
+      link: null,
+    });
+    expect(
+      heldWords({ ...base, managesDrive: true, choices: given, drive: "needs_reconnect" }),
+    ).toEqual({
+      words: "Google Drive needs reconnecting.",
+      href: "/settings/drive",
+      link: "Reconnect",
+    });
+    expect(heldWords({ ...base, managesDrive: true, choices: given, drive: "never" })?.link).toBe(
+      "Connect",
+    );
+  });
+
+  it("tells whoever did the work how to add more after Mark done, and nobody else", () => {
+    const given = { ...base, toDecide: true, choices: choices({ files: closed, link: closed }) };
+    expect(heldWords(given)?.words).toBe("To add more, ask for changes.");
+    expect(heldWords({ ...given, working: false })).toBeNull();
+    // Completed or cancelled: nobody is asked for changes any more.
+    expect(heldWords({ ...given, toDecide: false })).toBeNull();
+  });
+});
+
+describe("the Crew's one line for the upload link", () => {
+  it("is a number", () => {
+    expect(receivedWords(1)).toBe("1 file received by link");
+    expect(receivedWords(30)).toBe("30 files received by link");
+  });
+});
+
+describe("the line of whoever's device is sending", () => {
+  const said = (...args: Parameters<typeof keepOpenWords>) => {
+    const { lead, text } = keepOpenWords(...args);
+    return `${lead} ${text}`;
+  };
+
+  it("counts only when there is something to count", () => {
+    expect(said(null, { done: 0, total: 1 })).toBe("Keep MaxOff open until it's in.");
+    expect(said(null, { done: 8, total: 12 })).toBe(
+      "Keep MaxOff open until they're in. 8 of 12 so far.",
+    );
+  });
+
+  it("says when Google takes no more, and that it carries on by itself", () => {
+    expect(said("daily_limit", { done: 8, total: 12 })).toContain("carry on by themselves");
+    expect(said("busy", { done: 8, total: 12 })).toBe(
+      "Google is busy. Keep MaxOff open: the files carry on in a moment.",
+    );
+  });
+});

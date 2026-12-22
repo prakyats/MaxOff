@@ -252,9 +252,9 @@ export function reopenAfterHandIn(
   return { at: reopen.at, reason: reason || null };
 }
 
-/** `Earlier hand-in · reopened 16 Oct: "simple"`, the collapsed hand-in's one line. */
+/** `Handed in before · reopened 16 Oct: "simple"`, the one line of a note written before a reopen. */
 export function earlierHandInLabel(reopen: HandInReopen): string {
-  const when = `Earlier hand-in · reopened ${formatIST(reopen.at, "d MMM")}`;
+  const when = `Handed in before · reopened ${formatIST(reopen.at, "d MMM")}`;
   return reopen.reason ? `${when}: "${reopen.reason}"` : when;
 }
 

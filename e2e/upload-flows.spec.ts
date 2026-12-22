@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Browser, Page, TestInfo } from "@playwright/test";
+import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -12,8 +12,8 @@ import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time"
 import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 import {
   expectBackStack,
-  hydrated,
   memberIdOf,
+  newUploadLink,
   removeTasksTitled,
   rpcAs,
   runInstalled,
@@ -23,6 +23,8 @@ import {
   serviceUpdate,
   storageStateFor,
   taskTypeId,
+  uploadLinkBy,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -90,33 +92,14 @@ async function connectFakeDrive(): Promise<void> {
   });
 }
 
-async function removeUploadTasks(title: string): Promise<void> {
-  const tasks = await serviceSelect<{ id: string }>(
-    `tasks?title=eq.${encodeURIComponent(title)}&select=id`,
-  );
-  if (tasks.length > 0) {
-    const ids = `in.(${tasks.map((task) => task.id).join(",")})`;
-    const links = await serviceSelect<{ id: string }>(`upload_links?task_id=${ids}&select=id`);
-    if (links.length > 0) {
-      await serviceDelete(`upload_alerts?link_id=in.(${links.map((l) => l.id).join(",")})`);
-    }
-    await serviceDelete(`upload_folders?id=not.is.null`);
-    await serviceDelete(`upload_files?task_id=${ids}`);
-    await serviceDelete(`upload_uploaders?task_id=${ids}`);
-    await serviceDelete(`upload_links?task_id=${ids}`);
-    await serviceDelete(`drive_folders?task_id=${ids}`);
-  }
-  await removeTasksTitled(title);
-}
-
-/** A task by the Admin, a link from its card; returns the task id and the link's path. */
+/** A task by the Admin, and a link made on its page; returns the task id and the link's path. */
 async function linkFor(
   browser: Browser,
   info: TestInfo,
   what: string,
 ): Promise<{ taskId: string; link: string }> {
   const title = titleOf(info, what);
-  await removeUploadTasks(title);
+  await removeTasksTitled(title);
   const staffId = await memberIdOf(staff.email);
   const taskId = await rpcAs<string>(admin.email, admin.password, "task_create", {
     title,
@@ -130,22 +113,21 @@ async function linkFor(
     approving_admin_id: null,
     stages: ["Shoot"],
   });
-  const context = await browser.newContext({
-    storageState: storageStateFor("admin"),
-    permissions: ["clipboard-read", "clipboard-write"],
-  });
-  const page = await context.newPage();
-  await page.goto(`/tasks/${taskId}`);
-  await hydrated(page);
-  const card = page.locator('[data-slot="uploads-card"][data-live]');
-  await card.getByRole("button", { name: "Get upload link" }).click();
-  // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
-  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
-  await card.getByRole("button", { name: "Copy link" }).click();
-  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-  await context.close();
-  return { taskId, link: `${url.pathname}${url.hash}` };
+  return { taskId, link: await uploadLinkBy(browser, "admin", taskId) };
+}
+
+/** A sender on the task's open page: their row in the Uploads panel, which it opens. */
+async function senderDetails(page: Page, name: string): Promise<Locator> {
+  const panel = page.locator('[data-slot="uploads-details"]');
+  if (!(await panel.isVisible())) {
+    await page
+      .locator('[data-slot="uploads-sender"]', { hasText: name })
+      .first()
+      .getByRole("button")
+      .click();
+  }
+  await expect(panel).toBeVisible();
+  return panel.locator('[data-slot="uploads-sender-details"]', { hasText: name });
 }
 
 /** The uploader's page with a name typed: ready to choose files. */
@@ -284,11 +266,11 @@ test("a file deleted in Drive shows Removed in Drive on the uploader's sheet (Q7
 
   const context = await browser.newContext({ storageState: storageStateFor("admin") });
   const adminPage = await context.newPage();
-  // The task page itself asks Google nothing (the check runs once a sheet is open).
+  // Google is asked what it still has once the page is there; nothing is written to it.
   const before = ((await fake("state")) as FakeState).files.length;
   await adminPage.goto(`/tasks/${taskId}`);
-  await hydrated(adminPage);
-  await adminPage.locator('[data-slot="uploads-card"][data-live] [data-uploader="Rin"]').click();
+  await uploadsReady(adminPage);
+  await (await senderDetails(adminPage, "Rin")).click();
   const sheet = adminPage.locator('[data-slot="uploader-sheet"]');
   // v4.5.1 G3: once the check marks it, the removed file moves behind its own button.
   const toggle = sheet.locator('[data-slot="uploader-removed-toggle"]');
@@ -477,10 +459,11 @@ test.describe("big batches and folders (owner walk, 10 Dec 2026)", () => {
     const context = await browser.newContext({ storageState: storageStateFor("admin") });
     const adminPage = await context.newPage();
     await adminPage.goto(`/tasks/${taskId}`);
-    await hydrated(adminPage);
+    await uploadsReady(adminPage);
     await expect(
-      adminPage.locator('[data-slot="uploads-card"] [data-uploader="Batch"]'),
-    ).toContainText(/of 10 done.*still to send/);
+      adminPage.locator('[data-slot="uploads-sender"]', { hasText: "Batch" }),
+    ).toContainText("Uploading");
+    await expect(await senderDetails(adminPage, "Batch")).toContainText(/\d of 10 files/);
     await context.close();
     await fake("slow/0");
     await expect(page.locator('[data-slot="upload-received"]')).toContainText(
@@ -635,7 +618,7 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
 }, info) => {
   test.setTimeout(180_000);
   const title = titleOf(info, "journey");
-  await removeUploadTasks(title);
+  await removeTasksTitled(title);
   const staffId = await memberIdOf(staff.email);
   const taskId = await rpcAs<string>(admin.email, admin.password, "task_create", {
     title,
@@ -657,19 +640,15 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   });
   const ownerPage = await ownerContext.newPage();
   await ownerPage.goto(`/tasks/${taskId}`);
-  await hydrated(ownerPage);
-  const card = ownerPage.locator('[data-slot="uploads-card"][data-live]');
-  await card.getByRole("button", { name: "Get upload link" }).click();
-  await expect(card.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
-  // Nothing has arrived: no "All files received" yet.
-  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
-  await card.getByRole("button", { name: "Copy link" }).click();
-  // The clipboard holds the link once the button says so (the write finishes after the tap).
-  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-  const first = new URL(await ownerPage.evaluate(() => navigator.clipboard.readText()));
+  await uploadsReady(ownerPage);
+  const card = ownerPage.locator('[data-slot="uploads-place"]');
+  const first = await newUploadLink(ownerPage);
+  // Nothing has arrived: nothing to end yet.
+  await expect(card.locator('[data-slot="uploads-link-row"]')).toContainText("No files yet");
+  await expect(card.locator('[data-slot="uploads-all-sent"]')).toHaveCount(0);
 
   // 2. The freelancer names themself and picks a folder with hidden files.
-  await asUploader(page, `${first.pathname}${first.hash}`, "Journey");
+  await asUploader(page, first, "Journey");
   const root = mkdtempSync(join(tmpdir(), "maxoff-journey-"));
   const shoot = join(root, "Shoot");
   mkdirSync(join(shoot, "Day 1"), { recursive: true });
@@ -732,20 +711,22 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   await page.getByRole("button", { name: "I'm done" }).click();
   await expect(page.locator('[data-slot="upload-thanks"]')).toContainText("Thanks, Journey");
 
-  // 6. The card's totals, then Removed in Drive on the sheet.
+  // 6. The card says nothing of a sender with everything in; the panel has their totals.
   await ownerPage.reload();
-  await hydrated(ownerPage);
-  await expect(card.locator('[data-slot="uploads-summary"]')).toContainText(
-    "1 person · 12 of 12 files",
-  );
-  const row = card.locator('[data-uploader="Journey"]');
-  await expect(row).toContainText("12 of 12 done");
-  await expect(row).toContainText('Said "I\'m done"');
-  const [gone] = await serviceSelect<{ drive_file_id: string }>(
-    `upload_files?task_id=eq.${taskId}&name=eq.J000.jpg&select=drive_file_id`,
+  await uploadsReady(ownerPage);
+  const row = card.locator('[data-slot="uploads-sender"]', { hasText: "Journey" });
+  await expect(row).toBeVisible();
+  await expect(row.locator('[data-slot="row-state"]')).toHaveCount(0);
+  const facts = await senderDetails(ownerPage, "Journey");
+  await expect(facts).toContainText(/12 files · [\d.]+ KB · said "I'm done"/);
+  // A file deleted in Drive says so on their sheet, and is counted no more.
+  const [gone] = await serviceSelect<{ id: string; drive_file_id: string }>(
+    `upload_files?task_id=eq.${taskId}&name=eq.J000.jpg&select=id,drive_file_id`,
   );
   await fake(`remove/${encodeURIComponent(gone!.drive_file_id)}`);
-  await row.click();
+  // Last looked at a while ago (a file is asked about once in ten minutes).
+  await serviceUpdate(`upload_files?id=eq.${gone!.id}`, { drive_checked_at: null });
+  await facts.click();
   const sheet = ownerPage.locator('[data-slot="uploader-sheet"]');
   await sheet.locator('[data-slot="uploader-removed-toggle"]').click();
   await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: "J000.jpg" })).toContainText(
@@ -753,43 +734,30 @@ test("the whole journey: link, folder, reload, I'm done, Removed in Drive, recei
   );
   await ownerPage.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  await ownerPage.keyboard.press("Escape");
+  await expect(ownerPage.locator('[data-slot="uploads-details"]')).toBeHidden();
 
-  // 7. All files received stops the link.
-  await card.locator('[data-slot="uploads-received"]').click();
-  const confirm = ownerPage.getByRole("alertdialog");
-  await confirm.getByRole("button", { name: /Files received|Received, mark Done/ }).click();
-  await expect(card).toHaveAttribute("data-state", "stopped");
-  await expect(card.locator('[data-slot="uploads-received"]')).toHaveCount(0);
+  // 7. Everyone has finished: the card's one solid button ends the link.
+  await card.locator('[data-slot="uploads-all-sent"]').getByRole("button").click();
+  await ownerPage
+    .getByRole("alertdialog", { name: "Stop the upload link?" })
+    .getByRole("button", { name: /^Stop link, tell / })
+    .click();
+  await expect(card.locator('[data-slot="uploads-all-sent"]')).toHaveCount(0);
 
   // 8. The old link no longer works; a new link does, and starts clean.
   const old = await browser.newContext();
   const oldPage = await old.newPage();
-  await oldPage.goto(`${first.pathname}${first.hash}`);
+  await oldPage.goto(first);
   await expect(oldPage.locator('[data-slot="upload-bad"]')).toBeVisible();
   await old.close();
-  // v5.0 layout: the stopped link's card is folded in the Hand-in panel; it opens in place.
-  const fold = ownerPage.locator('details[data-slot="handin-uploads"]');
-  await expect(fold.locator("summary")).toContainText("Link stopped");
-  await fold.locator("summary").click();
-  await card.getByRole("button", { name: "Make a new link" }).click();
-  await ownerPage.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
-  await expect(card).toHaveAttribute("data-state", "active");
-  await expect(card.locator('[data-slot="uploads-earlier"]')).toContainText("Journey");
-  await expect(card.locator('[data-slot="uploads-uploaders"]')).toHaveCount(0);
-  // Review 1, S13: the files already in still count, so All files received stays offered, and
-  // the empty new link says where those files came from (owner's re-check).
-  await expect(card.locator('[data-slot="uploads-received"]')).toBeVisible();
-  await expect(card.locator('[data-slot="uploads-empty"]')).toContainText(
-    /Nothing on this link yet · \d+ files? from the previous link/,
-  );
-  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
-  await card.getByRole("button", { name: "Copy link" }).click();
-  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-  const second = new URL(await ownerPage.evaluate(() => navigator.clipboard.readText()));
-  expect(second.hash).not.toBe(first.hash);
+  const second = await newUploadLink(ownerPage);
+  expect(second).not.toBe(first);
+  // Review 1, S13: what came by the first link is still the task's.
+  await expect(row).toBeVisible();
   const fresh = await browser.newContext();
   const freshPage = await fresh.newPage();
-  await freshPage.goto(`${second.pathname}${second.hash}`);
+  await freshPage.goto(second);
   await expect(freshPage.getByLabel("Your name")).toBeVisible();
   await fresh.close();
   await ownerContext.close();
@@ -1214,9 +1182,9 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     });
     const adminPage = await context.newPage();
     await adminPage.goto(`/tasks/${taskId}`);
-    await hydrated(adminPage);
-    const card = adminPage.locator('[data-slot="uploads-card"][data-live]');
-    await card.locator('[data-uploader="Sheet"]').click();
+    await uploadsReady(adminPage);
+    const card = adminPage.locator('[data-slot="uploads-place"]');
+    await (await senderDetails(adminPage, "Sheet")).click();
     const sheet = adminPage.locator('[data-slot="uploader-sheet"]');
     for (const name of ["photo-1.jpg", "photo-2.jpg", "photo-3.jpg"]) {
       await expect(sheet.locator('[data-slot="uploader-file"]', { hasText: name })).toContainText(
@@ -1227,7 +1195,7 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     await adminPage.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
 
-    // Sent again: the card counts the three received, not six, and names the removed ones apart.
+    // Sent again: the three received are counted, not six, and the removed ones are named apart.
     await page.getByRole("button", { name: "Send more files" }).click();
     await sendMe(page, folder);
     await expect(page.locator('[data-slot="upload-received"]')).toContainText(
@@ -1235,17 +1203,16 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
       { timeout: 60_000 },
     );
     await adminPage.reload();
-    await hydrated(adminPage);
-    await expect(card.locator('[data-slot="uploads-summary"]')).toContainText(
-      /^1 person · 3 of 3 files · [\d.]+ KB · 3 removed in Drive$/,
-    );
-    await expect(card.locator('[data-uploader="Sheet"]')).toContainText(
-      "3 of 3 done · 3 removed in Drive",
+    await uploadsReady(adminPage);
+    const facts = await senderDetails(adminPage, "Sheet");
+    await expect(facts).toContainText(/3 files · [\d.]+ KB · 3 removed in Drive/);
+    await expect(adminPage.getByRole("dialog", { name: "Uploads" })).toContainText(
+      /3 files · [\d.]+ KB/,
     );
 
     // G3: the sheet lists the three received first; the removed three wait behind one button,
     // a view control with no history entry.
-    await card.locator('[data-uploader="Sheet"]').click();
+    await facts.click();
     await expect(sheet.locator('[data-slot="uploader-file"][data-state="done"]')).toHaveCount(3);
     await expect(
       sheet.locator('[data-slot="uploader-file"][data-state="missing_in_drive"]'),
@@ -1262,21 +1229,19 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
     await adminPage.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
 
-    // F7, F8: the same person sends one more file on a new link. The confirm and the closed card
-    // count every link, one person, and leave the removed files out.
-    await card.getByRole("button", { name: "Upload link actions" }).click();
-    await adminPage.getByRole("menuitem", { name: "Make a new link" }).click();
-    await adminPage
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Make a new link" })
-      .click();
-    await expect(card).toHaveAttribute("data-state", "active");
-    await card.getByRole("button", { name: "Copy link" }).click();
-    await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-    const next = new URL(await adminPage.evaluate(() => navigator.clipboard.readText()));
+    // F7, F8: the same person sends one more file on a new link: the counts are of every link of the
+    // version, and leave the removed files out.
+    await adminPage.locator('[data-slot="uploads-stop-link"]').click();
+    const stop = adminPage.getByRole("alertdialog", { name: "Stop the upload link?" });
+    await stop.getByRole("checkbox").click();
+    await stop.getByRole("button", { name: "Stop link", exact: true }).click();
+    await expect(stop).toBeHidden();
+    await adminPage.keyboard.press("Escape");
+    await expect(adminPage.locator('[data-slot="uploads-details"]')).toBeHidden();
+    const next = await newUploadLink(adminPage);
     // The new link pasted into the same tab: only the part after "#" changes, the page loads again.
     reloadGuard.allow(/\/upload(#.*)?$/);
-    await page.goto(`${next.pathname}${next.hash}`);
+    await page.goto(next);
     await page.getByLabel("Your name").fill("SHEET");
     await page.getByRole("button", { name: "Continue" }).click();
     await page
@@ -1287,14 +1252,13 @@ test.describe("already sent only while Drive has the copy (owner's re-check walk
       timeout: 60_000,
     });
     await adminPage.reload();
-    await hydrated(adminPage);
-    await card.locator('[data-slot="uploads-received"]').click();
-    const confirm = adminPage.getByRole("alertdialog");
-    // One person, named as typed on either link (the newest row comes first).
-    await expect(confirm).toContainText(/4 files · [\d.]+ KB from sheet · 3 removed in Drive/i);
-    await confirm.getByRole("button", { name: /Files received|Received, mark Done/ }).click();
-    await expect(card).toHaveAttribute("data-state", "stopped");
-    await expect(card).toContainText(/4 files · [\d.]+ KB from 1 person · 3 removed in Drive/);
+    await uploadsReady(adminPage);
+    await expect(card.locator('[data-slot="uploads-sender"]')).toHaveCount(2);
+    // One person, named as typed on either link.
+    await expect(await senderDetails(adminPage, "SHEET")).toHaveCount(2);
+    await expect(adminPage.getByRole("dialog", { name: "Uploads" })).toContainText(
+      /4 files · [\d.]+ KB/,
+    );
     await context.close();
   });
 

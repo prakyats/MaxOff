@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 
-import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
 import { addISTDays, todayIST } from "../src/core/time";
@@ -769,6 +777,53 @@ export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
 }
 
+/** A task's Uploads place is hydrated (v5.5): its button and its hidden pickers answer from here. */
+export async function uploadsReady(page: Page): Promise<void> {
+  await hydrated(page);
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-slot="uploads-place"]')
+        .evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+}
+
+/** Asks for a new upload link on a task's open page and copies it: its path and its token. */
+export async function newUploadLink(page: Page): Promise<string> {
+  const asked = page.locator('[data-slot="uploads-choice"]');
+  await page.locator('[data-slot="uploads-place"] [data-slot="uploads-button"]').click();
+  // Whoever has only this way meets it at once; the others choose it (the owner's table, 22 Dec 2026).
+  await expect(asked).toBeVisible();
+  if ((await asked.getAttribute("data-step")) === "choice") {
+    await asked.getByRole("button", { name: "Create an upload link" }).click();
+  }
+  await asked.getByRole("button", { name: "Copy link" }).click();
+  // The window closes once the browser has the address.
+  await expect(asked).toBeHidden();
+  // It names the configured app origin; the run's server is on its own port.
+  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  return `${url.pathname}${url.hash}`;
+}
+
+/** An upload link made the way the studio makes one, on the task's page, by `role`. */
+export async function uploadLinkBy(
+  browser: Browser,
+  role: SessionRole,
+  taskId: string,
+): Promise<string> {
+  const context = await browser.newContext({
+    storageState: storageStateFor(role),
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const page = await context.newPage();
+  await page.goto(`/tasks/${taskId}`);
+  await uploadsReady(page);
+  const link = await newUploadLink(page);
+  await context.close();
+  return link;
+}
+
 /** One back press: what it must close (if anything), and where the page must be afterwards. */
 export type BackStep = { closes?: Locator; url: RegExp };
 
@@ -1301,6 +1356,38 @@ export async function taskTypeId(name: string): Promise<string> {
   );
   expect(row, `the task type ${name} is seeded`).toBeTruthy();
   return (row as { id: string }).id;
+}
+
+/**
+ * A task type that takes no files (a call, a meeting: the Owner unticked "Takes files" in Settings),
+ * made once and kept: nothing is deleted under other specs. Two specs asking at the same time get
+ * the same one.
+ */
+export async function noFilesType(): Promise<string> {
+  const name = "Walk check (takes no files)";
+  const find = async () =>
+    (
+      await serviceSelect<{ id: string }>(
+        `task_types?name=eq.${encodeURIComponent(name)}&select=id&order=id&limit=1`,
+      )
+    )[0]?.id;
+  const found = await find();
+  if (found) return found;
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  try {
+    const made = await serviceInsert<{ id: string }>("task_types", {
+      org_id: org!.id,
+      name,
+      kind: "normal",
+      has_handin: false,
+      position: 90,
+    });
+    return made.id;
+  } catch (error) {
+    const theirs = await find();
+    if (theirs) return theirs;
+    throw error;
+  }
 }
 
 /**

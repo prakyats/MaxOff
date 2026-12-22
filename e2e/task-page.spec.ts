@@ -15,6 +15,7 @@ import {
   hydrated,
   insertAs,
   memberIdOf,
+  noFilesType,
   openKeyboard,
   ownSession,
   removeClientFixture,
@@ -28,6 +29,7 @@ import {
   signIn,
   storageStateFor,
   taskTypeId,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -75,11 +77,12 @@ async function ownerCreates(args: {
   stages?: string[];
   description?: string | null;
   priority?: "low" | "medium" | "high" | "urgent";
+  typeId?: string;
 }): Promise<string> {
   return rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
     title: args.title,
     description: args.description ?? null,
-    task_type_id: await taskTypeId("Normal"),
+    task_type_id: args.typeId ?? (await taskTypeId("Normal")),
     client_id: null,
     priority: args.priority ?? "medium",
     due_at: istInstant(workingDay(args.day), "18:00"),
@@ -283,7 +286,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
   });
 
-  test("the reviewer lands on the hand-in: Approve the one solid action, Request changes a red outline", async ({
+  test("the reviewer lands on what was handed in: Approve the one solid action, Request changes a quiet outline", async ({
     page,
   }, info) => {
     const prefix = `Reviewer ${info.project.name} `;
@@ -307,11 +310,15 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     // From the Owner's Approvals row, as a reviewer meets it.
     await page.goto(`/tasks/${taskId}`);
     await expect(tab(page, "work")).toHaveAttribute("aria-current", "true");
-    // The hand-in leads Work once the task is handed in (decision 32): on a type with hand-in, Files.
-    await expect(panel(page, "work").locator("> section").first()).toHaveAttribute(
-      "data-slot",
-      "handin-card",
+    // What was handed in leads the work (decision 32): the files' place, then the words that came with
+    // them, with who wrote them. This one came with a note only, and says so.
+    const first = panel(page, "work").locator("> *").first();
+    await expect(first.locator('[data-slot="uploads-place"]')).toHaveText(
+      "Handed in without files.",
     );
+    const note = first.locator('[data-slot="task-hand-in-note"]');
+    await expect(note).toHaveText(/^Test [^:]*: Here: https:\/\/example\.com\/poster$/);
+    await expect(note.getByRole("link")).toHaveAttribute("href", "https://example.com/poster");
     // The colour plan (owner 2026-10-21): Approve is the Forest green approve, Request changes a
     // quiet outline (a second choice).
     await expect(step(page).getByRole("button", { name: "Approve" })).toHaveAttribute(
@@ -331,7 +338,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     await expect(standing(page)).toHaveCount(0);
   });
 
-  test('a reopened task keeps its old hand-in as "Earlier hand-in · reopened …", collapsed (B5)', async ({
+  test('a reopened task keeps what was handed in as "Version 1 · Reopened", one tap in (B5)', async ({
     page,
   }, info) => {
     const prefix = `Reopened ${info.project.name} `;
@@ -358,7 +365,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       day: "numeric",
       month: "short",
     }).format(systemClock());
-    // The Owner and the Crew member see the same: the hand-in is earlier work, not the state.
+    // The Owner and the Crew member see the same: it is earlier work now, not where the task stands.
     for (const who of [
       { email: USERS.owner.email, password: USERS.owner.password },
       { email: staff.email, password: PASSWORD },
@@ -366,22 +373,67 @@ test.describe("the task page, one step at a time (decision 26)", () => {
       await page.context().clearCookies();
       await signIn(page, who.email, who.password);
       await page.goto(`/tasks/${taskId}?tab=work`);
-      // v5.0 layout: the Crew member's open v2 leads the Hand-in panel; v1 is one tap on its
-      // switch (a view control), the Owner's only version is shown at once.
-      const v1 = page.locator('[data-slot="handin-version-option"]', { hasText: "v1" });
-      if ((await v1.count()) > 0) await v1.click();
-      const earlier = panel(page, "work").locator('[data-slot="task-hand-in-earlier"]');
-      await expect(earlier.locator("summary")).toHaveText(
-        `Earlier hand-in · reopened ${day}: "simple"`,
+      await uploadsReady(page);
+      const version = panel(page, "work").locator('[data-slot="uploads-version"]');
+      await expect(version).toHaveCount(1);
+      await expect(version).toContainText("Version 1");
+      await expect(version).toContainText("Reopened");
+      await expect(page.getByText("First cut")).toHaveCount(0);
+      // Why it is back leads the place of whoever works on it; the Owner wrote it.
+      await expect(panel(page, "work").locator('[data-slot="uploads-asked"]')).toHaveText(
+        who.email === staff.email ? ["Reopened: simple"] : [],
       );
-      await expect(earlier).not.toHaveAttribute("open", /.*/);
-      await expect(earlier.getByText("First cut")).toBeHidden();
-      await earlier.locator("summary").click();
-      await expect(earlier.getByText("First cut")).toBeVisible();
-      // On a type with hand-in, the fold holds the version from the Hand-in panel: v1, its note, no files.
-      await expect(earlier.locator('[data-slot="handin-version-note"]')).toHaveText("First cut");
-      await expect(earlier).toContainText("Handed in with a note only.");
+      await version.getByRole("button").click();
+      const earlier = page.locator('[data-slot="uploads-earlier"]');
+      await expect(earlier).toContainText(`Reopened ${day}: simple`);
+      await expect(earlier).toContainText("First cut");
+      await page.keyboard.press("Escape");
+      await expect(earlier).toBeHidden();
     }
+  });
+
+  test('on a task that takes no files, the note of before folds under "Handed in before · reopened …" (B5)', async ({
+    page,
+  }, info) => {
+    const prefix = `Reopened call ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const staff = person("staff", info);
+    const staffId = await memberIdOf(staff.email);
+    const taskId = await ownerCreates({
+      title: `${prefix}recap`,
+      assignees: [staffId],
+      primary: staffId,
+      day: 33,
+      typeId: await noFilesType(),
+    });
+    await rpcAs(staff.email, PASSWORD, "task_submit_done", { task_id: taskId, note: "First cut" });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "task_review", {
+      task_id: taskId,
+      decision: "approved",
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "task_reopen", {
+      task_id: taskId,
+      reason: "simple",
+    });
+    const day = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      day: "numeric",
+      month: "short",
+    }).format(systemClock());
+    await page.context().clearCookies();
+    await signIn(page, staff.email, PASSWORD);
+    await page.goto(`/tasks/${taskId}?tab=work`);
+    await hydrated(page);
+    await expect(page.locator('[data-slot="uploads-place"]')).toHaveCount(0);
+    const earlier = panel(page, "work").locator('[data-slot="task-hand-in-earlier"]');
+    await expect(earlier.locator("summary")).toHaveText(
+      `Handed in before · reopened ${day}: "simple"`,
+    );
+    await expect(earlier).not.toHaveAttribute("open", /.*/);
+    await expect(earlier.getByText("First cut")).toBeHidden();
+    await earlier.locator("summary").click();
+    await expect(earlier.getByText("First cut")).toBeVisible();
+    await expect(earlier).toContainText("Marked done by You,");
   });
 });
 

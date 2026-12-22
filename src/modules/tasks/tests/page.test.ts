@@ -441,7 +441,7 @@ describe("a hand-in after a reopen (B5)", () => {
     ]);
     expect(reopen).toEqual({ at: "2026-10-16T06:00:00Z", reason: "simple" });
     expect(reopen && earlierHandInLabel(reopen)).toBe(
-      'Earlier hand-in · reopened 16 Oct: "simple"',
+      'Handed in before · reopened 16 Oct: "simple"',
     );
   });
 
@@ -456,7 +456,7 @@ describe("a hand-in after a reopen (B5)", () => {
       entry("reopened", "2026-10-12T06:00:00Z", { reason: "first" }),
       entry("reopened", "2026-10-16T06:00:00Z"),
     ]);
-    expect(reopen && earlierHandInLabel(reopen)).toBe("Earlier hand-in · reopened 16 Oct");
+    expect(reopen && earlierHandInLabel(reopen)).toBe("Handed in before · reopened 16 Oct");
   });
 });
 

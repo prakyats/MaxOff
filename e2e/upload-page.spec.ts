@@ -7,7 +7,6 @@ import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time"
 import {
   expectBackStack,
   expectNoHorizontalScroll,
-  hydrated,
   memberIdOf,
   removeTasksTitled,
   rpcAs,
@@ -18,6 +17,7 @@ import {
   serviceUpdate,
   storageStateFor,
   taskTypeId,
+  uploadLinkBy,
   USERS,
 } from "./helpers";
 
@@ -42,50 +42,25 @@ async function orgId(): Promise<string> {
   return org!.id;
 }
 
-/** The studio's Drive, waiting to be reconnected: links can be made, no file starts. */
-async function driveNeedsReconnect(): Promise<void> {
+/** The studio's Drive: a link is made while it is connected; no file starts while it needs reconnecting. */
+async function drive(state: "connected" | "needs_reconnect"): Promise<void> {
   await serviceDelete("drive_account?org_id=not.is.null");
   await serviceInsert("drive_account", {
     org_id: await orgId(),
     google_email: "studio-drive-test@example.com",
     google_sub: "e2e-account",
     refresh_token_encrypted: "v1.placeholder.placeholder",
-    state: "needs_reconnect",
-    last_error: "Token has been expired or revoked.",
+    state,
+    last_error: state === "connected" ? null : "Token has been expired or revoked.",
     connected_by: await memberIdOf(owner.email),
     connected_at: systemClock().toISOString(),
   });
 }
 
-async function removeUploadTasks(title: string): Promise<void> {
-  const tasks = await serviceSelect<{ id: string }>(
-    `tasks?title=eq.${encodeURIComponent(title)}&select=id`,
-  );
-  if (tasks.length > 0) {
-    const ids = `in.(${tasks.map((task) => task.id).join(",")})`;
-    const links = await serviceSelect<{ id: string }>(`upload_links?task_id=${ids}&select=id`);
-    if (links.length > 0) {
-      await serviceDelete(`upload_alerts?link_id=in.(${links.map((l) => l.id).join(",")})`);
-    }
-    const uploaders = await serviceSelect<{ id: string }>(
-      `upload_uploaders?task_id=${ids}&select=id`,
-    );
-    if (uploaders.length > 0) {
-      await serviceDelete(
-        `upload_folders?uploader_id=in.(${uploaders.map((u) => u.id).join(",")})`,
-      );
-    }
-    await serviceDelete(`upload_files?task_id=${ids}`);
-    await serviceDelete(`upload_uploaders?task_id=${ids}`);
-    await serviceDelete(`upload_links?task_id=${ids}`);
-  }
-  await removeTasksTitled(title);
-}
-
-/** A link made the way the studio makes one: the Admin's Get upload link on the task. */
+/** A link made the way the studio makes one: by the Admin, on the task's Uploads place. */
 async function linkFor(browser: Browser, info: TestInfo, what: string): Promise<string> {
   const title = titleOf(info, what);
-  await removeUploadTasks(title);
+  await removeTasksTitled(title);
   const staffId = await memberIdOf(staff.email);
   const taskId = await rpcAs<string>(admin.email, admin.password, "task_create", {
     title,
@@ -99,23 +74,10 @@ async function linkFor(browser: Browser, info: TestInfo, what: string): Promise<
     approving_admin_id: null,
     stages: ["Shoot"],
   });
-  const context = await browser.newContext({
-    storageState: storageStateFor("admin"),
-    permissions: ["clipboard-read", "clipboard-write"],
-  });
-  const page = await context.newPage();
-  await page.goto(`/tasks/${taskId}`);
-  await hydrated(page);
-  const card = page.locator('[data-slot="uploads-card"][data-live]');
-  await card.getByRole("button", { name: "Get upload link" }).click();
-  // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
-  await expect(card.getByRole("button", { name: "Copy link" })).toBeVisible();
-  await card.getByRole("button", { name: "Copy link" }).click();
-  await expect(card.getByRole("button", { name: "Copied" })).toBeVisible();
-  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-  await context.close();
-  // The link names the configured app origin; the run's server is on its own port.
-  return `${url.pathname}${url.hash}`;
+  await drive("connected");
+  const link = await uploadLinkBy(browser, "admin", taskId);
+  await drive("needs_reconnect");
+  return link;
 }
 
 /**
@@ -133,7 +95,7 @@ function watchUrls(page: Page): string[] {
 
 test.beforeEach(async () => {
   await serviceDelete("upload_rate_hits?bucket=not.is.null");
-  await driveNeedsReconnect();
+  await drive("needs_reconnect");
 });
 
 test.describe("anyone with the link", () => {
