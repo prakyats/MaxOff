@@ -54,11 +54,12 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 **Proven:** the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
 
 **The screens** (rules: WORKFLOWS §5D.1; the types are in `modules/handin/domain/drive-links.ts`)
-- `modules/handin/domain/drive-rows.ts` holds every word of a link, whom it is for, what the viewer can do and how soon to read again: pure, `drive-rows.test.ts`. The database decides all of it (`canStart`, `canRetry`, `canLeaveOut`, `canPutBack`, `resumesAt`, `started`); no screen works a rule out for itself.
+- `modules/handin/domain/drive-rows.ts` holds what the card says of a link, whom it is for and how soon to read again; `drive-details.ts` what only the panel, the window and Mark done say, and what the viewer can do. Pure, `drive-rows.test.ts`. The database decides all of it (`canStart`, `canRetry`, `canLeaveOut`, `canPutBack`, `resumesAt`, `started`); no screen works a rule out for itself.
 - `components/use-drive-links.ts` (live, and the taps), `drive-link-rows.tsx` (the card), `drive-link-details.tsx` (the panel), `paste-link.tsx` (the window's third way).
 - On the page: `uploads-window.tsx` (the step), `uploads-card.tsx`, `uploads-panel.tsx`, `uploads-questions.tsx` (✕'s question), `uploads-done.tsx` (what Mark done says of a link), `page.tsx` (a link among what can be ticked to redo).
 - Both Mark done sheets ask for the late reason by `judgedAt` (`core/lib/one-truth.ts` `isLateNow`), no longer by the phone's clock alone.
 - Shared pieces: `core/ui/use-read-again.ts` (now also under the upload link), `core/ui/share-text.ts`, `core/lib/size-words.ts` `sizeOfWords`, `WorkingRow`'s own tap (`quiet-row.tsx`).
+- **The task page's first load:** 820.1 KB, 6.5 more than without pasted links. What a tap needs loads after the page: the window, the panel, the card's questions (`UploadsQuestions`), and their words (`drive-details.ts`, `left-out.ts`, and the upload link's `uploads/domain/panel-view.ts`, split from `card-view.ts`). A word the card shows belongs in `drive-rows.ts` or `card-view.ts`; any other in its half.
 - The guide has "Paste a Drive link" for the Owner, Admins and Crew.
 - `e2e/paste-link.spec.ts`: 12 stories against the real copier and the pretend Google, at 1280, 375 and 430. It sets the organisation's one Drive connection, so it runs among `WORKING_HOURS_SPECS` (about two minutes more on each of those three shards).
 
