@@ -306,11 +306,16 @@ export function setLeaving(adding: Adding, id: string, on: boolean): void {
 }
 
 /**
- * The page's own list has them as left out now, so this device forgets that it did it: put back from
- * another device, they show here again.
+ * The page's own list has them as left out now. This device forgets that it did it, so one put back from
+ * another device shows here again; and one it was still sending was left out from elsewhere, so it stops:
+ * picked again, it is a new file.
  */
 export function settleLeaving(adding: Adding, leftOut: Iterable<string>): void {
+  const out = new Set(leftOut);
   let any = false;
-  for (const id of leftOut) any = adding.leaving.delete(id) || any;
+  for (const id of out) any = adding.leaving.delete(id) || any;
+  for (const file of adding.files.values()) {
+    if (file.id !== null && out.has(file.id) && isSending([file])) stopSending(adding, file.key);
+  }
   if (any) publish(adding);
 }
