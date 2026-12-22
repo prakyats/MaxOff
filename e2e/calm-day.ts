@@ -149,12 +149,18 @@ export async function handedIn(
 /**
  * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
  * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
- * Today; without it the tap goes to a page (`opens`).
+ * Today; without it the tap goes to a page (`opens`). `behind` is the "See all" the row stood under: that
+ * list is folded again when Back returns, as it always was.
  */
 export async function tapAndBack(
   page: Page,
   target: Locator,
-  { opens, sheet, shows }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void> },
+  {
+    opens,
+    sheet,
+    shows,
+    behind,
+  }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void>; behind?: Locator | undefined },
 ): Promise<void> {
   const home = new URL(page.url()).pathname;
   await expect(target).toHaveCount(1);
@@ -165,9 +171,12 @@ export async function tapAndBack(
   await shows();
   await page.goBack();
   if (sheet) await expect(sheet).toBeHidden();
-  // The same screen; what was open in full on it stands in its address.
-  await expect(page).toHaveURL(new RegExp(`${home}(\\?all=[\\w,-]+)?$`));
+  await expect(page).toHaveURL(new RegExp(`${home}$`));
   await hydrated(page);
+  if (behind) {
+    await expect(behind).toBeVisible();
+    return;
+  }
   await expect(target).toBeVisible();
   await expect
     .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {

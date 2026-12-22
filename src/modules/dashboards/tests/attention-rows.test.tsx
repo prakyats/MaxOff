@@ -1,19 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ShowFirst } from "../components/blocks";
 import { AttentionRows } from "../components/day-blocks";
 import type { Risk } from "../domain/today";
-
-/** What the page's address says (`KeptDetails`). */
-const address = vi.hoisted(() => ({ search: "" }));
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<object>()),
-  useSearchParams: () => new URLSearchParams(address.search),
-}));
-afterEach(() => {
-  address.search = "";
-});
 
 /** The Owner's Attention: one card, a name and what is wrong with it (owner 22 Dec 2026). */
 const TODAY = "2026-12-22";
@@ -108,11 +98,5 @@ describe("ShowFirst: See all, only when it hides two or more", () => {
     expect(list(5)).not.toContain("See all");
     expect(list(6)).not.toContain("See all");
     expect(list(7)).toContain("See all 7");
-  });
-
-  it("is folded at first, and open again on the way back to an address that says so", () => {
-    expect(list(7)).not.toMatch(/<details[^>]*\sopen/);
-    address.search = "all=other,rows";
-    expect(list(7)).toMatch(/<details[^>]*\sopen/);
   });
 });

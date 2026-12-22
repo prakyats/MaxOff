@@ -15,7 +15,6 @@ import {
   PASSWORD,
   PEOPLE,
   reviewSheet,
-  tab,
   tapAndBack,
   today,
 } from "./calm-day";
@@ -203,19 +202,18 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   expect(await page.evaluate(() => history.length)).toBe(before);
   await expect(rows.nth(3).locator('[data-slot="approval-row-open"]')).toBeFocused();
 
-  // Kept for Back: from the page a lower row leads to. The tab tapped again folds it with its address.
+  // From the page a lower row leads to, Back returns to the list, folded as it first was.
   const lower = await openReview(rows.nth(4));
   await lower.getByRole("link", { name: /'s leave$/ }).click();
   await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/leave$/);
   await hydrated(page);
   await page.goBack();
-  await expect(page).toHaveURL(/\/approvals\?all=leave$/);
-  await hydrated(page);
-  await expect(rows).toHaveCount(6);
-  await tab(page, "Approvals").click();
   await expect(page).toHaveURL(/\/approvals$/);
+  await hydrated(page);
   await expect(rows).toHaveCount(3);
-  await page.goBack();
+
+  // A link that names the group opens it in full (Today's "3 days absent" names Attendance).
+  await openToday(page, info, "/approvals?all=leave");
   await expect(rows).toHaveCount(6);
 
   // What "Approve all…" would approve is on screen behind its question; Cancel approves nothing.

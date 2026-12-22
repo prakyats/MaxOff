@@ -9,7 +9,6 @@ import { addISTDays, systemClock, todayIST, type ISODate } from "@/core/time";
 import { ApprovalRowSkeletons } from "@/core/ui/composites/approval-group-skeleton";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { withPart } from "@/core/ui/navigation/open-parts";
 import {
   getHoursToday,
   getTodayPeople,
@@ -397,7 +396,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       <ApprovalPersonRow
                         key={person.memberId}
                         // Their days may stand behind "Show all": the group opens in full.
-                        href={withPart("/approvals", "attendance")}
+                        href="/approvals?all=attendance"
                         name={nameOf(person.memberId)}
                         person={{
                           id: person.memberId,

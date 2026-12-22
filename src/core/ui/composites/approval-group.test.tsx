@@ -55,13 +55,13 @@ describe("ApprovalGroup, the Owner's list", () => {
     expect(text(html)).toMatch(/Show all 14$/);
   });
 
-  it("is open in full when the address says so: Back from a row, or a link to the group", () => {
-    address.search = "all=leave,attendance";
+  it("is open in full when the link that led here names it (Today's several days absent)", () => {
+    address.search = "all=attendance";
     try {
       const html = group({ count: 14 });
       expect(times(html, 'data-slot="approval-row"')).toBe(14);
       expect(html).not.toContain("approval-show-all");
-      // Another group's name in the address opens nothing here.
+      // Another group's name opens nothing here.
       address.search = "all=leave";
       expect(times(group({ count: 14 }), 'data-slot="approval-row"')).toBe(3);
     } finally {

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -11,7 +11,6 @@ import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
-import { useOpenPart } from "@/core/ui/navigation/use-open-part";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 import { useDelayedSends } from "@/core/ui/use-delayed-sends";
@@ -163,13 +162,14 @@ export function ApprovalGroup<T>({
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   // Approve all's question, for the rows that stood there when it was asked.
   const [asking, setAsking] = useState<{ open: boolean; ids: string[] }>({ open: false, ids: [] });
-  // `list`: a long group opens folded. Shown in full it stands in the address, so Back finds it so. One
-  // that was short stays in full while the screen is open: a request that arrives meanwhile never folds
-  // rows away under the thumb.
-  const [kept, keepOpen] = useOpenPart(id);
+  // `list`: a long group opens folded, unless the link that led here names it (`?all=attendance`, from
+  // Today's "3 days absent"). One shown in full stays so while the screen is open: a request that arrives
+  // meanwhile never folds rows away under the thumb. The address is only read here, never written: one
+  // changed by hand is unsafe beside a live refresh (docs/IDEAS.md, 23 Dec 2026, "Back can stay on…").
+  const linked = useSearchParams().get("all") === id;
   const short = rows.length <= LIST_ROWS + 1;
-  const [wasShort, setWasShort] = useState(short);
-  if (short && !wasShort) setWasShort(true);
+  const [unfolded, setUnfolded] = useState(short || linked);
+  if (short && !unfolded) setUnfolded(true);
   const listRef = useRef<HTMLUListElement>(null);
   const router = useRouter();
 
@@ -283,11 +283,11 @@ export function ApprovalGroup<T>({
   const headingId = `approvals-${id}-heading`;
   const count = waiting.length;
   // Never one row alone behind "Show all n".
-  const folds = !wasShort && !kept;
+  const folds = !unfolded;
 
   /** The rest of the rows, in place; the first of them takes the focus its button leaves. */
   function showAll() {
-    flushSync(() => keepOpen(true));
+    flushSync(() => setUnfolded(true));
     listRef.current
       ?.querySelectorAll<HTMLButtonElement>('[data-slot="approval-row-open"]')
       [LIST_ROWS]?.focus({ preventScroll: true });
@@ -320,7 +320,7 @@ export function ApprovalGroup<T>({
               className={APPROVAL_LIST_ACTION}
               onClick={() => {
                 // What is approved is on screen, and so is any row that could not be.
-                if (folds) keepOpen(true);
+                setUnfolded(true);
                 ask();
               }}
             >
