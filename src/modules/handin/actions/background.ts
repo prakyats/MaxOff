@@ -51,6 +51,8 @@ const finishSchema = z.object({
     .nullable(),
 });
 
+const leaveOutSchema = z.object({ fileId: z.uuid(), onBehalfOf: z.uuid().nullable() });
+
 /** `GET /api/handin/versions?task=…`: the card's re-read while files upload. */
 export async function readHandinVersions(input: unknown): Promise<repo.HandinRead> {
   const { taskId } = taskSchema.parse(input);
@@ -86,6 +88,16 @@ export async function finishHandinFile(input: unknown): Promise<{ state: "done" 
   const data = finishSchema.parse(input);
   await assertPermission("tasks.work");
   return { state: await repo.finishFile(data) };
+}
+
+/**
+ * `POST /api/handin/leave-out`: a file whose ✕ was tapped before MaxOff had answered for it. The tap is
+ * long over when the engine learns the file's id, so this is no server action (`leaveOutFile` is the tap's).
+ */
+export async function leaveOutHandinFile(input: unknown): Promise<repo.CleanupOutcome> {
+  const data = leaveOutSchema.parse(input);
+  await assertPermission("tasks.work");
+  return repo.leaveOut(data.fileId, data.onBehalfOf);
 }
 
 /** `POST /api/handin/check`: the reviewer's card on screen asks whether its files are still in Drive. */

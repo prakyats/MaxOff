@@ -38,7 +38,7 @@ export function LinkRow({
           onClick={onCopy}
           className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-2 md:min-h-8"
         >
-          {link.copied ? "Copied" : "Copy link"}
+          {copyWord(link)}
           {link.copied ? (
             <CheckIcon aria-hidden className="size-3.5" />
           ) : (
@@ -48,6 +48,11 @@ export function LinkRow({
       }
     />
   );
+}
+
+/** What Copy link says as it goes: a tap is answered at once, on a slow line too. */
+export function copyWord(link: Pick<UploadLink, "copying" | "copied">): string {
+  return link.copying ? "Copying…" : link.copied ? "Copied" : "Copy link";
 }
 
 /** Red where somebody has to chase the sender; amber where the Owner has to make room in Drive. */

@@ -9,8 +9,15 @@ import type { UploadChoice, UploadChoices } from "@/modules/handin";
 /** The ways the viewer may add files now. Pasted Drive links join them in a later release. */
 export type UploadWays = { files: boolean; link: boolean };
 
-export function waysOf(choices: UploadChoices): UploadWays {
-  return { files: choices.files.shown, link: choices.link.shown };
+export type DriveState = "connected" | "needs_reconnect" | "disconnected" | "never";
+
+/**
+ * None while Google Drive isn't connected: a line says so in the button's place (the owner's table). A link
+ * could be made while it only waits to be reconnected, but nobody could send with it.
+ */
+export function waysOf(choices: UploadChoices, drive: DriveState): UploadWays {
+  const on = drive === "connected";
+  return { files: on && choices.files.shown, link: on && choices.link.shown };
 }
 
 /** The empty card's one line: the choice, or what is so when the one button says the rest. */
@@ -38,10 +45,13 @@ export function heldWords({
   working: boolean;
   /** Marked done, and waiting for a reviewer. */
   toDecide: boolean;
-  drive: "connected" | "needs_reconnect" | "disconnected" | "never";
+  drive: DriveState;
 }): Held | null {
-  const reasons = Object.values<UploadChoice>(choices).map((choice) => choice.reason);
-  if (reasons.includes("drive_off")) {
+  // A way of theirs, if only Drive were connected.
+  const waits = Object.values<UploadChoice>(choices).some(
+    (choice) => choice.shown || choice.reason === "drive_off",
+  );
+  if (drive !== "connected" && waits) {
     if (!managesDrive)
       return {
         words:

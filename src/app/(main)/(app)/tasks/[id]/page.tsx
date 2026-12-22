@@ -261,12 +261,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       names={names}
       approverName={task.approvingAdminId ? name(task.approvingAdminId) : null}
       primaryName={name(task.primaryOwnerId)}
+      // On any type: someone may still be sending by a link from before "Takes files" went off.
       doneExtra={
-        hasHandin ? (
-          <Suspense fallback={null}>
-            <UploadsDoneSummary read={handinRead} />
-          </Suspense>
-        ) : undefined
+        <Suspense fallback={null}>
+          <UploadsDoneSummary read={handinRead} />
+        </Suspense>
       }
       handin={hasHandin}
       redoChoices={redoChoices}
@@ -296,6 +295,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         submissions={data.submissions}
         reviews={data.reviews}
         activity={data.activity}
+        solid={next === null}
       />
       {handedInNow?.note ? (
         <LinkedText
@@ -592,7 +592,7 @@ type Pair = (actorId: string | null, onBehalfOf: string | null) => string;
 
 /**
  * Work (decision 27): the brief (the description, the event, the purpose), the stages and the
- * hand-in with its links, and the Uploads card (v4.5) for the Owner and the task's Admins. The hand-in leads once the task is handed in
+ * hand-in with its links, after the task's Uploads (v5.5). The hand-in leads once the task is handed in
  * and locked, so a reviewer lands on it (decision 32); before that the stages lead.
  */
 function workPanel({
@@ -607,11 +607,11 @@ function workPanel({
   task: LoadedTask;
   actions: ReturnType<typeof taskActions>;
   pair: Pair;
-  /** v5.0: the Hand-in panel (streamed; it holds the upload link's card too), or nothing. */
+  /** v5.5: the task's one Uploads place, and what was written with the version in view. */
   files: ReactNode;
   /**
-   * v5.0: the task's type takes a hand-in, so Files shows each version with its note and the
-   * old Hand-in card is not drawn beside it (owner's walk, 18 Dec 2026; the approved sample).
+   * The task's type takes files, so its Uploads have each version with its note, and the section below
+   * is not drawn beside them (owner's walk, 18 Dec 2026; the approved sample).
    */
   filesHoldHandIn: boolean;
 }): ReactNode {

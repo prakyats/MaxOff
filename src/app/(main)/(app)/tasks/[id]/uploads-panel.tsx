@@ -32,6 +32,7 @@ export function UploadsPanel({
   earlier,
   received,
   link,
+  byLinkToSay,
   owner,
   network,
   viewerName,
@@ -49,6 +50,8 @@ export function UploadsPanel({
   earlier: readonly EarlierVersion[];
   received: ReceivedByLink | null;
   link: UploadLink;
+  /** Files of the link to say something of: too late for this version, or to be done again. */
+  byLinkToSay: readonly ListedFile[];
   owner: boolean;
   /** A sender's IP address and browser. */
   network: boolean;
@@ -82,6 +85,7 @@ export function UploadsPanel({
               onStop={onStop}
               onSender={setSender}
             />
+            <EarlierFiles files={byLinkToSay} />
             {received ? (
               <ByLink
                 title={receivedWords(received.files)}

@@ -29,6 +29,7 @@ export {
   checkHandinInDrive,
   failHandinFile,
   finishHandinFile,
+  leaveOutHandinFile,
   readHandinVersions,
   reportHandinProgress,
   startHandinFile,
