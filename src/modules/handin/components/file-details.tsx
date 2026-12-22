@@ -93,7 +93,7 @@ function marksOf(row: UploadRow): ReactNode {
         <StatusBadge status="redo" tone={row.redoneIn === null ? "info" : "neutral"} label={redo} />
       ) : null}
       {row.afterHandin ? (
-        <StatusBadge status="after" tone="neutral" label="Arrived after hand-in" />
+        <StatusBadge status="after" tone="neutral" label="Arrived after Mark done" />
       ) : null}
       {risky ? <StatusBadge status="risky" tone="neutral" label="Check before opening" /> : null}
     </span>
