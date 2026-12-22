@@ -1251,6 +1251,10 @@ test.describe("a freelancer's coordinator who isn't on the task (fake Google)", 
         .getByRole("button", { name: /^Leave out/ })
         .click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
+      // The page's own answer, before this test leaves the page: the row is written a moment earlier.
+      await expect(
+        page.locator("[data-sonner-toast]", { hasText: "Moved to Drive's trash" }),
+      ).toBeVisible();
       await expect.poll(read).toEqual([
         {
           state: "left_out",

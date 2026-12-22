@@ -30,8 +30,8 @@ let changed: string[];
 /** Every call that reached Google, looks included. */
 let calls = 0;
 let googleDown = false;
-/** What the upload session answers: the finished file's id, or still open. */
-let session: string | "open";
+/** What the upload session answers: the finished file's id, still open, or not known any more. */
+let session: string | "open" | "forgotten";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -44,6 +44,7 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
       changed.push("cancel");
       return new Response(null, { status: 204 });
     }
+    if (session === "forgotten") return json({}, 404);
     return session === "open" ? new Response(null, { status: 308 }) : json({ id: session });
   }
   const id = decodeURIComponent(/\/drive\/v3\/files\/([^/?]+)$/.exec(url.pathname)?.[1] ?? "");
@@ -283,6 +284,49 @@ describe("a finish call for a file still on its way", () => {
     drive = { mine: file() };
     await expect(finish("mine")).resolves.toBe("done");
     expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+  });
+
+  describe("which file it is, Google says (v5.5)", () => {
+    beforeEach(() => {
+      row = { ...row, state: "uploading", session_uri_encrypted: sealed.session };
+      drive = { ...others(), twin: file(), mine: file() };
+      session = "mine";
+    });
+
+    it("asks its own upload and the file together, and records it", async () => {
+      await expect(finish("mine")).resolves.toBe("done");
+      expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      expect(calls).toBe(2);
+    });
+
+    it.each([...ANY_OTHER_ID, ["just like it", "twin"] as const])(
+      "records the upload's own file when it is asked with one that is %s",
+      async (_, id) => {
+        await expect(finish(id)).resolves.toBe("done");
+        expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      },
+    );
+
+    it.each(["forgotten", "open"])(
+      "takes the browser's id only for the row's own file when its upload is %s",
+      async (state) => {
+        session = state;
+        for (const [, id] of ANY_OTHER_ID) {
+          row = { ...row, state: "uploading", reason: null };
+          await expect(finish(id)).resolves.toBe("failed");
+          expect(row).toMatchObject({ state: "failed", reason: "unreadable", drive_file_id: null });
+        }
+        row = { ...row, state: "uploading" };
+        await expect(finish("mine")).resolves.toBe("done");
+        expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      },
+    );
+
+    it("decides nothing when Google cannot be asked", async () => {
+      googleDown = true;
+      await expect(finish("mine")).rejects.toThrow();
+      expect(row).toMatchObject({ state: "uploading", drive_file_id: null });
+    });
   });
 });
 
