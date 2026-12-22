@@ -20,8 +20,31 @@ export type Asking =
   | { kind: "leave-link"; link: ListedLink }
   | { kind: "stop"; tell: string | null };
 
+/** Every question of the card, loaded after the page as its windows are. */
+export function UploadsQuestions({
+  asking,
+  onClose,
+  onLeave,
+  onLeaveLink,
+  onStop,
+}: {
+  asking: Asking | null;
+  onClose: () => void;
+  onLeave: (key: string) => Promise<boolean>;
+  onLeaveLink: (link: ListedLink) => Promise<boolean>;
+  onStop: (tell: boolean) => Promise<boolean>;
+}) {
+  return (
+    <>
+      <LeaveQuestion asking={asking} onClose={onClose} onLeave={onLeave} />
+      <LeaveLinkQuestion asking={asking} onClose={onClose} onLeave={onLeaveLink} />
+      <StopQuestion asking={asking} onClose={onClose} onStop={onStop} />
+    </>
+  );
+}
+
 /** ✕ on a file. */
-export function LeaveQuestion({
+function LeaveQuestion({
   asking,
   onClose,
   onLeave,
@@ -52,7 +75,7 @@ export function LeaveQuestion({
 }
 
 /** ✕ on a pasted Google Drive link that has begun: its copy stops, and what is in goes with it. */
-export function LeaveLinkQuestion({
+function LeaveLinkQuestion({
   asking,
   onClose,
   onLeave,
@@ -90,7 +113,7 @@ export function LeaveLinkQuestion({
  * The end of the upload link. The tick tells whoever marks the task done that the files are in: unticked,
  * the link stops and nobody is told.
  */
-export function StopQuestion({
+function StopQuestion({
   asking,
   onClose,
   onStop,

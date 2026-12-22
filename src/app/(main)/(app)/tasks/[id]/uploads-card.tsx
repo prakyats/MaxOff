@@ -28,7 +28,7 @@ import { LinkRow, SenderRows } from "@/modules/uploads/components/link-rows";
 import { useUploadLink } from "@/modules/uploads/components/use-upload-link";
 
 import { useDrop } from "./uploads-drop";
-import { type Asking, LeaveLinkQuestion, LeaveQuestion, StopQuestion } from "./uploads-questions";
+import type { Asking } from "./uploads-questions";
 import type { Step } from "./uploads-window";
 import {
   countWays,
@@ -119,6 +119,7 @@ const DOUBLE_TAP_MS = 400;
 
 const loadWindow = () => import("./uploads-window").then((module) => module.UploadsWindow);
 const loadPanel = () => import("./uploads-panel").then((module) => module.UploadsPanel);
+const loadQuestions = () => import("./uploads-questions").then((module) => module.UploadsQuestions);
 
 /**
  * v5.5: a task's one **Uploads** place (approved by the owner, 22 Dec 2026), calm and different for each
@@ -468,13 +469,18 @@ export function UploadsCard(props: UploadsCardProps) {
           }}
         />
       )}
-      <LeaveQuestion asking={asking} onClose={() => setAsking(null)} onLeave={files.leaveOut} />
-      <LeaveLinkQuestion
-        asking={asking}
-        onClose={() => setAsking(null)}
-        onLeave={(one) => drive.leaveOut(one)}
-      />
-      <StopQuestion asking={asking} onClose={() => setAsking(null)} onStop={link.stop} />
+      {open ? (
+        <AfterPage
+          load={loadQuestions}
+          props={{
+            asking,
+            onClose: () => setAsking(null),
+            onLeave: files.leaveOut,
+            onLeaveLink: (one: ListedLink) => drive.leaveOut(one),
+            onStop: link.stop,
+          }}
+        />
+      ) : null}
     </section>
   );
 }

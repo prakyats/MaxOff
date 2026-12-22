@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { readPastedLink } from "@/core/drive/pasted-link";
 import type { Result } from "@/core/errors/result";
 import { getInBackground } from "@/core/http/background";
 import { describeError, toastResult, toastThrown } from "@/core/ui/toast";
@@ -122,9 +121,13 @@ export function useDriveLinks({
   /**
    * Puts a link into the version and starts looking at it. The answer is the link's id, or why not, in words for
    * under the box. An answer that never came back is no reason to paste twice: the link is there after all.
+   * `id` is Google's own, as the box read it.
    */
-  async function paste(text: string): Promise<{ id: string } | { problem: string }> {
-    const result = await pasteDriveLink({ taskId, text, onBehalfOf });
+  async function paste(pasted: {
+    text: string;
+    id: string;
+  }): Promise<{ id: string } | { problem: string }> {
+    const result = await pasteDriveLink({ taskId, text: pasted.text, onBehalfOf });
     if (result.ok) {
       const { linkId } = result.data;
       await reread();
@@ -134,12 +137,9 @@ export function useDriveLinks({
       );
       return { id: linkId };
     }
-    const item = readPastedLink(text);
-    const mine = item.ok
-      ? (await reread())?.find(
-          (link) => link.mine && link.state !== "left_out" && link.url?.includes(item.id),
-        )
-      : undefined;
+    const mine = (await reread())?.find(
+      (link) => link.mine && link.state !== "left_out" && link.url?.includes(pasted.id),
+    );
     if (mine) return { id: mine.id };
     const { title, description } = describeError(result.error);
     return { problem: description ?? title };

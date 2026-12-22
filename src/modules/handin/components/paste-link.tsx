@@ -18,13 +18,11 @@ import { Label } from "@/core/ui/primitives/label";
 import {
   cantCopyWords,
   foundWords,
-  linkName,
-  linkWords,
-  type ListedLink,
-  notCopied,
+  linkHelp,
   startedWords,
   startWords,
-} from "../domain/drive-rows";
+} from "../domain/drive-details";
+import { linkName, linkWords, type ListedLink, notCopied } from "../domain/drive-rows";
 import { typeLabel } from "../domain/files";
 
 import { LinkActs, NotCopiedList } from "./drive-link-details";
@@ -65,7 +63,7 @@ export function PasteStep({
   const errorId = useId();
   const link = id === null ? null : (links.rows.find((one) => one.id === id) ?? null);
 
-  const looking = useAction(async (pasted: string) => {
+  const looking = useAction(async (pasted: { text: string; id: string }) => {
     const answer = await links.paste(pasted);
     if ("problem" in answer) return setProblem(answer.problem);
     setId(answer.id);
@@ -85,7 +83,7 @@ export function PasteStep({
     const read = readPastedLink(pasted);
     if (!read.ok) return setProblem(pastedLinkProblem(read.reason));
     setProblem(null);
-    looking.run(pasted);
+    looking.run({ text: pasted, id: read.id });
   }
 
   /** Pasted: looked at (or refused) at once. Typed: only once it is sent, so half a link is never an error. */
@@ -274,13 +272,15 @@ function Found({
 }) {
   const viewer = { owner, connected: links.connected };
   const words = link ? linkWords(link, viewer) : null;
-  const found = foundWords(link, words, viewer);
+  const found = foundWords(link, viewer);
   const name = link ? linkName(link) : null;
   const waits = link === null || words?.status === "looking";
   const missed = link ? notCopied(link) : 0;
   const { tick } = startWords(link);
   // Trying again and the tick have their own place here; the rest are said under the link.
-  const acts = words?.acts.filter((act) => act === "ask" || act === "check") ?? [];
+  const acts = link
+    ? linkHelp(link, viewer).acts.filter((act) => act === "ask" || act === "check")
+    : [];
   return (
     <>
       <div

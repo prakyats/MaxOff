@@ -1,22 +1,26 @@
 import { describe, expect, it } from "vitest";
 
-import type { DriveLink } from "../domain/drive-links";
 import {
   askTheSender,
   cantCopyWords,
-  firstLinks,
   foundWords,
   handedInShort,
   leftOutLinkNote,
   linkFacts,
-  linkName,
+  linkHelp,
   linkNote,
-  linkWords,
   notOpenWords,
-  readAgainIn,
-  restLinkWords,
   startedWords,
   startWords,
+} from "../domain/drive-details";
+import type { DriveLink } from "../domain/drive-links";
+import {
+  firstLinks,
+  linkName,
+  type LinkViewer,
+  linkWords,
+  readAgainIn,
+  restLinkWords,
 } from "../domain/drive-rows";
 
 const GB = 1024 ** 3;
@@ -66,6 +70,11 @@ const LINK: DriveLink = {
   driveId: null,
 };
 const link = (patch: Partial<DriveLink>): DriveLink => ({ ...LINK, ...patch });
+/** What the card and the panel say of it, together. */
+const said = (one: DriveLink, viewer: LinkViewer) => ({
+  ...linkWords(one, viewer),
+  ...linkHelp(one, viewer),
+});
 const CREW = { owner: false, connected: true };
 const OWNER = { owner: true, connected: true };
 /** The Owner or an Admin of the task, who neither pasted it nor marks the task done: they may try again. */
@@ -77,14 +86,12 @@ const LOOKS = { mine: false, canLeaveOut: false, canRetry: false, canStart: fals
 
 describe("a pasted link that is on its way", () => {
   it("says what it does, and nobody has anything to do", () => {
-    expect(
-      linkWords(link({ state: "checking", name: null, kind: null, files: 0 }), CREW),
-    ).toMatchObject({ status: "looking", word: "Looking…", yours: false, acts: [], bar: null });
-    expect(linkWords(link({ state: "counting", files: 0 }), CREW).line).toBe("Counting the files…");
-    expect(linkWords(link({ state: "counting", files: 1240 }), CREW).line).toBe(
-      "1,240 files so far…",
+    expect(said(link({ state: "checking", name: null, kind: null, files: 0 }), CREW)).toMatchObject(
+      { status: "looking", word: "Looking…", yours: false, acts: [], bar: null },
     );
-    expect(linkWords(LINK, CREW)).toMatchObject({
+    expect(said(link({ state: "counting", files: 0 }), CREW).line).toBe("Counting the files…");
+    expect(said(link({ state: "counting", files: 1240 }), CREW).line).toBe("1,240 files so far…");
+    expect(said(LINK, CREW)).toMatchObject({
       status: "copying",
       word: "Copying",
       line: "34 of 118 copied",
@@ -92,7 +99,7 @@ describe("a pasted link that is on its way", () => {
       acts: [],
       bar: { done: 18.2 * GB, total: 64.2 * GB },
     });
-    expect(linkWords(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
+    expect(said(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
       "118 of 118 copied · Checking",
     );
   });
@@ -105,30 +112,30 @@ describe("a pasted link that is on its way", () => {
       filesCopied: 0,
       bytesCopied: 0,
     });
-    expect(linkWords(file, CREW)).toMatchObject({ line: "Copying", bar: null });
+    expect(said(file, CREW)).toMatchObject({ line: "Copying", bar: null });
   });
 
   it("carries on by itself when Google says not now", () => {
-    const limit = linkWords(link({ problem: "daily_limit" }), CREW);
+    const limit = said(link({ problem: "daily_limit" }), CREW);
     expect(limit).toMatchObject({ status: "paused", word: "Paused", yours: false, acts: [] });
     expect(limit.line).toBe("34 of 118 · Paused by Google's daily limit");
     expect(limit.why).toContain("carries on by itself");
-    expect(linkWords(link({ problem: "busy" }), CREW).line).toBe("34 of 118 · Google is busy");
-    expect(linkWords(link({ problem: "arriving", filesCopied: 117 }), CREW).line).toBe(
+    expect(said(link({ problem: "busy" }), CREW).line).toBe("34 of 118 · Google is busy");
+    expect(said(link({ problem: "arriving", filesCopied: 117 }), CREW).line).toBe(
       "117 of 118 · One is still being added",
     );
   });
 
   it("is paused while Drive isn't connected, and only the Owner has the way to connect it", () => {
     const off = { connected: false };
-    expect(linkWords(LINK, { owner: false, ...off })).toMatchObject({
+    expect(said(LINK, { owner: false, ...off })).toMatchObject({
       status: "waits_for_owner",
       word: "Paused",
       line: "34 of 118 · Paused",
       yours: false,
       acts: [],
     });
-    expect(linkWords(link(LOOKS), { owner: true, ...off })).toMatchObject({
+    expect(said(link(LOOKS), { owner: true, ...off })).toMatchObject({
       word: "Paused",
       yours: false,
       acts: ["reconnect"],
@@ -137,15 +144,13 @@ describe("a pasted link that is on its way", () => {
 
   it("is stuck after half an hour, whatever it was doing", () => {
     const stuck = { stuck: true, canRetry: true };
-    expect(linkWords(link(stuck), CREW)).toMatchObject({
+    expect(said(link(stuck), CREW)).toMatchObject({
       status: "stuck",
       line: "34 of 118 · Stuck",
       yours: true,
       acts: ["again"],
     });
-    expect(linkWords(link({ ...stuck, state: "checking", filesCopied: 0 }), CREW).line).toBe(
-      "Stuck",
-    );
+    expect(said(link({ ...stuck, state: "checking", filesCopied: 0 }), CREW).line).toBe("Stuck");
   });
 });
 
@@ -153,18 +158,18 @@ describe("a pasted link that waits for a person", () => {
   const ready = { state: "ready", started: false, filesCopied: 0, canStart: true } as const;
 
   it("isn't copied until somebody says the folder is complete", () => {
-    expect(linkWords(link(ready), CREW)).toMatchObject({
+    expect(said(link(ready), CREW)).toMatchObject({
       status: "not_started",
       line: "118 files · Not copied yet",
       yours: true,
       acts: ["copy"],
     });
     // Whoever only looks reads the same, quietly.
-    expect(linkWords(link({ ...ready, ...LOOKS }), CREW)).toMatchObject({ yours: false, acts: [] });
+    expect(said(link({ ...ready, ...LOOKS }), CREW)).toMatchObject({ yours: false, acts: [] });
   });
 
   it("has begun from the tap that starts it, before the first file is in", () => {
-    expect(linkWords(link({ ...ready, started: true }), CREW)).toMatchObject({
+    expect(said(link({ ...ready, started: true }), CREW)).toMatchObject({
       status: "copying",
       line: "0 of 118 copied",
     });
@@ -172,25 +177,22 @@ describe("a pasted link that waits for a person", () => {
 
   it("is private: whoever pasted it asks the sender or looks again; the rest just read it", () => {
     const closed = { state: "private", name: null, kind: null, files: 0, filesCopied: 0 } as const;
-    const mine = linkWords(
-      link({ ...closed, started: false, canStart: true, canRetry: true }),
-      CREW,
-    );
+    const mine = said(link({ ...closed, started: false, canStart: true, canRetry: true }), CREW);
     expect(mine).toMatchObject({ word: "Private", yours: true, acts: ["ask", "check", "copy"] });
     // Only what is so: it looks again while the database says when.
     expect(mine.why).toBe("It needs “Anyone with the link”.");
-    expect(linkWords(link({ ...closed, started: false, resumesAt: TOMORROW }), CREW).why).toBe(
+    expect(said(link({ ...closed, started: false, resumesAt: TOMORROW }), CREW).why).toBe(
       "It needs “Anyone with the link”. MaxOff looks again every day.",
     );
-    expect(linkWords(link({ ...closed, resumesAt: TOMORROW }), CREW).why).toBe(
+    expect(said(link({ ...closed, resumesAt: TOMORROW }), CREW).why).toBe(
       "It needs “Anyone with the link”. MaxOff looks again every day, and copies it once it opens.",
     );
-    expect(linkWords(link({ ...closed, canRetry: true }), CREW).acts).toEqual(["ask", "check"]);
+    expect(said(link({ ...closed, canRetry: true }), CREW).acts).toEqual(["ask", "check"]);
     // The primary owner may look again; the address, and so asking for it, is not theirs.
-    expect(
-      linkWords(link({ ...closed, mine: false, canRetry: true, url: null }), CREW).acts,
-    ).toEqual(["check"]);
-    expect(linkWords(link({ ...closed, ...LOOKS }), CREW)).toMatchObject({
+    expect(said(link({ ...closed, mine: false, canRetry: true, url: null }), CREW).acts).toEqual([
+      "check",
+    ]);
+    expect(said(link({ ...closed, ...LOOKS }), CREW)).toMatchObject({
       yours: false,
       acts: [],
     });
@@ -198,7 +200,7 @@ describe("a pasted link that waits for a person", () => {
   });
 
   it("closed half way says how far it got", () => {
-    expect(linkWords(link({ state: "private", canRetry: true, filesCopied: 80 }), CREW).line).toBe(
+    expect(said(link({ state: "private", canRetry: true, filesCopied: 80 }), CREW).line).toBe(
       "80 of 118 copied · Private",
     );
   });
@@ -209,7 +211,7 @@ describe("a pasted link that can't be copied", () => {
     link({ state: "failed", problem, filesCopied: 0, canRetry: true, ...patch });
 
   it("says why in a few words, and offers only what helps", () => {
-    const said = (
+    const every = (
       [
         "shortcut",
         "copy_off",
@@ -223,14 +225,14 @@ describe("a pasted link that can't be copied", () => {
         "gave_up",
       ] as const
     ).map((problem) => {
-      const { word, line, acts, yours } = linkWords(
+      const { word, line, acts, yours } = said(
         failed(problem, { resumesAt: problem === "copy_off" ? TOMORROW : null }),
         CREW,
       );
       expect([word, yours]).toEqual(["Not copied", true]);
       return [line, acts];
     });
-    expect(said).toEqual([
+    expect(every).toEqual([
       ["A shortcut, not the folder", []],
       ["Its owner turned copying off", ["ask", "check"]],
       ["In the studio's Drive already", []],
@@ -245,9 +247,9 @@ describe("a pasted link that can't be copied", () => {
   });
 
   it("waits for its owner to allow copying, for a week; then it is tried again by hand", () => {
-    const { why } = linkWords(failed("copy_off", { resumesAt: TOMORROW }), CREW);
+    const { why } = said(failed("copy_off", { resumesAt: TOMORROW }), CREW);
     expect(why).toContain("MaxOff looks again every day");
-    expect(linkWords(failed("copy_off"), CREW)).toMatchObject({
+    expect(said(failed("copy_off"), CREW)).toMatchObject({
       line: "Its owner turned copying off",
       why: "MaxOff has stopped looking. Once its owner allows it, try again.",
       acts: ["ask", "again"],
@@ -256,50 +258,48 @@ describe("a pasted link that can't be copied", () => {
 
   it("stopped with the task, and goes on when the task is reopened", () => {
     const stopped = link({ state: "stopped", filesCopied: 80 });
-    expect(linkWords({ ...stopped, ...LOOKS }, CREW)).toMatchObject({
+    expect(said({ ...stopped, ...LOOKS }, CREW)).toMatchObject({
       line: "80 of 118 copied · Stopped",
       why: "It stopped when the task was cancelled. What was copied stays in Drive.",
       yours: false,
       acts: [],
     });
-    expect(linkWords({ ...stopped, canRetry: true }, CREW)).toMatchObject({
+    expect(said({ ...stopped, canRetry: true }, CREW)).toMatchObject({
       yours: true,
       acts: ["again"],
     });
-    expect(linkWords({ ...stopped, filesCopied: 0 }, CREW).why).not.toContain("copied");
+    expect(said({ ...stopped, filesCopied: 0 }, CREW).why).not.toContain("copied");
   });
 
   it("asks the Owner for room, and tells everyone else that he knows", () => {
-    expect(linkWords(failed("no_room"), CREW)).toMatchObject({
+    expect(said(failed("no_room"), CREW)).toMatchObject({
       word: "No room",
       line: "118 files · No room",
       why: "The studio's Drive is nearly full. The Owner has been told.",
       acts: ["again"],
     });
-    expect(linkWords(failed("no_room"), OWNER).why).toContain("Free some space");
+    expect(said(failed("no_room"), OWNER).why).toContain("Free some space");
     // Half way it is one line on a phone.
-    expect(linkWords(failed("no_room", { filesCopied: 34 }), CREW).line).toBe(
-      "34 of 118 · No room",
-    );
+    expect(said(failed("no_room", { filesCopied: 34 }), CREW).line).toBe("34 of 118 · No room");
   });
 });
 
 describe("who it is for", () => {
   it("lets the Owner and the task's Admins try again, without calling it theirs", () => {
-    const stuck = linkWords(link({ ...REVIEWS, stuck: true }), CREW);
+    const stuck = said(link({ ...REVIEWS, stuck: true }), CREW);
     expect(stuck).toMatchObject({ acts: ["again"], yours: false });
     const partly = link({ ...REVIEWS, state: "partly", filesCopied: 115, filesRefused: 3 });
-    expect(linkWords(partly, OWNER)).toMatchObject({ acts: ["again"], yours: false });
+    expect(said(partly, OWNER)).toMatchObject({ acts: ["again"], yours: false });
     // They have the address, so they may ask the sender too.
     const closed = link({ ...REVIEWS, state: "private", name: null, kind: null, filesCopied: 0 });
-    expect(linkWords(closed, OWNER)).toMatchObject({ acts: ["ask", "check"], yours: false });
+    expect(said(closed, OWNER)).toMatchObject({ acts: ["ask", "check"], yours: false });
   });
 
   it("calls the Owner where only the Owner can help: room in Drive", () => {
     const full = link({ ...REVIEWS, state: "failed", problem: "no_room" });
-    expect(linkWords(full, OWNER)).toMatchObject({ acts: ["again"], yours: true });
+    expect(said(full, OWNER)).toMatchObject({ acts: ["again"], yours: true });
     // An Admin sees the same, quietly.
-    expect(linkWords(full, CREW)).toMatchObject({ acts: ["again"], yours: false });
+    expect(said(full, CREW)).toMatchObject({ acts: ["again"], yours: false });
   });
 
   it("asks nobody for anything once the version is handed in", () => {
@@ -310,22 +310,20 @@ describe("who it is for", () => {
       filesRefused: 3,
       url: "https://x",
     });
-    expect(linkWords(handed, OWNER)).toMatchObject({ acts: [], yours: false });
+    expect(said(handed, OWNER)).toMatchObject({ acts: [], yours: false });
   });
 });
 
 describe("a pasted link that is through", () => {
   it("says nothing on the calm card once all of it is in", () => {
     const done = link({ state: "done", filesCopied: 118, bytesCopied: 64.2 * GB });
-    expect(linkWords(done, CREW)).toMatchObject({
+    expect(said(done, CREW)).toMatchObject({
       status: "in",
       word: null,
       line: "118 files · In Drive",
       yours: false,
     });
-    expect(linkFacts({ ...done, by: "Rohan" }, linkWords(done, CREW))).toBe(
-      "118 files · 64.2 GB · You",
-    );
+    expect(linkFacts({ ...done, by: "Rohan" }, said(done, CREW))).toBe("118 files · 64.2 GB · You");
     expect(linkNote(done)).toBeNull();
     expect(linkNote({ ...done, filesOwned: 1, filesLate: 3 })).toBe(
       "3 files arrived after Mark done. 1 file was in the studio's Drive already.",
@@ -340,13 +338,13 @@ describe("a pasted link that is through", () => {
       notOpen: 2,
       canRetry: true,
     });
-    expect(linkWords(partly, CREW)).toMatchObject({
+    expect(said(partly, CREW)).toMatchObject({
       word: "5 not copied",
       line: "115 files in Drive · 5 not copied",
       yours: true,
       acts: ["again"],
     });
-    expect(linkWords({ ...partly, ...LOOKS }, CREW).yours).toBe(false);
+    expect(said({ ...partly, ...LOOKS }, CREW).yours).toBe(false);
     expect([0, 1, 2].map((closed) => notOpenWords(closed))).toEqual([
       null,
       "1 isn't open to anyone with the link.",
@@ -356,14 +354,14 @@ describe("a pasted link that is through", () => {
   });
 
   it("says so when Drive no longer has it", () => {
-    expect(linkWords(link({ state: "done", missing: true }), CREW).word).toBe("Removed in Drive");
+    expect(said(link({ state: "done", missing: true }), CREW).word).toBe("Removed in Drive");
   });
 });
 
 describe("the panel's facts", () => {
   it("show how far, how much, and whose it is", () => {
     const theirs = { ...LINK, ...LOOKS, by: "Rohan" };
-    expect(linkFacts(theirs, linkWords(theirs, OWNER))).toBe(
+    expect(linkFacts(theirs, said(theirs, OWNER))).toBe(
       "34 of 118 files · 18.2 of 64.2 GB · Rohan",
     );
   });
@@ -427,7 +425,7 @@ describe("a link that was left out", () => {
   it("says how much it was, or only whose when nothing of it was counted yet", () => {
     const facts = (patch: Partial<DriveLink>) => {
       const one = { ...out(patch), by: "Rohan" };
-      return linkFacts(one, linkWords(one, CREW));
+      return linkFacts(one, said(one, CREW));
     };
     expect(facts({})).toBe("118 files · 64.2 GB · You");
     expect(facts({ name: null, kind: null, files: 0, bytes: 0, mine: false })).toBe("Rohan");
@@ -462,7 +460,7 @@ describe("the window a link is pasted in", () => {
   const next = (patch: Partial<DriveLink>) => startWords(link(patch));
   const found = (patch: Partial<DriveLink>) => {
     const one = link(patch);
-    return foundWords(one, linkWords(one, CREW), CREW);
+    return foundWords(one, CREW);
   };
 
   it("has one next step, and a folder asks for the tick first", () => {
@@ -540,7 +538,7 @@ describe("the window a link is pasted in", () => {
       more: "No room in the studio's Drive. The Owner has been told.",
     });
     const full = link({ state: "failed", problem: "no_room", filesCopied: 0 });
-    expect(foundWords(full, linkWords(full, OWNER), OWNER).more).toContain("Free some space");
+    expect(foundWords(full, OWNER).more).toContain("Free some space");
     const off = { state: "failed", problem: "copy_off", filesCopied: 0 } as const;
     expect(found({ ...off, started: false, canStart: true, resumesAt: TOMORROW })).toEqual({
       title: null,
@@ -597,7 +595,7 @@ describe("a link's name", () => {
       by: "Rohan",
       mine: false,
     };
-    expect(linkFacts(ready, linkWords(ready, CREW))).toBe(
+    expect(linkFacts(ready, said(ready, CREW))).toBe(
       "118 files · 64.2 GB · Not copied yet · Rohan",
     );
   });

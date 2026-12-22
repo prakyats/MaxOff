@@ -11,20 +11,24 @@ import { shareOrCopy } from "@/core/ui/share-text";
 import { toastThrown } from "@/core/ui/toast";
 
 import { driveLinkNotCopied } from "../actions/drive-links";
-import type { DriveLink, NotCopied } from "../domain/drive-links";
 import {
   askTheSender,
   leftOutLinkNote,
   type LinkAct,
   linkFacts,
-  linkName,
+  type LinkHelp,
+  linkHelp,
   linkNote,
+  NOT_COPIED,
+  notOpenWords,
+} from "../domain/drive-details";
+import type { DriveLink, NotCopied } from "../domain/drive-links";
+import {
+  linkName,
   type LinkWords,
   linkWords,
   type ListedLink,
-  NOT_COPIED,
   notCopied,
-  notOpenWords,
 } from "../domain/drive-rows";
 import { typeLabel } from "../domain/files";
 
@@ -56,6 +60,7 @@ export function DriveLinkDetails({
       key={link.id}
       link={link}
       words={linkWords(link, viewer)}
+      help={linkHelp(link, viewer)}
       busy={links.busy.has(link.id)}
       onCopy={() => onCopy(link)}
       onRetry={() => void links.retry(link.id)}
@@ -64,18 +69,16 @@ export function DriveLinkDetails({
   ));
 }
 
+const NOTHING_TO_DO: LinkHelp = { why: null, acts: [] };
+
 /** The links of a version handed in before: as they are, nothing to do with them. */
 export function EarlierLinks({ links }: { links: readonly ListedLink[] }) {
   return links.map((link) => (
     <LinkDetail
       key={link.id}
       link={link}
-      words={{
-        ...linkWords(link, { owner: false, connected: true }),
-        yours: false,
-        acts: [],
-        why: null,
-      }}
+      words={{ ...linkWords(link, { owner: false, connected: true }), yours: false }}
+      help={NOTHING_TO_DO}
     />
   ));
 }
@@ -83,6 +86,7 @@ export function EarlierLinks({ links }: { links: readonly ListedLink[] }) {
 function LinkDetail({
   link,
   words,
+  help,
   busy = false,
   onCopy,
   onRetry,
@@ -90,6 +94,7 @@ function LinkDetail({
 }: {
   link: ListedLink;
   words: LinkWords;
+  help: LinkHelp;
   busy?: boolean;
   onCopy?: () => void;
   onRetry?: () => void;
@@ -121,20 +126,20 @@ function LinkDetail({
             {onLeave ? <LeaveOutLink name={name} onClick={onLeave} /> : null}
             {done && copied ? (
               <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
-            ) : link.url && (words.status === "partly" || words.acts.includes("ask")) ? (
+            ) : link.url && (words.status === "partly" || help.acts.includes("ask")) ? (
               // To look at it oneself, or to fetch by hand what couldn't be copied.
               <OpenElsewhere href={link.url} label="Open the pasted link" className="-mr-3" />
             ) : null}
           </>
         }
       />
-      {words.why ? (
+      {help.why ? (
         <p
           // The line above has the colour, once.
           className={`${UNDER} text-muted-foreground pb-2 text-sm text-pretty`}
           data-slot="uploads-drive-why"
         >
-          {words.why}
+          {help.why}
         </p>
       ) : null}
       {missed > 0 && done ? (
@@ -144,7 +149,7 @@ function LinkDetail({
       ) : null}
       <LinkActs
         link={link}
-        acts={words.acts}
+        acts={help.acts}
         busy={busy}
         onCopy={onCopy}
         onRetry={onRetry}

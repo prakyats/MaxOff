@@ -2,7 +2,7 @@
 
 import { FileIcon, FolderInputIcon, FoldersIcon, LockIcon, XIcon } from "lucide-react";
 
-import { driveItemUrl } from "@/core/drive/pasted-link";
+import { driveItemUrl } from "@/core/drive/item-url";
 import { QuietRow, type RowTone, WholeName, WorkingRow } from "@/core/ui/composites/quiet-row";
 import { Button } from "@/core/ui/primitives/button";
 
