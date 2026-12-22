@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { dispatchPush, dispatchEmail } = vi.hoisted(() => ({
+const { dispatchPush, dispatchEmail, jobRan } = vi.hoisted(() => ({
   dispatchPush: vi.fn(),
   dispatchEmail: vi.fn(),
+  jobRan: vi.fn(async () => undefined),
 }));
+
+vi.mock("@/core/notifications/job-runs", () => ({ jobRan }));
 
 vi.mock("@/core/http/cron-auth", () => ({ cronAuthorised: () => true }));
 vi.mock("@/core/notifications/push/dispatch", () => ({ dispatchPush, dispatchEmail }));
@@ -18,6 +21,7 @@ describe("the push_dispatch cron route (5A review M1)", () => {
   beforeEach(() => {
     dispatchPush.mockReset();
     dispatchEmail.mockReset();
+    jobRan.mockClear();
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
 
@@ -26,6 +30,8 @@ describe("the push_dispatch cron route (5A review M1)", () => {
     dispatchEmail.mockResolvedValue({ claimed: 2, sent: 2 });
     const response = await POST(new Request("https://app.example/api/cron/push-dispatch"));
     expect(dispatchEmail).toHaveBeenCalledTimes(1);
+    // Called, though it failed: the failure is reported by itself.
+    expect(jobRan).toHaveBeenCalledExactlyOnceWith("push_dispatch");
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({
       job: "push_dispatch",

@@ -2329,6 +2329,10 @@ notification_kinds   kind pk, actionable bool, always_email bool, description   
                      -- such kind is owner_digest (actionable false, always_email true): the Owner's 08:00
                      -- IST morning summary, written by public.digest_daily() (pg_cron) directly, not
                      -- through app.notify(), with read_at set at insert and no push delivery.
+job_runs             job pk ('push_dispatch' | 'upload_watch' | 'drive_copy'), quiet_after, ran_at null, reported_at null
+                     -- v5.5: when the Worker's every-minute timer last called each job (job_ran), so one that
+                     -- stops is told to us once an outage (jobs_stopped; WORKFLOWS §8). No org_id: they are the
+                     -- app's own. No API access; both functions are service_role only.
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cronAuthorised, driveCopyJob, flushCaptured } = vi.hoisted(() => ({
+const { cronAuthorised, driveCopyJob, flushCaptured, jobRan } = vi.hoisted(() => ({
   cronAuthorised: vi.fn(() => true),
   driveCopyJob: vi.fn(),
   flushCaptured: vi.fn(async () => undefined),
+  jobRan: vi.fn(async () => undefined),
 }));
+
+vi.mock("@/core/notifications/job-runs", () => ({ jobRan }));
 
 vi.mock("@/core/http/cron-auth", () => ({ cronAuthorised }));
 vi.mock("@/core/observability/capture", () => ({
@@ -27,6 +30,7 @@ describe("the drive_copy cron route (v5.5)", () => {
     cronAuthorised.mockReturnValueOnce(false);
     expect((await POST(request())).status).toBe(401);
     expect(driveCopyJob).not.toHaveBeenCalled();
+    expect(jobRan).not.toHaveBeenCalled();
   });
 
   it("answers the job's report: counts only", async () => {
@@ -39,6 +43,7 @@ describe("the drive_copy cron route (v5.5)", () => {
       copied: 12,
       held: 0,
     });
+    expect(jobRan).toHaveBeenCalledExactlyOnceWith("drive_copy");
   });
 
   it("sends what a run reported before it answers, also one that held nothing: a Worker drops the rest", async () => {

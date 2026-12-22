@@ -1,4 +1,5 @@
 import { cronAuthorised } from "@/core/http/cron-auth";
+import { jobRan } from "@/core/notifications/job-runs";
 import { captureException, flushCaptured } from "@/core/observability/capture";
 import { driveCopyJob } from "@/modules/drive-links";
 
@@ -11,6 +12,7 @@ import { driveCopyJob } from "@/modules/drive-links";
  */
 export async function POST(request: Request): Promise<Response> {
   if (!cronAuthorised(request)) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  await jobRan("drive_copy");
   try {
     const report = await driveCopyJob();
     await flushCaptured();

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { reportStoppedJobs } from "@/core/notifications/job-runs";
 import type { ServiceSupabase } from "@/core/db/service";
 import {
   copiedFile,
@@ -33,7 +34,7 @@ import { fileFacts } from "@/core/drive/resumable";
 import { type DriveConnection, driveCalls, refreshDriveQuota } from "@/core/drive/server";
 import { decryptToken, encryptToken } from "@/core/drive/token-crypto";
 import { DriveUnavailableError, readyTaskFolder } from "@/core/drive/upload-session";
-import { captureException, flushCaptured } from "@/core/observability/capture";
+import { captureException } from "@/core/observability/capture";
 import { type Clock, systemClock } from "@/core/time";
 
 import {
@@ -75,8 +76,6 @@ const MOST = 20_001;
 const PAGE = 1_000;
 /** Google's own count of the space is read again when the last one is older. */
 const QUOTA_MS = 10 * 60_000;
-/** The every-minute job is down when it last ran longer ago: Mark done stops waiting for copies then, too. */
-const DOWN_MS = 15 * 60_000;
 
 export type CopierDeps = {
   store: LinkStore;
@@ -595,7 +594,6 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
     async drive(orgId) {
       const row = await connectedAccount(service, orgId);
       if (!row) return null;
-      if (jobIsDown(row.copier_ran_at, systemClock())) captureException(new CopierDownError());
       return driveCalls({ service, row, fetchImpl, clock: systemClock });
     },
     async freshSpace(orgId, now = false) {
@@ -623,22 +621,6 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
   };
 }
 
-/**
- * A timer that no longer fires reports nothing by itself. So a person's tap on a link finds it out for us: one issue
- * in Sentry, however many taps. It is ours to put right, so it is never said to people.
- */
-export class CopierDownError extends Error {
-  constructor() {
-    super("drive_copy has not run for 15 minutes: pasted Drive links are not being copied");
-    this.name = "CopierDownError";
-  }
-}
-
-/** It has run before, and not for 15 minutes (each run stamps `drive_account.copier_ran_at` first). */
-export function jobIsDown(ranAt: string | null, now: Date): boolean {
-  return ranAt !== null && now.getTime() - Date.parse(ranAt) > DOWN_MS;
-}
-
 /** `drive_copy` (WORKFLOWS §8): every minute, behind `/api/cron/drive-copy`. */
 export async function driveCopyJob(): Promise<CopierReport> {
   const deps = copierDeps(serviceClient(), null);
@@ -653,6 +635,7 @@ export async function lookNow(linkId: string): Promise<void> {
   } catch (error) {
     captureException(error); // The every-minute job looks at it then.
   }
-  // Nothing else keeps the Worker awake now: what was reported on the way is sent first.
-  await flushCaptured();
+  // Somebody waits for a copy: a good moment to notice that the timer has stopped. It also sends what was reported on
+  // the way, before the Worker sleeps.
+  await reportStoppedJobs();
 }

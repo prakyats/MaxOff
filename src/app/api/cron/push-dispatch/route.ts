@@ -1,4 +1,5 @@
 import { cronAuthorised } from "@/core/http/cron-auth";
+import { jobRan } from "@/core/notifications/job-runs";
 import { dispatchEmail, dispatchPush } from "@/core/notifications/push/dispatch";
 import { captureException } from "@/core/observability/capture";
 
@@ -15,6 +16,7 @@ import { captureException } from "@/core/observability/capture";
  */
 export async function POST(request: Request): Promise<Response> {
   if (!cronAuthorised(request)) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  await jobRan("push_dispatch");
   // Push first, then email, each reported on its own: a push run that fails (its claim or the
   // database) never stops the email pass (5A review M1), nor the other way round.
   const report = await dispatchPush().catch((error: unknown) => {
