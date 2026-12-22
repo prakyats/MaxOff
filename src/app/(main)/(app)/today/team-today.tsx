@@ -28,9 +28,9 @@ import { readTeamAvailability } from "./reads";
  * Team today (v6.5; the approved sample S1, 19 Dec 2026; calmer since the owner's 22 Dec 2026), for
  * the Owner and Admins (`availability.view`): who is booked, who is free, who is away. One line a
  * person booked or away; everyone free all day shares one line. The names are the counts, so there
- * are no tiles. **The Owner** reads a name and when; **an Admin** also reads who booked them, because
- * the Admins share the same people. "Calendar ›" opens Calendar → Day for today, where the place, the
- * type and who booked it are. An overview only: nothing is booked from here. From
+ * are no tiles. A booking says when and **who booked them**, for the Owner and an Admin alike: that is
+ * never taken off a view of a day (owner, 22 Dec 2026). "Calendar ›" opens Calendar → Day for today,
+ * where the place and the type are. An overview only: nothing is booked from here. From
  * `member_availability()` only, never attendance (Attendance is its own line). Freelancers are never
  * part of availability (owner, 20 Dec 2026). A server component in its own Suspense boundary, drawn
  * twice by the page (in the main column on a phone, beside it on a laptop); its reads are cached, so
@@ -45,7 +45,7 @@ export async function TeamToday({
   viewerId: string;
   today: ISODate;
   slot: string;
-  /** The Owner's: names and times only, and never their own booking (Needs you or This week has it). */
+  /** The Owner's: the words on the right, and never their own booking (Needs you or This week has it). */
   forOwner: boolean;
 }) {
   const [availability, directory, types] = await Promise.all([
@@ -206,7 +206,6 @@ function Line({
   // The type's colour dot says the type, and its name is in the tooltip and for screen readers
   // (owner 20 Dec 2026). The words wrap to a second line rather than being cut.
   const said = line.typeName ? `${line.typeName} ${line.card}` : line.card;
-  const words = forOwner ? line.when : line.card;
   return (
     <li
       data-slot="team-today-line"
@@ -237,11 +236,12 @@ function Line({
           title={`${line.name} · ${said}`}
           className={cn(
             "min-w-0 text-xs",
+            forOwner && "text-right @max-[14rem]/team:text-left",
             line.kind === "free" ? "text-success" : "text-muted-foreground",
           )}
         >
           {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
-          <KeepTogether text={words} />
+          <KeepTogether text={line.card} />
         </span>
       )}
     </li>
@@ -302,7 +302,7 @@ export function TeamTodaySkeleton({ slot, forOwner }: { slot: string; forOwner: 
               <Skeleton className="size-2 rounded-full" />
               <Skeleton className={cn("h-4", name)} />
             </span>
-            <Skeleton className={cn("h-3 max-w-[50%]", forOwner ? "w-20" : "w-36")} />
+            <Skeleton className="h-3 w-36 max-w-[50%]" />
           </div>
         ))}
         <div className={ROW}>

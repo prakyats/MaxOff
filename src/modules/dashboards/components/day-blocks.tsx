@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { RowMark } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { ListRow } from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
@@ -444,8 +445,10 @@ function AgendaWords({ row }: { row: WeekRow }) {
 /**
  * "This week" as a section (FINAL 8, major change 1): the day blocks under the heading. The Crew's
  * has "Calendar ›" beside it; Today's agenda ends in "See the week" instead when there is more, and
- * Team today beside it has the Calendar. Nothing at all when the week holds nothing (FINAL 1: an
- * empty section takes no heading).
+ * Team today beside it has the Calendar. **With nothing ahead** Today's agenda is not drawn (FINAL 1:
+ * an empty section takes no heading; Team today still fills the column); the Crew's says so in one
+ * quiet line under its heading, so the column a laptop drew while loading is not left empty
+ * (`DayColumns`' `besideOnly` keeps it off a phone).
  */
 export function ThisWeek({
   blocks,
@@ -461,14 +464,18 @@ export function ThisWeek({
   /** Its task rows' prefetch waits for this tab's (Today only, `tab-prefetch-gate.ts`). */
   waitForTab?: string;
 }) {
-  if (blocks.length === 0) return null;
+  if (blocks.length === 0 && variant === "agenda") return null;
   return (
     <DashSection
       title="This week"
       slot={slot}
       action={variant === "agenda" ? undefined : <CalendarHeaderLink />}
     >
-      <WeekBlocks blocks={blocks} hidden={hidden} variant={variant} waitForTab={waitForTab} />
+      {blocks.length === 0 ? (
+        <EmptyRow slot="week-empty">Nothing else this week.</EmptyRow>
+      ) : (
+        <WeekBlocks blocks={blocks} hidden={hidden} variant={variant} waitForTab={waitForTab} />
+      )}
     </DashSection>
   );
 }
@@ -487,6 +494,7 @@ export function DayColumns({
   slot = "day-main",
   loading,
   laptopOnly = false,
+  besideOnly = false,
 }: {
   main: ReactNode;
   week: ReactNode;
@@ -499,6 +507,11 @@ export function DayColumns({
    * keeps its one list, with nothing under it; My Day and Today show it on every width.
    */
   laptopOnly?: boolean;
+  /**
+   * The second column only where it stands beside the list: the Crew's week with nothing in it, whose
+   * one line fills the column on a laptop and would only add words under the list.
+   */
+  besideOnly?: boolean;
 }) {
   return (
     <div className="@container min-w-0" data-slot="day-columns">
@@ -513,7 +526,10 @@ export function DayColumns({
         {week ? (
           <aside
             aria-label="This week"
-            className={cn("min-w-0", laptopOnly && "hidden md:block")}
+            className={cn(
+              "min-w-0",
+              besideOnly ? "hidden @min-[56rem]:block" : laptopOnly && "hidden md:block",
+            )}
             data-slot="day-week"
           >
             {week}

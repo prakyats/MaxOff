@@ -409,6 +409,7 @@ export async function AdminToday({
                   }
                 >
                   <TodayClientWorkLazy
+                    missing="your client work"
                     items={clientWork}
                     permissions={{
                       manage: can(viewer.role, "projects.manage"),

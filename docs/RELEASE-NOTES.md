@@ -13,8 +13,8 @@ the phone walk (`docs/handoff/calm-today-owner-walk-script.md`).
 a line leaves off is one tap in, with Back to the same place.
 - **The Owner's Today:** every line is a name and the one fact that decides it ("Meera · Leave · Thu 24 – Sat 26").
   How long something has waited shows only from a day, in words ("Waiting 1 day"). Attendance and the month's revenue are
-  one line each. Team today is names and times; someone away who is still booked says both, and a leave request still
-  waiting is an amber hourglass beside the name. This week is the time and the name, only for what is still to come.
+  one line each. Team today is a line a person, with when and who booked them; someone away who is still booked says both, and a
+  leave request still waiting is an amber hourglass beside the name. This week is the time and the name, only for what is still to come.
 - **The Admin's Today:** the same sections, each task saying when and who, with one chip for why it is there. A client
   says one thing: what is late, or how much is open. A deliverable names its client; its project is in its panel.
 - **The Crew's My Day:** each task says when, where, for whom, who is with them and what to hand in. This week shows what
@@ -23,6 +23,11 @@ a line leaves off is one tap in, with Back to the same place.
 - **The date stands alone under Today's title** on a laptop, as on a phone: "Hello, ‹name›" is gone. My Day keeps it.
 - **Fixed on the way:** on a phone the day's line cut "waiting for approval"; By Admin, Revenue, Thresholds and
   Notifications opened from Today now go back to Today.
+- **When a weak signal or an update loses part of Today,** only that part says so ("Couldn't load 2 leave requests." with
+  Try again) and the rest stays. For the Owner's approvals and an Admin's client work the whole screen used to become
+  "MaxOff was updated".
+- **A Crew member with nothing ahead** sees "Nothing else this week." beside the list on a laptop, on My Day and Tasks;
+  the column used to be empty. A phone leaves it out, as before.
 
 **What the Crew will notice:** My Day tells them more on each task: who else is on it and the start of the brief. This week
 there no longer repeats the list, and a task they finish leaves it.

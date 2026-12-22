@@ -118,11 +118,15 @@ describe("Team today (v6.5 S1)", () => {
     expect(kiran?.typeName).toBeNull();
   });
 
-  it("the Owner's words are the time alone, any other line its own words (owner 22 Dec 2026)", () => {
-    const when = teamToday(source(day), DAY, NOW).map((line) => [line.memberId, line.when]);
-    expect(when).toEqual([
-      ["tara", "1 – 3 pm"],
-      ["ravi", "2 – 4 pm"],
+  it("says who booked each person and when, never the type; any other line its own words", () => {
+    const short = nameShortener(["Asha Nair"]);
+    const words = teamToday(source(day), DAY, NOW, { shortName: short }).map((line) => [
+      line.memberId,
+      line.card,
+    ]);
+    expect(words).toEqual([
+      ["tara", "1 – 3 pm · booked by Owner"],
+      ["ravi", "2 – 4 pm · booked by Asha"],
       ["kiran", "Free from 11 am"],
       ["meera", "Free all day"],
       ["divya", "On leave"],
@@ -131,7 +135,7 @@ describe("Team today (v6.5 S1)", () => {
     ]);
   });
 
-  it("someone away who is still booked says both, in the card, the Owner's words and People's", () => {
+  it("someone away who is still booked says both, on the card and on People", () => {
     const shoots: CrewSource["days"][string] = {
       busy: [booking("divya", "14:00", "16:00"), booking("isha", "17:00", "18:00", { by: "you" })],
       leave: [
@@ -142,25 +146,23 @@ describe("Team today (v6.5 S1)", () => {
     const team = teamToday(source(shoots), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
     const words = (id: string) => {
       const line = team.find((one) => one.memberId === id);
-      return line && [line.kind, line.card, line.when, line.text];
+      return line && [line.kind, line.card, line.text];
     };
-    // The leave is one unbroken piece (non-breaking spaces), and beside a bare time it says "today".
+    // The leave is one unbroken piece (non-breaking spaces).
     expect(words("divya")).toEqual([
       "booked",
       "2 – 4 pm · booked by Asha · on\u00a0leave",
-      "2 – 4 pm · on\u00a0leave\u00a0today",
       "Shoot 2 – 4 pm · booked by Asha · on\u00a0leave",
     ]);
     expect(words("isha")).toEqual([
       "booked",
       "5 – 6 pm · booked by you · half\u00a0day",
-      "5 – 6 pm · half\u00a0day\u00a0today",
       "Shoot 5 – 6 pm · booked by you · half\u00a0day",
     ]);
     // The day it is over, only the leave is left to say.
     const later = teamToday(source(shoots), DAY, new Date(at("19:00")));
-    expect(later.find((line) => line.memberId === "divya")?.when).toBe("On leave");
-    expect(later.find((line) => line.memberId === "isha")?.when).toBe("Half day");
+    expect(later.find((line) => line.memberId === "divya")?.card).toBe("On leave");
+    expect(later.find((line) => line.memberId === "isha")?.card).toBe("Half day");
   });
 
   it("the Owner's own card leaves out the Owner's own booking, an Admin's names it", () => {

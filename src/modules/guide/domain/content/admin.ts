@@ -124,6 +124,10 @@ export const ADMIN_GUIDE: Guide = {
               kind: "note",
               text: "Today answers one question: what needs me now? Anything not on it can wait.",
             },
+            {
+              kind: "note",
+              text: "If it says “Couldn’t load your client work.”, the signal dropped while Today was opening. The rest still works and nothing was changed: tap “Try again”.",
+            },
           ],
           link: { href: "/today", label: "Open Today" },
           keywords: ["home", "dashboard", "first screen"],

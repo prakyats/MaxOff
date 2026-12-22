@@ -14,7 +14,7 @@ Make a **Shoot / Site Visit** for the test Crew member **today**, with a place, 
 4. **Attention: tap "‹Admin›'s clients · n overdue"** → By Admin. Its back arrow returns to Today.
 5. **Tap the Attendance line** → everyone by name; whoever didn't end yesterday comes first.
 6. **December revenue: tap Show, then Hide** → the amounts show, then the dots are back.
-7. **Team today: tap Calendar ›** → where each booking is and who booked it. Swipe back.
+7. **Team today** → each person booked says when and who booked them. **Tap Calendar ›** → where each booking is. Swipe back.
 8. **This week: tap a line** → the task or the calendar's day. Swipe back.
 
 ## As the test Admin, on the phone (1 minute)
@@ -36,9 +36,12 @@ Make a **Shoot / Site Visit** for the test Crew member **today**, with a place, 
 - Everyone today starts with who didn't end yesterday.
 - A deliverable's panel names its project first, since the line no longer does.
 - By Admin, Revenue, Thresholds and Notifications go back to Today when you opened them from there.
-- Someone on leave or a half day who is still booked says both in Team today ("2 – 4 pm · on leave today"); the pictures had nobody like that.
+- **Your Team today says who booked each person** ("2 – 4 pm · booked by Asha"), as it does today. The picture showed the time alone; you said later that who booked whom is never taken off a view of a day.
+- Someone on leave or a half day who is still booked says both in Team today ("… · booked by Asha · on leave"); the pictures had nobody like that.
 - On My Day a long task name wraps instead of ending in "…", as you approved for Tasks.
 - A leave request still waiting is the amber hourglass beside the name in Team today, as you asked for every screen; it said "Leave requested".
 - A deliverable sent back to an Admin names its client, as Client work's lines do.
+- On a laptop a Crew member with nothing ahead sees "Nothing else this week." beside the list; the pictures had a full week.
+- If part of Today can't load on a weak signal, only that part says so, with Try again; the whole screen used to change to "MaxOff was updated". Nothing to check on the walk: it only shows when a file is lost.
 
 **Everything above as described? Yes / No** (and what differed).
