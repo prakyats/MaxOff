@@ -46,7 +46,7 @@ test("the Admin's shoot today for the test Crew member", async ({ page }) => {
     const first = async (role: string) =>
       (
         await api<{ id: string }[]>(
-          `members?role=eq.${role}&status=eq.active&select=id&order=created_at&limit=1`,
+          `member_directory?role=eq.${role}&status=eq.active&select=id&order=created_at&limit=1`,
         )
       )[0]!.id;
     const people = [await first("staff"), await first("admin")];
