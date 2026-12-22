@@ -6,7 +6,7 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 |---|---|---|
 | **Two Google apps** (this one) | A second Google app beside the first; each connection is renewed by the app that issued it. Nothing new shows until its settings exist | built, on `handin-put-back`; proven on staging on 23 Dec |
 | c1. One Uploads place | One card and one button on a task for every way of adding files | its own branch, `uploads-one-place` |
-| c2. Pasted Drive links and the copy | | after both |
+| c2. Pasted Drive links and the copy | A folder or file shared by link is copied into the task's folder by Google itself | database, copier and actions built (local, on both of the above); the screens come after c1; see the last part here |
 
 ## What is built
 - Migration `20261222124406_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
@@ -39,3 +39,34 @@ All of staging shares **one** Drive connection: the staging site, `main`'s previ
 4. A week later, in the Google account → Security → Third-party connections: remove the first MaxOff app.
 
 From step 3 on, no release from before this one may run on production (`docs/runbooks/incident.md`).
+
+## c2. Pasted Drive links
+
+Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010 (amendment 2026-12-22, pasted links), ADR-0020 (amendment: the API key). On `uploads-one-place` and the two Google apps; it ships last.
+
+**Built**
+- `20261222135840_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
+- `20261222141406_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive".
+- `core/drive/copy.ts` (Google's side) and `pasted-link.ts` (what counts as a link); `modules/drive-links` (the every-minute job, `/api/cron/drive-copy`); `modules/handin/actions/drive-links.ts` (what a person taps).
+- `core/lib/one-truth.ts` `isTaskOverdue`: a task whose link was pasted in time isn't overdue while Google copies. Every screen and report that counts overdue goes through it or through the database's own rule; the contract test (151) holds one such task.
+- Expand-only: an older Worker works on the new database. Nothing can be pasted there, and links already there wait.
+
+**Proven:** the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
+
+**What the screens still need to do** (the types are in `modules/handin/domain/drive-links.ts`)
+- The row of a link and its sheet; "Paste a Drive link" in the card's button, only when `choices.drive.shown`.
+- The Mark done sheet and the upload link's own Done sheet ask for a late reason by `lateNow`, not by the phone's clock (`tasks/components/task-done-dialog.tsx`).
+- The guide for Owner, Admins and Crew.
+
+**On a preview** nothing copies by itself (no timer): Preview → `drive-copier`, "also" = how many minutes. It has to run during every walk.
+
+**On staging, before the owner's walk**
+1. The key: `GOOGLE_DRIVE_API_KEY` in GitHub → Environments → `staging`, made in the test app's project and limited to the Google Drive API. Preview → `staging-drive-secrets`, then Preview.
+2. Preview → `drive-copy-check`: what only the real Google can answer. With two or three links made in another Google account (`DRIVE_CHECK_LINKS`, a staging secret) it copies those too. Run it again more than 8 days after staging was connected.
+
+**On production:** the studio's own app must be connected first (above), then the key, made in that app's project. Without either, nobody is offered to paste; everything else works.
+
+**For whoever merges**
+- `drive_links_watch` is a new pg_cron job (every 5 minutes) and `drive_copy` a third call on the Worker's every-minute trigger.
+- v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps, `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
+- `00_core_base` counts 201 internal helpers once all of v5.5 is in.
