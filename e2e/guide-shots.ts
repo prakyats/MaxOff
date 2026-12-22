@@ -10,6 +10,7 @@ import {
   serviceRest,
   serviceSelect,
   serviceUpdate,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -376,7 +377,7 @@ const heldProject = (demo: DemoIds) => `/clients/${demo.clientId}/projects/${dem
 const taskOnPage = (page: Page) => new URL(page.url()).pathname.split("/").pop() ?? "";
 
 /**
- * The Uploads card's pictures (v4.5): the studio's Drive "connected" (a placeholder the screen never
+ * The Uploads place's pictures (v4.5, v5.5): the studio's Drive "connected" (a placeholder the screen never
  * opens), the task's upload rows cleared, then a link (sealed with a placeholder hash: nobody uploads
  * through it) and three uploaders as on the approved sample. Local stack only (`serviceRest`).
  */
@@ -479,41 +480,46 @@ async function uploadState(page: Page, withLink: boolean): Promise<void> {
     }
   }
   await page.reload();
-  await page.locator('[data-slot="uploads-card"][data-live]').waitFor();
+  await uploadsReady(page);
 }
 
 function uploadShots(role: "owner" | "admin"): GuideShot[] {
-  const card = (page: Page) => page.locator('[data-slot="uploads-card"]:visible');
+  const card = (page: Page) => page.locator('[data-slot="uploads-place"]:visible');
   return [
     {
       id: `${role}/upload-get`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: (page) => uploadState(page, false),
-      highlight: (page) => card(page).getByRole("button", { name: "Get upload link" }),
+      highlight: (page) => card(page).locator('[data-slot="uploads-button"]'),
       crop: card,
-      alt: "A task's Uploads card before any link, with Get upload link highlighted.",
+      alt: "A task's Uploads before anything is in, with its one button highlighted.",
     },
     {
       id: `${role}/upload-card`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: (page) => uploadState(page, true),
-      highlight: (page) => card(page).locator('[data-uploader="Alex"]'),
+      highlight: (page) => card(page).locator('[data-slot="uploads-sender"]', { hasText: "Alex" }),
       crop: card,
       badge: 3,
-      alt: "The Uploads card with three people sending files; Alex's row, marked Stuck, is highlighted.",
+      alt: "Uploads with three people sending files by the link; Alex's row, marked Stuck, is highlighted.",
     },
     {
       id: `${role}/upload-received`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: async (page) => {
         await uploadState(page, true);
-        await page.locator('[data-slot="uploads-received"]:visible').click();
+        await card(page)
+          .locator('[data-slot="uploads-sender"]')
+          .first()
+          .getByRole("button")
+          .click();
+        await page.locator('[data-slot="uploads-stop-link"]:visible').click();
       },
       highlight: (page) =>
-        layer(page).getByRole("button", { name: /^(Received, mark Done|Files received)$/ }),
-      crop: layer,
+        page.getByRole("alertdialog").getByRole("button", { name: /^Stop link/ }),
+      crop: (page) => page.getByRole("alertdialog"),
       badge: 4,
-      alt: "The All files received sheet: the files and people, a file still uploading, and its button highlighted.",
+      alt: "Stop the upload link? with its tick to tell whoever marks the task done, and its button highlighted.",
     },
   ];
 }

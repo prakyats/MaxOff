@@ -21,6 +21,8 @@ import {
   serviceUpdate,
   storageStateFor,
   taskTypeId,
+  uploadLinkBy,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -42,37 +44,6 @@ const ACCOUNT = "e2e-account";
 const LINK = /\/upload#[A-Za-z0-9_-]{43}$/;
 
 const titleOf = (info: TestInfo, what: string) => `UL ${what} (${info.project.name})`;
-
-/**
- * The tasks titled `title`, with their upload rows first (nothing is deleted in the app; a test's
- * own rows go, children before parents).
- */
-async function removeUploadTasks(title: string): Promise<void> {
-  const tasks = await serviceSelect<{ id: string }>(
-    `tasks?title=eq.${encodeURIComponent(title)}&select=id`,
-  );
-  if (tasks.length > 0) {
-    const ids = `in.(${tasks.map((task) => task.id).join(",")})`;
-    const links = await serviceSelect<{ id: string }>(`upload_links?task_id=${ids}&select=id`);
-    if (links.length > 0) {
-      const linkIds = `in.(${links.map((link) => link.id).join(",")})`;
-      await serviceDelete(`upload_alerts?link_id=${linkIds}`);
-    }
-    const uploaders = await serviceSelect<{ id: string }>(
-      `upload_uploaders?task_id=${ids}&select=id`,
-    );
-    if (uploaders.length > 0) {
-      await serviceDelete(
-        `upload_folders?uploader_id=in.(${uploaders.map((u) => u.id).join(",")})`,
-      );
-    }
-    await serviceDelete(`upload_files?task_id=${ids}`);
-    await serviceDelete(`upload_uploaders?task_id=${ids}`);
-    await serviceDelete(`upload_links?task_id=${ids}&renewed_from_id=not.is.null`);
-    await serviceDelete(`upload_links?task_id=${ids}`);
-  }
-  await removeTasksTitled(title);
-}
 
 async function orgId(): Promise<string> {
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
@@ -282,17 +253,9 @@ const stopQuestion = (page: Page) =>
 const toastSaying = (page: Page, text: string) =>
   page.locator("[data-sonner-toast]", { hasText: text }).first();
 
-/** The task open on its page, the card's own code included. */
 async function openTask(page: Page, taskId: string): Promise<void> {
   await page.goto(`/tasks/${taskId}`);
-  await hydrated(page);
-  await expect
-    .poll(() =>
-      place(page).evaluate((node) =>
-        Object.keys(node).some((key) => key.startsWith("__reactProps")),
-      ),
-    )
-    .toBe(true);
+  await uploadsReady(page);
 }
 
 /** The panel, from a sender's row. */
@@ -327,7 +290,7 @@ test.describe("the task's Admin", () => {
     context,
   }, info) => {
     const title = titleOf(info, "get");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openTask(page, taskId);
@@ -434,7 +397,7 @@ test.describe("the task's Admin", () => {
     page,
   }, info) => {
     const title = titleOf(info, "by hand");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await page.addInitScript(() => {
       const refuse = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
@@ -464,15 +427,11 @@ test.describe("the task's Admin", () => {
     context,
   }, info) => {
     const title = titleOf(info, "both");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openTask(page, taskId);
-    const ownerPage = await as(browser, "owner");
-    await openTask(ownerPage, taskId);
-    await place(ownerPage).getByRole("button", { name: "Create an upload link" }).click();
-    await expect(linkStep(ownerPage)).toHaveAttribute("data-ready", "");
-    await ownerPage.context().close();
+    const first = await uploadLinkBy(browser, "owner", taskId);
 
     // The Admin's page has not heard of it yet.
     await place(page).getByRole("button", { name: "Uploads" }).click();
@@ -480,7 +439,7 @@ test.describe("the task's Admin", () => {
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
     await linkStep(page).getByRole("button", { name: "Copy link" }).click();
     await expect(toastSaying(page, "Link copied")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(first);
     expect(await linksOf(taskId)).toHaveLength(1);
   });
 
@@ -488,7 +447,7 @@ test.describe("the task's Admin", () => {
     page,
   }, info) => {
     const title = titleOf(info, "rows");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await seedSenders(taskId, await linkOn(taskId));
     await openTask(page, taskId);
@@ -509,7 +468,7 @@ test.describe("the task's Admin", () => {
     await expect(alex).toContainText("2 of 4 files");
     await expect(alex).toContainText("1 failed · 1 removed in Drive · stuck 18 min");
     await expect(senderIn(page, "Jordan")).toContainText(
-      '1 file · 3.0 GB · said "I\'m done" 30 min ago',
+      '1 file · 3 GB · said "I\'m done" 30 min ago',
     );
     await expectNoHorizontalScroll(page);
 
@@ -541,7 +500,7 @@ test.describe("the task's Admin", () => {
     context,
   }, info) => {
     const title = titleOf(info, "stop");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await seedSenders(taskId, await linkOn(taskId));
@@ -583,7 +542,7 @@ test.describe("the task's Admin", () => {
     page,
   }, info) => {
     const title = titleOf(info, "received");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await seedFinishedSenders(taskId, await linkOn(taskId));
     await openTask(page, taskId);
@@ -610,7 +569,7 @@ test.describe("the task's Admin", () => {
     page,
   }, info) => {
     const title = titleOf(info, "corrected");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await seedFinishedSenders(taskId, await linkOn(taskId));
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
@@ -634,7 +593,7 @@ test.describe("the task's Admin", () => {
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const title = titleOf(info, "back question");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await runInstalled(page);
     await page.goto("/tasks");
@@ -656,7 +615,7 @@ test.describe("the task's Admin", () => {
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const title = titleOf(info, "back panel");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await seedSenders(taskId, await linkOn(taskId));
     await runInstalled(page);
@@ -683,7 +642,7 @@ test.describe("the task's Admin", () => {
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const title = titleOf(info, "not yet");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await seedSenders(taskId, await linkOn(taskId));
     // Arrived from the tasks list inside the app (walk step 9, 10 Dec 2026).
@@ -725,7 +684,7 @@ test.describe("the Owner", () => {
     context,
   }, info) => {
     const title = titleOf(info, "owner");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openTask(page, taskId);
@@ -753,7 +712,7 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     const title = titleOf(info, "own");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await ownersTask(title);
     await openTask(page, taskId);
     await place(page).getByRole("button", { name: "Uploads" }).click();
@@ -781,7 +740,7 @@ test.describe("the Owner", () => {
     isMobile,
   }, info) => {
     const title = titleOf(info, "ip");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     await uploaderRow(taskId, await linkOn(taskId), {
       name: "Sam",
@@ -832,7 +791,7 @@ test.describe("the Crew on the task", () => {
     page,
   }, info) => {
     const title = titleOf(info, "crew");
-    await removeUploadTasks(title);
+    await removeTasksTitled(title);
     const taskId = await adminTask(title);
     const linkId = await linkOn(taskId);
     // A link nobody has used yet is not the Crew's to know about.
@@ -904,7 +863,7 @@ test.describe("the place is there from the first paint and nothing moves", () =>
   for (const role of ["owner", "admin", "staff"] as const) {
     test(`${role}: its first paint is its final place and size`, async ({ browser }, info) => {
       const title = titleOf(info, `s16 ${role}`);
-      await removeUploadTasks(title);
+      await removeTasksTitled(title);
       const taskId = await adminTask(title);
       await seedSenders(taskId, await linkOn(taskId));
       const page = await as(browser, role);
