@@ -31,6 +31,8 @@ bar's four screens ahead, then each of the four), 15 s apart, with `/api/health`
   break (the advisor's rule). Then it waits, three minutes at most, for quick health before the Start days.
 - The table says, step by step, how long pages and health took, and in one line from how many people pages were slower
   than 3 s and from how many they were lost.
+- **`--climb-only`** (what the `load-test` job does now): it ends after the climb and only reads. No Start day is made, so
+  nothing waits for the Owner in the morning.
 - **What it says about production:** staging and production are both free Supabase projects of the smallest size (a
   "nano", ARCHITECTURE §19), on the same Worker plan, so a wall here is one the team can meet at 10:00.
 
@@ -55,7 +57,11 @@ bar's four screens ahead, then each of the four), 15 s apart, with `/api/health`
    slots are the advisor's): run `load-test`.
    - It signs the 20 people in slowly first, one every 11 s, to stay inside GoTrue's limit of 30 sign-ins
      per 5 minutes per address. That takes about 4 minutes.
-   - Then the climb (about 5 minutes), then the 20 Start days spread over 60 s.
+   - Then the climb (about 5 minutes). It ends there (`--climb-only`).
+   - **The 20 Start days** (without that flag, spread over 60 s) run on another night, after the owner's walks: each one is a
+     day waiting for the Owner (`pending_review`), first in Needs you, in the morning message's count too, and a deactivated
+     person's day stays there. So that run has its own ending: the staging test Owner approves the 20 days in the app
+     **before** `load-test-people-off`, and nothing is left waiting.
    - The table goes into the job summary, and the raw JSON is kept for 30 days. The log also tallies
      each step's answers, the Start day refusals in the database's words, and the home screen's
      redirects, so a failure is named without the JSON.

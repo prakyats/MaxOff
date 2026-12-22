@@ -1,3 +1,8 @@
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { assertLoadTarget, isLoadEmail, loadPerson } from "../scripts/lib/load-guard.mjs";
@@ -196,4 +201,87 @@ describe("the rush test's climb (23 Dec 2026)", () => {
       "Pages slower than 3 s (19 of 20) from: never · pages lost from: never",
     );
   });
+});
+
+describe("the climb alone only reads (the advisor, 23 Dec 2026)", () => {
+  const HOUR = 3600;
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  /** A session token as GoTrue's, good for an hour; nobody checks its signature here. */
+  const token = () => {
+    const now = Math.floor(performance.timeOrigin / 1000) + HOUR;
+    return `${part({ alg: "HS256", typ: "JWT" })}.${part({ sub: "u1", exp: now, iat: now - HOUR })}.${part({})}`;
+  };
+
+  /** One made-up staging: its database, its sign-ins and its app, writing down what it is asked. */
+  async function pretend() {
+    const asked: string[] = [];
+    const person = loadPerson(1);
+    const user = { id: "u1", email: person.email, aud: "authenticated", app_metadata: {} };
+    const day = { id: "d1", member_id: "u1", work_date: "2026-12-23" };
+    const answers: [RegExp, unknown][] = [
+      [
+        /^\/rest\/v1\/members/,
+        [{ id: "u1", email: person.email, status: "active", role: "staff" }],
+      ],
+      [/^\/auth\/v1\/admin\/generate_link/, { ...user, hashed_token: "h", action_link: "x" }],
+      [
+        /^\/auth\/v1\/verify/,
+        { access_token: token(), refresh_token: "r", expires_in: HOUR, user },
+      ],
+      [/^\/auth\/v1\/user/, user],
+      [/^\/rest\/v1\/rpc\/attendance_start_day/, "d1"],
+      [/^\/rest\/v1\/attendance_days/, [day]],
+      [/^\/rest\/v1\/attendance_events/, [{ attendance_day_id: "d1", action: "started" }]],
+    ];
+    const server = createServer((request, response) => {
+      asked.push(`${request.method} ${(request.url ?? "").split("?")[0]}`);
+      request.resume();
+      const known = answers.find(([pattern]) => pattern.test(request.url ?? ""));
+      response.setHeader("content-type", known ? "application/json" : "text/plain");
+      response.end(known ? JSON.stringify(known[1]) : "ok");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return { asked, address, close: () => new Promise((resolve) => server.close(resolve)) };
+  }
+
+  async function rush(address: string, ...more: string[]) {
+    const script = fileURLToPath(new URL("../scripts/load-10am.mjs", import.meta.url));
+    const flags = "--count 1 --pace 0 --ramp 1 --rest 0 --look 0 --spread 0".split(" ");
+    const child = spawn(process.execPath, [script, "run", "--base", address, ...flags, ...more], {
+      env: {
+        ...process.env,
+        SUPABASE_URL: address,
+        SUPABASE_PUBLISHABLE_KEY: "public",
+        SUPABASE_SECRET_KEY: "secret",
+      },
+    });
+    let said = "";
+    child.stdout.on("data", (chunk) => (said += chunk));
+    child.stderr.on("data", (chunk) => (said += chunk));
+    const code = await new Promise((resolve) => child.on("close", resolve));
+    return { code, said };
+  }
+
+  const STARTS = "POST /rest/v1/rpc/attendance_start_day";
+  const writes = (asked: string[]) =>
+    asked.filter((line) => !line.startsWith("GET ") && !line.includes("/auth/v1/"));
+
+  it("--climb-only starts no day and writes nothing; without it the day is started", async () => {
+    const staging = await pretend();
+    try {
+      const climb = await rush(staging.address, "--climb-only");
+      expect(climb.said).toContain("Climb only: no Start day was made.");
+      expect(climb.code, climb.said).toBe(0);
+      expect(staging.asked).toContain("GET /calendar");
+      expect(staging.asked).not.toContain(STARTS);
+      expect(writes(staging.asked)).toEqual([]);
+
+      const whole = await rush(staging.address);
+      expect(whole.said).toContain("Verdict: PASS");
+      expect(staging.asked.filter((line) => line === STARTS)).toHaveLength(1);
+    } finally {
+      await staging.close();
+    }
+  }, 30_000);
 });

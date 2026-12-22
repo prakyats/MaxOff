@@ -11,9 +11,11 @@
 // With `--ramp 2,4,6,8,12,16,20` it climbs first (23 Dec 2026, after 8 walks started together stopped
 // staging for two minutes): that many people open the app in the same two seconds and look at four
 // screens, step by step, with the health check watched all the while. It stops climbing when a quarter
-// of a step's pages are lost, or health is slower than 5 s for a minute.
+// of a step's pages are lost, or health is slower than 5 s for a minute. With `--climb-only` it ends
+// there and only reads: no Start day is made, so nothing is left waiting for the Owner.
 //
 //   node scripts/load-10am.mjs people --count 20          # make or reactivate the people
+//   node scripts/load-10am.mjs run --base <staging> --count 20 --ramp 2,4,… --climb-only [--out run.json]
 //   node scripts/load-10am.mjs run --base <staging> --count 20 [--ramp 2,4,…] [--spread 60] [--out run.json]
 //   node scripts/load-10am.mjs people --count 20 --off    # deactivate them again (never deleted)
 //
@@ -51,6 +53,8 @@ const { positionals, values: args } = parseArgs({
     pace: { type: "string", default: "11" },
     ramp: { type: "string" },
     rest: { type: "string", default: "15" },
+    look: { type: "string", default: "1" },
+    "climb-only": { type: "boolean", default: false },
     off: { type: "boolean", default: false },
     out: { type: "string" },
   },
@@ -275,14 +279,14 @@ const TABS = ["/tasks", "/calendar", "/leave", "/me"];
 
 /**
  * Opens the app and looks around, as in the morning: home, the bar's four screens asked for ahead
- * together, then each of them a second apart.
+ * together, then each of them a second apart (`--look`). Reads only.
  */
 async function visit({ cookie }, delayMs) {
   await sleep(delayMs);
   const seen = [await home(cookie)];
   seen.push(...(await Promise.all(TABS.map((path) => screen(cookie, path, true)))));
   for (const path of TABS) {
-    await sleep(1000);
+    await sleep(Number(args.look) * 1000);
     seen.push(await screen(cookie, path));
   }
   return seen;
@@ -408,6 +412,7 @@ async function startedDate(dayIds) {
 
 async function run() {
   if (!args.base) throw new Error("--base (staging's address) is required.");
+  if (args["climb-only"] && !args.ramp) throw new Error("--climb-only needs --ramp.");
   const members = await membersByEmail();
   const missing = people.filter((p) => members.get(p.email)?.status !== "active");
   if (missing.length)
@@ -424,6 +429,14 @@ async function run() {
   const health = watchHealth();
   const climbed = args.ramp ? await climb(sessions, health) : null;
   if (climbed) process.stdout.write(`${rampLines(climbed.steps, climbed.stopped).join("\n")}\n\n`);
+  if (args["climb-only"]) {
+    // To its end, or stopped by its own rules: either way it has answered its question.
+    await health.stop();
+    if (args.out)
+      writeFileSync(args.out, JSON.stringify({ climbed, health: health.answers }, null, 2));
+    process.stdout.write("Climb only: no Start day was made.\nVerdict: PASS (the climb is over)\n");
+    return;
+  }
   if (climbed?.stopped && !(await untilHealthy(health))) {
     await health.stop();
     if (args.out) writeFileSync(args.out, JSON.stringify({ climbed, health: health.answers }));
