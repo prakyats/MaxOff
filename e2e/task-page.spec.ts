@@ -775,8 +775,9 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
     page,
   }, info) => {
     const { chat, field, send, sending, answer } = await slowChat(page, info, "Refused");
-    // Longer than the server takes (typing stops at the limit, `fill` does not): a sure refusal.
+    // Longer than the server takes, once the box's own limit is out of the way: a sure refusal.
     const refused = "On my way. ".repeat(500).trim();
+    await field.evaluate((box) => box.removeAttribute("maxlength"));
     await field.fill(refused);
     await send.click();
     await expect(sending).toHaveCount(1);
