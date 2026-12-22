@@ -2,21 +2,27 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { todayIST } from "../src/core/time";
+import { addISTDays, istInstant, todayIST } from "../src/core/time";
 
 import {
+  acceptFixtureInvite,
   calendarReady,
   animationsSettled,
   dockTop,
   expectNoHorizontalScroll,
   expectSettled,
+  inviteFixturePerson,
   memberIdOf,
   pageHeader,
   removeClientFixture,
+  removeFixturePerson,
+  removeTasksTitled,
+  rpcAs,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  taskTypeId,
   USERS,
   openThresholdGroups,
 } from "./helpers";
@@ -333,6 +339,8 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
           await page.evaluate((percent) => {
             document.documentElement.style.fontSize = `${percent}%`;
           }, scale);
+          // A chip eases to its new size (`transition-all`): read it there, not on the way.
+          await animationsSettled(page);
           await expectNoHorizontalScroll(page);
           await expectReadableTruncation(page);
         }
@@ -340,6 +348,212 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
     }
   });
 }
+
+/**
+ * Large text with long words of its own (fix-taps-text, 22 Dec 2026). The sweep above reads
+ * whatever the database holds, and a fresh one gives Today and End of day short names and no
+ * tasks: the bugs below showed only after `dashboards.spec` had run on the same database. So this
+ * brings its own Crew member with a long name, on leave today, with a shoot today (a long risk
+ * reason, a long event, an "On leave" chip) and a deadline already past (an "Overdue" chip, and
+ * End of day's boxes), on the shared Admin's tasks: the Owner's Today and theirs both show them.
+ */
+const LONG_PASSWORD = "large-text-password";
+const longEmail = (project: string) => `large-text-${project}@maxoff.local`;
+/** Sorts first among the people on leave today, so its row is inside This week's cap. */
+const longName = (project: string) => `Aaradhyalakshmi Venkataramanan (${project})`;
+const longPrefix = (project: string) => `Monsoon jewellery campaign ${project}, `;
+
+async function longFixtures(project: string): Promise<void> {
+  await removeLongFixtures(project);
+  const { id } = await inviteFixturePerson(longEmail(project), longName(project));
+  await acceptFixtureInvite(id, longEmail(project), LONG_PASSWORD);
+  const { admin, owner } = USERS;
+  const create = async (title: string, type: string, dueAt: string, more = {}) =>
+    rpcAs<string>(admin.email, admin.password, "task_create", {
+      title: `${longPrefix(project)}${title}`,
+      description: null,
+      task_type_id: await taskTypeId(type),
+      client_id: null,
+      priority: "medium",
+      due_at: dueAt,
+      assignee_ids: [id],
+      primary_owner_id: id,
+      approving_admin_id: null,
+      ...more,
+    });
+  const later = istInstant(addISTDays(todayIST(), 6), "18:00");
+  await create("hero film at the old customs house", "Shoot / Site Visit", later, {
+    event_date: todayIST(),
+    event_start_at: istInstant(todayIST(), "10:00"),
+    location: "Rooftop studio, third floor",
+  });
+  const late = await create("colour grade and subtitles", "Normal", later);
+  await rpcAs(longEmail(project), LONG_PASSWORD, "task_acknowledge", { task_id: late });
+  await rpcAs(admin.email, admin.password, "task_update_assignment", {
+    task_id: late,
+    changes: { due_at: istInstant(todayIST(), "00:01") },
+  });
+  const request = await rpcAs<string>(longEmail(project), LONG_PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: todayIST(),
+    end_date: todayIST(),
+  });
+  await rpcAs(owner.email, owner.password, "leave_decide", {
+    request_id: request,
+    decision: "approve",
+  });
+}
+
+async function removeLongFixtures(project: string): Promise<void> {
+  await removeTasksTitled(longPrefix(project));
+  await removeFixturePerson(longEmail(project));
+}
+
+/** What someone would see cut, squeezed, pushed off its card or printed over, each one named. */
+async function readingFaults(page: Page): Promise<string[]> {
+  return page.evaluate((min) => {
+    const faults: string[] = [];
+    const words = (el: Element) => `"${el.textContent?.trim().slice(0, 40)}"`;
+    // `checkVisibility`, not a box: rows behind a closed "See all" still measure one.
+    const shown = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
+    const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+    for (const el of shown('[data-slot="risk-detail"]')) {
+      if (cut(el)) faults.push(`a risk's reason is cut: ${words(el)}`);
+    }
+    for (const row of shown('[data-slot="week-row"]')) {
+      const title = row.querySelector<HTMLElement>('[data-slot="week-row-title"]');
+      const width = title?.getBoundingClientRect().width ?? 0;
+      if (width < min)
+        faults.push(`This week's title is ${Math.round(width)}px wide: ${words(row)}`);
+      const chip = row.querySelector<HTMLElement>('[data-slot="week-row-chip"]');
+      if (chip && chip.getBoundingClientRect().right > row.getBoundingClientRect().right) {
+        faults.push(`This week's chip leaves its card: ${words(chip)}`);
+      }
+    }
+    for (const dot of shown('[data-slot="status-badge-dot"]')) {
+      const label = dot.parentElement?.querySelector('[data-slot="status-badge-label"]');
+      if (label && dot.getBoundingClientRect().right > label.getBoundingClientRect().left) {
+        faults.push(`a chip's dot covers its first letter: ${words(label)}`);
+      }
+    }
+    const labels = shown('[data-slot="today-count-label"]');
+    for (const [index, el] of labels.entries()) {
+      const box = el.getBoundingClientRect();
+      const next = labels[index + 1]?.getBoundingClientRect();
+      if (next && next.top === box.top && box.left + el.scrollWidth > next.left) {
+        faults.push(`a count's label prints over the next: ${words(el)}`);
+      }
+    }
+    for (const el of shown('[data-slot="eod-task-box"] > span')) {
+      if (cut(el)) faults.push(`a task box's label is cut: ${words(el)}`);
+    }
+    const date = shown('[data-slot="eod-date"]')[0];
+    const note = shown('[data-slot="eod-live-note"]')[0];
+    if (date && note) {
+      const range = document.createRange();
+      range.selectNodeContents(date);
+      if (range.getBoundingClientRect().bottom > note.getBoundingClientRect().top + 1) {
+        faults.push(`the date prints over the note under it: ${words(date)}`);
+      }
+    }
+    return faults;
+  }, MIN_TRUNCATED_WIDTH);
+}
+
+/** The normal text size's own layout, which large text must not change (nothing here reflows). */
+async function normalLayout(page: Page) {
+  return page.evaluate(() => {
+    const shown = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
+    const tops = (selector: string) => shown(selector).map((el) => el.getBoundingClientRect().top);
+    return {
+      reasonLines: shown('[data-slot="risk-detail"]').map((el) =>
+        Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+      ),
+      timeBesideTitle: shown('[data-slot="week-row"]').map(
+        (row) =>
+          row.querySelector('[data-slot="week-row-when"]')!.getBoundingClientRect().right <=
+          row.querySelector('[data-slot="week-row-title"]')!.getBoundingClientRect().left,
+      ),
+      countRows: new Set(tops('[data-slot="today-count"]')).size,
+      boxRows: [...new Set(tops('[data-slot="eod-task-box"]'))].map(
+        (top) => tops('[data-slot="eod-task-box"]').filter((other) => other === top).length,
+      ),
+    };
+  });
+}
+
+test.describe("large text with long words", () => {
+  // In order, on one set of fixtures; a red test does not skip the next one ("serial" would).
+  test.describe.configure({ mode: "default" });
+
+  test.beforeAll(async ({}, info) => {
+    await longFixtures(info.project.name);
+  });
+  test.afterAll(async ({}, info) => {
+    await removeLongFixtures(info.project.name);
+  });
+
+  for (const [role, path] of [
+    ["owner", "/today"],
+    ["admin", "/today"],
+    ["owner", `/reports/end-of-day/${todayIST()}`],
+  ] as const) {
+    test.describe(`as ${role}`, () => {
+      test.use({ storageState: storageStateFor(role) });
+
+      test(`${path}: read in full at 130% and 200%, unchanged at 100%`, async ({ page }, info) => {
+        await page.goto(path);
+        await expectSettled(page);
+        const today = path === "/today";
+        if (today) {
+          // Not vacuous: the long reason is on screen (behind "See all" when others come first), and
+          // in This week a long row of this test's own: the leave for the Owner, the shoot for the
+          // Admin (an Admin's week holds their own events, not who is away).
+          const reason = page.locator('[data-slot="risk-detail"]').filter({
+            hasText: `${longName(info.project.name)} is on leave today, the day it's due`,
+          });
+          const all = page.locator('[data-slot$="-more"] > summary:visible');
+          if (!(await reason.isVisible()) && (await all.count()) > 0) await all.first().click();
+          await expect(reason).toBeVisible();
+          await expect(
+            page
+              .locator('[data-slot="week-row"]:visible')
+              .filter({
+                hasText:
+                  role === "owner"
+                    ? longName(info.project.name)
+                    : `${longPrefix(info.project.name)}hero film`,
+              })
+              .first(),
+          ).toBeVisible();
+        } else {
+          await expect(page.locator('[data-slot="eod-task-box"]:visible')).toHaveCount(5);
+        }
+        const normal = await normalLayout(page);
+        if (today) {
+          expect(new Set(normal.reasonLines), "a reason is one line").toEqual(new Set([1]));
+          expect(new Set(normal.timeBesideTitle), "the time is beside the title").toEqual(
+            new Set([true]),
+          );
+          if (role === "owner") expect(normal.countRows, "the counts share one row").toBe(1);
+        } else {
+          expect(normal.boxRows, "the task boxes are 3 + 2").toEqual([3, 2]);
+        }
+        for (const scale of [130, 200]) {
+          await page.evaluate((percent) => {
+            document.documentElement.style.fontSize = `${percent}%`;
+          }, scale);
+          await animationsSettled(page);
+          expect(await readingFaults(page), `at ${scale}%`).toEqual([]);
+          await expectNoHorizontalScroll(page);
+          await expectReadableTruncation(page);
+        }
+      });
+    });
+  }
+});
 
 /** What a stand-in used to say (3c.3; the last one, the Calendar, went with 6.4), and anything like it. */
 const BUILD_WORDS = /is filled in|\b(task|phase) \d|arrives with its module|shared components/i;
