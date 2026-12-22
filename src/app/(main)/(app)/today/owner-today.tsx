@@ -147,7 +147,8 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     readDirectory(),
     readApprovals(),
     readNotNoted(),
-    readDirectory().then((members) => readLeaveDays(today, last, teamIds(members))),
+    // One day past the week, so leave that goes on after it says so (`weekBlocks`).
+    readDirectory().then((members) => readLeaveDays(today, addISTDays(last, 1), teamIds(members))),
     readEventTasks(today, eventsHorizon(today)),
     readHolidays(today),
     // Yesterday's End day not recorded, from the cutoff on (decision 24, amended 2026-10-08).

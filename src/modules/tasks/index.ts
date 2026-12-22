@@ -103,8 +103,8 @@ export {
   type TaskListRow,
 } from "./domain/lists";
 export {
+  dueBesideEvent,
   eventDayTime,
-  eventLead,
   eventOf,
   UPCOMING_EVENT_DAYS,
   upcomingEvents,

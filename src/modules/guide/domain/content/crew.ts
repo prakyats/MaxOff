@@ -93,7 +93,7 @@ export const CREW_GUIDE: Guide = {
                 },
                 "Tap the words in that line to open your attendance.",
                 'Read the groups below it: "Not noted", "Changes requested", "Overdue" and "Due today".',
-                'Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. A link in the brief shows as "(link)".',
+                'Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. When a shoot\'s deadline is not its end, both show ("2 – 4 pm · due 6 pm"). A link in the brief shows as "(link)".',
                 "Tap anywhere on a task's row, its chip included, to open it. The whole brief and its links are there.",
                 'If a task of yours is on hold, an "On hold · n" line under the groups opens them.',
                 '"This week" is what else is coming: your events with their time, place and who they are for, your deadlines, holidays and your own leave. A task already in the groups above is not repeated, and one marked Done is no longer listed. Tap a row to open it; "Calendar" opens the calendar.',
@@ -469,7 +469,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner".',
+              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner". It stands as a new request that names what it changes, such as "Change of leave on 1 Feb – 3 Feb 2027"; the approved leave stays as it is until the Owner decides.',
             },
             {
               kind: "note",
@@ -550,7 +550,7 @@ export const CREW_GUIDE: Guide = {
                   shot: "staff/my-tasks",
                 },
                 'Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.',
-                'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and on My Day; a place that was not entered is left out.',
+                'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and on My Day, and its deadline too when that is not its end ("2 – 4 pm · due 6 pm"); a place that was not entered is left out.',
                 'At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".',
                 'Each task says what you need to turn up and deliver: when it is, where and who it is for, then who is with you ("With Meera, Kiran") and the start of what to hand in. A link in the brief shows as "(link)". Names, times and places are always shown in full.',
                 'On the right are chips, such as a red "2 days late" or "3 h late" on a late task, and the task\'s state, then ›. A speech bubble beside the name counts new comments. Tap anywhere on a row, its chips included, to open the task: the whole brief and its links are there.',
@@ -731,7 +731,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 "Open the task.",
                 'In the Hand-in panel, tap "Add photos and videos" on a phone, or "Choose files" or "Choose a folder" on a laptop (you can also drop files or folders there). A laptop keeps your folders as they are.',
-                'Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself.',
+                'Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself. If Google\'s daily limit is reached, the files say "Waiting" and carry on by themselves while MaxOff stays open.',
                 'When everything is in, the primary owner taps "Mark done". The sheet says what is handed in ("Hand-in v1 · 12 files").',
               ],
             },
@@ -741,7 +741,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
+              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. If Drive no longer has it (the 30 days are over, or somebody emptied the trash), the row says so, it stays left out, and the task can be marked done without it. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },

@@ -4,12 +4,15 @@ import { headers } from "next/headers";
 
 import { createServerSupabase } from "@/core/db/server";
 import { createServiceSupabase } from "@/core/db/service";
+import { DriveApiError } from "@/core/drive/google";
+import { uploadRefusal } from "@/core/drive/refusals";
 import {
   type FileSeen,
   finishedFileProblem,
   type SubfolderStore,
   UploadPolicyError,
 } from "@/core/drive/resumable";
+import { DriveBusyError } from "@/core/drive/server";
 import {
   driveFileFacts,
   driveFilesSeen,
@@ -64,6 +67,8 @@ export type HandinFile = {
   cleanupFailed: boolean;
   /** Left out while uploading, and MaxOff could not match it to exactly one file in Drive. */
   checkDrive: boolean;
+  /** Left out, and Drive no longer has it: nothing to put back (22 Dec 2026). */
+  gone: boolean;
   /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
   redo: boolean;
   redoneIn: number | null;
@@ -160,6 +165,9 @@ function toFile(raw: RawFile): HandinFile {
     cleanup: raw.cleanup ?? null,
     cleanupFailed: raw.cleanup_failed ?? false,
     checkDrive: raw.check_drive ?? false,
+    // The step ended without an owed one and without a place in the trash (`handin_cleanup_done`).
+    gone:
+      raw.state === "left_out" && !raw.cleanup && (raw.cleanup_failed ?? false) && !raw.trashed_at,
     redo: raw.redo ?? false,
     redoneIn: raw.redone_in ?? null,
     movedEarlier: raw.moved_earlier ?? false,
@@ -192,15 +200,25 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
 
 /**
  * What starting one file gives the browser: a session (new, or the caller's own earlier one,
- * `resumed`), a refusal the row shows, or "already added" (the same file is in Drive for this
- * version). The shape follows the shared engine's contract (`core/upload/types.ts`).
+ * `resumed`), a refusal the row shows, "already added" (the same file is in Drive for this
+ * version), or `wait`: Google takes no new file for now, so the page asks again by itself. The shape
+ * follows the shared engine's contract (`core/upload/types.ts`).
  */
 export type StartAnswer =
   | { kind: "open"; fileId: string; sessionUrl: string; resumed: boolean; version: number }
+  | { kind: "wait"; fileId: string; reason: "daily_limit" | "busy"; version: number }
   | { kind: "already_added"; fileId: string; version: number }
   | {
       kind: "refused";
-      refused: "limit" | "no_space" | "empty" | "bad_name" | "too_big" | "type_not_allowed";
+      refused:
+        | "limit"
+        | "no_space"
+        | "empty"
+        | "bad_name"
+        | "too_big"
+        | "type_not_allowed"
+        /** Left out while the page waited to ask again. */
+        | "left_out";
     };
 
 type RawStart = {
@@ -288,6 +306,28 @@ async function appOrigin(): Promise<string> {
 }
 
 /**
+ * Whether the caller's own file was left out since the page last asked: here, or on another device while
+ * it waited for Google. `handin_file_start` carries on only with a file still on its way, so asked again
+ * it would make this one anew and hand it in.
+ */
+async function wasLeftOut(
+  caller: Awaited<ReturnType<typeof createServerSupabase>>,
+  fileId: string,
+): Promise<boolean> {
+  // Refuses anyone but the person who added it.
+  const { error: ownError } = await caller.rpc("handin_progress", {
+    p_file_id: fileId,
+    p_bytes: 0,
+  });
+  if (ownError) throw ownError;
+  const { data, error } = await createServiceSupabase().rpc("handin_session_get", {
+    p_file_id: fileId,
+  });
+  if (error) throw error;
+  return data?.[0]?.state === "left_out";
+}
+
+/**
  * One file added to the open version: the caller's own `handin_file_start` decides (who, the
  * task's state, Drive, limits); then, for a new file, the Worker makes the folders and opens the
  * session; for a resumed one it hands the stored session back.
@@ -301,8 +341,13 @@ export async function startFile(input: {
   onBehalfOf: string | null;
   /** Google answered 404/410 for the stored session: open a new one, never that one again. */
   sessionGone?: boolean | undefined;
+  /** The page has asked for this file before and got this id (it waited, or its session was lost). */
+  fileId?: string | undefined;
 }): Promise<StartAnswer> {
   const supabase = await createServerSupabase();
+  if (input.fileId && (await wasLeftOut(supabase, input.fileId))) {
+    return { kind: "refused", refused: "left_out" };
+  }
   const { data, error } = await supabase.rpc("handin_file_start", {
     p_task_id: input.taskId,
     p_name: input.name,
@@ -372,6 +417,14 @@ export async function startFile(input: {
     if (error instanceof UploadPolicyError) {
       await markFailed(fileId, "unreadable");
       return { kind: "refused", refused: error.reason };
+    }
+    // Google takes no new file for now (§5C): the file stays on its way, and the page asks again.
+    const refusal = error instanceof DriveApiError ? uploadRefusal(error) : null;
+    if (refusal === "daily_limit" || refusal === "busy") {
+      return { kind: "wait", fileId, reason: refusal, version: raw.version };
+    }
+    if (error instanceof DriveBusyError) {
+      return { kind: "wait", fileId, reason: "busy", version: raw.version };
     }
     throw error;
   }
@@ -526,23 +579,23 @@ export type CleanupOutcome =
       ok: boolean;
       /** A left-out upload MaxOff could not match to exactly one file: nothing trashed; check Drive. */
       checkDrive?: true;
+      /** Drive no longer has the file: nothing to trash or to put back. */
+      gone?: true;
     };
 
-/** The recorded reason of a Leave out or Put back that could not tell which file in Drive was it. */
-const CHECK_DRIVE = "check_drive";
-
 /**
- * Not certain which file in Drive it is (advisor's guard, 19 Dec 2026): nothing is moved on a guess;
- * the step still owed is recorded as "check Drive" and the person is told so.
+ * Why nothing was moved: MaxOff could not tell which file in Drive it is (advisor's guard, 19 Dec
+ * 2026: never on a guess), or Drive no longer has it. Recorded, and the person is told so.
  */
-async function recordCheckDrive(
+async function recordNotMoved(
   service: ReturnType<typeof createServiceSupabase>,
   fileId: string,
+  why: "check_drive" | "gone",
 ): Promise<void> {
   const { error } = await service.rpc("handin_cleanup_done", {
     p_file_id: fileId,
     p_ok: false,
-    p_error: CHECK_DRIVE,
+    p_error: why,
   });
   if (error) throw error;
 }
@@ -585,7 +638,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         now: systemClock(),
       });
       if ("checkDrive" in settled) {
-        await recordCheckDrive(service, fileId);
+        await recordNotMoved(service, fileId, "check_drive");
         return { step: "cancel", ok: false, checkDrive: true };
       }
       if ("finished" in settled) {
@@ -610,6 +663,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
           sizeBytes: Number(orgRow.size_bytes),
           parentId: file.drive_parent_id,
         },
+        accountId: file.account_sub,
         trashed: done === "trash",
         fetchImpl: fetch,
         now: systemClock(),
@@ -618,8 +672,8 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
   } catch (caught) {
     if (caught instanceof NotTheRecordedFileError) {
       // Only the row's own file is ever put away or brought back.
-      await recordCheckDrive(service, fileId);
-      return { step: done, ok: false, checkDrive: true };
+      await recordNotMoved(service, fileId, caught.gone ? "gone" : "check_drive");
+      return { step: done, ok: false, ...(caught.gone ? { gone: true } : { checkDrive: true }) };
     }
     ok = false;
     problem = caught instanceof Error ? caught.message.slice(0, 200) : "Drive did not answer.";

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { istInstant } from "@/core/time";
+import { addISTDays, istInstant } from "@/core/time";
 
 import type { EventTask } from "../domain/dashboards";
 import { type MyGroup, type MyTaskItem, rowMeta, type TaskListRow } from "../domain/lists";
 import type { TaskState } from "../domain/types";
 import {
+  dueBesideEvent,
   eventDayTime,
-  eventLead,
   eventOf,
   upcomingBesides,
   upcomingEvents,
@@ -184,7 +184,16 @@ function shootRow(
   };
 }
 
-describe("eventOf and eventLead (S2: every role's rows)", () => {
+/** The usual shoot: its deadline is its end. */
+const endsOnTime = (
+  id: string,
+  over?: Partial<NonNullable<TaskListRow["event"]>>,
+): TaskListRow => ({
+  ...shootRow(id, over),
+  dueAt: istInstant(TODAY, "16:00"),
+});
+
+describe("eventOf and eventDayTime (S2: every role's rows)", () => {
   it("reads a row's event with its active people; a task with no event has none", () => {
     expect(eventOf(shootRow("s"))).toMatchObject({
       id: "s",
@@ -197,19 +206,52 @@ describe("eventOf and eventLead (S2: every role's rows)", () => {
   });
 
   it("leads with the day, time and place for an event, nothing for any other task", () => {
-    expect(eventLead(shootRow("s"), TODAY)).toBe("Today · 2 – 4 pm · Riverside Cafe");
-    expect(eventLead(shootRow("s", { date: "2026-11-13", location: null }), TODAY)).toBe(
-      "Fri 13 Nov · 2 – 4 pm",
-    );
-    expect(eventLead(row("plain"), TODAY)).toBeUndefined();
+    const lead = (shoot: TaskListRow) => eventDayTime(shoot, TODAY, { place: true });
+    expect(lead(endsOnTime("s"))).toBe("Today · 2 – 4 pm · Riverside Cafe");
+    expect(lead(endsOnTime("s", { location: null }))).toBe("Today · 2 – 4 pm");
+    expect(lead(row("plain"))).toBeUndefined();
   });
 
   it("leaves the place out on an Admin's Today (owner 22 Dec 2026: name, when, who)", () => {
-    expect(eventDayTime(shootRow("s"), TODAY)).toBe("Today · 2 – 4 pm");
+    expect(eventDayTime(endsOnTime("s"), TODAY)).toBe("Today · 2 – 4 pm");
     expect(eventDayTime(shootRow("s", { startAt: null, endAt: null }), TODAY)).toBe(
       "Today · All day",
     );
     expect(eventDayTime(row("plain"), TODAY)).toBeUndefined();
+  });
+
+  it("says a deadline that is not the event's end beside its time (Today, My Day, Tasks)", () => {
+    const due = (dueAt: string, over: Partial<NonNullable<TaskListRow["event"]>> = {}) => ({
+      ...shootRow("s", over),
+      dueAt,
+    });
+    const said = (dueAt: string, over?: Partial<NonNullable<TaskListRow["event"]>>) =>
+      dueBesideEvent(due(dueAt, over), TODAY);
+    // The deadline is the shoot's end (2 – 4 pm): its time says it.
+    expect(said(istInstant(TODAY, "16:00"))).toBeNull();
+    // A start with no end is an hour long.
+    expect(said(istInstant(TODAY, "15:00"), { endAt: null })).toBeNull();
+    // Set by hand, or a meeting from before a deadline followed its event.
+    expect(said(istInstant(TODAY, "18:00"))).toBe("due 6 pm");
+    const monday = { date: "2026-11-09" };
+    expect(said(istInstant("2026-11-09", "18:00"), monday)).toBe("due 6 pm");
+    expect(said(istInstant(TODAY, "18:00"), monday)).toBe("due today, 6 pm");
+    expect(said(istInstant(addISTDays(TODAY, 1), "18:00"))).toBe("due tomorrow, 6 pm");
+    expect(said(istInstant("2026-11-19", "18:00"))).toBe("due Thu 19 Nov, 6 pm");
+    // An all-day event says its day; only another day's deadline is news.
+    const allDay = { startAt: null, endAt: null };
+    expect(said(istInstant(TODAY, "18:00"), allDay)).toBeNull();
+    expect(said(istInstant("2026-11-19", "18:00"), allDay)).toBe("due Thu 19 Nov, 6 pm");
+    expect(
+      dueBesideEvent({ ...row("plain"), dueAt: istInstant(TODAY, "18:00") }, TODAY),
+    ).toBeNull();
+
+    // My Day's and Tasks' rows have the place last, an Admin's Today leaves it out.
+    const late = due(istInstant(TODAY, "18:00"));
+    expect(eventDayTime(late, TODAY, { place: true })).toBe(
+      "Today · 2 – 4 pm · due 6 pm · Riverside Cafe",
+    );
+    expect(eventDayTime(late, TODAY)).toBe("Today · 2 – 4 pm · due 6 pm");
   });
 });
 
@@ -226,24 +268,21 @@ describe("upcomingFromRows and upcomingLine (S2: the section's rows)", () => {
     expect(upcomingFromRows(rows, TODAY).map((item) => item.row.id)).toEqual(["today", "later"]);
   });
 
-  it("says the day, time, place and people on one line, no deadline", () => {
-    const nameOf = (id: string) => (id === "p" ? "Ravi Kumar" : id);
-    const [today] = upcomingFromRows([shootRow("s")], TODAY);
-    expect(today && upcomingLine(today, TODAY, nameOf)).toBe(
-      "Today · 2 – 4 pm · Riverside Cafe · Ravi Kumar",
-    );
-    const [meeting] = upcomingFromRows(
-      [
-        shootRow("m", {
-          date: "2026-11-17",
-          startAt: istInstant("2026-11-17", "10:00"),
-          endAt: istInstant("2026-11-17", "11:00"),
-          location: null,
-        }),
-      ],
-      TODAY,
-    );
-    expect(meeting && upcomingLine(meeting, TODAY, nameOf)).toBe(
+  it("says the day, time, place and people on one line, and a deadline that is not the end", () => {
+    const line = (shoot: TaskListRow) => {
+      const [item] = upcomingFromRows([shoot], TODAY);
+      return item && upcomingLine(item, TODAY, (id) => (id === "p" ? "Ravi Kumar" : id));
+    };
+    expect(line(endsOnTime("s"))).toBe("Today · 2 – 4 pm · Riverside Cafe · Ravi Kumar");
+    // The footage is due two hours after the shoot.
+    expect(line(shootRow("s"))).toBe("Today · 2 – 4 pm · due 6 pm · Riverside Cafe · Ravi Kumar");
+    const meeting = shootRow("m", {
+      date: "2026-11-17",
+      startAt: istInstant("2026-11-17", "10:00"),
+      endAt: istInstant("2026-11-17", "11:00"),
+      location: null,
+    });
+    expect(line({ ...meeting, dueAt: istInstant("2026-11-17", "11:00") })).toBe(
       "Tomorrow · 10 – 11 am · Ravi Kumar",
     );
   });

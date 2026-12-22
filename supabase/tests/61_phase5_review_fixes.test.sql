@@ -153,7 +153,9 @@ select is(pg_temp.n('staff2', 'reminder_due_now', 'fine task'), 1::bigint, 'and 
 select is((select count(*) from public.task_reminders where task_id = pg_temp.fx('BOOM task') and kind = 'due'
              and sent_at is null and cancelled_at is null), 1::bigint,
   'the failing row is left unsent for the next run (logged, not lost)');
-drop trigger boom on public.notifications;
+-- Off, not dropped: a drop needs a stronger lock than this file holds, and a scheduled job reading the
+-- table while it waits to write there would deadlock with it (lib/lock-job-tables.psql).
+alter table public.notifications disable trigger boom;
 select app.reminders_tick(pg_temp.at('20 hours 36 minutes'));
 select is(pg_temp.n('staff2', 'reminder_due_now', 'BOOM task'), 1::bigint, 'once it can be sent, the next run sends it');
 

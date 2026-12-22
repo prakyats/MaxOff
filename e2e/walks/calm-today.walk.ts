@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { expectNoHorizontalScroll, hydrated, scrollByHand, scrollPlace } from "../helpers";
+import { asMember } from "./as-member";
+import { HANDED_IN, NOTE, SHOOT, taskPath, type WalkTask } from "./calm-today-items";
 import { HOME, justLooking } from "./role";
 
 /**
@@ -211,6 +213,64 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   }
   walked(info, "This week's lines", eventCount);
   expect(errors, "no script on the way threw").toEqual([]);
+});
+
+test("the walk's own shoot and task are where the walk script says", async ({ page }, info) => {
+  await open(page, "/");
+  await justLooking(page);
+  const api = await asMember(page);
+  const [shoot] = await api<WalkTask[]>(taskPath(SHOOT));
+  test.skip(!shoot, "not made yet: run calm-today-items as admin, owner, then staff");
+  const main = page.locator("main");
+  const inWeek = main
+    .locator('[data-slot="today-events"]:visible [data-slot="week-row"]')
+    .filter({ hasText: SHOOT });
+  const booked = main
+    .locator('[data-slot="team-today-line"][data-kind="booked"]:visible')
+    .filter({ hasText: /4\s–\s6\spm\s·\sbooked\sby/ });
+
+  if (ROLE === "staff") {
+    // Everything to turn up and deliver: when, where, for whom, who else, what to hand in.
+    const row = main.locator('[data-slot="task-row"]:visible').filter({ hasText: SHOOT });
+    await expect(row).toHaveCount(1);
+    const said = await words(row);
+    expect(said).toMatch(/Today · 4 – 6 pm · Temple Road, second floor · \S/);
+    expect(said).toMatch(/With \S.* · Ten product photos on the terrace/);
+    await expect(
+      main.locator('[data-slot="my-day-events"] [data-slot="week-row"]').filter({ hasText: SHOOT }),
+      "the week does not say it again",
+    ).toHaveCount(0);
+    return;
+  }
+  await expect(inWeek).toHaveCount(1);
+  await expect(inWeek).toContainText("4 pm");
+  await expect(booked.first()).toBeVisible();
+  if (ROLE === "admin") {
+    const mine = main
+      .locator('[data-slot="today-my-tasks"]:visible [data-slot="task-row"]')
+      .filter({ hasText: SHOOT });
+    await expect(mine).toHaveCount(1);
+    expect(await words(mine)).toMatch(/Today · 4 – 6 pm/);
+    await expect(mine).toContainText("Note it");
+    return;
+  }
+  // Handed in: the task's name and its deadline, one Approve; who, when and their note in the panel.
+  const [task] = await api<WalkTask[]>(taskPath(HANDED_IN, "in.(submitted,admin_approved)"));
+  expect(task, "it waits: run calm-today-items as owner, then as staff").toBeDefined();
+  const asked = main
+    .locator('[data-slot="today-approval-rows"] > li:visible')
+    .filter({ hasText: HANDED_IN });
+  await expect(asked).toHaveCount(1);
+  expect(await words(asked)).toMatch(/Due today, 6 pm/);
+  await expect(asked.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+  await openAndBack(
+    page,
+    info,
+    asked.locator('[data-slot="approval-row-open"]').first(),
+    async () => {
+      await expect(sheet(page)).toContainText(NOTE);
+    },
+  );
 });
 
 test("the pages Today opens go back to Today by their own back control", async ({ page }, info) => {

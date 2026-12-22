@@ -24,6 +24,8 @@ const startSchema = z.object({
   mimeType: z.string().max(200).nullable(),
   onBehalfOf: z.uuid().nullable(),
   sessionGone: z.boolean().optional(),
+  /** The id this file got when the page asked for it before. */
+  fileId: z.uuid().optional(),
 });
 
 const progressSchema = z.object({

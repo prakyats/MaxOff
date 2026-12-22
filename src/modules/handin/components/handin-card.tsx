@@ -27,6 +27,14 @@ import { stopUploadOf } from "./stop-upload";
 
 /** What the toast says once Drive has done (or refused) the step (owner 18 Dec 2026). */
 function cleanupMessage(name: string, outcome: CleanupOutcome): { ok: boolean; text: string } {
+  if (outcome.step !== "none" && outcome.gone) {
+    return outcome.step === "untrash"
+      ? {
+          ok: false,
+          text: `${name} is no longer in Drive, so it stays left out. Add it again to hand it in; the task can be marked done without it.`,
+        }
+      : { ok: true, text: `${name} is left out. It was no longer in Drive.` };
+  }
   if (outcome.step !== "none" && outcome.checkDrive) {
     return {
       ok: false,
@@ -47,7 +55,7 @@ function cleanupMessage(name: string, outcome: CleanupOutcome): { ok: boolean; t
   if (outcome.step === "untrash") {
     return outcome.ok
       ? { ok: true, text: `${name} is back in this version.` }
-      : { ok: false, text: `Drive didn't put ${name} back. Try again on the file.` };
+      : { ok: false, text: `Drive didn't put ${name} back. Tap Put back to try again.` };
   }
   if (outcome.step === "cancel" && !outcome.ok) {
     return {

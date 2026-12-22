@@ -2,7 +2,19 @@ import { type Page, type Request, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { hydrated, pageHeader, patchAs, storageStateFor } from "./helpers";
+import { todayIST } from "../src/core/time";
+import {
+  hydrated,
+  memberIdOf,
+  pageHeader,
+  patchAs,
+  resetAttendanceAndLeave,
+  resetExpenseClaims,
+  rpcAs,
+  serviceSelect,
+  signIn,
+  storageStateFor,
+} from "./helpers";
 
 /**
  * Refresh on return (ARCHITECTURE §14.2 i, task 2.7b). Pull-to-refresh is off on purpose, so the
@@ -106,4 +118,68 @@ test("what is open stays open through the refresh", async ({ page, isMobile }) =
   await refreshed;
   await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\/people$/);
+});
+
+test.describe("a form opened from an empty list", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("stays open, with what was typed, when the list fills behind it", async ({ page }, info) => {
+    // The empty list has a button of its own, which goes with it: the form went too, and on a slow
+    // signal that is the next claim, started while the first was still coming in.
+    const { email } = person(info);
+    const memberId = await memberIdOf(email);
+    await resetExpenseClaims(memberId);
+    await resetAttendanceAndLeave(memberId);
+    const [travel] = await serviceSelect<{ id: string }>(
+      "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+    );
+    try {
+      await page.clock.install();
+      await signIn(page, email, PASSWORD);
+      const comesBack = async () => {
+        await page.clock.fastForward(31_000);
+        await hideAndShow(page);
+      };
+
+      await page.goto("/leave/expenses");
+      await hydrated(page);
+      await expect(page.getByText("No expense claims yet")).toBeVisible();
+      await page.getByRole("button", { name: "Add expense" }).click();
+      const claim = page.locator('[data-slot="expense-claim-dialog"]');
+      await claim.getByLabel("Amount (₹)").fill("250");
+      await claim.getByLabel("What was it for?").fill("Auto to the shoot");
+      // The first claim comes in, here from their laptop.
+      await rpcAs(email, PASSWORD, "expense_claim_submit", {
+        expense_date: todayIST(),
+        amount: 80,
+        category_id: travel?.id,
+        note: "Tea for the crew",
+      });
+      await comesBack();
+      await expect(page.locator("main h2", { hasText: "Expense claims 1" })).toHaveCount(1);
+      await expect(claim.getByLabel("Amount (₹)")).toHaveValue("250");
+      await expect(claim.getByLabel("What was it for?")).toHaveValue("Auto to the shoot");
+
+      // The same for a note of extra work.
+      await page.goto("/leave/extra-work");
+      await hydrated(page);
+      await expect(page.getByText("No extra work noted yet")).toBeVisible();
+      await page.getByRole("button", { name: "Add note" }).click();
+      const note = page.locator('[data-slot="extra-work-note-dialog"]');
+      await note.getByLabel("What you worked on").fill("Colour grade for the wedding film");
+      await rpcAs(email, PASSWORD, "extra_work_note_submit", {
+        kind: "overtime",
+        work_date: todayIST(),
+        note: "Late colour pass",
+      });
+      await comesBack();
+      await expect(page.locator("main h2", { hasText: "Extra work 1" })).toHaveCount(1);
+      await expect(note.getByLabel("What you worked on")).toHaveValue(
+        "Colour grade for the wedding film",
+      );
+    } finally {
+      await resetExpenseClaims(memberId);
+      await resetAttendanceAndLeave(memberId);
+    }
+  });
 });

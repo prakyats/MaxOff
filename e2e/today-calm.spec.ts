@@ -16,6 +16,7 @@ import {
   scrollPlace,
   serviceDelete,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   signIn,
@@ -125,14 +126,19 @@ async function late(id: string, days: number, clock = "18:00"): Promise<void> {
   });
 }
 
-/** One of the three on approved leave, or a half day, on `date`; taken off again after each test. */
-async function away(who: Person, date: string, type: "leave" | "half_day" = "leave") {
+/** One of the three on approved leave, or a half day, from `date`; taken off again after each test. */
+async function away(
+  who: Person,
+  date: string,
+  type: "leave" | "half_day" = "leave",
+  until: string = date,
+) {
   await serviceInsert("leave_requests", {
     member_id: ids[who],
     type,
     state: "approved",
     start_date: date,
-    end_date: date,
+    end_date: until,
     source: "form",
     decided_at: systemClock().toISOString(),
     decided_by: await memberIdOf(owner.email),
@@ -148,12 +154,18 @@ async function handedIn(info: TestInfo, id: string, who: Person, note: string): 
 /**
  * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
  * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
- * Today; without it the tap goes to a page (`opens`).
+ * Today; without it the tap goes to a page (`opens`). `behind` is the "See all" the row stood under: that
+ * list is folded again when Back returns, as it always was.
  */
 async function tapAndBack(
   page: Page,
   target: Locator,
-  { opens, sheet, shows }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void> },
+  {
+    opens,
+    sheet,
+    shows,
+    behind,
+  }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void>; behind?: Locator | undefined },
 ): Promise<void> {
   const home = new URL(page.url()).pathname;
   await expect(target).toHaveCount(1);
@@ -166,6 +178,10 @@ async function tapAndBack(
   if (sheet) await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`${home}$`));
   await hydrated(page);
+  if (behind) {
+    await expect(behind).toBeVisible();
+    return;
+  }
   await expect(target).toBeVisible();
   await expect
     .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
@@ -190,6 +206,10 @@ async function expectSteady(page: Page, slot: string): Promise<void> {
   const { firstFlush, allIn } = await streamedHeights(page, "/today", slot);
   expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
 }
+
+/** A tab in the bar (the sidebar on a laptop). */
+const tab = (page: Page, name: string) =>
+  page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
 
 /** An approval row by its name (`CompactLine`'s title). */
 const approvalRow = (page: Page, title: string) =>
@@ -382,6 +402,65 @@ test.describe("the Owner", () => {
     await clearApprovals();
   });
 
+  test("a leave's day always shows beside its Approve, however long its words, on a 360 px phone too", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "a phone's width");
+    await clearApprovals();
+    const day = addISTDays(today, 40);
+    const half = (who: Person, more: Record<string, unknown>) =>
+      serviceInsert<{ id: string }>("leave_requests", {
+        member_id: ids[who],
+        type: "half_day",
+        state: "submitted",
+        start_date: day,
+        end_date: day,
+        source: "form",
+        ...more,
+      });
+    // The longest words a leave row has: a split day, a comp half day, and a change to one.
+    const pair = crypto.randomUUID();
+    await half("anika", { half: "afternoon", credit_days: 0.5, pair_id: pair });
+    await half("anika", { half: "morning", pair_id: pair });
+    await half("bhavin", { half: "afternoon", credit_days: 0.5 });
+    const original = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: ids.chitra,
+      type: "leave",
+      state: "approved",
+      start_date: day,
+      end_date: day,
+      source: "form",
+      decided_at: systemClock().toISOString(),
+      decided_by: await memberIdOf(owner.email),
+    });
+    await half("chitra", { half: "afternoon", credit_days: 0.5, supersedes_id: original.id });
+    try {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openToday(page, info);
+      for (const [name, what] of [
+        ["Anika", "½ comp + ½ leave"],
+        ["Bhavin", "Half day · comp (afternoon off)"],
+        ["Chitra", "Change to half day · comp (afternoon off)"],
+      ] as const) {
+        const row = approvalRow(page, name);
+        expect(await fact(row)).toBe(`Leave · ${what} · ${formatShortDay(day, today)}`);
+        // Every line of it on screen: nothing behind an ellipsis.
+        expect(
+          await row
+            .locator('[data-slot="approval-detail"]')
+            .evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight),
+          `${name}'s words are whole`,
+        ).toBeLessThanOrEqual(1);
+        await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+      }
+      await expectNoHorizontalScroll(page);
+    } finally {
+      await serviceDelete(
+        `leave_requests?member_id=in.(${ids.anika},${ids.bhavin},${ids.chitra})&state=eq.submitted`,
+      );
+    }
+  });
+
   test("tasks: the name and the deadline; who handed it in, their note and the place are in the panel and the task", async ({
     page,
   }, info) => {
@@ -440,6 +519,9 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
+    // The hourly job marks everyone it can't reach, at whatever minute this runs: marked now, the list is
+    // as long at the end as at the start (and long enough for "See all").
+    await serviceRest("rpc/reachability_check", { method: "POST", body: "{}" });
     const grade = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
@@ -495,11 +577,13 @@ test.describe("the Owner", () => {
       await openToday(page, info);
       const attention = page.locator('[data-slot="today-risk-rows"]:visible');
       const all = attention.locator("summary");
-      const see = async (row: Locator) => {
-        // Behind "See all" when more than five are wrong; opened in place, no history.
+      /** Behind "See all" when more than five are wrong: opened in place, no history. */
+      const see = async (row: Locator): Promise<Locator | undefined> => {
         await expect(row).toHaveCount(1);
-        if (!(await row.isVisible())) await all.click();
+        if (await row.isVisible()) return undefined;
+        await all.click();
         await expect(row).toBeVisible();
+        return all;
       };
       const risk = (title: string) =>
         attention.locator('[data-slot="risk-row"]').filter({ hasText: title });
@@ -516,9 +600,10 @@ test.describe("the Owner", () => {
       });
 
       const unnoted = risk("label the drives");
-      await see(unnoted);
+      const unnotedIn = await see(unnoted);
       await expect(unnoted.locator('[data-slot="approval-waiting"]')).toHaveText(/^Not noted · /);
       await tapAndBack(page, unnoted.getByRole("link"), {
+        behind: unnotedIn,
         opens: new RegExp(`/tasks/${quiet}$`),
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.anika);
@@ -526,11 +611,12 @@ test.describe("the Owner", () => {
       });
 
       const away = risk("thumbnails for the reels");
-      await see(away);
+      const awayIn = await see(away);
       await expect(away.locator('[data-slot="approval-waiting"]')).toHaveText(
         "Chitra on leave tomorrow",
       );
       await tapAndBack(page, away.getByRole("link"), {
+        behind: awayIn,
         opens: new RegExp(`/tasks/${clash}$`),
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.chitra);
@@ -540,20 +626,21 @@ test.describe("the Owner", () => {
       const unreachable = attention
         .locator('[data-slot="risk-row"][data-kind="unreachable"]')
         .filter({ hasText: "Anika" });
-      await see(unreachable);
+      const unreachableIn = await see(unreachable);
       await expect(unreachable.locator('[data-slot="approval-waiting"]')).toHaveText(
         /^Can't be reached · [1-9]\d* open tasks?$/,
       );
       await tapAndBack(page, unreachable.getByRole("link"), {
+        behind: unreachableIn,
         opens: /\/settings\/notifications$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(PEOPLE.anika);
         },
       });
 
-      const behind = attention.locator('[data-slot="today-behind-row"]').first();
-      await expect(behind.locator('[data-slot="approval-waiting"]')).toHaveText(/ overdue$/);
-      await tapAndBack(page, behind.getByRole("link"), {
+      const adminBehind = attention.locator('[data-slot="today-behind-row"]').first();
+      await expect(adminBehind.locator('[data-slot="approval-waiting"]')).toHaveText(/ overdue$/);
+      await tapAndBack(page, adminBehind.getByRole("link"), {
         opens: /\/reports\/client-work\?view=admin$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(clientName(info));
@@ -561,12 +648,13 @@ test.describe("the Owner", () => {
       });
 
       const emails = attention.locator('[data-slot="risk-emails-held"]');
-      await see(emails);
+      const emailsIn = await see(emails);
       // What held it back: the limit itself, which can be changed there.
       const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
         "org_settings?select=email_daily_cap_per_member",
       );
       await tapAndBack(page, emails.getByRole("link"), {
+        behind: emailsIn,
         opens: /\/settings\/thresholds$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(
@@ -585,7 +673,8 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
-    const shoot = await makeTask("new range shoot", [ids.anika, ids.bhavin], at(0, "23:59"), {
+    const crew = [ids.anika, ids.bhavin, ids.chitra];
+    const shoot = await makeTask("new range shoot", crew, at(0, "23:59"), {
       client_id: ids.client,
       event_date: today,
       event_start_at: at(0, "23:00"),
@@ -593,8 +682,15 @@ test.describe("the Owner", () => {
       event_end_at: at(0, "23:59"),
       location: "Temple Road",
     });
-    // Bhavin is on it too, on a half day.
+    // Bhavin is on it too, on a half day; Anika is away from today to the day after tomorrow; Chitra has
+    // asked for today off.
     await away("bhavin", today, "half_day");
+    await away("anika", today, "leave", addISTDays(today, 2));
+    await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: today,
+      end_date: today,
+    });
     await openToday(page, info);
     const team = page.locator('[data-slot^="team-today"]:visible').first();
     const wordsOf = (who: Person) =>
@@ -603,9 +699,17 @@ test.describe("the Owner", () => {
         .locator('[data-slot="team-today-words"]');
     // When, and who booked them (the Admin made it); the type is for a screen reader and on hover.
     const booked = "Shoot / Site Visit 11 – 11:59 pm · booked by Local A";
-    await expect(wordsOf("anika")).toHaveText(booked);
-    // Away and still booked: the line says both.
+    await expect(wordsOf("chitra")).toHaveText(booked);
+    // Away and still booked: the line says both. A request still waiting is the sign beside the name.
     await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);
+    await expect(wordsOf("anika")).toHaveText(`${booked} · on leave`);
+    const asked = team.locator('[data-slot="team-today-line"] [data-slot="leave-waiting"]');
+    await expect(asked).toHaveCount(1);
+    await expect(
+      team
+        .locator(`[data-slot="team-today-line"][data-member="${ids.chitra}"]`)
+        .locator('[data-slot="leave-waiting"]'),
+    ).toBeVisible();
     await expect(team).not.toContainText("Temple Road");
     await tapAndBack(page, team.locator('[data-slot="team-today-calendar"]'), {
       opens: new RegExp(`/calendar\\?view=day&date=${today}$`),
@@ -620,6 +724,12 @@ test.describe("the Owner", () => {
     const event = week.locator('[data-slot="week-row"]').filter({ hasText: "new range shoot" });
     await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("11 pm");
     await expect(event).not.toContainText("Temple Road");
+    // Away for days: today is Team today's, and the week has her from tomorrow, until when.
+    const gone = week
+      .locator(`[data-slot="week-day"][data-date="${addISTDays(today, 1)}"]`)
+      .locator('[data-slot="week-row"][data-kind="leave"]')
+      .filter({ hasText: /^On leave\s*Anika until [A-Z][a-z]{2} \d{1,2}$/ });
+    await expect(gone).toHaveCount(1);
     await tapAndBack(page, event.getByRole("link"), {
       opens: new RegExp(`/tasks/${shoot}$`),
       shows: async () => {
@@ -780,7 +890,8 @@ test.describe("an Admin", () => {
     const shoot = await makeTask(
       "new range shoot",
       [ids.anika, ids.bhavin, ids.chitra],
-      at(1, "18:00"),
+      // The shoot's end, as New task sets it: its time says the deadline too.
+      at(1, "13:00"),
       {
         noted: false,
         client_id: ids.client,
@@ -963,9 +1074,10 @@ test.describe("the Crew", () => {
     const row = page
       .locator('[data-slot="my-day-group-due_today"]:visible [data-slot="task-row"]')
       .filter({ hasText: "founders day film" });
-    // When, where and for whom, then who is on it too and what to hand in.
+    // When, where and for whom, then who is on it too and what to hand in; a deadline that is not the
+    // shoot's end is said beside its time.
     await expect(row.locator('[data-slot="task-row-meta"]')).toHaveText(
-      `Today · 11 – 11:45 pm · Garden Lane, first floor · ${clientName(info)}`,
+      `Today · 11 – 11:45 pm · due 11:59 pm · Garden Lane, first floor · ${clientName(info)}`,
     );
     const note = row.locator('[data-slot="task-row-note"]');
     await expect(note).toContainText("With Bhavin, Chitra · Two cameras, one on a slider. Film");
@@ -1147,6 +1259,16 @@ test.describe("a block of Today's whose file does not load", () => {
         await expect(approvalRow(page, who).getByRole("button", { name: "Approve" })).toBeEnabled();
       }
       await expect(lost).toHaveCount(0);
+      // Another screen and back, twice over: what Try again brought is kept, nothing to try again.
+      for (const comesBack of [() => page.goBack(), () => tab(page, "Today").click()]) {
+        await tab(page, "Tasks").click();
+        await expect(page).toHaveURL(/\/tasks(\?|$)/);
+        await hydrated(page);
+        await comesBack();
+        await expect(page).toHaveURL(/\/today$/);
+        await expect(approvalRow(page, "Chitra")).toBeVisible();
+        await expect(lost).toHaveCount(0);
+      }
 
       await announcesANewVersion(page, file);
       await clearApprovals();

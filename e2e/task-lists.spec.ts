@@ -2,7 +2,15 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
+import {
+  addISTDays,
+  formatIST,
+  istDayStart,
+  istInstant,
+  istWeekday,
+  systemClock,
+  todayIST,
+} from "../src/core/time";
 
 import {
   expectBackStack,
@@ -575,7 +583,8 @@ test.describe("the task lists, the flows", () => {
     // v6.5 S2 (owner 19 Dec 2026): the open event tasks the viewer sees from today to six days
     // ahead, soonest first; for Admins between Needs you and Open tasks, for the Crew first in My
     // tasks; listed once (the Crew keep "Not noted"); for every role an event task's row says its
-    // day, time and place instead of "Due …"; All tasks' column is "When".
+    // day, time and place instead of "Due …", and its deadline too when that is not its end (23 Dec
+    // 2026); All tasks' column is "When".
     const prefix = prefixOf(info);
     await removeTasksTitled(prefix);
     const who = people(info);
@@ -584,7 +593,10 @@ test.describe("the task lists, the flows", () => {
       await memberIdOf(who.coord.email),
     ];
     const [first, second] = (await eventDays(2)) as [string, string];
+    // Set by hand, days after the shoot and the visit: their rows say it beside the time.
     const due = istInstant(workingDay(8), "18:00");
+    const dueWords = `due ${formatIST(istDayStart(workingDay(8)), "EEE d MMM")}, 6 pm`;
+    const ownDeadline = escaped(dueWords).replaceAll(" ", "\\s");
     const shootType = await taskTypeId("Shoot / Site Visit");
     const cafe = await adminCreates(who.admin.email, {
       title: `${prefix}cafe shoot`,
@@ -603,7 +615,8 @@ test.describe("the task lists, the flows", () => {
     const meeting = await adminCreates(who.admin.email, {
       title: `${prefix}team meeting`,
       assignees: [staffId],
-      due,
+      // Its end, as New task sets it: the time says it alone.
+      due: istInstant(second, "11:00"),
       type: await taskTypeId("Meeting"),
       more: {
         event_date: second,
@@ -642,7 +655,8 @@ test.describe("the task lists, the flows", () => {
         .locator('[data-slot="task-row-meta"]');
 
     // An Admin: the section between Needs you and Open tasks, soonest first (an all-day one
-    // before a timed one on its day); a row's one line is the time, place and people, no deadline.
+    // before a timed one on its day); a row's one line is the time, a deadline of its own, the place
+    // and the people.
     await signIn(page, who.admin.email, PASSWORD);
     await page.goto("/tasks");
     await expect
@@ -650,12 +664,13 @@ test.describe("the task lists, the flows", () => {
       .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`]);
     const cafeLine = metaOf("tasks-upcoming", `${prefix}cafe shoot`);
     await expect(cafeLine).toContainText(
-      new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`),
+      new RegExp(
+        `${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`,
+      ),
     );
-    await expect(cafeLine).not.toContainText("Due");
     // An empty place is left out.
     await expect(metaOf("tasks-upcoming", `${prefix}site visit`)).toContainText(
-      /All day\s·\sHarbour Road\s·\s/,
+      new RegExp(`All day\\s·\\s${ownDeadline}\\s·\\sHarbour Road\\s·\\s`),
     );
     const needsBox = await section(page, "tasks-needs-you").boundingBox();
     const upcomingBox = await section(page, "tasks-upcoming").boundingBox();
@@ -672,12 +687,12 @@ test.describe("the task lists, the flows", () => {
     }
     const farLine = metaOf("tasks-open", `${prefix}far shoot`);
     await expect(farLine).toContainText("All day · Hill Studio");
-    await expect(farLine).not.toContainText("Due");
+    await expect(farLine).not.toContainText(/due/i);
     const needsLine = metaOf("tasks-needs-you", `${prefix}team meeting`);
     await expect(needsLine).toContainText(
       new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
     );
-    await expect(needsLine).not.toContainText("Due");
+    await expect(needsLine).not.toContainText(/due/i);
     await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
 
     // All tasks: the column is "When", an event's cell its day, time and place; no client is "—".
@@ -688,8 +703,9 @@ test.describe("the task lists, the flows", () => {
       await expect(page.getByRole("columnheader", { name: "When" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Deadline" })).toHaveCount(0);
       const tableRow = page.getByRole("row").filter({ hasText: `${prefix}cafe shoot` });
+      // The event's words, then the deadline on a line of its own.
       await expect(tableRow).toContainText(
-        new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`),
+        new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe${ownDeadline}`),
       );
       await expect(tableRow).toContainText("—");
       await expect(tableRow).not.toContainText("No client");
@@ -699,7 +715,9 @@ test.describe("the task lists, the flows", () => {
           .getByRole("link")
           .filter({ hasText: `${prefix}cafe shoot` })
           .filter({ visible: true }),
-      ).toContainText(new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`));
+      ).toContainText(
+        new RegExp(`${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe`),
+      );
     }
 
     // The Owner: no section on Tasks; All tasks says the event's time and place all the same.
@@ -729,7 +747,7 @@ test.describe("the task lists, the flows", () => {
     await expect(section(page, "tasks-group-not_noted")).toContainText(`${prefix}team meeting`);
     const notNotedLine = metaOf("tasks-group-not_noted", `${prefix}team meeting`);
     await expect(notNotedLine).toContainText(TEN_TO_ELEVEN);
-    await expect(notNotedLine).not.toContainText("Due");
+    await expect(notNotedLine).not.toContainText(/due/i);
     for (const group of ["due_today", "upcoming", "overdue", "changes_requested"]) {
       await expect(
         page
@@ -744,11 +762,16 @@ test.describe("the task lists, the flows", () => {
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(section(page, "tasks-upcoming")).toBeVisible();
 
+    // The shoot's row says both, as the Admin's.
+    await expect(metaOf("tasks-upcoming", `${prefix}cafe shoot`)).toContainText(
+      new RegExp(`${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe`),
+    );
+
     // My Day: the not-noted meeting's row says its time, not "Due …".
     await page.goto("/my-day");
     const myDayLine = metaOf("my-day-group-not_noted", `${prefix}team meeting`);
     await expect(myDayLine).toContainText(TEN_TO_ELEVEN);
-    await expect(myDayLine).not.toContainText("Due");
+    await expect(myDayLine).not.toContainText(/due/i);
 
     // Noted, it needs nobody: the Admin has it under Upcoming again, and nowhere else.
     await rpcAs(who.staff.email, PASSWORD, "task_acknowledge", { task_id: meeting });

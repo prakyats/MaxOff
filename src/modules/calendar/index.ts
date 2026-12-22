@@ -78,6 +78,7 @@ export { LeaveWaiting } from "./components/leave-waiting";
 export type { PeopleGlance, TeamLine, TeamRow } from "./domain/team-today";
 export {
   type ShortName,
+  foldedAway,
   nextBookedLine,
   peopleToday,
   TEAM_FIRST_LINES,

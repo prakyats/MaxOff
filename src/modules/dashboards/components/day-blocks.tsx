@@ -351,9 +351,9 @@ const WEEK_HEADING = "flex min-h-9 items-center px-4 pt-2 text-xs font-semibold"
  * text the name goes under its time).
  */
 const WEEK_ROW =
-  "flex min-h-11 items-center gap-x-3 px-4 py-1.5 text-sm @max-[14rem]/week:flex-wrap";
+  "flex min-h-11 items-center gap-x-3 px-4 py-1.5 text-sm @max-[16rem]/week:flex-wrap";
 const AGENDA_ROW =
-  "flex min-h-11 items-start gap-x-2 px-4 py-3 text-sm md:min-h-8 md:py-1.5 @max-[14rem]/week:flex-col";
+  "flex min-h-11 items-start gap-x-2 px-4 py-3 text-sm md:min-h-8 md:py-1.5 @max-[16rem]/week:flex-col";
 /** An agenda line's time column: "Due 11:30 am" on one line. */
 const AGENDA_WHEN = "w-17 shrink-0";
 
@@ -392,7 +392,7 @@ function FullWords({ row }: { row: WeekRow }) {
     <>
       <span
         data-slot="week-row-when"
-        className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums @max-[14rem]/week:w-full"
+        className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums @max-[16rem]/week:w-full"
       >
         {row.when}
       </span>
