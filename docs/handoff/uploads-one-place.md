@@ -27,17 +27,17 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 - The one-time placing of files received before: 13 cases on a database as it is live, then the migration.
 - The read's time, 300 files added and 300 by link, three versions: the Crew's as today (14 to 16 ms in Postgres); the Owner's and Admins' 35 ms, from 15. The page read that share separately before.
 
-**From the independent review of the backend, 22 Dec** (11 points; 10 changed, each with a test)
+**Settled last in the backend, 22 Dec** (each with a test)
 - A new Google session starts from nothing, so a file sent again from the start isn't "Stuck" while it goes.
 - The damaged copy of a file that is added again goes to Drive's trash before the new one is sent.
 - Google says the Drive is full, or our count of its space is old: the right words, the Owner told, and the file holds nothing up. A start that Google refused for any other reason holds nothing up either.
-- A file of the upload link and Mark done at the same moment: neither is refused any more (`app.task_lock`; 25 stress runs: 21 refused before, none after).
+- A file of the upload link and Mark done at the same moment go through together (`app.task_lock`).
 - A Leave out whose step in Drive was cut off offers Try again.
 - "Files received" tells the Crew how many, and nothing else.
 - The page names the file it carries on with at every start, so one left out from elsewhere stays out while it waits for Google too.
 - A file removed in Drive before the hand-in and brought back after it: not counted, no "Arrived after Mark done", no tick.
 - Only what was handed in is offered to tick to redo; the first 200 files that came by link, as written in WORKFLOWS §5C.1.
-- 300 files added and 300 by link: the read in 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks (456 and 524 before), Approvals' count of 40 hand-ins in 10 ms (316).
+- 300 files added and 300 by link: the read takes 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks; Approvals' count of 40 hand-ins 10 ms.
 - **Not changed:** a file that never got there stays on the version handed in as "Not handed in", with nothing to tap: from Mark done on nobody changes a version. v7.5's nightly job fails it after 8 days.
 
 **For whoever merges**
