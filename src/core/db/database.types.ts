@@ -2060,7 +2060,7 @@ export type Database = {
       handin_redo: {
         Row: {
           created_at: string;
-          file_id: string;
+          file_id: string | null;
           id: string;
           move_claimed_at: string | null;
           move_error: string | null;
@@ -2071,10 +2071,11 @@ export type Database = {
           review_id: string;
           task_id: string;
           ticked_by: string;
+          upload_file_id: string | null;
         };
         Insert: {
           created_at?: string;
-          file_id: string;
+          file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
           move_error?: string | null;
@@ -2085,10 +2086,11 @@ export type Database = {
           review_id: string;
           task_id: string;
           ticked_by: string;
+          upload_file_id?: string | null;
         };
         Update: {
           created_at?: string;
-          file_id?: string;
+          file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
           move_error?: string | null;
@@ -2099,6 +2101,7 @@ export type Database = {
           review_id?: string;
           task_id?: string;
           ticked_by?: string;
+          upload_file_id?: string | null;
         };
         Relationships: [
           {
@@ -2141,6 +2144,13 @@ export type Database = {
             columns: ["ticked_by"];
             isOneToOne: false;
             referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_upload_file_id_fkey";
+            columns: ["upload_file_id"];
+            isOneToOne: false;
+            referencedRelation: "upload_files";
             referencedColumns: ["id"];
           },
         ];
@@ -5559,10 +5569,12 @@ export type Database = {
           session_uri_encrypted: string | null;
           size_bytes: number;
           state: string;
+          submission_id: string | null;
           task_id: string;
           updated_at: string;
           uploader_id: string;
           user_agent: string | null;
+          version: number | null;
         };
         Insert: {
           account_sub: string;
@@ -5592,10 +5604,12 @@ export type Database = {
           session_uri_encrypted?: string | null;
           size_bytes: number;
           state: string;
+          submission_id?: string | null;
           task_id: string;
           updated_at?: string;
           uploader_id: string;
           user_agent?: string | null;
+          version?: number | null;
         };
         Update: {
           account_sub?: string;
@@ -5625,10 +5639,12 @@ export type Database = {
           session_uri_encrypted?: string | null;
           size_bytes?: number;
           state?: string;
+          submission_id?: string | null;
           task_id?: string;
           updated_at?: string;
           uploader_id?: string;
           user_agent?: string | null;
+          version?: number | null;
         };
         Relationships: [
           {
@@ -5643,6 +5659,13 @@ export type Database = {
             columns: ["org_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "upload_files_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "task_submissions";
             referencedColumns: ["id"];
           },
           {

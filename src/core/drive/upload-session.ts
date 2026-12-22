@@ -323,6 +323,37 @@ export async function driveFileFacts(input: {
 }
 
 /**
+ * The file a finished upload made (v5.5; the upload link's rule since v4.5): its own session names it.
+ * When the session can't (Google forgets one after about a week), the id the browser heard is taken if
+ * Google shows it as this row's own file: its name in Drive, its size, its folder. Null: Google has no
+ * such file.
+ */
+export async function driveFinishedFile(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  /** The session as the row keeps it; null when it has none any more. */
+  sealedSession: string | null;
+  recorded: RecordedFile;
+  browserDriveFileId: string;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<FileFacts | null> {
+  const { sealedSession, recorded } = input;
+  const facts = (driveFileId: string) => driveFileFacts({ ...input, driveFileId });
+  // Asked together: the two agree on any ordinary call, so this adds no wait.
+  const [status, heard] = await Promise.all([
+    sealedSession
+      ? unsealSession(sealedSession).then((sessionUrl) =>
+          sessionStatus(input.fetchImpl, { sessionUrl, size: recorded.sizeBytes }),
+        )
+      : null,
+    facts(input.browserDriveFileId),
+  ]);
+  if (status?.state !== "complete") return isRecordedFile(heard, recorded) ? heard : null;
+  return heard?.id === status.file.id ? heard : facts(status.file.id);
+}
+
+/**
  * "Removed in Drive" (v4.5, Q7): what Drive says of each of these files, on the organisation's
  * connected account. A file whose check failed is left out (it is marked nothing); with no usable
  * connection nothing is checked at all.
