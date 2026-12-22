@@ -188,9 +188,7 @@ export function HandinView(props: HandinViewProps) {
               listed={(open?.files ?? [])
                 .filter((file) => file.state === "done" || file.state === "uploading")
                 .map((file) => sameFileKey(file))}
-              leftOut={(open?.files ?? [])
-                .filter((file) => file.state === "left_out")
-                .map((file) => sameFileKey(file))}
+              leftOut={leftOutOnly(open?.files ?? [])}
             />
           ) : null}
           {mayAddNow && !props.viewerMarksDone ? (
@@ -513,6 +511,14 @@ function VersionFiles({
   );
 }
 
+/** The left-out files that are not in the version again (the same file, added once more). */
+function leftOutOnly(files: HandinFile[]): string[] {
+  const keysOf = (out: boolean) =>
+    files.filter((file) => (file.state === "left_out") === out).map((file) => sameFileKey(file));
+  const inVersion = new Set(keysOf(false));
+  return keysOf(true).filter((key) => !inVersion.has(key));
+}
+
 /** What a left-out file's row says of Drive: what is still owed there, or how the last step ended. */
 function leftOutNote(file: HandinFile): string | null {
   const { cleanup, cleanupFailed, checkDrive, trashedAt } = file;
@@ -586,7 +592,7 @@ function FileRow({
         <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
         <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">{where}</span>
         {note ? (
-          <span className="text-muted-foreground text-xs" data-slot="handin-file-note">
+          <span className="text-muted-foreground text-xs text-pretty" data-slot="handin-file-note">
             {note}
           </span>
         ) : null}

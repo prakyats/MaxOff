@@ -395,11 +395,11 @@ const server = createServer(async (req, res) => {
       parents?: string[];
     };
     if (dailyLimit) {
+      // As Google answers it: undocumented, and told apart only by these words (core/drive/refusals.ts).
+      const message = "User rate limit exceeded.";
+      const reason = "userRateLimitExceeded";
       return json(res, 403, {
-        error: {
-          code: 403,
-          message: "The user has exceeded their Drive upload limit (uploadLimitExceeded)",
-        },
+        error: { code: 403, message, errors: [{ domain: "usageLimits", reason, message }] },
       });
     }
     // As Google: no session in a deleted folder (404); one in the bin opens (a file finished
