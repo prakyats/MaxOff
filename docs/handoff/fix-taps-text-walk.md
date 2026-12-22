@@ -19,14 +19,14 @@ Each step: **do this → you should see this.**
    cut off or runs past the side. Then set your text size back.
 
 ## On your phone, as the test Crew member
-6. **Open the task → add a photo. When it says "In Drive": Leave out → Put back → Mark done** → it is handed in with the
-   photo.
+6. **Open the task → add a photo. When it says "In Drive": Leave out. Tap "1 left out" → Put back** → it says "In Drive"
+   again. **Mark done** → it is handed in with the photo.
 
 ## On a laptop, as Owner
 7. **Approvals → Approve the other one, then press F5 at once** → a second or two after the reload it is gone from the
    list, and it is approved.
-8. **Reports → Revenue: look at By category and By client** → every amount is whole, to its last digit, and the amounts of a list end in
-   one line, under each other.
+8. **Reports → Revenue: look at By category and By client** → every amount is whole, to its last digit, and the amounts
+   of a list end in one line, under each other.
 
 ## The morning after the release
 At 08:00 your morning message arrives, as a notification and an email. It can't be tried on the preview.
