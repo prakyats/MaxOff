@@ -640,12 +640,12 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               'Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.',
-              'Type in "Message…" at the bottom. The box grows as you write.',
+              'Type in "Message everyone on this task…" at the bottom. The box grows as you write.',
               "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
               "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
             ),
             next(
-              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
+              'Everyone on the task and its Admin see it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
             ),
             text(
               'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).',

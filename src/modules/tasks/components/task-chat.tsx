@@ -119,7 +119,6 @@ export function TaskChat({
   newestAt,
   people,
   solidSend,
-  placeholder,
   forOptions,
   defaultFor,
   enlargedLine,
@@ -141,7 +140,6 @@ export function TaskChat({
    * It still gives way to a part of the page that has it now (`solidTaken`).
    */
   solidSend: boolean;
-  placeholder: string;
   /** The freelancers on this task the viewer coordinates now. */
   forOptions: { id: string; name: string }[];
   /** Who a comment is for by default: null = the viewer themselves. */
@@ -273,7 +271,6 @@ export function TaskChat({
       onWritingForChange={setWritingFor}
       forOptions={forOptions}
       solid={phone || big || (solidSend && !solidTaken)}
-      placeholder={placeholder}
       onSending={showSending}
     />
   );

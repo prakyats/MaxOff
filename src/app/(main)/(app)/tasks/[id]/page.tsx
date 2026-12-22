@@ -672,7 +672,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 newestAt={newestCommentAt(data.comments)}
                 people={chat.people}
                 solidSend={free}
-                placeholder={chat.placeholder}
                 forOptions={commentFor}
                 defaultFor={selfOnTask ? null : (commentFor[0]?.id ?? null)}
                 // The large chat's head (⤢, a laptop's): "Edit · chat with Asha", the state, and
@@ -958,11 +957,7 @@ async function chatData({
         self: assignee.memberId === viewerId,
       };
     });
-  const others = people.filter((person) => person.id !== viewerId).map((person) => person.name);
-  // One line, the first name only (the design gate, 23 Oct): "Message Asha…".
-  const placeholder =
-    others.length === 1 ? `Message ${others[0]?.split(/\s+/)[0] ?? ""}…` : "Message…";
-  return { messages, events, firstUnread, unread, people, placeholder };
+  return { messages, events, firstUnread, unread, people };
 }
 
 /** Activity (decision 29): every change as a sentence, ticks collapsed, the newest five first. */
