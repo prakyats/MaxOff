@@ -41,7 +41,8 @@ Main's own files, run on a database whose clock was set to each of the 99 days f
 
 With this branch's files every one of the 99 days passes.
 
-Also: 61, 69, 70 and 71 could deadlock with a scheduled job at any time (`drop trigger` while holding the jobs' tables; seen on 71,
+Also: `handin.spec` "Leave out while uploading stops it at once" was red in 2 of 16 rounds on main: the fake Google finished a
+file whose session had been cancelled. 61, 69, 70 and 71 could deadlock with a scheduled job at any time (`drop trigger` while holding the jobs' tables; seen on 71,
 18 Dec); 81 and 126 could count a job's row. `tests/pgtap-job-locks.test.ts` keeps every file to the rule. In the browser,
 `calendar.spec` "installed: back closes New task" went red when a day three working days ahead falls in the next month.
 

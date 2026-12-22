@@ -376,9 +376,12 @@ export function HandinAdder({
       }
       const current = store.rows.get(key)?.state.state;
       const out = outOfHandin.has(key);
-      // Left out on another device while it waited here, and now chosen again: what waited is let go.
-      if (current === "waiting" && out) stop(taskId, store, key);
-      else if (current === "waiting" || current === "uploading" || current === "paused") continue;
+      if (current === "waiting" || current === "uploading" || current === "paused") {
+        if (!out || store.again.has(key)) continue;
+        // Left out on another device while it was on its way here, and now chosen again: that one is
+        // let go, and this is a new file.
+        stop(taskId, store, key);
+      }
       if (current === "done" && !out) continue;
       startsAgain(taskId, store, key);
       // Left out before and chosen again: a new file of the version.
