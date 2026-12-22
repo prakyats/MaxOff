@@ -28,5 +28,7 @@ export function sentryOptions(runtime: SentryRuntime) {
     beforeBreadcrumb: scrubBreadcrumb,
     enableMetrics: runtime === "client",
     beforeSendMetric: scrubMetric,
+    // The SDK's own tally of what it did not send (with tracing at 0, one for every screen opened).
+    sendClientReports: false,
   };
 }

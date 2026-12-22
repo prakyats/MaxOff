@@ -30,6 +30,12 @@ describe("sentryOptions (ARCHITECTURE §18)", () => {
     expect(sentryOptions("client").beforeSendMetric).toBe(scrubMetric);
   });
 
+  it("sends no tally of what was not sent, from any side", () => {
+    for (const runtime of ["client", "server", "edge"] as const) {
+      expect(sentryOptions(runtime).sendClientReports).toBe(false);
+    }
+  });
+
   it("is on with a DSN and tags the deployment", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
     vi.stubEnv("NEXT_PUBLIC_APP_ENV", "staging");

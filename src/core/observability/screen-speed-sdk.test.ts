@@ -383,6 +383,28 @@ describe("startScreenSpeed", () => {
     expect(new Set(sent.map(({ scope }) => scope)).size).toBe(3);
   });
 
+  it("never troubles the app: a surprise, or Sentry blocked, loses the time and nothing else", async () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    const broken: SpeedSdk<object> = {
+      ...sdk,
+      metrics: {
+        distribution: () => {
+          throw new Error("no metrics here");
+        },
+      },
+      flush: () => Promise.reject(new Error("blocked")),
+    };
+    startScreenSpeed(broken, "v1");
+    startScreenSpeed(sdk, "v1");
+    // Neither the event's sender nor the page hears of it (an error thrown here fails the run).
+    open("/tasks", { from: "http://[" });
+    open("/calendar");
+    putAway();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(taps()).toEqual([["/calendar", 170, 400, "warm"]]);
+  });
+
   it("sends nothing twice, and nothing when nothing was opened", () => {
     const { putAway, bringBack } = browser();
     const { sdk, sent, flush } = recorder();

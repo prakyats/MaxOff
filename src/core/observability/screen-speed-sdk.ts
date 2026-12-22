@@ -54,6 +54,17 @@ function measured(): boolean {
   );
 }
 
+/** Nothing here may reach the app: a browser that surprises the measure loses a time, not a tap. */
+function quietly<Args extends unknown[]>(run: (...args: Args) => void): (...args: Args) => void {
+  return (...args) => {
+    try {
+      run(...args);
+    } catch {
+      // That time is lost.
+    }
+  };
+}
+
 /** In no order: a list in the order the screens were opened is a trail to follow. */
 function shuffled<T>(items: T[]): T[] {
   return items
@@ -85,7 +96,7 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
   /** When the app was last put away, or null if it never was. */
   let hiddenAt = document.visibilityState === "hidden" ? performance.now() : null;
 
-  const send = () => {
+  const send = quietly(() => {
     if (held.length === 0) return;
     for (const { screen, server, ...open } of shuffled(held.splice(0))) {
       const scope = new sdk.Scope();
@@ -93,8 +104,9 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
         sdk.metrics.distribution(name, value, { unit: "millisecond", attributes, scope });
       }
     }
-    void sdk.flush(2_000);
-  };
+    // Offline, or Sentry blocked: nobody is told.
+    sdk.flush(2_000).then(undefined, () => undefined);
+  });
 
   const hold = (open: ScreenOpen | null, screen: string, server: ServerStart) => {
     if (open === null) return;
@@ -114,7 +126,7 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
     });
   };
 
-  const onArrived = (event: Event) => {
+  const onArrived = quietly((event: Event) => {
     const { from, asked, history, ...arrival } = (event as CustomEvent<NavArrival>).detail;
     const { pathname, href } = window.location;
     const finishedAt = performance.now();
@@ -129,24 +141,24 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
     const move = { tappedAt, finishedAt, screen, asked, askedAt };
     waiting = [...waiting.slice(1 - WAITING_MOVES), move];
     settle();
-  };
+  });
 
-  const onLoaded = () => {
+  const onLoaded = quietly(() => {
     const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
     const screen = load ? timedScreen(new URL(load.name).pathname) : null;
     if (!load || screen === null || !measured()) return;
     hold(openFromPageLoad(load, hiddenAt !== null), screen, serverStart(load.serverTiming));
-  };
+  });
 
-  const onHidden = () => {
+  const onHidden = quietly(() => {
     if (document.visibilityState !== "hidden") return;
     hiddenAt = performance.now();
     // An answer still on its way now would be timed with the app away.
     waiting = [];
     send();
-  };
+  });
 
-  const observer = new PerformanceObserver((list) => {
+  const onRecords = quietly((list: PerformanceObserverEntryList) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
       // A request that got no answer (given up for a second tap's, no network) is no record.
       if (entry.name.includes("_rsc=") && entry.responseStart > 0) answers.push(entry);
@@ -154,6 +166,7 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
     settle();
     answers.splice(0, answers.length - REMEMBERED_ANSWERS);
   });
+  const observer = new PerformanceObserver((list) => onRecords(list));
   observer.observe({ type: "resource", buffered: true });
 
   document.addEventListener("visibilitychange", onHidden);

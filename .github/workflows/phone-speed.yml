@@ -2,9 +2,10 @@
 # on the team's own phones beside an earlier one, read from Sentry. By hand only. Read only: it asks
 # Sentry and prints a table; it touches no database, no Worker and no secret but Sentry's.
 #
-# It runs in the `staging` environment for its SENTRY_AUTH_TOKEN (`org:read`), which reads the whole
-# Sentry organisation, production's times included; `production` would ask the Owner to approve
-# every look. The logs are public, so it prints times and never how often a screen was opened.
+# It runs in the `staging` environment for its key to Sentry, which reads the whole organisation,
+# production's times included; `production` would ask the Owner to approve every look. The key is
+# SENTRY_READ_TOKEN (read only, the Owner's steps are in the runbook); without one it tries the
+# deploy's own. The logs are public, so it prints times and never how often a screen was opened.
 name: Phone speed
 
 on:
@@ -40,7 +41,7 @@ jobs:
           sparse-checkout: scripts
       - name: Read the times and compare
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_READ_TOKEN || secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
           HOW: ${{ inputs.how }}

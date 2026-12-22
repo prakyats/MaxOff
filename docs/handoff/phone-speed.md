@@ -61,9 +61,22 @@ Backs are not timed at all: the phone shows them from its memory in 20 to 80 ms,
 first-tap rule was wrong at first** (every tap's time was 0) and the browser spec passed all the same; the live proof below
 caught it, and the spec now reads the tap's time against the test's own clock.
 
+## The advisor's conditions (22 Dec) and where each stands
+| Condition | Where |
+|---|---|
+| Prove the privacy claim on the exact bytes sent, and that no id is shared with an error report | `screen-speed-sdk.test.ts`, "what the SDK sends", through the real SDK |
+| Sentry must not add an address or a person on its side | Every request says `infer_ip: never` and `infer_user_agent: never` (tested). Nothing for the Owner to switch |
+| It must never slow or break a tap | It loads after the page is idle and only listens; every handler is in a `try`, a blocked or offline Sentry is silent (tested); the tap delay below |
+| What "finished" means, the same on every screen | The later of the answer's last byte and the bar going (ARCHITECTURE §18.4). **"No outline left" was dropped:** 34 of 52 loading screens draw their own, which the bar does not know. Left out: a move the app was put away during, one the phone had in memory, a back, one whose request got no answer (offline, given up) |
+| The number of openings below which a screen is not judged | 20: the job says "few" |
+| The small line in Settings or Me | Not here; it belongs to the App speed page |
+| CLAUDE.md's gate says how the day after is compared, and the first two releases | The speed gate's first bullets |
+| Nothing else is sent on a normal visit, and an upgrade cannot switch it back on | One request a visit on a phone, none from a laptop's browser; sessions and the SDK's tally off on every side; `sdk-defaults.test.ts` pins what each side starts by itself |
+| The report job without a new key | It tries the deploys' key, whose scopes `docs/runbooks/secrets.md` gives as enough. A read-only key of its own is better: the Owner's steps are in the runbook ("The key") |
+
 ## Checks
 All on 22 Dec, on this machine, after the second round's fixes and with main 3fce092 merged in:
-- `pnpm check`'s parts, all green: types, lint, format, unit (346 files, 3,775 tests), pgTAP (171 files, 9,185 tests), build
+- `pnpm check`'s parts, all green: types, lint, format, unit (347 files, 3,780 tests), pgTAP (171 files, 9,185 tests), build
   and budgets. First load against main: +0.4 KB a route (0.2 gzipped); no budget raised.
 - **Each guard taken out in turn fails a test:** nine in the first round, sixteen in the second.
 - **The reviewer's fourteen awkward cases** (double taps answered in either order, Retry, a back in the middle, a tap on the
@@ -80,7 +93,10 @@ All on 22 Dec, on this machine, after the second round's fixes and with main 3fc
   another process has the request, hence the 100 ms.
 - **From the icon:** the browser's record of the page load is named after the screen it ended on (`/today`), straight from
   `/?source=pwa` and through the slow launch's own screen alike.
-- Requests to Sentry for the app's opening and three taps: 3 instead of 14, none while a screen was opening.
+- **Requests to Sentry for the app's opening and five screens: one**, when the app is put away (main sends two on every tap).
+- **The tap delay** (`phone-inp.spec`, one browser, turn about on both builds, four times): 56 of 60 pass here, 57 of 60 on
+  main. The middle tap took 128 ms here and 120 there (the browser counts in steps of 8), nine in ten took 176 or less on
+  both, and the slowest 272 here and 320 there: the difference is within the noise.
 - `e2e/phone-speed.spec.ts`: 40 of 40 (four times, 1280 and 375 px).
 - **The navigation specs that share the touched code**, at 1280, 375 and 430 px. `tap-feedback` with one browser, as CI runs
   it: 42 of 42. The rest (refresh, pull-to-refresh, instant-skeleton, view-scroll, back-gesture, launch, freshness) with three

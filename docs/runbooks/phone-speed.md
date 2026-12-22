@@ -33,12 +33,32 @@ judge**; "few" means under 20 openings, not judged, and the day after a release 
 opened often before and **not once since**: broken, moved, or just not opened yet, so open one yourself. It shows times
 and never how often a screen was opened, because this repository's logs are public.
 
-- It needs `SENTRY_AUTH_TOKEN` (GitHub `staging` environment) to have **`org:read`** (`docs/runbooks/secrets.md` says it
-  has). A **403** means it does not: Sentry → Settings → Custom Integrations → a new internal integration with
-  *Organization: Read* only, and its token as that secret (the Owner).
-- **_(Unverified until its first run.)_** Sentry's docs don't show how a metric is named in a median, so the script
-  tries two forms and prints Sentry's own words if it takes neither. Then fix `speedQueries` in
-  `scripts/lib/phone-speed.mjs`; the page below works meanwhile.
+**What it answers, and what to do:**
+
+| It says | It means | Do |
+|---|---|---|
+| "Compared 9 of 14 screens with v4.10.0: none is slower. Held 11 of 14 to the 300 ms cap: none is over it." | A real answer | Nothing: write it in PROGRESS |
+| "Compared … slower: /tasks" or "over it: /calendar" | That screen is slower for the team | "When a screen is slower", below, the same day |
+| "Nothing to compare yet: no screen has 20 openings in both versions." | Too early | Look again tomorrow |
+| "No version before v4.11.0 to compare with." | The first release with the timing: right, once | Wait for the next release |
+| "No times from a released version yet: nothing was judged." | No phone has sent anything | "No times at all", below |
+| "No times in v4.12.0 yet, though opened often in v4.11.0: /my-day." | Broken, moved, or just not opened yet | Open that screen on a phone yourself |
+| A red run, "Sentry gave no times … **401** or **403**" | The key is missing, or may not read | The key, below |
+| A red run, "… **400** …" or "200, but no row of it can be read" | Sentry does not take the query as written | Fix `speedQueries` in `scripts/lib/phone-speed.mjs`; the page below works meanwhile |
+
+**Its first run is the first test of the query.** Sentry's docs don't show how a metric is named in a median, so the script
+tries two forms. Compare one line of its table with the page below ("By hand"): the two medians should agree.
+
+### The key (once, the Owner)
+A key that can only read, so the one the deploys use stays as it is.
+1. sentry.io → the organisation's **Settings** → **Integrations** → **Custom Integrations**. Make a new **internal**
+   integration, name it `MaxOff phone speed`, give it **Organization: Read** and nothing else, and save it.
+2. It shows a token: copy it. (An *organization token* from the Auth Tokens page will not do: it can only upload.)
+3. github.com/prakyats/maxoff → **Settings** → **Environments** → **staging** → **Environment secrets** → **Add
+   environment secret**. Name: `SENTRY_READ_TOKEN`. Value: the token. Save.
+
+_(Sentry's docs of Dec 2026 give that menu and what the key needs; they don't name the buttons, so those may read a little
+differently.)_ Without this key the job tries the deploys' one, which `docs/runbooks/secrets.md` says may read too.
 
 ## By hand, in Sentry
 
