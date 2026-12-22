@@ -47,32 +47,28 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
         </div>
       </div>
 
-      {/* Work: the stages (the brief and the hand-in share the heading and row shape). */}
+      {/* Work: its first block (the files, or the brief: a heading and a line either way). */}
       <div
         aria-hidden
         data-slot="loading-task-work"
         data-view={view}
         className="hidden min-w-0 flex-col gap-2 data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex @max-[50rem]:order-2 @min-[50rem]:flex"
       >
-        {/* v5.0 layout: only the part every task page shares, its first block's head (the
-            Hand-in panel's head row and first line, traced). The type and the stages are not known
-            before the task is, so no button row and no stage rows: the page grows down from here,
-            and a task with no hand-in (a meeting) shows its Brief in this slot, nothing moving
-            (owner's walk 18 Dec, B4). */}
-        {/* Neutral (owner's re-walk, 19 Dec): a heading and a line, no chip and no panel border, so
-            a task with no hand-in never sees a Hand-in box; the same top and height as the panel's
-            head and first line (the borders are kept, transparent). */}
+        {/* Only what every task page shares: the head of its first block, at the sizes of the Uploads
+            place. The type, the files and the stages are not known before the task is, so nothing is
+            drawn under it to move: the page grows down from here, and a task that takes no files (a
+            meeting) shows its Brief in this slot (owner's walk 18 Dec, B4). Neutral (his re-walk,
+            19 Dec): a heading and a line, and its border transparent, so such a task never sees an
+            Uploads box. */}
         <div
-          data-slot="loading-task-handin"
-          className="@container mb-4 flex min-w-0 flex-col rounded-lg border border-transparent"
+          data-slot="loading-task-files"
+          className="mb-4 flex min-w-0 flex-col rounded-lg border border-transparent px-4"
         >
-          <div className="flex min-h-11 items-center gap-2 border-b border-transparent px-3 py-1.5">
-            <Skeleton className="h-4 w-24" />
+          <div className="flex min-h-14 items-center md:min-h-12">
+            <Skeleton className="h-4 w-16" />
           </div>
-          <div className="flex min-w-0 flex-col p-3">
-            <div className="flex h-5 min-w-0 items-center">
-              <Skeleton className="h-3.5 w-full max-w-full" />
-            </div>
+          <div className="flex min-h-11 min-w-0 items-center md:min-h-10">
+            <Skeleton className="h-3.5 w-full max-w-full" />
           </div>
         </div>
       </div>

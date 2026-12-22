@@ -1,0 +1,250 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+
+import type { Result } from "@/core/errors/result";
+import { postInBackground } from "@/core/http/background";
+import { toastResult, toastThrown } from "@/core/ui/toast";
+
+import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
+import type { CleanupOutcome } from "../data/handin";
+import { sameFileKey } from "../domain/files";
+import { isSending, type ListedFile, sentSoFar, uploadRows } from "../domain/rows";
+
+import {
+  addFiles,
+  addingFor,
+  dropUnknown,
+  type Picked,
+  readyEngine,
+  sendAgain,
+  setLeaving,
+  stopSending,
+  useAdding,
+} from "./adding";
+
+/** How long after a file's end the page is read again, so a folder's many ends make one read. */
+const SETTLE_MS = 1500;
+
+/**
+ * A task's files as the card and its panel show them, and what can be done with them: the server's list
+ * and this device's own in one (`uploadRows`), kept live while MaxOff stays open.
+ */
+export function useFiles({
+  taskId,
+  onBehalfOf,
+  listed,
+  mayAdd,
+}: {
+  taskId: string;
+  onBehalfOf: string | null;
+  /** The version in view, as the server has it; its left-out files too. */
+  listed: readonly ListedFile[];
+  mayAdd: boolean;
+}) {
+  const router = useRouter();
+  const { files, leaving, hold } = useAdding(taskId, onBehalfOf);
+  const rows = useMemo(
+    () => uploadRows({ listed, sending: files.values(), leaving }),
+    [listed, files, leaving],
+  );
+  const sending = isSending(files.values());
+  /** Files whose Put back or Try again is on its way. */
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+
+  // The engine's code comes in while nothing is happening, so the first pick starts at once.
+  useEffect(() => {
+    if (mayAdd) readyEngine();
+  }, [mayAdd]);
+
+  // A file's end reads the page again: its name in Drive and Mark done's line are the server's.
+  useEffect(() => {
+    const adding = addingFor(taskId, onBehalfOf);
+    let timer: number | null = null;
+    const settle = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => router.refresh(), SETTLE_MS);
+    };
+    adding.settled.add(settle);
+    return () => {
+      adding.settled.delete(settle);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [taskId, onBehalfOf, router]);
+
+  // Closing MaxOff would stop it: the browser asks first.
+  useEffect(() => {
+    if (!sending) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sending]);
+
+  function add(chosen: readonly File[]) {
+    const known = listed.filter((file) => file.state === "done" && !leaving.has(file.id));
+    const picked = addFiles(addingFor(taskId, onBehalfOf), chosen, {
+      inDrive: new Set(known.map((file) => sameFileKey(file))),
+      out: new Set(
+        listed
+          .filter((file) => file.state === "left_out" || file.state === "missing_in_drive")
+          .map((file) => file.id),
+      ),
+    });
+    const said = pickedWords(picked);
+    if (said) toast(said);
+  }
+
+  /** ✕, once its question is answered (or at once, while the server doesn't know the file yet). */
+  async function leaveOut(key: string): Promise<void> {
+    const adding = addingFor(taskId, onBehalfOf);
+    const row = rows.find((one) => one.key === key);
+    // The id may have come in since the row was drawn.
+    const id = adding.files.get(key)?.id ?? row?.id ?? null;
+    if (id === null) return dropUnknown(adding, key);
+    setLeaving(adding, id, true);
+    stopSending(adding, key);
+    let result: Result<CleanupOutcome>;
+    try {
+      result = await leaveOutFile({ fileId: id, onBehalfOf });
+    } catch (error) {
+      // It never reached MaxOff: the file is still there, and its question says so.
+      setLeaving(adding, id, false);
+      throw error;
+    }
+    if (!result.ok) setLeaving(adding, id, false);
+    const name = row?.driveName ?? row?.name ?? "The file";
+    sayOutcome(name, result, () => void putBack(id, name));
+  }
+
+  const putBack = (id: string, name: string) =>
+    finishing(id, name, () => putBackFile({ fileId: id, onBehalfOf }));
+  /** Try again: a trash, a stop or a Put back that Drive refused. */
+  const finishCleanup = (id: string, name: string) =>
+    finishing(id, name, () => retryFileCleanup({ fileId: id, onBehalfOf }));
+
+  async function finishing(id: string, name: string, run: () => Promise<Result<CleanupOutcome>>) {
+    setBusy((now) => new Set(now).add(id));
+    try {
+      const result = await run();
+      if (result.ok && result.data.step === "untrash" && result.data.ok) {
+        setLeaving(addingFor(taskId, onBehalfOf), id, false);
+      }
+      sayOutcome(name, result);
+    } catch (error) {
+      toastThrown(error);
+    } finally {
+      setBusy((now) => new Set([...now].filter((one) => one !== id)));
+    }
+  }
+
+  function sayOutcome(name: string, result: Result<CleanupOutcome>, undo?: () => void) {
+    if (!result.ok) {
+      toastResult(result);
+      return;
+    }
+    const said = outcomeWords(name, result.data);
+    if (!said.ok) toast.error(said.text);
+    else {
+      toast.success(
+        said.text,
+        undo && result.data.step === "trash"
+          ? { duration: 6000, action: { label: "Put back", onClick: undo } }
+          : undefined,
+      );
+    }
+    router.refresh();
+  }
+
+  return {
+    rows,
+    /** The files picked on this visit, by their rows' keys. */
+    recent: useMemo(() => new Set(files.keys()), [files]),
+    hold,
+    sending,
+    soFar: sentSoFar(files.values()),
+    add,
+    again: (keys: readonly string[]) => sendAgain(addingFor(taskId, onBehalfOf), keys),
+    leaveOut,
+    putBack,
+    finishCleanup,
+    busy,
+  };
+}
+
+export type Files = ReturnType<typeof useFiles>;
+
+/** What a pick says beyond its rows: files that were in already, and a folder's hidden ones. */
+function pickedWords({ already, hidden }: Picked): string | null {
+  const said: string[] = [];
+  if (already.length === 1) said.push(`${already[0]} is already in.`);
+  else if (already.length > 1) said.push(`${already.length} files were already in.`);
+  if (hidden > 0) said.push(`${hidden} hidden ${hidden === 1 ? "file" : "files"} skipped.`);
+  return said.length > 0 ? said.join(" ") : null;
+}
+
+/** What Drive did (or refused) after Leave it out, Put back or Try again (owner 18 Dec 2026). */
+export function outcomeWords(name: string, outcome: CleanupOutcome): { ok: boolean; text: string } {
+  const said = (ok: boolean, text: string) => ({ ok, text });
+  switch (outcome.step) {
+    case "none":
+      return said(true, `${name} left out`);
+    case "trash":
+      if (outcome.gone) return said(true, `${name} is left out. It was no longer in Drive.`);
+      if (outcome.checkDrive)
+        return said(
+          false,
+          `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
+        );
+      return outcome.ok
+        ? said(true, "Moved to Drive's trash")
+        : said(
+            false,
+            `${name} is left out, but Drive didn't move it to the trash. Try again on the file.`,
+          );
+    case "untrash":
+      if (outcome.gone)
+        return said(
+          false,
+          `${name} is no longer in Drive, so it stays left out. Add it again to hand it in; the task can be marked done without it.`,
+        );
+      if (outcome.checkDrive)
+        return said(
+          false,
+          `${name} is still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back.`,
+        );
+      return outcome.ok
+        ? said(true, `${name} is back`)
+        : said(false, `Drive didn't put ${name} back. Tap Put back to try again.`);
+    case "cancel":
+      if (outcome.gone || outcome.ok) return said(true, `${name} left out`);
+      if (outcome.checkDrive)
+        return said(
+          false,
+          `${name} is left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.`,
+        );
+      return said(
+        false,
+        `${name} is left out, but Drive didn't stop its upload. Try again on the file.`,
+      );
+  }
+}
+
+/**
+ * "Removed in Drive": asked once a reviewer has the files handed in on screen, never on the page's first
+ * render (WORKFLOWS §5C); the page is read again only when Google answered for some file.
+ */
+export function useDriveCheck(taskId: string, on: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void postInBackground<{ checked: number }>("/api/handin/check", { taskId }).then((result) => {
+      if (live && result.ok && result.data.checked > 0) router.refresh();
+    });
+    return () => {
+      live = false;
+    };
+  }, [taskId, on, router]);
+}

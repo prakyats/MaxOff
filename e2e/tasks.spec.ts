@@ -861,7 +861,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(done).toBeHidden();
       await expect(card).toContainText("Waiting for check");
 
-      const link = page.locator('[data-slot="handin-version-note"] a');
+      const link = page.locator('[data-slot="task-hand-in-note"] a');
       await expect(link).toHaveAttribute("href", "https://drive.google.com/drive/folders/abc123");
       await expect(link).toHaveAttribute("rel", "noopener noreferrer");
       await expect(link).toHaveAttribute("target", "_blank");
@@ -919,7 +919,7 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, admin.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="handin-version-note"] a')).toHaveAttribute(
+      await expect(page.locator('[data-slot="task-hand-in-note"] a')).toHaveAttribute(
         "href",
         "https://example.com/carousel",
       );
@@ -977,8 +977,8 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, staff.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       const card = summary(page);
-      // v5.0 layout: on a type with hand-in the reason leads the Hand-in panel, pinned to v1.
-      await expect(page.locator('[data-slot="handin-change-reason"]')).toContainText(
+      // On a type that takes files, what was asked for leads their place (v5.5).
+      await expect(page.locator('[data-slot="uploads-asked"]')).toContainText(
         "Use the new logo colours",
       );
       await expect(card.locator('[data-slot="task-deadline"]')).toHaveAttribute(

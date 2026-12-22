@@ -37,8 +37,8 @@ describe("Settings → Task types (4C)", () => {
       "Event · on the calendar · asks for a location",
     );
     expect(taskTypeLine(type({ kind: "event" }))).toBe("Event · not on the calendar");
-    // v5.0 "Has hand-in": said only when off.
-    expect(taskTypeLine(type({ hasHandin: false }))).toBe("Normal · no hand-in");
+    // "Takes files": said only when off.
+    expect(taskTypeLine(type({ hasHandin: false }))).toBe("Normal · no files");
   });
 
   it("says what a type asks for in New task's list, from its data and never its name (v6.0)", () => {
@@ -106,7 +106,7 @@ describe("Settings → Task types (4C)", () => {
       color: "#2563eb",
       defaultReminders: [],
     });
-    // v5.0 "Has hand-in": on unless turned off, for every kind; an edit must say which.
+    // "Takes files": on unless turned off, for every kind; an edit must say which.
     expect(
       addTaskTypeSchema.parse({ name: "Call", kind: "normal", hasHandin: false }).hasHandin,
     ).toBe(false);

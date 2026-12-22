@@ -541,7 +541,7 @@ task_types           id, org_id, name, kind task_type_kind, shows_on_calendar bo
                      has_location bool, default_reminders jsonb, color, icon, position,
                      is_system, archived_at, created_at, updated_at,
                      has_handin bool not null default true
-                     -- has_handin (v5.0 "Has hand-in", owner 25 Nov 2026; migration
+                     -- has_handin ("Takes files" since v5.5; v5.0 "Has hand-in", owner 25 Nov 2026; migration
                      -- 20261217165439_v50_handin_files, pgTAP 187): its tasks take hand-in files (the Files
                      -- card, handin_file_start; app.task_type_has_handin). Every kind; on for every
                      -- existing type and by default for new ones; the Owner turns it off in Settings ->

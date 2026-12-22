@@ -14,6 +14,7 @@ import {
   hydrated,
   insertAs,
   memberIdOf,
+  noFilesType,
   ownSession,
   removeClientFixture,
   removeRequestsTitled,
@@ -205,9 +206,8 @@ const TASK_WRITE: Point = {
 const TASK_WORK: Record<string, Point> = {
   ...TASK_VIEWS,
   "first section": {
-    // The Hand-in panel's head row (inside its border) on both.
-    held: '[data-slot="loading-task-work"] > :first-child > :first-child',
-    settled: '[data-slot="task-panel-work"] > section:first-child > :first-child',
+    held: '[data-slot="loading-task-files"]',
+    settled: '[data-slot="task-panel-work"] [data-slot="uploads-place"]',
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
   // stages are not known before the task, so nothing below it is drawn to move.
@@ -215,13 +215,13 @@ const TASK_WORK: Record<string, Point> = {
 };
 
 /**
- * A task with no hand-in (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
+ * A task that takes no files (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
  * and the Brief starts where it did; nothing above it moves (the glance, the views' bar).
  */
 const TASK_MEETING: Record<string, Point> = {
   ...TASK_VIEWS,
   "first block": {
-    held: '[data-slot="loading-task-handin"]',
+    held: '[data-slot="loading-task-files"]',
     settled: '[data-slot="task-brief"]',
   },
 };
@@ -248,10 +248,10 @@ const ME_WITH_PAGES: Record<string, Point> = {
 };
 
 /**
- * The task page traces its Hand-in panel (v5.0 layout) as the team meets it: the studio Drive
- * connected, so the Crew's open version shows the add row. With no Drive the panel says handing in
- * is off instead (a taller, rarer shape), and which one a run met depended on whether a Drive spec
- * had run before it (CI run 50238129179). Added only when there is none (as `guide-shots.ts`);
+ * The task page traces its Uploads place (v5.5) as the team meets it: the studio Drive connected, so
+ * whoever works on the task has Upload files. With no Drive the place says so instead (a rarer
+ * shape), and which one a run met depended on whether a Drive spec had run before it (CI run
+ * 50238129179). Added only when there is none (as `guide-shots.ts`);
  * nothing is deleted under a spec running beside this one.
  */
 async function studioDriveConnected(): Promise<void> {
@@ -839,13 +839,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "task page",
-    // The Owner's "needed" line names the Staff member and may take two lines on a phone.
+    // The line on where the task stands names the Staff member and may take two lines on a phone.
     trace: TASK_GLANCE,
   },
   {
     role: "staff",
     path: "/tasks/:task",
-    name: "/tasks/:task (no hand-in)",
+    name: "/tasks/:task (takes no files)",
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "meeting page",
@@ -1306,29 +1306,14 @@ async function makeFixture(
     });
     return { remove: () => removeTemplatesNamed(prefix) };
   }
-  // A task whose type takes no hand-in (owner's walk 18 Dec, B4): its Brief takes the skeleton's
-  // first block, nothing above it moving. The type is made once and kept (nothing is deleted under
-  // a spec running beside this one).
+  // A task whose type takes no files (owner's walk 18 Dec, B4): its Brief takes the skeleton's
+  // first block, nothing above it moving.
   if (fixture === "meeting page") {
-    const typeName = "Loading check (no hand-in)";
-    let [type] = await serviceSelect<{ id: string }>(
-      `task_types?name=eq.${encodeURIComponent(typeName)}&select=id`,
-    );
-    if (!type) {
-      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-      type = await serviceInsert<{ id: string }>("task_types", {
-        org_id: org!.id,
-        name: typeName,
-        kind: "normal",
-        has_handin: false,
-        position: 91,
-      });
-    }
     const title = `${prefix.slice(0, 2)}${shortTag(prefix)}m`;
     const meeting = await rpcAs<string>(owner.email, owner.password, "task_create", {
       title,
       description: "Agenda: the reel's music.",
-      task_type_id: type.id,
+      task_type_id: await noFilesType(),
       client_id: null,
       priority: "medium",
       due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
