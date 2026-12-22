@@ -69,4 +69,16 @@ One must-fix and four smaller points, all settled in the branch; nothing private
 | "Never blocked" in the notes, and a download that hangs kept its turn | "never for good"; a turn ends after two seconds |
 
 ## Checked
-@@CHECKED@@
+- **`pnpm check` on the final contents**, on a fresh database (e38341df; only the walk's scripts and this file changed after
+  it): typecheck, lint, format, 3,864 unit tests, 9,231 pgTAP assertions, build, budgets.
+- **The last pieces' database tests** (55, 64, 145, 186, 188, 204) also on ten awkward dates, month ends and Sundays: all pass.
+- **Browser, three widths.** A wide run before main came in: 1,648 passed, 13 red, all explained: 8 needed file storage, 3 met
+  other specs' leftovers or a line that is short on main too (IDEAS), 1 was two workers sharing one task, 1 was a real fault of
+  main's (the client's name in the Client work report), fixed. Then the touched specs on the final build: 757 passed, 148
+  skipped by design, and one red that only two workers side by side can make (one removes the other's task; 24 of 24 with one
+  worker, as CI runs it). With file storage: hand-in 33 passed, the client logo and receipts too, also run by the Uploads
+  backend builder.
+- **Red without the fix:** the three tests the review added fail on a build without them; the refused chat message, the
+  report's name and the large-text rows also fail on main.
+- **`e2e/walks/v4102.walk.ts`** on the local build as Owner, Admin and Crew, and `v4102-items.walk.ts`, which makes what the
+  Owner's walk needs on staging (staff, then owner, then staff).
