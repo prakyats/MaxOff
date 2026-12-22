@@ -89,6 +89,8 @@ export function startEngine(adding: Adding): UploadEngine {
         // The file this carries on with: somebody may have left it out while it was sent, or waited.
         ...(file?.id ? { fileId: file.id } : {}),
       });
+      // Stopped and picked again since: this answers the pick before, and the new one asks for itself.
+      if (adding.items.get(item.key) !== item) return { refused: "left_out" };
       if (!result.ok) return { refused: "stopped" };
       const answer = result.data;
       if (answer.kind === "open" || answer.kind === "wait") {

@@ -146,7 +146,7 @@ vi.mock("@/core/upload", async (original) => ({
   },
 }));
 
-const { addFiles, addingFor, dropUnknown, sendAgain, stopSending } =
+const { addFiles, addingFor, dropUnknown, sendAgain, settleLeaving, stopSending } =
   await import("../components/adding");
 const { uploadRows } = await import("../domain/rows");
 // It loads after the page there; here it is ready, so no test waits for the import.
@@ -372,6 +372,50 @@ describe("sending files to a task", () => {
     // Picked again after all: a new file, on its way like any other.
     addFiles(adding(), [photo("draft.mp4")], nothing);
     await until("in", () => status("draft.mp4") === "in");
+  });
+
+  it.each(["waits for Google", "is sent"])(
+    "left out by somebody else while it %s: it stops as the page says so, and picked again it is a new file",
+    async (how) => {
+      const go = hold();
+      world.busy = how === "waits for Google";
+      addFiles(adding(), [photo("draft.mp4")], nothing);
+      await until("MaxOff knows it", () => adding().files.get(keyOf("draft.mp4"))?.id !== null);
+      const first = row("draft.mp4").id;
+      leaveOut("draft.mp4");
+      settleLeaving(adding(), [first]);
+      expect(shown()).toEqual([]);
+      expect(anySending()).toBe(false);
+
+      addFiles(adding(), [photo("draft.mp4")], { inDrive: new Set(), out: new Set([first]) });
+      world.busy = false;
+      go();
+      await until("in", () => status("draft.mp4") === "in", 1000);
+      expect(world.rows.map((one) => one.state)).toEqual(["left_out", "done"]);
+    },
+  );
+
+  it("picked again while MaxOff still answers for the one before: that answer changes nothing", async () => {
+    world.busy = true;
+    addFiles(adding(), [photo("draft.mp4")], nothing);
+    await until("Google's pause", () => adding().view.hold === "busy");
+    const first = row("draft.mp4").id;
+    // It asks again by itself. Before the answer comes it is left out elsewhere, and picked again here.
+    const answer = hold("answers");
+    const asked = world.starts;
+    await until("asked again", () => world.starts > asked, 5000);
+    leaveOut("draft.mp4");
+    settleLeaving(adding(), [first]);
+    addFiles(adding(), [photo("draft.mp4")], nothing);
+    world.busy = false;
+    const ids: (string | null)[] = [];
+    adding().listeners.add(() => ids.push(adding().files.get(keyOf("draft.mp4"))?.id ?? null));
+    answer();
+    await until("in", () => status("draft.mp4") === "in", 1000);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(ids).not.toContain(first);
+    expect(world.rows.map((one) => one.state)).toEqual(["left_out", "done"]);
+    expect(world.starts).toBe(asked + 2);
   });
 
   it("in Drive already, by a colleague a moment ago: the card is told which", async () => {

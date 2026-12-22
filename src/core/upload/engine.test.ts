@@ -808,6 +808,26 @@ describe("the upload engine", () => {
       expect(h.opened).toHaveLength(1);
     });
 
+    it("isn't stopped by the late answer to its try before, which was cancelled", async () => {
+      const h = harness();
+      let answer: () => void = () => undefined;
+      h.openSession.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = () => resolve({ refused: "limit" }))),
+      );
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.openSession.mock.calls.length === 1);
+      h.engine.cancel("a");
+      // Chosen again, and waiting for its turn, when that answer comes.
+      h.engine.pause();
+      h.engine.add([itemOf("a", 100)]);
+      answer();
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((next) => setImmediate(next));
+      expect(h.last("a")).toEqual({ state: "waiting" });
+      h.engine.resume();
+      await until(() => h.last("a")?.state === "done");
+      expect(h.openSession).toHaveBeenCalledTimes(2);
+    });
+
     it("starts once after a failure: its own automatic retry stops", async () => {
       const h = harness();
       let broken = true;
