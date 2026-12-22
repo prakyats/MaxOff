@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { animationsSettled, expectNoHorizontalScroll, expectSettled, hydrated } from "../helpers";
 import { HOME, justLooking } from "./role";
+import { otherErrors, watch419 } from "./script-errors";
 
 /**
  * v4.10.2 "Every tap counts", walked on its branch preview as the walk's role
@@ -43,8 +44,8 @@ test.beforeEach(async ({ page }) => {
 test("tapped the moment they can be, the tabs open one after the other, never on an empty page", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors = otherErrors(page);
+  const seen419 = await watch419(page);
   const emptyFrames = await watchForEmptyPage(page);
   await page.goto(HOME, { waitUntil: "commit" });
   for (const path of ["/tasks", "/calendar", HOME]) {
@@ -55,6 +56,7 @@ test("tapped the moment they can be, the tabs open one after the other, never on
   await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
   expect(await emptyFrames(), "frames with nothing under the title bar").toBe(0);
   expect(errors, "no script on the way threw").toEqual([]);
+  expect((await seen419()).stayed, "no page that stayed was cut short").toBe(0);
 });
 
 test("a back arrow pressed while the page loads, and let go when it is there, goes back", async ({

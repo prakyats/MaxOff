@@ -1,15 +1,16 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { addISTDays, formatIST, istDayStart, istInstant, todayIST } from "../../src/core/time";
-import { expectSettled, hydrated } from "../helpers";
+import { expectAmountsWhole, expectOneRightEdge, expectSettled, hydrated } from "../helpers";
 import { asMember } from "./as-member";
 import { justLooking } from "./role";
 
 /**
  * The steps of the Owner's walk of v4.10.2 that save something (docs/handoff/fix-taps-text-walk.md:
- * 2, 3, 4, 6 and 7), done for real on the preview before the Owner does them. Everything it uses is
+ * 2, 3, 4, 6 and 7), done for real on the preview before the Owner does them, and the look at
+ * Revenue (8). Everything it uses is
  * its own, named "Walk <commit>", so the Owner's "WALK v4102" items stay as they are. Run it as
- * `staff` (asks for two days of leave), `owner` (steps 2, 3, 4 and 7, and the tasks step 6 needs),
+ * `staff` (asks for two days of leave), `owner` (steps 2, 3, 4, 7 and 8, and the tasks step 6 needs),
  * `staff` (step 6), and `owner` once more, which cancels what is left. A step already done is skipped.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
@@ -264,6 +265,17 @@ test.describe("as the Owner", () => {
     await page.reload();
     await expect(row).toHaveCount(0, { timeout: 10_000 });
     expect(await state()).toBe("approved");
+  });
+
+  test("8. Revenue: every amount is whole, and a list's amounts end in one line", async ({
+    page,
+  }, info) => {
+    test.skip(onPhone(info), "a laptop's step");
+    await open(page, "/reports/revenue");
+    await expectAmountsWhole(page.locator("#main"));
+    await expectOneRightEdge(page.locator('[data-slot="revenue-category-figure"]'));
+    const clients = page.locator('[data-slot="revenue-client-figure"]');
+    if ((await clients.count()) > 1) await expectOneRightEdge(clients);
   });
 
   test("afterwards: what this walk made is cancelled", async ({ page }, info) => {

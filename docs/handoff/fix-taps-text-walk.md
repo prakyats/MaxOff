@@ -1,4 +1,4 @@
-# MaxOff v4.10.2 "Every tap counts": the Owner's walk (seven steps, about 5 minutes)
+# MaxOff v4.10.2 "Every tap counts": the Owner's walk (eight steps, about 6 minutes)
 
 Use the **preview** of this release, never the live app, and only the staging test sign-ins.
 
@@ -25,6 +25,8 @@ Each step: **do this → you should see this.**
 ## On a laptop, as Owner
 7. **Approvals → Approve the other one, then press F5 at once** → a second or two after the reload it is gone from the
    list, and it is approved.
+8. **Reports → Revenue: look at By category and By client** → every amount is whole, to its last digit, and the amounts of a list end in
+   one line, under each other.
 
 ## The morning after the release
 At 08:00 your morning message arrives, as a notification and an email. It can't be tried on the preview.

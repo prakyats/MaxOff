@@ -23,6 +23,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   nothing changes.
 
 ### What the Owner will notice
+- **Amounts on Revenue are whole, and line up.** On a laptop, amounts of ₹1 lakh and more lost their last digit in By
+  category and By client.
 - **Your 08:00 morning message now arrives,** every day, by notification and email: how many decisions wait for you, who is
   behind, and one line on yesterday. It was approved on 30 Nov, but nothing was starting it. The first one comes the
   morning after this release.
