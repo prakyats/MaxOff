@@ -12,6 +12,11 @@
   // `worker/index.js` re-exports OpenNext's handler (`.open-next/worker.js`, from
   // `pnpm build:worker`) and adds the `scheduled` handler for the cron triggers (task 3.3).
   "main": "worker/index.js",
+  // No `__name(...)` wrappers (20 Dec 2026): wrangler's esbuild keeps function names by wrapping
+  // every function, and next-themes writes one of them into the page as an inline <script>
+  // (`fn.toString()`), where `__name` does not exist: "__name is not defined" on every page,
+  // so the theme script never ran. The bundle is not minified, so names stay as written anyway.
+  "keep_names": false,
   // Cron triggers (ARCHITECTURE §11, WORKFLOWS §8 "worker" jobs): each expression is mapped
   // to its `/api/cron/<job>` route in `worker/index.js`; the route checks CRON_SECRET (a
   // Worker secret). Inheritable, and repeated in each environment on purpose so the schedule

@@ -540,7 +540,9 @@ function FileRow({
   const left = file.state === "left_out";
   const note = left
     ? file.checkDrive
-      ? "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash."
+      ? file.cleanup === "untrash"
+        ? "Still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back."
+        : "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash."
       : file.cleanupFailed
         ? file.cleanup === "untrash"
           ? "Drive didn't put it back yet."
@@ -616,7 +618,11 @@ function FileRow({
           onBehalfOf={onBehalfOf}
           uploading={file.state === "uploading" || file.state === "failed"}
         />
-      ) : left && file.cleanupFailed && !file.checkDrive && canRetry ? (
+      ) : left &&
+        file.cleanupFailed &&
+        // A Put back can work once the file is right in Drive again; a trash would find the same.
+        (!file.checkDrive || file.cleanup === "untrash") &&
+        canRetry ? (
         <HandinRetryCleanup fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
       ) : left && file.trashedAt && file.cleanup === null && canPutBack ? (
         <HandinPutBack fileId={file.id} name={name} onBehalfOf={onBehalfOf} />

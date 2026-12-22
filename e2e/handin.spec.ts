@@ -85,13 +85,22 @@ async function started(taskId: string): Promise<void> {
   await rpcAs(staff.email, staff.password, "task_start", { task_id: taskId });
 }
 
-/** A file already in Drive for the open version (what a finished upload leaves). */
+/** A file already in Drive for the open version (what a finished upload leaves): the row, and the
+ * file itself in the fake Drive, by the name MaxOff gives it there. */
 async function fileInDrive(
   taskId: string,
   name: string,
   size: number,
   addedBy: string,
 ): Promise<void> {
+  const parent = "e2e-folder-v1";
+  const id = `e2e-${taskId.slice(0, 8)}-${name.replace(/\W/g, "")}`;
+  for (const item of [
+    { id: parent, name: "the task's folder", size: 0, parents: ["fake-root"] },
+    { id, name: `v1 - ${name}`, size, parents: [parent] },
+  ]) {
+    await fakeGoogle(`add/${encodeURIComponent(JSON.stringify(item))}`);
+  }
   await serviceInsert("handin_files", {
     org_id: await orgId(),
     task_id: taskId,
@@ -102,8 +111,8 @@ async function fileInDrive(
     size_bytes: size,
     state: "done",
     account_sub: ACCOUNT,
-    drive_parent_id: "e2e-folder-v1",
-    drive_file_id: `e2e-${taskId.slice(0, 8)}-${name.replace(/\W/g, "")}`,
+    drive_parent_id: parent,
+    drive_file_id: id,
     done_at: systemClock().toISOString(),
     check_kind: "size_only",
   });
@@ -669,6 +678,58 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
       card(page).locator('[data-slot="handin-local-file"]', { hasText: "big.jpg" }),
     ).toHaveCount(0);
     await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+    // A finish call that still arrives changes nothing in Drive.
+    const [left] = await serviceSelect<{ id: string }>(
+      `handin_files?task_id=eq.${taskId}&select=id`,
+    );
+    const folder = (await fakeState()).files.find((f) => f.id.startsWith("folder-"));
+    const late = await page.request.post("/api/handin/finish", {
+      data: { fileId: left!.id, driveFileId: folder!.id, localMd5: null },
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(await late.json()).toMatchObject({ ok: true, data: { state: "failed" } });
+    expect((await fakeState()).files.filter((f) => f.trashed)).toEqual([]);
+  });
+
+  test("Put back when Drive no longer has the file: nothing moves and the row says so; Try again works once it is there", async ({
+    page,
+  }, info) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}emptied`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await addThroughPanel(page, [{ name: "gone.jpg", bytes: 1500 }]);
+    await inDrive(page, "v1 - gone.jpg");
+    const row = card(page).locator('[data-slot="handin-file"]:visible', {
+      hasText: "v1 - gone.jpg",
+    });
+    await row.getByRole("button", { name: "Leave out v1 - gone.jpg" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Leave out v1 - gone.jpg?" })
+      .getByRole("button", { name: "Move to trash" })
+      .click();
+    await expect.poll(async () => (await fakeFile("v1 - gone.jpg"))?.trashed).toBe(true);
+    const inTrash = await fakeFile("v1 - gone.jpg");
+
+    // Drive's trash was emptied: there is nothing to put back.
+    await fakeGoogle(`remove/${inTrash!.id}`);
+    await card(page).locator('[data-slot="handin-show-all"]').click();
+    await row.getByRole("button", { name: "Put back v1 - gone.jpg" }).click();
+    await expect(
+      page.locator("[data-sonner-toast]", { hasText: "so it put nothing back" }),
+    ).toBeVisible();
+    await expect(row.locator('[data-slot="handin-file-note"]')).toHaveText(
+      "Still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back.",
+    );
+
+    // There again: Try again brings it back into the version.
+    await fakeGoogle(`unremove/${inTrash!.id}`);
+    await row.getByRole("button", { name: "Try again for v1 - gone.jpg" }).click();
+    await expect.poll(async () => (await fakeFile("v1 - gone.jpg"))?.trashed).toBe(false);
+    await inDrive(page, "v1 - gone.jpg");
   });
 
   test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({
