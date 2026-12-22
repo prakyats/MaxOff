@@ -177,6 +177,15 @@ describe("what a row says", () => {
     expect(rowsOf([listed("a.mp4", { state: "failed" })])[0]!.sendAgain).toBe(false);
   });
 
+  it("says who refused a file that can't be sent again", () => {
+    const why = (reason: string) =>
+      rowsOf([], [sending("a.mp4", { state: "failed", reason, canRetry: false })])[0]!.why;
+    expect(why("unreadable: the file could not be read")).toBe(
+      "This device couldn't read it. Add it again.",
+    );
+    expect(why("Google refused the file (403)")).toBe("Google refused it. Add it again.");
+  });
+
   it("believes the server when the file arrived damaged", () => {
     const [row] = rowsOf(
       [listed("a.mp4", { id: "f1", state: "failed", failedReason: "damaged" })],

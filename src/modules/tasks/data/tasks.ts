@@ -96,7 +96,7 @@ export type TaskTypeRow = Pick<
   | "default_reminders"
   | "color"
 > & {
-  /** v5.0 "Has hand-in"; `templates_library()` carries no such column (read as on). */
+  /** "Takes files"; `templates_library()` carries no such column (read as on). */
   has_handin?: boolean;
 };
 

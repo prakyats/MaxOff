@@ -375,9 +375,9 @@ function Head({
   return (
     <header className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 md:min-h-12">
       <h2 className="text-sm font-semibold">
-        Uploads
+        Uploads{" "}
         {version !== null ? (
-          <span className="text-muted-foreground ml-1.5 font-normal">v{version}</span>
+          <span className="text-muted-foreground ml-0.5 font-normal">v{version}</span>
         ) : null}
       </h2>
       <span className="ml-auto flex items-center gap-4">

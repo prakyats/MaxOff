@@ -138,7 +138,11 @@ function sendStanding(send: SendState): Standing {
     case "failed":
       return standing("failed", {
         sendAgain: send.canRetry,
-        why: send.canRetry ? null : "This device couldn't read it. Add it again.",
+        why: send.canRetry
+          ? null
+          : send.reason.startsWith("unreadable")
+            ? "This device couldn't read it. Add it again."
+            : "Google refused it. Add it again.",
       });
     case "refused":
       return standing("not_added", {

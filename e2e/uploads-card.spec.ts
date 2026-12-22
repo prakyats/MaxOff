@@ -1,4 +1,6 @@
-import type { Page, TestInfo } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+
+import type { Browser, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -12,6 +14,7 @@ import {
   removeTasksTitled,
   rpcAs,
   runInstalled,
+  type SessionRole,
   serviceDelete,
   serviceInsert,
   serviceSelect,
@@ -22,12 +25,13 @@ import {
 } from "./helpers";
 
 /**
- * The Uploads card on a task's Work view (v4.5, WORKFLOWS §5B.1, §5B.3, §5B.5; the approved
- * sample §1, §5, §6). It needs the studio's Drive connection, one row per organisation, so this
- * file runs in the serial organisation-wide chain with drive-settings (`WORKING_HOURS_SPECS`,
- * playwright.config.ts). Nothing reaches Google: the stored token is a placeholder, the seeded
- * files were "checked in Drive" a moment ago (so the sheet's Drive check claims none of them),
- * and the link's key is the run's throwaway `UPLOAD_LINK_KEY`.
+ * The upload link on a task's one Uploads place (v4.5, WORKFLOWS §5B; one place since v5.5, approved by
+ * the owner on 22 Dec 2026): the question "Where are the files now?", making and copying the link, who
+ * is sending and how far they are, its end, and what each role sees of it. Adding files oneself is
+ * `handin.spec.ts`. It needs the studio's Drive connection, one row per organisation, so this file runs
+ * in the serial organisation-wide chain (`WORKING_HOURS_SPECS`, playwright.config.ts). Nothing reaches
+ * Google: the stored token is a placeholder, the seeded files were "checked in Drive" a moment ago (so
+ * the sheet's Drive check claims none of them), and the link's key is the run's throwaway one.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -88,8 +92,8 @@ async function connectDrive(): Promise<void> {
   });
 }
 
-/** The Admin makes a task for the seeded Crew member: the Admin is its creator (Q1). */
-async function adminTask(title: string, days = 3): Promise<string> {
+/** The Admin makes a task for the seeded Crew member: the Admin is its creator (Q1), the Owner decides. */
+async function adminTask(title: string): Promise<string> {
   const staffId = await memberIdOf(staff.email);
   return rpcAs<string>(admin.email, admin.password, "task_create", {
     title,
@@ -97,7 +101,7 @@ async function adminTask(title: string, days = 3): Promise<string> {
     task_type_id: await taskTypeId("Normal"),
     client_id: null,
     priority: "medium",
-    due_at: istInstant(addISTDays(todayIST(), days), "18:00"),
+    due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
     assignee_ids: [staffId],
     primary_owner_id: staffId,
     approving_admin_id: null,
@@ -105,131 +109,220 @@ async function adminTask(title: string, days = 3): Promise<string> {
   });
 }
 
-/** A link on the task, made by the Admin (unsealed: nobody uploads through it here). */
-async function linkOn(taskId: string): Promise<string> {
-  return rpcAs<string>(admin.email, admin.password, "upload_link_create", { p_task_id: taskId });
+/** The Owner's own task: they do it, so they have every way to add. */
+async function ownersTask(title: string): Promise<string> {
+  const ownerId = await memberIdOf(owner.email);
+  return rpcAs<string>(owner.email, owner.password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+    assignee_ids: [ownerId],
+    primary_owner_id: ownerId,
+    approving_admin_id: null,
+    stages: ["Shoot"],
+  });
 }
+
+/**
+ * A link made behind the page: it works for the card (the server's seal is what says so). Its address
+ * belongs to no key, so the tests that copy one make it on the page.
+ */
+async function sealed(linkId: string): Promise<string> {
+  await serviceUpdate(`upload_links?id=eq.${linkId}`, {
+    token_hash: `\\x${randomBytes(32).toString("hex")}`,
+  });
+  return linkId;
+}
+
+const linkOn = async (taskId: string, by: { email: string; password: string } = admin) =>
+  sealed(await rpcAs<string>(by.email, by.password, "upload_link_create", { p_task_id: taskId }));
 
 const minutesAgo = (minutes: number) =>
   new Date(systemClock().getTime() - minutes * 60_000).toISOString();
 
-/**
- * Three uploaders, as on the sample's card: Sam (on the task, uploading), Alex (a new name, one
- * file stalled for 18 minutes, one received file since removed in Drive, a risky double name) and
- * Jordan (said "I'm done").
- */
-async function seedUploaders(taskId: string, linkId: string): Promise<void> {
-  const org = await orgId();
-  const staffId = await memberIdOf(staff.email);
-  const base = { org_id: org, link_id: linkId, task_id: taskId };
-  const ids = await Promise.all(
-    [
-      {
-        name: "Sam",
-        name_key: "sam",
-        folder_name: "Sam",
-        on_task: true,
-        matched_member_id: staffId,
-      },
-      {
-        name: "Alex",
-        name_key: "alex",
-        folder_name: "Alex",
-        device_label: "phone · Android",
-        first_file_at: minutesAgo(40),
-        last_activity_at: minutesAgo(18),
-      },
-      {
-        name: "Jordan",
-        name_key: "jordan",
-        folder_name: "Jordan",
-        said_done_at: minutesAgo(30),
-        last_activity_at: minutesAgo(30),
-      },
-    ].map((row) =>
-      serviceInsert<{ id: string }>("upload_uploaders", { ...base, ...row }).then((r) => r.id),
-    ),
-  );
-  const [sam, alex, jordan] = ids as [string, string, string];
-  const file = (uploader: string, row: Record<string, unknown>) => ({
-    ...base,
+const uploaderRow = async (taskId: string, linkId: string, row: Record<string, unknown>) =>
+  serviceInsert<{ id: string }>("upload_uploaders", {
+    org_id: await orgId(),
+    link_id: linkId,
+    task_id: taskId,
+    ...row,
+  }).then((one) => one.id);
+
+const fileRow = async (
+  taskId: string,
+  linkId: string,
+  uploader: string,
+  row: Record<string, unknown>,
+) =>
+  serviceInsert("upload_files", {
+    org_id: await orgId(),
+    link_id: linkId,
+    task_id: taskId,
     uploader_id: uploader,
     account_sub: ACCOUNT,
     drive_checked_at: systemClock().toISOString(),
     ...row,
   });
-  const done = (uploader: string, name: string, size: number) =>
-    file(uploader, {
-      name,
-      size_bytes: size,
-      state: "done",
-      drive_file_id: `drive-${uploader}-${name}`,
-      done_at: minutesAgo(35),
-      check_kind: "md5",
-    });
-  const files = [
-    done(sam, "IMG_0419.MOV", 720_000_000),
-    file(sam, {
-      name: "IMG_0420.MOV",
-      size_bytes: 980_000_000,
-      state: "uploading",
-      session_uri_encrypted: "v1.placeholder.placeholder",
-      session_opened_at: minutesAgo(1),
-      last_moved_at: minutesAgo(0),
-      bytes_at_google: 410_000_000,
+
+const inDrive = (uploader: string, name: string, size: number) => ({
+  name,
+  size_bytes: size,
+  state: "done",
+  drive_file_id: `drive-${uploader}-${name}`,
+  done_at: minutesAgo(35),
+  check_kind: "md5",
+});
+
+/**
+ * Three senders: Sam (on the task, uploading), Alex (one file stalled for 18 minutes, one received file
+ * since removed in Drive, a risky double name) and Jordan (said "I'm done").
+ */
+async function seedSenders(taskId: string, linkId: string): Promise<void> {
+  const [sam, alex, jordan] = await Promise.all([
+    uploaderRow(taskId, linkId, {
+      name: "Sam",
+      name_key: "sam",
+      folder_name: "Sam",
+      on_task: true,
+      matched_member_id: await memberIdOf(staff.email),
     }),
-    done(alex, "VID_2026_1118_01.mp4", 2_100_000_000),
-    file(alex, {
-      name: "VID_2026_1118_02.mp4",
-      size_bytes: 1_800_000_000,
-      state: "missing_in_drive",
-      drive_file_id: `drive-${alex}-removed`,
-      done_at: minutesAgo(36),
-      check_kind: "md5",
-      missing_seen_at: minutesAgo(20),
+    uploaderRow(taskId, linkId, {
+      name: "Alex",
+      name_key: "alex",
+      folder_name: "Alex",
+      device_label: "phone · Android",
+      first_file_at: minutesAgo(40),
+      last_activity_at: minutesAgo(18),
     }),
-    file(alex, {
-      name: "VID_2026_1118_05.mp4",
-      size_bytes: 1_400_000_000,
-      state: "uploading",
-      session_uri_encrypted: "v1.placeholder.placeholder",
-      session_opened_at: minutesAgo(30),
-      last_moved_at: minutesAgo(18),
-      bytes_at_google: 500_000_000,
+    uploaderRow(taskId, linkId, {
+      name: "Jordan",
+      name_key: "jordan",
+      folder_name: "Jordan",
+      said_done_at: minutesAgo(30),
+      last_activity_at: minutesAgo(30),
     }),
-    file(alex, {
-      name: "VID_2026_1118_06.mp4",
-      size_bytes: 900_000_000,
-      state: "failed",
-      failed_reason: "gave_up",
-      bytes_reported: 40_000_000,
-    }),
-    done(alex, "clip_final.mp4.exe", 312_000),
-    done(jordan, "A001_C001.MP4", 3_200_000_000),
+  ]);
+  const coming = (name: string, size: number, movedAgo: number, arrived: number) => ({
+    name,
+    size_bytes: size,
+    state: "uploading",
+    session_uri_encrypted: "v1.placeholder.placeholder",
+    session_opened_at: minutesAgo(movedAgo + 1),
+    last_moved_at: minutesAgo(movedAgo),
+    bytes_at_google: arrived,
+  });
+  const files: [string, Record<string, unknown>][] = [
+    [sam, inDrive(sam, "IMG_0419.MOV", 720_000_000)],
+    [sam, coming("IMG_0420.MOV", 980_000_000, 0, 410_000_000)],
+    [alex, inDrive(alex, "VID_2026_1118_01.mp4", 2_100_000_000)],
+    [
+      alex,
+      {
+        name: "VID_2026_1118_02.mp4",
+        size_bytes: 1_800_000_000,
+        state: "missing_in_drive",
+        drive_file_id: `drive-${alex}-removed`,
+        done_at: minutesAgo(36),
+        check_kind: "md5",
+        missing_seen_at: minutesAgo(20),
+      },
+    ],
+    [alex, coming("VID_2026_1118_05.mp4", 1_400_000_000, 18, 500_000_000)],
+    [
+      alex,
+      {
+        name: "VID_2026_1118_06.mp4",
+        size_bytes: 900_000_000,
+        state: "failed",
+        failed_reason: "gave_up",
+        bytes_reported: 40_000_000,
+      },
+    ],
+    [alex, inDrive(alex, "clip_final.mp4.exe", 312_000)],
+    [jordan, inDrive(jordan, "A001_C001.MP4", 3_200_000_000)],
   ];
-  for (const row of files) await serviceInsert("upload_files", row);
+  for (const [uploader, row] of files) await fileRow(taskId, linkId, uploader, row);
 }
 
+/** Two senders with nothing left to come, both said so. */
+async function seedFinishedSenders(taskId: string, linkId: string): Promise<void> {
+  for (const [name, file] of [
+    ["Jordan", "A001_C001.MP4"],
+    ["Kim", "drone.mov"],
+  ] as const) {
+    const id = await uploaderRow(taskId, linkId, {
+      name,
+      name_key: name.toLowerCase(),
+      folder_name: name,
+      said_done_at: minutesAgo(30),
+      last_activity_at: minutesAgo(30),
+    });
+    await fileRow(taskId, linkId, id, inDrive(id, file, 1_600_000_000));
+  }
+}
+
+const place = (page: Page) => page.locator('[data-slot="uploads-place"]');
+const linkRow = (page: Page) => place(page).locator('[data-slot="uploads-link-row"]');
+const sender = (page: Page, name: string) =>
+  place(page).locator('[data-slot="uploads-sender"]', { hasText: name });
+const wordOf = (page: Page, name: string) => sender(page, name).locator('[data-slot="row-state"]');
+/** The question "Where are the files now?", and the link's own step in it. */
+const asked = (page: Page) => page.locator('[data-slot="uploads-choice"]');
+const linkStep = (page: Page) => asked(page).locator('[data-slot="uploads-link-ready"]');
+/** The panel behind the card's rows, a sender in it, and a sender's own files. */
+const panel = (page: Page) => page.locator('[data-slot="uploads-details"]');
+const senderIn = (page: Page, name: string) =>
+  panel(page).locator('[data-slot="uploads-sender-details"]', { hasText: name });
+const sheet = (page: Page) => page.locator('[data-slot="uploader-sheet"]');
+const stopQuestion = (page: Page) =>
+  page.getByRole("alertdialog", { name: "Stop the upload link?" });
+const toastSaying = (page: Page, text: string) =>
+  page.locator("[data-sonner-toast]", { hasText: text }).first();
+
+/** The task open on its page, the card's own code included. */
 async function openTask(page: Page, taskId: string): Promise<void> {
   await page.goto(`/tasks/${taskId}`);
   await hydrated(page);
+  await expect
+    .poll(() =>
+      place(page).evaluate((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactProps")),
+      ),
+    )
+    .toBe(true);
 }
 
-/** The card's own code arrives after the page (`UploadsCardLazy`): its controls answer then. */
-async function cardLive(page: Page): Promise<void> {
-  await expect(page.locator('[data-slot="uploads-card"][data-live]')).toBeVisible();
+/** The panel, from a sender's row. */
+async function openPanel(page: Page, name = "Sam"): Promise<void> {
+  await sender(page, name).getByRole("button").click();
+  await expect(panel(page)).toBeVisible();
 }
 
-const card = (page: Page) => page.locator('[data-slot="uploads-card"]');
+const linksOf = (taskId: string) =>
+  serviceSelect<{ id: string; stop_reason: string | null }>(
+    `upload_links?task_id=eq.${taskId}&select=id,stop_reason&order=created_at.asc`,
+  );
+const toldReceived = async (taskId: string) =>
+  serviceSelect<{ id: string }>(
+    `notifications?kind=eq.upload_files_received&recipient_id=eq.${await memberIdOf(staff.email)}&entity_id=eq.${taskId}&select=id`,
+  );
+
+async function as(browser: Browser, role: SessionRole): Promise<Page> {
+  const context = await browser.newContext({ storageState: storageStateFor(role) });
+  return context.newPage();
+}
+
+test.beforeEach(async () => {
+  await connectDrive();
+});
 
 test.describe("the task's Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test.beforeEach(async () => {
-    await connectDrive();
-  });
-
-  test("no link yet: one outline Get upload link, then the link with Copy link", async ({
+  test("where are the files now: two ways; the link is made by the tap, copied, then copied again from its row", async ({
     page,
     context,
   }, info) => {
@@ -238,63 +331,58 @@ test.describe("the task's Admin", () => {
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openTask(page, taskId);
-    await cardLive(page);
 
-    const uploads = card(page);
-    await expect(uploads).toHaveAttribute("data-state", "none");
-    const get = uploads.getByRole("button", { name: "Get upload link" });
-    // Never the page's solid action (the sample §1).
-    await expect(get).toHaveAttribute("data-variant", "secondary");
+    await expect(place(page)).toHaveText("Upload files, or send someone a link.Uploads");
+    const button = place(page).getByRole("button", { name: "Uploads" });
+    // Never the page's solid action (ADR-0015).
+    await expect(button).toHaveAttribute("data-variant", "secondary");
     await expectNoHorizontalScroll(page);
-    await get.click();
+    await button.click();
+    await expect(asked(page)).toContainText("Where are the files now?");
+    await expect(asked(page).locator('[data-slot="uploads-way"]')).toHaveCount(2);
+    // What an Admin adds is handed in, not given to the Crew (Q6): said where it is chosen.
+    await expect(asked(page)).toContainText("The Crew can't open them.");
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    await expect(linkStep(page)).toContainText("Ready to send");
+    await expect(linkStep(page)).toContainText("Anyone with it can send files. No login.");
+    await expect(linkStep(page).locator('[data-slot="uploads-address"]')).toHaveCount(0);
+    await linkStep(page).getByRole("button", { name: "Copy link" }).click();
+    await expect(toastSaying(page, "Link copied")).toBeVisible();
+    await expect(asked(page)).toBeHidden();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(LINK);
 
-    await expect(uploads).toHaveAttribute("data-state", "active");
-    await expect(uploads.locator('[data-slot="status-badge-label"]').first()).toHaveText(
-      "Link active",
-    );
-    // Masked on screen (walk, 10 Dec 2026); Copy link copies it whole (below).
-    await expect(uploads.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
-    await expect(uploads.locator('[data-slot="uploads-empty"]')).toContainText(
-      "Send the link to whoever has the files.",
-    );
-
-    await uploads.getByRole("button", { name: "Copy link" }).click();
-    await expect(page.locator("[data-sonner-toast]", { hasText: "Link copied" })).toBeVisible();
-    await expect(uploads.getByRole("button", { name: "Copied" })).toBeVisible();
     // sonner's styles come from its stylesheet, not injected from JS (v4.5, patches/sonner):
     // the toast still looks the same, in light and in dark.
-    const toastLook = () =>
-      page
-        .locator("[data-sonner-toast]")
-        .first()
-        .evaluate((toast) => {
-          const own = getComputedStyle(toast);
-          const list = getComputedStyle(toast.closest("[data-sonner-toaster]")!);
-          return {
-            position: list.position,
-            padding: own.paddingTop,
-            background: own.backgroundColor,
-            theme: toast.closest("[data-sonner-toaster]")!.getAttribute("data-sonner-theme"),
-          };
-        });
-    const light = await toastLook();
-    // The ✕ sits inside the toast, a 44 px target, never over the text above (walk, 10 Dec 2026).
-    const closeInside = await page
+    const light = await page
       .locator("[data-sonner-toast]")
       .first()
       .evaluate((toast) => {
+        const own = getComputedStyle(toast);
+        const list = toast.closest("[data-sonner-toaster]")!;
+        // The ✕ sits inside the toast, a 44 px target, never over the text (walk, 10 Dec 2026).
         const close = toast.querySelector("[data-close-button]")?.getBoundingClientRect();
         const box = toast.getBoundingClientRect();
-        return (
-          close !== undefined &&
-          close.top >= box.top &&
-          close.bottom <= box.bottom &&
-          close.right <= box.right &&
-          close.width >= 44
-        );
+        return {
+          position: getComputedStyle(list).position,
+          padding: own.paddingTop,
+          background: own.backgroundColor,
+          theme: list.getAttribute("data-sonner-theme"),
+          closeInside:
+            close !== undefined &&
+            close.top >= box.top &&
+            close.bottom <= box.bottom &&
+            close.right <= box.right &&
+            close.width >= 44,
+        };
       });
-    expect(closeInside).toBe(true);
-    expect(light).toMatchObject({ position: "fixed", padding: "16px", theme: "light" });
+    expect(light).toMatchObject({
+      position: "fixed",
+      padding: "16px",
+      theme: "light",
+      closeInside: true,
+    });
     expect(light.background).not.toBe("rgba(0, 0, 0, 0)");
     expect(
       await page.evaluate(() =>
@@ -304,10 +392,14 @@ test.describe("the task's Admin", () => {
       ),
       "no stylesheet injected from JS",
     ).toBe(false);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
-    // In dark, the same toast in its dark colours.
+
+    // Until somebody sends, the link is a quiet row of its own with Copy link; never its address.
+    await expect(linkRow(page)).toContainText("No files yet");
+    await expect(place(page)).not.toContainText("/upload#");
+    await expectNoHorizontalScroll(page);
     await page.emulateMedia({ colorScheme: "dark" });
-    await uploads.getByRole("button", { name: "Copy link" }).click();
+    await linkRow(page).locator('[data-slot="uploads-copy-row"]').click();
+    await expect(linkRow(page).locator('[data-slot="uploads-copy-row"]')).toHaveText("Copied");
     const dark = await page
       .locator('[data-sonner-toaster][data-sonner-theme="dark"] [data-sonner-toast]')
       .first()
@@ -318,86 +410,133 @@ test.describe("the task's Admin", () => {
     expect(dark.padding).toBe("16px");
     expect(dark.background).not.toBe(light.background);
     await page.emulateMedia({ colorScheme: "light" });
-    // A copy leaves a history row (who copied it, to trace a leak); the link itself never does.
-    const link = await page.evaluate(() => navigator.clipboard.readText());
-    const token = link.split("#")[1]!;
-    const [row] = await serviceSelect<{ id: string }>(
-      `upload_links?task_id=eq.${taskId}&select=id`,
-    );
+
+    // A task has one link at a time: asked again, the tap copies it and the question is over.
+    await place(page).getByRole("button", { name: "Add more" }).click();
+    await expect(asked(page)).toContainText("This task already has its link.");
+    await asked(page).getByRole("button", { name: "Copy the upload link" }).click();
+    await expect(asked(page)).toBeHidden();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+    // Every copy leaves a history row (who copied it, to trace a leak); the link itself never does.
+    const [row] = await linksOf(taskId);
     const readHistory = () =>
       serviceSelect<{ action: string }>(
         `activity_log?entity=eq.upload_links&entity_id=eq.${row!.id}&select=action,diff,meta&order=at.asc`,
       );
-    // Two copies (light, then dark for the toast check): each leaves its own row. The dark toast
-    // check can pass on the first copy's toast (re-themed in place) before the second copy's
-    // action has answered, so its row is waited for (PR #230 run 50344424714).
     await expect
       .poll(async () => (await readHistory()).map((entry) => entry.action))
-      .toEqual(["created", "copied", "copied"]);
-    const history = await readHistory();
-    expect(JSON.stringify(history)).not.toContain(token);
+      .toEqual(["created", "copied", "copied", "copied"]);
+    expect(JSON.stringify(await readHistory())).not.toContain(link.split("#")[1]!);
   });
 
-  test("uploaders: chips, files and data; a row opens that uploader's sheet", async ({
+  test("the browser refuses to copy: the whole address is there to copy by hand", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "by hand");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await page.addInitScript(() => {
+      const refuse = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
+      Object.defineProperty(navigator.clipboard, "write", { value: refuse });
+      Object.defineProperty(navigator.clipboard, "writeText", { value: refuse });
+    });
+    await openTask(page, taskId);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await linkStep(page).getByRole("button", { name: "Copy link" }).click();
+    const address = linkStep(page).locator('[data-slot="uploads-address"]');
+    await expect(address).toHaveValue(LINK);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+    // Back to the question, then out; the row's own Copy link brings the address back.
+    await linkStep(page).getByRole("button", { name: "Back" }).click();
+    await expect(asked(page)).toHaveAttribute("data-step", "choice");
+    await page.keyboard.press("Escape");
+    await expect(asked(page)).toBeHidden();
+    await linkRow(page).locator('[data-slot="uploads-copy-row"]').click();
+    await expect(address).toHaveValue(LINK);
+  });
+
+  test("two people ask for it at once: whoever is second finds the task's one link", async ({
+    page,
+    browser,
+    context,
+  }, info) => {
+    const title = titleOf(info, "both");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openTask(page, taskId);
+    const ownerPage = await as(browser, "owner");
+    await openTask(ownerPage, taskId);
+    await place(ownerPage).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(ownerPage)).toHaveAttribute("data-ready", "");
+    await ownerPage.context().close();
+
+    // The Admin's page has not heard of it yet.
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    await linkStep(page).getByRole("button", { name: "Copy link" }).click();
+    await expect(toastSaying(page, "Link copied")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
+    expect(await linksOf(taskId)).toHaveLength(1);
+  });
+
+  test("who is sending: a word only while something isn't in; the facts one tap in, the files one more", async ({
     page,
   }, info) => {
     const title = titleOf(info, "rows");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await seedUploaders(taskId, await linkOn(taskId));
+    await seedSenders(taskId, await linkOn(taskId));
     await openTask(page, taskId);
-    await cardLive(page);
 
-    const uploads = card(page);
-    await expect(uploads.locator('[data-slot="uploads-summary"]')).toHaveText(
-      // v4.5.1 F2: Alex's file removed in Drive is not received; it is named apart.
-      "3 people · 4 of 7 files · 5.6 GB · 1 removed in Drive",
+    await expect(wordOf(page, "Sam")).toHaveText("Uploading");
+    await expect(wordOf(page, "Alex")).toHaveText("Stuck");
+    await expect(wordOf(page, "Jordan")).toHaveCount(0);
+    // Their rows say there is a link, and Add more copies it; its end waits for everyone.
+    await expect(linkRow(page)).toHaveCount(0);
+    await expect(place(page).locator('[data-slot="uploads-all-sent"]')).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+
+    await openPanel(page, "Alex");
+    // Alex's file removed in Drive is not received (v4.5.1 F2): 4 files, never 5.
+    await expect(page.getByRole("dialog", { name: "Uploads" })).toContainText("4 files · 5.6 GB");
+    await expect(senderIn(page, "Sam")).toContainText("1 of 2 files");
+    const alex = senderIn(page, "Alex");
+    await expect(alex).toContainText("2 of 4 files");
+    await expect(alex).toContainText("1 failed · 1 removed in Drive · stuck 18 min");
+    await expect(senderIn(page, "Jordan")).toContainText(
+      '1 file · 3.0 GB · said "I\'m done" 30 min ago',
     );
-    const alex = uploads.locator('[data-uploader="Alex"]');
-    await expect(alex).toContainText("Stuck 18 min");
-    // Owner, 10 Dec 2026: a name not on the task is never highlighted.
-    await expect(alex).not.toContainText("Not on this task");
-    // Its uploading file has had no bytes for 18 minutes: "not finished" (walk N2).
-    await expect(alex).toContainText(
-      "2 of 4 done · 1 not finished · 1 failed · 1 removed in Drive",
-    );
-    await expect(uploads.locator('[data-uploader="Sam"]')).toContainText("Uploading");
-    await expect(uploads.locator('[data-uploader="Jordan"]')).toContainText('Said "I\'m done"');
     await expectNoHorizontalScroll(page);
 
     await alex.click();
-    const sheet = page.locator('[data-slot="uploader-sheet"]');
-    await expect(sheet.getByRole("heading", { name: "Alex · 5 files" })).toBeVisible();
-    await expect(sheet.locator('[data-slot="uploader-line"]')).toContainText(
+    await expect(sheet(page).getByRole("heading", { name: "Alex · 5 files" })).toBeVisible();
+    await expect(sheet(page).locator('[data-slot="uploader-line"]')).toContainText(
       "phone · Android. Name typed by the uploader, not checked.",
     );
-    const removed = sheet.locator('[data-slot="uploader-file"]', {
-      hasText: "VID_2026_1118_02.mp4",
-    });
+    const file = (name: string) =>
+      sheet(page).locator('[data-slot="uploader-file"]', { hasText: name });
     // v4.5.1 G3: the removed file waits behind its own button, after the others.
-    await expect(removed).toHaveCount(0);
-    await sheet.locator('[data-slot="uploader-removed-toggle"]').click();
-    await expect(removed).toHaveAttribute("data-state", "missing_in_drive");
-    await expect(removed).toContainText("Removed in Drive");
-    await expect(
-      sheet.locator('[data-slot="uploader-file"]', { hasText: "clip_final.mp4.exe" }),
-    ).toContainText("Check before opening");
-    await expect(
-      sheet.locator('[data-slot="uploader-file"]', { hasText: "VID_2026_1118_06.mp4" }),
-    ).toContainText("Failed at 38.1 MB");
+    await expect(file("VID_2026_1118_02.mp4")).toHaveCount(0);
+    await sheet(page).locator('[data-slot="uploader-removed-toggle"]').click();
+    await expect(file("VID_2026_1118_02.mp4")).toContainText("Removed in Drive");
+    await expect(file("clip_final.mp4.exe")).toContainText("Check before opening");
+    await expect(file("VID_2026_1118_06.mp4")).toContainText("Failed at 38.1 MB");
     // An Admin sees no IP: that is the Owner's (Q12).
-    await expect(sheet.locator('[data-slot="uploader-network"]')).toHaveCount(0);
-    // MaxOff has no Remove (Q7): a received file's ⋯ only opens it in Drive.
-    // One action, so a direct button, not a ⋯ menu (walk, 10 Dec 2026).
-    const open = sheet
-      .locator('[data-slot="uploader-file"]', { hasText: "VID_2026_1118_01.mp4" })
-      .getByRole("link", { name: "Open VID_2026_1118_01.mp4 in Drive" });
+    await expect(sheet(page).locator('[data-slot="uploader-network"]')).toHaveCount(0);
+    // MaxOff has no Remove (Q7): a received file only opens in Drive, a full target.
+    const open = file("VID_2026_1118_01.mp4").getByRole("link", {
+      name: "Open VID_2026_1118_01.mp4 in Drive",
+    });
     await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\//);
-    // A full target: 44 px on a phone, 32 px with a mouse.
     expect((await open.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(32);
   });
 
-  test("Stop link: a named red confirm; the closed card offers Make a new link", async ({
+  test("Stop link: asked first, and unticked nobody is told; then a new link can be made", async ({
     page,
     context,
   }, info) => {
@@ -405,323 +544,246 @@ test.describe("the task's Admin", () => {
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await rpcAs(admin.email, admin.password, "upload_link_create", { p_task_id: taskId });
+    await seedSenders(taskId, await linkOn(taskId));
     await openTask(page, taskId);
-    await cardLive(page);
+    await openPanel(page);
+    const stop = panel(page).locator('[data-slot="uploads-stop-link"]');
+    await expect(stop).toHaveText(/^Stop link, tell \S+/);
+    await stop.click();
+    await expect(stopQuestion(page)).toContainText("Nobody can send more files with it.");
+    const tick = stopQuestion(page).getByRole("checkbox", { name: /^Tell .+ the files are in$/ });
+    await expect(tick).toBeChecked();
+    await tick.click();
+    await stopQuestion(page).getByRole("button", { name: "Stop link", exact: true }).click();
+    await expect(toastSaying(page, "Link stopped")).toBeVisible();
+    await expect(stopQuestion(page)).toBeHidden();
 
-    const uploads = card(page);
-    await uploads.getByRole("button", { name: "Upload link actions" }).click();
-    await page.getByRole("menuitem", { name: "Stop link" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toContainText("Files already received stay in the folder.");
-    await confirm.getByRole("button", { name: "Stop the link" }).click();
+    // The panel says who stopped it; what came stays, and what never came is said on its sender.
+    await expect(panel(page)).toContainText("Upload link, stopped");
+    await expect(panel(page)).toContainText("Stopped by you");
+    await expect(stop).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+    await expect(wordOf(page, "Sam")).toHaveText("1 not sent");
+    expect((await linksOf(taskId)).map((one) => one.stop_reason)).toEqual(["stopped"]);
+    expect(await toldReceived(taskId)).toHaveLength(0);
 
-    await expect(uploads).toHaveAttribute("data-state", "stopped");
-    await expect(uploads.locator('[data-slot="uploads-closed"]')).toContainText("Stopped by you");
-    // v5.0 layout: a stopped link's card folds to one row of the Hand-in panel ("Sent with the
-    // upload link · Link stopped"); it opens in place, and Make a new link is inside.
-    const fold = page.locator('details[data-slot="handin-uploads"]');
-    await expect(fold.locator("summary")).toContainText("Link stopped");
-    await fold.locator("summary").click();
-    await uploads.getByRole("button", { name: "Make a new link" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Make a new link" }).click();
-    await expect(uploads).toHaveAttribute("data-state", "active");
-    await expect(uploads.locator('[data-slot="uploads-link-url"]')).toHaveValue(/\/upload#…$/);
-    await uploads.getByRole("button", { name: "Copy link" }).click();
-    await expect(uploads.getByRole("button", { name: "Copied" })).toBeVisible();
+    // The task has no link now, so the question offers a new one.
+    await place(page).getByRole("button", { name: "Add more" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await linkStep(page).getByRole("button", { name: "Copy link" }).click();
+    await expect(asked(page)).toBeHidden();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
+    // Whoever sent with the first one stays (review 1, S13).
+    await expect(wordOf(page, "Sam")).toHaveText("1 not sent");
+    expect((await linksOf(taskId)).map((one) => one.stop_reason)).toEqual(["stopped", null]);
   });
 
-  test("All files received with a Crew primary: the link stops and the primary is told", async ({
+  test("everyone has finished: the card's one solid button ends the link and tells whoever marks it done", async ({
     page,
   }, info) => {
     const title = titleOf(info, "received");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await seedUploaders(taskId, await linkOn(taskId));
+    await seedFinishedSenders(taskId, await linkOn(taskId));
     await openTask(page, taskId);
-    await cardLive(page);
-
-    const uploads = card(page);
-    // The Admin has no other next step here, so it is the page's one solid button: neutral, as
-    // its sheet's commit only tells the primary owner (Forest is for a commit that marks Done).
-    const received = page.locator('[data-slot="uploads-received"]');
-    await expect(received).toHaveAttribute("data-variant", "strong");
-    await received.click();
-    const sheet = page.getByRole("alertdialog");
-    await expect(sheet).toContainText(
-      `(the task's primary owner) gets "Files received for ${title}: mark it done".`,
-    );
-    // Alex's file has had no bytes for 18 minutes: not finished, so only Sam's counts (walk N2).
-    await expect(sheet).toContainText("1 file is still uploading from Sam.");
-    await sheet.getByRole("button", { name: "Files received" }).click();
-
-    await expect(uploads).toHaveAttribute("data-state", "stopped");
-    await expect(uploads.locator('[data-slot="status-badge-label"]').first()).toHaveText(
-      "All files received",
-    );
+    const end = place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button");
+    await expect(end).toHaveText(/^Stop link, tell \S+/);
+    // Neutral, not Forest: it only tells them; marking it done stays theirs (ADR-0015).
+    await expect(end).toHaveAttribute("data-variant", "strong");
+    await expectNoHorizontalScroll(page);
+    await end.click();
+    await stopQuestion(page)
+      .getByRole("button", { name: /^Stop link, tell / })
+      .click();
+    await expect(toastSaying(page, "Link stopped")).toBeVisible();
+    await expect(end).toHaveCount(0);
+    await expect(sender(page, "Jordan")).toBeVisible();
+    await expect(sender(page, "Kim")).toBeVisible();
+    expect((await linksOf(taskId)).map((one) => one.stop_reason)).toEqual(["files_received"]);
     const [task] = await serviceSelect<{ state: string }>(`tasks?id=eq.${taskId}&select=state`);
     expect(task!.state).toBe("todo");
-    const told = await serviceSelect<{ id: string }>(
-      `notifications?kind=eq.upload_files_received&recipient_id=eq.${await memberIdOf(staff.email)}&entity_id=eq.${taskId}&select=id`,
-    );
-    expect(told).toHaveLength(1);
+    expect(await toldReceived(taskId)).toHaveLength(1);
   });
 
-  test("installed: back closes the uploader's sheet, then ⋯ and Stop's confirm", async ({
+  test("sent back: a new link is for the corrected files only, and the last version's senders are its own", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "corrected");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await seedFinishedSenders(taskId, await linkOn(taskId));
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await rpcAs(owner.email, owner.password, "task_review", {
+      task_id: taskId,
+      decision: "changes_requested",
+      reason: "The drone clip is shaky",
+    });
+    await openTask(page, taskId);
+    await expect(place(page).locator('[data-slot="uploads-version"]')).toContainText("Sent back");
+    await expect(sender(page, "Jordan")).toHaveCount(0);
+    await place(page).getByRole("button", { name: "Add more" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    await expect(linkStep(page)).toContainText("Ask for the corrected files only.");
+  });
+
+  test("installed: back closes the link's step, the question, then leaves the task", async ({
     page,
     isMobile,
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
-    const title = titleOf(info, "back");
+    const title = titleOf(info, "back question");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await seedUploaders(taskId, await linkOn(taskId));
     await runInstalled(page);
     await page.goto("/tasks");
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await cardLive(page);
-
-    await card(page).locator('[data-uploader="Sam"]').click();
-    const sheet = page.locator('[data-slot="uploader-sheet"]');
-    await expect(sheet).toBeVisible();
-    await expectBackStack(page, [{ closes: sheet, url: new RegExp(`/tasks/${taskId}$`) }]);
-
-    await card(page).getByRole("button", { name: "Upload link actions" }).click();
-    await page.getByRole("menuitem", { name: "Stop link" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toBeVisible();
+    await openTask(page, taskId);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    const here = new RegExp(`/tasks/${taskId}$`);
     await expectBackStack(page, [
-      { closes: confirm, url: new RegExp(`/tasks/${taskId}$`) },
+      { closes: linkStep(page), url: here },
+      { closes: asked(page), url: here },
       { url: /\/tasks$/ },
     ]);
   });
 
-  test("installed: ⋯, Stop link, Keep it: one back leaves the task (walk B1)", async ({
+  test("installed: back closes a sender's files, Stop's question, the panel, then leaves the task", async ({
     page,
     isMobile,
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
-    const title = titleOf(info, "keep it");
+    const title = titleOf(info, "back panel");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await seedUploaders(taskId, await linkOn(taskId));
+    await seedSenders(taskId, await linkOn(taskId));
     await runInstalled(page);
     await page.goto("/tasks");
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await cardLive(page);
+    await openTask(page, taskId);
+    const here = new RegExp(`/tasks/${taskId}$`);
+    await openPanel(page);
+    await senderIn(page, "Sam").click();
+    await expect(sheet(page)).toBeVisible();
+    await expectBackStack(page, [{ closes: sheet(page), url: here }]);
+    await expect(panel(page)).toBeVisible();
+    await panel(page).locator('[data-slot="uploads-stop-link"]').click();
+    await expect(stopQuestion(page)).toBeVisible();
+    await expectBackStack(page, [
+      { closes: stopQuestion(page), url: here },
+      { closes: panel(page), url: here },
+      { url: /\/tasks$/ },
+    ]);
+  });
 
-    await card(page).getByRole("button", { name: "Upload link actions" }).click();
-    await page.getByRole("menuitem", { name: "Stop link" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toBeVisible();
-    await confirm.getByRole("button", { name: "Keep it" }).click();
-    await expect(confirm).toHaveCount(0);
-    // The menu's and the confirm's entries are gone with them: the next back leaves the task.
-    await expectBackStack(page, [{ url: /\/tasks$/ }]);
+  test("Stop link, Not yet by a script's click: back closes the panel, one more leaves the task", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const title = titleOf(info, "not yet");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await seedSenders(taskId, await linkOn(taskId));
+    // Arrived from the tasks list inside the app (walk step 9, 10 Dec 2026).
+    await page.goto("/tasks");
+    await hydrated(page);
+    await page.evaluate(
+      (path) =>
+        (
+          window as unknown as { next: { router: { push: (to: string) => void } } }
+        ).next.router.push(path),
+      `/tasks/${taskId}`,
+    );
+    await page.waitForURL(`**/tasks/${taskId}`);
+    await expect(sender(page, "Sam")).toBeVisible();
+    await openPanel(page);
+    await panel(page).locator('[data-slot="uploads-stop-link"]').click();
+    await expect(stopQuestion(page)).toBeVisible();
+    // A click a script sends (as an automation tool does): React closes the question just after the
+    // click's dispatch, and its entry must still be backed out.
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('[role="alertdialog"] button')].find(
+        (one) => one.textContent?.trim() === "Not yet",
+      );
+      (button as HTMLElement | undefined)?.click();
+    });
+    await expect(stopQuestion(page)).toHaveCount(0);
+    await expectBackStack(page, [
+      { closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) },
+      { url: /\/tasks$/ },
+    ]);
   });
 });
 
-test.describe("the Owner, on their own task", () => {
+test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("All files received also marks it Done: its sheet commits in Forest (ADR-0015)", async ({
+  test("not on the task: one button, the upload link, made at once; then its row and who sends", async ({
+    page,
+    context,
+  }, info) => {
+    const title = titleOf(info, "owner");
+    await removeUploadTasks(title);
+    const taskId = await adminTask(title);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openTask(page, taskId);
+    await expect(place(page)).toHaveText("No files yet.Create an upload link");
+    await place(page).getByRole("button", { name: "Create an upload link" }).click();
+    // One way, so no question before it and no Back in it.
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    await expect(linkStep(page).getByRole("button", { name: "Back" })).toHaveCount(0);
+    await linkStep(page).getByRole("button", { name: "Copy link" }).click();
+    await expect(asked(page)).toBeHidden();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(LINK);
+    await expect(linkRow(page)).toContainText("No files yet");
+    await expect(place(page).getByRole("button", { name: "Add more" })).toHaveCount(0);
+
+    const [link] = await linksOf(taskId);
+    await seedSenders(taskId, link!.id);
+    await openTask(page, taskId);
+    await expect(wordOf(page, "Alex")).toHaveText("Stuck");
+    await expect(linkRow(page).locator('[data-slot="uploads-copy-row"]')).toBeVisible();
+    await expect(linkRow(page)).not.toContainText("No files yet");
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("on their own task: every way, and Stop link only stops the link", async ({
     page,
   }, info) => {
     const title = titleOf(info, "own");
     await removeUploadTasks(title);
-    const ownerId = await memberIdOf(owner.email);
-    const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
-      title,
-      description: null,
-      task_type_id: await taskTypeId("Normal"),
-      client_id: null,
-      priority: "medium",
-      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
-      assignee_ids: [ownerId],
-      primary_owner_id: ownerId,
-      approving_admin_id: null,
-      stages: ["Shoot"],
-    });
-    const linkId = await rpcAs<string>(owner.email, owner.password, "upload_link_create", {
-      p_task_id: taskId,
-    });
-    await seedUploaders(taskId, linkId);
+    const taskId = await ownersTask(title);
     await openTask(page, taskId);
-    await cardLive(page);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    await expect(asked(page).locator('[data-slot="uploads-way"]')).toHaveCount(2);
+    // Nobody on it but them: nothing to say about who can't open the files.
+    await expect(asked(page)).not.toContainText("can't open them");
+    await page.keyboard.press("Escape");
+    await expect(asked(page)).toBeHidden();
 
-    // The task page's own Mark done is this layer's solid action, so the card's is the outline;
-    // the sheet it opens commits in Forest, as it marks the task Done.
-    const received = page.locator('[data-slot="uploads-received"]');
-    await expect(received).toHaveAttribute("data-variant", "secondary");
-    await received.click();
-    const sheet = page.getByRole("alertdialog");
-    await expect(sheet).toContainText(`completes ${title}`);
-    await expect(sheet.getByRole("button", { name: "Received, mark Done" })).toHaveAttribute(
-      "data-variant",
-      "approve",
-    );
-    await sheet.getByRole("button", { name: "Not yet" }).click();
-    await expect(sheet).toBeHidden();
-  });
-});
-
-test.describe("review 1 (10 Dec 2026)", () => {
-  test.use({ storageState: storageStateFor("admin") });
-
-  test("S13: after Make a new link, All files received is there for the files already in", async ({
-    page,
-  }, info) => {
-    const title = titleOf(info, "renewed");
-    await removeUploadTasks(title);
-    const taskId = await adminTask(title);
-    await seedUploaders(taskId, await linkOn(taskId));
-    await rpcAs(admin.email, admin.password, "upload_link_renew", { p_task_id: taskId });
+    await seedFinishedSenders(taskId, await linkOn(taskId, owner));
     await openTask(page, taskId);
-    await cardLive(page);
-    await expect(card(page).locator('[data-slot="uploads-earlier"]')).toContainText("Sam");
-    await expect(page.locator('[data-slot="uploads-received"]')).toBeVisible();
+    // They mark it done themselves: nobody to tell, so no button of its own for that.
+    await expect(place(page).locator('[data-slot="uploads-all-sent"]')).toHaveCount(0);
+    await openPanel(page, "Jordan");
+    await panel(page).getByRole("button", { name: "Stop link", exact: true }).click();
+    await expect(stopQuestion(page).getByRole("checkbox")).toHaveCount(0);
+    await stopQuestion(page).getByRole("button", { name: "Stop link", exact: true }).click();
+    await expect(toastSaying(page, "Link stopped")).toBeVisible();
+    const [task] = await serviceSelect<{ state: string }>(`tasks?id=eq.${taskId}&select=state`);
+    expect(task!.state).not.toBe("completed");
   });
 
-  test("S15: installed, back closes Make a new link's confirm, then leaves the task", async ({
+  test("a sender's IP address is the Owner's to see and to erase; back closes each layer", async ({
     page,
     isMobile,
   }, info) => {
-    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
-    const title = titleOf(info, "renew back");
+    const title = titleOf(info, "ip");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await linkOn(taskId);
-    await runInstalled(page);
-    await page.goto("/tasks");
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await cardLive(page);
-    await card(page).getByRole("button", { name: "Upload link actions" }).click();
-    await page.getByRole("menuitem", { name: "Make a new link" }).click();
-    const confirm = page.getByRole("alertdialog");
-    await expect(confirm).toContainText("Make a new link?");
-    await expectBackStack(page, [
-      { closes: confirm, url: new RegExp(`/tasks/${taskId}$`) },
-      { url: /\/tasks$/ },
-    ]);
-  });
-});
-
-test.describe("re-check walk step 9 (10 Dec 2026): the card's menu, its confirm, its way out", () => {
-  test.use({ storageState: storageStateFor("admin") });
-
-  for (const [item, out] of [
-    ["Stop link", "Keep it"],
-    ["Make a new link", "Cancel"],
-  ] as const) {
-    test(`⋯, ${item}, ${out} by a script's click: one back leaves the task`, async ({
-      page,
-      isMobile,
-    }, info) => {
-      test.skip(!isMobile, "the bottom menu and its back are a phone's (375 and 430 px)");
-      const title = titleOf(info, `step 9 ${item}`);
-      await removeUploadTasks(title);
-      const taskId = await adminTask(title);
-      await seedUploaders(taskId, await linkOn(taskId));
-      // Arrived from the tasks list inside the app, as the walker did.
-      await page.goto("/tasks");
-      await hydrated(page);
-      await page.evaluate(
-        (path) =>
-          (
-            window as unknown as { next: { router: { push: (to: string) => void } } }
-          ).next.router.push(path),
-        `/tasks/${taskId}`,
-      );
-      await page.waitForURL(`**/tasks/${taskId}`);
-      await hydrated(page);
-      await cardLive(page);
-      await card(page).getByRole("button", { name: "Upload link actions" }).click();
-      await page.getByRole("menuitem", { name: item }).click();
-      const confirm = page.getByRole("alertdialog");
-      await expect(confirm).toBeVisible();
-      // A click a script sends (as an automation tool does): React closes the confirm just after
-      // the click's dispatch, and its entry must still be backed out.
-      await page.evaluate((label) => {
-        const button = [...document.querySelectorAll('[role="alertdialog"] button')].find(
-          (one) => one.textContent?.trim() === label,
-        );
-        (button as HTMLElement | undefined)?.click();
-      }, out);
-      await expect(confirm).toHaveCount(0);
-      await expectBackStack(page, [{ url: /\/tasks$/ }]);
-    });
-  }
-});
-
-test.describe("review 1, the Owner (10 Dec 2026)", () => {
-  test.use({ storageState: storageStateFor("owner") });
-
-  test("S15: installed, the late reason's dialog and Erase inside the sheet close with back", async ({
-    page,
-    isMobile,
-  }, info) => {
-    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
-    const title = titleOf(info, "late back");
-    await removeUploadTasks(title);
-    const ownerId = await memberIdOf(owner.email);
-    const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
-      title,
-      description: null,
-      task_type_id: await taskTypeId("Normal"),
-      client_id: null,
-      priority: "medium",
-      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
-      assignee_ids: [ownerId],
-      primary_owner_id: ownerId,
-      approving_admin_id: null,
-      stages: ["Shoot"],
-    });
-    // Due yesterday, so All files received asks why it is late.
-    await serviceUpdate(`tasks?id=eq.${taskId}`, {
-      due_at: istInstant(addISTDays(todayIST(), -1), "18:00"),
-    });
-    const linkId = await rpcAs<string>(owner.email, owner.password, "upload_link_create", {
-      p_task_id: taskId,
-    });
-    await seedUploaders(taskId, linkId);
-    await runInstalled(page);
-    await page.goto("/tasks");
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await cardLive(page);
-
-    await page.locator('[data-slot="uploads-received"]').click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog.getByLabel("Why is it late?")).toBeVisible();
-    await expectBackStack(page, [{ closes: dialog, url: new RegExp(`/tasks/${taskId}$`) }]);
-
-    await card(page).locator('[data-uploader="Sam"]').click();
-    const sheet = page.locator('[data-slot="uploader-sheet"]');
-    await sheet.locator('[data-slot="uploader-erase"]').click();
-    const erase = page.getByRole("alertdialog");
-    await expect(erase).toContainText("Erase this uploader's IP and device details?");
-    await expectBackStack(page, [
-      { closes: erase, url: new RegExp(`/tasks/${taskId}$`) },
-      { closes: sheet, url: new RegExp(`/tasks/${taskId}$`) },
-    ]);
-  });
-});
-
-test.describe("who sees the card", () => {
-  test("the Owner sees it on any task; the IP is the Owner's to see", async ({ browser }, info) => {
-    await connectDrive();
-    const title = titleOf(info, "owner");
-    await removeUploadTasks(title);
-    const taskId = await adminTask(title);
-    const linkId = await linkOn(taskId);
-    const u = await serviceInsert<{ id: string }>("upload_uploaders", {
-      org_id: await orgId(),
-      link_id: linkId,
-      task_id: taskId,
+    await uploaderRow(taskId, await linkOn(taskId), {
       name: "Sam",
       name_key: "sam",
       folder_name: "Sam",
@@ -731,17 +793,17 @@ test.describe("who sees the card", () => {
       // A row is shown once its person has a file or a declared batch (walk F4); CI run 48539620041.
       declared_files: 1,
     });
-    const context = await browser.newContext({ storageState: storageStateFor("owner") });
-    const page = await context.newPage();
+    if (isMobile) await runInstalled(page);
+    await page.goto("/tasks");
     await openTask(page, taskId);
-    await cardLive(page);
-    await card(page).locator('[data-uploader="Sam"]').click();
+    await openPanel(page);
+    await senderIn(page, "Sam").click();
     // The browser in words, its full description behind Details (walk, 10 Dec 2026).
-    const network = page.locator('[data-slot="uploader-network"]');
+    const network = sheet(page).locator('[data-slot="uploader-network"]');
     await expect(network).toContainText("IP 203.0.113.7 · Android");
     await expect(network.locator("summary")).toHaveText("Details");
     // Erase is a real button, confirmed by a named red one that says what it removes (ADR-0015).
-    const erase = page.locator('[data-slot="uploader-erase"]');
+    const erase = sheet(page).locator('[data-slot="uploader-erase"]');
     await expect(erase).toHaveAttribute("data-variant", "secondary");
     await erase.click();
     const confirm = page.getByRole("alertdialog");
@@ -753,36 +815,50 @@ test.describe("who sees the card", () => {
       "data-variant",
       "danger",
     );
-    await confirm.getByRole("button", { name: "Keep it" }).click();
-    await expect(confirm).toBeHidden();
-    expect(u).toBeTruthy();
-    await context.close();
+    const here = new RegExp(`/tasks/${taskId}$`);
+    await expectBackStack(page, [
+      { closes: confirm, url: here },
+      { closes: sheet(page), url: here },
+      { closes: panel(page), url: here },
+      { url: /\/tasks$/ },
+    ]);
   });
+});
 
-  test("Crew on the task see no card and no link", async ({ browser }, info) => {
-    await connectDrive();
+test.describe("the Crew on the task", () => {
+  test.use({ storageState: storageStateFor("staff") });
+
+  test("only a number: how many came by the link, and that more are coming", async ({
+    page,
+  }, info) => {
     const title = titleOf(info, "crew");
     await removeUploadTasks(title);
     const taskId = await adminTask(title);
-    await linkOn(taskId);
-    const context = await browser.newContext({ storageState: storageStateFor("staff") });
-    const page = await context.newPage();
+    const linkId = await linkOn(taskId);
+    // A link nobody has used yet is not the Crew's to know about.
     await openTask(page, taskId);
-    await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
-    await expect(card(page)).toHaveCount(0);
-    await context.close();
+    await expect(place(page).locator('[data-slot="uploads-received"]')).toHaveCount(0);
+    await expect(place(page)).not.toContainText("link");
+
+    await seedSenders(taskId, linkId);
+    await openTask(page, taskId);
+    const received = place(page).locator('[data-slot="uploads-received"]');
+    await expect(received).toContainText("4 files received by link");
+    await expect(received).toContainText("More are coming");
+    // No name, no address, nothing to copy or stop.
+    await expect(place(page)).not.toContainText(/Sam|Alex|Jordan/);
+    await expect(place(page).getByRole("button", { name: /link/i })).toHaveCount(0);
+    await expect(place(page).getByRole("button", { name: "Add more" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 });
 
 /**
- * Review 1, S16 (advisor: option (a), with this proof): the card leads Work for the Owner and the
- * task's Admins, and `tasks/[id]/loading.tsx` (which cannot know the role) draws no card. The
- * card's space is in the server's first paint, and the live card that takes over after the page
- * (`UploadsCardLazy`) is the same size, so nothing above or at the card moves when it arrives;
- * Crew, who get no card, see no movement either.
+ * Review 1, S16: the place leads the task's work, and `tasks/[id]/loading.tsx` cannot know who looks. Its
+ * space is in the server's first paint, so nothing above or at it moves when its code arrives.
  */
-test.describe("review 1, S16: the card arrives without moving the page", () => {
-  /** Records, in the page, every layout shift and where things were when the card first showed. */
+test.describe("the place is there from the first paint and nothing moves", () => {
+  /** Records, in the page, every layout shift and where things were when the place first showed. */
   const watch = () => {
     type Box = { top: number; height: number } | null;
     const at = (slot: string): Box => {
@@ -817,35 +893,23 @@ test.describe("review 1, S16: the card arrives without moving the page", () => {
       }
     }).observe({ type: "layout-shift", buffered: true });
     new MutationObserver((_, observer) => {
-      // Streamed HTML lands hidden first: the card's first paint is when it has a size.
-      const card = document.querySelector('[data-slot="uploads-card"]');
+      // Streamed HTML lands hidden first: its first paint is when it has a size.
+      const card = document.querySelector('[data-slot="uploads-place"]');
       if (!card || card.getBoundingClientRect().height === 0) return;
-      store.__first = {
-        summary: at("task-summary"),
-        tabs: at("task-tabs-band"),
-        card: at("uploads-card"),
-        stage: at("task-stage"),
-      };
+      store.__first = { place: at("uploads-place"), stage: at("task-stage") };
       observer.disconnect();
     }).observe(document, { childList: true, subtree: true });
   };
 
-  for (const role of ["owner", "admin"] as const) {
-    test(`${role}: the card's first paint is its final place and size`, async ({
-      browser,
-    }, info) => {
-      await connectDrive();
+  for (const role of ["owner", "admin", "staff"] as const) {
+    test(`${role}: its first paint is its final place and size`, async ({ browser }, info) => {
       const title = titleOf(info, `s16 ${role}`);
       await removeUploadTasks(title);
       const taskId = await adminTask(title);
-      const linkId = await linkOn(taskId);
-      await seedUploaders(taskId, linkId);
-      const context = await browser.newContext({ storageState: storageStateFor(role) });
-      const page = await context.newPage();
+      await seedSenders(taskId, await linkOn(taskId));
+      const page = await as(browser, role);
       await page.addInitScript(watch);
-      await page.goto(`/tasks/${taskId}`);
-      await hydrated(page);
-      await cardLive(page);
+      await openTask(page, taskId);
       const { first, now, shifts } = await page.evaluate(() => {
         const store = window as unknown as {
           __shifts: { value: number; slots: string[] }[];
@@ -854,46 +918,19 @@ test.describe("review 1, S16: the card arrives without moving the page", () => {
         };
         return {
           first: store.__first,
-          now: {
-            summary: store.__at("task-summary"),
-            tabs: store.__at("task-tabs-band"),
-            card: store.__at("uploads-card"),
-            stage: store.__at("task-stage"),
-          },
+          now: { place: store.__at("uploads-place"), stage: store.__at("task-stage") },
           shifts: store.__shifts,
         };
       });
-      expect(first?.card, "the card is in the first paint").toBeTruthy();
-      for (const slot of ["summary", "tabs", "card", "stage"] as const) {
+      expect(first?.place, "the place is in the first paint").toBeTruthy();
+      for (const slot of ["place", "stage"] as const) {
         expect(Math.abs((now[slot]?.top ?? -1) - (first?.[slot]?.top ?? -999)), slot).toBeLessThan(
           1,
         );
       }
-      expect(Math.abs((now.card?.height ?? -1) - (first?.card?.height ?? -999))).toBeLessThan(1);
-      // No layout shift touches the card or anything around it once the page is there.
+      expect(Math.abs((now.place?.height ?? -1) - (first?.place?.height ?? -999))).toBeLessThan(1);
       expect(shifts.filter((shift) => shift.value > 0.001)).toEqual([]);
-      await context.close();
+      await page.context().close();
     });
   }
-
-  test("Crew: no card, and nothing moves", async ({ browser }, info) => {
-    await connectDrive();
-    const title = titleOf(info, "s16 crew");
-    await removeUploadTasks(title);
-    const taskId = await adminTask(title);
-    const linkId = await linkOn(taskId);
-    await seedUploaders(taskId, linkId);
-    const context = await browser.newContext({ storageState: storageStateFor("staff") });
-    const page = await context.newPage();
-    await page.addInitScript(watch);
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await expect(page.locator('[data-slot="task-stage"]').first()).toBeVisible();
-    await expect(card(page)).toHaveCount(0);
-    const shifts = await page.evaluate(
-      () => (window as unknown as { __shifts: { value: number }[] }).__shifts,
-    );
-    expect(shifts.filter((shift) => shift.value > 0.001)).toEqual([]);
-    await context.close();
-  });
 });
