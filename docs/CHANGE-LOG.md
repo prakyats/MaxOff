@@ -4,8 +4,9 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | What changed | Why | Where |
 |---|---|---|---|
+| 22 Dec 2026 | **Merged for `v4.10.1`** (its tag goes on `086fa78e`). A small part of a page that doesn't load no longer takes the screen away, and "MaxOff was updated" shows only after a real update. | The owner's phone check, 22 Dec: all four steps passed. | PR #244 |
 | 22 Dec 2026 | **One line of the web framework's router corrected** (not released yet; it ships with the small fixes). A quick tap, made while a page is still opening, shows the loading screen, never an empty page. | Owner, 22 Dec, through the advisor: "Yes, correct it". | branch `fix-taps-text`, with its ADR-0018 amendment |
-| 22 Dec 2026 | **Three working rules added.** A sample shows the flow: each tap, and the screen it opens. A list row says only what that role needs to act. Messages to the owner are a short bullet summary. | Owner, 22 Dec. | `CLAUDE.md` "How to work" and "How we ship"; `docs/DESIGN.md` |
+| 22 Dec 2026 | **Three working rules added.** A sample shows the flow, in dark only: each tap, and the screen it opens. A list row says only what that role needs to act. Messages to the owner are a short bullet summary. | Owner, 22 Dec. | `CLAUDE.md` "How to work" and "How we ship"; `docs/DESIGN.md` |
 | 20 Dec 2026 | **Released `v4.10.0`** (owner tagged `2d438499`). v6.5 Team view: Team today on Today, upcoming shoots and visits on Tasks, Today and Next booked on an Admin's People page. Short lists use first names, and times are shorter everywhere. | Samples S1 to S3, approved 19 and 20 Dec. | tag `v4.10.0`, PR #241 |
 | 20 Dec 2026 | **Released `v4.9.0`** (owner tagged `877612e2`). The laptop sidebar is slimmer and folds to a rail of icons. "Attendance & leave" is now "Attendance"; "Extra work & expenses" is now "Claims". | Owner, 20 Dec. | tag `v4.9.0`, PR #240 |
 | 20 Dec 2026 | **Released `v4.8.1`** (owner tagged `a184d2df`). A failure outside MaxOff's pages (error 1101) now sends a crash report. Nobody sees a change. | Owner's OK, 19 Dec, through the advisor. | tag `v4.8.1`, PR #239 |

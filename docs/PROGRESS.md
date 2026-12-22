@@ -19,15 +19,15 @@
   - **v4.6.0** the Admin release (v3.14 Admin's Reports, v3.16 Dates first, the client Overview) · **v4.6.1**, **v4.6.2** Reports polish (v3.15a, v3.15b) · **v4.6.3** a person's month keeps its way back.
   - **v4.7.0** v5.0 Hand in work · **v4.7.1** the tab's name, Leave out · **v4.7.2** the Owner's audit fixes.
   - **v4.8.0** v6.0 Admin calendar and New task, type first · **v4.8.1** error 1101 reports · **v4.9.0** the laptop sidebar's rail · **v4.10.0** v6.5 Team view.
-- **On main, not yet in a release:** #242 (the preview walk job only; nothing in the app).
+- **v4.10.1** Steadier when part of a page doesn't load: merged 22 Dec 2026 (#244), the Owner's phone check passed. **Its tag goes on `086fa78e`**, the same evening. #242 (the preview walk job only) goes with it.
 - **How we work now** (CLAUDE.md "How we ship"): a sample before code, the build compared with it, then the Owner's walk; one release at a time; the advisor approves each push.
 - Every paused branch predates the `src/app/(main)/(app)` move and main's newest migration: re-fit (paths, re-timestamped migrations) before it resumes.
 
 ## Queue (one at a time)
-- **Now:** faster tests (#243, nothing in the app) → **v4.10.1** crash fix → staging tools and phone timings (nothing people see) → **v4.10.2** small fixes → **v4.11.0** the calm Today.
+- **Now:** **v4.10.1**'s tag → faster tests (#243, nothing in the app) → staging tools and phone timings (nothing people see) → **v4.10.2** small fixes → **v4.11.0** the calm Today.
 - **Next:** weak signal, nothing twice (v7.0's first release) → unstable tests → one Uploads place → the calm Approvals → **v7.5** security and privacy → month close keeps everything → paste a Drive link.
-- **Then:** Clear a Late and Stay until → the calm Calendar and Tasks → an outline on every tap → accessibility, keyboard and iPhone → nothing left blank → the calm pass, one screen group per release.
-- **Last:** **v8.0** full launch → the usage audit and its fixes → the laptop redesign, one screen per release.
+- **Then:** Clear a Late and Stay until → the calm Tasks → the calm Calendar → an outline on every tap → accessibility, keyboard and iPhone → nothing left blank.
+- **Last:** the Soft look, on the laptop only → the last refinement of every other screen, one screen group per release → **v8.0** full launch → the usage audit and its fixes.
 
 The first release that is approved and green takes the next slot; the advisor hands out the push slots.
 
@@ -35,7 +35,6 @@ The first release that is approved and green takes the next slot; the advisor ha
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
 | ci: faster tests | `ci-balance`, PR #243 | shards split by measured time; the required check answers before the report is merged | its next PR run → merge | `docs/handoff/ci-balance.md` (on the branch) |
-| **v4.10.1** crash fix | `fix-startup-crash` (local) | built, in its last checks: the crash on a cold start, a part that fails to load reaches the "MaxOff was updated · Reload" card, the New task form stays still | push (advisor approval) → PR run → the owner's short check | `docs/handoff/fix-startup-crash.md` (on the branch) |
 | ci: staging tools | `ci-staging-tools` (local) | shared tools for the staging jobs; nothing in the app | one push with the phone timings | on the branch |
 | Phone timings | `phone-speed` (local) | built: how long each screen takes on real phones, per version; timings only, no person, kept 30 days | review → one push with the staging tools | on the branch |
 | **v4.10.2** small fixes | `fix-taps-text` (local) | slow and lost first taps, a deliverable's Mark done tapped in a page's first moment, the empty page after a quick tap, large text on phones, the chat message, month-end database tests | check → push (advisor approval) → PR run → walk | `docs/handoff/fix-taps-text.md` (comes with the branch) |
@@ -44,15 +43,16 @@ The first release that is approved and green takes the next slot; the advisor ha
 | Unstable tests | `fix-flaky-specs` | tests only: the "Flaky on main" list in `docs/IDEAS.md` | starts after #243 | none yet |
 | One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
 | The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
-| The calm Calendar and Tasks | samples only | being drawn | the owner's OK → build | none yet |
+| The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |
+| The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |
 | Paste a Drive link (v5.5) | `phase-v55` (local) | the server side started | after one Uploads place | on the branch |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-1. The calm Calendar and Tasks samples, once they are drawn.
+1. The tag `v4.10.1` on `086fa78e`.
 2. The first three facts to make required ("Data-entry gaps" below).
 3. v7.5: the staging Owner's authenticator (TOTP) is step 1 of the v7.5 walk.
 
 ## Owner decisions not yet built
-- **22 Dec 2026:** the calm Today and Approvals, Uploads, the page inside a task, two-step sign-in, the Me page, the Soft look last. All in `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026".
+- **22 Dec 2026:** the calm Today, Approvals, Tasks and Calendar, Uploads, the page inside a task, two-step sign-in, the Me page, the Soft look on the laptop only. All in `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026".
 - **Data-entry gaps** (17 Dec audit): hand-in on Done, an Admin review clock, a stage-tick card, repeat overdue notices, a not-started-by-11:00 line, late reason, client label: the owner picks the order.

@@ -72,6 +72,25 @@ index 6cc1cb15b8b5cf8aaa8ef2c922bff499b35f9704..c038812e584f233d21a7a50ec054adc6
          sourcesContent: false,
          treeShaking: true,
          conditions: ["module"],
+diff --git a/dist/cli/build/patches/plugins/turbopack.js b/dist/cli/build/patches/plugins/turbopack.js
+index e91c64d1f66da8879d053aa6095b8bd72c7380a8..6de83232e57e605d660cbd342bcd4d421c228c87 100644
+--- a/dist/cli/build/patches/plugins/turbopack.js
++++ b/dist/cli/build/patches/plugins/turbopack.js
+@@ -171,8 +171,12 @@ function buildExternalImportRule(mappings, tracedFiles, runtimeCode) {
+             cases.push(`case "${moduleName}":\n  $RAW = await import("${importPath}");\n  break;`);
+         }
+     }
+-    // Always include the @vercel/og rewrite
+-    addCase("next/dist/compiled/@vercel/og/index.node.js", "next/dist/compiled/@vercel/og/index.edge.js");
++    // MaxOff patch: the @vercel/og rewrite only when a traced file uses @vercel/og. Added always,
++    // it bundled next/og and its two wasm modules (1.4 MB) into every Worker, compiled on each
++    // cold start, though MaxOff draws no OG image.
++    if (tracedFiles.some((f) => f.includes("@vercel/og"))) {
++        addCase("next/dist/compiled/@vercel/og/index.node.js", "next/dist/compiled/@vercel/og/index.edge.js");
++    }
+     // Add case for each discovered external module mapping (bare import)
+     for (const [hashedName, realName] of mappings) {
+         addCase(hashedName, realName);
 diff --git a/dist/cli/build/utils/copy-server-source-maps.js b/dist/cli/build/utils/copy-server-source-maps.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..2ec6be9382edd3214f61e3e57b3cb5be432004e3

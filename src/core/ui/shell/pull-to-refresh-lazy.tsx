@@ -2,6 +2,8 @@
 
 import { type ComponentType, useEffect, useState } from "react";
 
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
+
 type Props = { tabRoots: readonly string[] };
 
 /**
@@ -18,7 +20,7 @@ export function PullToRefreshLazy(props: Props) {
     let cancelled = false;
     void import("./pull-to-refresh").then((module) => {
       if (!cancelled) setPull(() => module.PullToRefresh);
-    });
+    }, reportLazyFailure);
     return () => {
       cancelled = true;
     };
