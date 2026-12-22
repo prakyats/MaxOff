@@ -4,7 +4,9 @@
  * only), and so do the browser's resumable PUTs (the session address it hands out is its own). It
  * keeps everything in memory and answers as Google does, as far as MaxOff reads the answers:
  *
- * - `POST /token`: an access token for any refresh token.
+ * - `POST /token`: an access token for any refresh token or code (a code also gives a refresh
+ *   token), with the permission its app has: a client id that starts with "own-" is the studio's
+ *   own app, for the whole Drive (ADR-0020).
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
  * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
@@ -76,6 +78,8 @@ let cancelled: string[] = [];
 let statusIncomplete = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
+/** Which app each token call named, in order ("sign-in ‹client id›", "renewal ‹client id›"). */
+let tokenCalls: string[] = [];
 const KIB256 = 256 * 1024;
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 /** Each chunk PUT's answer is held this long (`slow/:ms`). */
@@ -178,6 +182,7 @@ const server = createServer(async (req, res) => {
     cancelled = [];
     statusIncomplete = new Set();
     violations = [];
+    tokenCalls = [];
     slowMs = 0;
     lineRate = 0;
     lineFreeAt = 0;
@@ -186,6 +191,7 @@ const server = createServer(async (req, res) => {
   if (path === "/__fake/state") {
     return json(res, 200, {
       violations,
+      tokenCalls,
       cancelled,
       sessions: [...sessions.values()].map((s) => ({
         name: s.name,
@@ -261,11 +267,15 @@ const server = createServer(async (req, res) => {
 
   // --- OAuth -----------------------------------------------------------------------------------
   if (path === "/token" && req.method === "POST") {
-    await body(req);
+    const asked = new URLSearchParams((await body(req)).toString());
+    const app = asked.get("client_id") ?? "";
+    const signIn = asked.get("grant_type") === "authorization_code";
+    tokenCalls.push(`${signIn ? "sign-in" : "renewal"} ${app}`);
     return json(res, 200, {
       access_token: `fake-access-${randomUUID()}`,
       expires_in: 3600,
-      scope: "https://www.googleapis.com/auth/drive.file",
+      scope: `https://www.googleapis.com/auth/${app.startsWith("own-") ? "drive" : "drive.file"}`,
+      ...(signIn ? { refresh_token: `fake-refresh-${randomUUID()}` } : {}),
     });
   }
   if (path === "/revoke") return json(res, 200, {});

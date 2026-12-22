@@ -1,13 +1,21 @@
 /**
- * The few Google calls v4.0 makes (ADR-0010), over `fetch`, with the narrow `drive.file` scope
- * only: MaxOff sees and manages the files and folders it created, nothing else in the account.
- * `about.get` gives the account's address, its stable id (`permissionId`) and the storage quota
- * under that scope, so no other Google scope is asked for. Every call takes its `fetch`, so the
- * tests run against a fake Drive.
+ * The few Google calls v4.0 makes (ADR-0010), over `fetch`. The main app asks for the narrow
+ * `drive.file` only: MaxOff sees and manages the files and folders it created, nothing else in the
+ * account. The studio's own app (ADR-0020) asks for the whole Drive, which copying somebody else's
+ * file needs. `about.get` gives the account's address, its stable id (`permissionId`) and the
+ * storage quota under either, so no other Google scope is asked for. Every call takes its `fetch`,
+ * so the tests run against a fake Drive.
  */
 import { googleOrigins } from "./endpoints";
+import type { DriveApp, DriveClient } from "./env";
 
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive";
+/** What each app asks for, and must be given. */
+export const APP_SCOPE: Record<DriveApp, string> = {
+  main: DRIVE_FILE_SCOPE,
+  personal: DRIVE_SCOPE,
+};
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const tokenUrl = () => `${googleOrigins().oauth}/token`;
 const driveApi = () => `${googleOrigins().api}/drive/v3`;
@@ -40,6 +48,7 @@ export class DriveApiError extends Error {
 
 export function consentUrl(input: {
   clientId: string;
+  scope: string;
   redirectUri: string;
   state: string;
 }): string {
@@ -47,7 +56,7 @@ export function consentUrl(input: {
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
-    scope: DRIVE_FILE_SCOPE,
+    scope: input.scope,
     // A refresh token on every connect, also on a reconnect of the same account; the account
     // chooser every time, so "Use another account" can switch.
     access_type: "offline",
@@ -63,6 +72,8 @@ export type Grant = {
   /** Present on a connect (`prompt=consent`); a refresh keeps the stored one. */
   refreshToken: string | null;
   expiresAt: Date;
+  /** When Google ends the refresh token by itself, if it says so (`refresh_token_expires_in`). */
+  refreshEndsAt: Date | null;
   scopes: string[];
 };
 
@@ -70,10 +81,13 @@ type TokenAnswer = {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
+  refresh_token_expires_in?: number;
   scope?: string;
   error?: string;
   error_description?: string;
 };
+
+const GRANT_GONE = new Set(["invalid_grant", "unauthorized_client", "deleted_client"]);
 
 async function tokenCall(
   fetchImpl: Fetch,
@@ -87,9 +101,11 @@ async function tokenCall(
   });
   const answer = (await response.json().catch(() => ({}))) as TokenAnswer;
   if (!response.ok || !answer.access_token) {
-    // Only a refused grant is the Owner's to fix (Reconnect). A wrong client id or secret
+    // Only a refused grant is the Owner's to fix (Reconnect): revoked or expired (`invalid_grant`),
+    // or issued by an app that was since replaced or deleted (`invalid_grant` by the standard;
+    // Google also answers `unauthorized_client` or `deleted_client`). A wrong client id or secret
     // (`invalid_client`), a redirect mismatch or an outage is ours: reported, never "reconnect".
-    if (answer.error === "invalid_grant") {
+    if (GRANT_GONE.has(answer.error ?? "")) {
       throw new DriveAuthError(
         answer.error_description ?? answer.error ?? "Google refused the grant",
       );
@@ -100,13 +116,16 @@ async function tokenCall(
     accessToken: answer.access_token,
     refreshToken: answer.refresh_token ?? null,
     expiresAt: new Date(now.getTime() + (answer.expires_in ?? 3600) * 1000),
+    refreshEndsAt: answer.refresh_token_expires_in
+      ? new Date(now.getTime() + answer.refresh_token_expires_in * 1000)
+      : null,
     scopes: (answer.scope ?? "").split(" ").filter(Boolean),
   };
 }
 
 export function exchangeCode(
   fetchImpl: Fetch,
-  input: { code: string; clientId: string; clientSecret: string; redirectUri: string },
+  input: { code: string; client: DriveClient; redirectUri: string },
   now: Date,
 ): Promise<Grant> {
   return tokenCall(
@@ -114,8 +133,8 @@ export function exchangeCode(
     {
       grant_type: "authorization_code",
       code: input.code,
-      client_id: input.clientId,
-      client_secret: input.clientSecret,
+      client_id: input.client.clientId,
+      client_secret: input.client.clientSecret,
       redirect_uri: input.redirectUri,
     },
     now,
@@ -124,7 +143,7 @@ export function exchangeCode(
 
 export function refreshAccess(
   fetchImpl: Fetch,
-  input: { refreshToken: string; clientId: string; clientSecret: string },
+  input: { refreshToken: string; client: DriveClient },
   now: Date,
 ): Promise<Grant> {
   return tokenCall(
@@ -132,8 +151,8 @@ export function refreshAccess(
     {
       grant_type: "refresh_token",
       refresh_token: input.refreshToken,
-      client_id: input.clientId,
-      client_secret: input.clientSecret,
+      client_id: input.client.clientId,
+      client_secret: input.client.clientSecret,
     },
     now,
   );
