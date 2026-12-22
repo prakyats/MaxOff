@@ -1314,9 +1314,9 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   // v5.0, v5.5: the files ticked to redo point at the review and at the file, of either kind.
   await serviceRest(`handin_redo?task_id=in.(${ids})`, { method: "DELETE" });
   await removeUploadRows(ids);
+  await removeDriveLinkRows(ids);
   // The task's own folder in Drive, made for its first file of either kind.
   await serviceRest(`drive_folders?task_id=in.(${ids})`, { method: "DELETE" });
-  await removeDriveLinkRows(ids);
   for (const table of [
     "task_warnings",
     "handin_earlier_folders",

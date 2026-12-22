@@ -29,10 +29,9 @@
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
- * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `damage/:name` (the next file
- * of that name arrives with another checksum), `copy-fault/:json` (v5.5: the next `times` copies are
- * refused with `status`, `reason` and `message`, or with `drop` made and never answered), `used/:bytes`
- * (how full the Drive is), `reset`.
+ * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `copy-fault/:json` (v5.5: the next `times`
+ * copies are refused with `status`, `reason` and `message`, or with `drop` made and never answered), `used/:bytes`
+ * (how full the Drive is), `damage/:name` (the next file of that name arrives with another checksum), `reset`.
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as

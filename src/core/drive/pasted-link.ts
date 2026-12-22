@@ -57,6 +57,14 @@ function idAfter(parts: readonly string[], marker: string): string | null {
   return id && ID.test(id) ? id : null;
 }
 
+/** A phone's address names every folder on the way there: the last one is the one that is open. */
+function folderIn(parts: readonly string[]): string | null {
+  const at = parts.indexOf("folders");
+  const after = at >= 0 ? parts.slice(at + 1) : [];
+  const end = after.findIndex((part) => !ID.test(part));
+  return after[(end === -1 ? after.length : end) - 1] ?? null;
+}
+
 /** One address: the item it names, `null` for a Drive page that names none, `undefined` = not Drive. */
 function readAddress(address: string): Item | null | undefined {
   let url: URL;
@@ -76,7 +84,8 @@ function readAddress(address: string): Item | null | undefined {
   const byQuery = queryId && ID.test(queryId) ? queryId : null;
 
   // …/drive/folders/<id>, …/drive/u/0/folders/<id>, …/folderview?id=<id>
-  const folder = idAfter(parts, "folders");
+  // (…/drive/mobile/folders/<parent>/<id> on a phone)
+  const folder = folderIn(parts);
   if (folder) return { id: folder, resourceKey, kind: "folder" };
   if (parts.includes("folderview") && byQuery) return { id: byQuery, resourceKey, kind: "folder" };
 

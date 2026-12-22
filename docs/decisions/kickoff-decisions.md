@@ -146,6 +146,7 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
     - **Anyone else:** the list only, as today.
     - From Mark done on, nobody adds files; Request changes or Reopen opens it again. A task type with hand-in off has Uploads for nobody. The Crew see only the number of files that came by the upload link. When a pasted link has finished copying, nothing else happens: no notice, and the task does not move on by itself.
     - The first release has today's two ways. Paste a Drive link follows in a release of its own.
+    - **Try again on a pasted link** that stopped or failed is always the Owner's and the task's Admins' too, whoever pasted it (owner, 22 Dec 2026, 22:08 IST). After Mark done nobody is asked to.
   - (3) **The page inside a task: option B, with the chat on the right.** On a laptop the action buttons stay at the top of the right column; under them, Details and Chat take turns. The column is 15 to 20 % narrower than drawn (about 390 px at 1280, 420 px at 1440). The chat keeps its enlarge button at the top, which opens it over the whole screen, as today. A phone keeps its layout. This is the chat beside the work left for later on 18 Dec; it replaces the laptop part of point (1) of "v5.0 task page layout" above.
   - (4) **Two-step sign-in is optional, and off by default:** "it should be an option in a settings to enable it. it shouldnt be on by default".
   - (5) **The Me page: version B.** A short list that fits one phone screen, with the devices one tap in.

@@ -6,6 +6,7 @@ import {
   copiesMarked,
   type CopiedFile,
   copyFile,
+  DriveKeyRefusedError,
   DriveNoAnswerError,
   driveTrouble,
   type KeyedId,
@@ -32,7 +33,7 @@ import { fileFacts } from "@/core/drive/resumable";
 import { type DriveConnection, driveCalls, refreshDriveQuota } from "@/core/drive/server";
 import { decryptToken, encryptToken } from "@/core/drive/token-crypto";
 import { DriveUnavailableError, readyTaskFolder } from "@/core/drive/upload-session";
-import { captureException } from "@/core/observability/capture";
+import { captureException, flushCaptured } from "@/core/observability/capture";
 import { type Clock, systemClock } from "@/core/time";
 
 import {
@@ -152,7 +153,9 @@ async function runHeld(
   } catch (error) {
     // A look that a tap started ends with its time, wherever it is.
     end = endOf(error, slots === 0 || deps.clock().getTime() >= stopAt);
-    if (end === "failed" && !isGoogle(error)) captureException(error);
+    if (end === "failed" && (!isGoogle(error) || error instanceof DriveKeyRefusedError)) {
+      captureException(error);
+    }
   }
   try {
     if (end === "busy" || end === "failed") await deps.store.waits(link, end === "busy");
@@ -400,7 +403,7 @@ class LinkRun {
         const trouble = isGoogle(error) ? driveTrouble(error) : null;
         if (trouble === "no_space") return store.fails(this.link, "no_room");
         // The folder it goes into isn't there any more.
-        if (trouble === "no_access") return store.fails(this.link, "folder_removed");
+        if (trouble === "no_access") return this.folderGone(folder.parent_id);
         if (trouble !== "folder_limit" && trouble !== "refused") throw error;
         await store.missed(this.link, folder.item, trouble);
       }
@@ -464,8 +467,7 @@ class LinkRun {
         if (await this.ask((token) => folderUsable(fetchImpl, token, item.parent_id))) {
           return store.missed(this.link, item.item, "no_access");
         }
-        this.halted = true;
-        return store.fails(this.link, "folder_removed");
+        return this.folderGone(item.parent_id);
       }
       case "source_busy":
       case "folder_limit":
@@ -482,6 +484,21 @@ class LinkRun {
         return store.missed(this.link, item.item, "again");
       }
     }
+  }
+
+  /** The folder a copy goes into was removed in the studio's Drive: that one alone, or the whole copy with it. */
+  private async folderGone(folderId: string): Promise<void> {
+    const { store, fetchImpl } = this.deps;
+    const top = await store.topOf(this.link);
+    if (
+      top &&
+      top !== folderId &&
+      (await this.ask((token) => folderUsable(fetchImpl, token, top)))
+    ) {
+      return store.folderGone(this.link, folderId);
+    }
+    this.halted = true;
+    return store.fails(this.link, "folder_removed");
   }
 
   /** The copy an earlier try made, if it is there. */
@@ -504,10 +521,7 @@ class LinkRun {
     const { store, fetchImpl } = this.deps;
     if (copy.trashed) {
       const there = await this.ask((token) => folderUsable(fetchImpl, token, item.parent_id));
-      if (!there) {
-        this.halted = true;
-        return store.fails(this.link, "folder_removed");
-      }
+      if (!there) return this.folderGone(item.parent_id);
     }
     const facts = { id: copy.id, size: copy.size, md5: copy.md5 };
     let said = await store.copied(this.link, item.item, facts);
@@ -639,4 +653,6 @@ export async function lookNow(linkId: string): Promise<void> {
   } catch (error) {
     captureException(error); // The every-minute job looks at it then.
   }
+  // Nothing else keeps the Worker awake now: what was reported on the way is sent first.
+  await flushCaptured();
 }

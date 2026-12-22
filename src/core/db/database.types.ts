@@ -1362,6 +1362,7 @@ export type Database = {
           drive_id: string | null;
           failing_since: string | null;
           id: string;
+          kept_id: string | null;
           kind: string;
           link_id: string;
           listed_round: number;
@@ -1389,6 +1390,7 @@ export type Database = {
           drive_id?: string | null;
           failing_since?: string | null;
           id?: string;
+          kept_id?: string | null;
           kind: string;
           link_id: string;
           listed_round?: number;
@@ -1416,6 +1418,7 @@ export type Database = {
           drive_id?: string | null;
           failing_since?: string | null;
           id?: string;
+          kept_id?: string | null;
           kind?: string;
           link_id?: string;
           listed_round?: number;
@@ -1461,10 +1464,13 @@ export type Database = {
         Row: {
           account_sub: string | null;
           bytes_copied: number;
+          bytes_handed_in: number | null;
           bytes_total: number;
           cleanup: string | null;
+          cleanup_by: string | null;
           cleanup_error: string | null;
           cleanup_failed_at: string | null;
+          cleanup_for: string | null;
           created_at: string;
           done_at: string | null;
           drive_checked_at: string | null;
@@ -1494,6 +1500,7 @@ export type Database = {
           parent_drive_id: string | null;
           pasted_at: string;
           pasted_by: string;
+          placed_at: string | null;
           problem: string | null;
           relist_at: string | null;
           relists: number;
@@ -1516,10 +1523,13 @@ export type Database = {
         Insert: {
           account_sub?: string | null;
           bytes_copied?: number;
+          bytes_handed_in?: number | null;
           bytes_total?: number;
           cleanup?: string | null;
+          cleanup_by?: string | null;
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
+          cleanup_for?: string | null;
           created_at?: string;
           done_at?: string | null;
           drive_checked_at?: string | null;
@@ -1549,6 +1559,7 @@ export type Database = {
           parent_drive_id?: string | null;
           pasted_at?: string;
           pasted_by: string;
+          placed_at?: string | null;
           problem?: string | null;
           relist_at?: string | null;
           relists?: number;
@@ -1571,10 +1582,13 @@ export type Database = {
         Update: {
           account_sub?: string | null;
           bytes_copied?: number;
+          bytes_handed_in?: number | null;
           bytes_total?: number;
           cleanup?: string | null;
+          cleanup_by?: string | null;
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
+          cleanup_for?: string | null;
           created_at?: string;
           done_at?: string | null;
           drive_checked_at?: string | null;
@@ -1604,6 +1618,7 @@ export type Database = {
           parent_drive_id?: string | null;
           pasted_at?: string;
           pasted_by?: string;
+          placed_at?: string | null;
           problem?: string | null;
           relist_at?: string | null;
           relists?: number;
@@ -1624,6 +1639,34 @@ export type Database = {
           waiting_since?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "drive_links_cleanup_by_fkey";
+            columns: ["cleanup_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_by_fkey";
+            columns: ["cleanup_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_for_fkey";
+            columns: ["cleanup_for"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_for_fkey";
+            columns: ["cleanup_for"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "drive_links_left_out_by_fkey";
             columns: ["left_out_by"];
@@ -7293,6 +7336,10 @@ export type Database = {
       };
       drive_link_fails: {
         Args: { p_lease: string; p_link_id: string; p_problem: string };
+        Returns: undefined;
+      };
+      drive_link_folder_gone: {
+        Args: { p_drive_id: string; p_lease: string; p_link_id: string };
         Returns: undefined;
       };
       drive_link_left_out: {

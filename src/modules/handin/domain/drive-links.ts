@@ -66,15 +66,17 @@ export type DriveLink = {
   bytes: number;
   filesCopied: number;
   bytesCopied: number;
-  /** Not copied, each with a name and a reason (`driveLinkNotCopied`): files, and folders nobody may open. */
+  /** Not copied, each with a name and a reason (`driveLinkNotCopied`): files, and folders that aren't open. */
   filesRefused: number;
-  /** How many of those are folders, which `files` doesn't count. */
+  /** How many of those are folders: they aren't in `files`, so what can be copied is `files - (filesRefused - foldersRefused)`. */
   foldersRefused: number;
+  /** May the viewer ask which (`driveLinkNotCopied`)? Also after Mark done. */
+  canListNotCopied: boolean;
   /** In the studio's Drive already. */
   filesOwned: number;
   /** Items in it that aren't open to anyone with the link: counted, never named. */
   notOpen: number;
-  /** Copied after the version was handed in. */
+  /** Copied after the version was handed in, and their size (part of `filesCopied` and `bytesCopied`). */
   filesLate: number;
   bytesLate: number;
   /** While `ready`: does what will be copied fit in the studio's Drive, and may Google copy it all today? Else null. */
@@ -92,6 +94,8 @@ export type DriveLink = {
   moved: boolean;
   /** Its copy was removed in Drive. */
   missing: boolean;
+  /** Part of what its version handed in, and there: only then can it be ticked to redo, as a file. */
+  handedIn: boolean;
   /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
   redo: boolean;
   redoneIn: number | null;
@@ -100,10 +104,11 @@ export type DriveLink = {
   canStart: boolean;
   canLeaveOut: boolean;
   canPutBack: boolean;
-  /** Also the Owner's, on any task, when there was no room for it. */
+  /**
+   * On one that is closed, stopped, failed, in part or stuck: also the Owner's and the task's Admins', always (owner,
+   * 22 Dec 2026). After Mark done only a left-out copy Drive hasn't put in its trash yet.
+   */
   canRetry: boolean;
-  /** May read which files weren't copied, and why (`driveLinkNotCopied`). */
-  canListNotCopied: boolean;
   /** The pasted link again, for whoever pasted it, the Owner and the task's Admins; null for others. */
   url: string | null;
   /** The copy in the studio's Drive, for the Owner and the task's Admins only. */

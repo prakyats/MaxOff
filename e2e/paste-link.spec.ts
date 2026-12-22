@@ -469,7 +469,7 @@ test.describe("the Crew", () => {
     expect(await isAmber(page)).toBe(true);
     await openMarkDone(page);
     await expect(doneDialog(page).getByRole("status")).toHaveText(
-      "Shoot day 4 hasn't been copied yet. Start it, or leave it out.",
+      "Shoot day 4 hasn't been copied yet. Copy it, or leave it out.",
     );
     await doneDialog(page).getByRole("button", { name: "Cancel" }).click();
 

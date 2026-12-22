@@ -31,7 +31,10 @@ export class DriveNoAnswerError extends Error {
   }
 }
 
-/** `fetch` for Google's calls: each gives up after `callMs`, and any lost connection is told as such. */
+/**
+ * `fetch` for Google's calls: each gives up after `callMs`, and any lost connection is told as such. The answer is
+ * read whole here: one that stops in its middle is no answer, never a short one (half a folder, "not found").
+ */
 export function patientFetch(
   fetchImpl: Fetch,
   callMs: number,
@@ -40,7 +43,12 @@ export function patientFetch(
   return async (input, init) => {
     const signals = [AbortSignal.timeout(callMs), whole, init?.signal].filter((one) => one != null);
     try {
-      return await fetchImpl(input, { ...init, signal: AbortSignal.any(signals) });
+      const answer = await fetchImpl(input, { ...init, signal: AbortSignal.any(signals) });
+      const body = await answer.text();
+      // Google answers a call that went well in JSON, or with nothing.
+      if (answer.ok && body !== "") JSON.parse(body);
+      const { status, statusText, headers } = answer;
+      return new Response(body === "" ? null : body, { status, statusText, headers });
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
       throw new DriveNoAnswerError(name === "TimeoutError" || name === "AbortError");
@@ -127,7 +135,8 @@ function toItem(raw: RawItem): SourceItem {
   const target = raw.shortcutDetails?.targetId;
   return {
     id: raw.id ?? "",
-    name: raw.name ?? "",
+    // A zero character is no part of a name, and nothing that keeps text takes one.
+    name: (raw.name ?? "").replaceAll("\u0000", ""),
     mimeType,
     kind,
     sizeBytes: raw.size === undefined ? null : Number(raw.size),
@@ -232,8 +241,33 @@ export async function listFolder(
 }
 
 /**
+ * Google refused MaxOff itself, not the link: its API key (switched off, limited to something else) or a call from here
+ * at all. Never told to people as "the link isn't open"; reported to us.
+ */
+export class DriveKeyRefusedError extends DriveApiError {
+  constructor(status: number, reason: string | null) {
+    // Google's own words can hold the key's project; which refusal it was is enough.
+    super(
+      `Google refused MaxOff's look at a pasted link (${status}, ${reason ?? "no reason"})`,
+      status,
+      reason,
+    );
+    this.name = "DriveKeyRefusedError";
+  }
+}
+
+/** What Google says when the file itself isn't open to a stranger. */
+const NOT_OPEN = new Set([
+  "notFound",
+  "required", // "Login Required"
+  "insufficientFilePermissions",
+  "teamDriveMembershipRequired",
+  "domainPolicy",
+]);
+
+/**
  * A call as a stranger: no account at all, only MaxOff's API key (in a header, so it is in no address).
- * Google then shows what "anyone with the link" shows, and nothing the studio's account may see.
+ * Google then shows what "anyone with the link" shows, and nothing the studio's account may see. Null: not open.
  */
 async function strangerCall<T>(
   fetchImpl: Fetch,
@@ -249,11 +283,11 @@ async function strangerCall<T>(
   const answer = (await response.json().catch(() => ({}))) as T & ErrorBody;
   if (response.ok) return answer;
   const reason = answer.error?.errors?.[0]?.reason ?? null;
+  if (response.status === 404 || (reason !== null && NOT_OPEN.has(reason))) return null;
   const limited = reason !== null && /ratelimit|dailylimit|quota/i.test(reason);
-  // Not found, or sign in first: a stranger can't open it. A refusal of the key itself is MaxOff's fault, not
-  // the link's, so it is never told as "private".
-  const key = /API[_ ]key/i.test(answer.error?.message ?? "");
-  if ([401, 403, 404].includes(response.status) && !limited && !key) return null;
+  if ([400, 401, 403].includes(response.status) && !limited) {
+    throw new DriveKeyRefusedError(response.status, reason);
+  }
   throw new DriveApiError(
     answer.error?.message ?? `Drive call failed (${response.status})`,
     response.status,

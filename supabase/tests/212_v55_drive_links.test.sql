@@ -2,11 +2,12 @@
 -- paste, start, leave out, put back and try again, for every role and state; the copier's side step by step, against
 -- the answers a Worker would report: a folder with folders in it, one file, a private link, copying turned off,
 -- shortcuts, files the studio owns, a wrong copy, an original that changed, Google's daily limit, a full Drive, a run
--- that died, the lease, the second listing, a task marked done or cancelled meanwhile, and a copy that stops.
+-- that died, the lease, the second listing, a task marked done or cancelled meanwhile, a copy that stops; and what
+-- people and Google do between the steps (8).
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(208);
+select plan(320);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -237,7 +238,7 @@ select is((select count(*) from unnest(array['anon', 'authenticated']) r, unnest
            where has_table_privilege(r, t, 'select, insert, update, delete, truncate, references, trigger')), 0::bigint, 'the API holds no privilege on any');
 select is((select count(*) from unnest(array['drive_links_claim', 'drive_link_release', 'drive_link_next', 'drive_link_looked', 'drive_link_listed',
              'drive_link_placed', 'drive_link_made', 'drive_link_copied', 'drive_link_missed', 'drive_link_rests', 'drive_link_fails', 'drive_link_asided',
-             'drive_link_cleaned', 'drive_link_waits']) f join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
+             'drive_link_cleaned', 'drive_link_waits', 'drive_link_folder_gone']) f join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
            where has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')), 0::bigint,
   'the copier''s functions are the Worker''s alone');
 
@@ -303,9 +304,15 @@ select is((select path from pg_temp.i('day', 'c.mp4')), 'cam a', 'a file keeps t
 select is(pg_temp.does('crew_out', 'start', 'day'), 'NOT_FOUND', 'Crew outside the task can''t start it');
 select is(pg_temp.does('adm_c', 'start', 'day'), 'FORBIDDEN', 'nor the Admin who didn''t paste it');
 select is(pg_temp.does('crew', 'start', 'day'), 'yes', 'the primary owner may, though somebody else pasted it');
-select is((select row(state, started_by)::text from pg_temp.l('day')), row('copying', pg_temp.fx('crew'))::text, 'it is being copied');
+select is((select row(state, started_by)::text from pg_temp.l('day')), row('checking', pg_temp.fx('crew'))::text, 'the source is looked at again first: it is all there now, says the person');
 select is(pg_temp.does('crew2', 'start', 'day'), 'yes', 'a second tap changes nothing');
 select is((select started_by from pg_temp.l('day')), pg_temp.fx('crew'), 'and keeps the first');
+select is(pg_temp.next('day') ->> 'do', 'look', 'as a stranger sees it now');
+select is(pg_temp.reports('day', 'looked', $$'{"kind": "folder", "name": "Day 1", "owned": false}'$$), 'counting', 'still open: counted again');
+select is(pg_temp.next('day') ->> 'do', 'list', 'folder by folder');
+select is(pg_temp.lists('day', 'day', array['cam a:folder', 'a.mp4:file:1000', 'b.mp4:file:2000', 'notes:doc', 'old:shortcut', 'mine.mp4:file:50', 'huge.mov:file:800000000000'],
+  '{"mine.mp4": {"owned": true, "can_copy": false}}') || pg_temp.lists('day', 'cam a', array['c.mp4:file:4000', 'locked.mp4:file:300'], '{"locked.mp4": {"can_copy": false}}', 2),
+  '00', 'the same files: nothing is written');
 
 -- Where, then the folders, then the files
 select is(pg_temp.next('day'), '{"do": "place"}'::jsonb, 'where does it go');
@@ -329,8 +336,11 @@ select is(pg_temp.names(pg_temp.next('day', 3)), array['a.mp4'], 'after a refusa
 select is(pg_temp.reports('day', 'missed', format('%L, ''source_busy''', (pg_temp.i('day', 'a.mp4')).id)), 'waiting', 'an original opened too often today, says Google');
 select is((select row(x.next_try_at, x.failing_since, l.problem)::text from pg_temp.i('day', 'a.mp4') x, pg_temp.l('day') l),
   row(now() + interval '1 hour', null::timestamptz, 'busy')::text, 'waits an hour, and that never counts as failing');
-select is(pg_temp.reports('day', 'missed', format('%L, ''lost''', (pg_temp.i('day', 'a.mp4')).id)), 'waiting', 'a copy somebody deleted for good');
-select is((select drive_id from pg_temp.i('day', 'a.mp4')), null, 'is asked for under a new id: Google gives none twice');
+select is(pg_temp.reports('day', 'missed', format('%L, ''lost''', (pg_temp.i('day', 'a.mp4')).id)), 'waiting', 'Google knows its id and shows no file');
+select isnt((select drive_id from pg_temp.i('day', 'a.mp4')), null, 'it may still be making it: asked for again under the same id');
+update public.drive_link_items set failing_since = now() - interval '1 hour' where id = (pg_temp.i('day', 'a.mp4')).id;
+select pg_temp.reports('day', 'missed', format('%L, ''lost''', (pg_temp.i('day', 'a.mp4')).id));
+select is((select drive_id from pg_temp.i('day', 'a.mp4')), null, 'after an hour somebody deleted it for good: a new id, for Google gives none twice');
 select is(pg_temp.reports('day', 'missed', format('%L, ''no_access''', (pg_temp.i('day', 'cam a')).id)), 'refused', 'a folder that was closed since');
 select is((select array_agg(name || ' ' || reason order by name) from public.drive_link_items where link_id = pg_temp.fx('day') and path = 'cam a'),
   array['c.mp4 no_access', 'locked.mp4 copy_off'], 'takes what was still to come out of it with it');
@@ -390,7 +400,7 @@ select is((select state from pg_temp.l('day')), 'copying', 'the link says so');
 select pg_temp.copies('day', 'late.mov'), pg_temp.copies('day', 'locked.mp4');
 select pg_temp.next('day');
 select is((select row(state, files_copied, relists, relist_at)::text from pg_temp.l('day')),
-  row('partly', 6, 1, ((app.today_ist() + 1)::timestamp + interval '9 hours') at time zone 'Asia/Kolkata')::text, 'and once more the next morning at 9');
+  row('partly', 6, 1, ((now() at time zone 'Asia/Kolkata' - interval '9 hours')::date + 1 + interval '9 hours') at time zone 'Asia/Kolkata')::text, 'and once more the next morning at 9');
 select pg_temp.lets_go('day');
 
 -- 3. One file ------------------------------------------------------------------------------------------------------------------------
@@ -542,17 +552,12 @@ select pg_temp.next('g2b');
 select is((select row(state, problem)::text from pg_temp.l('g2b')), row('failed', 'no_room')::text,
   'it doesn''t fit: refused as soon as its size is known, before anybody says "copy it"');
 select is(pg_temp.told('owner', 'drive_link_no_room'), 1::bigint, 'and the Owner is told then');
-select is(pg_temp.does('adm_c', 'retry', 'g2b') || ' ' || pg_temp.does('crew_out', 'retry', 'g2b') || ' ' || pg_temp.does('owner', 'left_out', 'g2b')
-  || ' ' || pg_temp.does('owner', 'start', 'g2b'), 'FORBIDDEN NOT_FOUND FORBIDDEN FORBIDDEN', 'nobody else tries again, and the Owner does nothing else with it');
 update public.drive_account set quota_used_bytes = 1000000000000 where org_id = pg_temp.fx('org');
-select is(pg_temp.does('owner', 'retry', 'g2b'), 'yes', 'the Owner, not on the task, made room: Try again is theirs');
-select is((select state from pg_temp.l('g2b')), 'counting', 'it is counted again');
+select is(pg_temp.does('owner', 'retry', 'g2b'), 'yes', 'the Owner, not on the task, made room and tries again');
+select is(pg_temp.next('g2b') ->> 'do', 'look', 'it is looked at again');
+select pg_temp.reports('g2b', 'looked', format('%L', jsonb_build_object('kind', 'file', 'name', 'g2b.mov', 'size', 200000000000, 'md5', md5('g2b'), 'can_copy', true)));
 select pg_temp.next('g2b');
 select is((select row(state, problem)::text from pg_temp.l('g2b')), row('ready', null::text)::text, 'and now it fits');
-select is(pg_temp.does('owner', 'retry', 'g2b'), 'FORBIDDEN', 'and is theirs no longer');
-update public.drive_links set state = 'failed', problem = 'no_room' where id = pg_temp.fx('g2b');
-update public.tasks set state = 'admin_approved', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('later');
-select is(pg_temp.does('owner', 'retry', 'g2b'), 'INVALID_STATE', 'nor once the task is marked done');
 rollback to savepoint room_before_start;
 savepoint big;
 insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, drive_file_id, done_at, check_kind)
@@ -658,7 +663,7 @@ select is(pg_temp.copies('g5', 'g5'), 'checked', 'its file arrives after the han
 select is((select version from pg_temp.l('g5')), 1, 'into the version handed in');
 select is(pg_temp.told('adm_c', 'drive_link_late'), 0::bigint, 'nobody is told while more may come');
 select is(pg_temp.next('g5'), '{"do": "nothing"}'::jsonb, 'the link is through');
-select is(pg_temp.words('adm_c', 'drive_link_late'), 'Arrived after hand-in: ' || (select title from public.tasks where id = pg_temp.fx('later'))
+select is(pg_temp.words('adm_c', 'drive_link_late'), 'Arrived after Mark done: ' || (select title from public.tasks where id = pg_temp.fx('later'))
   || ' / 1 file came in after the task was marked done.', 'the task''s Admin is told, with how many');
 select is(pg_temp.told('crew', 'drive_link_late'), 0::bigint, 'and not the Crew');
 select app.drive_link_late(pg_temp.fx('g5'));
@@ -698,6 +703,540 @@ select is((select count(*) from public.drive_links_claim() c where c.link_id = p
 select pg_temp.act_as('system');
 select is((select copier_ran_at from public.drive_account where org_id = pg_temp.fx('org')), now(), 'and says it is alive');
 select is((select count(*) from cron.job where jobname = 'drive_links_watch' and schedule = '*/5 * * * *'), 1::bigint, 'the watch runs inside the database, every 5 minutes');
+
+-- 8. Between the steps: what people and Google do meanwhile -----------------------------------------------------------------------------------
+select pg_temp.make('busy', 'crew', array['crew', 'crew2', 'free'], 'client');
+select pg_temp.make('busy2', 'crew', array['crew']);
+-- A folder that is being copied: looked at, counted, its folders made (one in it: `cam`), and these of its files in.
+create function pg_temp.day(k text, task text, items text[], done text[] default '{}', cam text[] default null) returns void
+language plpgsql as $$
+declare
+  x text;
+  v jsonb;
+begin
+  perform pg_temp.pastes(k, 'crew', task);
+  perform pg_temp.does('crew', 'start', k);
+  perform pg_temp.holds(k);
+  perform pg_temp.reports(k, 'looked', format('%L', jsonb_build_object('kind', 'folder', 'name', initcap(k))));
+  perform pg_temp.lists(k, k, items || case when cam is null then '{}'::text[] else array['cam:folder'] end);
+  if cam is not null then
+    perform pg_temp.lists(k, 'cam', cam);
+  end if;
+  perform pg_temp.next(k);
+  perform pg_temp.reports(k, 'placed', '''task-folder'', ''sub-a''');
+  loop
+    v := pg_temp.next(k, 10);
+    exit when v ->> 'do' <> 'make';
+    perform pg_temp.reports(k, 'made', format('%L::uuid[]', (select array_agg((i ->> 'item')::uuid) from jsonb_array_elements(v -> 'items') i)));
+  end loop;
+  foreach x in array done loop
+    perform pg_temp.copies(k, x);
+  end loop;
+  if cardinality(done) > 0 then
+    perform pg_temp.next(k);
+  end if;
+end;
+$$;
+create function pg_temp.state(k text) returns text language sql stable security definer as $$
+  select concat_ws(' ', d.state, d.problem, d.files_copied || '/' || d.files_total) from public.drive_links d where d.id = pg_temp.fx(k);
+$$;
+create function pg_temp.told_of(who text, p_kind text, task text) returns bigint language sql stable security definer as $$
+  select count(*) from public.notifications n where n.recipient_id = pg_temp.fx(who) and n.kind = p_kind and n.entity_id = pg_temp.fx(task);
+$$;
+-- One file of this size, ready to be copied on a task that is open.
+create function pg_temp.file(k text, size bigint) returns void language plpgsql as $$
+begin
+  perform pg_temp.pastes(k, 'crew', 'busy2');
+  perform pg_temp.does('crew', 'start', k);
+  perform pg_temp.holds(k);
+  perform pg_temp.reports(k, 'looked', format('%L', jsonb_build_object('kind', 'file', 'name', k || '.mov', 'size', size, 'md5', md5(k), 'can_copy', true)));
+  perform pg_temp.reports(k, 'placed', '''task-folder'', ''sub-a''');
+end;
+$$;
+grant execute on function pg_temp.day(text, text, text[], text[], text[]), pg_temp.state(text), pg_temp.told_of(text, text, text), pg_temp.file(text, bigint) to service_role;
+
+-- What came since the paste; what was closed since the paste
+savepoint since;
+select pg_temp.pastes('grow', 'crew', 'busy');
+select pg_temp.holds('grow');
+select pg_temp.reports('grow', 'looked', $$'{"kind": "folder", "name": "Shoot"}'$$);
+select pg_temp.lists('grow', 'grow', array['one.mp4:file:10']);
+select pg_temp.next('grow');
+select is(pg_temp.state('grow'), 'ready 0/1', 'one file is there when the link is pasted');
+select pg_temp.does('crew', 'start', 'grow');
+savepoint closed_since;
+select pg_temp.next('grow');
+select pg_temp.reports('grow', 'looked', $$'{"problem": "private"}'$$);
+select is(pg_temp.state('grow') || ' ' || pg_temp.told_of('crew', 'drive_link_needs_you', 'busy'), 'private 0/1 1', 'closed since: nothing is copied, and whoever pasted it is told');
+rollback to savepoint closed_since;
+select pg_temp.next('grow');
+select pg_temp.reports('grow', 'looked', $$'{"kind": "folder", "name": "Shoot"}'$$);
+select pg_temp.lists('grow', 'grow', array['one.mp4:file:10', 'two.mp4:file:20', 'three.mp4:file:30']);
+select is(pg_temp.next('grow') ->> 'do', 'place', '"the upload is finished"');
+select is(pg_temp.state('grow'), 'copying 0/3', 'all three are copied');
+rollback to savepoint since;
+
+-- Once through, a link stays through
+savepoint finished;
+select pg_temp.day('fine', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4', 'b.mp4']);
+select is(pg_temp.state('fine'), 'done 2/2', 'two of two are in');
+update public.drive_links set next_at = now(), relist_at = now() where id = pg_temp.fx('fine');
+savepoint later_look;
+select pg_temp.next('fine');
+select pg_temp.reports('fine', 'looked', $$'{"problem": "private"}'$$);
+select is((select row(pg_temp.state('fine'), next_at, relist_at, pg_temp.told_of('crew', 'drive_link_needs_you', 'busy'))::text from pg_temp.l('fine')),
+  row('done 2/2', null::timestamptz, null::timestamptz, 0)::text, 'its owner closed it after the copy: it stays done, is not looked at again, and nobody is told');
+rollback to savepoint later_look;
+savepoint later_look;
+select pg_temp.next('fine');
+select pg_temp.lists('fine', 'fine', array['a.mp4:file:10', 'b.mp4:file:20', 'c.mp4:file:30']);
+select pg_temp.next('fine');
+select pg_temp.reports('fine', 'missed', format('%L, ''source_busy''', (pg_temp.i('fine', 'c.mp4')).id));
+update public.drive_links set moved_at = now() - interval '25 hours', failing_since = now() - interval '24 hours' where id = pg_temp.fx('fine');
+select pg_temp.reports('fine', 'waits', 'false');
+select is(pg_temp.state('fine') || ' ' || (pg_temp.i('fine', 'c.mp4')).reason, 'partly 2/3 gave_up', 'a file that came later and never answered for a day: named, and what is in stays in');
+rollback to savepoint later_look;
+update public.drive_account set google_sub = 'sub-b' where org_id = pg_temp.fx('org');
+select pg_temp.next('fine');
+select is(pg_temp.state('fine'), 'done 2/2', 'another Google account is connected: it stays done');
+rollback to savepoint finished;
+
+-- A folder closed or removed at its source after its files were copied; one whose name is all that is long
+savepoint inside;
+select pg_temp.day('deep', 'busy', array['a.mp4:file:10'], array['a.mp4', 'in.mp4'], array['in.mp4:file:20']);
+select is(pg_temp.state('deep'), 'done 2/2', 'a folder with one in it, all in');
+update public.drive_links set next_at = now(), relist_at = now() where id = pg_temp.fx('deep');
+select pg_temp.next('deep');
+select pg_temp.lists('deep', 'deep', array['a.mp4:file:10']);
+select is(pg_temp.reports('deep', 'missed', format('%L, ''cannot_list''', (pg_temp.i('deep', 'cam')).id)), 'checked', 'the one in it was removed at its source since');
+select pg_temp.next('deep');
+select is(pg_temp.state('deep'), 'done 2/2', 'two of two are in, and nothing reads as not copied');
+rollback to savepoint inside;
+savepoint inside;
+select pg_temp.pastes('shut_in', 'crew', 'busy');
+select pg_temp.holds('shut_in');
+select pg_temp.reports('shut_in', 'looked', $$'{"kind": "folder", "name": "X"}'$$);
+select pg_temp.lists('shut_in', 'shut_in', array['cam:folder', 'a.mp4:file:10']);
+select is(pg_temp.reports('shut_in', 'missed', format('%L, ''cannot_list''', (pg_temp.i('shut_in', 'cam')).id)), 'refused', 'one that could never be listed isn''t copied');
+rollback to savepoint inside;
+select is(app.drive_name(repeat('n', 290) || '.mp4', 200), repeat('n', 196) || '.mp4', 'a long name is shortened before its ending');
+select is(app.drive_name(E' a\nb\t.mov ', 200), 'ab.mov', 'without what no name can hold');
+
+-- The task is cancelled in the middle, and opened again
+savepoint cancelled;
+select pg_temp.day('mid', 'busy2', array['a.mp4:file:10', 'b.mp4:file:20', 'c.mp4:file:30'], array['a.mp4']);
+select pg_temp.pastes('fresh', 'crew', 'busy2');
+select pg_temp.holds('fresh');
+select pg_temp.pastes('back', 'crew', 'busy2');
+select pg_temp.does('crew', 'start', 'back');
+select pg_temp.does('crew', 'left_out', 'back');
+update public.drive_links set drive_id = 'made-back', cleanup = 'untrash', trashed_at = now(), cleanup_by = pg_temp.fx('crew'), next_at = now() where id = pg_temp.fx('back');
+select pg_temp.holds('back');
+update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'Client left' where id = pg_temp.fx('busy2');
+select is(pg_temp.copies('mid', 'b.mp4'), 'checked', 'a copy Google was making lands');
+select is(pg_temp.state('mid') || ' ' || pg_temp.told_of('adm_c', 'drive_link_late', 'busy2'), 'stopped 2/3 0', 'it is counted, nothing goes on, and nobody hears of a hand-in that never was');
+select is(pg_temp.reports('fresh', 'looked', $$'{"kind": "folder", "name": "New"}'$$), 'stopped', 'a look that answers after the cancel wakes nothing');
+select pg_temp.reports('mid', 'missed', format('%L, ''source_busy''', (pg_temp.i('mid', 'c.mp4')).id));
+select pg_temp.reports('mid', 'rests', format('array[%L]::uuid[], ''daily_limit''', (pg_temp.i('mid', 'c.mp4')).id));
+select pg_temp.lists('mid', 'mid', array['a.mp4:file:10', 'd.mp4:file:40']);
+select is(pg_temp.state('mid') || ' ' || (pg_temp.next('mid') ->> 'do') || ' ' || pg_temp.told_of('crew', 'drive_link_paused', 'busy2'), 'stopped 2/3 nothing 0', 'nor does anything else that is still said of it');
+select pg_temp.reports('back', 'cleaned', 'true');
+select is((select row(state, next_at)::text from pg_temp.l('back')), row('stopped', null::timestamptz)::text, 'a Put back still owed: it is back, and stopped like the rest');
+update public.tasks set state = 'in_progress', cancelled_at = null, cancelled_reason = null where id = pg_temp.fx('busy2');
+select is((select string_agg(state || ' ' || (next_at <= now()), ', ' order by pasted_at, id) from public.drive_links where task_id = pg_temp.fx('busy2')), 'checking true, checking true, checking true',
+  'the task goes on: so do its links, by themselves');
+update public.drive_links set state = 'stopped', next_at = null where id = pg_temp.fx('mid');
+select is(pg_temp.does('crew', 'retry', 'mid'), 'yes', 'and Try again works on a stopped one');
+rollback to savepoint cancelled;
+
+-- Who may tap Try again: the Owner and the task's Admins always, too (owner, 22 Dec 2026)
+savepoint again;
+select pg_temp.pastes('stop', 'crew2', 'busy');
+update public.drive_links set state = 'failed', problem = 'gave_up', next_at = null where id = pg_temp.fx('stop');
+create function pg_temp.may_retry(who text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  perform pg_temp.act_as(who);
+  v := pg_temp.undone(format('select public.drive_link_retry(%L)', pg_temp.fx('stop')));
+  perform pg_temp.act_as('system');
+  return v;
+end;
+$$;
+select is(pg_temp.may_retry(w.who), w.want, w.label)
+from (values ('owner', 'yes', 'the Owner, not on the task'), ('adm_c', 'yes', 'the task''s Admin, not on it'), ('adm_l', 'FORBIDDEN', 'the client''s Admin, with no part in it'),
+             ('adm_x', 'NOT_FOUND', 'an Admin outside'), ('crew2', 'yes', 'the Crew who pasted it'), ('crew', 'yes', 'whoever marks the task done'),
+             ('crew_k', 'FORBIDDEN', 'a coordinator who isn''t on it, for themselves'), ('crew_out', 'NOT_FOUND', 'Crew outside')) w(who, want, label);
+select pg_temp.pastes('stop2', 'crew', 'busy');
+update public.drive_links set state = 'failed', problem = 'gave_up', next_at = null where id = pg_temp.fx('stop2');
+select is(pg_temp.does('crew2', 'retry', 'stop2'), 'FORBIDDEN', 'other Crew on the task');
+select is(pg_temp.does('owner', 'start', 'stop2') || ' ' || pg_temp.does('adm_c', 'left_out', 'stop2'), 'FORBIDDEN FORBIDDEN', 'and nothing else of it is the Owner''s or the Admin''s');
+-- Left out, and Drive refused its trash
+select pg_temp.does('crew', 'left_out', 'stop2');
+update public.drive_links set drive_id = 'made-stop2', cleanup = 'trash', cleanup_failed_at = now() where id = pg_temp.fx('stop2');
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+select is(pg_temp.may_retry('owner') || ' ' || pg_temp.may_retry('adm_c') || ' ' || pg_temp.may_retry('crew2'), 'INVALID_STATE INVALID_STATE INVALID_STATE', 'after Mark done nobody');
+select is(pg_temp.does('crew', 'retry', 'stop2'), 'yes', 'but a left-out copy still goes to the trash');
+rollback to savepoint again;
+
+-- After Mark done nobody is asked for anything
+savepoint after_done;
+select pg_temp.day('late1', 'busy', array['a.mp4:file:10', 'b.mp4:file:20']);
+select pg_temp.day('late2', 'busy', array['c.mp4:file:10']);
+delete from public.notifications where kind like 'drive\_link%';
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+select pg_temp.reports('late1', 'fails', '''folder_removed''');
+select is(pg_temp.state('late1'), 'failed folder_removed 0/2', 'its folder was removed');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('late2');
+update public.drive_link_items set next_try_at = now() where link_id = pg_temp.fx('late2') and state = 'copying';
+select is(app.drive_links_watch(now()), 1, 'and another stopped');
+select is((select count(*) from public.notifications where kind like 'drive\_link%'), 0::bigint, 'nobody is told to tap anything');
+rollback to savepoint after_done;
+
+-- What Google is making counts in the day's limit and in the room
+savepoint day_limit;
+select pg_temp.day('big3', 'busy', array['x1.mov:file:240000000000', 'x2.mov:file:240000000000', 'x3.mov:file:240000000000']);
+select is((select string_agg(name || ' ' || state, ', ' order by name) from public.drive_link_items where link_id = pg_temp.fx('big3') and kind = 'file'),
+  'x1.mov copying, x2.mov copying, x3.mov waiting', 'three of 240 GB: two at once make 480 of the day''s 500');
+select is(pg_temp.next('big3') ->> 'do', 'nothing', 'the third waits for tomorrow,');
+select is((pg_temp.l('big3')).problem, 'daily_limit', 'though none has come in yet');
+select pg_temp.file('beside', 600000000000);
+select is(pg_temp.next('beside') ->> 'do', 'nothing', 'and a file of 600 GB doesn''t go beside them');
+rollback to savepoint day_limit;
+create function pg_temp.goes(uploaded bigint, size bigint) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, drive_file_id, done_at, check_kind)
+  values (pg_temp.fx('org'), pg_temp.fx('busy2'), 1, pg_temp.fx('crew'), 'x', uploaded, 'sub-a', 'done', 'today', now(), 'size_only');
+  perform pg_temp.file('huge', size);
+  v := pg_temp.next('huge') ->> 'do';
+  raise exception 'undo';
+exception when raise_exception then
+  return v;
+end;
+$$;
+select is((select string_agg(pg_temp.goes(w.gb * 1000000000, w.size * 1000000000), ' ' order by w.n) from (values (1, 20::bigint, 485::bigint), (2, 20, 745), (3, 60, 745), (4, 20, 700)) w(n, gb, size)),
+  'copy copy nothing copy', 'with uploads on every day a very big file still goes, alone: 485, 745 and 700 GB beside 20; not 745 beside 60');
+savepoint two_links;
+update public.drive_account set quota_used_bytes = 1450000000000 where org_id = pg_temp.fx('org');
+select pg_temp.file('r1', 300000000000);
+select is(pg_temp.next('r1') ->> 'do', 'copy', '350 GB of room: one of 300 goes');
+select pg_temp.file('r2', 100000000000);
+select pg_temp.next('r2');
+select is(pg_temp.state('r2'), 'failed no_room 0/1', 'and what it takes isn''t given out twice');
+rollback to savepoint two_links;
+
+-- Google busy, and what it says of links that aren't being copied
+savepoint rests;
+select pg_temp.day('r3', 'busy', array['a.mp4:file:10', 'b.mp4:file:20', 'c.mp4:file:30']);
+update public.drive_link_items set failing_since = now() - interval '23 hours' where link_id = pg_temp.fx('r3') and name = 'c.mp4';
+update public.drive_link_items set state = 'waiting' where link_id = pg_temp.fx('r3') and name = 'c.mp4';
+update public.drive_account set copy_refused_since = now() - interval '3 days', copy_paused_until = now() - interval '2 days', copy_pause_reason = 'busy' where org_id = pg_temp.fx('org');
+select is(pg_temp.reports('r3', 'rests', format('array[%L]::uuid[], ''busy''', (pg_temp.i('r3', 'a.mp4')).id)), (now() + interval '1 minute')::text, 'refusals of three days ago don''t make this one the day''s limit');
+select is((pg_temp.i('r3', 'c.mp4')).failing_since, null, 'and waiting on Google never counts as failing');
+select pg_temp.does('crew', 'left_out', 'r3');
+select pg_temp.reports('r3', 'rests', format('array[%L]::uuid[], ''daily_limit''', (pg_temp.i('r3', 'b.mp4')).id));
+select is(pg_temp.told_of('crew', 'drive_link_paused', 'busy'), 0::bigint, '"carries on tomorrow" isn''t said of a link that was left out');
+select pg_temp.file('r4', 100);
+update public.drive_links set state = 'failed', problem = 'no_room' where id = pg_temp.fx('r4');
+select pg_temp.reports('r4', 'rests', format('array[%L]::uuid[], ''busy''', (pg_temp.i('r4', 'r4')).id));
+select is(pg_temp.state('r4'), 'failed no_room 0/1', 'a link that failed keeps its reason');
+rollback to savepoint rests;
+savepoint paused_long;
+select pg_temp.day('r5', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+update public.drive_link_items set state = 'waiting', next_try_at = null where link_id = pg_temp.fx('r5') and name = 'b.mp4';
+update public.drive_links set moved_at = now() - interval '61 minutes' where id = pg_temp.fx('r5');
+select is(pg_temp.next('r5') ->> 'do', 'look', 'nothing moved for an hour: only what anyone can still open is copied, so a stranger''s look comes first');
+select pg_temp.reports('r5', 'looked', $$'{"problem": "private"}'$$);
+select is(pg_temp.state('r5'), 'private 1/2', 'closed meanwhile: the rest isn''t taken with the studio''s own account');
+rollback to savepoint paused_long;
+
+-- A file replaced at its source, one dated in the future, and one folder of the copy removed
+savepoint replaced;
+select pg_temp.pastes('swap', 'crew', 'busy');
+select pg_temp.holds('swap');
+select pg_temp.reports('swap', 'looked', $$'{"kind": "folder", "name": "Swap"}'$$);
+select pg_temp.lists('swap', 'swap', array['a.mp4:file:10', 'b.mp4:file:20', 'c.mp4:file:30']);
+select pg_temp.lists('swap', 'swap', array['a.mp4:file:11', 'b.mp4:file:20', 'c.mp4:file:31'],
+  format('{"a.mp4": {"md5": "%s", "changed_at": "%s"}, "c.mp4": {"md5": "%s", "changed_at": "%s"}}', repeat('d', 32), now() - interval '2 hours', repeat('e', 32), now() + interval '40 days')::jsonb);
+select is((select string_agg(name || ' ' || (now() - arrived_at), ', ' order by name) from public.drive_link_items where link_id = pg_temp.fx('swap') and kind = 'file'),
+  'a.mp4 02:00:00, b.mp4 1 day, c.mp4 00:00:00', 'a new content counts from when it was put there, never from the future');
+rollback to savepoint replaced;
+savepoint folder_gone;
+select pg_temp.day('part', 'busy', array['a.mp4:file:10'], array['a.mp4', 'in1.mp4'], array['in1.mp4:file:20', 'in2.mp4:file:30']);
+select pg_temp.reports('part', 'folder_gone', format('%L', (pg_temp.i('part', 'cam')).drive_id));
+select is((select string_agg(name || ' ' || state || coalesce(' ' || reason, ''), ', ' order by name) from public.drive_link_items where link_id = pg_temp.fx('part')),
+  'a.mp4 checked, cam refused gone, in1.mp4 refused gone, in2.mp4 refused gone, Part checked', 'somebody removed one folder of the copy in Drive: it, and what went with it');
+select pg_temp.next('part');
+select is(pg_temp.state('part'), 'partly 1/3', 'the rest stays, and nothing is copied twice');
+select pg_temp.does('crew', 'retry', 'part');
+select is((select string_agg(name || ' ' || state || ' ' || (drive_id is null), ', ' order by name) from public.drive_link_items where link_id = pg_temp.fx('part')),
+  'a.mp4 checked false, cam waiting true, in1.mp4 waiting true, in2.mp4 waiting true, Part checked false', 'Try again makes that folder again, with all that was in it');
+rollback to savepoint folder_gone;
+savepoint all_gone;
+select pg_temp.day('top', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+select pg_temp.reports('top', 'fails', '''folder_removed''');
+select is(pg_temp.copies('top', 'b.mp4'), 'again', 'a copy asked for before its folder was removed went with it');
+select is(pg_temp.state('top'), 'failed folder_removed 0/2', 'and isn''t counted');
+rollback to savepoint all_gone;
+
+-- Another Google account in the middle
+savepoint other_account;
+select pg_temp.day('acc', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+update public.drive_account set google_sub = 'sub-b' where org_id = pg_temp.fx('org');
+select pg_temp.next('acc');
+select is(pg_temp.state('acc'), 'failed account_changed 1/2', 'the studio''s account changed in the middle');
+select pg_temp.does('crew', 'retry', 'acc');
+select is((select row(state, files_copied, drive_id, parent_drive_id, account_sub, (select count(*) from public.drive_link_items i where i.link_id = l.id and i.drive_id is not null))::text from pg_temp.l('acc') l),
+  row('checking', 0, null::text, null::text, null::text, 0)::text, 'Try again starts from the beginning in the new one');
+rollback to savepoint other_account;
+
+-- Leave out and Put back, in the middle of things
+savepoint doc;
+select pg_temp.pastes('paper', 'crew', 'busy');
+select pg_temp.does('crew', 'start', 'paper');
+select pg_temp.holds('paper');
+select pg_temp.reports('paper', 'looked', $$'{"kind": "doc", "name": "Script", "can_copy": true}'$$);
+select pg_temp.reports('paper', 'placed', $$'task-folder', 'sub-a'$$);
+select pg_temp.next('paper');
+select pg_temp.does('crew', 'left_out', 'paper');
+select is((select cleanup from pg_temp.l('paper')), null, 'a document has no id before its copy is there');
+savepoint unanswered;
+select is(pg_temp.next('paper') ->> 'do', 'nothing', 'one Google never answered for');
+select is((pg_temp.l('paper')).next_at, now() + interval '10 minutes', 'is waited for');
+update public.drive_link_items set next_try_at = now() where link_id = pg_temp.fx('paper');
+select is((select row(v ->> 'do', v -> 'items' -> 0 ->> 'parent_id')::text from pg_temp.next('paper') v), row('find', 'task-folder')::text, 'then looked for');
+select pg_temp.reports('paper', 'missed', format('%L, ''again''', (pg_temp.i('paper', 'paper')).id));
+select is(pg_temp.next('paper') ->> 'do', 'nothing', 'and not there: nothing is owed');
+rollback to savepoint unanswered;
+select pg_temp.copies('paper', 'paper');
+select is(pg_temp.next('paper') ->> 'do', 'trash', 'it lands after Leave out: to the trash as well');
+rollback to savepoint doc;
+savepoint swept;
+select pg_temp.day('swept', 'busy', array['a.mp4:file:10'], array['a.mp4']);
+select pg_temp.does('crew', 'left_out', 'swept');
+select pg_temp.reports('swept', 'cleaned', 'true, false');
+select is(pg_temp.does('crew2', 'put_back', 'swept') || ' ' || pg_temp.does('crew', 'put_back', 'swept'), 'FORBIDDEN yes', 'its copy was gone from Drive already: Put back');
+select is((select row(state, files_copied, next_at, relists)::text from pg_temp.l('swept')), row('checking', 0, now(), 0)::text, 'starts over');
+rollback to savepoint swept;
+savepoint put_back;
+select pg_temp.day('pb', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+select pg_temp.does('crew', 'left_out', 'pb');
+select pg_temp.reports('pb', 'cleaned', 'true');
+select pg_temp.does('crew', 'put_back', 'pb');
+select pg_temp.act_as('crew');
+select is(pg_temp.words(format('select public.drive_link_paste(%L, %L)', pg_temp.fx('busy'), pg_temp.src('pb'))), 'You pasted this link here already.', 'while a link is being put back it can''t be pasted again');
+select pg_temp.act_as('system');
+select pg_temp.reports('pb', 'cleaned', 'true');
+select is(pg_temp.state('pb') || ' ' || ((pg_temp.l('pb')).next_at = now()), 'checking 1/2 true', 'back: looked at again before the rest is copied');
+rollback to savepoint put_back;
+savepoint ten;
+select pg_temp.pastes('eleventh', 'crew', 'busy');
+select pg_temp.does('crew', 'left_out', 'eleventh');
+select pg_temp.pastes('n' || n, 'crew', 'busy') from generate_series(1, 10) n;
+select is(pg_temp.does('crew', 'put_back', 'eleventh'), 'VALIDATION', 'ten links a version: an eleventh doesn''t come back');
+rollback to savepoint ten;
+savepoint off_then_back;
+select pg_temp.looked_as('nocopy', '{"kind": "file", "name": "x", "size": 1, "can_copy": false}');
+select pg_temp.does('crew', 'left_out', 'nocopy');
+select pg_temp.does('crew', 'put_back', 'nocopy');
+select is((select row(state, problem, next_at)::text from pg_temp.l('nocopy')), row('failed', 'copy_off', now())::text, 'copying was off: put back, it is looked at again as before');
+rollback to savepoint off_then_back;
+
+-- Whose tap the history names
+savepoint names;
+select pg_temp.pastes('fens', 'crew_k', 'busy', 'free');
+select pg_temp.does('crew', 'start', 'fens');
+select pg_temp.does('crew_k', 'left_out', 'fens', 'free');
+select pg_temp.does('crew', 'put_back', 'fens');
+select is((select string_agg(replace(l.action, 'drive_link_', '') || ' ' || m.full_name || coalesce(' for ' || f.full_name, ''), ', ' order by l.id)
+           from public.activity_log l join public.members m on m.id = l.actor_id left join public.members f on f.id = l.on_behalf_of_id
+           where l.entity_id = pg_temp.fx('busy') and l.meta ->> 'link_id' = pg_temp.fx('fens')::text),
+  'pasted Kay Crewcoord for Fen Free, started Jo Primary, left_out Kay Crewcoord for Fen Free, put_back Jo Primary', 'each its own, and "for Fen" only where it was');
+rollback to savepoint names;
+
+-- Nothing in it can be copied: why, in the words that help
+savepoint nothing_in_it;
+create function pg_temp.holds_only(k text, items text[], more jsonb default '{}'::jsonb, closed integer default 0) returns text language plpgsql as $$
+begin
+  perform pg_temp.pastes(k, 'crew', 'busy2');
+  perform pg_temp.holds(k);
+  perform pg_temp.reports(k, 'looked', format('%L', '{"kind": "folder", "name": "F"}'));
+  perform pg_temp.lists(k, k, items, more, closed);
+  perform pg_temp.next(k);
+  return (select x.state || coalesce(' ' || x.problem, '') from pg_temp.l(k) x);
+end;
+$$;
+select is(pg_temp.holds_only('o1', array['a:shortcut', 'b:shortcut']), 'failed empty', 'shortcuts alone: there are no files');
+select is(pg_temp.holds_only('o2', array['a.mov:file:800000000000']), 'failed too_big', 'one file bigger than Google copies');
+select is(pg_temp.holds_only('o3', array[]::text[], '{}', 3), 'private', 'files in it that aren''t open: ask its owner to open them');
+select is(pg_temp.holds_only('o4', array['a.mp4:file:1', 'b:shortcut'], '{"a.mp4": {"can_copy": false}}', 1), 'failed copy_off', 'copying turned off');
+rollback to savepoint nothing_in_it;
+
+-- Stuck: only when nobody knows why, and never once it moves again
+savepoint stuck;
+select pg_temp.day('slow', 'busy', array['a.mov:file:260000000000', 'b.mp4:file:10']);
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('slow');
+select is(app.drive_links_watch(now()), 0, 'Google takes its time over 260 GB: known, not stuck');
+update public.drive_link_items set next_try_at = now() where link_id = pg_temp.fx('slow') and state = 'copying';
+select is(app.drive_links_watch(now()), 1, 'its time is over: stuck');
+select pg_temp.copies('slow', 'b.mp4');
+select is((pg_temp.l('slow')).stuck_at, null, 'a file comes in: not any more');
+update public.drive_links set stuck_at = now() where id = pg_temp.fx('slow');
+select pg_temp.lists('slow', 'slow', array['b.mp4:file:10']);
+select is((pg_temp.l('slow')).stuck_at, null, 'nor once it is listed again');
+update public.drive_links set problem = 'busy', moved_at = now() - interval '5 hours', failing_since = now() - interval '4 hours' where id = pg_temp.fx('slow');
+select pg_temp.reports('slow', 'waits', 'false');
+select is(app.drive_links_watch(now()), 1, 'busy once, then five silent hours: said');
+rollback to savepoint stuck;
+
+-- Sent back with nothing copied: the link belongs to the new version, under its name; never twice
+savepoint moves;
+select pg_temp.pastes('mv', 'crew', 'busy');
+select pg_temp.does('crew', 'start', 'mv');
+select pg_temp.holds('mv');
+select pg_temp.reports('mv', 'looked', $$'{"kind": "folder", "name": "Mv"}'$$);
+select pg_temp.lists('mv', 'mv', array['a.mp4:file:10']);
+select pg_temp.next('mv');
+select pg_temp.reports('mv', 'placed', $$'task-folder', 'sub-a'$$);
+select pg_temp.next('mv');
+select pg_temp.reports('mv', 'made', format('array[%L]::uuid[]', (pg_temp.i('mv', 'mv')).id));
+insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('busy'), 1, pg_temp.fx('crew'));
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+update public.tasks set state = 'changes_requested' where id = pg_temp.fx('busy');
+select is((select row(version, drive_name)::text from pg_temp.l('mv')), row(2, null::text)::text, 'it moves, and its folder gets the new version''s name');
+select is(pg_temp.next('mv') ->> 'do', 'place', 'made again under it');
+-- The same link again on v1, with nothing copied: v3 takes only the last one.
+insert into public.drive_links (org_id, task_id, version, pasted_by, source_id, state, problem, next_at)
+values (pg_temp.fx('org'), pg_temp.fx('busy'), 1, pg_temp.fx('crew'), pg_temp.src('mv'), 'failed', 'gave_up', null);
+insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('busy'), 2, pg_temp.fx('crew'));
+update public.tasks set state = 'submitted' where id = pg_temp.fx('busy');
+select is(pg_temp.code(format('update public.tasks set state = ''changes_requested'' where id = %L', pg_temp.fx('busy'))), 'yes', 'and Request changes goes through');
+select is((select array_agg(version order by version) from public.drive_links where task_id = pg_temp.fx('busy') and source_id = pg_temp.src('mv')), array[1, 3], 'with one of them');
+rollback to savepoint moves;
+
+-- One file sent back before it was copied: the link and its file keep the one id Google was asked with
+savepoint one_file;
+select pg_temp.pastes('of', 'crew', 'busy');
+select pg_temp.does('crew', 'start', 'of');
+select pg_temp.holds('of');
+select pg_temp.reports('of', 'looked', $$'{"kind": "file", "name": "Of.mov", "size": 10, "md5": "00000000000000000000000000000001"}'$$);
+select pg_temp.next('of');
+select pg_temp.reports('of', 'placed', $$'task-folder', 'sub-a'$$);
+select pg_temp.next('of');
+select pg_temp.reports('of', 'missed', format('%L, ''source_busy''', (pg_temp.i('of', 'of')).id));
+insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('busy'), 1, pg_temp.fx('crew'));
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+update public.tasks set state = 'changes_requested' where id = pg_temp.fx('busy');
+select is((select row(l.version, l.drive_name, l.drive_id is not null and l.drive_id = i.drive_id)::text from pg_temp.l('of') l, pg_temp.i('of', 'of') i),
+  row(2, null::text, true)::text, 'it moves to the new version with the id it was asked for with');
+rollback to savepoint one_file;
+
+-- Google busy while a link that is in is listed again: nothing about it changes for people
+savepoint busy_again;
+select pg_temp.day('ba', 'busy', array['a.mp4:file:10'], array['a.mp4']);
+select is((select row(state, problem)::text from pg_temp.l('ba')), row('done', null::text)::text, 'all of it is in');
+update public.drive_links set relist_at = now() - interval '1 minute' where id = pg_temp.fx('ba');
+select is(pg_temp.next('ba') ->> 'do', 'list', 'three hours later it is listed again');
+select pg_temp.reports('ba', 'waits', 'true');
+select is((select row(state, problem)::text from pg_temp.l('ba')), row('done', null::text)::text, 'Google busy: it still reads as in');
+
+-- Cancelled in the middle of that listing, and opened again: what was added to its folder comes in then, not before
+update public.drive_links set next_at = now() where id = pg_temp.fx('ba');
+select is(pg_temp.holds('ba'), true, 'a run lists it');
+update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'Client left' where id = pg_temp.fx('busy');
+select is((select row(state, next_at, relist_at)::text from pg_temp.l('ba')), row('done', null::timestamptz, null::timestamptz)::text, 'cancelled: it isn''t looked at any more');
+select pg_temp.lists('ba', 'ba', array['a.mp4:file:10', 'new.mp4:file:20']);
+select is(pg_temp.next('ba') ->> 'do', 'nothing', 'and what that listing still finds isn''t copied');
+select pg_temp.lets_go('ba');
+update public.tasks set state = 'in_progress', cancelled_at = null, cancelled_reason = null where id = pg_temp.fx('busy');
+select is(pg_temp.holds('ba'), true, 'opened again: it is due');
+select is(pg_temp.next('ba') ->> 'do', 'list', 'listed again,');
+select pg_temp.lists('ba', 'ba', array['a.mp4:file:10', 'new.mp4:file:20']);
+select is(pg_temp.names(pg_temp.next('ba')), array['new.mp4'], 'and the new file is copied');
+rollback to savepoint busy_again;
+
+-- The one file left was opened too often today, says Google: known, so never "stuck"
+savepoint one_busy;
+select pg_temp.day('ob', 'busy', array['a.mp4:file:10', 'b.mp4:file:20']);
+select pg_temp.reports('ob', 'missed', format('%L, ''source_busy''', (pg_temp.i('ob', 'a.mp4')).id));
+select pg_temp.copies('ob', 'b.mp4');
+select is(pg_temp.next('ob') ->> 'do', 'nothing', 'nothing to do for an hour');
+select is(pg_temp.state('ob'), 'copying busy 1/2', 'and it says why');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('ob');
+select is(app.drive_links_watch(now()), 0, 'so nobody is told that it stopped');
+rollback to savepoint one_busy;
+-- One Google doesn't answer for is another matter
+savepoint one_silent;
+select pg_temp.day('os', 'busy', array['a.mp4:file:10', 'b.mp4:file:20']);
+select pg_temp.reports('os', 'missed', format('%L, ''again''', (pg_temp.i('os', 'a.mp4')).id));
+select pg_temp.copies('os', 'b.mp4');
+select pg_temp.next('os');
+select is(pg_temp.state('os'), 'copying 1/2', 'no answer isn''t a reason');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('os');
+select is(app.drive_links_watch(now()), 1, 'and after half an hour somebody hears of it');
+rollback to savepoint one_silent;
+
+-- Replaced at its source after it was copied: the copy that is in is the file's until the newer one is
+savepoint newer;
+select pg_temp.day('nw', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4', 'b.mp4']);
+update public.drive_links set relist_at = now() - interval '1 minute' where id = pg_temp.fx('nw');
+select pg_temp.next('nw');
+create temporary table was as select drive_id from public.drive_link_items where link_id = pg_temp.fx('nw') and name = 'a.mp4';
+grant select on was to authenticated, service_role;
+select pg_temp.lists('nw', 'nw', array['a.mp4:file:11', 'b.mp4:file:20'], '{"a.mp4": {"md5": "000000000000000000000000000000aa"}}');
+select is(pg_temp.names(pg_temp.next('nw')), array['a.mp4'], 'the newer one is copied,');
+select is(pg_temp.state('nw'), 'copying 2/2', 'and both files are still in');
+savepoint newer_in;
+select pg_temp.copies('nw', 'a.mp4');
+select is(pg_temp.state('nw'), 'copying 2/2', 'it is in: still two files');
+select is((select row(v ->> 'do', v -> 'items' -> 0 ->> 'drive_id' = (select drive_id from was))::text from pg_temp.next('nw') v), row('aside', true)::text, 'and now the older copy gets a name that says so');
+rollback to savepoint newer_in;
+select pg_temp.reports('nw', 'missed', format('%L, ''no_access''', (pg_temp.i('nw', 'a.mp4')).id));
+select is((select row(state, drive_id = (select drive_id from was), kept_id)::text from pg_temp.i('nw', 'a.mp4')), row('checked', true, null::text)::text, 'the newer one can''t be copied: the copy that is in stays its copy');
+select pg_temp.next('nw');
+select is(pg_temp.state('nw'), 'done 2/2', 'and nothing went missing');
+rollback to savepoint newer;
+
+-- Handed in with some of it, cancelled, opened again: the rest still comes in
+savepoint late_rest;
+select pg_temp.day('lr', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('busy'), 1, pg_temp.fx('crew'));
+update public.drive_links l set submission_id = s.id, files_handed_in = 1 from public.task_submissions s where s.task_id = pg_temp.fx('busy') and l.id = pg_temp.fx('lr');
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'Client left' where id = pg_temp.fx('busy');
+select is((pg_temp.l('lr')).state, 'stopped', 'cancelled: the rest of it stops');
+update public.tasks set state = 'changes_requested', cancelled_at = null, cancelled_reason = null where id = pg_temp.fx('busy');
+select is((select row(state, version, next_at <= now())::text from pg_temp.l('lr')), row('checking', 1, true)::text, 'opened again: it carries on, in its own version');
+rollback to savepoint late_rest;
+
+-- The task's folder that Google wouldn't share the first time
+savepoint shared;
+select pg_temp.day('sh', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+insert into public.drive_folders (org_id, account_sub, kind, name, drive_folder_id, task_id) values (pg_temp.fx('org'), 'sub-a', 'task', 'Busy', 'task-folder', pg_temp.fx('busy'));
+select isnt(pg_temp.next('sh') ->> 'do', 'place', 'asked a moment ago: not again');
+update public.drive_links set placed_at = now() - interval '61 minutes' where id = pg_temp.fx('sh');
+select is(pg_temp.next('sh') ->> 'do', 'place', 'an hour later its folder is asked for once more');
+select pg_temp.reports('sh', 'placed', $$'task-folder', 'sub-a'$$);
+select isnt(pg_temp.next('sh') ->> 'do', 'place', 'and then not for an hour');
+rollback to savepoint shared;
+
+-- A tree of nothing but folders ends too
+savepoint folders;
+select pg_temp.pastes('tree', 'crew', 'busy');
+select pg_temp.holds('tree');
+select pg_temp.reports('tree', 'looked', $$'{"kind": "folder", "name": "Tree"}'$$);
+do $$
+begin
+  for p in 1..21 loop
+    perform pg_temp.reports('tree', 'listed', format('%L, %L::jsonb, false', (pg_temp.i('tree', 'tree')).id,
+      (select jsonb_agg(jsonb_build_object('id', format('folder-%s-%s', p, n), 'name', n::text, 'kind', 'folder')) from generate_series(1, 1000) n)));
+  end loop;
+end;
+$$;
+select is((select row(state, problem)::text from pg_temp.l('tree')), row('failed', 'too_many')::text, 'more than 20,000 folders');
+rollback to savepoint folders;
 
 -- Nothing about a link in what people read ---------------------------------------------------------------------------------------------------
 select is((select count(*) from public.activity_log where (meta::text || diff::text) ~ '(src-|made-|task-folder|sub-a)')

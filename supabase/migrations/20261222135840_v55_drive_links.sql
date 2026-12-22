@@ -63,6 +63,7 @@ create table public.drive_links (
   files_owned integer not null default 0,
   not_open integer not null default 0,
   files_handed_in integer null,
+  bytes_handed_in bigint null,
   next_at timestamptz null default now(),
   lease_token uuid null,
   lease_until timestamptz null,
@@ -76,9 +77,12 @@ create table public.drive_links (
   left_out_at timestamptz null,
   left_out_by uuid null references public.members (id),
   cleanup text null check (cleanup in ('trash', 'untrash')),
+  cleanup_by uuid null references public.members (id),
+  cleanup_for uuid null references public.members (id),
   cleanup_failed_at timestamptz null,
   cleanup_error text null check (length(cleanup_error) <= 200),
   trashed_at timestamptz null,
+  placed_at timestamptz null,
   drive_checked_at timestamptz null,
   missing_seen_at timestamptz null,
   created_at timestamptz not null default now(),
@@ -118,6 +122,7 @@ create table public.drive_link_items (
   reason text null check (reason in
     ('copy_off', 'too_big', 'shortcut', 'cannot_list', 'no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up')),
   drive_id text null unique,
+  kept_id text null,
   aside_id text null,
   listed_round integer not null default 0,
   not_open integer not null default 0,
@@ -139,7 +144,28 @@ revoke all on table public.drive_link_items from public, anon, authenticated;
 grant all on table public.drive_link_items to service_role;
 comment on table public.drive_link_items is
   'v5.5: every file and folder behind a pasted link, the pasted one included (parent_id null). drive_id is chosen and '
-  'stored before Google is asked for the copy, so asking again never makes a second one. No API access.';
+  'stored before Google is asked for the copy, so asking again never makes a second one. kept_id: the copy that is in, '
+  'while a newer one is made of a file that was replaced at its source. No API access.';
+
+-- The newer one can't be made: the copy that is in stays the file's copy.
+create function app.drive_item_keeps()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.state := 'checked';
+  new.reason := null;
+  new.drive_id := new.kept_id;
+  new.kept_id := null;
+  new.next_try_at := null;
+  return new;
+end;
+$$;
+revoke all on function app.drive_item_keeps() from public, anon, authenticated;
+grant execute on function app.drive_item_keeps() to service_role;
+create trigger drive_item_keeps before update on public.drive_link_items
+  for each row when (new.state = 'refused' and new.kept_id is not null) execute function app.drive_item_keeps();
 
 create table public.drive_link_alerts (
   id uuid primary key default gen_random_uuid(),
@@ -278,22 +304,24 @@ grant execute on function app.drive_link_words(public.drive_links) to service_ro
 comment on function app.drive_link_words(public.drive_links) is
   'Internal (v5.5): how a pasted link is called in words. Its own name, once a stranger could read it; never its address.';
 
-create function app.drive_link_history(p_link public.drive_links, p_actor uuid, p_action text, p_meta jsonb default '{}'::jsonb)
+create function app.drive_link_history(p_link public.drive_links, p_actor uuid, p_action text, p_meta jsonb default '{}'::jsonb,
+                                       p_behalf uuid default null)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
   insert into public.activity_log (org_id, actor_id, on_behalf_of_id, entity, entity_id, action, meta)
-  values (p_link.org_id, p_actor, case when p_actor is not null then p_link.on_behalf_of end, 'tasks', p_link.task_id, p_action,
+  values (p_link.org_id, p_actor, p_behalf, 'tasks', p_link.task_id, p_action,
           jsonb_build_object('link_id', p_link.id, 'name', p_link.name, 'version', p_link.version) || p_meta);
 $$;
-revoke all on function app.drive_link_history(public.drive_links, uuid, text, jsonb) from public, anon, authenticated;
-grant execute on function app.drive_link_history(public.drive_links, uuid, text, jsonb) to service_role;
-comment on function app.drive_link_history(public.drive_links, uuid, text, jsonb) is
+revoke all on function app.drive_link_history(public.drive_links, uuid, text, jsonb, uuid) from public, anon, authenticated;
+grant execute on function app.drive_link_history(public.drive_links, uuid, text, jsonb, uuid) to service_role;
+comment on function app.drive_link_history(public.drive_links, uuid, text, jsonb, uuid) is
   'Internal (v5.5): one line in the task''s history about a pasted link: its name and counts, never its address or a Drive id.';
 
--- Who may start, leave out, put back or try again: whoever pasted it, or whoever marks the task done.
+-- Who may start, leave out or put back: whoever pasted it, or whoever marks the task done. Try again: the Owner and the
+-- task's Admins always, too (owner, 22 Dec 2026).
 create function app.drive_link_for_change(p_link_id uuid, p_on_behalf_of uuid, p_retry boolean default false,
                                           out link public.drive_links, out actor uuid)
 language plpgsql
@@ -306,7 +334,7 @@ declare
   v_task public.tasks;
   v_subject uuid;
   v_org uuid;
-  v_owner boolean;
+  v_runs_it boolean;
 begin
   select m.* into v_me from app.current_member() m;
   if v_me.id is null then
@@ -316,10 +344,8 @@ begin
   if v_task_id is null or not app.task_visible(v_task_id) then
     perform app.fail('NOT_FOUND', 'This link does not exist.');
   end if;
-  -- A link that doesn't fit is told to the Owner alone, who can make room: Try again is his then, on any task.
-  v_owner := p_retry and v_me.role = 'owner' and p_on_behalf_of is null
-    and exists (select 1 from public.drive_links l where l.id = p_link_id and l.state = 'failed' and l.problem = 'no_room');
-  if v_owner then
+  v_runs_it := p_retry and p_on_behalf_of is null and app.upload_manager(v_task_id);
+  if v_runs_it then
     actor := v_me.id;
     v_subject := v_me.id;
     v_org := v_me.org_id;
@@ -328,11 +354,13 @@ begin
   end if;
   v_task := app.task_lock(v_task_id, v_org);
   select l.* into link from public.drive_links l where l.id = p_link_id for update;
-  if link.pasted_by <> actor and v_subject <> v_task.primary_owner_id and not (v_owner and link.state = 'failed') then
+  if not v_runs_it and link.pasted_by <> actor and v_subject <> v_task.primary_owner_id then
     perform app.fail('FORBIDDEN', 'Only the person who pasted this link, or the primary owner, can change it.');
   end if;
-  if v_task.state not in ('todo', 'in_progress', 'changes_requested') or v_task.archived_at is not null
-     or link.submission_id is not null or link.version <> app.handin_open_version(v_task.id) then
+  -- Its place in Drive's trash is still owed after Mark done, as for a file.
+  if (v_task.state not in ('todo', 'in_progress', 'changes_requested') or v_task.archived_at is not null
+      or link.version <> app.handin_open_version(v_task.id) or link.submission_id is not null)
+     and not (p_retry and link.state = 'left_out' and link.cleanup is not distinct from 'trash') then
     perform app.fail('INVALID_STATE', 'This version was already handed in.');
   end if;
 end;
@@ -342,7 +370,7 @@ grant execute on function app.drive_link_for_change(uuid, uuid, boolean) to serv
 comment on function app.drive_link_for_change(uuid, uuid, boolean) is
   'Internal (v5.5): the same people as Leave out of a file (app.handin_file_for_change): whoever pasted the link, the '
   'primary owner, or a freelancer''s coordinator for them, until the version is handed in. Try again (p_retry) is also the '
-  'Owner''s when there was no room. Locks the task, then the link.';
+  'Owner''s and the task''s Admins''. Locks the task, then the link.';
 
 create function public.drive_link_paste(
   p_task_id uuid, p_source_id text, p_source_key_sealed text default null, p_on_behalf_of uuid default null)
@@ -381,7 +409,9 @@ begin
   end if;
   v_version := app.handin_open_version(v_task.id);
   select l.* into v_there from public.drive_links l
-  where l.task_id = v_task.id and l.version = v_version and l.source_id = p_source_id and l.state <> 'left_out';
+  where l.task_id = v_task.id and l.version = v_version and l.source_id = p_source_id
+    and (l.state <> 'left_out' or l.cleanup = 'untrash')
+  limit 1;
   if v_there.id is not null then
     perform app.fail('INVALID_STATE', format('%s pasted this link here already.',
       case when v_there.pasted_by = v_actor then 'You' else app.member_name(v_there.pasted_by) end));
@@ -393,7 +423,7 @@ begin
   insert into public.drive_links (org_id, task_id, version, pasted_by, on_behalf_of, source_id, source_key_sealed)
   values (v_org, v_task.id, v_version, v_actor, p_on_behalf_of, p_source_id, nullif(btrim(coalesce(p_source_key_sealed, '')), ''))
   returning * into v_link;
-  perform app.drive_link_history(v_link, v_actor, 'drive_link_pasted');
+  perform app.drive_link_history(v_link, v_actor, 'drive_link_pasted', '{}', p_on_behalf_of);
   return v_link.id;
 end;
 $$;
@@ -419,12 +449,13 @@ begin
     perform app.fail('INVALID_STATE', 'This link was left out.');
   end if;
   if v.started_at is null then
+    -- Finished now, says the person: it is looked at and counted again, so what came since the paste is copied too.
     update public.drive_links
-    set started_at = now(), started_by = r.actor, moved_at = now(), next_at = now(),
-        state = case when state = 'ready' then 'copying' else state end
+    set started_at = now(), started_by = r.actor, moved_at = now(), next_at = now(), stuck_at = null,
+        state = case when state = 'ready' then 'checking' else state end
     where id = v.id returning * into v;
     perform app.drive_link_history(v, r.actor, 'drive_link_started',
-      jsonb_build_object('files', v.files_total, 'bytes', v.bytes_total));
+      jsonb_build_object('files', v.files_total, 'bytes', v.bytes_total), p_on_behalf_of);
   end if;
   return v.state;
 end;
@@ -432,8 +463,8 @@ $$;
 revoke all on function public.drive_link_start(uuid, uuid) from public, anon;
 grant execute on function public.drive_link_start(uuid, uuid) to authenticated, service_role;
 comment on function public.drive_link_start(uuid, uuid) is
-  'v5.5: "The upload is finished, copy it." Kept in every state before the copy, so a link that is still closed or '
-  'being counted starts by itself once it can. Returns the state.';
+  'v5.5: "The upload is finished, copy it." The source is looked at and counted again first. Kept in every state before '
+  'the copy, so a link that is still closed or being counted starts by itself once it can. Returns the state.';
 
 create function public.drive_link_retry(p_link_id uuid, p_on_behalf_of uuid default null)
 returns text
@@ -451,21 +482,23 @@ begin
     update public.drive_links set cleanup_failed_at = null, cleanup_error = null, next_at = now() where id = v.id;
     return 'left_out';
   end if;
-  if not (v.state in ('private', 'failed', 'partly') or v.stuck_at is not null) then
+  if v.state = 'left_out' or not (v.state in ('private', 'failed', 'partly', 'stopped') or v.stuck_at is not null) then
     perform app.fail('INVALID_STATE', 'There is nothing to try again.');
   end if;
-  -- What was refused for a passing reason is asked for again; what is copied stays.
+  if v.problem = 'account_changed' then
+    perform app.drive_link_anew(v.id); -- Nothing of it is in the account that is connected now.
+  end if;
+  -- What was refused for a passing reason is asked for again; what is copied stays. A folder of the copy that somebody
+  -- removed is made again with everything in it.
   update public.drive_link_items
-  set state = 'waiting', reason = null, tries = 0, again = 0, failing_since = null, next_try_at = null
-  where link_id = v.id and state = 'refused' and reason in ('no_access', 'refused', 'changing', 'gave_up', 'copy_off', 'cannot_list');
+  set state = 'waiting', tries = 0, again = 0, failing_since = null, next_try_at = null,
+      drive_id = case when reason = 'gone' then null else drive_id end, copied_at = case when reason = 'gone' then null else copied_at end,
+      reason = null
+  where link_id = v.id and state = 'refused'
+    and reason in ('no_access', 'refused', 'changing', 'gave_up', 'copy_off', 'cannot_list', 'folder_limit', 'gone');
   update public.drive_links
-  set state = case when v.problem = 'account_changed' or v.rounds_done = 0 then 'checking'
-                   when v.started_at is null then 'counting' else 'copying' end,
-      problem = null, stuck_at = null, waiting_since = null, moved_at = now(), next_at = now(),
-      -- Another Google account is connected now: it starts from the beginning there.
-      account_sub = case when v.problem = 'account_changed' then null else account_sub end,
-      drive_id = case when v.problem in ('account_changed', 'folder_removed') then null else drive_id end,
-      round = case when v.rounds_done = 0 then 1 else v.rounds_done + 1 end
+  set state = 'checking', problem = null, stuck_at = null, waiting_since = null, moved_at = now(), next_at = now(), relist_at = null,
+      round = rounds_done + 1
   where id = v.id returning * into v;
   return v.state;
 end;
@@ -473,8 +506,8 @@ $$;
 revoke all on function public.drive_link_retry(uuid, uuid) from public, anon;
 grant execute on function public.drive_link_retry(uuid, uuid) to authenticated, service_role;
 comment on function public.drive_link_retry(uuid, uuid) is
-  'v5.5: Try again on a link that is private, failed, copied in part or stuck, or on a left-out one whose step in Drive '
-  'failed; for the Owner too when it didn''t fit. It is looked at again from its source; nothing already copied is copied twice.';
+  'v5.5: Try again on a link that is private, failed, copied in part, stuck or stopped with its task, or on a left-out one '
+  'whose step in Drive failed. It is looked at again from its source; nothing already copied is copied twice.';
 
 create function public.drive_link_left_out(p_link_id uuid, p_on_behalf_of uuid default null)
 returns void
@@ -493,12 +526,13 @@ begin
   end if;
   update public.drive_links
   set state = 'left_out', state_before = v.state, left_out_at = now(), left_out_by = r.actor, stuck_at = null,
-      cleanup = case when v.drive_id is not null then 'trash' end, cleanup_failed_at = null, cleanup_error = null,
+      cleanup = case when v.drive_id is not null then 'trash' end, cleanup_by = r.actor, cleanup_for = p_on_behalf_of,
+      cleanup_failed_at = null, cleanup_error = null,
       -- A copy Google is still making is waited for: the step starts once no run holds the link.
-      next_at = case when v.drive_id is not null then now() end
+      next_at = now()
   where id = v.id;
   perform app.drive_link_history(v, r.actor, 'drive_link_left_out',
-    jsonb_build_object('was', v.state, 'files', v.files_copied));
+    jsonb_build_object('was', v.state, 'files', v.files_copied), p_on_behalf_of);
 end;
 $$;
 revoke all on function public.drive_link_left_out(uuid, uuid) from public, anon;
@@ -526,6 +560,10 @@ begin
              and l.source_id = v.source_id and l.state <> 'left_out') then
     perform app.fail('INVALID_STATE', 'The same link was pasted again since.');
   end if;
+  if (select count(*) from public.drive_links l where l.task_id = v.task_id and l.version = v.version and l.state <> 'left_out') >= 10 then
+    perform app.fail('VALIDATION', 'A version holds at most 10 Drive links. Leave one out first.');
+  end if;
+  update public.drive_links set cleanup_by = r.actor, cleanup_for = p_on_behalf_of where id = v.id returning * into v;
   if v.drive_id is null then
     perform app.drive_link_back(v.id);
   else
@@ -538,20 +576,33 @@ grant execute on function public.drive_link_put_back(uuid, uuid) to authenticate
 comment on function public.drive_link_put_back(uuid, uuid) is
   'v5.5: brings a left-out link back until Mark done, and carries on with its copy if it wasn''t finished.';
 
--- A left-out link as it was before; one that wasn't finished carries on.
+-- A left-out link as it was before; one that wasn't finished is looked at again and carries on, unless its task was
+-- cancelled meanwhile.
 create function app.drive_link_back(p_link_id uuid)
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  update public.drive_links
-  set state = state_before, state_before = null, left_out_at = null, left_out_by = null, cleanup = null, trashed_at = null,
+declare
+  v public.drive_links;
+begin
+  update public.drive_links l
+  set state = case when l.state_before in ('done', 'partly') then l.state_before when t.state = 'cancelled' then 'stopped'
+                   when l.state_before in ('counting', 'copying', 'verifying') then 'checking' else l.state_before end,
+      state_before = null, left_out_at = null, left_out_by = null, cleanup = null, trashed_at = null,
       cleanup_failed_at = null, cleanup_error = null, moved_at = now(),
-      next_at = case when state_before in ('checking', 'counting', 'copying', 'verifying') then now()
-                     when state_before in ('done', 'partly') then relist_at
-                     when state_before = 'private' then now() end
-  where id = p_link_id and state = 'left_out';
+      next_at = case when t.state = 'cancelled' then null
+                     when l.state_before in ('checking', 'counting', 'copying', 'verifying', 'private') then now()
+                     when l.state_before in ('done', 'partly') then l.relist_at
+                     when l.state_before = 'failed' and l.problem = 'copy_off' and l.waiting_since is not null then now() end
+  from public.tasks t
+  where l.id = p_link_id and l.state = 'left_out' and t.id = l.task_id
+  returning l.* into v;
+  if v.id is not null then
+    perform app.drive_link_history(v, v.cleanup_by, 'drive_link_put_back', '{}', v.cleanup_for);
+  end if;
+end;
 $$;
 revoke all on function app.drive_link_back(uuid) from public, anon, authenticated;
 grant execute on function app.drive_link_back(uuid) to service_role;
@@ -642,8 +693,55 @@ grant execute on function app.drive_link_notice(public.drive_links, uuid[], text
 comment on function app.drive_link_notice(public.drive_links, uuid[], text, text, text) is
   'Internal (v5.5): a notice about a pasted link. It opens the task; it never carries the link, an id or a file''s name.';
 
+-- Nothing of it is in the studio's Drive any more (its folder was removed, or another account is connected): from the start.
+create function app.drive_link_anew(p_link_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.drive_link_items
+  set state = 'waiting', drive_id = null, kept_id = null, aside_id = null, copied_at = null, next_try_at = null, tries = 0, again = 0,
+      failing_since = null
+  where link_id = p_link_id and state in ('waiting', 'copying', 'copied', 'checked');
+  update public.drive_links
+  set files_copied = 0, bytes_copied = 0, drive_id = null, drive_name = null, parent_drive_id = null, account_sub = null, placed_at = null,
+      done_at = null, relists = 0, relist_at = null
+  where id = p_link_id;
+$$;
+revoke all on function app.drive_link_anew(uuid) from public, anon, authenticated;
+grant execute on function app.drive_link_anew(uuid) to service_role;
+comment on function app.drive_link_anew(uuid) is
+  'Internal (v5.5): forgets the copy of a link, never touching Drive, so it is copied again from the start.';
+
+-- What is in stays in, whatever a later look finds: the rest is named as not copied, and nobody is asked to do anything.
+create function app.drive_link_settles(p_link_id uuid, p_copies_too boolean default false)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.drive_link_items set state = 'refused', reason = 'gave_up', next_try_at = null
+  where link_id = p_link_id and (state = 'waiting' or p_copies_too and state in ('copying', 'copied'));
+  update public.drive_links
+  set rounds_done = round, relists = 2, relist_at = null, problem = null, stuck_at = null, waiting_since = null, moved_at = now(),
+      state = 'copying', next_at = now()
+  where id = p_link_id;
+  -- A copy Google is still making is waited for.
+  if not exists (select 1 from public.drive_link_items i where i.link_id = p_link_id and i.state in ('copying', 'copied')) then
+    perform app.drive_link_finished(p_link_id);
+  end if;
+end;
+$$;
+revoke all on function app.drive_link_settles(uuid, boolean) from public, anon, authenticated;
+grant execute on function app.drive_link_settles(uuid, boolean) to service_role;
+comment on function app.drive_link_settles(uuid, boolean) is
+  'Internal (v5.5): ends a link that was through once, or handed in, with what it has: a source closed or removed after the copy '
+  'never takes back what the studio has.';
+
 -- A link that ends without its copy, or waits for somebody. copy_off and a closed link are looked at again daily for
--- 7 days; the rest wait for Try again.
+-- 7 days; the rest wait for Try again. After Mark done nobody is asked for anything (owner, 22 Dec 2026).
 create function app.drive_link_fails(p_link_id uuid, p_problem text)
 returns void
 language plpgsql
@@ -652,15 +750,21 @@ set search_path = ''
 as $$
 declare
   v public.drive_links;
-  v_title text;
+  v_task public.tasks;
   v_words text;
   v_first boolean;
 begin
   select l.* into v from public.drive_links l where l.id = p_link_id;
+  select t.* into v_task from public.tasks t where t.id = v.task_id;
+  if v.files_copied > 0 and (v.submission_id is not null or (v.done_at is not null and p_problem not in ('no_room', 'folder_removed'))) then
+    perform app.drive_link_settles(v.id, p_problem in ('account_changed', 'folder_removed', 'gave_up'));
+    return;
+  end if;
   v_first := v.waiting_since is null;
   if p_problem in ('private', 'copy_off') and coalesce(v.waiting_since, now()) <= now() - interval '7 days' then
     update public.drive_links
-    set state = 'failed', problem = case p_problem when 'private' then 'still_private' else 'copy_off' end, next_at = null, moved_at = now()
+    set state = 'failed', problem = case p_problem when 'private' then 'still_private' else 'copy_off' end, next_at = null, moved_at = now(),
+        stuck_at = null
     where id = v.id;
     return;
   end if;
@@ -669,16 +773,18 @@ begin
       problem = case when p_problem <> 'private' then p_problem end,
       waiting_since = case when p_problem in ('private', 'copy_off') then coalesce(waiting_since, now()) end,
       next_at = case when p_problem in ('private', 'copy_off') then now() + interval '1 day' end,
-      stuck_at = null, moved_at = now()
+      relist_at = null, stuck_at = null, moved_at = now()
   where id = v.id;
   perform app.drive_link_late(v.id); -- What came in before it stopped.
-  select t.title into v_title from public.tasks t where t.id = v.task_id;
+  if v_task.state not in ('todo', 'in_progress', 'changes_requested') then
+    return;
+  end if;
   if p_problem = 'no_room' then
     if not exists (select 1 from public.notifications n
                    where n.kind = 'drive_link_no_room' and n.recipient_id = app.org_owner_id(v.org_id)
                      and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
       perform app.drive_link_notice(v, array[app.org_owner_id(v.org_id)], 'drive_link_no_room',
-        'Studio Drive is too full: ' || v_title,
+        'Studio Drive is too full: ' || v_task.title,
         'The files from the pasted Drive link don''t fit. Free up space in the studio''s Google Drive, then tap Try again on the link.');
     end if;
     return;
@@ -699,14 +805,15 @@ begin
     else 'It couldn''t be copied. Tap Try again.' end;
   if app.drive_link_told(v, 'drive_link_needs_you', p_problem || ':' || app.today_ist()::text) then
     perform app.drive_link_notice(v, array[app.drive_link_person(v)], 'drive_link_needs_you',
-      'Drive link: ' || v_title, v_words);
+      'Drive link: ' || v_task.title, v_words);
   end if;
 end;
 $$;
 revoke all on function app.drive_link_fails(uuid, text) from public, anon, authenticated;
 grant execute on function app.drive_link_fails(uuid, text) to service_role;
 comment on function app.drive_link_fails(uuid, text) is
-  'Internal (v5.5): the link stops, with the reason, and whoever can do something about it is told once.';
+  'Internal (v5.5): the link stops, with the reason, and whoever can do something about it is told once, while the task is with '
+  'its people. One that was through once, or handed in, keeps what it has (app.drive_link_settles).';
 
 -- Files that came in after the hand-in: the task's Admins hear of it once the link is through, with how many, and again
 -- only when more came later.
@@ -723,12 +830,12 @@ declare
 begin
   select x.* into l from public.drive_links x where x.id = p_link_id;
   select t.* into v_task from public.tasks t where t.id = l.task_id;
-  if v_task.state in ('todo', 'in_progress', 'changes_requested', 'cancelled') then
+  if v_task.state not in ('submitted', 'admin_approved', 'completed') then
     return;
   end if;
   v_late := l.files_copied - case when l.submission_id is null then 0 else coalesce(l.files_handed_in, 0) end;
   if v_late > 0 and app.drive_link_told(l, 'drive_link_late', v_late::text) then
-    perform app.drive_link_notice(l, app.upload_recipients(l.task_id), 'drive_link_late', 'Arrived after hand-in: ' || v_task.title,
+    perform app.drive_link_notice(l, app.upload_recipients(l.task_id), 'drive_link_late', 'Arrived after Mark done: ' || v_task.title,
       case v_late when 1 then '1 file' else to_char(v_late, 'FM999,999') || ' files' end || ' came in after the task was marked done.');
   end if;
 end;
@@ -739,6 +846,20 @@ comment on function app.drive_link_late(uuid) is
   'Internal (v5.5): tells the task''s Admins how many files of a link came in after the task was marked done.';
 
 -- How much more Google may copy today, and how much fits in the Drive.
+create function app.drive_on_its_way(p_org uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(i.size_bytes), 0)::bigint from public.drive_link_items i where i.org_id = p_org and i.state = 'copying' and i.copied_at is null;
+$$;
+revoke all on function app.drive_on_its_way(uuid) from public, anon, authenticated;
+grant execute on function app.drive_on_its_way(uuid) to service_role;
+comment on function app.drive_on_its_way(uuid) is
+  'Internal (v5.5): the bytes of the copies Google was asked for and hasn''t answered yet.';
+
 create function app.drive_copy_left(p_org uuid)
 returns bigint
 language sql
@@ -746,9 +867,11 @@ stable
 security definer
 set search_path = ''
 as $$
-  -- 500 GB of copies in 24 hours, minus what people uploaded in that time: Google's own limit (750 GB) counts both.
+  -- 500 GB of copies in 24 hours, those Google is making now included, minus what people uploaded in that time: Google's own
+  -- limit (750 GB) counts both.
   select 500000000000 - coalesce((select sum(i.size_bytes) from public.drive_link_items i
                                   where i.org_id = p_org and i.copied_at > now() - interval '24 hours'), 0)::bigint
+                      - app.drive_on_its_way(p_org)
                       - coalesce((select sum(h.size_bytes) from public.handin_files h
                                   where h.org_id = p_org and h.done_at > now() - interval '24 hours'), 0)::bigint
                       - coalesce((select sum(f.size_bytes) from public.upload_files f
@@ -764,8 +887,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  -- A tenth stays free. Counted: what came since Google last said how full it is, and uploads on their way.
-  select (a.quota_total_bytes * 9 / 10) - a.quota_used_bytes
+  -- A tenth stays free. Counted: what came since Google last said how full it is, and copies and uploads on their way.
+  select (a.quota_total_bytes * 9 / 10) - a.quota_used_bytes - app.drive_on_its_way(p_org)
     - coalesce((select sum(i.size_bytes) from public.drive_link_items i
                 where i.org_id = p_org and i.copied_at > a.quota_checked_at), 0)::bigint
     - coalesce((select sum(case when h.state = 'uploading' then h.size_bytes - h.bytes_at_google else h.size_bytes end)
@@ -795,35 +918,44 @@ as $$
 declare
   v public.drive_links;
   v_waiting integer;
+  v_reasons text[];
 begin
   update public.drive_links l
   set files_total = c.files, folders_total = c.folders, bytes_total = c.bytes, files_refused = c.refused,
       files_owned = c.owned, not_open = c.closed, files_copied = c.copied, bytes_copied = c.copied_bytes,
-      rounds_done = l.round, moved_at = now()
+      rounds_done = l.round, moved_at = now(), stuck_at = null
   from (select count(*) filter (where i.kind <> 'folder' and i.state <> 'owned') as files,
                count(*) filter (where i.kind = 'folder') as folders,
                coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and i.state <> 'owned'), 0) as bytes,
                count(*) filter (where i.state = 'refused') as refused,
                count(*) filter (where i.state = 'owned') as owned,
                coalesce(sum(i.not_open), 0) as closed,
-               count(*) filter (where i.kind <> 'folder' and i.state = 'checked') as copied,
-               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and i.state = 'checked'), 0) as copied_bytes
+               count(*) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)) as copied,
+               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)), 0) as copied_bytes
         from public.drive_link_items i where i.link_id = p_link_id) c
   where l.id = p_link_id
   returning l.* into v;
-  select count(*) into v_waiting from public.drive_link_items i
-  where i.link_id = v.id and i.kind <> 'folder' and i.state in ('waiting', 'copying', 'copied');
-  if v.files_total > 20000 then
+  select count(*) filter (where i.kind <> 'folder' and i.state in ('waiting', 'copying', 'copied')), array_agg(distinct i.reason)
+  into v_waiting, v_reasons
+  from public.drive_link_items i where i.link_id = v.id;
+  if v.files_total + v.folders_total > 20000 then
     perform app.drive_link_fails(v.id, 'too_many');
   elsif v_waiting = 0 and v.files_copied = 0 then
+    -- Nothing in it can be copied: what somebody can do about it is said first.
     perform app.drive_link_fails(v.id, case
       when v.files_owned > 0 and v.files_refused = 0 and v.not_open = 0 then 'studio_owned'
-      when v.files_refused > 0 or v.not_open > 0 then 'copy_off'
+      when v_reasons && array['copy_off', 'cannot_list'] then 'copy_off'
+      when v.not_open > 0 then 'private'
+      when 'too_big' = any (v_reasons) then 'too_big'
+      when v_reasons && array['no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up'] then 'gave_up'
       else 'empty' end);
   elsif v_waiting > 0 then
     update public.drive_links
     set state = case when started_at is null then 'ready' else 'copying' end, problem = null, waiting_since = null
     where id = v.id;
+  elsif v.state = 'counting' then
+    -- Looked at again, and nothing new: it goes on to its end.
+    update public.drive_links set state = 'copying', problem = null, waiting_since = null where id = v.id;
   end if;
 end;
 $$;
@@ -844,13 +976,14 @@ begin
   set files_refused = c.refused, files_copied = c.copied, bytes_copied = c.copied_bytes,
       state = case when c.refused = 0 and l.not_open = 0 then 'done' else 'partly' end,
       problem = null, stuck_at = null, done_at = coalesce(l.done_at, now()), moved_at = now(),
-      -- The source is listed again 3 hours later and the next morning: a big file may still have been on its way.
+      -- The source is listed again 3 hours later and the next morning at 9: a big file may still have been on its way.
       relist_at = case when l.kind <> 'folder' or l.relists >= 2 then null
                        when l.relists = 0 then now() + interval '3 hours'
-                       else ((app.today_ist() + 1)::timestamp + interval '9 hours') at time zone 'Asia/Kolkata' end
+                       else ((app.today_ist() + case when now() at time zone 'Asia/Kolkata' < app.today_ist() + interval '9 hours' then 0 else 1 end)::timestamp
+                             + interval '9 hours') at time zone 'Asia/Kolkata' end
   from (select count(*) filter (where i.state = 'refused') as refused,
-               count(*) filter (where i.kind <> 'folder' and i.state = 'checked') as copied,
-               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and i.state = 'checked'), 0) as copied_bytes
+               count(*) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)) as copied,
+               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)), 0) as copied_bytes
         from public.drive_link_items i where i.link_id = p_link_id) c
   where l.id = p_link_id
   returning l.* into v;
@@ -859,7 +992,7 @@ begin
     perform app.drive_link_fails(v.id, 'gave_up');
     return;
   end if;
-  if app.drive_link_told(v, 'finished', v.round::text) then
+  if app.drive_link_told(v, 'finished', v.files_copied || ' of ' || v.files_total || ', ' || (v.files_refused + v.not_open)) then
     perform app.drive_link_history(v, null, 'drive_link_copied',
       jsonb_build_object('files', v.files_copied, 'of', v.files_total, 'bytes', v.bytes_copied, 'not_copied', v.files_refused + v.not_open));
   end if;
@@ -951,7 +1084,10 @@ begin
     v_until := now() + case v_failures when 0 then interval '1 minute' when 1 then interval '5 minutes' when 2 then interval '15 minutes'
                                        else interval '1 hour' end;
     update public.drive_links
-    set next_at = v_until, failures = v_failures + 1, problem = case when p_busy then 'busy' else problem end,
+    -- Not "busy" any more once it is a real failure: then it is stuck, and said.
+    set next_at = case when state <> 'stopped' then v_until end, failures = v_failures + 1,
+        problem = case when state not in ('checking', 'counting', 'copying', 'verifying') then problem when p_busy then 'busy'
+                       else nullif(problem, 'busy') end,
         -- Waiting on a busy Google never counts towards giving up: the 24 hours start after it.
         failing_since = case when p_busy then now() else v_since end
     where id = l.id;
@@ -993,6 +1129,17 @@ begin
 
     -- Left out: its one top item goes to the trash, or comes back.
     if l.state = 'left_out' then
+      if l.cleanup is null and l.trashed_at is null and l.drive_id is null then
+        -- A document has no id before Google has made its copy: one asked for just before is looked for, and put away.
+        select i.*, l.parent_drive_id as into_id into r from public.drive_link_items i
+        where i.link_id = l.id and i.parent_id is null and i.kind <> 'folder' and i.state = 'copying';
+        if r.id is not null and r.next_try_at > now() then
+          return app.drive_link_idle(l.id, r.next_try_at);
+        elsif r.id is not null then
+          return jsonb_build_object('do', 'find', 'items', jsonb_build_array(jsonb_build_object('item', r.id, 'kind', r.kind, 'drive_id', r.drive_id,
+            'asked', true, 'parent_id', r.into_id, 'source_id', r.source_id, 'source_key', r.source_key_sealed)));
+        end if;
+      end if;
       if l.cleanup is null or l.cleanup_failed_at is not null then
         return app.drive_link_idle(l.id, null);
       end if;
@@ -1011,12 +1158,14 @@ begin
     if l.state = 'private' or l.state = 'failed' and l.problem = 'copy_off' then
       return '{"do": "nothing"}'::jsonb; -- Looked at: again tomorrow.
     end if;
-    if l.state in ('failed', 'stopped') then
+    -- A cancelled task's link that was in stays as it is, also in the middle of being listed again.
+    if l.state in ('failed', 'stopped')
+       or l.state in ('done', 'partly') and exists (select 1 from public.tasks t where t.id = l.task_id and t.state = 'cancelled') then
       return app.drive_link_idle(l.id, null);
     end if;
     if l.account_sub is not null and l.account_sub <> a.google_sub then
       perform app.drive_link_fails(l.id, 'account_changed');
-      return app.drive_link_idle(l.id, null);
+      return '{"do": "nothing"}'::jsonb;
     end if;
 
     -- The source, folder by folder. A round is over when every folder has been listed in it.
@@ -1044,6 +1193,7 @@ begin
           return '{"do": "space"}'::jsonb; -- Never on an old number: somebody may have made room since.
         end if;
         perform app.drive_link_fails(l.id, 'no_room');
+        return '{"do": "nothing"}'::jsonb;
       end if;
       return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
     end if;
@@ -1051,8 +1201,12 @@ begin
       return '{"do": "nothing"}'::jsonb; -- This run only looks and lists: the every-minute job copies.
     end if;
 
-    -- Where the copy goes: the task's folder, under the version's name.
-    if l.parent_drive_id is null then
+    -- Where the copy goes: the task's folder, under the version's name. Google may have refused to share that folder the
+    -- first time: asked again, at most hourly.
+    if l.parent_drive_id is null
+       or (l.placed_at < now() - interval '1 hour'
+           and exists (select 1 from public.drive_folders d
+                       where d.org_id = l.org_id and d.kind = 'task' and d.task_id = l.task_id and d.drive_folder_id = l.parent_drive_id and d.shared_at is null)) then
       return jsonb_build_object('do', 'place');
     end if;
 
@@ -1113,12 +1267,18 @@ begin
         update public.drive_links set problem = a.copy_pause_reason where id = l.id;
         return app.drive_link_idle(l.id, a.copy_paused_until);
       end if;
+      -- Nothing has moved for an hour (Google's limit, Drive not connected): its owner may have closed it meanwhile, and only
+      -- what anyone with the link can open is copied.
+      if l.moved_at < now() - interval '1 hour' then
+        update public.drive_links set state = 'checking', moved_at = now(), stuck_at = null where id = l.id;
+        continue;
+      end if;
       if v_need > app.drive_room(l.org_id) then
         if a.quota_checked_at < l.moved_at then
           return '{"do": "space"}'::jsonb;
         end if;
         perform app.drive_link_fails(l.id, 'no_room');
-        return app.drive_link_idle(l.id, null);
+        return '{"do": "nothing"}'::jsonb;
       end if;
       v_left := app.drive_copy_left(l.org_id);
       for r in
@@ -1130,11 +1290,11 @@ begin
         -- After a refusal one file asks whether Google takes copies again, not all of them.
         order by i.path, i.name, i.id limit case when a.copy_refused_since is not null then 1 else least(greatest(coalesce(p_slots, 3), 1), 10) end
       loop
-        -- One file bigger than a day's allowance goes alone, once the last day's traffic leaves room for it under
-        -- Google's own 750 GB (or is next to nothing).
+        -- A very big file may go alone, over MaxOff's own allowance: once the last day's traffic leaves room for it under Google's
+        -- 750 GB, or is little (Google lets what has begun finish), so uploads on every day never hold it up for good.
         if coalesce(r.size_bytes, 0) > v_left
-           and not (r.size_bytes > 500000000000 and jsonb_array_length(v_items) = 0
-                    and 500000000000 - v_left <= greatest(750000000000 - r.size_bytes, 5000000000)) then
+           and not (r.size_bytes > 250000000000 and jsonb_array_length(v_items) = 0
+                    and 500000000000 - v_left <= greatest(750000000000 - r.size_bytes, 50000000000)) then
           v_over := true;
           exit;
         end if;
@@ -1179,6 +1339,10 @@ begin
     if v_when is not null then
       update public.drive_links set state = 'verifying' where id = l.id and state = 'copying'
         and not exists (select 1 from public.drive_link_items i where i.link_id = l.id and i.state in ('waiting', 'copying'));
+      -- All that is left are files Google lets nobody open for now: known, so it never reads as stuck.
+      update public.drive_links set problem = 'busy' where id = l.id and state = 'copying' and problem is null
+        and not exists (select 1 from public.drive_link_items i where i.link_id = l.id
+                        and (i.state in ('copying', 'copied') or i.state = 'waiting' and (i.failing_since is not null or i.next_try_at is null or i.next_try_at <= now())));
       return app.drive_link_idle(l.id, greatest(v_when, now() + interval '5 seconds'));
     end if;
     if l.state in ('copying', 'verifying') or l.done_at is null then
@@ -1203,6 +1367,37 @@ comment on function public.drive_link_next(uuid, uuid, text[], integer) is
   'may start now; 0: this run only looks and lists.';
 
 -- 7. What the run reports -------------------------------------------------------------------------------------------------
+-- A name as it is kept: without what no name can hold, and shortened before its ending, never through it.
+create function app.drive_name(p_name text, p_most integer)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when length(x.name) <= p_most then nullif(x.name, '') else left(x.name, p_most - length(x.ending)) || x.ending end
+  from (select n.name, coalesce(substring(n.name from '(\.[^./ ]{1,12})$'), '') as ending
+        from (select btrim(regexp_replace(coalesce(p_name, ''), '[[:cntrl:]]', '', 'g')) as name) n) x;
+$$;
+revoke all on function app.drive_name(text, integer) from public, anon, authenticated;
+grant execute on function app.drive_name(text, integer) to service_role;
+comment on function app.drive_name(text, integer) is
+  'Internal (v5.5): a file''s name at most so long, its ending kept ("a very long na.mp4"). Null: no usable name.';
+
+-- When a file came: a new content at its place came when it was changed there (which nobody can date in the future).
+create function app.drive_arrived(p_item public.drive_link_items, p_md5 text, p_changed_at timestamptz)
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$
+  select case when p_md5 is distinct from p_item.md5 and p_item.md5 is not null then greatest(p_item.arrived_at, least(p_changed_at, now()))
+              else p_item.arrived_at end;
+$$;
+revoke all on function app.drive_arrived(public.drive_link_items, text, timestamptz) from public, anon, authenticated;
+grant execute on function app.drive_arrived(public.drive_link_items, text, timestamptz) to service_role;
+comment on function app.drive_arrived(public.drive_link_items, text, timestamptz) is
+  'Internal (v5.5): the time a file behind a link counts from, for on time or late: a file replaced since counts from its change.';
+
 create function public.drive_link_looked(p_link_id uuid, p_lease uuid, p_found jsonb)
 returns text
 language plpgsql
@@ -1215,7 +1410,7 @@ declare
   v_size bigint := (p_found ->> 'size')::bigint;
   v_problem text;
 begin
-  if l.state = 'left_out' then
+  if l.state in ('left_out', 'stopped') then
     return l.state;
   end if;
   v_problem := case
@@ -1228,20 +1423,21 @@ begin
   if v_problem is not null then
     update public.drive_links
     set kind = coalesce(case when v_kind in ('folder', 'file', 'doc') then v_kind end, kind),
-        name = coalesce(left(nullif(btrim(p_found ->> 'name'), ''), 500), name)
+        name = coalesce(app.drive_name(p_found ->> 'name', 500), name)
     where id = l.id and v_problem <> 'private';
     perform app.drive_link_fails(l.id, v_problem);
     return (select x.state from public.drive_links x where x.id = l.id);
   end if;
   insert into public.drive_link_items (org_id, link_id, kind, source_id, source_key_sealed, name, size_bytes, md5, changed_at, arrived_at)
-  values (l.org_id, l.id, v_kind, l.source_id, l.source_key_sealed, coalesce(left(nullif(btrim(p_found ->> 'name'), ''), 500), 'Untitled'),
+  values (l.org_id, l.id, v_kind, l.source_id, l.source_key_sealed, coalesce(app.drive_name(p_found ->> 'name', 500), 'Untitled'),
           v_size, p_found ->> 'md5', (p_found ->> 'changed_at')::timestamptz, (p_found ->> 'arrived_at')::timestamptz)
   on conflict (link_id, source_id) do update
-  set name = excluded.name, size_bytes = excluded.size_bytes, md5 = excluded.md5, changed_at = excluded.changed_at
+  set name = excluded.name, size_bytes = excluded.size_bytes, md5 = excluded.md5, changed_at = excluded.changed_at,
+      arrived_at = app.drive_arrived(drive_link_items, excluded.md5, excluded.changed_at)
   where drive_link_items.state = 'waiting';
   update public.drive_links
-  set kind = v_kind, name = coalesce(left(nullif(btrim(p_found ->> 'name'), ''), 500), 'Untitled'), problem = null,
-      waiting_since = null, moved_at = now(), next_at = now(),
+  set kind = v_kind, name = coalesce(app.drive_name(p_found ->> 'name', 500), 'Untitled'), problem = null,
+      waiting_since = null, moved_at = now(), next_at = now(), stuck_at = null,
       -- Open again after it was closed halfway: listed again before it goes on.
       round = case when v_kind = 'folder' and rounds_done >= round then round + 1 else round end,
       rounds_done = case when v_kind = 'folder' then rounds_done else round end,
@@ -1281,7 +1477,7 @@ begin
   -- Only what is new or changed is written: a listing of thousands of files that are the same writes nothing.
   insert into public.drive_link_items (org_id, link_id, parent_id, kind, source_id, source_key_sealed, name, path, size_bytes, md5,
                                        changed_at, arrived_at, state, reason)
-  select l.org_id, l.id, f.id, x.kind, x.id, x.key, coalesce(left(nullif(btrim(x.name), ''), 500), 'Untitled'), left(v_path, 4000),
+  select l.org_id, l.id, f.id, x.kind, x.id, x.key, coalesce(app.drive_name(x.name, 500), 'Untitled'), left(v_path, 4000),
          x.size, x.md5, x.changed_at, x.arrived_at,
          case when x.why is not null then 'refused' when x.owned and x.kind <> 'folder' then 'owned' else 'waiting' end, x.why
   from (select y.*, case when y.kind = 'shortcut' then 'shortcut'
@@ -1293,11 +1489,12 @@ begin
         where y.id is not null and y.kind in ('folder', 'file', 'doc', 'shortcut')) x
   on conflict (link_id, source_id) do update
   set name = excluded.name, size_bytes = excluded.size_bytes, md5 = excluded.md5, changed_at = excluded.changed_at,
+      arrived_at = app.drive_arrived(drive_link_items, excluded.md5, excluded.changed_at),
       state = case when drive_link_items.state = 'refused' and excluded.state = 'waiting' then 'waiting'
                    when drive_link_items.state = 'checked' then 'waiting' else drive_link_items.state end,
       reason = case when drive_link_items.state = 'refused' and excluded.state <> 'waiting' then drive_link_items.reason end,
-      -- A file replaced at its source since it was copied is copied again, and the older copy keeps a name that says so.
-      aside_id = case when drive_link_items.state = 'checked' then drive_link_items.drive_id else drive_link_items.aside_id end,
+      -- A file replaced at its source since it was copied is copied again. The copy that is in stays the file's until then.
+      kept_id = case when drive_link_items.state = 'checked' then drive_link_items.drive_id else drive_link_items.kept_id end,
       drive_id = case when drive_link_items.state = 'checked' then null else drive_link_items.drive_id end,
       again = case when drive_link_items.state = 'checked' then drive_link_items.again + 1 else drive_link_items.again end,
       next_try_at = case when drive_link_items.state = 'checked' then null else drive_link_items.next_try_at end
@@ -1311,9 +1508,11 @@ begin
   if p_done then
     update public.drive_link_items set listed_round = l.round, not_open = greatest(coalesce(p_not_open, 0), 0) where id = f.id;
   end if;
-  update public.drive_links set moved_at = now(), next_at = now(), problem = nullif(problem, 'busy') where id = l.id and state <> 'left_out';
-  if v_changed > 0 and l.state <> 'left_out'
-     and (select count(*) from public.drive_link_items i where i.link_id = l.id and i.kind <> 'folder') > 20000 then
+  update public.drive_links set moved_at = now(), next_at = now(), problem = nullif(problem, 'busy'), stuck_at = null
+  where id = l.id and state not in ('left_out', 'stopped');
+  -- Folders count too: a tree of nothing but folders would never end.
+  if v_changed > 0 and l.state not in ('left_out', 'stopped')
+     and (select count(*) from public.drive_link_items i where i.link_id = l.id) > 20001 then
     perform app.drive_link_fails(l.id, 'too_many');
   end if;
   return v_changed;
@@ -1418,11 +1617,11 @@ begin
   end if;
   if l.parent_drive_id is null then
     update public.drive_links
-    set parent_drive_id = p_parent_id, account_sub = p_account_sub, moved_at = now(),
-        drive_name = left(app.drive_top_name(l.task_id,
-          format('v%s - %s', l.version, left(regexp_replace(coalesce(l.name, 'Drive link'), '[[:cntrl:]]', '', 'g'), 200)), l.id), 300)
+    set parent_drive_id = p_parent_id, account_sub = p_account_sub, moved_at = now(), stuck_at = null,
+        drive_name = app.drive_top_name(l.task_id, format('v%s - %s', l.version, coalesce(app.drive_name(l.name, 200), 'Drive link')), l.id)
     where id = l.id returning * into l;
   end if;
+  update public.drive_links set placed_at = now() where id = l.id;
   return l.drive_name;
 end;
 $$;
@@ -1442,7 +1641,7 @@ declare
 begin
   update public.drive_link_items set state = 'checked', copied_at = coalesce(copied_at, now())
   where link_id = l.id and kind = 'folder' and id = any (p_items) and state = 'waiting' and drive_id is not null;
-  update public.drive_links set moved_at = now(), problem = nullif(problem, 'busy') where id = l.id;
+  update public.drive_links set moved_at = now(), problem = nullif(problem, 'busy'), stuck_at = null where id = l.id;
 end;
 $$;
 revoke all on function public.drive_link_made(uuid, uuid, uuid[]) from public, anon, authenticated;
@@ -1471,6 +1670,9 @@ begin
   if i.state = 'checked' then
     return 'checked';
   end if;
+  if i.state = 'waiting' and i.drive_id is null then
+    return 'again'; -- Asked for before the link started over (its folder was removed): that copy went with it.
+  end if;
   if v_id is null or (i.drive_id is not null and i.drive_id <> v_id) then
     perform app.fail('VALIDATION', 'A copy is recorded under the id it was asked for with.');
   end if;
@@ -1481,7 +1683,7 @@ begin
       update public.drive_link_items
       set state = 'copied', drive_id = v_id, copied_at = coalesce(copied_at, now()), next_try_at = now() + interval '2 minutes', failing_since = null
       where id = i.id;
-      update public.drive_links set moved_at = now() where id = l.id;
+      update public.drive_links set moved_at = now(), stuck_at = null where id = l.id;
       return 'copied';
     end if;
     v_ok := true;
@@ -1494,33 +1696,42 @@ begin
       v_ok := true;
     end if;
     update public.drive_link_items
-    set size_bytes = (p_source ->> 'size')::bigint, md5 = p_source ->> 'md5', changed_at = (p_source ->> 'changed_at')::timestamptz
+    set size_bytes = (p_source ->> 'size')::bigint, md5 = p_source ->> 'md5', changed_at = (p_source ->> 'changed_at')::timestamptz,
+        arrived_at = app.drive_arrived(drive_link_items, p_source ->> 'md5', (p_source ->> 'changed_at')::timestamptz)
     where id = i.id returning * into i;
     if not v_ok then
       update public.drive_link_items
       set state = case when again >= 2 then 'refused' else 'waiting' end, reason = case when again >= 2 then 'changing' end,
           again = again + 1, aside_id = v_id, drive_id = null, copied_at = now(),
-          -- Until the original has been still for 10 minutes.
-          next_try_at = case when again >= 2 then null else greatest(now(), i.changed_at + interval '10 minutes') end
+          -- Until the original has been still for 10 minutes (its own date may be anything).
+          next_try_at = case when again >= 2 then null
+                             else least(greatest(now(), i.changed_at + interval '10 minutes'), now() + interval '10 minutes') end
       where id = i.id;
-      update public.drive_links set problem = 'arriving', moved_at = now() where id = l.id and state not in ('left_out', 'stopped');
+      update public.drive_links set problem = 'arriving', moved_at = now(), stuck_at = null where id = l.id and state not in ('left_out', 'stopped');
       return 'again';
     end if;
   end if;
 
   update public.drive_link_items
-  set state = 'checked', drive_id = v_id, copied_at = coalesce(copied_at, now()), next_try_at = null, failing_since = null
+  set state = 'checked', drive_id = v_id, copied_at = coalesce(copied_at, now()), next_try_at = null, failing_since = null,
+      -- The older copy of a replaced file keeps a name that says so.
+      aside_id = coalesce(kept_id, aside_id), kept_id = null
   where id = i.id;
   -- Its version: the one open when its first file arrives, or the last one handed in when that is closed.
   select t.* into v_task from public.tasks t where t.id = l.task_id;
-  v_late := v_task.state not in ('todo', 'in_progress', 'changes_requested');
+  v_late := v_task.state in ('submitted', 'admin_approved', 'completed');
   update public.drive_links
-  set files_copied = files_copied + 1, bytes_copied = bytes_copied + coalesce(i.size_bytes, 0), moved_at = now(), stuck_at = null,
+  set files_copied = files_copied + case when i.kept_id is null then 1 else 0 end,
+      bytes_copied = bytes_copied + case when i.kept_id is null then coalesce(i.size_bytes, 0) else 0 end, moved_at = now(), stuck_at = null,
       problem = case when problem in ('busy', 'daily_limit') then null else problem end,
       drive_id = case when i.parent_id is null then v_id else drive_id end,
-      version = case when files_copied = 0 and submission_id is null
+      version = case when files_copied = 0 and submission_id is null and state <> 'left_out' and v_task.state <> 'cancelled'
                      then greatest(app.handin_open_version(l.task_id) - case when v_late then 1 else 0 end, 1) else version end
   where id = l.id returning * into l;
+  -- Left out while Google was making it, and it had no id before (a document): put away now.
+  if l.state = 'left_out' and i.parent_id is null and l.cleanup is null and l.trashed_at is null then
+    update public.drive_links set cleanup = 'trash', cleanup_failed_at = null, cleanup_error = null, next_at = now() where id = l.id;
+  end if;
   update public.drive_account set copy_refused_since = null, copy_paused_until = null, copy_pause_reason = null
   where org_id = l.org_id and (copy_refused_since is not null or copy_paused_until is not null);
   return 'checked';
@@ -1550,34 +1761,43 @@ begin
   if i.state in ('refused', 'owned') or (i.state = 'checked' and i.kind <> 'folder') then
     return i.state;
   end if;
+  if i.kind = 'folder' and p_reason = 'cannot_list' and i.listed_round > 0 then
+    -- Listed before, and closed or removed at its source since: nothing new comes out of it, and what is in stays in.
+    update public.drive_link_items set listed_round = l.round where id = i.id;
+    update public.drive_links set moved_at = now(), stuck_at = null where id = l.id and state not in ('left_out', 'stopped');
+    return i.state;
+  end if;
   if p_reason in ('copy_off', 'too_big', 'cannot_list', 'no_access', 'gone', 'refused', 'folder_limit') then
     update public.drive_link_items set state = 'refused', reason = p_reason, next_try_at = null where id = i.id returning * into i;
     if i.kind = 'folder' then
-      -- What was still to come out of it can't be copied either. What was copied from it stays.
+      -- What was still to come out of it can't be copied either. What was copied from it stays, unless it is the copy's own
+      -- folder that somebody removed ('gone'): then its files went with it.
       with recursive inside as (
         select x.id from public.drive_link_items x where x.parent_id = i.id
         union all
         select x.id from public.drive_link_items x join inside on x.parent_id = inside.id)
-      update public.drive_link_items x set state = 'refused', reason = p_reason, next_try_at = null
-      from inside where x.id = inside.id and x.state in ('waiting', 'copying', 'copied');
+      update public.drive_link_items x
+      set state = 'refused', reason = p_reason, next_try_at = null, kept_id = case when p_reason <> 'gone' then x.kept_id end
+      from inside where x.id = inside.id and (x.state in ('waiting', 'copying', 'copied') or (p_reason = 'gone' and x.state = 'checked'));
     end if;
   elsif p_reason = 'source_busy' then
     -- Opened or copied too often today, says Google: its own limit on that file, not a failure.
     update public.drive_link_items set state = 'waiting', next_try_at = now() + interval '1 hour' where id = i.id returning * into i;
-    update public.drive_links set problem = 'busy' where id = l.id and state <> 'left_out';
+    update public.drive_links set problem = 'busy' where id = l.id and state in ('counting', 'copying', 'verifying');
   elsif i.failing_since <= now() - interval '24 hours' then
     update public.drive_link_items set state = 'refused', reason = 'gave_up', next_try_at = null where id = i.id returning * into i;
   else
-    -- Not there after all, or no answer: asked for again under the same id, sooner at first, then hourly. ('lost': somebody
-    -- deleted the copy for good, and Google never gives the same id twice.)
+    -- Not there after all, or no answer: asked for again under the same id, sooner at first, then hourly. ('lost': Google
+    -- knows the id and shows no file. For an hour it may still be making it; then somebody deleted the copy for good, and
+    -- Google never gives the same id twice.)
     update public.drive_link_items
     set state = 'waiting', failing_since = coalesce(failing_since, now()),
-        drive_id = case when p_reason = 'lost' then null else drive_id end,
+        drive_id = case when p_reason = 'lost' and failing_since <= now() - interval '1 hour' then null else drive_id end,
         next_try_at = now() + case when tries <= 1 then interval '1 minute' when tries = 2 then interval '5 minutes'
                                    when tries = 3 then interval '15 minutes' else interval '1 hour' end
     where id = i.id returning * into i;
   end if;
-  update public.drive_links set moved_at = case when i.state = 'refused' then now() else moved_at end where id = l.id;
+  update public.drive_links set moved_at = now(), stuck_at = null where id = l.id and i.state = 'refused';
   return i.state;
 end;
 $$;
@@ -1586,6 +1806,29 @@ grant execute on function public.drive_link_missed(uuid, uuid, uuid, text) to se
 comment on function public.drive_link_missed(uuid, uuid, uuid, text) is
   'v5.5, service_role only: a file or folder Google didn''t copy or make. A lasting reason ends it (named to whoever pasted the '
   'link); anything else is asked for again, and given up after 24 hours of real failures. Waiting on Google never counts.';
+
+create function public.drive_link_folder_gone(p_link_id uuid, p_lease uuid, p_drive_id text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  l public.drive_links := app.drive_link_held(p_link_id, p_lease);
+  v_item uuid;
+begin
+  select i.id into v_item from public.drive_link_items i
+  where i.link_id = l.id and i.kind = 'folder' and i.parent_id is not null and i.drive_id = p_drive_id;
+  if v_item is not null then
+    perform public.drive_link_missed(p_link_id, p_lease, v_item, 'gone');
+  end if;
+end;
+$$;
+revoke all on function public.drive_link_folder_gone(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.drive_link_folder_gone(uuid, uuid, text) to service_role;
+comment on function public.drive_link_folder_gone(uuid, uuid, text) is
+  'v5.5, service_role only: somebody removed one folder of the copy in the studio''s Drive, and its top is still there: that folder and '
+  'what was to go into it aren''t copied, and the rest goes on. Try again makes it again.';
 
 create function app.drive_link_limited(p_link_id uuid)
 returns void
@@ -1597,8 +1840,9 @@ declare
   l public.drive_links;
   v_title text;
 begin
-  update public.drive_links set problem = 'daily_limit' where id = p_link_id returning * into l;
-  if app.drive_link_told(l, 'drive_link_paused', app.today_ist()::text) then
+  update public.drive_links set problem = 'daily_limit' where id = p_link_id and state in ('checking', 'counting', 'copying', 'verifying')
+  returning * into l;
+  if l.id is not null and app.drive_link_told(l, 'drive_link_paused', app.today_ist()::text) then
     select t.title into v_title from public.tasks t where t.id = l.task_id;
     perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id), 'drive_link_paused',
       'Copying carries on tomorrow: ' || v_title,
@@ -1626,18 +1870,22 @@ begin
   end if;
   update public.drive_link_items set state = 'waiting', tries = greatest(tries - 1, 0), next_try_at = null
   where link_id = l.id and id = any (p_items) and state = 'copying';
-  select now() - coalesce(a.copy_refused_since, now()) into v_since from public.drive_account a where a.org_id = l.org_id;
+  -- Waiting on Google never counts as failing, for no file of the studio's.
+  update public.drive_link_items set failing_since = null where org_id = l.org_id and state = 'waiting' and failing_since is not null;
+  -- How long Google has refused without a break. A refusal long after the last pause ended is a new one.
+  select now() - case when a.copy_paused_until < now() - interval '30 minutes' then now() else coalesce(a.copy_refused_since, now()) end
+  into v_since from public.drive_account a where a.org_id = l.org_id;
   -- Google doesn't say which limit it is: refusals that go on for an hour are the day's, whatever MaxOff has counted.
   v_why := case when p_why = 'daily_limit' or v_since >= interval '1 hour' then 'daily_limit' else 'busy' end;
   v_until := now() + case when v_why = 'daily_limit' then interval '1 hour' when v_since < interval '1 minute' then interval '1 minute'
                           when v_since < interval '6 minutes' then interval '5 minutes' else interval '15 minutes' end;
   update public.drive_account
-  set copy_refused_since = coalesce(copy_refused_since, now()), copy_paused_until = v_until, copy_pause_reason = v_why
+  set copy_refused_since = now() - v_since, copy_paused_until = v_until, copy_pause_reason = v_why
   where org_id = l.org_id;
   if v_why = 'daily_limit' then
     perform app.drive_link_limited(l.id);
   else
-    update public.drive_links set problem = 'busy' where id = l.id and state <> 'left_out';
+    update public.drive_links set problem = 'busy' where id = l.id and state in ('checking', 'counting', 'copying', 'verifying');
   end if;
   return v_until;
 end;
@@ -1660,12 +1908,13 @@ begin
   if p_problem is null or p_problem not in ('no_room', 'folder_removed', 'too_many') then
     perform app.fail('VALIDATION', 'Only a full Drive, a removed folder or too many files end a link from here.');
   end if;
-  if l.state <> 'left_out' then
-    if p_problem = 'folder_removed' then
+  if l.state not in ('left_out', 'stopped') then
+    if p_problem = 'folder_removed' and l.submission_id is not null then
+      -- Handed in: what it was stays on record, and it reads "Removed in Drive".
+      perform public.drive_link_seen(l.id, 'not_found');
+    elsif p_problem = 'folder_removed' then
       -- Somebody removed the copy's folder: what was in it is copied again on Try again.
-      update public.drive_link_items set state = 'waiting', drive_id = null, aside_id = null, copied_at = null, next_try_at = null, tries = 0
-      where link_id = l.id and state in ('waiting', 'copying', 'copied', 'checked') ;
-      update public.drive_links set files_copied = 0, bytes_copied = 0, parent_drive_id = null, drive_name = null, drive_id = null where id = l.id;
+      perform app.drive_link_anew(l.id);
     end if;
     perform app.drive_link_fails(l.id, p_problem);
   end if;
@@ -1709,16 +1958,16 @@ begin
     where id = l.id;
   elsif l.cleanup = 'trash' and p_there then
     update public.drive_links set cleanup = null, trashed_at = now(), cleanup_failed_at = null, cleanup_error = null where id = l.id;
-    perform app.drive_link_history(l, l.left_out_by, 'drive_link_trashed');
+    perform app.drive_link_history(l, l.cleanup_by, 'drive_link_trashed', '{}', l.cleanup_for);
   elsif l.cleanup = 'trash' then
-    -- Nothing had been made yet: it can be put back at once, and starts over.
-    update public.drive_link_items set state = 'waiting', drive_id = null, copied_at = null, next_try_at = null, tries = 0
-    where link_id = l.id and state in ('waiting', 'copying', 'copied', 'checked');
-    update public.drive_links set cleanup = null, drive_id = null, files_copied = 0, bytes_copied = 0, cleanup_failed_at = null, cleanup_error = null
+    -- Nothing had been made yet, or somebody removed it in Drive: it can be put back at once, and starts over.
+    perform app.drive_link_anew(l.id);
+    update public.drive_links
+    set cleanup = null, cleanup_failed_at = null, cleanup_error = null, missing_seen_at = null,
+        state_before = case when state_before in ('counting', 'copying', 'verifying', 'done', 'partly') then 'checking' else state_before end
     where id = l.id;
   elsif p_there then
     perform app.drive_link_back(l.id);
-    perform app.drive_link_history(l, l.left_out_by, 'drive_link_put_back');
   else
     -- Gone from the trash (its 30 days are over, or somebody emptied it): it stays left out and says so.
     update public.drive_links set cleanup = null, trashed_at = null, cleanup_failed_at = now(), cleanup_error = 'gone' where id = l.id;
@@ -1738,16 +1987,38 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_open integer;
 begin
   if new.state = 'cancelled' and old.state <> 'cancelled' then
     -- Copying stops and what was copied stays (owner, 22 Dec 2026).
     update public.drive_links set state = 'stopped', problem = null, next_at = null, stuck_at = null, relist_at = null
     where task_id = new.id and state in ('checking', 'counting', 'ready', 'copying', 'verifying', 'private', 'failed');
-    update public.drive_links set next_at = null, relist_at = null where task_id = new.id and state in ('done', 'partly');
+    -- A second listing it was cut off in is made again, should the task be opened again.
+    update public.drive_links set next_at = null, relist_at = null, round = rounds_done, relists = relists - case when round > rounds_done then 1 else 0 end
+    where task_id = new.id and state in ('done', 'partly');
   elsif new.state in ('todo', 'in_progress', 'changes_requested') and old.state not in ('todo', 'in_progress', 'changes_requested') then
-    -- Back with its people: a link nothing was copied from yet belongs to the version that opens now.
-    update public.drive_links set version = app.handin_open_version(new.id)
-    where task_id = new.id and submission_id is null and files_copied = 0 and state <> 'left_out';
+    -- Back with its people: a link of the last version nothing was copied from yet belongs to the one that opens now.
+    v_open := app.handin_open_version(new.id);
+    update public.drive_links l
+    set version = v_open,
+        -- Nothing made yet that Google may still finish: its folder gets the new version's name.
+        drive_name = case when x.idle then null else l.drive_name end, parent_drive_id = case when x.idle then null else l.parent_drive_id end,
+        drive_id = case when x.idle and l.kind = 'folder' then null else l.drive_id end
+    from (select d.id, not exists (select 1 from public.drive_link_items i where i.link_id = d.id and i.kind <> 'folder'
+                                   and i.state in ('copying', 'copied')) as idle
+          from public.drive_links d
+          where d.task_id = new.id and d.submission_id is null and d.files_copied = 0 and d.state <> 'left_out' and d.version = v_open - 1) x
+    where l.id = x.id;
+    update public.drive_link_items i set state = 'waiting', drive_id = null, copied_at = null
+    from public.drive_links l
+    where l.id = i.link_id and l.task_id = new.id and l.version = v_open and l.drive_name is null and i.kind = 'folder' and i.state in ('checked', 'waiting');
+    -- One that stopped with its task carries on with it, handed in or not; one that was in is still listed again, for what
+    -- came later.
+    update public.drive_links set state = 'checking', moved_at = now(), next_at = now()
+    where task_id = new.id and state = 'stopped' and (version = v_open or submission_id is not null);
+    update public.drive_links set relist_at = now(), next_at = now()
+    where old.state = 'cancelled' and task_id = new.id and state in ('done', 'partly') and kind = 'folder' and relists < 2 and relist_at is null;
   end if;
   return null;
 end;
@@ -1775,12 +2046,15 @@ begin
     where x.state in ('checking', 'counting', 'copying', 'verifying') and x.stuck_at is null and x.moved_at <= p_now - interval '30 minutes'
       and x.problem is distinct from 'busy' and x.problem is distinct from 'daily_limit' and x.problem is distinct from 'arriving'
       and app.drive_can_copy(x.org_id)
+      -- Google takes its time over a very big file: known, until it is looked for.
+      and not exists (select 1 from public.drive_link_items i where i.link_id = x.id and i.state = 'copying' and i.next_try_at > p_now)
     for update skip locked
   loop
     update public.drive_links set stuck_at = p_now where id = l.id;
     v_count := v_count + 1;
-    if app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
-      select t.title into v_title from public.tasks t where t.id = l.task_id;
+    -- After Mark done nobody is asked for anything.
+    select t.title into v_title from public.tasks t where t.id = l.task_id and t.state in ('todo', 'in_progress', 'changes_requested');
+    if v_title is not null and app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
       perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
         'drive_link_stuck', 'Copying has stopped: ' || v_title,
         'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');

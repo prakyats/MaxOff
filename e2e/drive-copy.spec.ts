@@ -149,6 +149,7 @@ type LinkRow = {
   files_refused: number;
   not_open: number;
   bytes_total: number;
+  bytes_copied: number;
   version: number;
   files_handed_in: number | null;
   next_at: string | null;
@@ -174,6 +175,22 @@ async function minute(request: APIRequestContext): Promise<Report> {
   });
   expect(response.ok(), await response.text()).toBe(true);
   return (await response.json()) as Report;
+}
+
+/** Google refuses the next copies for its daily limit; then the next day comes. */
+const noMoreToday = () =>
+  steer("copy-fault", {
+    times: 999,
+    status: 403,
+    reason: "uploadLimitExceeded",
+    message: "Upload limit exceeded.",
+  });
+async function nextDay(linkId: string): Promise<void> {
+  await steer("copy-fault", { times: 0 });
+  await serviceUpdate("drive_account?org_id=not.is.null", {
+    copy_paused_until: "2026-01-01T00:00:00Z",
+  });
+  await due(linkId);
 }
 
 /** What is in a folder of the studio's Drive, by path; what is in the bin or deleted is left out. */
@@ -422,25 +439,26 @@ test("a big clip still on its way when the folder was copied comes in with the s
   expect((await google()).copied.sort()).toEqual(["90 GB.mov", "small.mov"]);
 });
 
-test("a file replaced at its source while it was copied is copied again; the older copy says what it is", async ({
+test("a file replaced at its source is copied as it is now, and copied again when it changes later; the older copy says what it is", async ({
   request,
 }, info) => {
   const day = await folder("Day 1");
   const clip = await theirs("edit.mov", { parents: [day], size: 500 });
   const id = await paste(await task(info, "replaced"), day);
+  await tap("start", id);
+  await noMoreToday();
   await minute(request);
-  // Counted; then its owner uploads a new version over it, under the same id.
+  // Counted and waiting; its owner uploads a new version over it, under the same id.
   await steer("change", {
     id: clip,
     size: 900,
     md5: "e".repeat(32),
     modifiedTime: systemClock().toISOString(),
   });
-  await tap("start", id);
+  await nextDay(id);
   await minute(request);
-  expect(await link(id)).toMatchObject({ state: "done", files_copied: 1 });
-  // The copy matched the original as it was by then: right, with the size it has now.
-  expect(await link(id)).toMatchObject({ bytes_total: 500 });
+  // The copy is the original as it is by now, so it is right.
+  expect(await link(id)).toMatchObject({ state: "done", files_copied: 1, bytes_copied: 900 });
 
   // Replaced again after it was copied: the second look sees it.
   await steer("change", { id: clip, size: 950, md5: "f".repeat(32) });
@@ -454,13 +472,41 @@ test("a file replaced at its source while it was copied is copied again; the old
   expect(now!.size).toBe(950);
 });
 
-test("closed halfway: what was copied stays and is handed in, and it goes on when it opens again", async ({
+test("closed halfway: what was copied stays and is handed in, and the rest comes when it opens again", async ({
   request,
 }, info) => {
   const day = await folder("Day 1");
-  await theirs("1.mov", { parents: [day] });
-  await theirs("2.mov", { parents: [day] });
+  for (const name of ["1.mov", "2.mov", "3.mov"]) await theirs(name, { parents: [day] });
   const taskId = await task(info, "halfway");
+  const id = await paste(taskId, day);
+  await tap("start", id);
+  // One of the three was opened too often today, says Google. Its owner closes the folder in the hour after.
+  await steer("copy-fault", { times: 1, status: 403, reason: "downloadQuotaExceeded" });
+  await minute(request);
+  expect(await link(id)).toMatchObject({ problem: "busy", files_copied: 2 });
+  await steer("change", { id: day, open: false });
+  await due(id, { moved_at: "2026-01-01T00:00:00Z" });
+  await minute(request);
+  expect(await link(id)).toMatchObject({ state: "private", files_copied: 2 });
+
+  await markDone(taskId);
+  expect(await link(id)).toMatchObject({ files_handed_in: 2 });
+  await steer("change", { id: day, open: true });
+  await serviceUpdate(`drive_link_items?link_id=eq.${id}&state=eq.waiting`, {
+    next_try_at: "2026-01-01T00:00:00Z",
+  });
+  await due(id);
+  await minute(request);
+  expect(await link(id)).toMatchObject({ state: "done", files_copied: 3, files_handed_in: 2 });
+  expect(await told(admin.email, "drive_link_late", taskId)).toHaveLength(1);
+});
+
+test("closed after everything was in: it stays in, and nobody is asked for anything", async ({
+  request,
+}, info) => {
+  const day = await folder("Day 1");
+  for (const name of ["1.mov", "2.mov"]) await theirs(name, { parents: [day] });
+  const taskId = await task(info, "closed later");
   const id = await paste(taskId, day);
   await tap("start", id);
   await minute(request);
@@ -468,11 +514,8 @@ test("closed halfway: what was copied stays and is handed in, and it goes on whe
   await steer("change", { id: day, open: false });
   await due(id, { relist_at: "2026-01-01T00:00:00Z" });
   await minute(request);
-  expect(await link(id)).toMatchObject({ state: "private", files_copied: 2 });
-  await steer("change", { id: day, open: true });
-  await due(id);
-  await minute(request);
-  expect(await link(id)).toMatchObject({ state: "done", files_copied: 3 });
+  expect(await link(id)).toMatchObject({ state: "done", files_copied: 2 });
+  expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
 });
 
 test("Google's daily limit: everyone is told once, an hour of it counts as the day's, and it goes on by itself", async ({
@@ -482,12 +525,7 @@ test("Google's daily limit: everyone is told once, an hour of it counts as the d
   const taskId = await task(info, "limit");
   const id = await paste(taskId, await theirs("clip.mov"));
   await tap("start", id);
-  await steer("copy-fault", {
-    times: 999,
-    status: 403,
-    reason: "uploadLimitExceeded",
-    message: "Upload limit exceeded.",
-  });
+  await noMoreToday();
   await minute(request);
   expect(await link(id)).toMatchObject({ state: "copying", problem: "daily_limit" });
   expect(await told(crew.email, "drive_link_paused", taskId)).toHaveLength(1);
@@ -496,11 +534,7 @@ test("Google's daily limit: everyone is told once, an hour of it counts as the d
   const asked = (await minute(request)).copied;
   expect(asked).toBe(0);
 
-  await steer("copy-fault", { times: 0 });
-  await serviceUpdate("drive_account?org_id=not.is.null", {
-    copy_paused_until: "2026-01-01T00:00:00Z",
-  });
-  await due(id);
+  await nextDay(id);
   await minute(request);
   expect(await link(id)).toMatchObject({ state: "done", problem: null });
   const [account] = await serviceSelect<Record<string, unknown>>(

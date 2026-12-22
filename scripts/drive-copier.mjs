@@ -14,11 +14,12 @@ const env = (name) => {
   return value;
 };
 
-/** The preview's address, refused when it is anything but one of staging's previews (or this machine). */
+/** The preview's address, refused when it is anything but one of the studio's staging previews (or this machine). */
 function previewOf(base) {
   const { protocol, hostname, origin } = new URL(base);
   const preview =
-    protocol === "https:" && /^[a-z0-9-]+-maxoff-staging\.[a-z0-9-]+\.workers\.dev$/.test(hostname);
+    protocol === "https:" &&
+    /^[a-z0-9-]+-maxoff-staging\.pixoraclips\.workers\.dev$/.test(hostname);
   if (!preview && hostname !== "127.0.0.1") {
     throw new Error(
       `Only a branch preview of staging (https://<name>-maxoff-staging.…), not ${hostname}.`,
@@ -42,6 +43,8 @@ async function run(origin, secret, n, of) {
     const response = await fetch(`${origin}/api/cron/drive-copy`, {
       method: "POST",
       headers: { authorization: `Bearer ${secret}` },
+      // The secret goes to the address checked above and nowhere it may point to.
+      redirect: "error",
       signal: AbortSignal.timeout(5 * MINUTE),
     });
     const text = response.ok ? await response.text() : "";

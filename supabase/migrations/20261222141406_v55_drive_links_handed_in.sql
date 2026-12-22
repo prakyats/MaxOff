@@ -33,25 +33,29 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_back text;
   v_count integer;
   v_ready integer;
   v_name text;
 begin
   -- Only while somebody could still finish it: the copier ran in the last 15 minutes and the link isn't stuck. A dead job,
-  -- a disconnected Drive or a hanging copy frees Mark done by itself.
-  select count(*), count(*) filter (where l.state = 'ready'), min(app.drive_link_words(l)) into v_count, v_ready, v_name
+  -- a disconnected Drive or a hanging copy frees Mark done by itself; so does a Put back Drive didn't answer the first time.
+  select min(app.drive_link_words(l)) filter (where l.state = 'left_out'),
+         count(*) filter (where l.state <> 'left_out'), count(*) filter (where l.state = 'ready'),
+         coalesce(min(app.drive_link_words(l)) filter (where l.state = 'ready'), min(app.drive_link_words(l)) filter (where l.state <> 'left_out'))
+  into v_back, v_count, v_ready, v_name
   from public.drive_links l join public.drive_account a on a.org_id = l.org_id
   where l.task_id = p_task_id and l.version = p_version and l.submission_id is null and l.stuck_at is null
-    and l.state in ('checking', 'counting', 'ready', 'copying', 'verifying')
+    and (l.state in ('checking', 'counting', 'ready', 'copying', 'verifying')
+         or (l.state = 'left_out' and l.cleanup = 'untrash' and l.failing_since is null))
     and app.drive_can_copy(l.org_id) and a.copier_ran_at > now() - interval '15 minutes';
-  if v_count = 0 then
-    return null;
-  end if;
-  if v_count > 1 then
-    return format('%s Drive links are still being copied. Wait for them, or leave them out.', v_count);
-  end if;
-  return case when v_ready = 1 then format('%s hasn''t been copied yet. Start it, or leave it out.', v_name)
-              else format('%s is still copying. Wait for it, or leave it out.', v_name) end;
+  return case
+    when v_back is not null then format('%s is still being put back. Try again in a moment.', v_back)
+    -- One nobody has started waits for a tap, so it is said before those that only take time.
+    when v_ready > 1 then format('%s Drive links haven''t been copied yet. Copy them, or leave them out.', v_ready)
+    when v_ready = 1 then format('%s hasn''t been copied yet. Copy it, or leave it out.', v_name)
+    when v_count > 1 then format('%s Drive links are still being copied. Wait for them, or leave them out.', v_count)
+    when v_count = 1 then format('%s is still copying. Wait for it, or leave it out.', v_name) end;
 end;
 $$;
 revoke all on function app.drive_links_wait_for(uuid, integer) from public, anon, authenticated;
@@ -133,15 +137,19 @@ begin
     select x.id, x.task_id from public.drive_links x
     where x.state in ('checking', 'counting', 'copying', 'verifying') and x.stuck_at is null and x.moved_at <= p_now - interval '30 minutes'
       and coalesce(x.problem, '') not in ('busy', 'daily_limit', 'arriving') and app.drive_can_copy(x.org_id)
+      -- Google takes its time over a very big file: known, until it is looked for.
+      and not exists (select 1 from public.drive_link_items i where i.link_id = x.id and i.state = 'copying' and i.next_try_at > p_now)
   loop
-    select t.title into v_title from public.tasks t where t.id = v_task_id for no key update skip locked;
+    -- After Mark done nobody is asked for anything: the mark alone.
+    select case when t.state in ('todo', 'in_progress', 'changes_requested') then t.title end into v_title
+    from public.tasks t where t.id = v_task_id for no key update skip locked;
     continue when not found;
     update public.drive_links set stuck_at = p_now
     where id = v_id and stuck_at is null and moved_at <= p_now - interval '30 minutes' and state in ('checking', 'counting', 'copying', 'verifying')
     returning * into l;
     continue when l.id is null;
     v_count := v_count + 1;
-    if app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
+    if v_title is not null and app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
       perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
         'drive_link_stuck', 'Copying has stopped: ' || v_title,
         'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');
@@ -248,9 +256,12 @@ begin
   select (select count(*) from tied) + (select count(*) from tied_by_link),
          (select coalesce(sum(t.size_bytes), 0) from tied t)
   into v_files, v_bytes;
+  -- A Put back Drive hasn't done by now ends with it, as for a file: the link stays left out.
+  update public.drive_links l set cleanup = null, next_at = null
+  where l.task_id = v_task.id and l.version = v_version and l.state = 'left_out' and l.cleanup = 'untrash';
   -- A pasted link is handed in with what was copied of it, all or in part.
   with linked as (
-    update public.drive_links l set submission_id = v_submission, files_handed_in = l.files_copied
+    update public.drive_links l set submission_id = v_submission, files_handed_in = l.files_copied, bytes_handed_in = l.bytes_copied
     where l.task_id = v_task.id and l.version = v_version and l.submission_id is null and l.state <> 'left_out' and l.files_copied > 0
     returning l.files_copied, l.bytes_copied)
   select v_files + coalesce(sum(files_copied), 0), v_bytes + coalesce(sum(bytes_copied), 0) into v_files, v_bytes from linked;
@@ -330,20 +341,21 @@ begin
     perform app.fail('VALIDATION', 'Ask for at most 500 hand-ins at a time.');
   end if;
   return query
-  select x.submission_id, sum(x.files)::integer, coalesce(sum(x.size_bytes), 0)::bigint
-  from (select h.submission_id, h.task_id, h.size_bytes, 1 as files from public.handin_files h
-        where h.submission_id = any (p_submission_ids) and h.state in ('done', 'missing_in_drive')
-        union all
-        -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their
-        -- size stays out of it.
-        select f.submission_id, f.task_id, 0, 1 from public.upload_files f
-        where f.submission_id = any (p_submission_ids) and f.state in ('done', 'missing_in_drive')
-        union all
-        -- And the files of a pasted Drive link: what was copied when the version was handed in.
-        select l.submission_id, l.task_id, l.bytes_copied, coalesce(l.files_handed_in, 0) from public.drive_links l
-        where l.submission_id = any (p_submission_ids)) x
-  where app.task_visible(x.task_id)
-  group by x.submission_id;
+  select s.id, (added.files + sent.files + pasted.files)::integer, (added.bytes + pasted.bytes)::bigint
+  from public.task_submissions s
+  cross join lateral (
+    select count(*) as files, coalesce(sum(h.size_bytes), 0) as bytes from public.handin_files h
+    where h.submission_id = s.id and h.state in ('done', 'missing_in_drive')) added
+  -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their size stays
+  -- out of it.
+  cross join lateral (
+    select count(*) as files from public.upload_files f
+    where f.submission_id = s.id and f.state in ('done', 'missing_in_drive')) sent
+  -- And the files of its pasted Drive links: what was copied when the version was handed in.
+  cross join lateral (
+    select coalesce(sum(l.files_handed_in), 0) as files, coalesce(sum(l.bytes_handed_in), 0) as bytes
+    from public.drive_links l where l.submission_id = s.id) pasted
+  where s.id = any (p_submission_ids) and added.files + sent.files + pasted.files > 0 and app.task_visible(s.task_id);
 end;
 $$;
 
@@ -392,7 +404,7 @@ begin
     where f.id = any (v_ids) and f.task_id = p_task_id and f.state = 'done' and s.version = v_latest;
     select array_agg(l.drive_name order by l.drive_name) into v_pasted
     from public.drive_links l join public.task_submissions s on s.id = l.submission_id
-    where l.id = any (v_ids) and l.task_id = p_task_id and l.drive_id is not null and s.version = v_latest;
+    where l.id = any (v_ids) and l.task_id = p_task_id and l.drive_id is not null and l.missing_seen_at is null and s.version = v_latest;
     v_names := coalesce(v_names, '{}') || coalesce(v_pasted, '{}');
     if coalesce(cardinality(v_names), 0) + v_by_link <> cardinality(v_ids) then
       perform app.fail('VALIDATION', 'Only files of the version handed in, in Drive, can be ticked.');
@@ -556,9 +568,16 @@ as $$
     'folders', l.folders_total, 'bytes', l.bytes_total,
     'files_copied', l.files_copied, 'bytes_copied', l.bytes_copied,
     'files_refused', l.files_refused, 'files_owned', l.files_owned, 'not_open', l.not_open,
-    -- After the hand-in: counted apart, "Arrived after hand-in".
+    -- Folders among the refused: not files, and not in "files".
+    'folders_refused', case when l.files_refused > 0 then (select count(*) from public.drive_link_items i
+                                                           where i.link_id = l.id and i.state = 'refused' and i.kind = 'folder') else 0 end,
+    -- Who may ask which weren't copied, and why, as drive_link_not_copied decides it: also after Mark done.
+    'can_list_not_copied', p_reviewer or l.pasted_by = p_viewer or p_marks_done,
+    -- After the hand-in: counted apart, "Arrived after Mark done".
     'files_late', case when l.submission_id is not null then l.files_copied - coalesce(l.files_handed_in, 0)
                        when not p_open then l.files_copied else 0 end,
+    'bytes_late', case when l.submission_id is not null then l.bytes_copied - coalesce(l.bytes_handed_in, 0)
+                       when not p_open then l.bytes_copied else 0 end,
     'fits', case when l.state = 'ready' then coalesce(c.to_copy <= app.drive_room(l.org_id), true) end,
     'today', case when l.state = 'ready' then c.to_copy <= app.drive_copy_left(l.org_id) end,
     'left_out_at', l.left_out_at, 'left_out_by', l.left_out_by, 'trashed_at', l.trashed_at, 'cleanup', l.cleanup,
@@ -566,6 +585,8 @@ as $$
     -- Not in Drive any more, or moved out of the task's folder by hand: MaxOff leaves it where it is.
     'gone', coalesce(l.cleanup_error = 'gone', false), 'moved', coalesce(l.cleanup_error = 'moved', false),
     'missing', l.missing_seen_at is not null,
+    -- Part of what its version handed in, and there: only then can it be ticked to redo (as for a file).
+    'handed_in', l.submission_id is not null and l.drive_id is not null and l.missing_seen_at is null,
     'redo', exists (select 1 from public.handin_redo r where r.drive_link_id = l.id),
     'redone_in', (select max(r.redone_in) from public.handin_redo r where r.drive_link_id = l.id),
     'moved_earlier', exists (select 1 from public.handin_redo r where r.drive_link_id = l.id and r.moved_at is not null),
@@ -575,11 +596,15 @@ as $$
     'can_leave_out', c.may and l.state <> 'left_out',
     'can_put_back', c.may and l.state = 'left_out' and l.cleanup is null and (l.drive_id is null or l.trashed_at is not null)
       and not exists (select 1 from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.source_id = l.source_id
-                      and o.state <> 'left_out'),
-    'can_retry', (c.may and (l.state in ('private', 'failed', 'partly') or l.stuck_at is not null
-                             or (l.state = 'left_out' and l.cleanup is not null and l.cleanup_failed_at is not null)))
-      -- No room: the Owner was told, so it is his too.
-      or (p_open and l.submission_id is null and l.state = 'failed' and l.problem = 'no_room' and p_viewer = app.org_owner_id(l.org_id)),
+                      and o.state <> 'left_out')
+      and (select count(*) from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.state <> 'left_out') < 10,
+    -- The Owner and the task's Admins always may, too (owner, 22 Dec 2026). A left-out copy's place in Drive's trash is still
+    -- owed after Mark done; nothing else is anybody's to do then.
+    'can_retry', case when l.state = 'left_out' then l.cleanup is not null and l.cleanup_failed_at is not null
+                             and (p_reviewer or p_part and (l.pasted_by = p_viewer or p_marks_done))
+                             and (l.cleanup = 'trash' or p_open and l.submission_id is null)
+                      else (c.may or p_reviewer and p_open and l.submission_id is null)
+                           and (l.state in ('private', 'failed', 'partly', 'stopped') or l.stuck_at is not null) end,
     -- The pasted address goes to whoever pasted it, the Owner and the task's Admins; the copy's id to the last two.
     'source_id', case when p_reviewer or l.pasted_by = p_viewer then l.source_id end,
     'source_key', case when p_reviewer or l.pasted_by = p_viewer then l.source_key_sealed end,
@@ -762,16 +787,21 @@ begin
               'left_out_by', h.left_out_by,
               'trashed_at', h.trashed_at,
               'cleanup', h.cleanup,
-              'cleanup_failed', h.cleanup_failed_at is not null,
+              -- Refused by Drive, or cut off: it takes seconds.
+              'cleanup_failed', h.cleanup_failed_at is not null
+                or (h.cleanup is not null and h.updated_at < now() - interval '2 minutes'),
               -- The re-walk guard (19 Dec): a left-out upload MaxOff could not match to exactly one
               -- file in Drive: nothing trashed, "check Drive".
               'check_drive', h.cleanup_error = 'check_drive',
               'check_kind', h.check_kind,
-              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done',
+              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done'
+                and not app.upload_was_gone(h.missing_seen_at, h.done_at, s.id),
+              'handed_in', h.submission_id is not null,
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
+              -- One on its way may still name the damaged copy it replaces.
+              'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
               'stuck', h.state = 'uploading'
                 and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
@@ -780,11 +810,12 @@ begin
                 and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null
                 -- What arrived damaged isn't brought back: the file is added again.
                 and (h.md5_page = h.md5_drive) is not false,
-              -- A trash or a cancel Drive refused can be tried again after Mark done too; a Put back while open.
+              -- A trash or a cancel Drive refused, or that was cut off, can be tried again after Mark done too; a Put
+              -- back while open.
               'can_retry', v_part and (h.added_by = v_me.id or v_marks_done) and h.state = 'left_out'
                 and case h.cleanup when 'untrash' then v_with_people and h.version = v_open
-                                   else h.cleanup is not null and h.cleanup_failed_at is not null
-                                        and h.cleanup_error is distinct from 'check_drive' end)
+                                   else h.cleanup is not null and h.cleanup_error is distinct from 'check_drive'
+                                        and (h.cleanup_failed_at is not null or h.updated_at < now() - interval '2 minutes') end)
               order by h.relative_path, h.name, h.created_at)
             from public.handin_files h where h.task_id = p_task_id and h.version = vn.version), '[]'::jsonb),
           'drive_links', app.drive_links_read(p_task_id, vn.version, v_me.id, v_reviewer, v_part, v_marks_done, v_with_people and vn.version = v_open))
@@ -1402,7 +1433,7 @@ begin
       and app.task_is_overdue(t.state, t.due_at, coalesce(t.held_at, t.copying_since), now())
   )
   select t.id, t.title::text, t.primary_owner_id, ty.name::text, c.name::text, t.due_at,
-    (select min(s.at) from public.task_submissions s where s.task_id = t.id),
+    (select coalesce(s.judged_at, s.at) from public.task_submissions s where s.task_id = t.id order by s.version limit 1),
     p.is_open, t.late_reason::text
   from picked p
   join public.tasks t on t.id = p.id and t.org_id = v_org
@@ -1750,6 +1781,7 @@ $$;
 
 -- 7. A left-out upload is never taken for a file that is something else's ---------------------------------------------------------
 create index drive_link_items_aside_idx on public.drive_link_items (aside_id) where aside_id is not null;
+create index drive_link_items_kept_idx on public.drive_link_items (kept_id) where kept_id is not null;
 
 create function public.drive_ids_elsewhere(p_file_id uuid, p_ids text[])
 returns text[]
@@ -1763,6 +1795,7 @@ as $$
      or exists (select 1 from public.upload_files f where f.drive_file_id = x.id)
      or exists (select 1 from public.drive_link_items i where i.drive_id = x.id)
      or exists (select 1 from public.drive_link_items i where i.aside_id = x.id)
+     or exists (select 1 from public.drive_link_items i where i.kept_id = x.id)
      or exists (select 1 from public.drive_links l where l.drive_id = x.id);
 $$;
 revoke all on function public.drive_ids_elsewhere(uuid, text[]) from public, anon, authenticated;
@@ -1833,9 +1866,9 @@ as $$
   where l.id in (
     select c.id from public.drive_links c
     where c.drive_id is not null and c.submission_id is not null and c.state <> 'left_out'
-      and (c.done_at >= p_now - interval '30 days' or c.missing_seen_at >= p_now - interval '30 days')
+      and (coalesce(c.done_at, c.moved_at) >= p_now - interval '30 days' or c.missing_seen_at >= p_now - interval '30 days')
       and (c.drive_checked_at is null or c.drive_checked_at < p_now - interval '10 minutes')
-    order by c.drive_checked_at nulls first, c.done_at
+    order by c.drive_checked_at nulls first, coalesce(c.done_at, c.moved_at)
     limit greatest(least(coalesce(p_limit, 500), 2000), 1))
   returning l.id, l.org_id, l.drive_id;
 $$;

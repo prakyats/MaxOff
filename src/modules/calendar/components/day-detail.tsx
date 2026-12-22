@@ -225,7 +225,7 @@ export function AllDayChips({
         ? (() => {
             // Each one by name (owner's audit, 19 Dec 2026), at most three, then "+N more"; the
             // laptop's chips open the day's popup, which lists them in full.
-            const names = dueNames(day);
+            const names = dueNames(day, today);
             if (names.length === 0) return null;
             const shown = names.length > DUE_NAMED ? names.slice(0, DUE_NAMED - 1) : names;
             const more = names.length - shown.length;

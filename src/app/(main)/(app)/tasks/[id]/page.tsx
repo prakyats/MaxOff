@@ -296,7 +296,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             .map((file) => ({ id: file.id, name: file.driveName ?? file.name })),
           // v5.5: a pasted Drive link is one line, whatever is behind it; its folder moves whole.
           ...latestHandedIn.driveLinks
-            .filter((link) => link.state !== "left_out" && link.filesCopied > 0 && !link.missing)
+            .filter((link) => link.handedIn)
             .map((link) => ({ id: link.id, name: link.driveName ?? linkName(link) })),
         ]
       : [];

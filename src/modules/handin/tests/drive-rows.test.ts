@@ -61,6 +61,7 @@ const LINK: DriveLink = {
   gone: false,
   moved: false,
   missing: false,
+  handedIn: false,
   redo: false,
   redoneIn: null,
   movedEarlier: false,
