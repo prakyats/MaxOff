@@ -76,6 +76,7 @@ function facts(row: UploadRow): string {
     row.mine ? "You" : row.by,
     row.status === "in" ? row.at : rowWords(row),
     row.why,
+    row.note,
   ]
     .filter(Boolean)
     .join(" · ");

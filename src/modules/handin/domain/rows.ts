@@ -52,7 +52,7 @@ export type ListedFile = {
   canLeaveOut: boolean;
   canPutBack: boolean;
   canRetry: boolean;
-  /** Left out: what is still owed in Drive, or how the last step there ended. */
+  /** Left out: what is still owed in Drive, or how the last step ended. Redone: where it went. */
   note: string | null;
 };
 
@@ -90,6 +90,8 @@ export type UploadRow = {
   afterHandin: boolean;
   redo: boolean;
   redoneIn: number | null;
+  /** Where Drive has it once it was redone ("Earlier versions"). */
+  note: string | null;
 };
 
 /** What the server refused a file for, in words. */
@@ -205,6 +207,7 @@ function joined(file: ListedFile | null, sending: SendingFile | null, key: strin
     afterHandin: file?.afterHandin ?? false,
     redo: file?.redo ?? false,
     redoneIn: file?.redoneIn ?? null,
+    note: file?.note ?? null,
   };
 }
 
