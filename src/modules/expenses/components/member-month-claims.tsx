@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { CARD_ROW_MIN_H, CARD_ROW_PADDING } from "@/core/ui/composites/row-metrics";
@@ -153,8 +154,9 @@ export function MemberMonthClaims({
         confirmLabel={target && target.length > 1 ? `Mark ${target.length} paid` : "Mark paid"}
         onConfirm={async () => {
           if (!target) return;
-          if (!paidOn || paidOn > today) {
-            setError("Pick a payment date up to today.");
+          const wrongDate = businessDateProblem(paidOn, "Pick a payment date up to today.");
+          if (wrongDate || paidOn > today) {
+            setError(wrongDate ?? "Pick a payment date up to today.");
             return false;
           }
           const result = await markExpenseClaimsPaid({

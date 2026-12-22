@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
@@ -210,8 +211,9 @@ export function ExpensesToPayCard({
         confirmLabel={`Mark ${amount} paid`}
         onConfirm={async () => {
           if (!target) return;
-          if (!paidOn || paidOn > today) {
-            setError("Pick a payment date up to today.");
+          const wrongDate = businessDateProblem(paidOn, "Pick a payment date up to today.");
+          if (wrongDate || paidOn > today) {
+            setError(wrongDate ?? "Pick a payment date up to today.");
             return false;
           }
           const result = await markExpenseClaimsPaid({

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Result } from "@/core/errors/result";
 import type { StageGroup } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -119,7 +120,8 @@ function BulkEditForm({
     event.preventDefault();
     setError(null);
     if (kind === "plan") {
-      if (date === "") return setError("Pick a date.");
+      const problem = businessDateProblem(date, "Pick a date.");
+      if (problem) return setError(problem);
       return void send(
         () => planItems({ itemIds, plannedDate: date }),
         ({ count: changed }) => `Planned ${itemCount(changed)} for ${scheduleDay(date)}`,

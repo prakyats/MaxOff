@@ -3,7 +3,9 @@
 import { SendHorizontalIcon } from "lucide-react";
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { isSignedOutError } from "@/core/auth/signed-out";
 import { ActionStatus } from "@/core/ui/action/action-status";
+import { isStaleDeployError } from "@/core/ui/action/stale-deploy";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { keyIntent } from "@/core/ui/keyboard/keys";
@@ -70,20 +72,31 @@ export function ChatComposer({
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
     async (sent: string, takeBack?: () => void) => {
+      // The words go back to the field, before whatever was typed there meanwhile.
+      const giveBack = () => {
+        takeBack?.();
+        const since = takeBack ? (field.current?.value ?? "") : "";
+        onBodyChange(since ? `${sent}\n${since}` : sent);
+      };
       const result = await addTaskComment({
         taskId,
         body: sent,
         onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
+      }).catch((error: unknown) => {
+        // Nothing was sent (signed out, or a tab from before an update); the notice at the top says
+        // why. After a lost reply it may have been.
+        if (isSignedOutError(error) || isStaleDeployError(error)) giveBack();
+        throw error;
       });
       if (!result.ok) {
-        takeBack?.();
-        onBodyChange(sent);
+        giveBack();
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }
-      onBodyChange("");
-      // The saved message replaces it as the page re-reads; never left behind if that is slow.
+      // The saved message replaces the one on its way as the page re-reads; never left behind if that
+      // is slow. The field was cleared with the tap: what is in it now is the next message.
       if (takeBack) window.setTimeout(takeBack, 5000);
+      else onBodyChange("");
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
       // keyboard is never opened again by itself.
       if (finePointer()) field.current?.focus();
