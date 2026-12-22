@@ -38,22 +38,13 @@ export const WEEK_ROWS_SHOWN = 8;
 export const OWNER_WEEK_ROWS = 6;
 
 /**
- * The approved leave that starts after `today` (owner 22 Dec 2026: nothing twice). Who is away today
- * is Team today's, so the run of days that holds today (the same kind of leave, as a week's row
- * joins them) is left out of the Owner's agenda; leave that begins later in the week stays, also
- * when a half day today comes before it. The read has a row for every person and day, `leave` null
- * on the days they work.
+ * The approved leave after `today` (owner 22 Dec 2026: nothing twice): who is away today is Team
+ * today's. Someone away for several days is in the week from tomorrow on, until their last day
+ * ("Tomorrow · On leave · Divya until Thu 24"), or the week would read as if they were back. The read
+ * has a row for every person and day, `leave` null on the days they work.
  */
 export function leaveAfterToday(leave: readonly LeaveDay[], today: ISODate): LeaveDay[] {
-  const off = leave.filter((row) => leaveKind(row.leave) !== null);
-  const kinds = new Map(off.map((row) => [`${row.memberId}|${row.day}`, row.leave]));
-  return off.filter((row) => {
-    let first = row.day;
-    while (kinds.get(`${row.memberId}|${addISTDays(first, -1)}`) === row.leave) {
-      first = addISTDays(first, -1);
-    }
-    return first > today;
-  });
+  return leave.filter((row) => row.day > today && leaveKind(row.leave) !== null);
 }
 
 /**
@@ -128,11 +119,6 @@ function leaveKind(value: string | null): LeaveKind | null {
 export function shortDay(date: ISODate, today: ISODate): string {
   const word = dayWord(date, today);
   return word === "Today" || word === "Tomorrow" ? word : word.replace(/ [A-Z][a-z]{2}$/, "");
-}
-
-/** "", or " · until Wed 14" for a span (its block's heading names the first day, PP-today-4). */
-export function spanTail(from: ISODate, to: ISODate, today: ISODate): string {
-  return from === to ? "" : ` · until ${shortDay(to, today)}`;
 }
 
 /** "Mon 12", or "Mon 12 – Wed 14" for a span. */
@@ -224,6 +210,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
  */
 export function weekBlocks(input: {
   days: readonly WeekDay[];
+  /** One day more than `days`, where the caller has it: leave that goes on past the week says so. */
   leave: readonly LeaveDay[];
   nameOf: (memberId: string) => string;
   today: ISODate;
@@ -240,17 +227,35 @@ export function weekBlocks(input: {
   const spans = leaveSpans(input.leave, { from, to })
     .map((span) => ({ ...span, name: input.nameOf(span.memberId) }))
     .sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
+  const dayAfter = addISTDays(to, 1);
   for (const span of spans) {
+    // The last day the week shows is not the last day of leave that goes on after it.
+    const goesOn =
+      span.to === to &&
+      input.leave.some(
+        (row) =>
+          row.memberId === span.memberId && row.day === dayAfter && leaveKind(row.leave) !== null,
+      );
+    // The block's heading names the first day (PP-today-4).
+    const until =
+      span.from === span.to && !goesOn
+        ? null
+        : `until ${shortDay(span.to, input.today)}${goesOn ? " or later" : ""}`;
     const rows = leaveByDay.get(span.from) ?? [];
     rows.push({
       kind: "leave",
       when: "All day",
-      title: `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}${spanTail(span.from, span.to, input.today)}`,
+      title: [
+        `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}`,
+        until,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
       leave: {
         who: span.memberId === input.selfId ? "You" : span.name,
-        until: span.from === span.to ? null : `until ${shortDay(span.to, input.today)}`,
+        until,
         kind: span.kind,
       },
     });

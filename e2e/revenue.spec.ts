@@ -3,8 +3,10 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   answerStartPrompt,
+  expectAmountsWhole,
   expectBackStack,
   expectNoHorizontalScroll,
+  expectOneRightEdge,
   expectSettled,
   holdReads,
   hydrated,
@@ -142,6 +144,90 @@ async function revenueFixture(name: string) {
   return { clientId, reels, cycle: cycle!, earlier: earlier.id, film, due, unpriced };
 }
 
+/** Months back where no other spec has an amount, one a project (month-close.spec.ts has 3 to 7). */
+const LARGEST_MONTH: Record<string, number> = { desktop: 8, mobile: 9, "mobile-lg": 10 };
+const LARGEST = 9_999_999;
+type Size = "nothing" | "small" | "largest" | "longer";
+/** What each size's row says, achieved of potential. */
+const SAID: Record<Size, string> = {
+  nothing: "₹0 of ₹0",
+  small: "₹12,500 of ₹20,000",
+  largest: "₹99,99,999 of ₹99,99,999",
+  longer: "₹1,99,99,998 of ₹1,99,99,998",
+};
+
+/**
+ * A past month with rows from the shortest to the longest a row is meant to hold, a client each:
+ * ₹0 of ₹0, ₹12,500 of ₹20,000, ₹99,99,999 of ₹99,99,999, and one longer still (₹1,99,99,998).
+ * No function makes a past month, so its rows are written by the service role, as the month-close
+ * spec writes a past cycle.
+ */
+async function largestFixture(names: Record<Size, string>, month: string) {
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const adminId = await memberIdOf(admin.email);
+  const reels = await makeProject(await workClient(names.largest), "Rev largest reels", {
+    recurrence: "monthly",
+    items: ["Current reel"],
+  });
+  const cycle = await serviceInsert<{ id: string }>("project_cycles", {
+    org_id: org?.id,
+    project_id: reels,
+    period_start: month,
+    period_end: addISTDays(month, 27),
+    label: monthLabel(month),
+    generated_by: "schedule",
+  });
+  const reel = await serviceInsert<{ id: string }>("project_items", {
+    org_id: org?.id,
+    project_id: reels,
+    cycle_id: cycle.id,
+    origin_cycle_id: cycle.id,
+    title: "Reel",
+    position: "a0",
+  });
+  await serviceUpdate(`item_billing?item_id=eq.${reel.id}`, { added: false });
+  await rpcAs(owner.email, owner.password, "billing_set_cycle_amount", {
+    cycle_id: cycle.id,
+    amount: LARGEST,
+  });
+  await rpcAs(admin.email, admin.password, "item_mark_done", { item_id: reel.id });
+
+  /** One-time work ended in that month: completed (achieved), or cancelled (Potential only). */
+  const film = async (clientId: string, category: string, amount: number, done = true) => {
+    const ended = `${addISTDays(month, 18)}T06:30:00Z`;
+    const project = await serviceInsert<{ id: string }>("projects", {
+      org_id: org?.id,
+      client_id: clientId,
+      name: `Rev film ${amount}`,
+      recurrence: "one_time",
+      delivery_date: addISTDays(month, 20),
+      created_by: adminId,
+      ...(done
+        ? { state: "completed", completed_at: ended, completed_by: adminId }
+        : {
+            state: "cancelled",
+            cancelled_at: ended,
+            cancelled_by: adminId,
+            cancelled_reason: "The client stopped it",
+          }),
+    });
+    await serviceInsert("project_billing", {
+      org_id: org?.id,
+      project_id: project.id,
+      billing_category: category,
+      fixed_amount: amount,
+      priced_from: month,
+    });
+  };
+  const longer = await workClient(names.longer);
+  await film(longer, "additional_work", LARGEST);
+  await film(longer, "additional_work", LARGEST);
+  const small = await workClient(names.small);
+  await film(small, "project", 12_500);
+  await film(small, "project", 7_500, false);
+  await film(await workClient(names.nothing), "project", 0);
+}
+
 const report = (page: Page) => page.locator('[data-slot="revenue"]');
 const card = (page: Page, client: string) =>
   page.locator('[data-slot="revenue-client"]', { hasText: client });
@@ -261,6 +347,63 @@ test.describe("the Owner's Revenue page", () => {
       await expect(page).toHaveURL(/\/reports\/revenue$/);
     } finally {
       await removeClientFixture(client);
+    }
+  });
+
+  test("no amount is ever cut, and a column ends on one edge, from ₹0 to ₹99,99,999 and past it", async ({
+    page,
+  }, info) => {
+    let month = monthStart;
+    for (let back = LARGEST_MONTH[info.project.name]!; back > 0; back -= 1) {
+      month = `${addISTDays(month, -1).slice(0, 8)}01`;
+    }
+    const names: Record<Size, string> = {
+      nothing: nameOf(info, "nothing"),
+      small: nameOf(info, "small"),
+      largest: nameOf(info, "largest"),
+      longer: nameOf(info, "longer"),
+    };
+    await largestFixture(names, month);
+    try {
+      await page.goto(`/reports/revenue?month=${month.slice(0, 7)}`);
+      await hydrated(page);
+      await expectSettled(page);
+      for (const [category, size] of [
+        ["retainer", "largest"],
+        ["project", "small"],
+        ["additional_work", "longer"],
+      ] as const) {
+        await expect(
+          page.locator(`[data-slot="revenue-category"][data-category="${category}"]`),
+        ).toContainText(SAID[size]);
+      }
+      for (const size of Object.keys(names) as Size[]) {
+        await expect(
+          card(page, names[size]).locator('[data-slot="revenue-client-figure"]'),
+        ).toHaveText(SAID[size]);
+      }
+
+      const own = page.viewportSize()!;
+      const widths =
+        info.project.name === "desktop" ? [1024, 1100, 1280, 1366, 1440, 1920] : [own.width, 360];
+      for (const width of widths) {
+        await page.setViewportSize({ ...own, width });
+        await expectAmountsWhole(report(page));
+        await expectOneRightEdge(page.locator('[data-slot="revenue-category-figure"]'));
+        await expectOneRightEdge(page.locator('[data-slot="revenue-client-figure"]'));
+        await expectNoHorizontalScroll(page);
+      }
+      // A client's lines, in their sheet.
+      const lines = await openClient(page, names.longer);
+      await expect(lines.locator('[data-slot="revenue-line-achieved"]').first()).toHaveText(
+        "₹99,99,999 achieved",
+      );
+      for (const width of widths) {
+        await page.setViewportSize({ ...own, width });
+        await expectAmountsWhole(lines);
+      }
+    } finally {
+      for (const name of Object.values(names)) await removeClientFixture(name);
     }
   });
 

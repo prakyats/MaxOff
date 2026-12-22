@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { systemClock } from "@/core/time/clock";
-import { anySendWaiting } from "@/core/ui/delayed-sends";
+import { anySendWaiting, sentAtLeaving } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import {
   onHistoryMove,
@@ -26,7 +26,14 @@ import {
  * after it is shown (`history-freshness.ts`): the cached view appears at once, then another
  * person's change since arrives. Under the same guards; never for an overlay closing (the same
  * address), and never when the router fetches that screen anew by itself.
+ *
+ * **A decision sent as the page before was left** (Approve, then a reload, 22 Dec 2026) is recorded
+ * while this page is being read, so the row it decided can still be on it. The page then reads
+ * itself once more a second later (`sentAtLeaving`), under the same guards.
  */
+
+/** How long a decision sent as the last page was left may take to be recorded. */
+export const SENT_AT_LEAVING_SETTLES_MS = 1_000;
 
 /** Not more often than this: a quick look at another app and back costs nothing. */
 export const REFRESH_MIN_INTERVAL_MS = 30_000;
@@ -93,10 +100,18 @@ export function RefreshOnReturn(): null {
       };
       channel.port2.postMessage(null);
     };
+    const recheck = sentAtLeaving()
+      ? window.setTimeout(() => {
+          if (anySendWaiting() || anyEditDirty()) return;
+          lastRefresh = systemClock().getTime();
+          router.refresh();
+        }, SENT_AT_LEAVING_SETTLES_MS)
+      : undefined;
     const stopHearing = onHistoryMove(onRestored);
     document.addEventListener("visibilitychange", onReturn);
     window.addEventListener("focus", onReturn);
     return () => {
+      window.clearTimeout(recheck);
       stopHearing();
       document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener("focus", onReturn);

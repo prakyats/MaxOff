@@ -18,6 +18,8 @@ leaves off is one tap in, with Back to the same place.
   back under "Upcoming shoots and visits" once it needs nobody. On a phone a task's name is never cut.
 - **The Crew's My tasks:** each task says who is with them and what to hand in, and nothing is cut. "This week" beside the
   list (laptop) says only what the list doesn't: a holiday, their own leave.
+- **A shoot whose deadline is not its end** says both, on the Admin's and the Crew's rows and in All tasks ("Today · 2 – 4 pm ·
+  due 6 pm · Riverside Cafe"), as Today and My Day do.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
   Who is booked, by whom and when is still said.
 - **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
@@ -37,15 +39,19 @@ a line leaves off is one tap in, with Back to the same place.
 - **The Owner's Today:** every line is a name and the one fact that decides it ("Meera · Leave · Thu 24 – Sat 26").
   How long something has waited shows only from a day, in words ("Waiting 1 day"). Attendance and the month's revenue are
   one line each. Team today is a line a person, with when and who booked them; someone away who is still booked says both, and a
-  leave request still waiting is an amber hourglass beside the name. This week is the time and the name, only for what is still to come.
+  leave request still waiting is an amber hourglass beside the name. On a full day it shows five lines, then "Show all 11 ·
+  1 on leave". This week is the time and the name, only for what is still to come, and who is away from tomorrow, until when.
 - **The Admin's Today:** the same sections, each task saying when and who, with one chip for why it is there. A client
   says one thing: what is late, or how much is open. A deliverable names its client; its project is in its panel.
 - **The Crew's My Day:** each task says when, where, for whom, who is with them and what to hand in. This week shows what
   else is coming, without repeating the list.
+- **A deadline that is not the end of the shoot** is said beside its time ("Mon 21 Dec · 2 – 4 pm · due today, 6 pm").
 - **First names in these lists** (the last initial only when two people share one); full names one tap in.
 - **The date stands alone under Today's title** on a laptop, as on a phone: "Hello, ‹name›" is gone. My Day keeps it.
 - **Fixed on the way:** on a phone the day's line cut "waiting for approval"; By Admin, Revenue, Thresholds and
   Notifications opened from Today now go back to Today.
+- **A request to change an approved leave says so.** The Owner sees "Change to half day" and which leave it changes; the
+  person sees "Change of leave on 1 Feb – 3 Feb 2027" on the new request. It used to look like one more new request.
 - **When a weak signal or an update loses part of Today,** only that part says so ("Couldn't load 2 leave requests." with
   Try again) and the rest stays. For the Owner's approvals and an Admin's client work the whole screen used to become
   "MaxOff was updated".
@@ -53,9 +59,53 @@ a line leaves off is one tap in, with Back to the same place.
   the column used to be empty. A phone leaves it out, as before.
 
 **What the Crew will notice:** My Day tells them more on each task: who else is on it and the start of the brief. This week
-there no longer repeats the list, and a task they finish leaves it.
+there no longer repeats the list, and a task they finish leaves it. A change they ask for to approved leave says so on
+its own line in Leave.
 
 **After the release, on its own:** nothing runs. No migration.
+
+## v4.10.2: Every tap counts (`fix-taps-text`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until
+  it was ready. Its outline now shows at once.
+- **A click held while the page arrives still counts.** With a mouse, a back arrow pressed on the loading screen and let
+  go on the page did nothing.
+- **A row in More answers at once.** The tap shows first, then the sheet closes.
+- **Chat keeps what you are typing.** Words typed while the message before them was still being sent disappeared.
+- **A claim or an extra-work note you are typing stays open** when the list behind it updates. It used to disappear with
+  everything you had typed, when it was your first one.
+- **Large text on a phone:** This week, Team today, the risks on Today, the End of day chips, the line about hidden clients, "Sign
+  out of this device" and "Export everything" wrap instead of being cut or running off the screen. At normal text size
+  nothing changes.
+
+### What the Owner will notice
+- **Amounts on Revenue are whole, and line up.** On a laptop, amounts of ₹1 lakh and more lost their last digit in By
+  category and By client.
+- **Your 08:00 morning message now arrives,** every day, by notification and email: how many decisions wait for you, who is
+  behind, and one line on yesterday. It was approved on 30 Nov, but nothing was starting it. The first one comes the
+  morning after this release.
+
+### What the Owner and Admins will notice
+- **A decision is saved even if you refresh or move to another page at once.** Two rare cases lost one without a word:
+  Mark done on a deliverable, tapped in the first moment of a page; and Approve, Approve all or Mark done followed by a
+  reload within the 6 seconds of Undo.
+
+### What changes in Hand-in
+- **Google's daily upload limit:** the files say "Waiting" and carry on by themselves while MaxOff stays open; one you
+  leave out meanwhile stays out. Before, they failed.
+- **Put back always ends, so it never blocks Mark done for good.** A file that can't be brought back stays left out,
+  and the row says so. A file somebody renamed or moved in Drive can be put back too, and so can one left out just as it
+  finished uploading. A file that was damaged on the way can't: it is added again.
+- **A freelancer's coordinator** who isn't on the task can add files for them while it is on hold, and leave out what
+  they added.
+
+### What happens on its own
+- The Owner's morning message, every day at 08:00.
+- Two database changes: hand-in's Put back, and the timer of that message. No data is touched.
 
 ## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
 

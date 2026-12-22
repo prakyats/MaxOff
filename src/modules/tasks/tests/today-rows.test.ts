@@ -65,6 +65,10 @@ describe("the Owner's one fact: when a task is due", () => {
       "Due today, 5:30 pm",
     );
     expect(ownTaskFact({ dueAt, event: null }, TODAY)).toBe("Due today, 5:30 pm");
+    // The meeting is over by then, the notes are due at 6: both are said.
+    expect(ownTaskFact({ dueAt: istInstant(TODAY, "18:00"), event }, TODAY)).toBe(
+      "Today, 4:30 pm · due 6 pm",
+    );
     // An event on another day whose task is due today: its deadline is what is today.
     expect(ownTaskFact({ dueAt, event: { ...event, date: "2026-12-20" } }, TODAY)).toBe(
       "Due today, 5:30 pm",

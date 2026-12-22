@@ -20,7 +20,7 @@ import {
 export const LEAVE_PAGE_SIZE = 20;
 
 const REQUEST_COLUMNS =
-  "id, type, start_date, end_date, reason, state, source, supersedes_id, requests_cancellation, decision_reason, created_at, credit_days, half, pair_id, original:leave_requests!supersedes_id(type, start_date, end_date)";
+  "id, type, start_date, end_date, reason, state, source, supersedes_id, requests_cancellation, decision_reason, created_at, credit_days, half, pair_id, original:supersedes_id(type, start_date, end_date)";
 
 /**
  * The check constraint allows exactly these three. An unknown one fails loudly: guessing
@@ -63,14 +63,10 @@ export async function listRequests(
 
   const openChanges = new Set(open.data.map((row) => row.supersedes_id));
   const requests = list.data.map((row): OwnLeaveRequest => {
-    // The generated types read a self-reference as to-many; `!supersedes_id` is the row's own
-    // foreign key, so PostgREST sends one object (or null). Accept either shape.
-    const embedded = row.original as unknown;
-    const original = (Array.isArray(embedded) ? (embedded[0] ?? null) : embedded) as {
-      type: LeaveType;
-      start_date: string;
-      end_date: string;
-    } | null;
+    // The request this one changes. Asked by its own column (`supersedes_id(…)`): the table points at
+    // itself, and `leave_requests!supersedes_id` answers with the rows that point here, so a change had no
+    // original and an approved leave had its own change for one (22 Dec 2026). One object, or null.
+    const { original } = row;
     return {
       id: row.id,
       type: row.type,

@@ -6,6 +6,9 @@
 -- seeded people with fixtures that make every count non-zero; the Owner's counts are null for anyone
 -- else; a deactivated or invited member gets zeros and nulls. Neutral names only.
 begin;
+-- A scheduled job that told one of the seeded people something between two of the counts below would
+-- change the second (8 Dec 2026: "have 4, want 3").
+\ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
 select plan(29);
 

@@ -104,7 +104,6 @@ export {
 } from "./domain/lists";
 export {
   eventDayTime,
-  eventLead,
   eventOf,
   UPCOMING_EVENT_DAYS,
   upcomingEvents,

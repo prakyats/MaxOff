@@ -270,14 +270,21 @@ function AttendanceDots({ people }: { people: EodReport["attendance"]["people"] 
   );
 }
 
-/** The five task boxes: 3 + 2 on a phone (six columns), five across from `md`. */
-const TASK_BOXES_CLASS = "grid grid-cols-6 gap-2 md:grid-cols-5";
+/**
+ * The five task boxes: 3 + 2 on a phone (six columns), five across from `md`. In a card narrower
+ * than 17rem (large text on a phone, §14.2 i) they reflow, as many as fit at 5rem each, so a label
+ * keeps its whole word ("Handed in") instead of "H…" (fix-taps-text, 22 Dec 2026); a 320 px phone
+ * at the normal size stays wider. The card's face is the container (`TASK_BOXES_CARD`).
+ */
+const TASK_BOXES_CARD = "@container/task-boxes";
+const TASK_BOXES_CLASS =
+  "grid grid-cols-6 gap-2 md:grid-cols-5 @max-[17rem]/task-boxes:grid-cols-[repeat(auto-fit,minmax(5rem,1fr))]";
 const TASK_BOX_SPAN = [
-  "col-span-2 md:col-span-1",
-  "col-span-2 md:col-span-1",
-  "col-span-2 md:col-span-1",
-  "col-span-3 md:col-span-1",
-  "col-span-3 md:col-span-1",
+  "col-span-2 md:col-span-1 @max-[17rem]/task-boxes:col-span-1",
+  "col-span-2 md:col-span-1 @max-[17rem]/task-boxes:col-span-1",
+  "col-span-2 md:col-span-1 @max-[17rem]/task-boxes:col-span-1",
+  "col-span-3 md:col-span-1 @max-[17rem]/task-boxes:col-span-1",
+  "col-span-3 md:col-span-1 @max-[17rem]/task-boxes:col-span-1",
 ] as const;
 
 /**
@@ -291,7 +298,7 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
       slot="eod-tasks-row"
       title="Tasks"
       face={
-        <span className="flex flex-col text-sm">
+        <span className={cn(TASK_BOXES_CARD, "flex flex-col text-sm")}>
           {/* Five across on a laptop; 3 + 2 on a phone (owner, 10 Dec 2026), never hyphenated. */}
           <span className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")} data-slot="eod-task-boxes">
             {taskBoxes(tasks).map((box, index) => (
@@ -316,7 +323,7 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
               </span>
             ))}
           </span>
-          <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4">
+          <span className="border-border text-muted-foreground flex min-h-12 items-center gap-3 border-t px-4 py-2">
             <span className="min-w-0 flex-1" data-slot="eod-tasks-row-line">
               {/* v3.15 E1: what they are, then that they wait for the Owner. */}
               {waiting} handed in, waiting for you
@@ -690,7 +697,12 @@ export function EodReportSkeleton() {
           {/* Tasks: the five boxes and "n handed in, waiting for you" under them. */}
           <section className="flex min-w-0 flex-col gap-2">
             <DashSectionHeadingSkeleton width="w-14" />
-            <div className="border-border bg-card shadow-raised min-w-0 rounded-lg border">
+            <div
+              className={cn(
+                TASK_BOXES_CARD,
+                "border-border bg-card shadow-raised min-w-0 rounded-lg border",
+              )}
+            >
               <div className={cn(TASK_BOXES_CLASS, "px-4 pt-4 pb-3")}>
                 {TASK_BOX_SPAN.map((span, box) => (
                   <Skeleton key={box} className={cn("h-14 rounded-lg", span)} />

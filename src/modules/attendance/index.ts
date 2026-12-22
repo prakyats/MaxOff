@@ -7,10 +7,8 @@
  * Client components are not exported here: a route imports them one file at a time from
  * `components/` (ADR-0011 amendment, task 2.8), because a barrel is not tree-shaken per route.
  */
-export {
-  TodayAttendanceStrip,
-  TodayAttendanceStripSkeleton,
-} from "./components/today-attendance-strip";
+export { TodayAttendanceStrip } from "./components/today-attendance-strip";
+export { TodayAttendanceStripSkeleton } from "./components/today-attendance-strip-skeleton";
 export { dayLabel, promptDue } from "./domain/today";
 export { getOwnToday, listDays, listLateStarts } from "./data/attendance";
 /** Working hours (v1.9 W4): the reads behind the strip, Approvals, Today, the board and the month. */

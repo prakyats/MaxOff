@@ -24,15 +24,20 @@ export type TeamLine = {
   name: string;
   kind: "booked" | "free" | "leave" | "half" | "requested";
   /**
-   * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). Someone away
-   * today who is still booked says so last: "… · booked by Asha · on leave", here and in `card`.
+   * What their leave says for the day, **booked or not**. A request still waiting is the card's amber
+   * hourglass beside the name, whatever else the line says (owner 22 Dec 2026, on every screen).
+   */
+  away: "leave" | "half" | "requested" | null;
+  /**
+   * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). Someone booked who
+   * is away, or has asked to be, says so last: "… · booked by Asha · on leave", "… · leave requested".
    */
   text: string;
   /**
    * The card's words, the Owner's and an Admin's alike: a booking without its type, "2 – 4 pm · booked
    * by Asha" (owner 20 Dec 2026: the type's colour dot says it; the type name goes to the tooltip and
-   * screen readers); else `text`. Who booked whom, and when, is never taken off a view of a day (owner
-   * 22 Dec 2026).
+   * screen readers), and without a request still waiting (its sign says it); else `text`. Who booked
+   * whom, and when, is never taken off a view of a day (owner 22 Dec 2026).
    */
   card: string;
   /** A booking's type name ("Shoot / Site Visit"), for the card's tooltip; null for anything else. */
@@ -42,10 +47,13 @@ export type TeamLine = {
 };
 
 const FREE_ALL_DAY = "Free all day";
+/** Someone away with nothing booked. */
+const AWAY_WORDS = { leave: "On leave", half: "Half day", requested: "Leave requested" } as const;
 
 /** After a booking's words, each kept whole where the line wraps. */
 const HALF_DAY = "half\u00a0day";
 const ON_LEAVE = "on\u00a0leave";
+const LEAVE_REQUESTED = "leave\u00a0requested";
 
 /** Lines shown before "Show all N" (the rest open in place: a view control, no history). */
 export const TEAM_FIRST_LINES = 5;
@@ -102,12 +110,20 @@ export function teamToday(
 
   const booked: { line: TeamLine; start: number }[] = [];
   const free: { line: TeamLine; from: number }[] = [];
-  const away: TeamLine[] = [];
+  const awayLines: TeamLine[] = [];
   for (const person of [...source.people, ...source.busyOnly]) {
     if (person.id === options.except) continue;
     const bookings = [...(byPerson.get(person.id) ?? [])].sort((a, b) => startOf(a) - startOf(b));
     const kind = leave.get(person.id);
-    const base = { memberId: person.id, name: person.name };
+    const away: TeamLine["away"] =
+      kind !== undefined
+        ? kind === "half"
+          ? "half"
+          : "leave"
+        : requested.has(person.id)
+          ? "requested"
+          : null;
+    const base = { memberId: person.id, name: person.name, away };
     // The booking going on now, else the next one today.
     const named =
       bookings.find((booking) => startOf(booking) <= at && at < endOf(booking)) ??
@@ -116,7 +132,7 @@ export function teamToday(
       const type = named.typeName ?? BOOKING_FALLBACK_TYPE;
       // Away today and still booked: the line says both, since nothing else on the Owner's Today
       // says who is away today (`leaveAfterToday`).
-      const off = kind === undefined ? null : kind === "half" ? HALF_DAY : ON_LEAVE;
+      const off = away === "half" ? HALF_DAY : away === "leave" ? ON_LEAVE : null;
       const card = [bookingTime(named), byWords(named.by, options.shortName ?? asGiven), off]
         .filter(Boolean)
         .join(" · ");
@@ -125,7 +141,7 @@ export function teamToday(
         line: {
           ...base,
           kind: "booked",
-          text: `${type} ${card}`,
+          text: `${type} ${card}${away === "requested" ? ` · ${LEAVE_REQUESTED}` : ""}`,
           card,
           typeName: type,
           color: named.color,
@@ -135,12 +151,8 @@ export function teamToday(
     }
     // The Owner is named only while booked (6b.2).
     if (owner.has(person.id)) continue;
-    if (kind === "half") {
-      away.push({ ...base, kind: "half", ...unbooked("Half day") });
-    } else if (kind !== undefined) {
-      away.push({ ...base, kind: "leave", ...unbooked("On leave") });
-    } else if (requested.has(person.id)) {
-      away.push({ ...base, kind: "requested", ...unbooked("Leave requested") });
+    if (away) {
+      awayLines.push({ ...base, kind: away, ...unbooked(AWAY_WORDS[away]) });
     } else {
       // Booked earlier today and done: free from the end of the last one.
       const last = bookings.at(-1);
@@ -157,8 +169,8 @@ export function teamToday(
     Number.isFinite(entry.from) ? entry.from : Number.POSITIVE_INFINITY;
   free.sort((a, b) => freeKey(a) - freeKey(b) || byName(a.line, b.line));
   const awayOrder = { leave: 0, half: 1, requested: 2, booked: 3, free: 3 } as const;
-  away.sort((a, b) => awayOrder[a.kind] - awayOrder[b.kind] || byName(a, b));
-  return [...booked.map((entry) => entry.line), ...free.map((entry) => entry.line), ...away];
+  awayLines.sort((a, b) => awayOrder[a.kind] - awayOrder[b.kind] || byName(a, b));
+  return [...booked.map((entry) => entry.line), ...free.map((entry) => entry.line), ...awayLines];
 }
 
 /**
@@ -175,6 +187,22 @@ export function teamRows(lines: readonly TeamLine[]): TeamRow[] {
     if (!free.includes(line)) return [{ key: line.memberId, line }];
     return line === free[0] ? [{ key: "free-all-day", free }] : [];
   });
+}
+
+/**
+ * Who is away among the rows "Show all 11" folds, for its own line: "1 on leave · 1 half day", and
+ * whether a request still waiting is there. Nothing else on Today says who is away today.
+ */
+export function foldedAway(rows: readonly TeamRow[]): { words: string | null; waiting: boolean } {
+  const away = rows.flatMap((row) => ("line" in row && row.line.away ? [row.line.away] : []));
+  const count = (of: TeamLine["away"]) => away.filter((one) => one === of).length;
+  const leave = count("leave");
+  const half = count("half");
+  const words = [
+    leave > 0 ? `${leave} on leave` : null,
+    half > 0 ? `${half} half ${half === 1 ? "day" : "days"}` : null,
+  ].filter(Boolean);
+  return { words: words.join(" · ") || null, waiting: count("requested") > 0 };
 }
 
 /** One row of `member_people_glance()` (v6.5), as the data layer gives it. */

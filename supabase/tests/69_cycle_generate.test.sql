@@ -315,7 +315,9 @@ select is(app.cycle_generate(((select first from nxt)::timestamp + time '00:00')
                           app.period_start('weekly', (select first from nxt))::timestamp, interval '7 days') w
      where w::date > (select monday from nxt)),
   'the 1st''s run makes the three new months (and each week of its last 7 days after the one started by hand)');
-select is((select count(*)::integer from public.project_cycles where period_start = (select first from nxt)), 3,
+-- The monthly projects only: a month that starts on a Monday starts a week's cycle that day too.
+select is((select count(*)::integer from public.project_cycles c join public.projects p on p.id = c.project_id
+           where p.recurrence = 'monthly' and c.period_start = (select first from nxt)), 3,
   'every Active monthly project has next month''s cycle');
 select is((select state::text from public.project_cycles where project_id = pg_temp.fx('pm2')
            and period_start = app.period_start('monthly', app.today_ist())), 'open',
@@ -340,7 +342,9 @@ create trigger test_fail_cycle before insert on public.project_cycles
 select lives_ok($$ select app.cycle_generate(now()) $$, 'a project whose cycle fails does not stop the run');
 select is((select count(*)::integer from public.project_cycles where project_id = pg_temp.fx('pp')), 0,
   'it is skipped (logged as a warning)');
-drop trigger test_fail_cycle on public.project_cycles;
+-- Off, not dropped: a drop needs a stronger lock than this file holds, and a scheduled job reading the
+-- table while it waits to write there would deadlock with it (lib/lock-job-tables.psql).
+alter table public.project_cycles disable trigger test_fail_cycle;
 select is(app.cycle_generate(now()), 1, 'the night after a client is resumed, its current period''s cycle is made');
 select is((select count(*)::integer from public.project_cycles where project_id = pg_temp.fx('pp')
            and period_start = app.period_start('monthly', app.today_ist())), 1, 'for the current period only');

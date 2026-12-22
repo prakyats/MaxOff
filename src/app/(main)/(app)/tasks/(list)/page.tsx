@@ -18,7 +18,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { DayColumns, ThisWeek } from "@/modules/dashboards";
 import {
   countTasks,
-  eventLead,
+  eventDayTime,
   heldOpen,
   lateLabel,
   listTaskBriefs,
@@ -147,9 +147,9 @@ export default async function TasksPage() {
   const now = systemClock();
   // The Owner reads a task waiting for them as what it asks of them (owner 2026-10-09).
   const labelViewer = { finalApprover: can(viewer.role, "tasks.approve_final") };
-  // v6.5 S2: an event task's rows lead with its day, time and place (every role); the event
-  // columns ride in the list read, so no read more.
-  const lead = (row: TaskListRow) => eventLead(row, today);
+  // v6.5 S2: an event task's rows lead with its day, time and place (every role), and its deadline
+  // when that is not the event's end; the event columns ride in the list read, so no read more.
+  const lead = (row: TaskListRow) => eventDayTime(row, today, { place: true });
   // Upcoming shoots and visits (Admins and the Crew; the Owner gets none, S2): the open event
   // tasks the viewer sees (RLS) from today to six days ahead, from the same rows.
   const upcoming = viewer.role === "owner" ? [] : upcomingFromRows(rows, today);

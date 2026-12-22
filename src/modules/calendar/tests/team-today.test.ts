@@ -4,6 +4,7 @@ import { nameShortener } from "@/core/lib/short-name";
 
 import type { CrewBooking, CrewSource } from "../domain/crew";
 import {
+  foldedAway,
   nextBookedLine,
   type PeopleGlance,
   peopleToday,
@@ -165,6 +166,35 @@ describe("Team today (v6.5 S1)", () => {
     expect(later.find((line) => line.memberId === "isha")?.card).toBe("Half day");
   });
 
+  it("a request still waiting is never lost behind a booking: the card's sign, People's words", () => {
+    const asked: CrewSource["days"][string] = {
+      busy: [booking("arjun", "14:00", "16:00")],
+      leave: [["divya", "full"]],
+      requested: ["arjun", "kiran", "divya"],
+    };
+    const line = (id: string, now = NOW) =>
+      teamToday(source(asked), DAY, now, { shortName: nameShortener(["Asha Nair"]) }).find(
+        (one) => one.memberId === id,
+      );
+    expect(line("arjun")).toMatchObject({
+      kind: "booked",
+      away: "requested",
+      // The hourglass beside the name says it, so the card's words stay the booking's.
+      card: "2 – 4 pm · booked by Asha",
+      text: "Shoot 2 – 4 pm · booked by Asha · leave\u00a0requested",
+    });
+    // The booking over, the request is the line's own words, with the same sign.
+    expect(line("arjun", new Date(at("19:00")))).toMatchObject({
+      kind: "requested",
+      away: "requested",
+      card: "Leave requested",
+    });
+    expect(line("kiran")).toMatchObject({ kind: "requested", away: "requested" });
+    // Approved leave wins over a second request; nobody else has the sign.
+    expect(line("divya")).toMatchObject({ kind: "leave", away: "leave" });
+    expect(line("tara")).toMatchObject({ kind: "free", away: null });
+  });
+
   it("the Owner's own card leaves out the Owner's own booking, an Admin's names it", () => {
     const booked: CrewSource["days"][string] = {
       busy: [booking("owner", "16:30", "17:30", { typeName: "Meeting", by: "Owner" })],
@@ -188,6 +218,46 @@ describe("Team today (v6.5 S1)", () => {
     expect(asGiven.find((line) => line.memberId === "ravi")?.text).toBe(
       "Shoot 2 – 4 pm · booked by Asha Nair",
     );
+  });
+});
+
+describe("foldedAway (what 'Show all 11' says it hides)", () => {
+  it("counts who is on leave and on a half day, booked or not, and whether a request waits", () => {
+    const lines = teamToday(
+      source(
+        {
+          busy: [
+            ...["ravi", "kiran", "meera", "tara", "arjun"].map((id) =>
+              booking(id, "14:00", "16:00"),
+            ),
+            // Away and booked: on the fold's count all the same.
+            booking("isha", "18:00", "19:00"),
+          ],
+          leave: [
+            ["divya", "full"],
+            ["isha", "half"],
+          ],
+          requested: ["arjun"],
+        },
+        false,
+      ),
+      DAY,
+      NOW,
+    );
+    const rows = teamRows(lines);
+    expect(rows).toHaveLength(7);
+    // The first five are the bookings at 2 pm; Isha's evening and Divya's leave are folded.
+    expect(foldedAway(rows.slice(TEAM_FIRST_LINES))).toEqual({
+      words: "1 on leave · 1 half day",
+      waiting: false,
+    });
+    expect(foldedAway(rows)).toEqual({ words: "1 on leave · 1 half day", waiting: true });
+  });
+
+  it("says nothing when nobody it hides is away", () => {
+    const free = teamRows(teamToday(source(undefined, false), DAY, NOW));
+    expect(foldedAway(free)).toEqual({ words: null, waiting: false });
+    expect(foldedAway([])).toEqual({ words: null, waiting: false });
   });
 });
 

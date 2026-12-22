@@ -109,7 +109,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button.',
+                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
               'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
@@ -122,7 +122,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/today-late-line",
               },
               'Read "Team today": who is booked, free or away today. "See who\'s free today" explains it.',
-              'Read "This week": the next seven days, one line each: the time, then the name. A deadline reads "Due 6 pm"; someone away from tomorrow reads "On leave · Meera until Fri 16". What another block already says is left out: your own tasks under Needs you, late tasks, and who is away today. So is anything already handed in or done. Tap a line for where it is and who is on it. "See the week" opens the rest.',
+              'Read "This week": the next seven days, one line each: the time, then the name. A deadline reads "Due 6 pm"; someone away from tomorrow reads "On leave · Meera until Fri 16" ("or later" when it goes on after these days). What another block already says is left out: your own tasks under Needs you, late tasks, and who is away today. So is anything already handed in or done. A shoot still to come stays, even when its deadline has passed. Tap a line for where it is and who is on it. "See the week" opens the rest.',
             ),
             note(
               'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
@@ -162,13 +162,13 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time, with who booked them: “Ravi · 2 – 4 pm · booked by Asha”, and a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · booked by Asha · on leave”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time, with who booked them: “Ravi · 2 – 4 pm · booked by Asha”, and a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · booked by Asha · on leave”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting, booked or not. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
             },
             {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes after Attention.",
-                "When the list is long, tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
+                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
                 "Tap “Calendar ›” to open today on the Calendar, where the Day says where each booking is and what it is, and “+ New task” books someone.",
               ],
             },
@@ -305,6 +305,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             text(
               'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off, such as "Half day · comp · afternoon off".',
+            ),
+            text(
+              'Someone who wants to change or cancel approved leave sends a new request, and it says so: "Change to half day", "Cancel leave". Open it to see which leave it replaces. Approving it replaces or cancels that leave.',
             ),
             note("A reason is required to reject a request."),
           ],

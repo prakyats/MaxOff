@@ -10,6 +10,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
   DEFAULT_EVENT_COLOR,
+  foldedAway,
   LeaveWaiting,
   TEAM_FIRST_LINES,
   teamRows,
@@ -93,6 +94,7 @@ export async function TeamToday({
   const cut = rows.length > TEAM_FIRST_LINES + 1 ? TEAM_FIRST_LINES : rows.length;
   const first = rows.slice(0, cut);
   const rest = rows.slice(cut);
+  const away = foldedAway(rest);
   const moreId = `${slot}-more`;
 
   return (
@@ -132,10 +134,16 @@ export async function TeamToday({
             </ul>
             <label
               data-slot="team-today-more"
-              className="pressable border-border focus-within:ring-ring text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer items-center justify-center border-t text-sm font-medium focus-within:ring-2 focus-within:ring-inset"
+              className="pressable border-border focus-within:ring-ring text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer items-center justify-center border-t px-4 py-1 text-center text-sm font-medium focus-within:ring-2 focus-within:ring-inset"
             >
               <input type="checkbox" className="sr-only" aria-controls={moreId} />
-              <span className="group-has-[input:checked]/team:hidden">Show all {lines.length}</span>
+              {/* Who is away is said nowhere else on Today, so the fold says it hides them. */}
+              <span className="group-has-[input:checked]/team:hidden">
+                <KeepTogether
+                  text={[`Show all ${lines.length}`, away.words].filter(Boolean).join(" · ")}
+                />
+                {away.waiting ? <LeaveWaiting /> : null}
+              </span>
               <span className="hidden group-has-[input:checked]/team:inline">Show fewer</span>
             </label>
           </>
@@ -147,7 +155,7 @@ export async function TeamToday({
 
 /** A line's box, shared with its skeleton: 40 px. At very large text the words go under the name. */
 const ROW =
-  "flex min-h-10 min-w-0 items-center gap-x-2 px-4 py-2 text-sm @max-[14rem]/team:flex-wrap";
+  "flex min-h-10 min-w-0 items-center gap-x-2 px-4 py-2 text-sm @max-[17rem]/team:flex-wrap";
 
 function Row({
   row,
@@ -214,7 +222,7 @@ function Line({
       className={cn(ROW, forOwner && "justify-between")}
     >
       <span
-        className="flex max-w-[60%] shrink-0 items-center gap-2 font-medium @max-[14rem]/team:max-w-full"
+        className="flex max-w-[60%] shrink-0 items-center gap-2 font-medium @max-[17rem]/team:max-w-full"
         title={line.name}
       >
         {line.color ? (
@@ -226,7 +234,7 @@ function Line({
         ) : null}
         <span className="min-w-0 break-words">
           {short(line.name)}
-          {line.kind === "requested" ? <LeaveWaiting /> : null}
+          {line.away === "requested" ? <LeaveWaiting /> : null}
         </span>
       </span>
       {/* A request still waiting is its sign alone (owner 22 Dec 2026, on every screen). */}
@@ -236,7 +244,7 @@ function Line({
           title={`${line.name} · ${said}`}
           className={cn(
             "min-w-0 text-xs",
-            forOwner && "text-right @max-[14rem]/team:text-left",
+            forOwner && "text-right @max-[17rem]/team:text-left",
             line.kind === "free" ? "text-success" : "text-muted-foreground",
           )}
         >

@@ -8,7 +8,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   activeAssignees,
   deadlineLabel,
-  eventLead,
+  eventDayTime,
   isOverdue,
   lateLabel,
   listFinishedTaskRows,
@@ -69,8 +69,8 @@ export default async function AllTasksPage() {
       // The Owner reads a task waiting for them as what it asks of them (owner 2026-10-09).
       stateLabel: stateLabel(row, { finalApprover: can(viewer.role, "tasks.approve_final") }),
       dueAt: row.dueAt,
-      // v6.5 S2: an event task's "When" is its day, time and place, not its deadline.
-      dueLabel: eventLead(row, today) ?? deadlineLabel(row.dueAt),
+      // v6.5 S2: an event task's "When" is its day, time and place; its deadline when it is another time.
+      dueLabel: eventDayTime(row, today, { place: true }) ?? deadlineLabel(row.dueAt),
       overdue: isOverdue(row, now),
       lateLabel: lateLabel(row, now),
       dueToday: toISTDate(row.dueAt) === today,
