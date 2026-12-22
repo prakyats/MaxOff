@@ -186,6 +186,8 @@ export type DueSource = {
   assigneeIds: readonly string[];
   /** On hold (v1.9 W8): shown with its chip, never overdue. */
   held?: boolean;
+  /** v5.5: its Drive link, pasted in time, is still being copied: never overdue either. */
+  copying?: boolean;
 };
 
 /**
@@ -367,6 +369,8 @@ export type DueItem = {
   color: string;
   /** On hold (v1.9 W8): the "On hold" chip, never the overdue tone. */
   held?: boolean;
+  /** v5.5: its Drive link, pasted in time, is still being copied: never the overdue tone. */
+  copying?: boolean;
 };
 
 /** A client item on its planned day: "Client items · N" (7.3); done ones are muted. */
@@ -526,6 +530,7 @@ export function buildCalendar(input: CalendarInput): CalendarDay[] {
         owner: nameOf(task.primaryOwnerId),
         color: typeOf.get(task.taskTypeId)?.color ?? DEFAULT_EVENT_COLOR,
         ...(task.held === true ? { held: true } : {}),
+        ...(task.copying === true ? { copying: true } : {}),
       });
     }
   }
@@ -729,25 +734,46 @@ export function emptyDay(date: ISODate): CalendarDay {
  * that day and the open client items planned for it, together; a done item is listed, muted, but
  * not counted.
  */
+/**
+ * Overdue, for a due task's colour: a past day's, never one on hold (v1.9 W8), nor one whose Drive link was pasted in
+ * time and is still being copied (v5.5; `isTaskOverdue` says the same everywhere else).
+ */
+export function dueLate(
+  item: Pick<DueItem, "held" | "copying">,
+  day: ISODate,
+  today: ISODate,
+): boolean {
+  return day < today && item.held !== true && item.copying !== true;
+}
+
+/** The tasks a day's count and names are about: due that day or later, or overdue. */
+function dueThen(day: Pick<CalendarDay, "date" | "due">, today: ISODate): DueItem[] {
+  return day.due.filter(
+    (item) => item.held !== true && (day.date >= today || dueLate(item, day.date, today)),
+  );
+}
+
 /** What is due that day: open tasks and deliverables, never held ones (v1.9 W8: never overdue). */
 /**
  * What is due that day by name, for the timelines' all-day row (owner's audit, 19 Dec 2026: a
  * "Due · 4" chip made people open the day to learn what): the open tasks' titles, then the open
  * deliverables' "Client · Reel 1" (the client first, as the month). Held work is not due.
  */
-export function dueNames(day: Pick<CalendarDay, "due" | "items">): string[] {
+export function dueNames(
+  day: Pick<CalendarDay, "date" | "due" | "items">,
+  today: ISODate,
+): string[] {
   return [
-    ...day.due.filter((item) => item.held !== true).map((item) => item.title),
+    ...dueThen(day, today).map((item) => item.title),
     ...day.items
       .filter((item) => !item.done && item.held !== true)
       .map((item) => `${item.client} · ${item.title}`),
   ];
 }
 
-export function dueCount(day: Pick<CalendarDay, "due" | "items">): number {
+export function dueCount(day: Pick<CalendarDay, "date" | "due" | "items">, today: ISODate): number {
   return (
-    day.due.filter((item) => item.held !== true).length +
-    day.items.filter((item) => !item.done && item.held !== true).length
+    dueThen(day, today).length + day.items.filter((item) => !item.done && item.held !== true).length
   );
 }
 

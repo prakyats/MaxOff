@@ -12,6 +12,7 @@ import {
   type CalendarScope,
   dayHeading,
   type DueItem,
+  dueLate,
   EMPTY_DAY,
   type EventItem,
 } from "../domain/calendar";
@@ -136,16 +137,14 @@ function DueRow({ item, overdue }: { item: DueItem; overdue: boolean }) {
         href={`/tasks/${item.id}`}
         data-slot="calendar-due"
         data-task={item.id}
-        data-tone={overdue && !item.held ? "overdue" : "due"}
+        data-tone={overdue ? "overdue" : "due"}
         className={ROW}
       >
         <TypeDot color={item.color} className={DOT} />
         <span className={WORDS}>
           <span className={TITLE}>{item.title}</span>
           <span className={UNDER}>
-            <span
-              className={cn(TIME, overdue && !item.held ? "text-danger" : "md:text-foreground")}
-            >
+            <span className={cn(TIME, overdue ? "text-danger" : "md:text-foreground")}>
               {formatTime(item.dueAt)}
             </span>
             <span className={WHO}>{item.owner}</span>
@@ -192,14 +191,15 @@ export function CrewDayBody({
   crewBeside?: CrewDay | null;
 }) {
   const events = agendaEvents(day);
-  const overdue = day.date < today;
   // Approved leave is the Crew's "On leave"; a request still waiting keeps its chip.
   const shown = besideCrew(day);
   const chips = day.holiday !== null || day.weeklyOff || shown.leave.length > 0;
   const tasks = events.length + day.due.length;
   const own = scope === "admin" ? "Your " : "";
   const eventRows = events.map((event) => <EventRow key={event.id} event={event} />);
-  const dueRows = day.due.map((item) => <DueRow key={item.id} item={item} overdue={overdue} />);
+  const dueRows = day.due.map((item) => (
+    <DueRow key={item.id} item={item} overdue={dueLate(item, day.date, today)} />
+  ));
   return (
     <section
       aria-labelledby={heading ? headingId : undefined}
@@ -272,7 +272,11 @@ export function CrewDayBody({
         </>
       )}
       {day.items.length > 0 ? (
-        <ClientItemsList items={day.items} headingId={`${headingId}-items`} late={overdue} />
+        <ClientItemsList
+          items={day.items}
+          headingId={`${headingId}-items`}
+          late={day.date < today}
+        />
       ) : null}
       {crew ? (
         <CrewSections

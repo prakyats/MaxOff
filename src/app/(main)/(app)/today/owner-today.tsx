@@ -4,7 +4,15 @@ import { approvalsWaiting } from "@/core/auth/approvals-count";
 import type { CurrentMember } from "@/core/auth/server";
 import { getSessionBundle } from "@/core/auth/session-bundle";
 import { can } from "@/core/permissions";
-import { addISTDays, formatTime, systemClock, todayIST, type ISODate } from "@/core/time";
+import {
+  addISTDays,
+  formatIST,
+  formatTime,
+  systemClock,
+  todayIST,
+  toISTDate,
+  type ISODate,
+} from "@/core/time";
 import { ApprovalRowSkeletons } from "@/core/ui/composites/approval-group-skeleton";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
@@ -424,7 +432,8 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         href={`/tasks/${row.id}`}
                         kind="My task"
                         name={row.title}
-                        detail={`Due today, ${formatTime(row.dueAt)}`}
+                        // Due before today only while the Drive link pasted in time is still being copied (v5.5).
+                        detail={`Due ${toISTDate(row.dueAt) === today ? "today" : formatIST(row.dueAt, "d MMM")}, ${formatTime(row.dueAt)}`}
                         waiting={null}
                         action="Open"
                         waitForTab={TASKS_TAB}

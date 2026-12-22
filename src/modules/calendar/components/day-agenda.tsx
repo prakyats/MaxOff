@@ -6,7 +6,13 @@ import { cn } from "@/core/lib/utils";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
-import { type CalendarDay, type CalendarScope, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
+import {
+  type CalendarDay,
+  type CalendarScope,
+  dueLate,
+  EMPTY_DAY,
+  isEmptyDay,
+} from "../domain/calendar";
 import { besideCrew, type CrewDay, crewSaysSomething, nothingBesideCrew } from "../domain/crew";
 import { agendaEvents, agendaTime } from "../domain/laptop";
 import { DoneTick, DUE_TONE, DueIcon, TypeDot, typeTint } from "./calendar-chip";
@@ -42,7 +48,6 @@ export function DayAgenda({
   // With the Crew under it, approved leave is its "On leave"; a request keeps its chip.
   const shown = crew ? besideCrew(day) : day;
   const hasAllDay = day.holiday !== null || day.weeklyOff || shown.leave.length > 0;
-  const tone = day.date < today ? "overdue" : "due";
   // The Owner's and Admins' popup is in two parts (SCOPE §6): "Tasks · n", then "Client work · n"
   // grouped by client, then who is away; Crew's is unchanged. Every line in full, wrapped: the
   // month's chips are cut to one line, the popup is where they are read whole.
@@ -120,30 +125,33 @@ export function DayAgenda({
             </h3>
           )}
           <ul className="flex flex-col gap-1">
-            {day.due.map((item) => (
-              <li key={item.id} className="min-w-0">
-                <OverlayLink
-                  href={`/tasks/${item.id}`}
-                  data-slot="calendar-due"
-                  data-task={item.id}
-                  data-tone={item.held ? "due" : tone}
-                  data-held={item.held ? "" : undefined}
-                  className={cn(
-                    "focus-visible:ring-ring flex min-h-9 items-center gap-1.5 rounded-md px-2 py-1 text-sm outline-none hover:brightness-95 focus-visible:ring-2",
-                    DUE_TONE[item.held ? "due" : tone],
-                  )}
-                >
-                  <TypeDot color={item.color} />
-                  <DueIcon tone={item.held ? "due" : tone} />
-                  <span className="min-w-0 break-words">
-                    <span className="font-medium">{item.title}</span>
-                    <span className="tabular-nums"> · {formatTime(item.dueAt)}</span>
-                    <span> · {item.owner}</span>
-                    {item.held ? <span className="font-medium"> · On hold</span> : null}
-                  </span>
-                </OverlayLink>
-              </li>
-            ))}
+            {day.due.map((item) => {
+              const tone = dueLate(item, day.date, today) ? "overdue" : "due";
+              return (
+                <li key={item.id} className="min-w-0">
+                  <OverlayLink
+                    href={`/tasks/${item.id}`}
+                    data-slot="calendar-due"
+                    data-task={item.id}
+                    data-tone={tone}
+                    data-held={item.held ? "" : undefined}
+                    className={cn(
+                      "focus-visible:ring-ring flex min-h-9 items-center gap-1.5 rounded-md px-2 py-1 text-sm outline-none hover:brightness-95 focus-visible:ring-2",
+                      DUE_TONE[tone],
+                    )}
+                  >
+                    <TypeDot color={item.color} />
+                    <DueIcon tone={tone} />
+                    <span className="min-w-0 break-words">
+                      <span className="font-medium">{item.title}</span>
+                      <span className="tabular-nums"> · {formatTime(item.dueAt)}</span>
+                      <span> · {item.owner}</span>
+                      {item.held ? <span className="font-medium"> · On hold</span> : null}
+                    </span>
+                  </OverlayLink>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

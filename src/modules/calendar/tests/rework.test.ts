@@ -5,6 +5,7 @@ import { type ISODate, istInstant } from "@/core/time";
 import {
   type CalendarDay,
   dueCount,
+  dueLate,
   dueNames,
   type EventItem,
   type LeaveItem,
@@ -439,16 +440,20 @@ describe("the hour timelines (decision 25 E)", () => {
     };
     const item = { kind: "item" as const, project: "Monthly", href: "/x", done: false };
     expect(
-      dueNames({
-        due: [
-          { ...base, id: "a", title: "Edit the reel" },
-          { ...base, id: "b", title: "On hold one", held: true },
-        ],
-        items: [
-          { ...item, id: "i", title: "Reel 1", client: "Acme" },
-          { ...item, id: "j", title: "Done one", client: "Acme", done: true },
-        ],
-      }),
+      dueNames(
+        {
+          date: TODAY,
+          due: [
+            { ...base, id: "a", title: "Edit the reel" },
+            { ...base, id: "b", title: "On hold one", held: true },
+          ],
+          items: [
+            { ...item, id: "i", title: "Reel 1", client: "Acme" },
+            { ...item, id: "j", title: "Done one", client: "Acme", done: true },
+          ],
+        },
+        TODAY,
+      ),
     ).toEqual(["Edit the reel", "Acme · Reel 1"]);
   });
 
@@ -516,12 +521,53 @@ describe("On hold on the calendar (v1.9 W8)", () => {
         },
       ],
     };
-    expect(dueCount(day)).toBe(0);
+    expect(dueCount(day, "2026-10-08" as ISODate)).toBe(0);
     const strips = allStrips(day, "2026-10-08" as ISODate);
     expect(strips.find((strip) => strip.kind === "due")).toMatchObject({ tone: "due", held: true });
     expect(strips.find((strip) => strip.kind === "item")).toMatchObject({
       late: false,
       held: true,
     });
+  });
+});
+
+describe("A task whose Drive link was pasted in time and is still being copied (v5.5)", () => {
+  const due = (id: string, date: ISODate, copying: boolean) => ({
+    kind: "due" as const,
+    id,
+    title: id,
+    dueAt: istInstant(date, "18:00"),
+    owner: "Ravi",
+    color: VIOLET,
+    ...(copying ? { copying: true } : {}),
+  });
+
+  it("is due on its day like any other, and never red once the day is past", () => {
+    const today = day({ due: [due("copying", TODAY, true), due("other", TODAY, false)] });
+    expect(dueBadge(today, TODAY)).toEqual({ tone: "due", count: 2, label: "2 due" });
+    expect(dueNames(today, TODAY)).toEqual(["copying", "other"]);
+
+    const yesterday = "2026-10-07" as ISODate;
+    const past = day({
+      date: yesterday,
+      due: [due("copying", yesterday, true), due("other", yesterday, false)],
+    });
+    expect(dueBadge(past, TODAY)).toEqual({ tone: "overdue", count: 1, label: "1 overdue" });
+    expect(dueNames(past, TODAY)).toEqual(["other"]);
+    expect(allStrips(past, TODAY)).toMatchObject([
+      { kind: "due", label: "copying", tone: "due" },
+      { kind: "due", label: "other", tone: "overdue" },
+    ]);
+    // Nothing else late that day: the box shows it, and no count says "overdue".
+    const alone = day({ date: yesterday, due: [due("copying", yesterday, true)] });
+    expect(dueBadge(alone, TODAY)).toBeNull();
+    expect(allStrips(alone, TODAY, "counts")).toEqual([]);
+  });
+
+  it("is the one rule for the colour, as for a held one", () => {
+    expect(dueLate({ copying: true }, "2026-10-07" as ISODate, TODAY)).toBe(false);
+    expect(dueLate({ held: true }, "2026-10-07" as ISODate, TODAY)).toBe(false);
+    expect(dueLate({}, "2026-10-07" as ISODate, TODAY)).toBe(true);
+    expect(dueLate({}, TODAY, TODAY)).toBe(false);
   });
 });
