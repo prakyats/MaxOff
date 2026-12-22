@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { animationsSettled, expectNoHorizontalScroll, hydrated } from "../helpers";
+import { animationsSettled, expectNoHorizontalScroll, expectSettled, hydrated } from "../helpers";
 import { HOME, justLooking } from "./role";
 
 /**
@@ -82,6 +82,8 @@ test("an Approve can be undone, and nothing is saved", async ({ page }, info) =>
   test.skip(ROLE === "staff", "the Crew approve nothing");
   await page.goto("/approvals");
   await hydrated(page);
+  // The list streams in after the page: what waits is counted once it is there.
+  await expectSettled(page);
   const approve = page
     .locator('[data-slot="approval-row"]:visible')
     .getByRole("button", { name: "Approve", exact: true });
@@ -94,12 +96,14 @@ test("an Approve can be undone, and nothing is saved", async ({ page }, info) =>
   await page.waitForTimeout(6_500);
   await page.reload();
   await hydrated(page);
+  await expectSettled(page);
   await expect(approve).toHaveCount(waiting);
 });
 
 test("the largest text size: nothing runs off the side, and Sign out keeps its words", async ({
   page,
-}) => {
+}, info) => {
+  test.skip(!info.project.name.startsWith("phone"), "the phone's own text size");
   const screens = {
     owner: ["/today", "/reports/end-of-day", "/clients", "/me"],
     admin: ["/today", "/clients", "/me"],
