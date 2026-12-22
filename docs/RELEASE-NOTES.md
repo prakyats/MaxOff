@@ -372,7 +372,7 @@ Release candidate: `fix-v451-upload-counts`, on top of v4.5.0.
 
 ## v4.5: Upload link
 
-**Released 10 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
+**Released 11 Dec 2026** (tag `v4.5.0` on `cd518ae8`, PR #219). Notes as written before the release: Release candidate: `phase-v45`, on top of v4.0.0 "Google Drive connected".
 
 ### What the Owner and Admins will notice
 - **An Uploads card on a task's Work view.** It appears for the Owner and for the Admins who look after the task.

@@ -64,7 +64,7 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 | Date | Decision | Where |
 |---|---|---|
-| 22 Dec 2026 | The calm Today, one Uploads place, the page inside a task, two-step sign-in (optional, off by default), the Me page, and the new look at the very end. | `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026" |
+| 22 Dec 2026 | The calm Today, the calm Approvals (the Owner's), one Uploads place, the page inside a task, two-step sign-in (optional, off by default), the Me page, and the new look at the very end. | `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026" |
 | 17 Dec 2026 | The facts people can still skip when they enter work (the data-entry gaps): the owner picks the order. | `docs/PROGRESS.md`, "Owner decisions not yet built" |
 
 ### Built since
@@ -84,4 +84,4 @@ One line per change the advisor made or approved **without a sample**, so the ow
 
 ## Samples waiting for the owner's OK
 
-- 22 Dec 2026: the calm Approvals, being redrawn after the owner's notes. The current list is in `docs/PROGRESS.md`, "Waiting on the owner".
+- 22 Dec 2026: none. The calm Calendar and Tasks are being drawn. The current list is in `docs/PROGRESS.md`, "Waiting on the owner".

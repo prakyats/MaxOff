@@ -40,18 +40,19 @@ The first release that is approved and green takes the next slot; the advisor ha
 | Phone timings | `phone-speed` (local) | built: how long each screen takes on real phones, per version; timings only, no person, kept 30 days | review → one push with the staging tools | on the branch |
 | **v4.10.2** small fixes | `fix-taps-text` (local) | slow and lost first taps, a deliverable's Mark done tapped in a page's first moment, the empty page after a quick tap, large text on phones, the chat message, month-end database tests | check → push (advisor approval) → PR run → walk | `docs/handoff/fix-taps-text.md` (comes with the branch) |
 | **v4.11.0** the calm Today | `calm-today` (local) | version A approved 22 Dec; being built | build compared with the sample → push → walk | on the branch |
-| v7.0, first release: weak signal | `phase-v70b` (local) | re-fit on today's main, in its checks; the staging rush test is 23 Dec, 05:00–06:30 IST | its slot → a short walk | on the branch |
+| v7.0, first release: weak signal | `phase-v70b` (local) | re-fit on today's main, in its checks | its slot → a short walk | on the branch |
 | Unstable tests | `fix-flaky-specs` | tests only: the "Flaky on main" list in `docs/IDEAS.md` | starts after #243 | none yet |
 | One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
-| The calm Approvals, then Calendar and Tasks | samples only | Approvals is being redrawn after the owner's notes | the owner's answers → build | none yet |
+| The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
+| The calm Calendar and Tasks | samples only | being drawn | the owner's OK → build | none yet |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |
 | Paste a Drive link (v5.5) | `phase-v55` (local) | the server side started | after one Uploads place | on the branch |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
-1. The calm Approvals sample, once it is redrawn.
+1. The calm Calendar and Tasks samples, once they are drawn.
 2. The first three facts to make required ("Data-entry gaps" below).
 3. v7.5: the staging Owner's authenticator (TOTP) is step 1 of the v7.5 walk.
 
 ## Owner decisions not yet built
-- **22 Dec 2026:** the calm Today, Uploads, the page inside a task, two-step sign-in, the Me page, the Soft look last. All in `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026".
+- **22 Dec 2026:** the calm Today and Approvals, Uploads, the page inside a task, two-step sign-in, the Me page, the Soft look last. All in `docs/decisions/kickoff-decisions.md`, block "22 Dec 2026".
 - **Data-entry gaps** (17 Dec audit): hand-in on Done, an Admin review clock, a stage-tick card, repeat overdue notices, a not-started-by-11:00 line, late reason, client label: the owner picks the order.
