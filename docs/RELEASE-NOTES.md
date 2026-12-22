@@ -21,7 +21,9 @@ Admin's Approvals is exactly as it was.
   approved unseen. On-time days are still "Approve 5 on time…", with Undo.
 - **Today's Needs you says the same words:** "Absent" (that MaxOff proposed it is in the panel), a late start as "31 min
   late · started 10:31 am", and an expense without "No receipt" (it is in the panel too, before Approve). Extra work,
-  expenses and someone with several days end in ›.
+  expenses and someone with several days end in ›; "3 days absent" opens Approvals with all three in view.
+- **From Everyone today a line opens the person's attendance** (someone on leave: their leave). It always opened their leave.
+  A person's month opens all their tasks.
 
 **What the Crew will notice:** nothing.
 

@@ -7,6 +7,7 @@ import {
   expectBackStack,
   memberIdOf,
   openApprovals,
+  openReview,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
@@ -107,7 +108,12 @@ test("the Owner sees one row and approves both halves with it", async ({ page })
   await openApprovals(page);
   const rows = approvalRowOf(page, "leave", memberId);
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("Full day · ½ comp (morning) + ½ leave");
+  // One fact on the row; which half is which is in its panel.
+  await expect(rows).toContainText("½ comp + ½ leave · ");
+  const panel = await openReview(rows);
+  await expect(panel).toContainText("Full day · ½ comp (morning) + ½ leave");
+  await page.goBack();
+  await expect(panel).toBeHidden();
   await rows.getByRole("button", { name: "Approve" }).click();
   await expect(rows).toHaveAttribute("data-state", "approved");
   // The delayed send goes at once when the app goes to the background.

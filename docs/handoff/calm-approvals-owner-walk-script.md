@@ -23,6 +23,8 @@ Each step: **do this → you should see this.**
 
 ## Differences from the pictures you approved
 - "Waiting 1 day" starts with a capital, as on Today.
+- A group you opened with "Show all n" is folded again when you come back from a person's page, as "See all" on Today.
+- From Today, a line like "3 days absent" opens Approvals with every one of that person's days in view.
 - "Approve all…" opens the whole group before it asks, so nothing is approved unseen. The pictures didn't show that moment.
 - A request to leave early keeps its reason in full and both buttons on the line; on a phone the buttons are under the words.
 - Lines the pictures didn't show, in the same style: a day off worked, comp leave, a change to a leave, someone who left early without an answer.
