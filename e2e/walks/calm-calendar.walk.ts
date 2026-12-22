@@ -9,6 +9,8 @@ import {
   scrollByHand,
 } from "../helpers";
 
+import { justLooking } from "./role";
+
 /**
  * The calm Calendar (owner, 22 Dec 2026), walked as a person does on its branch preview
  * (docs/handoff/calm-calendar-owner-walk-script.md), as the walk's role (`WALK_ROLE`), at the laptop
@@ -33,6 +35,7 @@ async function open(page: Page, path: string): Promise<void> {
   await hydrated(page);
   await calendarReady(page);
   await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
+  await justLooking(page);
 }
 
 const detail = (page: Page) => page.locator('[data-slot="calendar-detail"]:visible').first();
@@ -207,6 +210,7 @@ test("the Crew's calendar is their own, on its hours", async ({ page }, info) =>
 test("the guide says what the screen shows", async ({ page }) => {
   await page.goto("/me/guide");
   await hydrated(page);
+  await justLooking(page);
   await page
     .getByText(ROLE === "staff" ? "What the Calendar shows you" : "Use the calendar", {
       exact: true,
