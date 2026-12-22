@@ -1,0 +1,241 @@
+"use client";
+
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { getInBackground } from "@/core/http/background";
+import { systemClock } from "@/core/time/clock";
+import { useAction } from "@/core/ui/action/use-action";
+import { describeError, toastResult, toastThrown } from "@/core/ui/toast";
+
+import {
+  copyUploadLink,
+  getUploadLink,
+  markFilesReceived,
+  renewUploadLink,
+  stopUploadLink,
+} from "../actions/links";
+import type { UploadCard, UploadCardUploader } from "../domain/card";
+import { CARD_POLL_MS, cardIsMoving, everyoneSent } from "../domain/card-view";
+
+/** How long a tapped Copy link says "Copied". */
+const COPIED_MS = 2000;
+
+/**
+ * A task's upload link, live (v4.5, WORKFLOWS §5B): the Owner and the task's Admins see who is sending
+ * what as it comes in. It is read again every few seconds while something moves, the card is on screen
+ * and the page visible (`root`), and once when the page comes back into view; nothing runs while nothing
+ * moves (the written exception to ARCHITECTURE §10a). The link's address is never kept: it is asked for
+ * by each Copy, and shown only when the browser refused to copy it.
+ */
+export function useUploadLink({
+  taskId,
+  initial,
+  readAt,
+  inView,
+  senderIds,
+  root,
+}: {
+  taskId: string;
+  /** Null when the page's own read failed, and for anyone who may not see it. */
+  initial: UploadCard | null;
+  /** When the page read it, so the first paint is the server's own. */
+  readAt: number;
+  /** The link last made belongs to the version in view, not to one handed in before it. */
+  inView: boolean;
+  /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
+  senderIds: readonly string[] | null;
+  root: RefObject<HTMLElement | null>;
+}) {
+  const [card, setCard] = useState(initial);
+  const [at, setAt] = useState(readAt);
+  const [copied, setCopied] = useState(false);
+  /** The whole address, after a copy the browser refused. */
+  const [address, setAddress] = useState<string | null>(null);
+  const undoCopied = useRef<number | null>(null);
+
+  // The page's own fresh read (a new notification for this task brings one) replaces the card's.
+  const [fromPage, setFromPage] = useState(initial);
+  if (initial !== fromPage) {
+    setFromPage(initial);
+    setCard(initial);
+    setAt(readAt);
+  }
+
+  const reread = useCallback(async (): Promise<boolean> => {
+    const read = await getInBackground<UploadCard>("/api/uploads/card", { task: taskId });
+    if (read.ok) {
+      setCard(read.data);
+      setAt(systemClock().getTime());
+    }
+    return read.ok;
+  }, [taskId]);
+
+  const mine = card !== null;
+  useEffect(() => {
+    if (!mine) return;
+    let last = 0;
+    const onBack = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = performance.now();
+      if (now - last < CARD_POLL_MS) return;
+      last = now;
+      void reread();
+    };
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => {
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("focus", onBack);
+    };
+  }, [mine, reread]);
+
+  useWhileMoving(root, card !== null && cardIsMoving(card), reread);
+
+  useEffect(
+    () => () => {
+      if (undoCopied.current !== null) window.clearTimeout(undoCopied.current);
+    },
+    [],
+  );
+
+  const open = card !== null && (card.state === "active" || card.state === "looks_finished");
+  /** The link that works. One made with an older key works for nobody, so it doesn't count. */
+  const live = open && card.link?.sealed ? card.link : null;
+
+  /** Whoever sent files for the version in view, and whoever is sending on the link that works. */
+  const senders: UploadCardUploader[] = (card?.uploaders ?? []).filter(
+    (sender) => (sender.currentLink && (live !== null || inView)) || senderIds?.includes(sender.id),
+  );
+
+  const [refused, setRefused] = useState<string | null>(null);
+  const making = useAction(async () => {
+    setRefused(null);
+    // A link that no longer works (an older key) is replaced; a task has one at a time.
+    const result = open ? await renewUploadLink({ taskId }) : await getUploadLink({ taskId });
+    if (result.ok) {
+      setAddress(null);
+      await reread();
+      return;
+    }
+    const { title, description } = describeError(result.error);
+    setRefused(description ?? title);
+  });
+
+  /**
+   * Copies the link. `shown`: the browser refused, so the whole address is there to copy by hand
+   * (`address`). A tap's own work: it says what went wrong.
+   */
+  async function copy(): Promise<"copied" | "shown" | "failed"> {
+    if (!live) return "failed";
+    try {
+      const asked = copyUploadLink({ linkId: live.id });
+      const done = await writeWhenReady(asked);
+      const result = await asked;
+      if (!toastResult(result)) return "failed";
+      setAddress(done || !result.ok ? null : result.data.url);
+      if (!done) return "shown";
+    } catch (error) {
+      toastThrown(error);
+      return "failed";
+    }
+    setCopied(true);
+    if (undoCopied.current !== null) window.clearTimeout(undoCopied.current);
+    undoCopied.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+    toast.success("Link copied");
+    return "copied";
+  }
+
+  /** Stops the link; `tell` also tells whoever marks the task done that the files are in. */
+  async function stop(tell: boolean): Promise<boolean> {
+    if (!live) return false;
+    const result = tell
+      ? await markFilesReceived({ linkId: live.id, markDone: false, lateReason: null })
+      : await stopUploadLink({ linkId: live.id });
+    if (!toastResult<unknown>(result, { success: "Link stopped" })) return false;
+    setAddress(null);
+    await reread();
+    return true;
+  }
+
+  return {
+    card,
+    at: new Date(at),
+    live,
+    senders,
+    allSent: live !== null && card !== null && everyoneSent(card),
+    copied,
+    address,
+    reread,
+    /** Making the link: `run` it from the tap that asks for one. */
+    making,
+    /** Why it wasn't made, in words. */
+    refused,
+    copy,
+    stop,
+  };
+}
+
+export type UploadLink = ReturnType<typeof useUploadLink>;
+
+/**
+ * Writes the address to the clipboard while the tap still counts as the person's (Safari refuses a write
+ * after an `await`): a `ClipboardItem` holding the answer's promise where the browser has one, else a
+ * plain write once the answer is in. False when the browser refused.
+ */
+async function writeWhenReady(
+  asked: Promise<{ ok: true; data: { url: string } } | { ok: false }>,
+): Promise<boolean> {
+  try {
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      const text = asked.then((result) => {
+        if (!result.ok) throw new Error("no link");
+        return new Blob([result.data.url], { type: "text/plain" });
+      });
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+      return true;
+    }
+    const result = await asked;
+    if (!result.ok || !navigator.clipboard?.writeText) return false;
+    await navigator.clipboard.writeText(result.data.url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads again while `moving`, with the card on screen and the page visible (WORKFLOWS §5B.3). */
+function useWhileMoving(
+  root: RefObject<HTMLElement | null>,
+  moving: boolean,
+  reread: () => Promise<boolean>,
+) {
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const element = root.current;
+    if (!moving || !element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) setOnScreen(entry.isIntersecting);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [root, moving]);
+
+  useEffect(() => {
+    if (!moving || !onScreen) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const next = () => {
+      timer = setTimeout(async () => {
+        if (stopped) return;
+        if (document.visibilityState === "visible") await reread();
+        if (!stopped) next();
+      }, CARD_POLL_MS);
+    };
+    next();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [moving, onScreen, reread]);
+}

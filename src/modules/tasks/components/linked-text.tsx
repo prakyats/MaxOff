@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 
@@ -15,13 +15,17 @@ export function LinkedText({
   text,
   className,
   slot,
+  lead = null,
 }: {
   text: string;
+  /** Before the text, on its first line: whose words these are ("Rohan:"). */
+  lead?: ReactNode;
   className?: string;
   slot?: string;
 }) {
   return (
     <p data-slot={slot} className={cn("break-words whitespace-pre-wrap", className)}>
+      {lead}
       {linkSegments(text).map((segment, index) =>
         segment.kind === "link" ? (
           <a

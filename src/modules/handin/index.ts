@@ -26,11 +26,13 @@ export type { FileState, LocalState, Progress, StatusTone } from "./domain/summa
 export {
   formatSize,
   handInTag,
+  leftOutNote,
   markDoneBlock,
   progressLines,
   statusOf,
   versionSummary,
 } from "./domain/summary";
+export type { ListedFile } from "./domain/rows";
 export {
   checkHandinInDrive,
   failHandinFile,

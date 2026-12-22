@@ -144,9 +144,25 @@ describe("summary words", () => {
     expect(handInTag(1, 0)).toBe("");
   });
   it("makes Mark done wait while files upload", () => {
-    expect(markDoneBlock(0)).toBeNull();
-    expect(markDoneBlock(1)).toBe("1 file is still uploading. Wait for it, or leave it out.");
-    expect(markDoneBlock(2)).toBe("2 files are still uploading. Wait for them, or leave them out.");
+    const waits = (name: string, files: number, mine = false) => ({
+      memberId: name,
+      name,
+      files,
+      mine,
+    });
+    expect(markDoneBlock([])).toBeNull();
+    expect(markDoneBlock([waits("Rohan", 1, true)])).toBe(
+      "You're still uploading 1 file. Wait for it, or leave it out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 3)])).toBe(
+      "Kavya is still uploading 3 files. Wait for them, or leave them out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 3), waits("Rohan", 1, true)])).toBe(
+      "You and Kavya are still uploading 4 files. Wait for them, or leave them out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 1), waits("Sneha", 1), waits("Dev", 1)])).toBe(
+      "3 people are still uploading 3 files. Wait for them, or leave them out.",
+    );
   });
 });
 
