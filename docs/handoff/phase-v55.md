@@ -69,4 +69,6 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 **For whoever merges**
 - `drive_links_watch` is a new pg_cron job (every 5 minutes) and `drive_copy` a third call on the Worker's every-minute trigger.
 - v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps, `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
+- v7.5's pgTAP 202 wants every text column bounded or named with a reason. These join its "written by the server alone" group: `drive_links.account_sub`, `.drive_id`, `.parent_drive_id`, `.state_before`, `drive_link_items.source_id`, `.source_key_sealed`, `.drive_id`, `.aside_id`, `drive_link_alerts.kind`, `.answers`. The migrations get dates after v7.5's, in the same order (tried on 22 Dec: everything else passes).
+- `core/observability/scrub.ts` is changed by both: keep v7.5's file and add the Google Drive patterns to its list.
 - `00_core_base` counts 202 internal helpers once all of v5.5 is in.
