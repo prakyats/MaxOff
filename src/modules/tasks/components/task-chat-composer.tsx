@@ -52,7 +52,8 @@ export function ChatComposer({
 }: {
   taskId: string;
   body: string;
-  onBodyChange: (body: string) => void;
+  /** The box's new words, or how to make them from the ones there now. */
+  onBodyChange: (body: string | ((now: string) => string)) => void;
   writingFor: string;
   onWritingForChange: (writingFor: string) => void;
   forOptions: { id: string; name: string }[];
@@ -78,8 +79,12 @@ export function ChatComposer({
         onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
       });
       if (!result.ok) {
-        takeBack?.();
-        onBodyChange(sent);
+        // Refused: its words go back to the box, above anything typed since. A message the feed
+        // never showed is still there.
+        if (takeBack) {
+          takeBack();
+          onBodyChange((since) => (since.trim() ? `${sent}\n${since}` : sent));
+        }
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }

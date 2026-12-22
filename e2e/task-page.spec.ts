@@ -727,8 +727,9 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
   test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("what is typed while a message is on its way stays in the box", async ({ page }, info) => {
-    const prefix = `Typed on ${info.project.name} `;
+  /** A person's chat whose next send waits for `answer()`, as on a slow signal. */
+  async function slowChat(page: Page, info: TestInfo, words: string) {
+    const prefix = `${words} on ${info.project.name} `;
     await removeTasksTitled(prefix);
     const staffId = await memberIdOf(person("staff", info).email);
     const taskId = await ownerCreates({
@@ -741,26 +742,49 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
     await page.goto(`/tasks/${taskId}?tab=chat`);
     await live(page);
     const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
-    const field = chat.getByRole("textbox", { name: "Message" });
-    const send = chat.getByRole("button", { name: "Send" });
-
-    // The answer waits until the next message is typed, as on a slow signal.
-    let release = () => {};
+    let answer = () => {};
     const held = new Promise<void>((resolve) => {
-      release = resolve;
+      answer = resolve;
     });
     await page.route("**/*", async (route) => {
       if (route.request().headers()["next-action"] !== undefined) await held;
       return route.fallback();
     });
+    return {
+      chat,
+      field: chat.getByRole("textbox", { name: "Message" }),
+      send: chat.getByRole("button", { name: "Send" }),
+      sending: chat.locator('[data-slot="task-comment-sending"]'),
+      answer,
+    };
+  }
+
+  test("what is typed while a message is on its way stays in the box", async ({ page }, info) => {
+    const { chat, field, send, sending, answer } = await slowChat(page, info, "Typed");
     await field.fill("On my way.");
     await send.click();
-    await expect(chat.locator('[data-slot="task-comment-sending"]')).toContainText("On my way.");
+    await expect(sending).toContainText("On my way.");
     await field.fill("Ten minutes late");
-    release();
+    answer();
     await expect(chat.locator('[data-slot="task-comment"]')).toHaveCount(1);
     await expect(send).toBeEnabled();
     await expect(field, "the next message is still there").toHaveValue("Ten minutes late");
+  });
+
+  test("a refused message goes back to the box, above what was typed since", async ({
+    page,
+  }, info) => {
+    const { chat, field, send, sending, answer } = await slowChat(page, info, "Refused");
+    // Longer than the server takes (typing stops at the limit, `fill` does not): a sure refusal.
+    const refused = "On my way. ".repeat(500).trim();
+    await field.fill(refused);
+    await send.click();
+    await expect(sending).toHaveCount(1);
+    await field.fill("Ten minutes late");
+    answer();
+    await expect(chat.getByText("Keep it under 5000 characters.")).toBeVisible();
+    await expect(sending).toHaveCount(0);
+    await expect(field, "neither message is lost").toHaveValue(`${refused}\nTen minutes late`);
   });
 
   test("opens at the first unread under day lines; Load earlier keeps the place; Jump to latest", async ({
