@@ -275,6 +275,8 @@ function LinkStep({
             type="button"
             variant="primary"
             data-slot="uploads-make-again"
+            pending={making.pending}
+            pendingLabel="Making the link…"
             onClick={() => making.run()}
           >
             Try again
