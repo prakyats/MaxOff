@@ -6,7 +6,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 
 ## 1. The backend
 
-**On main `3fce092f` plus `handin-finish-check` and `handin-put-back`** (v4.10.1 and v4.10.2). If they are on `main` by the time this is pushed, the merge is empty for them.
+**On `main` with v7.5 and v4.10.2**, whose changes to the same files are settled here (below, "Joined with v7.5 and v4.10.2").
 
 **Built**
 - Migration `20261222184000_uploads_one_place`, pgTAP **210** (214 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
@@ -21,7 +21,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 
 **The read** (`readHandin`, also `/api/handin/versions`): the fields are described in `modules/handin/domain/choices.ts` and on `HandinRead`. For the Crew: `received` (a number, and whether more are coming) and nothing else about the link. pgTAP 210 pins the exact keys they get and searches their whole answer for names.
 
-**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (six new internal helpers, 179 in all).
+**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (six new internal helpers).
 
 **Proven apart from the suites**
 - The one-time placing of files received before: 13 cases on a database as it is live, then the migration.
@@ -40,10 +40,13 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 - 300 files added and 300 by link: the read takes 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks; Approvals' count of 40 hand-ins 10 ms.
 - **Not changed:** a file that never got there stays on the version handed in as "Not handed in", with nothing to tap: from Mark done on nobody changes a version. v7.5's nightly job fails it after 8 days.
 
-**For whoever merges**
-- **With v7.5 on `main`:** this migration comes after its newest. `handin_file_start` and `upload_files_received` here hold v7.5's changes as well; check them against its last version. pgTAP 201 expects "2 files · 1 GB" for the Crew: here it is "2 files received by link".
-- v7.5 owns the list of who may run each function. New here, `service_role` only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`, `app.handin_space_held`, `app.upload_was_gone`, `public.handin_file_no_room`. For members too: `app.upload_moving` (pure arithmetic on times). Functions it tightened are re-created here without rights lines, so its rights stay.
-- `phase-v55` (the two Google apps) adds one internal helper of its own: `00_core_base` counts 180 once both are in.
+**Joined with v7.5 and v4.10.2** (23 Dec)
+- This migration comes after both. `handin_file_start` and `upload_files_received` here hold v7.5's changes as well (15 minutes, six at once, no names for the Crew); pgTAP 201 now expects "2 files received by link" for the Crew. `00_core_base` counts 182 internal functions.
+- v4.10.2's Hand-in fixes live on in the new card: Google's exact words for the daily limit (`core/drive/refusals.ts` is its file, unchanged), Put back for a file renamed or moved in Drive, a file left out while it waits. Its three browser tests on left-out files are in `handin.spec.ts`, written for the new card.
+- **New on top:** a file left out on another device stops on this one as soon as the page says so (`settleLeaving`), and picked again it is a new file. An answer about a try that was cancelled changes nothing any more (`core/upload/engine.ts`): before, a file picked again right after ✕ could wait for ever.
+- **When the session ends while files are sent**, they wait, v7.5's notice says why, and they go on after a sign-in from another tab (`answered` in `adding-engine.ts`). A file's end never re-reads the page meanwhile.
+- The rights v7.5 gave to functions re-created here stay. New for the server only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`, `app.handin_space_held`, `app.upload_was_gone`, `public.handin_file_no_room`. For members too: `app.upload_moving` (pure arithmetic on times).
+- `phase-v55` (the two Google apps) adds one internal helper: 183 once both are in.
 - `removeTasksTitled` in `e2e/helpers.ts` now removes a task's upload links, senders and files too, in the right order.
 
 **Tell the owner on release day:** switch "Has hand-in" off for Meeting and on for Shoot (advisor's plan, release 8).
