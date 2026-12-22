@@ -44,7 +44,8 @@ Also: 61, 69, 70 and 71 could deadlock with a scheduled job at any time (`drop t
 
 ## Left for later (IDEAS, 22 Dec)
 - **The notifications band still holds the app back when its own file stalls.** The crash fix does not change that. The one-line idea
-  in IDEAS was tried and is worse: taps are taken, then wait for the file. The right fix is the More button's stand-in.
+  in IDEAS was tried and is worse: taps are taken, then wait for the file. The right fix is the More button's stand-in, about 40
+  lines, and it gains little: that file is one of about twenty the page needs before it answers a tap, all kept after the first load.
 - A plain "Loading" can show for a moment before a screen's own outline.
 
 ## Checked
