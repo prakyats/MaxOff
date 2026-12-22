@@ -196,6 +196,19 @@ export function managesTask(row: TaskListRow, viewer: ListViewer): boolean {
     : row.createdBy === viewer.id;
 }
 
+/**
+ * A task handed in that waits for this Admin's check: theirs to approve, and never one they are on
+ * themselves (it goes to the Owner; the same rule as `task_counts().to_decide`).
+ */
+function isToCheck(row: TaskListRow, viewer: ListViewer, part: OwnPart): boolean {
+  return (
+    viewer.role === "admin" &&
+    row.state === "submitted" &&
+    row.approvingAdminId === viewer.id &&
+    !part.self
+  );
+}
+
 const HOUR = 3_600_000;
 
 export function needsYou(
@@ -203,6 +216,16 @@ export function needsYou(
   viewer: ListViewer,
   now: Date,
   escalation: Escalation,
+  {
+    toCheck = false,
+  }: {
+    /**
+     * The Tasks tab (owner, 22 Dec 2026: listed once): the tasks waiting for this Admin's check are
+     * rows here, with every detail, instead of a count here and the same tasks under Open tasks.
+     * Today keeps the count: its Approvals block has the rows.
+     */
+    toCheck?: boolean;
+  } = {},
 ): NeedsYouItem[] {
   const hours =
     viewer.role === "owner" ? escalation.ackEscalateOwnerHours : escalation.ackEscalateHours;
@@ -219,7 +242,10 @@ export function needsYou(
       items.push({ row, reason: "changes_requested", waitingOn: [], part });
       continue;
     }
-    if (viewer.role === "owner" && row.state === "admin_approved") {
+    if (
+      (viewer.role === "owner" && row.state === "admin_approved") ||
+      (toCheck && isToCheck(row, viewer, part))
+    ) {
       items.push({ row, reason: "to_approve", waitingOn: [], part });
       continue;
     }

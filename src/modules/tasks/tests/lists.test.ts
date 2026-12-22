@@ -200,6 +200,37 @@ describe("Owner and Admins: Needs you (Kickoff 4 decision 17)", () => {
     expect(openByDeadline([checked], shown)).toEqual([]);
   });
 
+  it("the Tasks tab lists what waits for an Admin's check once: a row, no count (owner, 22 Dec)", () => {
+    const mine = row("mine", { state: "submitted", approvingAdminId: "admin" });
+    const checked = row("checked", { state: "admin_approved", approvingAdminId: "admin" });
+    const others = row("others", { state: "submitted", approvingAdminId: "admin2" });
+    // The Admin is on it: the Owner decides it, never them (`task_counts().to_decide`).
+    const onIt = row("on it", {
+      state: "submitted",
+      approvingAdminId: "admin",
+      assignees: [assignee("admin")],
+    });
+    // Held: the "On hold" line opens it.
+    const held = row("held", {
+      state: "submitted",
+      approvingAdminId: "admin",
+      heldAt: "2026-10-01T05:00:00.000Z",
+    });
+    const rows = [mine, checked, others, onIt, held];
+    const needs = needsYou(rows, ADMIN, NOW, ESC, { toCheck: true });
+    expect(needs.map((i) => [i.row.id, i.reason])).toEqual([["mine", "to_approve"]]);
+    // Every task to decide is a row: no approvals link beside them, and none among the open tasks.
+    expect(needsYouSummary({ needs, toDecide: 1 })).toEqual({ approvalsLink: 0, count: 1 });
+    expect(
+      openByDeadline(rows, new Set(needs.map((i) => i.row.id))).map((open) => open.id),
+    ).toEqual(["checked", "on it", "others"]);
+    // Today asks without it, and keeps the count; the Owner's own rule is untouched.
+    expect(needsYou(rows, ADMIN, NOW, ESC)).toEqual([]);
+    expect(
+      needsYou(rows, OWNER, NOW, ESC, { toCheck: true }).map((i) => [i.row.id, i.reason]),
+    ).toEqual([["checked", "to_approve"]]);
+  });
+
   it("counts exactly the rows a Needs you section shows (B2)", () => {
     const to = { reason: "to_approve" as const };
     const late = { reason: "overdue" as const };
