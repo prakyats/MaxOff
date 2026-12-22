@@ -956,10 +956,9 @@ begin
       when v_reasons && array['no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up'] then 'gave_up'
       else 'empty' end);
   elsif v_waiting > 0 then
-    -- "Ready" only once it is known to fit (drive_link_next): until then nobody is offered to copy it.
     update public.drive_links
     set state = case when started_at is null then 'counting' else 'copying' end, problem = null, waiting_since = null
-    where id = v.id;
+    where id = v.id; -- Ready once drive_link_next knows that it fits.
   elsif v.state = 'counting' then
     -- Looked at again, and nothing new: it goes on to its end.
     update public.drive_links set state = 'copying', problem = null, waiting_since = null where id = v.id;
@@ -1203,11 +1202,12 @@ begin
         return '{"do": "nothing"}'::jsonb;
       end if;
       if l.started_at is not null then
-        update public.drive_links set state = 'copying', moved_at = now() where id = l.id; -- Said while the room was asked for.
+        update public.drive_links set state = 'copying', problem = null where id = l.id; -- "Copy it" was said while its room was being asked for.
         continue;
       end if;
-      update public.drive_links set state = 'ready' where id = l.id and state = 'counting';
-      return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
+      -- Ready only now: until it is known to fit, nobody is asked for anything. Then "copy it" is somebody's to say.
+      update public.drive_links set state = 'ready', problem = null where id = l.id and state = 'counting';
+      return app.drive_link_idle(l.id, null);
     end if;
     if p_slots = 0 then
       return '{"do": "nothing"}'::jsonb; -- This run only looks and lists: the every-minute job copies.
@@ -1455,7 +1455,6 @@ begin
       rounds_done = case when v_kind = 'folder' then rounds_done else round end,
       files_total = case when v_kind = 'folder' then files_total else 1 end,
       bytes_total = case when v_kind = 'folder' then bytes_total else coalesce(v_size, 0) end,
-      -- One file is counted by now, but "ready" only once it is known to fit (drive_link_next).
       state = case when v_kind = 'folder' or started_at is null then 'counting' else 'copying' end
   where id = l.id returning * into l;
   return l.state;

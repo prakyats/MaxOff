@@ -2750,6 +2750,27 @@ export type Database = {
           },
         ];
       };
+      job_runs: {
+        Row: {
+          job: string;
+          quiet_after: string;
+          ran_at: string | null;
+          reported_at: string | null;
+        };
+        Insert: {
+          job: string;
+          quiet_after: string;
+          ran_at?: string | null;
+          reported_at?: string | null;
+        };
+        Update: {
+          job?: string;
+          quiet_after?: string;
+          ran_at?: string | null;
+          reported_at?: string | null;
+        };
+        Relationships: [];
+      };
       leave_requests: {
         Row: {
           created_at: string;
@@ -7996,6 +8017,14 @@ export type Database = {
       items_shift_planned_dates: {
         Args: { days: number; item_ids: string[] };
         Returns: number;
+      };
+      job_ran: { Args: { p_job: string }; Returns: undefined };
+      jobs_stopped: {
+        Args: never;
+        Returns: {
+          job: string;
+          ran_at: string;
+        }[];
       };
       leave_decide: {
         Args: { decision: string; reason?: string; request_id: string };

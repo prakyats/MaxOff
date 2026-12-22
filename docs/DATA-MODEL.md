@@ -2249,7 +2249,7 @@ tasks (added)          copying_since null: a link pasted before the deadline is 
 handin_redo (added)    drive_link_id null (exactly one of file_id, upload_file_id, drive_link_id)
 ```
 
-- **States:** `checking` → `counting` → `ready` → `copying` → `verifying` → `done`, or `partly` (some items can't be copied). Also `private` (nobody can open it: looked at daily for 7 days), `failed` (Try again), `stopped` (the task was cancelled), `left_out`. **`problem`:** `shortcut`, `copy_off` (looked at daily for 7 days), `studio_owned`, `empty`, `too_many` (over 20,000 files), `too_big` (over 750 GB, Google's most), `no_room`, `still_private`, `account_changed`, `folder_removed`, `gave_up`; while it goes on: `busy`, `daily_limit`, `arriving` (a file still changing).
+- **States:** `checking` → `counting` → `ready` (only once it is known to fit in the Drive) → `copying` → `verifying` → `done`, or `partly` (some items can't be copied). Also `private` (nobody can open it: looked at daily for 7 days), `failed` (Try again), `stopped` (the task was cancelled), `left_out`. **`problem`:** `shortcut`, `copy_off` (looked at daily for 7 days), `studio_owned`, `empty`, `too_many` (over 20,000 files), `too_big` (over 750 GB, Google's most), `no_room`, `still_private`, `account_changed`, `folder_removed`, `gave_up`; while it goes on: `busy`, `daily_limit`, `arriving` (a file still changing).
 - **No API access at all:** RLS without a policy, every privilege revoked. With an item's id and key anyone can open somebody's footage, so the address is never stored (its id and sealed key are) and only `handin_versions` gives them, to whoever pasted the link and the task's Admins. History rows are on entity `tasks`, with a link's name and counts only: `drive_link_pasted`, `_started`, `_copied`, `_left_out`, `_trashed`, `_put_back`, `_missing_in_drive`, `_back_in_drive`.
 - **Members** (security definer, each through `app.handin_actor`): `drive_link_paste(task, source_id, source_key_sealed, on_behalf_of)` (`app.upload_way(task, 'drive')`; at most 10 a version and 30 an hour; the same item once a version), `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back` (`app.drive_link_for_change`: whoever pasted it, or whoever marks the task done, until the version is handed in; `drive_link_retry` is always the Owner's and the task's Admins' too, `app.upload_manager`). Start and Try again send the link back to `checking`: it is looked at and counted again first. `drive_link_not_copied(link)`: up to 200 items with why, for the paster, the primary owner (or a freelancer primary's coordinator) and the task's Admins.
 - **`app.upload_way`** knows the third way: `not_ready` until the connection has permission for the whole Drive (`app.drive_can_copy`), `too_many` at 10 links.
@@ -2329,6 +2329,10 @@ notification_kinds   kind pk, actionable bool, always_email bool, description   
                      -- such kind is owner_digest (actionable false, always_email true): the Owner's 08:00
                      -- IST morning summary, written by public.digest_daily() (pg_cron) directly, not
                      -- through app.notify(), with read_at set at insert and no push delivery.
+job_runs             job pk ('push_dispatch' | 'upload_watch' | 'drive_copy'), quiet_after, ran_at null, reported_at null
+                     -- v5.5: when the Worker's every-minute timer last called each job (job_ran), so one that
+                     -- stops is told to us once an outage (jobs_stopped; WORKFLOWS §8). No org_id: they are the
+                     -- app's own. No API access; both functions are service_role only.
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb
