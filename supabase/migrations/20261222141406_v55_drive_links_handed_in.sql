@@ -562,8 +562,9 @@ as $$
     'mine', l.pasted_by = p_viewer, 'started', l.started_at is not null, 'done_at', l.done_at, 'stuck', l.stuck_at is not null,
     -- When it carries on by itself: Google's limit, an original still changing, a closed link looked at again.
     'resumes_at', case when l.problem in ('busy', 'daily_limit', 'arriving', 'copy_off') or l.state = 'private' then l.next_at end,
-    -- While it is being counted: how many were found so far.
-    'files', case when l.state = 'counting' then (select count(*) from public.drive_link_items i where i.link_id = l.id and i.kind <> 'folder')
+    -- While it is being counted the first time: how many were found so far.
+    'files', case when l.state = 'counting' and l.rounds_done = 0
+                  then (select count(*) from public.drive_link_items i where i.link_id = l.id and i.kind <> 'folder' and i.state <> 'owned')
                   else l.files_total end,
     'folders', l.folders_total, 'bytes', l.bytes_total,
     'files_copied', l.files_copied, 'bytes_copied', l.bytes_copied,
@@ -600,7 +601,7 @@ as $$
       and (select count(*) from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.state <> 'left_out') < 10,
     -- The Owner and the task's Admins always may, too (owner, 22 Dec 2026). A left-out copy's place in Drive's trash is still
     -- owed after Mark done; nothing else is anybody's to do then.
-    'can_retry', case when l.state = 'left_out' then l.cleanup is not null and l.cleanup_failed_at is not null
+    'can_retry', case when l.state = 'left_out' then l.cleanup is not null and l.cleanup_failed_at is not null and l.cleanup_error is distinct from 'moved'
                              and (p_reviewer or p_part and (l.pasted_by = p_viewer or p_marks_done))
                              and (l.cleanup = 'trash' or p_open and l.submission_id is null)
                       else (c.may or p_reviewer and p_open and l.submission_id is null)

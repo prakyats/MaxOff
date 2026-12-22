@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(325);
+select plan(344);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -1252,6 +1252,78 @@ end;
 $$;
 select is((select row(state, problem)::text from pg_temp.l('tree')), row('failed', 'too_many')::text, 'more than 20,000 folders');
 rollback to savepoint folders;
+
+-- An Admin of the task who also coordinates a helping freelancer: the page sends whom they act for with every tap
+savepoint also_acts;
+update public.member_coordinators set coordinator_id = pg_temp.fx('adm_c') where member_id = pg_temp.fx('free');
+select pg_temp.pastes('mine', 'crew', 't');
+update public.drive_links set state = 'failed', problem = 'gave_up', next_at = null where id = pg_temp.fx('mine');
+select is(pg_temp.does('adm_c', 'retry', 'mine', 'free'), 'yes', 'the task''s Admin tries again, whomever they also act for');
+select is(pg_temp.does('adm_c', 'left_out', 'mine', 'free'), 'FORBIDDEN', 'and still can''t leave out somebody else''s');
+update public.member_coordinators set coordinator_id = pg_temp.fx('crew_k') where member_id = pg_temp.fx('free');
+update public.drive_links set state = 'failed', problem = 'gave_up', next_at = null where id = pg_temp.fx('mine');
+select is(pg_temp.does('crew_k', 'retry', 'mine', 'free'), 'FORBIDDEN', 'a coordinator who isn''t the task''s Admin: only what is their freelancer''s');
+rollback to savepoint also_acts;
+
+-- "Copy it" said between the count and Google's answer about the room (it was full a moment ago)
+savepoint said_between;
+select pg_temp.pastes('room', 'crew', 't');
+select pg_temp.holds('room');
+select pg_temp.next('room', 0);
+select pg_temp.reports('room', 'looked', $$'{"kind": "folder", "name": "Day 9", "owned": false}'$$);
+select pg_temp.next('room', 0);
+select is(pg_temp.lists('room', 'room', array['a.mp4:file:1000', 'b.mp4:file:2000']), '2', 'listed');
+update public.drive_account set quota_used_bytes = 1900000000000, quota_checked_at = now() - interval '1 minute' where org_id = pg_temp.fx('org');
+select is(pg_temp.next('room', 0) ->> 'do', 'space', 'counted; by the last number it doesn''t fit, so Google is asked');
+select is(pg_temp.does('crew', 'start', 'room'), 'yes', 'started in that moment');
+update public.drive_account set quota_used_bytes = 1000000000000, quota_checked_at = now() + interval '1 second' where org_id = pg_temp.fx('org');
+select is(pg_temp.next('room', 0), '{"do": "nothing"}'::jsonb, 'there is room by now, and the look a tap started copies nothing');
+select is((select row(state, started_at is not null, next_at <= now())::text from pg_temp.l('room')), row('copying', true, true)::text,
+  'but it is on its way, for the every-minute job');
+select is(pg_temp.next('room') ->> 'do', 'place', 'which goes on with it');
+rollback to savepoint said_between;
+
+-- "Ready" only once it is known to fit
+savepoint fits;
+select pg_temp.pastes('one_file', 'crew', 't');
+select pg_temp.holds('one_file');
+select pg_temp.next('one_file', 0);
+select is(pg_temp.reports('one_file', 'looked', $$'{"kind": "file", "name": "big.mov", "owned": false, "can_copy": true, "size": 700000000000, "md5": "9dd4e461268c8034f5c8564e155c67a6"}'$$), 'counting',
+  'one file: counted, and nobody is offered to copy it yet');
+update public.drive_account set quota_used_bytes = 1790000000000, quota_checked_at = now() - interval '1 minute' where org_id = pg_temp.fx('org');
+select is(pg_temp.next('one_file', 0) ->> 'do', 'space', 'Google is asked how full the Drive is');
+select is((select state::text from pg_temp.l('one_file')), 'counting', 'still not ready');
+update public.drive_account set quota_checked_at = now() + interval '1 second' where org_id = pg_temp.fx('org');
+select pg_temp.next('one_file', 0);
+select is((select row(state, problem)::text from pg_temp.l('one_file')), row('failed', 'no_room')::text, 'it doesn''t fit, and never was ready');
+rollback to savepoint fits;
+
+-- ✕ on a link nobody had started when the person looked
+savepoint since;
+select pg_temp.pastes('seen', 'crew', 't');
+select is(pg_temp.does('crew', 'start', 'seen'), 'yes', 'somebody starts it on another device');
+select pg_temp.act_as('crew');
+select is(pg_temp.code(format('select public.drive_link_left_out(%L, null, true)', pg_temp.fx('seen'))), 'CONFLICT', '✕ on a page that still says "not copied yet": asked first');
+select pg_temp.act_as('system');
+select is((select state::text from pg_temp.l('seen')), 'checking', 'and it goes on');
+select is(pg_temp.does('crew', 'left_out', 'seen'), 'yes', 'once the person has said so, it goes');
+select pg_temp.pastes('seen2', 'crew', 't');
+select pg_temp.act_as('crew');
+select is(pg_temp.code(format('select public.drive_link_left_out(%L, null, true)', pg_temp.fx('seen2'))), 'yes', 'one nobody started goes at once');
+select pg_temp.act_as('system');
+rollback to savepoint since;
+
+-- Nothing in it but folders only some people can open: closed, not "copying turned off"
+savepoint limited;
+select pg_temp.pastes('lim', 'crew', 't');
+select pg_temp.holds('lim');
+select pg_temp.next('lim', 0);
+select pg_temp.reports('lim', 'looked', $$'{"kind": "folder", "name": "Day 8", "owned": false}'$$);
+select pg_temp.next('lim', 0);
+select pg_temp.lists('lim', 'lim', array['closed:folder'], '{"closed": {"can_list": false}}');
+select pg_temp.next('lim', 0);
+select is((select row(state, problem)::text from pg_temp.l('lim')), row('private', null::text)::text, 'it needs "Anyone with the link"');
+rollback to savepoint limited;
 
 -- Nothing about a link in what people read ---------------------------------------------------------------------------------------------------
 select is((select count(*) from public.activity_log where (meta::text || diff::text) ~ '(src-|made-|task-folder|sub-a)')

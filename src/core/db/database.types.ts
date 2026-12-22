@@ -7364,7 +7364,7 @@ export type Database = {
         Returns: undefined;
       };
       drive_link_left_out: {
-        Args: { p_link_id: string; p_on_behalf_of?: string };
+        Args: { p_link_id: string; p_on_behalf_of?: string; p_unstarted?: boolean };
         Returns: undefined;
       };
       drive_link_listed: {
