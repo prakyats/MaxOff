@@ -6,7 +6,6 @@ import {
   briefFolds,
   chatLabel,
   earlierHandInLabel,
-  handInFirst,
   moreSteps,
   newestCommentAt,
   nextStep,
@@ -20,6 +19,8 @@ import {
   unreadLabel,
   viewQuery,
   whenAndWhere,
+  WRITING_AS_SELF,
+  writingAs,
 } from "../domain/page";
 import { taskActions, type TaskActions, type TaskViewer } from "../domain/task";
 import type { PeopleIndex, Task, TaskAssignee, TaskState } from "../domain/types";
@@ -318,6 +319,21 @@ describe("whenAndWhere: the first line's time and place (the final task page, 22
     });
   });
 
+  it("says an event's time once when it has only a start: it is an hour long, and due then", () => {
+    const starts = {
+      dueAt: istInstant("2026-10-02", "11:00"),
+      eventDate: "2026-10-02",
+      eventStartAt: istInstant("2026-10-02", "10:00"),
+      eventEndAt: null,
+    };
+    const line = whenAndWhere(shoot(starts), now);
+    expect(line.event).toBe("Tomorrow · 10 – 11 am");
+    expect(line.deadline).toBeNull();
+    // Work due at another time than it ends: both are said.
+    const later = whenAndWhere(shoot({ ...starts, dueAt: istInstant("2026-10-02", "18:00") }), now);
+    expect(later.deadline?.text).toBe("Due tomorrow 6 pm");
+  });
+
   it("gives a completed task its day, and no date to meet", () => {
     const done = whenAndWhere(
       task({ state: "completed", completedAt: istInstant("2026-09-30", "20:00") }),
@@ -325,6 +341,9 @@ describe("whenAndWhere: the first line's time and place (the final task page, 22
     );
     expect(done.deadline).toBeNull();
     expect(done.completedOn).toBe("30 Sep");
+    // Another year's says so, as a deadline does.
+    const old = task({ state: "completed", completedAt: istInstant("2025-12-31", "20:00") });
+    expect(whenAndWhere(old, now).completedOn).toBe("31 Dec 2025");
     expect(whenAndWhere(task({ state: "cancelled" }), now)).toMatchObject({
       deadline: { text: "Due today 6 pm", overdue: false },
       completedOn: null,
@@ -380,19 +399,17 @@ describe("the views (decisions 27, 32)", () => {
     expect(shownView("details", false)).toBe("details");
   });
 
+  it("writes as the viewer again once the freelancer isn't theirs to write for", () => {
+    expect(writingAs("asha", [{ id: "asha" }])).toBe("asha");
+    expect(writingAs(WRITING_AS_SELF, [{ id: "asha" }])).toBe(WRITING_AS_SELF);
+    expect(writingAs("asha", [{ id: "ravi" }])).toBe(WRITING_AS_SELF);
+    expect(writingAs("asha", [])).toBe(WRITING_AS_SELF);
+  });
+
   it("keeps the view in the query, leaving Work (the landing view) out", () => {
     expect(viewQuery("", "chat")).toBe("?tab=chat");
     expect(viewQuery("?tab=chat", "work")).toBe("");
     expect(viewQuery("?tab=chat&x=1", "details")).toBe("?tab=details&x=1");
-  });
-
-  it("puts the hand-in first once the task is handed in and locked", () => {
-    expect(handInFirst("submitted")).toBe(true);
-    expect(handInFirst("admin_approved")).toBe(true);
-    expect(handInFirst("completed")).toBe(true);
-    for (const state of ["todo", "in_progress", "changes_requested", "cancelled"] as const) {
-      expect(handInFirst(state)).toBe(false);
-    }
   });
 });
 

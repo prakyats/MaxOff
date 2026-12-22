@@ -3,8 +3,10 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   createContext,
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -18,6 +20,7 @@ import { markLive } from "@/core/ui/navigation/attributes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
+import { useInFront } from "@/core/ui/viewport/use-in-front";
 
 import { barStuck } from "../domain/chat-space";
 import { chatLabel, parseTaskView, shownView, type TaskView, viewQuery } from "../domain/page";
@@ -69,14 +72,16 @@ type TaskViewState = {
   answer: (step: AnsweredStep) => void;
   /** Chat, whichever way this screen has it: the view on a desktop, the sheet on a phone. */
   openChat: () => void;
-  /** Whether the viewer has Chat in front of them now (the view, the enlarged panel, the sheet). */
+  /** Whether the screen shows Chat now: beside the work, the view, the enlarged panel, the sheet. */
+  chatShown: boolean;
+  /** Shown, and the page itself in front of the viewer: what they have in sight counts as read. */
   chatVisible: boolean;
   /** The unread comments, gone as soon as Chat has been open (the server confirms on refresh). */
   unread: number;
   /** Chat marked read up to this comment (the newest shown): the unread count is gone. */
   markSeen: (upTo: string) => void;
   dialog: StepDialog | null;
-  setDialog: (dialog: StepDialog | null) => void;
+  setDialog: Dispatch<SetStateAction<StepDialog | null>>;
   /**
    * A part of the page has its one solid button now (one a screen, ADR-0015): the end of the upload
    * link, once everyone has sent. The chat's Send gives way beside it (`useTakesSolid`).
@@ -134,6 +139,7 @@ export function TaskViewProvider({
   const pathname = usePathname();
   const [view, setView] = useState<TaskView>(() => parseTaskView(params.get("tab")));
   const desktop = useIsDesktop();
+  const inFront = useInFront();
   const [chatOpen, setChatOpen] = useState(false);
   const [enlarged, setEnlargedState] = useState(false);
   const [band, setBand] = useState<HTMLDivElement | null>(null);
@@ -178,6 +184,10 @@ export function TaskViewProvider({
     };
     const seen =
       seenUpTo !== null && newestAt !== null && Date.parse(newestAt) <= Date.parse(seenUpTo);
+    const chatShown =
+      desktop === true
+        ? (wide && view !== "details") || view === "chat" || enlarged
+        : desktop === false && chatOpen;
     return {
       view,
       choose,
@@ -200,10 +210,8 @@ export function TaskViewProvider({
         if (window.matchMedia("(min-width: 768px)").matches) choose("chat");
         else setChatOpen(true);
       },
-      chatVisible:
-        desktop === true
-          ? (wide && view !== "details") || view === "chat" || enlarged
-          : desktop === false && chatOpen,
+      chatShown,
+      chatVisible: chatShown && inFront,
       unread: seen ? 0 : unread,
       markSeen: setSeenUpTo,
       dialog,
@@ -216,6 +224,7 @@ export function TaskViewProvider({
   }, [
     view,
     desktop,
+    inFront,
     chatOpen,
     enlarged,
     stuck,

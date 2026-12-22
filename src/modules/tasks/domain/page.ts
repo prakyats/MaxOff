@@ -1,9 +1,10 @@
 import { formatIST, formatTime, overdueWords, spanWords, toISTDate } from "@/core/time";
 
-import { isFinal, isLocked, type ActingFor, type TaskActions } from "./task";
-import type { Task, TaskReview, TaskState, TaskSubmission } from "./types";
+import { isFinal, type ActingFor, type TaskActions } from "./task";
+import type { Task, TaskReview, TaskSubmission } from "./types";
 import { eventWhen } from "./upcoming";
 import { parseTaskView, TASK_VIEWS, type TaskView } from "./views";
+import { eventWindow } from "./warnings";
 
 export { parseTaskView, TASK_VIEWS, type TaskView };
 
@@ -124,9 +125,9 @@ export type WhenAndWhere = {
   /** A shoot, visit or meeting: its day and time, "Today · 10 am – 1 pm". */
   event: string | null;
   place: string | null;
-  /** The deadline; left out when the event ends at that very moment and nothing is late. */
+  /** The deadline; left out when it is the event's own end (`eventWindow`) and nothing is late. */
   deadline: { text: string; overdue: boolean } | null;
-  /** A completed task's day, "22 Dec", in place of a date to meet. */
+  /** A completed task's day, "22 Dec" ("22 Dec 2025" of another year), in place of a date to meet. */
   completedOn: string | null;
 };
 
@@ -154,19 +155,22 @@ export function whenAndWhere(
       )
     : null;
   const { label, relative, overdue } = relativeDeadline(task, now);
+  const window = event === null ? null : eventWindow(task.eventStartAt, task.eventEndAt);
   const said =
     task.state === "completed" ||
-    (event !== null &&
-      !overdue &&
-      task.eventEndAt !== null &&
-      Date.parse(task.eventEndAt) === Date.parse(task.dueAt));
+    (window !== null && !overdue && Date.parse(window.endAt) === Date.parse(task.dueAt));
   const near = overdue || toISTDate(task.dueAt) === today;
+  const completed = task.state === "completed" ? task.completedAt : null;
   return {
     event,
     place: event === null ? null : (task.location?.trim() ?? null) || null,
     deadline: said ? null : { text: relative && near ? `${label} · ${relative}` : label, overdue },
-    completedOn:
-      task.state === "completed" && task.completedAt ? formatIST(task.completedAt, "d MMM") : null,
+    completedOn: completed
+      ? formatIST(
+          completed,
+          toISTDate(completed).slice(0, 4) === today.slice(0, 4) ? "d MMM" : "d MMM yyyy",
+        )
+      : null,
   };
 }
 
@@ -192,9 +196,9 @@ export function briefFolds(text: string, perLine: number): boolean {
 export const HISTORY_ARRIVAL = { tab: "activity" } as const;
 
 /**
- * What a screen shows for the view chosen (decision 32): a phone has no Chat view (Chat is a
- * full-height sheet over the page) and a desktop no Details view (Details is the right panel), so
- * either falls back to Work there.
+ * What a screen shows for the view chosen (decision 32), where the views' bar is: a phone has no Chat
+ * view (Chat is a full-height sheet over the page) and one column on a laptop no Details view (Details
+ * is under the work), so either falls back to Work there.
  */
 export function shownView(view: TaskView, desktop: boolean): TaskView {
   if (view === "chat" && !desktop) return "work";
@@ -212,15 +216,6 @@ export function viewQuery(search: string, view: TaskView): string {
   else params.set("tab", view);
   const query = params.toString();
   return query ? `?${query}` : "";
-}
-
-/**
- * The hand-in leads the Work view once the task is handed in and locked (submitted, waiting for
- * the Owner, completed), so a reviewer lands on it (decision 32); while the task is with its
- * people (and after a cancel) the stages lead and the earlier hand-in follows them.
- */
-export function handInFirst(state: TaskState): boolean {
-  return isLocked(state) && state !== "cancelled";
 }
 
 /**
@@ -289,6 +284,14 @@ export function newestCommentAt(comments: readonly { createdAt: string }[]): str
 
 /** The composer's "Writing as" choice for the viewer themselves (a freelancer's id otherwise). */
 export const WRITING_AS_SELF = "__self__";
+
+/**
+ * Who a message is written for now: the freelancer chosen while the viewer still writes for them, else
+ * the viewer (someone else coordinates them since, or they are off the task).
+ */
+export function writingAs(chosen: string, options: readonly { id: string }[]): string {
+  return options.some((option) => option.id === chosen) ? chosen : WRITING_AS_SELF;
+}
 
 /** The Chat tab's label (decision 28): "Chat", or "Chat · 2 new". */
 export function chatLabel(unread: number): string {

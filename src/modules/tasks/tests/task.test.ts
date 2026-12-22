@@ -4,8 +4,10 @@ import {
   isOverdue,
   joinNames,
   lateLabel,
+  lateReasonNow,
   latestChangeRequest,
   notNotedLine,
+  othersOn,
   pairName,
   remindAgainAt,
   remindAgainLabel,
@@ -236,23 +238,56 @@ describe("the task at a glance", () => {
   });
 
   it("names whoever else hasn't noted it, for someone with a step of their own", () => {
-    expect(notNotedLine(TEAM, "meera", nameOf)).toBe("Asha hasn't noted it");
-    expect(notNotedLine([...TEAM, assignee("ravi")], "meera", nameOf)).toBe("2 haven't noted it");
-    expect(notNotedLine(noted, "meera", nameOf)).toBeNull();
+    const missing = (team: TaskAssignee[], viewer = MEERA) =>
+      notNotedLine(othersOn(team, viewer), nameOf);
+    expect(missing(TEAM)).toBe("Asha hasn't noted it");
+    expect(missing([...TEAM, assignee("ravi")])).toBe("2 haven't noted it");
+    expect(missing(noted)).toBeNull();
     // The viewer's own Task Noted is their button, not a line about them.
-    expect(notNotedLine([assignee("meera")], "meera", nameOf)).toBeNull();
+    expect(missing([assignee("meera")])).toBeNull();
     // Someone taken off the task is nobody to wait for.
-    expect(notNotedLine([assignee("asha", { removedAt: "x" })], "meera", nameOf)).toBeNull();
+    expect(missing([assignee("asha", { removedAt: "x" })])).toBeNull();
+    // Their own freelancer's is their button too ("Noted for Asha").
+    expect(missing([assignee("asha"), assignee("ravi")], RAVI)).toBeNull();
+    expect(missing([...TEAM, assignee("admin")], RAVI)).toBe("2 haven't noted it");
+  });
+
+  it("gives the late reason of the version now with the reviewers, never an earlier one's", () => {
+    const entry = (action: string, at: string, meta: Record<string, unknown> = {}) => ({
+      entity: "tasks",
+      action,
+      at,
+      meta,
+    });
+    const late = task({ lateReason: "The client sent the footage late" });
+    const first = entry("submitted", "2026-10-04T04:30:00.000Z", { version: 1, late: true });
+    const second = entry("submitted", "2026-10-06T04:30:00.000Z", { version: 2, late: false });
+    expect(lateReasonNow(late, [first])).toBe("The client sent the footage late");
+    // Sent back with a new deadline and handed in on time: the old reason isn't this version's.
+    expect(lateReasonNow(late, [second, entry("changes_requested", "x"), first])).toBeNull();
+    // The Owner's own task completes on Done; the final approval says nothing of late.
+    const owners = entry("completed", "2026-10-07T04:30:00.000Z", {
+      step: "owner_done",
+      late: true,
+    });
+    const approved = entry("completed", "2026-10-08T04:30:00.000Z", { step: "owner" });
+    expect(lateReasonNow(late, [approved, owners, second])).toBe(
+      "The client sent the footage late",
+    );
+    // A long history read that stops before the hand-in leaves it as the task has it.
+    expect(lateReasonNow(late, [approved])).toBe("The client sent the footage late");
+    expect(lateReasonNow(task(), [first])).toBeNull();
   });
 
   it("knows where an answered step leaves the task, before the refreshed page is in", () => {
     const after = (
       overrides: Parameters<typeof task>[0],
-      step: Parameters<typeof taskAfter>[2],
-      by: Partial<Parameters<typeof taskAfter>[3]> = {},
+      step: Parameters<typeof taskAfter>[3],
+      by: Partial<Parameters<typeof taskAfter>[4]> = {},
       team = TEAM,
+      people = PEOPLE,
     ) => {
-      const { state, adminStep } = taskAfter(task(overrides), team, step, {
+      const { state, adminStep } = taskAfter(task(overrides), team, people, step, {
         completes: false,
         review: null,
         ...by,
@@ -281,19 +316,32 @@ describe("the task at a glance", () => {
     expect(after({ state: "in_progress" }, "done", {}, [...TEAM, assignee("admin")]).state).toBe(
       "admin_approved",
     );
+    // So does one whose approver coordinates a freelancer on it (Kickoff 4 decision 34).
+    expect(after({ state: "in_progress", approvingAdminId: "ravi" }, "done")).toEqual({
+      state: "admin_approved",
+      adminStep: "skipped",
+    });
+    const handedOver = { ...PEOPLE, asha: { ...PEOPLE.asha!, coordinatorId: "admin" } };
+    expect(
+      after({ state: "in_progress", approvingAdminId: "ravi" }, "done", {}, TEAM, handedOver).state,
+    ).toBe("submitted");
     // The Owner's own task completes on Done (6b.2).
     expect(after({ state: "in_progress" }, "done", { completes: true }).state).toBe("completed");
   });
 
   it("names the approval route, and a skipped Admin step", () => {
     const nameOfAdmin = (id: string) => PEOPLE[id]?.name ?? "someone";
-    expect(routeLine(task(), TEAM, nameOfAdmin)).toBe(
+    expect(routeLine(task(), TEAM, PEOPLE, nameOfAdmin)).toBe(
       "Local Admin checks it, then the Owner approves it",
     );
-    expect(routeLine(task({ approvingAdminId: null, adminStep: "none" }), TEAM, nameOfAdmin)).toBe(
-      "The Owner approves it",
+    const direct = task({ approvingAdminId: null, adminStep: "none" });
+    expect(routeLine(direct, TEAM, PEOPLE, nameOfAdmin)).toBe("The Owner approves it");
+    const helping = [...TEAM, assignee("admin")];
+    expect(routeLine(task(), helping, PEOPLE, nameOfAdmin)).toMatch(/no Admin check/);
+    // Known before it is handed in, for a freelancer's coordinator too.
+    expect(routeLine(task({ approvingAdminId: "ravi" }), TEAM, PEOPLE, nameOfAdmin)).toBe(
+      "The Owner approves it (Ravi is on the task, so no Admin check)",
     );
-    expect(routeLine(task(), [...TEAM, assignee("admin")], nameOfAdmin)).toMatch(/no Admin check/);
   });
 
   it("reads the state by its Admin step, and overdue from the clock", () => {
@@ -406,10 +454,10 @@ describe("tasks for the Owner (6b.2, owner 2026-10-07)", () => {
   });
 
   it("says the Owner's own task completes on Done, in the route line", () => {
-    expect(routeLine(task({ primaryOwnerId: "owner" }), OWN, nameOf, "owner")).toBe(
+    expect(routeLine(task({ primaryOwnerId: "owner" }), OWN, PEOPLE, nameOf, "owner")).toBe(
       "The Owner's own task: Done completes it, with no check or approval",
     );
-    expect(routeLine(task(), TEAM, nameOf, "owner")).toBe(
+    expect(routeLine(task(), TEAM, PEOPLE, nameOf, "owner")).toBe(
       "Local Admin checks it, then the Owner approves it",
     );
   });
@@ -430,6 +478,11 @@ describe("tasks for the Owner (6b.2, owner 2026-10-07)", () => {
     // Nobody else on it (the Owner's task with only the Owner): no Remind.
     const alone = [assignee("owner", { isPrimary: true })];
     expect(taskActions(task({ primaryOwnerId: "owner" }), alone, PEOPLE, OWNER).remind).toBe(false);
+    // Nor to their own freelancer, whose messages come to them.
+    const asha = [assignee("asha", { isPrimary: true })];
+    const coordinator: TaskViewer = { ...ADMIN, coordinates: ["asha"] };
+    expect(taskActions(task(), asha, PEOPLE, coordinator).remind).toBe(false);
+    expect(taskActions(task(), TEAM, PEOPLE, coordinator).remind).toBe(true);
   });
 
   it("knows when Remind can be used again: an hour after the newest reminder", () => {
