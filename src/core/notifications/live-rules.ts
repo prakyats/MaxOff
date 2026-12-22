@@ -29,16 +29,14 @@ export const OWN_READ_QUIET_MS = 3_000;
  * Whether a refresh waits for now, as refresh on return does: never while an approval is inside
  * its Undo window or an editor holds unsaved changes, and not in the middle of a navigation (the
  * deep-link entry's two steps): the router would queue it behind the move and re-read a screen
- * that is about to go. Nor without a connection while this device sends files (v5.5): the read would
- * end in a full page load, and the files with it.
+ * that is about to go.
  */
 export function liveRefreshWaits(state: {
   sendWaiting: boolean;
   editing: boolean;
   navigating: boolean;
-  stopsFiles: boolean;
 }): boolean {
-  return state.sendWaiting || state.editing || state.navigating || state.stopsFiles;
+  return state.sendWaiting || state.editing || state.navigating;
 }
 
 /**

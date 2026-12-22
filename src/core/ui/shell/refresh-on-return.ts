@@ -11,7 +11,7 @@ import {
   pageFreshness,
   restoredNeedsRefresh,
 } from "@/core/ui/navigation/history-freshness";
-import { rereadWouldStopFiles } from "@/core/upload/sending";
+import { rereadPage } from "@/core/upload/sending";
 
 /**
  * Refresh on return (ARCHITECTURE §14.2 i, task 2.7b). Pull-to-refresh is off on purpose (2.7:
@@ -26,7 +26,8 @@ import { rereadWouldStopFiles } from "@/core/upload/sending";
  * history cache whatever its age, so a screen older than the same 30 s is re-read in place right
  * after it is shown (`history-freshness.ts`): the cached view appears at once, then another
  * person's change since arrives. Under the same guards; never for an overlay closing (the same
- * address), and never when the router fetches that screen anew by itself.
+ * address), and never when the router fetches that screen anew by itself. While this device sends
+ * files, only when MaxOff answers (v5.5, `rereadPage`).
  */
 
 /** Not more often than this: a quick look at another app and back costs nothing. */
@@ -36,23 +37,20 @@ export const REFRESH_MIN_INTERVAL_MS = 30_000;
  * Whether a return should refresh now. Never while an approval is still inside its Undo window
  * (`anySendWaiting`): the list would come back before the send has left, and the send is the
  * one that refreshes once it lands. Nor while an editor holds unsaved changes (2.9,
- * `anyEditDirty`): what someone is typing stays exactly as they left it. Nor without a connection
- * while this device sends files (v5.5, `rereadWouldStopFiles`).
+ * `anyEditDirty`): what someone is typing stays exactly as they left it.
  */
 export function shouldRefresh({
   now,
   lastRefresh,
   sendWaiting,
   editing = false,
-  stopsFiles = false,
 }: {
   now: number;
   lastRefresh: number;
   sendWaiting: boolean;
   editing?: boolean;
-  stopsFiles?: boolean;
 }): boolean {
-  return !sendWaiting && !editing && !stopsFiles && now - lastRefresh >= REFRESH_MIN_INTERVAL_MS;
+  return !sendWaiting && !editing && now - lastRefresh >= REFRESH_MIN_INTERVAL_MS;
 }
 
 /** Mounted once in the signed-in layout. The page it mounts on was just rendered: fresh. */
@@ -71,12 +69,11 @@ export function RefreshOnReturn(): null {
           lastRefresh,
           sendWaiting: anySendWaiting(),
           editing: anyEditDirty(),
-          stopsFiles: rereadWouldStopFiles(),
         })
       )
         return;
       lastRefresh = now;
-      router.refresh();
+      void rereadPage(() => router.refresh());
     };
     // After the router's own handling of the back (the restore is queued first, then this
     // refresh of the screen it restored): the next task, never a timer.
@@ -86,7 +83,7 @@ export function RefreshOnReturn(): null {
         channel.port1.close();
         const now = systemClock().getTime();
         const freshness = pageFreshness(now);
-        if (anySendWaiting() || anyEditDirty() || rereadWouldStopFiles()) return;
+        if (anySendWaiting() || anyEditDirty()) return;
         const stale = restoredNeedsRefresh({
           now,
           drawnAt: freshness.drawnAt(path),
@@ -94,7 +91,7 @@ export function RefreshOnReturn(): null {
         });
         if (!stale) return;
         lastRefresh = now;
-        router.refresh();
+        void rereadPage(() => router.refresh());
       };
       channel.port2.postMessage(null);
     };

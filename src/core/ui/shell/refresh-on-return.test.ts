@@ -21,13 +21,6 @@ describe("refresh on return (ARCHITECTURE §14.2 i)", () => {
     expect(at(10 * 60_000, 0, true)).toBe(false);
   });
 
-  it("never refreshes without a connection while this device sends files (v5.5)", () => {
-    const now = 10 * 60_000;
-    expect(shouldRefresh({ now, lastRefresh: 0, sendWaiting: false, stopsFiles: true })).toBe(
-      false,
-    );
-  });
-
   it("never refreshes under unsaved edits (2.9)", () => {
     expect(
       shouldRefresh({ now: 10 * 60_000, lastRefresh: 0, sendWaiting: false, editing: true }),

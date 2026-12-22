@@ -1,15 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { anySending, rereadWouldStopFiles, setSending } from "./sending";
+import { anySending, rereadPage, setSending } from "./sending";
 
-/** The browser's own events, and whether it has a connection. */
-function browser(onLine = true) {
+/** What a page has around it: its events, its address, and the version of MaxOff it was built with. */
+function page() {
   const events = new EventTarget();
+  const attributes = new Set<string>();
+  const html = {
+    dataset: { dplId: "build-1" },
+    hasAttribute: (name: string) => attributes.has(name),
+  };
+  const location = { pathname: "/tasks/1" };
   vi.stubGlobal("addEventListener", events.addEventListener.bind(events));
   vi.stubGlobal("removeEventListener", events.removeEventListener.bind(events));
-  vi.stubGlobal("navigator", { onLine });
-  /** Whether closing MaxOff now would be asked about. */
-  return () => !events.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  vi.stubGlobal("document", { documentElement: html });
+  vi.stubGlobal("location", location);
+  return {
+    attributes,
+    location,
+    /** Whether closing MaxOff now would be asked about. */
+    asks: () => !events.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  };
 }
 
 const list = {};
@@ -20,9 +31,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("what this device is sending", () => {
-  it("closing MaxOff is asked about from the first file to the last, whatever screen is open", () => {
-    const asks = browser();
+describe("closing MaxOff while this device sends files", () => {
+  it("is asked about from the first file to the last, whatever screen is open", () => {
+    const { asks } = page();
     expect(asks()).toBe(false);
     setSending(list, true);
     setSending(list, true);
@@ -33,13 +44,63 @@ describe("what this device is sending", () => {
     setSending(other, false);
     expect([anySending(), asks()]).toEqual([false, false]);
   });
+});
 
-  it("a page's own re-read waits only without a connection, and only while files are sent", () => {
-    browser(false);
-    expect(rereadWouldStopFiles()).toBe(false);
+describe("a re-read MaxOff starts by itself", () => {
+  const answers = (id: string, status = 200) =>
+    vi.fn(async () => Response.json({ id }, { status }));
+
+  it("runs at once, with nothing asked, when no file is being sent", () => {
+    page();
+    const asked = answers("build-1");
+    vi.stubGlobal("fetch", asked);
+    const refresh = vi.fn();
+    void rereadPage(refresh);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("with files on their way: only once the same MaxOff has answered", async () => {
+    page();
     setSending(list, true);
-    expect(rereadWouldStopFiles()).toBe(true);
-    vi.stubGlobal("navigator", { onLine: true });
-    expect(rereadWouldStopFiles()).toBe(false);
+    vi.stubGlobal("fetch", answers("build-1"));
+    const refresh = vi.fn();
+    expect(await rereadPage(refresh)).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["no connection", () => vi.fn(() => Promise.reject(new TypeError("Failed to fetch")))],
+    ["a server in trouble", () => answers("build-1", 503)],
+    ["something that isn't MaxOff", () => vi.fn(async () => new Response("<html>"))],
+    ["a MaxOff updated since", () => answers("build-2")],
+  ])("%s: the page stays as it is, and the files go on", async (_, server) => {
+    page();
+    setSending(list, true);
+    vi.stubGlobal("fetch", server());
+    const refresh = vi.fn();
+    expect(await rereadPage(refresh)).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "on another page by now",
+      (now: ReturnType<typeof page>) => (now.location.pathname = "/tasks"),
+    ],
+    ["on the way to one", (now: ReturnType<typeof page>) => now.attributes.add("data-nav-pending")],
+  ])("%s: not read", async (_, move) => {
+    const now = page();
+    setSending(list, true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        move(now);
+        return Response.json({ id: "build-1" });
+      }),
+    );
+    const refresh = vi.fn();
+    expect(await rereadPage(refresh)).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
