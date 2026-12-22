@@ -25,6 +25,13 @@
   and marketing faces only.
 - **First glance, then depth** (PRODUCT §2): a screen's first view answers the role's question;
   detail is one tap deeper.
+- **Content by role** (owner 2026-12-22). MaxOff is minimal: a list row says only what that role
+  needs to act.
+  - **Owner:** the name and the one fact that drives the decision (deadline or lateness).
+  - **Admin:** name, when, who.
+  - **Crew:** everything they need to do the work (day, time, place, client).
+  - Everything else is one tap in, on the detail view. Never make a first screen busier than it was;
+    judge the whole screen, per role.
 
 ## Decisions (v1.8 V5b, the premium polish; issue #89, owner 2026-10-21/22)
 These win over anything below that disagrees (the earlier sections are brought into line as V5b
