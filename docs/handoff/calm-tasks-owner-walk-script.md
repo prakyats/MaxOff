@@ -15,7 +15,7 @@ Make a **Shoot / Site Visit** for the test Crew member and one more person, **to
 5. **Tap New task, choose Shoot / Site Visit, tomorrow, 11 am to 1 pm, then Add a person** → "Free then" is said once, at the top; under it only first names. The people on the WALK shoot are under "Busy then", with who booked them. Close it without saving.
 
 ## As the test Admin, on the phone (1 minute)
-6. **Open Tasks** → the WALK shoot's whole name is there, with its time, place and people. No task is listed twice.
+6. **Open Tasks** → the WALK shoot's whole name is there, with its time, place and people. A task waiting for your check is a line under Needs you, and nowhere else.
 
 ## As the test Crew member, on the phone (1 minute)
 7. **Open Tasks** → the WALK shoot says when, where and for whom, who is with them, and what to hand in. Nothing is cut with "…".

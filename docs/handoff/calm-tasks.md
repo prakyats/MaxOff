@@ -23,6 +23,12 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 - Unit: `by-day`, `lists`, `people-picker`, `list-row`, `compact-line`.
 - The builder's walk: `e2e/walks/calm-tasks.walk.ts` (Preview → `walk`, `also=calm-tasks`, one run per role; read-only).
 
+## Checked (22 Dec 2026, on the local build with made-up data)
+- The whole `pnpm check`, and `tasks-calm` and `today-calm` after the merge of `calm-today` (each width on its own database).
+- The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps; the branch preview's own walk comes after the push.
+- Beside the approved pictures (1280, 1440, 375, 430, dark): the same, except an Admin's phone, whose names are whole as asked. Light read too.
+- An Admin's shoot that is late or not noted is under Needs you and under Upcoming shoots and visits: v6.5's rule (S2), left as it is.
+
 ## Not touched, on purpose
 Approvals, Calendar, the task page (their own passes). All tasks and Suggested tasks keep their rows.
 
