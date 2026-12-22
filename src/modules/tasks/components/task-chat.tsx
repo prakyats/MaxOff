@@ -240,14 +240,14 @@ export function TaskChat({
     });
   }, [held, loadingEarlier, taskId]);
 
-  // The "New" line: where the unread began when Chat opened. It stays while Chat is in front of
-  // the reader and goes once they leave it; a message arriving while Chat is away moves it.
+  // The "New" line: where the unread began when Chat opened. It stays while Chat is on screen and
+  // goes once the reader leaves it; a message arriving while Chat is out of their sight moves it.
   const [newFrom, setNewFrom] = useState(firstUnread);
   const [seenUnread, setSeenUnread] = useState(firstUnread);
-  const [wasVisible, setWasVisible] = useState(chatVisible);
-  if (wasVisible !== chatVisible) {
-    setWasVisible(chatVisible);
-    if (!chatVisible) setNewFrom(null);
+  const [wasShown, setWasShown] = useState(chatShown);
+  if (wasShown !== chatShown) {
+    setWasShown(chatShown);
+    if (!chatShown) setNewFrom(null);
   }
   if (!chatVisible && firstUnread !== seenUnread) {
     setSeenUnread(firstUnread);

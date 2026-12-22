@@ -100,7 +100,7 @@ async function onTask(page: Page): Promise<void> {
 async function shape(page: Page, info: TestInfo): Promise<void> {
   await test.step("the page's shape", async () => {
     await expect(page.locator('[data-slot="task-event"]')).toContainText(/11 am – 1 pm/);
-    await expect(page.locator('[data-slot="task-place"]')).toHaveText(PLACE);
+    await expect(page.locator('[data-slot="task-place"]')).toHaveText(`Place: ${PLACE}`);
     const url = page.url();
     const steps = () => page.evaluate(() => history.length);
     const before = await steps();

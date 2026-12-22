@@ -233,9 +233,8 @@ test("the push band's own file is lost: no band, the page stays, and only a new 
  * Beside the work on a laptop (the final task page, 22 Dec 2026) the box to write in loads by itself
  * with every task opened, so losing it must not take the task with it.
  */
-test("a task's message box is lost to the connection: the task stays, and the box comes with the connection", async ({
+test("a task's message box is lost to the connection: the task stays, and the box comes by itself", async ({
   page,
-  context,
 }) => {
   const title = `Lost box ${test.info().project.name}`;
   await removeTasksTitled(title);
@@ -263,11 +262,9 @@ test("a task's message box is lost to the connection: the task stays, and the bo
   await expect(notice(page)).toHaveCount(0);
 
   await page.unrouteAll({ behavior: "wait" });
-  await context.setOffline(true);
-  await expect(page.locator('[data-slot="offline-banner"]')).toBeVisible();
-  await context.setOffline(false);
   // A phone's box is in its chat, a tap away.
   const chat = page.locator('[data-slot="task-tab"][data-view-tab="chat"]:visible');
   if ((await chat.count()) > 0) await chat.click();
-  await expect(field.filter({ visible: true })).toBeVisible();
+  // It is asked for again after 4 seconds, then after 15.
+  await expect(field.filter({ visible: true })).toBeVisible({ timeout: 20_000 });
 });

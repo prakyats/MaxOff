@@ -40,8 +40,8 @@ function placeIn(node: HTMLElement): ChatPlace {
  * "New" line, the task's quiet event lines and the grouped bubbles, "Load earlier" at the top.
  *
  * **Where it opens:** at the "New" line when something is unread, otherwise at the latest. Coming
- * back to it keeps the reader's place (the final task page, 22 Dec 2026): from Details, and through
- * the large chat and out of it (`placeRef`), unless something new came in the meantime. **A message
+ * back to it keeps the reader's place (the final task page, 22 Dec 2026): from Details or another tab,
+ * and through the large chat and out of it (`placeRef`), unless something new came in the meantime. **A message
  * arriving** (the page's refresh path re-reads it) follows to the foot when the reader is there or
  * wrote it; scrolled up, it shows "Jump to latest" instead.
  * **Load earlier** keeps the message the reader was on where it was.
@@ -98,12 +98,15 @@ export function ChatFeed({
 
   // Opening: at the "New" line, else where the reader left it, else the latest.
   const opened = useRef(false);
-  // How far down the reader was when Chat went out of view (Details took its turn); null at the foot.
   const scrolled = useRef(0);
-  const left = useRef<number | null>(null);
+  // When Chat went out of their sight (Details took its turn, another tab came in front): how far down
+  // they were, null at the foot, and the "New" line they had. Only another one is news on return.
+  const left = useRef<{ top: number | null; line: string | null } | null>(null);
   useLayoutEffect(() => {
     if (!visible) {
-      if (opened.current) left.current = atFoot.current ? null : scrolled.current;
+      if (opened.current) {
+        left.current = { top: atFoot.current ? null : scrolled.current, line: newFrom };
+      }
       opened.current = false;
       return;
     }
@@ -127,14 +130,14 @@ export function ChatFeed({
       at(node.scrollTop + now - moved.offset);
     } else if (moved === "foot") {
       toFoot();
-    } else if (line) {
+    } else if (line && newFrom !== left.current?.line) {
       at(Math.max(0, line.offsetTop - 8));
-    } else if (left.current !== null) {
-      at(left.current);
+    } else if (left.current && left.current.top !== null) {
+      at(left.current.top);
     } else {
       toFoot();
     }
-  }, [visible, rows, toFoot, placeRef]);
+  }, [visible, rows, newFrom, toFoot, placeRef]);
 
   // Drawn somewhere else next (the large chat, or back in the page), still in front of the reader:
   // the place goes along. A phone's chat that was closed first opens as new, at "New" or the latest.
