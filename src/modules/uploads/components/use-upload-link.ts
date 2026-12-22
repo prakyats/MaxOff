@@ -114,7 +114,6 @@ export function useUploadLink({
 
   const [refused, setRefused] = useState<string | null>(null);
   const making = useAction(async () => {
-    setRefused(null);
     // One whose seal never landed works for nobody: it is replaced. A task has one at a time.
     const result = isOpen(card)
       ? await renewUploadLink({ taskId })
@@ -122,7 +121,7 @@ export function useUploadLink({
     const now = await reread();
     setShown(null);
     // Somebody else made it a moment ago: it is there to copy all the same.
-    if (result.ok || workingLink(now)) return;
+    if (result.ok || workingLink(now)) return setRefused(null);
     const { title, description } = describeError(result.error);
     setRefused(description ?? title);
   });
