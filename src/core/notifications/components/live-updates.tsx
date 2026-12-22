@@ -28,6 +28,7 @@ import {
   readsUnconfirmed,
   type ServerUnread,
   serverUnreadSeen,
+  unreadShown,
 } from "../read-receipts";
 
 /**
@@ -122,7 +123,10 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
 
   // The first join: what came between the server's count and the join (see `catchUpRefreshes`).
   const catchUp = useCallback(() => {
-    const before = newestServerUnread();
+    // The count this device shows, its own reads already off it: the page marks its own alert read as it
+    // opens, often before the channel joins, and that difference never re-reads the screen.
+    const drawn = newestServerUnread();
+    const before = drawn && { count: unreadShown(drawn) };
     void readUnreadCount().then((result) => {
       if (!result.ok) return;
       serverUnreadSeen(result.data);

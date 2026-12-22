@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ok, type Result } from "@/core/errors";
 
+import { catchUpRefreshes } from "./live-rules";
 import {
+  newestServerUnread,
   readFailed,
   readInFlight,
   readsUnconfirmed,
@@ -171,5 +173,20 @@ describe("sendRead: the write in the background", () => {
     expect(readInFlight()).toBe(false);
     serverUnreadSeen(server(4, 200));
     expect(unreadShown(server(4, 200))).toBe(4);
+  });
+});
+
+describe("the live bell's first join (`catchUpRefreshes`)", () => {
+  beforeEach(() => resetReadReceipts());
+
+  it("a read this page made before it joined is no change; an alert that came meanwhile is", () => {
+    // The page's own count, then its alert marked read as it opened, written before the channel joins.
+    serverUnreadSeen(server(3, 100));
+    readWritten(readIssued(1, ["a"]), 1, 150);
+    const before = { count: unreadShown(newestServerUnread()!) };
+    serverUnreadSeen(server(2, 200));
+    expect(readsUnconfirmed()).toBe(false);
+    expect(catchUpRefreshes(before, { count: 2 }, readsUnconfirmed())).toBe(false);
+    expect(catchUpRefreshes(before, { count: 3 }, readsUnconfirmed())).toBe(true);
   });
 });
