@@ -9,10 +9,10 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On main `3fce092f` plus `handin-finish-check` and `handin-put-back`** (v4.10.1 and v4.10.2). If they are on `main` by the time this is pushed, the merge is empty for them.
 
 **Built**
-- Migration `20261222131802_uploads_one_place`, pgTAP **210** (175 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261222131802_uploads_one_place`, pgTAP **210** (169 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
-- Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
+- Files that came by the upload link belong to a version: counted, handed in, ticked to redo. They stay in their sender's folder.
 - An upload nothing has moved for 15 minutes no longer holds Mark done, one of the six places, or room in Drive.
 - Mark done's refusal says whose files it waits for, in the same words as the card's `markDoneBlock(read.waiting)`.
 - "Removed in Drive" for the card asks about both kinds of file.
