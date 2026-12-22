@@ -91,9 +91,28 @@ export class DelayedSends {
   }
 }
 
+/** Set in this tab when a full load took what was still waiting along with it. */
+const SENT_AT_LEAVING = "maxoff:sent-at-leaving";
+
 /**
- * Runs `send` each time the page may be going: the app is hidden (put away, closed), or left by a
- * full load (a reload, a typed address). Returns the way to stop.
+ * Whether the page this one replaces sent decisions as it was left. They went out together with
+ * this page's own request, so it may have been read just before they were recorded, and would show
+ * a row that is decided by now. Asked once a load (`RefreshOnReturn`, which then reads it again).
+ */
+export function sentAtLeaving(): boolean {
+  try {
+    const sent = sessionStorage.getItem(SENT_AT_LEAVING) !== null;
+    if (sent) sessionStorage.removeItem(SENT_AT_LEAVING);
+    return sent;
+  } catch {
+    // No session storage (a private window that refuses it): the page stays as it was read.
+    return false;
+  }
+}
+
+/**
+ * Runs `flush` each time the page may be going: the app is hidden (put away, closed), or left by a
+ * full load (a reload, a typed address). It returns what it sent. Returns the way to stop.
  *
  * A full load needs `beforeunload`, while the page still lives. A request made later, in
  * `pagehide`, is mostly lost in Chrome even with `keepalive`: the service worker hands back every
@@ -101,16 +120,24 @@ export class DelayedSends {
  * 4 arrived from `pagehide`, 20 from `beforeunload`; Safari's engine kept all of both). `pagehide`
  * stays for a browser that never says `beforeunload`. Whichever comes second finds nothing waiting.
  */
-export function onLeaving(send: () => void): () => void {
+export function onLeaving(flush: () => readonly string[]): () => void {
   const onHidden = () => {
-    if (document.visibilityState === "hidden") send();
+    if (document.visibilityState === "hidden") flush();
+  };
+  const onUnload = () => {
+    if (flush().length === 0) return;
+    try {
+      sessionStorage.setItem(SENT_AT_LEAVING, "1");
+    } catch {
+      // As above: sent all the same.
+    }
   };
   document.addEventListener("visibilitychange", onHidden);
-  window.addEventListener("beforeunload", send);
-  window.addEventListener("pagehide", send);
+  window.addEventListener("beforeunload", onUnload);
+  window.addEventListener("pagehide", onUnload);
   return () => {
     document.removeEventListener("visibilitychange", onHidden);
-    window.removeEventListener("beforeunload", send);
-    window.removeEventListener("pagehide", send);
+    window.removeEventListener("beforeunload", onUnload);
+    window.removeEventListener("pagehide", onUnload);
   };
 }

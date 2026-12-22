@@ -53,9 +53,9 @@ export class RoutineBatch {
     return dropped;
   }
 
-  /** Leaving the page: sends a waiting batch at once. */
-  flush(): void {
-    this.sends.flush();
+  /** Leaving the page: sends a waiting batch at once. Returns what was sent (nothing, or the batch). */
+  flush(): string[] {
+    return this.sends.flush();
   }
 
   waiting(): boolean {

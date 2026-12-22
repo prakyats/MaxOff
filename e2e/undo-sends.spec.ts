@@ -5,8 +5,11 @@ import { addISTDays, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   acceptFixtureInvite,
+  holdReads,
+  hydrated,
   inviteFixturePerson,
   memberIdOf,
+  ownSession,
   removeClientFixture,
   removeFixturePerson,
   rpcAs,
@@ -28,6 +31,9 @@ import {
  *   moment is made exact here, not left to luck (`tapAsItComesAlive`).
  * - **Kept, then the page reloaded.** What was waiting used to be sent as the page went, and the
  *   service worker hands such a request back to a page that is gone by then.
+ *
+ *   The page that comes back may have been read before the decision was recorded, so it reads
+ *   itself once more (`sentAtLeaving`, `RefreshOnReturn`).
  *
  * "Approve all…" on the Owner's Today has its own sender: `today-routine.spec`.
  */
@@ -156,6 +162,47 @@ test("Approve, tapped as the page starts: Undo takes it back; kept, it is sent h
       await expect.poll(approved, `recorded when ${how}`).toBe(n + 1);
     }
   } finally {
+    await removeFixturePerson(email);
+  }
+});
+
+test("Approve, then a reload that reads the list first: the row goes by itself once it is recorded", async ({
+  page,
+}, info) => {
+  const who = `list-${info.project.name}-${info.repeatEachIndex}`;
+  const email = `undo-sends-${who}@maxoff.local`;
+  const name = `Undo Sends (${who})`;
+  const { id } = await inviteFixturePerson(email, name);
+  await acceptFixtureInvite(id, email, PASSWORD);
+  const from = addISTDays(todayIST(), 40);
+  await rpcAs<string>(email, PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: from,
+    end_date: addISTDays(from, 3),
+  });
+  const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
+  await page.goto("/approvals");
+  await hydrated(page);
+  const row = page.locator(LEAVE_ROWS).filter({ hasText: name });
+  // The approval waits at the database, so the page that comes back is read before it is there.
+  const approval = await holdReads("/rest/v1/rpc/leave_decide", session);
+  try {
+    await row.getByRole("button", { name: "Approve" }).click();
+    await expect(row).toHaveAttribute("data-state", "approved");
+    await page.reload({ waitUntil: "commit" });
+    // Seen in the frame that draws it: the approval must be recorded before the second reading.
+    await page.waitForFunction(
+      ([rows, text]) =>
+        [...document.querySelectorAll(rows)].some(
+          (item) => item.textContent.includes(text) && item.matches('[data-state="waiting"]'),
+        ),
+      [LEAVE_ROWS, name] as const,
+    );
+    await expect.poll(approval.caught, "the approval left with the page").toBe(true);
+    approval.release();
+    await expect(row, "decided: the page read itself again").toHaveCount(0);
+  } finally {
+    approval.release();
     await removeFixturePerson(email);
   }
 });
