@@ -1,6 +1,6 @@
 # calm-today: handoff
 
-Branch `calm-today`, from `main` 3fce092. **The calm Today** (owner-approved 22 Dec 2026, version A of the real-screen sample): the Owner's Today, the Admin's Today and the Crew's My Day. Its own release, after the crash fix and the small fixes. PRODUCT §4.7 "The calm Today" is the rule; this file is the build.
+Branch `calm-today`, from `main` 3fce092, with `main` c4de3b8 (the crash fix, the 22 December docs) merged. **v4.11.0, the calm Today** (owner-approved 22 Dec 2026, version A of the real-screen sample): the Owner's Today, the Admin's Today and the Crew's My Day. Its own release, after the crash fix and the small fixes. PRODUCT §4.7 "The calm Today" is the rule; this file is the build.
 
 **The Owner's direction:** the Owner's row is a name and the one fact that drives the decision; an Admin's is a name, when and who; the Crew see everything they need to turn up and deliver. Nothing twice; what a row leaves off is one tap in; what waits, is late or is money is never hidden. First names in lists, full names one tap in.
 
@@ -10,6 +10,8 @@ Branch `calm-today`, from `main` 3fce092. **The calm Today** (owner-approved 22 
 - **Crew** (`my-day/page.tsx`, `tasks/own-week.ts`): "With Meera, Kiran" and the brief on the row (`withPeople`, `rowBrief`), This week without what the list says (`withoutSaid`). The brief comes with the list's own read (`listOpenTaskRowsWithBriefs`): no read added.
 - **Everyone today** starts with who didn't end yesterday; a row says "Stayed past end time" (Today no longer counts it).
 - **Back:** `today/back.ts` (`FROM_TODAY`) on By Admin, Revenue, Thresholds, Notifications and the client items list.
+- **Team today:** someone away who is still booked says both ("2 – 4 pm · on leave today"); a leave request still waiting is the amber hourglass beside the name (`LeaveWaiting`, `modules/calendar`; the owner's rule of 22 December for every screen). The Owner's own booking is left out by `teamToday`'s `except`.
+- **This week says only what is still to come** on the Owner's Today (`today/owner-week.ts`, `leftOutOfWeek`) and on My Day (`own-week.ts` with `said`): nothing handed in or done (`isStillToCome`). An Admin's is the whole agenda, as in the approved picture; the Tasks tab's is unchanged.
 - **Loading rows:** the Needs you and Client work boundaries draw the rows' own words as bars (`ApprovalRowSkeletons` with words, `skeleton-words`), so a name that wraps on a phone moves nothing. The loading screen itself draws a number of rows.
 
 ## Reads
@@ -18,8 +20,11 @@ Owner: none added. Admin: two fewer. Crew: none added (the same list read carrie
 ## Tests
 - `e2e/today-calm.spec.ts` (working-hours projects: 1280, 375, 430): every fact taken off a row is opened with a tap and Back returns to the same place; long lists counted right; the loading rows' height; 200 % text. It scrolls by hand (`scrollByHand`; must-know "A test of Back's place").
 - Edited for the new rows: `dashboards`, `today-v32`, `owner-review`, `team-today` (seven people of its own), `client-work`, `revenue-daily`, `loading-screens`, `back-link`, `working-hours`.
-- Unit: `today-rows`, `compact-line`, `people-board`, `attention-rows`, `week`, `items`, `review`, `notes`, `claims`, `hours`, `format-time`.
+- Unit: `today-rows`, `compact-line`, `people-board`, `attention-rows`, `week`, `own-week`, `owner-week`, `team-today`, `leave-waiting`, `items`, `review`, `notes`, `claims`, `hours`, `format-time`.
 - The builder's walk: `e2e/walks/calm-today.walk.ts` (Preview → `walk`, `also=calm-today`, one run per role; read-only).
+
+## Reviewed (22 December)
+The architecture review found two faults, both fixed: a shoot marked Done came back in the Crew's week as one still to come, and someone away who was still booked showed only the booking. No leak of money, client records or the Owner's tasks. What it left for the owner is in `docs/IDEAS.md` ("from the calm Today"). On a laptop, This week starts where Team today's lines end, so its place on the loading screen is a guess (three booked, one away), as Attention's under Needs you always was. Once the page is drawn nothing on it moves (the browser's own layout-shift record, the Owner, an Admin and the Crew at 375 and 1280), except the masked amount by 4 px when the ₹ sign's font arrives on a first visit.
 
 ## Not touched, on purpose
 Approvals, Tasks, Calendar and the task page (their own passes). v7.5's reminder card will sit on Today: nothing here takes its place.

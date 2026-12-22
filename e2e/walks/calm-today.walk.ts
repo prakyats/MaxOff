@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { expectNoHorizontalScroll, hydrated, scrollByHand, scrollPlace } from "../helpers";
+import { HOME, justLooking } from "./role";
 
 /**
  * The calm Today (owner 22 Dec 2026), walked as a person does on its branch preview
@@ -58,8 +59,11 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   page,
 }, info) => {
   test.setTimeout(180_000);
-  await open(page, "/today");
-  await expect(page).toHaveURL(ROLE === "staff" ? /\/my-day$/ : /\/today$/);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page, "/");
+  await expect(page).toHaveURL(new RegExp(`${HOME}$`));
+  await justLooking(page);
   const main = page.locator("main");
   await expectNoHorizontalScroll(page);
 
@@ -206,6 +210,7 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
     });
   }
   walked(info, "This week's lines", eventCount);
+  expect(errors, "no script on the way threw").toEqual([]);
 });
 
 test("the pages Today opens go back to Today by their own back control", async ({ page }, info) => {
@@ -232,6 +237,7 @@ test("the pages Today opens go back to Today by their own back control", async (
 
 test("the guide says what the screen shows", async ({ page }) => {
   await open(page, "/me/guide");
+  await justLooking(page);
   const topic = ROLE === "staff" ? "Read My Day" : "Read your Today screen";
   await page.getByText(topic, { exact: true }).first().click();
   const main = page.locator("main");
