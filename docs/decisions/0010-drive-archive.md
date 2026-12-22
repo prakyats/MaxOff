@@ -1,6 +1,6 @@
 # ADR-0010: Google Drive is the permanent archive; MaxOff keeps a short-lived working copy
 
-- **Status:** accepted, amended 2026-09-21 (submissions only; previews kept after retention) and 2026-11-19 (the upload link, accepted 25 Nov 2026)
+- **Status:** accepted, amended 2026-09-21 (submissions only; previews kept after retention), 2026-11-19 (the upload link, accepted 25 Nov 2026), 2026-11-25 and 2026-12-18 (task hand-ins) and 2026-12-22 (one Uploads place)
 - **Date:** 2026-09-21
 
 ## Context
@@ -63,3 +63,14 @@ The owner decided on 18 Dec 2026, after the final v5.0 walk, two changes to the 
   - **When the next version is handed in**, the ticked older files are **moved** (`addParents`/`removeParents`, no copy, no space) into one subfolder **"Earlier versions"** of the task folder. The task folder's top level is then the current final set. Moves are server-side, retried and audited.
   - Upload-link uploads keep their own uploader folders (unchanged).
 - **This replaces two lines of the 2026-11-25 amendment:** "One subfolder per hand-in version" and "MaxOff never deletes, moves or trashes a hand-in file". What stays: originals are never re-encoded or renamed after upload, nothing handed in is deleted, MaxOff never deletes a file outright (the trash is Drive's, restorable), and the person's own file name follows the version prefix.
+
+## Amendment 2026-12-22: one Uploads place (v5.5), accepted (owner, 22 Dec 2026)
+
+The owner approved one **Uploads** place on a task in place of the two cards above ("Uploads approved, A", 18:17 IST), and a table of who gets which way to add files (18:03 IST). WORKFLOWS §5C.1 and PERMISSIONS §1 hold both; what changes in the decisions above is this:
+
+- **The task's Admins add files too, whether they are on the task or not**, under their own name (owner: "let the admin have an option for 3 types of uploads"). They were the assignees' alone. "The task's Admins" now also means an Admin who is on the task and one who coordinates any freelancer on it. The Owner adds files on a task he is on; on the others he has the upload link ("if it's a drive link then they can paste it in the brief or the chat"). The work itself (Noted, Start, Mark done) stays the assignees'.
+- **A file that came by the upload link is part of the version that is open when it arrives**: counted, handed in by Mark done, and listed for whoever checks. Until now it belonged to no version, so a task whose files all came by link read "Handed in without files".
+- **It can be ticked to redo, and then it moves once.** When the next version is handed in it goes into "Earlier versions", as "‹sender› - ‹name›", like a hand-in's file (2026-12-18). That is the one exception to "never moves" of 2026-11-19: MaxOff still never leaves out, trashes or deletes a file that came by the link.
+- **The Crew are told how many files came by the link, and whether more are coming** ("only the number"). Never the link, a sender, a file's name or anything to open.
+- **A finished upload's file is the one its own Google session names**, for files added on the task as for the upload link.
+- Unchanged: one task folder with version-prefixed names, each sender's own folder beside them, Leave out and Put back before Mark done, nothing handed in is ever trashed, tokens never reach a browser, and the Crew never get Drive access through MaxOff.
