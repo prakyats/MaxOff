@@ -4,11 +4,11 @@
  * A single Approve does not call the server straight away: it waits `delayMs` (the Undo toast's
  * life) and then sends. Undo before that simply drops it, so no function ran and no history row
  * exists. Each id has its own timer; several can wait at once. `flush()` sends everything still
- * waiting at once: the page going to the background (`visibilitychange` hidden), being left
- * (`pagehide`) or unmounted (a navigation) must never lose an approval.
+ * waiting at once: the page going to the background or being left (`onLeaving`), or the list
+ * leaving the screen (a navigation), must never lose an approval.
  *
  * Plain TypeScript with injectable timers so the rules are unit-tested; `useDelayedSends`
- * (`composites/approval-group.tsx`) is the React wrapper.
+ * (`use-delayed-sends.ts`) is the React wrapper.
  */
 export const UNDO_MS = 6000;
 
@@ -37,10 +37,15 @@ export class DelayedSends {
   private readonly waiting = new Map<string, unknown>();
 
   constructor(
-    private readonly send: (id: string) => void,
+    private send: (id: string) => void,
     private readonly delayMs: number = UNDO_MS,
     private readonly timers: Timers = browserTimers,
   ) {}
+
+  /** What a send runs from now on: a list's latest callback, for one that leaves after a re-render. */
+  sendWith(send: (id: string) => void): void {
+    this.send = send;
+  }
 
   /** Starts the countdown for `id`. Scheduling an id that is already waiting restarts nothing. */
   schedule(id: string): void {
@@ -84,4 +89,28 @@ export class DelayedSends {
     this.waiting.delete(id);
     if (this.waiting.size === 0) withWaiting.delete(this);
   }
+}
+
+/**
+ * Runs `send` each time the page may be going: the app is hidden (put away, closed), or left by a
+ * full load (a reload, a typed address). Returns the way to stop.
+ *
+ * A full load needs `beforeunload`, while the page still lives. A request made later, in
+ * `pagehide`, is lost in Chrome even with `keepalive`: the service worker hands back every request
+ * it does not answer itself, to a page that is gone by then (22 Dec 2026: 5 of 6 marks left by a
+ * full load never arrived, 0 of 6 without the worker). `pagehide` stays for a browser that never
+ * says `beforeunload`. Whichever comes second finds nothing waiting.
+ */
+export function onLeaving(send: () => void): () => void {
+  const onHidden = () => {
+    if (document.visibilityState === "hidden") send();
+  };
+  document.addEventListener("visibilitychange", onHidden);
+  window.addEventListener("beforeunload", send);
+  window.addEventListener("pagehide", send);
+  return () => {
+    document.removeEventListener("visibilitychange", onHidden);
+    window.removeEventListener("beforeunload", send);
+    window.removeEventListener("pagehide", send);
+  };
 }

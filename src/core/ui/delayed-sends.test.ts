@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { anySendWaiting, DelayedSends, UNDO_MS } from "./delayed-sends";
+import { anySendWaiting, DelayedSends, onLeaving, UNDO_MS } from "./delayed-sends";
 
 /** Timers you advance by hand, so every rule is checked without waiting six seconds. */
 function fakeTimers() {
@@ -111,5 +111,66 @@ describe("DelayedSends: undo is a delayed send, nothing is recorded unless kept"
     sends.schedule("a");
     clock.advance(UNDO_MS);
     expect(sent).toEqual(["a"]);
+  });
+
+  it("sends with the latest callback, also what was already waiting", () => {
+    const { clock, sent, sends } = setup();
+    const later: string[] = [];
+    sends.schedule("a");
+    sends.sendWith((id) => later.push(id));
+    clock.advance(UNDO_MS);
+    expect(sent).toEqual([]);
+    expect(later).toEqual(["a"]);
+  });
+});
+
+describe("onLeaving: what still waits is sent before the page goes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function page() {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    const { sent, sends } = setup();
+    return { win, doc, sent, sends, stop: onLeaving(() => sends.flush()) };
+  }
+
+  it("a full load sends at `beforeunload`, while the page can still make a request", () => {
+    const { win, sent, sends } = page();
+    sends.schedule("a");
+    win.dispatchEvent(new Event("beforeunload"));
+    expect(sent).toEqual(["a"]);
+    // The later event finds nothing waiting: never sent twice.
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("a browser that never says `beforeunload` sends at `pagehide`", () => {
+    const { win, sent, sends } = page();
+    sends.schedule("a");
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("the app put away sends; coming back does not", () => {
+    const { doc, sent, sends } = page();
+    sends.schedule("a");
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(sent).toEqual([]);
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(sent).toEqual(["a"]);
+  });
+
+  it("stops listening when asked", () => {
+    const { win, doc, sent, sends, stop } = page();
+    stop();
+    sends.schedule("a");
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    win.dispatchEvent(new Event("beforeunload"));
+    win.dispatchEvent(new Event("pagehide"));
+    expect(sent).toEqual([]);
   });
 });

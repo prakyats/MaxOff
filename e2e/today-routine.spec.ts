@@ -23,8 +23,8 @@ import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../sr
  * this file runs in the working-hours projects (playwright.config.ts WORKING_HOURS_SPECS: alone,
  * after the rest, one test at a time, 1280 then 375 then 430 px), with the hours on for each test
  * and back off after it, as `working-hours.spec.ts`. Each project adds two people of its own, who
- * joined before today (the hours read leaves out a first day), with a routine day each; nothing here
- * approves a day for good.
+ * joined before today (the hours read leaves out a first day), with a routine day each, and removes
+ * them with their days.
  */
 
 const PASSWORD = "today-routine-local-password";
@@ -154,6 +154,23 @@ test.describe("v3.2 the Owner's Today: the routine days", () => {
     // Past the 6 s the send would have gone: nothing went.
     await page.waitForTimeout(6500);
     expect(await states(ids)).toEqual(["pending_review", "pending_review"]);
+  });
+
+  test("Approve n days, then the page is reloaded within 6 s: every day is approved", async ({
+    page,
+  }, info) => {
+    const ids = await routineDays(info);
+    await page.goto("/today");
+    await hydrated(page);
+    await (await routineRow(page)).locator('[data-slot="routine-days-approve-all"]').click();
+    const sheet = page.getByRole("alertdialog");
+    await sheet.getByRole("button", { name: /^Approve \d+ days$/ }).click();
+    await expect(page.locator('[data-slot="routine-days-row"]')).toHaveAttribute(
+      "data-state",
+      "approved",
+    );
+    await page.reload();
+    await expect.poll(() => states(ids)).toEqual(["approved", "approved"]);
   });
 
   test("no accidental taps: every target 44 px tall, 12 px between two row buttons", async ({
