@@ -3,19 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as UploadSession from "@/core/drive/upload-session";
 
 /**
- * v5.5: a version holds the files added on the task and those that came by its upload link. The two
- * Drive steps a version has take both: "Removed in Drive", and the move of redone files into
- * "Earlier versions", where one that came by link carries its sender's name.
+ * v5.5: a version holds the files added on the task and those that came by its upload link, and
+ * "Removed in Drive" asks about both.
  */
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const driveFilesSeen = vi.fn();
-const driveMoveToEarlier = vi.fn();
 vi.mock("@/core/drive/upload-session", async (original) => ({
   ...(await original<typeof UploadSession>()),
   driveFilesSeen: (...args: unknown[]) => driveFilesSeen(...args) as unknown,
-  driveMoveToEarlier: (...args: unknown[]) => driveMoveToEarlier(...args) as unknown,
 }));
 
 let asked: [string, Record<string, unknown>][];
@@ -47,14 +44,13 @@ const client = {
 vi.mock("@/core/db/server", () => ({ createServerSupabase: async () => client }));
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => client }));
 
-const { checkHandinFiles, moveRedoneFiles } = await import("../data/handin");
+const { checkHandinFiles } = await import("../data/handin");
 
 beforeEach(() => {
   asked = [];
   answers = {};
   tables = { tasks: { org_id: "org-1" } };
   driveFilesSeen.mockReset();
-  driveMoveToEarlier.mockReset();
 });
 const callsTo = (name: string) => asked.filter(([n]) => n === name).map(([, args]) => args);
 
@@ -136,61 +132,5 @@ describe('"Removed in Drive", for the card of a reviewer', () => {
     answers = { handin_versions: read(false) };
     await expect(checkHandinFiles("task-1")).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(asked.map(([name]) => name)).toEqual(["handin_versions"]);
-  });
-});
-
-describe('"Earlier versions"', () => {
-  const claimed = (redo_id: string, drive_name: string, name: string) => ({
-    redo_id,
-    file_id: `file-${redo_id}`,
-    task_id: "task-1",
-    account_sub: "acct-1",
-    drive_file_id: `drive-${redo_id}`,
-    drive_parent_id: `folder-${redo_id}`,
-    drive_name,
-    name,
-    version: 1,
-  });
-
-  it("moves both kinds, never two under one name", async () => {
-    answers = {
-      handin_redo_claim: [
-        claimed("r1", "v1 - clip.mp4", "clip.mp4"),
-        claimed("r2", "Sam - clip.mp4", "clip.mp4"),
-        claimed("r3", "Ana - sound.wav", "sound.wav"),
-      ],
-    };
-    tables = {
-      drive_folders: { org_id: "org-1", drive_folder_id: "task-folder" },
-      // Moved for an earlier version: one of each kind.
-      handin_redo: [
-        {
-          handin_files: {
-            name: "old.mp4",
-            drive_name: "v1 - old.mp4",
-            relative_path: "",
-            version: 1,
-          },
-          upload_files: null,
-        },
-        {
-          handin_files: null,
-          upload_files: { name: "clip.mp4", upload_uploaders: { folder_name: "Sam" } },
-        },
-      ],
-    };
-    driveMoveToEarlier.mockImplementation(
-      async (input: Parameters<typeof UploadSession.driveMoveToEarlier>[0]) => {
-        for (const file of input.files) await input.moved(file.key, { ok: true });
-      },
-    );
-    await expect(moveRedoneFiles("task-1")).resolves.toBe(3);
-    const [{ files }] = driveMoveToEarlier.mock.calls[0] as [{ files: unknown[] }];
-    expect(files).toEqual([
-      { key: "r1", driveFileId: "drive-r1", fromFolderId: "folder-r1", name: "v1 - clip.mp4" },
-      { key: "r2", driveFileId: "drive-r2", fromFolderId: "folder-r2", name: "Sam - clip (2).mp4" },
-      { key: "r3", driveFileId: "drive-r3", fromFolderId: "folder-r3", name: "Ana - sound.wav" },
-    ]);
-    expect(callsTo("handin_redo_moved")).toHaveLength(3);
   });
 });

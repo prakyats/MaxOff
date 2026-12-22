@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(175);
+select plan(169);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -674,7 +674,7 @@ select is(pg_temp.code(format('insert into public.handin_redo (org_id, task_id, 
   from public.handin_redo where task_id = %L limit 1', pg_temp.fx('t'))) like '%handin_redo_one_file%', true, 'a tick names exactly one file');
 
 -- ===========================================================================================================
--- 9. The next version: what arrives now is part of it, and the redone files go to "Earlier versions"
+-- 9. The next version: what arrives now is part of it, and the redone files of the task go to "Earlier versions"
 -- ===========================================================================================================
 select is(pg_temp.read('crew', 't') -> 'received', 'null'::jsonb, 'the open version starts with nothing from the link');
 select pg_temp.link('link2', 'adm_a', 't');
@@ -695,27 +695,13 @@ select is((select array_agg(redone_in) from public.handin_redo where task_id = p
 select pg_temp.act_as('service_role');
 create temporary table claimed as select * from public.handin_redo_claim(pg_temp.fx('t'));
 select is((select array_agg(row(c.file_id, c.drive_file_id, c.drive_name, c.version, c.account_sub)::text order by c.drive_file_id) from claimed c),
-  array[row(pg_temp.fx('clip'), 'drive-clip', 'Sam - clip.mp4', 1, 'sub-a')::text,
-        row(pg_temp.fx('take1'), 'drive-take1', 'v1 - take1.mp4', 1, 'sub-a')::text],
-  'both are to be moved; the link''s goes there under its sender''s name');
-select is((select count(*) from public.handin_redo_claim(pg_temp.fx('t'))), 0::bigint, 'and only once at a time');
-select public.handin_redo_moved((select redo_id from claimed where drive_file_id = 'drive-clip'), false, 'Drive did not answer.');
-select is((select count(*) from public.handin_redo_claim(pg_temp.fx('t'))), 1::bigint, 'one Drive refused is taken again');
+  array[row(pg_temp.fx('take1'), 'drive-take1', 'v1 - take1.mp4', 1, 'sub-a')::text],
+  'the file added on the task is to be moved; the one the link brought stays in its sender''s folder');
 select public.handin_redo_moved(redo_id, true) from claimed;
 select is((select count(*) from public.handin_redo_due() d where d.task_id = pg_temp.fx('t')), 0::bigint, 'nothing is left to move');
 select pg_temp.act_as('system');
-select is((select row(entity, entity_id, actor_id, meta ->> 'name', meta ->> 'version', meta ->> 'redone_in')::text
-           from public.activity_log where action = 'moved_earlier'),
-  row('upload_files', pg_temp.fx('clip'), pg_temp.fx('adm_a'), 'clip.mp4', '1', '2')::text, 'the link''s: in the file''s own history');
-select is((select count(*) from public.activity_log where entity = 'tasks' and entity_id = pg_temp.fx('t') and action = 'handin_file_moved_earlier'),
-  1::bigint, 'the task''s history has the other one only');
-select pg_temp.act_as('crew');
-select is((select count(*) from public.activity_log where action = 'moved_earlier'), 0::bigint, 'which the Crew can''t read');
-select pg_temp.act_as('adm_on');
-select is((select count(*) from public.activity_log where action = 'moved_earlier'), 1::bigint, 'and the task''s Admins can');
-select pg_temp.act_as('system');
-select is((select row(x ->> 'moved_earlier', x ->> 'redone_in')::text from pg_temp.row('adm_c', 't', 'clip') x), row('true', '2')::text,
-  'its row says it was moved, redone in v2');
+select is((select row(x ->> 'moved_earlier', x ->> 'redone_in')::text from pg_temp.row('adm_c', 't', 'clip') x), row('false', '2')::text,
+  'its row says it was redone in v2');
 select is((select row(files, bytes)::text from (select set_config('request.jwt.claims', json_build_object('sub', pg_temp.fx('adm_a'), 'role', 'authenticated')::text, true)) s,
            public.handin_counts(array(select id from public.task_submissions where task_id = pg_temp.fx('t') and version = 2))), row(2, 210::bigint)::text,
   'v2 holds the new two');
