@@ -14,10 +14,9 @@ import { TypeDot } from "./calendar-chip";
  * The Crew on a day opened from the month, for the Owner and Admins (v6.0 "Admin calendar"; the
  * approved samples, which stay until the Soft look: owner, 22 Dec 2026; the Day's own lists are
  * `CrewLists`; PERMISSIONS §2 "Availability of others"): who is **Busy** (the person, the task's type
- * with its colour's
- * dot, the time and who booked it, never a title, a client or a location: the data holds none),
- * who is **On leave**, who has a **Leave requested** and who is **Free**. "Everyone is available"
- * stands alone, and only when nobody is busy, on leave or waiting on a request. Two looks:
+ * with its colour's dot, the time and who booked it, never a title, a client or a location: the data
+ * holds none), who is **On leave** and who is **Free**. "Everyone is available" stands alone, and only
+ * when nobody is busy, on leave or waiting on a request. Two looks:
  * - `table`: the laptop's day popup, a bordered table of one-line rows (name · type · time · booked
  *   by); the popup is as wide as the table needs, up to 720 px, and a cell wraps only past that;
  * - `phone`: the phone's day sheet, "Crew busy · n" as a card of two-line rows, then "On leave ·

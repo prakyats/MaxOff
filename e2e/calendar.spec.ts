@@ -2988,6 +2988,56 @@ test.describe("a deadline moved earlier by someone else (6b.12)", () => {
 });
 
 /**
+ * Back from a task keeps the day that was chosen (22 Dec 2026: it showed the day the calendar had
+ * opened on, though the address still held the chosen one). A day of the same month is written to the
+ * address only, so the page that Back brings back must take its day from there.
+ */
+for (const role of ["owner", "staff"] as const) {
+  test.describe(`back from a day's task, as ${role}`, () => {
+    test.use({ storageState: storageStateFor(role) });
+
+    test("the day that was tapped is on screen again, not the one the calendar opened on", async ({
+      page,
+    }, info) => {
+      const { prefix, day, shoot } = await agendaDay(info);
+      // Opened on another day of its week and month, as a person would then move to it.
+      const monday = (date: string) => addISTDays(date, -((istWeekday(date) + 6) % 7));
+      const away = [1, -1, 2, -2, 3, -3].find((offset) => {
+        const date = addISTDays(day, offset);
+        return date.slice(0, 7) === day.slice(0, 7) && monday(date) === monday(day);
+      })!;
+      if (isPhone(info)) {
+        await runInstalled(page);
+        await page.goto(`/calendar?date=${addISTDays(day, away)}`);
+        await hydrated(page);
+        await dayBox(page, day).click();
+      } else {
+        await page.goto(`/calendar?view=day&date=${addISTDays(day, away)}`);
+        await hydrated(page);
+        for (let step = 0; step < Math.abs(away); step += 1) {
+          await page.keyboard.press(away > 0 ? "ArrowLeft" : "ArrowRight");
+        }
+      }
+      await expect(detail(page)).toHaveAttribute("data-date", day);
+      const task = eventOf(
+        page.locator(
+          isPhone(info) ? '[data-slot="calendar-phone"]' : '[data-slot="calendar-laptop"]',
+        ),
+        shoot,
+      ).first();
+      await task.click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${shoot.id}$`));
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`/calendar\\?.*date=${day}$`));
+      await hydrated(page);
+      await expect(detail(page)).toHaveAttribute("data-date", day);
+      await expect(task).toBeVisible();
+      await removeTasksTitled(prefix);
+    });
+  });
+}
+
+/**
  * Tasks vs client work (SCOPE §6, the approved calendar sample): a task is a filled chip, a client
  * deliverable an outlined one with the client first, after the tasks; every chip is one line,
  * however long its words (a 60-character title and client name); the Owner's All · Tasks · Client

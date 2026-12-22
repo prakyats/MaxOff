@@ -90,6 +90,21 @@ export function calendarHref(query: CalendarQuery, today: ISODate): string {
   return parts.length === 0 ? "/calendar" : `/calendar?${parts.join("&")}`;
 }
 
+/**
+ * The day on screen as the calendar is drawn: the address's (`date`, or none for today) while it is in
+ * the month read. On Back the page returns as it was first read, and a day chosen since in its month is
+ * only in the address (`replaceViewAddress`): without it, Back from that day's task showed the first day
+ * again (22 Dec 2026).
+ */
+export function openingDay(
+  read: Pick<CalendarQuery, "date">,
+  address: string | null,
+  today: ISODate,
+): ISODate {
+  const day = address && isISODate(address) ? address : today;
+  return monthOf(day) === monthOf(read.date) ? day : read.date;
+}
+
 /** Whether any filter narrows the calendar. */
 export function hasFilters(query: CalendarQuery): boolean {
   return (

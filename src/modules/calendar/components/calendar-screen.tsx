@@ -2,7 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   type MouseEvent,
   type PointerEvent,
@@ -40,6 +40,7 @@ import {
   type MonthGrid as Grid,
   monthLabel,
   monthOf,
+  openingDay,
   weekLabel,
   weekOf,
 } from "../domain/calendar";
@@ -183,7 +184,8 @@ export function CalendarScreen({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [size, setSize] = useState<CalendarSize>(OPENING_SIZE);
-  const [selected, setSelected] = useState<ISODate>(query.date);
+  const address = useSearchParams().get("date");
+  const [selected, setSelected] = useState<ISODate>(() => openingDay(query, address, today));
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
