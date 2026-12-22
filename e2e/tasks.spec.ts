@@ -689,34 +689,96 @@ test.describe("staff tasks, the flows", () => {
       ).toHaveCount(1);
     });
 
-    test("their day's check never moves the form when it answers (tasks.spec:692 on run 50603928513)", async ({
-      page,
-    }, info) => {
-      test.skip(info.project.name !== "desktop", "the laptop dialog");
+    // "Checking their day…" once had a line of its own, which left as the answer landed: a click aimed
+    // at Reminders hit the field below (the next test, red on #240's run 50603928513).
+    test("their day's check never moves the form, at any text size", async ({ page }, info) => {
+      test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
+      const staff = person("staff", info);
+      const staffId = await memberIdOf(staff.email);
       await page.goto("/tasks");
       await page.getByRole("button", { name: "New task" }).click();
       const dialog = formDialog(page);
       await chooseTaskType(page, dialog, "Normal");
       await openMoreOptions(dialog);
-      await addTaskPeople(page, dialog, [person("staff", info).name]);
-      // Hold the form's server calls, so "Checking their day…" is on screen while we measure.
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      await page.route("**/tasks*", async (route) => {
-        if (route.request().method() === "POST") await held;
-        await route.continue();
-      });
-      await dialog.getByLabel("Deadline").fill(workingDay(22));
+      await addTaskPeople(page, dialog, [staff.name]);
       const summary = dialog.locator('[data-slot="reminder-summary"]');
-      await expect(dialog.locator('[data-slot="task-checking"]')).toBeVisible();
-      const before = (await summary.boundingBox())!.y;
-      release();
-      await expect(dialog.locator('[data-slot="task-checking"]')).toHaveCount(0);
-      // Answered: the line keeps its place, and what is below it stays where it was.
-      await expect.poll(async () => (await summary.boundingBox())!.y).toBe(before);
+      const checking = dialog.locator('[data-slot="task-checking"]');
+      const hint = dialog.locator('[data-slot="assign-hint"]');
+      const people = dialog.locator('[data-slot="task-assignees"]');
+      const topOf = async (part: Locator) => (await part.boundingBox())!.y;
+      const footOf = async (part: Locator) => {
+        const box = (await part.boundingBox())!;
+        return box.y + box.height;
+      };
+      const CHECK = "**/api/tasks/availability*";
+      // Three days apart: closer, both can land on the same Monday, and typing the same date again
+      // starts no check.
+      const days = [workingDay(22), workingDay(25)];
+
+      let round = 0;
+      for (const [size, count] of [
+        ["100%", 1],
+        ["200%", 1],
+        ["100%", 2],
+      ] as const) {
+        await page.evaluate((percent) => {
+          document.documentElement.style.fontSize = percent;
+        }, size);
+        // Two on a laptop's row: a chip that grew as the answer landed moved the form as well.
+        if (count === 2) await addTaskPeople(page, dialog, [person("coord", info).name]);
+        for (const answer of ["free", "on leave", "no answer"] as const) {
+          // The check's answer is held, so "Checking their day…" is on screen while we measure.
+          let release: () => void = () => undefined;
+          const held = new Promise<void>((resolve) => (release = resolve));
+          await page.route(CHECK, async (route) => {
+            await held;
+            if (answer === "no answer") return route.fulfill({ status: 503 });
+            const response = await route.fetch();
+            const body = (await response.json()) as {
+              data: {
+                memberId: string;
+                leave: string | null;
+                openTasksDue: number;
+                eventBlocks: unknown[];
+              }[];
+            };
+            for (const row of body.data) {
+              // Nothing else on their day, whatever other tests left there.
+              row.openTasksDue = 0;
+              row.eventBlocks = [];
+              row.leave = answer === "on leave" && row.memberId === staffId ? "leave" : null;
+            }
+            return route.fulfill({ response, json: body });
+          });
+          const where = `${size}, ${count} on it, ${answer}`;
+          const rest = await topOf(summary);
+          await dialog.getByLabel("Deadline").fill(days[round++ % 2]!);
+          await expect(checking).toBeVisible();
+          const before = await topOf(summary);
+          // Setting the date may give two chips a second row at once, never later.
+          if (count === 1) expect(before, `${where}: moved as it began`).toBe(rest);
+          release();
+          await expect(checking).toHaveCount(0);
+          await expect(dialog.locator('[data-slot="task-warning"]')).toHaveCount(
+            answer === "on leave" ? 1 : 0,
+          );
+          await expect(dialog.locator('[data-slot="task-check-failed"]')).toHaveCount(
+            answer === "no answer" ? 1 : 0,
+          );
+          expect(await topOf(summary), `${where}: moved as it answered`).toBe(before);
+          // Nothing to say: the hint is back, and no blank line is left under it.
+          if (answer === "free") {
+            await expect(hint).toBeVisible();
+            expect(await footOf(people), `${where}: a gap under the hint`).toBeCloseTo(
+              await footOf(hint),
+              0,
+            );
+          }
+          await page.unroute(CHECK);
+        }
+      }
       await summary.click();
       await expect(summary).toHaveAttribute("aria-expanded", "true");
-      await page.unroute("**/tasks*");
     });
 
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({

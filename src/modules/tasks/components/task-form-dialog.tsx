@@ -90,6 +90,7 @@ import {
 import {
   chosenLine,
   chosenOwnerLine,
+  PICKER_CHIP_LABELS,
   pickerList,
   pickerRowOf,
   dayOffNote,
@@ -828,6 +829,42 @@ function TaskForm({
     />
   );
 
+  // What the check says of the people picked; nothing once it finds everyone free.
+  const dayCheck =
+    draft.assigneeIds.length === 0 ? null : checking ? (
+      <p className="text-muted-foreground flex items-center gap-1.5" data-slot="task-checking">
+        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+        Checking their day…
+      </p>
+    ) : answered?.failed ? (
+      <p className="text-muted-foreground" data-slot="task-check-failed">
+        Their day could not be checked. You can still save.
+      </p>
+    ) : warnings.length > 0 ? (
+      <ul className="flex flex-col gap-1" data-slot="task-warnings">
+        {warnings.map((warning) => (
+          <li
+            key={`${warning.memberId}-${warning.kind}`}
+            data-slot="task-warning"
+            data-kind={warning.kind}
+            data-member={warning.memberId}
+            className="text-attention flex items-start gap-1.5"
+          >
+            <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>
+              {/* An overlap reads as one sentence ("Ravi clashes with Shoot …"; owner, 10 Dec
+                  2026); the others as "Ravi: On leave on Mon 14 Dec". */}
+              <span className="font-medium">
+                {nameOf(warning.memberId)}
+                {warning.kind === "overlap" ? "" : ":"}
+              </span>{" "}
+              {warning.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
   // An event's deadline: the end of the event until it is set by hand (v6.0).
   const followed = isEvent && draft.dueFollowsEvent ? eventDeadline(draft, systemClock()) : null;
   const deadlineSet = isISODate(draft.dueDate) && isISTTime(draft.dueTime);
@@ -1069,6 +1106,13 @@ function TaskForm({
                 {draft.assigneeIds.map((id) => {
                   const name = nameOf(id);
                   const short = check === "ready" ? (pickerRowOf(list, id)?.short ?? "") : "";
+                  // The word's room, kept while their day is not known yet: a chip that gained "Free"
+                  // could push "Add a person" to a new row as the answer landed. Not for the Owner
+                  // or a freelancer: no word ever comes beside them.
+                  const waits =
+                    (check === "checking" || check === "failed") &&
+                    id !== ownerId &&
+                    people.get(id)?.engagement !== "freelance";
                   return (
                     <li
                       key={id}
@@ -1089,6 +1133,10 @@ function TaskForm({
                           data-slot="task-assignee-status"
                         >
                           {short}
+                        </span>
+                      ) : waits ? (
+                        <span className="invisible shrink-0 text-xs" aria-hidden>
+                          {PICKER_CHIP_LABELS.free}
                         </span>
                       ) : null}
                       <Button
@@ -1123,79 +1171,37 @@ function TaskForm({
                 <ErrorText slot="field-error">{errors.assigneeIds}</ErrorText>
               ) : null}
               {draft.assigneeIds.length > 1 ? (
-                <FormField label="Primary owner" hint="Marks it done.">
+                <FormField label="Primary owner">
                   {(control) => (
-                    <Select
-                      value={draft.primaryOwnerId}
-                      onValueChange={(value) => update({ primaryOwnerId: value })}
-                    >
-                      <SelectTrigger
-                        id={control.id}
-                        className="w-full"
-                        aria-describedby={control["aria-describedby"]}
+                    <>
+                      <Select
+                        value={draft.primaryOwnerId}
+                        onValueChange={(value) => update({ primaryOwnerId: value })}
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {draft.assigneeIds.map((id) => (
-                          <SelectItem key={id} value={id}>
-                            {nameOf(id)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                        <SelectTrigger
+                          id={control.id}
+                          className="w-full"
+                          aria-describedby={`${control.id}-line`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {draft.assigneeIds.map((id) => (
+                            <SelectItem key={id} value={id}>
+                              {nameOf(id)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <PeopleLine id={`${control.id}-line`} hint="Marks it done.">
+                        {dayCheck}
+                      </PeopleLine>
+                    </>
                   )}
                 </FormField>
               ) : (
                 // PP-forms-6: one short line; the freelancer's coordinator rule is in the guide.
-                <p className="text-muted-foreground text-xs" data-slot="assign-hint">
-                  The primary owner marks it done.
-                </p>
-              )}
-              {warnings.length > 0 ? (
-                <ul className="flex flex-col gap-1" data-slot="task-warnings">
-                  {warnings.map((warning) => (
-                    <li
-                      key={`${warning.memberId}-${warning.kind}`}
-                      data-slot="task-warning"
-                      data-kind={warning.kind}
-                      data-member={warning.memberId}
-                      className="text-attention flex items-start gap-1.5 text-xs"
-                    >
-                      <AlertTriangleIcon className="mt-px size-3.5 shrink-0" aria-hidden />
-                      <span>
-                        {/* An overlap reads as one sentence ("Ravi clashes with Shoot …"; owner,
-                            10 Dec 2026); the others as "Ravi: On leave on Mon 14 Dec". */}
-                        <span className="font-medium">
-                          {nameOf(warning.memberId)}
-                          {warning.kind === "overlap" ? "" : ":"}
-                        </span>{" "}
-                        {warning.text}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {/* Their day's check keeps its one line once it has begun, answered or not:
-                  "Checking their day…" leaving moved everything under it up as the answer
-                  landed, so a click aimed at Reminders hit the field below (20 Dec 2026). */}
-              {draft.assigneeIds.length === 0 || !needsCheck ? null : checking ? (
-                <p
-                  className="text-muted-foreground flex min-h-4 items-center gap-1.5 text-xs"
-                  data-slot="task-checking"
-                >
-                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                  Checking their day…
-                </p>
-              ) : answered?.failed ? (
-                <p
-                  className="text-muted-foreground flex min-h-4 items-center text-xs"
-                  data-slot="task-check-failed"
-                >
-                  Their day could not be checked. You can still save.
-                </p>
-              ) : (
-                <p aria-hidden className="min-h-4" data-slot="task-checked" />
+                <PeopleLine hint="The primary owner marks it done.">{dayCheck}</PeopleLine>
               )}
             </fieldset>
           ) : null}
@@ -1518,6 +1524,23 @@ function TaskForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/**
+ * The line under the people: who marks the task done and, in its place, their day's check and what
+ * it found. A line of the check's own came and went, and everything under it moved as the answer
+ * landed: a click aimed at Reminders hit the field below (20 Dec 2026). The hint keeps its room
+ * while it is unseen, so nothing moves at large text either; only more to read makes it taller.
+ */
+function PeopleLine({ id, hint, children }: { id?: string; hint: string; children: ReactNode }) {
+  return (
+    <div id={id} className="grid grid-cols-1 items-start text-xs *:col-start-1 *:row-start-1">
+      <p className={cn("text-muted-foreground", children && "invisible")} data-slot="assign-hint">
+        {hint}
+      </p>
+      {children}
+    </div>
   );
 }
 

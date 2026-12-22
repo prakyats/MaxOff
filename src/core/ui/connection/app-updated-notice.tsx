@@ -9,12 +9,15 @@ import {
   APP_UPDATED_DESCRIPTION,
   APP_UPDATED_TITLE,
   deploymentChanged,
+  isLostChunkError,
   isStaleDeployError,
+  serverRunsAnotherBuild,
 } from "@/core/ui/action/stale-deploy";
 import { LAZY_FAILED_EVENT } from "@/core/ui/lazy/lazy-failed";
 import { Button } from "@/core/ui/primitives/button";
 
-import { announceAppUpdated, announceIfStale, useAppUpdated } from "./app-updated";
+import { announceAppUpdated, useAppUpdated } from "./app-updated";
+import { lostParts } from "./lost-parts";
 
 /** The deployment check on return runs at most this often: a glance away costs nothing. */
 export const DEPLOYMENT_CHECK_MIN_INTERVAL_MS = 60_000;
@@ -27,11 +30,12 @@ export const DEPLOYMENT_CHECK_MIN_INTERVAL_MS = 60_000;
  * Reload (ADR-0015) that reloads the same address. It never reloads by itself, so whatever
  * someone is typing stays until they choose, and it never re-sends anything.
  *
- * It turns on from three places: `useAction` when an action was not found on the server; this
- * component's own listeners for a stale error that reached the window (a chunk load, an action
- * called outside `useAction`, or a lazy part's caught import told through `reportLazyFailure`);
- * and, when the tab comes back into view, a no-store `GET /api/deployment` whose id differs from
- * the page's `<html data-dpl-id>`. Not a layer and
+ * It turns on from four places: `useAction` when an action was not found on the server; this
+ * component's own listeners for a stale error that reached the window (an action called outside
+ * `useAction`); a part of the page whose code did not load, told by its loader
+ * (`reportLazyFailure`) or by the window, once the server says it runs another build
+ * (`lost-parts.ts`); and, when the tab comes back into view, a no-store `GET /api/deployment` whose
+ * id differs from the page's `<html data-dpl-id>` (it does not fire yet, see below). Not a layer and
  * never a history entry (§14.2): back still does what it did. It sits above every layer and
  * takes taps through a modal's blocked page (`pointer-events-auto`), so Reload works even with
  * the Save confirmation still open over the form.
@@ -40,13 +44,28 @@ export function AppUpdatedNotice() {
   const updated = useAppUpdated();
 
   useEffect(() => {
-    const onError = (event: ErrorEvent) => {
-      if (isStaleDeployError(event.error ?? { message: event.message })) announceAppUpdated();
+    const parts = lostParts({
+      // This page's own build. Next takes `<html data-dpl-id>` off the page as it starts and keeps
+      // the id here, so the check on return below, which reads the attribute, does not fire yet
+      // (IDEAS, 22 Dec 2026).
+      ask: () => serverRunsAnotherBuild(process.env.NEXT_DEPLOYMENT_ID),
+      announce: announceAppUpdated,
+      online: () => navigator.onLine,
+      now: () => systemClock().getTime(),
+    });
+    const hear = (error: unknown) => {
+      if (isLostChunkError(error)) parts.lost();
+      else if (isStaleDeployError(error)) announceAppUpdated();
     };
-    const onRejection = (event: PromiseRejectionEvent) => {
-      if (isStaleDeployError(event.reason)) announceAppUpdated();
+    const onError = (event: ErrorEvent) => hear(event.error ?? { message: event.message });
+    const onRejection = (event: PromiseRejectionEvent) => hear(event.reason);
+    const onLazyFailed = (event: Event) => {
+      const error = (event as CustomEvent<unknown>).detail;
+      hear(error);
+      // Its loader caught it, so nobody else hears it. A file that did not load is no news; a part
+      // that broke as it loaded goes where any uncaught error goes (Sentry listens on the window).
+      if (!isStaleDeployError(error)) reportError(error);
     };
-    const onLazyFailed = (event: Event) => announceIfStale((event as CustomEvent<unknown>).detail);
     let lastCheck = 0;
     const check = async () => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
@@ -65,12 +84,14 @@ export function AppUpdatedNotice() {
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     window.addEventListener(LAZY_FAILED_EVENT, onLazyFailed);
+    window.addEventListener("online", parts.backOnline);
     document.addEventListener("visibilitychange", check);
     window.addEventListener("focus", check);
     return () => {
       window.removeEventListener("error", onError);
       window.removeEventListener("unhandledrejection", onRejection);
       window.removeEventListener(LAZY_FAILED_EVENT, onLazyFailed);
+      window.removeEventListener("online", parts.backOnline);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("focus", check);
     };

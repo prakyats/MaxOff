@@ -18,9 +18,9 @@ import { wallClock } from "./run-state";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("signed out", () => {
-  test("the sign-in page runs its scripts without an error (no __name, 20 Dec 2026)", async ({
-    page,
-  }) => {
+  // The Worker's own "__name is not defined" (20 Dec 2026) never shows here: only wrangler's bundle
+  // had it. `tests/wrangler-keep-names.test.ts` holds that, and the smoke walk on a preview.
+  test("the sign-in page runs its scripts without an error", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {

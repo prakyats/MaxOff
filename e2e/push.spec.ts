@@ -336,8 +336,14 @@ test.describe("Web Push", () => {
     await expect(page).toHaveURL(/\/me$/);
     const row = page.locator('[data-slot="push-device-row"]');
     await expect(row).toHaveAttribute("data-state", "elsewhere");
+    // The list below has looked for this device too: the other one offers its Remove.
+    await expect(page.locator('[data-slot="device-remove"]')).toBeVisible();
     await row.locator('[data-slot="push-enable"]').click();
     await expect(row).toHaveAttribute("data-state", "here");
+    // It joins the list as this device at once, never as one to remove.
+    const mine = page.locator('[data-slot="device-row"][data-here="true"]');
+    await expect(mine).toContainText("This device");
+    await expect(mine.locator('[data-slot="device-remove"]')).toHaveCount(0);
     await page.locator('[data-slot="push-test"]').click();
     await expect(page.locator('[data-slot="push-test-outcome"]')).toHaveText("Sent to 2 devices");
     await expect(page).toHaveURL(/\/me$/);
