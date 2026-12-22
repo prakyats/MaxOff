@@ -18,7 +18,8 @@ Sentry in one request when the app is put away.
 | Rules (pure) | `src/core/observability/screen-speed.ts` |
 | Browser half, loaded with the Sentry SDK | `src/core/observability/screen-speed-sdk.ts`, `client-sdk.ts`, `options.ts` |
 | What a move says about itself | `NAV_ARRIVED_EVENT` in `core/ui/navigation/attributes.ts`, `nav-progress.tsx` |
-| Tests | `screen-speed.test.ts`, `screen-speed-sdk.test.ts` (through the real SDK), `e2e/phone-speed.spec.ts` |
+| Per-tap session requests off | `BROWSER_UNUSED_INTEGRATIONS` in `client-sdk.ts` (its own commit) |
+| Tests | `screen-speed.test.ts`, `screen-speed-sdk.test.ts` (through the real SDK), `client-sdk.test.ts`, `e2e/phone-speed.spec.ts` |
 
 ## Why not `phase-v70`'s version (`web-vitals.ts`)
 - Google's LCP and TTFB exist only for a full page load. In the installed app nearly every screen opens by a tap, so

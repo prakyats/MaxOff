@@ -14,6 +14,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   which one), the MaxOff version, how it was opened, and whether the server had been asleep.
 - **Nobody is named.** No name, member, role, record, search text or IP address is sent, and the times can't be matched
   to an error report. Sentry keeps them 30 days.
+- **Less sent on every tap.** The error reporter used to send two small requests each time a screen opened, with the
+  member's id and the time. Nothing used them; they are switched off. Errors are reported exactly as before.
 
 **What the Crew will notice:** nothing.
 
