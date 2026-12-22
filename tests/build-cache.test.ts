@@ -44,7 +44,8 @@ describe("main's build cache", () => {
       .slice(save.indexOf("\n    steps:\n"))
       .split("\n      - ");
     expect(checkout).toContain("actions/checkout");
-    expect(first).toContain("id: first\n        run: scripts/pull-request-tests-running.sh");
+    expect(first).toContain("\n        id: first\n");
+    expect(first).toContain("\n        run: scripts/pull-request-tests-running.sh");
     const again = after.findIndex((step) => step.includes("\n        id: again\n"));
     expect(after[again]).toContain("run: scripts/pull-request-tests-running.sh");
     for (const step of after.slice(0, again + 1)) {
@@ -55,10 +56,25 @@ describe("main's build cache", () => {
     for (const step of rest) expect(step).toContain("if: steps.again.outputs.free == 'true'");
   });
 
+  it("gives its token to the two questions alone: the build's environment ends up in the cache", () => {
+    const token = "GH_TOKEN: ${{ github.token }}";
+    const [job, ...steps] = save.split("\n      - ");
+    expect(CACHE.slice(0, CACHE.indexOf("\njobs:\n"))).not.toMatch(/token/i);
+    expect(job!.replace(/^ *#.*$/gm, "")).not.toMatch(/token/i);
+    for (const step of steps) {
+      const asks = step.includes("run: scripts/pull-request-tests-running.sh");
+      if (asks) expect(step).toContain(`\n        env:\n          ${token}\n`);
+      else expect(step).not.toMatch(/token|secrets\./i);
+    }
+    expect(save.split(token)).toHaveLength(3);
+    // The token may only read.
+    expect(save).toContain("    permissions:\n      contents: read\n      actions: read\n");
+  });
+
   describe("whether a pull request is being tested", () => {
     const ask = readFileSync("scripts/pull-request-tests-running.sh", "utf8");
     /** The runs GitHub lists for each status; the step's own `--jq` is applied to them. */
-    const answer = (runs: Record<string, string[]>, down = false) =>
+    const answer = (runs: Record<string, string[]>, down = false, minutes = 5) =>
       runScript(
         ask,
         { GITHUB_REPOSITORY: "o/r" },
@@ -74,12 +90,18 @@ case "$status" in
 ${Object.entries(runs)
   .map(
     ([status, events]) =>
-      `${status}) body='${JSON.stringify({ workflow_runs: events.map((event) => ({ event })) })}' ;;`,
+      `${status}) body='${JSON.stringify({
+        workflow_runs: events.map((event) => ({
+          event,
+          run_started_at: `@${minutes}`,
+        })),
+      })}' ;;`,
   )
   .join("\n")}
 *) body='{"workflow_runs":[]}' ;;
 esac
-jq -r "$filter" <<<"$body"`,
+started="$(date -u -d "${minutes} minutes ago" +%Y-%m-%dT%H:%M:%SZ)"
+jq -r "$filter" <<<"\${body//@${minutes}/$started}"`,
         },
       );
 
@@ -97,6 +119,12 @@ jq -r "$filter" <<<"$body"`,
         code: 0,
         output: "free=false\n",
       });
+    });
+
+    it("stands aside for a run of up to three hours, and no longer for one that is stuck", () => {
+      const waiting = { queued: ["pull_request"] };
+      expect(answer(waiting, false, 170)).toMatchObject({ code: 0, output: "free=false\n" });
+      expect(answer(waiting, false, 190)).toMatchObject({ code: 0, output: "free=true\n" });
     });
 
     it("stands aside when GitHub does not answer", () => {

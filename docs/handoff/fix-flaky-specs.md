@@ -11,6 +11,7 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 - **`ci.yml`: main does not repeat what its pull request passed.** `changes` has a `tested` answer, asked only when `e2e` is 'false' (push to main, merge commit, the head's own tree, every shard green there); `check` and `db` keep running with every step under `if: … tested != 'true'`, so both end in a real `success`. It rests on the older `e2e` step, which had no test of its own: both are now run against real merges in throwaway repositories, with every case that must run in full (`tests/tested-on-the-pull-request.test.ts`; each rule removed on purpose turns it red). Two holes closed on the reviewer's advice: CI runs only for pull requests aimed at main, and main before the merge must be in the head. `deploy.yml` is untouched.
 - **`build-cache.yml`: main's Next build cache**, for the first run of the next pull request. Stands aside while any CI run but main's own is waiting or running (`scripts/pull-request-tests-running.sh`, asked at the start and before the build).
 - **Two lines about the taps in every run's summary** (`ci-shards.mjs taps`, advisor's idea): the first tap after a page loads, and the one after it.
+- **`loading-screens.spec.ts`** measures once the page's typeface is in, in the helpers every screen goes through.
 
 ## Checked
 
@@ -23,7 +24,7 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 
 - The specs most likely to notice the shared wait (clock, offline, reloads, back; about 40 files): 344 passed at 430 px and 327 at 1280, none failed.
 - The explaining helper costs the taps nothing: with it 40 rows and 40 More taps, median 176 and 88 ms; without it 60 of each, 192 and 96 (in turns, the same machine).
-- An independent review of the whole branch: no must-fix; its three should-fixes and its nits are in.
+- An independent review of the whole branch: no must-fix; its three should-fixes and its nits are in. The advisor's three readers after it (nine real merges replayed): the gate holds; three small changes, in: the cache job's token only in its two questions (Turbopack writes the build's environment into the cache), a stuck run no longer stops the cache for good, and a file moved out of `src/` into `docs/` no longer counts as docs only (`--no-renames`; older than this branch).
 
 ## Lessons
 

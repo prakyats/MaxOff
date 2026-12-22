@@ -46,13 +46,15 @@ jobs:
     permissions:
       contents: read
       actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
+    # No token for the job: Turbopack writes the build's whole environment, values too, into the cache
+    # that the last step saves, and `pnpm install` runs others' scripts. Only the two questions get it.
     steps:
       - uses: actions/checkout@v4
       # Asked twice: a pull request may have been opened while the packages were installed.
       - name: Is a pull request being tested?
         id: first
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/pull-request-tests-running.sh
       # The shards' own path and key (ci.yml), so they find it. Exactly this code's is there already:
       # nothing to do.
@@ -75,6 +77,8 @@ jobs:
       - name: Is one being tested now?
         id: again
         if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/pull-request-tests-running.sh
       - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
         if: steps.again.outputs.free == 'true'

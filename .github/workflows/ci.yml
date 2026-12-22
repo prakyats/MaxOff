@@ -108,10 +108,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          files=$(git diff --name-only "$BASE...$HEAD")
+          # A moved file under both its names: a rename is listed by the new one alone, so a file moved
+          # out of src/ into docs/ would count as docs only.
+          files=$(git diff --no-renames --name-only "$BASE...$HEAD")
           echo "$files"
           if echo "$files" | grep -vqE '^(docs/|screenshots/)|\.md$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"

@@ -1383,8 +1383,18 @@ async function makeFixture(
   };
 }
 
+/**
+ * The app's typeface is in, so text wraps as it will stay. Before it a line stands in the fallback
+ * font, which is narrower or wider: a loading screen measured then had one line where the page had
+ * two (`/today/people` at 430 px, 20 px off; found by the Tasks builder, 23 Dec 2026).
+ */
+async function typefaceIn(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 /** Each point's top (document coordinates) on its first visible match, or null. */
 async function topsOf(page: Page, selectors: Record<string, string>) {
+  await typefaceIn(page);
   return page.evaluate((points) => {
     const tops: Record<string, number | null> = {};
     for (const [name, selector] of Object.entries(points)) {
@@ -1720,6 +1730,7 @@ const WEEK_SCREENS = [
 
 /** Each point's box (document coordinates) on its first visible match, or null. */
 async function boxesOf(page: Page, selectors: Record<string, string>) {
+  await typefaceIn(page);
   return page.evaluate((points) => {
     const boxes: Record<string, { x: number; y: number; width: number } | null> = {};
     for (const [name, selector] of Object.entries(points)) {

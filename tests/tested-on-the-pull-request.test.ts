@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -29,30 +29,87 @@ const CHANGES = jobs(CI).changes!;
 const CHECKS = ["typecheck · lint · format · unit · build", "pgTAP"];
 const pullRequest: Run = { id: 1, event: "pull_request" };
 
-describe("whether main repeats the shards", () => {
-  const decide = script(CHANGES.replace("\n      - id: e2e\n", "\n      - name: e2e\n"), "e2e");
-  const root = mkdtempSync(join(tmpdir(), "merge-"));
-  const git = (repo: string, ...args: string[]) =>
-    execFileSync("git", ["-C", join(root, repo), ...args], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        GIT_AUTHOR_NAME: "t",
-        GIT_AUTHOR_EMAIL: "t@example.test",
-        GIT_COMMITTER_NAME: "t",
-        GIT_COMMITTER_EMAIL: "t@example.test",
-      },
-    }).trim();
-  const commit = (repo: string, file: string, text: string) => {
-    writeFileSync(join(root, repo, file), text);
-    git(repo, "add", "-A");
-    git(repo, "commit", "-qm", `${file}: ${text}`);
+/** Throwaway repositories: the steps' own `git` answers from real commits. */
+const root = mkdtempSync(join(tmpdir(), "merge-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+const git = (repo: string, ...args: string[]) =>
+  execFileSync("git", ["-C", join(root, repo), ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.test",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.test",
+    },
+  }).trim();
+const commit = (repo: string, file: string, text: string) => {
+  mkdirSync(dirname(join(root, repo, file)), { recursive: true });
+  writeFileSync(join(root, repo, file), text);
+  git(repo, "add", "-A");
+  git(repo, "commit", "-qm", `${file}: ${text}`);
+};
+const create = (repo: string) => {
+  execFileSync("git", ["init", "-qb", "main", join(root, repo)]);
+  commit(repo, "app", "one");
+};
+/** The bash of a step of `changes` that has an id and no name. */
+const byId = (id: string) =>
+  script(CHANGES.replace(`\n      - id: ${id}\n`, `\n      - name: ${id}\n`), id);
+
+describe("whether a pull request touches anything but documents", () => {
+  const decide = byId("diff");
+  let made = 0;
+  /** What the step says of a pull request that makes these changes. */
+  const answer = (change: (repo: string) => void, event = "pull_request") => {
+    const repo = `docs-${(made += 1)}`;
+    create(repo);
+    commit(repo, "src/part.ts", "export const part = 1;\n".repeat(20));
+    commit(repo, "docs/note.md", "a note\n");
+    const BASE = git(repo, "rev-parse", "HEAD");
+    git(repo, "checkout", "-qb", "work");
+    change(repo);
+    const HEAD = git(repo, "rev-parse", "HEAD");
+    return runScript(decide, { BASE, HEAD, GITHUB_EVENT_NAME: event }, {}, join(root, repo)).output;
   };
+
+  it("skips the checks for documents, and pictures of them", () => {
+    const change = (repo: string) => {
+      commit(repo, "docs/note.md", "another\n");
+      commit(repo, "README.md", "read me\n");
+      commit(repo, "screenshots/one.png", "png");
+    };
+    expect(answer(change)).toBe("code=false\n");
+    expect(answer(change, "push")).toBe("code=true\n");
+  });
+
+  it.each<[string, (repo: string) => void]>([
+    ["code beside documents", (repo) => commit(repo, "src/part.ts", "changed\n")],
+    [
+      "a file moved out of src/ into docs/ (a rename is listed by its new name alone)",
+      (repo) => {
+        git(repo, "mv", "src/part.ts", "docs/part.ts");
+        git(repo, "commit", "-qm", "moved");
+      },
+    ],
+    [
+      "a file taken out of src/",
+      (repo) => {
+        git(repo, "rm", "-q", "src/part.ts");
+        git(repo, "commit", "-qm", "gone");
+      },
+    ],
+  ])("runs them for %s", (_, change) => {
+    expect(answer(change)).toBe("code=true\n");
+  });
+});
+
+describe("whether main repeats the shards", () => {
+  const decide = byId("e2e");
   /** main with one commit, and a branch from it with another. */
   const start = (repo: string) => {
-    execFileSync("git", ["init", "-qb", "main", join(root, repo)]);
-    commit(repo, "app", "one");
+    create(repo);
     git(repo, "checkout", "-qb", "work");
     commit(repo, "work", "done");
     git(repo, "checkout", "-q", "main");
@@ -78,7 +135,6 @@ describe("whether main repeats the shards", () => {
       heads[repo] = git(repo, "rev-parse", "work");
     }
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   const shards = (conclusion: string | null, count = 3): Check[] =>
     Array.from({ length: count }, (_, i) => ({
