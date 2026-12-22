@@ -194,6 +194,55 @@ describe("a day's lines", () => {
     expect(lines.map((line) => line.key)).toEqual(["read"]);
   });
 
+  it("someone else's booking of the same person at the same hour is still said (22 Dec 2026)", () => {
+    // Ravi, 11 am – 1 pm, booked by Nikhil (who reads it). Each other booking differs in one thing.
+    const mine = block("11:00", "13:00", "Nikhil Rao", "n");
+    const said = (other: ReturnType<typeof block>, events: EventSource[] = [read()]) => {
+      const { day, nameOf: names } = admins(
+        [{ memberId: "k", day: DAY, leave: null, blocks: [mine, other] }],
+        events,
+      );
+      return dayLines({ events: [] }, day, { spans: true, others: true, nameOf: names }).map(
+        (line) => `${line.when} ${line.what}`,
+      );
+    };
+    expect(said(block("11:00", "15:00", "Vikram Deshpande"))).toEqual([
+      "11 am – 3 pm booked by Vikram",
+    ]);
+    expect(said(block("11:00", "13:00", "Vikram Deshpande"))).toEqual([
+      "11 am – 1 pm booked by Vikram",
+    ]);
+    expect(said({ ...mine, typeId: "meet", typeName: "Meeting" })).toEqual([
+      "11 am – 1 pm booked by you",
+    ]);
+    // Two alike of which they read one: the other is still a booking.
+    expect(said(mine)).toEqual(["11 am – 1 pm booked by you"]);
+    expect(said(mine, [read(), read({ id: "read-2" })])).toEqual([]);
+    // A completed event books nobody, so it stands for no booking.
+    expect(said(mine, [read(), read({ id: "read-2", state: "completed" })])).toEqual([
+      "11 am – 1 pm booked by you",
+    ]);
+  });
+
+  it("an event with no end, or on the day alone, is still the booking it made", () => {
+    const { day } = admins(
+      [
+        {
+          memberId: "k",
+          day: DAY,
+          leave: null,
+          // The database ends a booking with no end an hour on; one with no time is busy all day.
+          blocks: [
+            block(null, null, "Nikhil Rao", "n"),
+            block("11:00", "12:00", "Nikhil Rao", "n"),
+          ],
+        },
+      ],
+      [read({ eventEndAt: null }), read({ id: "day", eventStartAt: null, eventEndAt: null })],
+    );
+    expect(day.busy.map((row) => row.hidden)).toEqual([undefined, undefined]);
+  });
+
   it("with the people filter on, only that person's bookings are said", () => {
     const { day, nameOf: names } = admins([
       { memberId: "s", day: DAY, leave: null, blocks: [block("14:00", "16:00", "Asha Rao")] },

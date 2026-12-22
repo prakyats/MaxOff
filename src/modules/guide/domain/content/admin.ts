@@ -912,7 +912,10 @@ export const ADMIN_GUIDE: Guide = {
               steps: [
                 "Tap a day on the calendar.",
                 "Check who is busy, on leave and free.",
-                { text: 'Tap "+ New task on ‹day›" (highlighted).', shot: "admin/calendar-day" },
+                {
+                  text: 'Tap "+ New task" at the bottom (highlighted).',
+                  shot: "admin/calendar-day",
+                },
                 "Choose the type, fill the form and tap Create task. For an event type the day is the event’s date (When); for any other type it is the deadline.",
               ],
             },
@@ -926,7 +929,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "If you open a task from the calendar, the back control says Calendar and returns you to the same view and day.",
+              text: "If you open a task from the calendar, the back control says Calendar and returns you to the day you were on, or to the month if the day was open over it.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },

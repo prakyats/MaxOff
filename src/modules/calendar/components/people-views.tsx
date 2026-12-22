@@ -34,6 +34,7 @@ export function CrewViews({
   crew,
   person,
   filtered,
+  others,
   action,
   onDay,
 }: {
@@ -48,6 +49,8 @@ export function CrewViews({
   person: string | null;
   /** Any filter is on: an empty day is the filter's. */
   filtered: boolean;
+  /** The Week says someone else's bookings among an Admin's lines (`WeekTable`). */
+  others: boolean;
   /** The day's action in this part's look: the phone's bar, the Day's card; none on the Week. */
   action: ReactNode;
   /** The phone never calls it; a pill shows its day, a Week row opens the Day view on it. */
@@ -68,6 +71,7 @@ export function CrewViews({
           crewOf={(date) => crewOn(crew, date)}
           nameOf={nameOf}
           person={person}
+          others={others}
           scope={scope}
           onDay={onDay}
         />

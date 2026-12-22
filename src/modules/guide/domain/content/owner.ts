@@ -919,7 +919,7 @@ export const OWNER_GUIDE: Guide = {
               'Choose the type and fill in the New task form. For an event type the day you tapped is the event\'s date ("When"); for any other type it is the deadline.',
             ),
             next(
-              'After you create it, the task page opens. Tap "Calendar" to go back to the same view and day.',
+              'After you create it, the task page opens. Tap "Calendar" to go back to the day you were on, or to the month if the day was open over it.',
             ),
             text(
               "On a laptop with a mouse or trackpad, point at an empty part of a day in the month: a small + appears in its corner. Click it (or Tab to it and press Enter) for the same New task form on that day.",

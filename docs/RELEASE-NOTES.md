@@ -17,8 +17,8 @@ post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-
 - **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.
 - **"+ New task"** on the Day and the phone's day no longer repeats the date that is on the screen; it still opens on that day.
 - The pop-up from the month and the phone's day sheet are exactly as they were.
-- **Fixed for everyone:** Back from a task opened on the calendar returns to the day you had chosen. It used to show the day
-  the calendar had opened on.
+- **Fixed for everyone:** Back from a task opened in the Day view, or in the day under the calendar on a phone, returns to the
+  day you had chosen. It used to show the day the calendar had opened on.
 
 **What the Crew will notice:** Back returns to the day they were on, and on their calendar the white "now" line no longer runs
 through a booking's name.

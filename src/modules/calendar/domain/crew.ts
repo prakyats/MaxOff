@@ -3,12 +3,15 @@ import { nameShortener } from "@/core/lib/short-name";
 import { addISTDays, formatIST, formatTime, type ISODate, istDayStart } from "@/core/time";
 
 import {
+  type AvailabilityBlock,
   type AvailabilitySource,
+  blockEnd,
   type CalendarScope,
   type EventItem,
   type EventSource,
   joinHalves,
   type LeaveSource,
+  sameInstant,
 } from "./calendar";
 
 /**
@@ -105,7 +108,8 @@ export type CrewBusyRow = {
 
 export type CrewDay = {
   busy: CrewBusyRow[];
-  onLeave: { memberId: string; name: string; kind: CrewLeaveKind }[];
+  /** `waiting`: a request of theirs for the same day still waits (its other half, or a change). */
+  onLeave: { memberId: string; name: string; kind: CrewLeaveKind; waiting?: true }[];
   free: { memberId: string; name: string }[];
   /** A leave request still waiting that day: not leave, not free ("Leave requested"). */
   requested: { memberId: string; name: string }[];
@@ -178,18 +182,13 @@ export function buildCrew(input: {
         setLeave(row.day, row.memberId, "full");
       } else if (row.leave === "half_day") setLeave(row.day, row.memberId, "half");
       else if (row.leave === "requested") setRequested(row.day, row.memberId);
+      // One of the tasks this Admin reads is an event of theirs; anything else is only a booking.
+      const reads = row.blocks.length > 0 ? bookingsRead(input.events, row) : [];
       for (const block of row.blocks) {
         const type = block.typeId ? typeOf.get(block.typeId) : undefined;
-        // One of the tasks this Admin reads is an event of theirs; anything else is only a booking.
-        const read = input.events.some(
-          (event) =>
-            event.eventDate === row.day &&
-            event.assigneeIds.includes(row.memberId) &&
-            (event.eventStartAt === null
-              ? block.startAt === null
-              : block.startAt !== null &&
-                new Date(event.eventStartAt).getTime() === new Date(block.startAt).getTime()),
-        );
+        const at = reads.findIndex((event) => isBookingOf(event, block));
+        const read = at >= 0;
+        if (read) reads.splice(at, 1);
         dayOf(row.day).busy.push({
           memberId: row.memberId,
           startAt: block.startAt,
@@ -246,6 +245,48 @@ export function buildCrew(input: {
   };
 }
 
+/** A person's bookings on a day among the events an Admin reads (a completed one books nobody). */
+function bookingsRead(
+  events: readonly EventSource[],
+  row: Pick<AvailabilitySource, "memberId" | "day">,
+): EventSource[] {
+  return events.filter(
+    (event) =>
+      event.eventDate === row.day &&
+      event.assigneeIds.includes(row.memberId) &&
+      event.state !== "completed" &&
+      event.state !== "cancelled",
+  );
+}
+
+/**
+ * Whether a block is that event: the same time, type and booker. Someone else's booking of the same
+ * person at the same hour is another one, and must still be said (22 Dec 2026).
+ */
+function isBookingOf(event: EventSource, block: AvailabilityBlock): boolean {
+  const type = block.typeId ?? null;
+  const by = block.bookedById ?? null;
+  const creator = event.createdById ?? null;
+  return (
+    sameTime(event, block) &&
+    (type === null || type === event.taskTypeId) &&
+    (by === null || creator === null || by === creator)
+  );
+}
+
+function sameTime(event: EventSource, block: AvailabilityBlock): boolean {
+  if (event.eventStartAt === null || block.startAt === null) {
+    return event.eventStartAt === block.startAt;
+  }
+  return (
+    sameInstant(event.eventStartAt, block.startAt) &&
+    sameInstant(
+      blockEnd(event.eventStartAt, event.eventEndAt),
+      blockEnd(block.startAt, block.endAt),
+    )
+  );
+}
+
 /** The Crew on one day: Busy (the all-day ones first, then by start), On leave, Free. */
 export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   const day = source.days[date];
@@ -287,8 +328,14 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   for (const person of [...source.people].sort(byName)) {
     if (onlyBusy.has(person.id)) continue;
     const kind = leave.get(person.id);
-    if (kind !== undefined) onLeave.push({ memberId: person.id, name: person.name, kind });
-    else if (requested.has(person.id)) asked.push({ memberId: person.id, name: person.name });
+    if (kind !== undefined) {
+      onLeave.push({
+        memberId: person.id,
+        name: person.name,
+        kind,
+        ...(requested.has(person.id) ? { waiting: true as const } : {}),
+      });
+    } else if (requested.has(person.id)) asked.push({ memberId: person.id, name: person.name });
     else if (!booked.has(person.id)) free.push({ memberId: person.id, name: person.name });
   }
   return {

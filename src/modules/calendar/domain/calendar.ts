@@ -427,11 +427,11 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_EVENT_COLOR = "#2563eb";
 
 /** A block's end: the event's, else an hour after its start (as `member_availability()` does). */
-function blockEnd(startAt: string, endAt: string | null): string {
+export function blockEnd(startAt: string, endAt: string | null): string {
   return endAt ?? new Date(new Date(startAt).getTime() + HOUR_MS).toISOString();
 }
 
-function sameInstant(a: string, b: string): boolean {
+export function sameInstant(a: string, b: string): boolean {
   return new Date(a).getTime() === new Date(b).getTime();
 }
 

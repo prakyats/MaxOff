@@ -5,7 +5,9 @@ Branch `calm-calendar`, on top of `calm-tasks` (it needs that branch's rows and 
 **The Owner's words:** "The week, yeah, as it is, I've put already. The day, proceed with the one, and don't change the pop-up. Keep it as it is, because I believe that we will be changing it later again when we switch to the soft look."
 
 ## What changed, by screen (`src/modules/calendar/`)
-- **The Week** (`week-table.tsx`): Day · What's on · On leave · Free. A booking is one line, once: when, what, who (`dayLines`, `domain/crew.ts`). An Admin's unreadable ones (`CrewBooking.hidden`, from `member_availability()`) are lines too: the time, "booked by Vikram", who. The old "Crew busy" column and the help line are gone.
+- **The Week** (`week-table.tsx`): Day · What's on · On leave · Free. A booking is one line, once: when, what, who (`dayLines`, `domain/crew.ts`). An Admin's unreadable ones (`CrewBooking.hidden`, from `member_availability()`) are lines too: the time, "booked by Vikram", who. The old "Crew busy" column and the help line are gone. "Client work" takes those lines out, as it takes "Ravi busy" out of the month; the other filters leave them, as in the month (IDEAS, 22 Dec).
+- **Which bookings are an Admin's own to read** (`isBookingOf`, `domain/crew.ts`): the same person, time, type and booker, each event standing for one booking. By person and start alone, someone else's booking at that hour was never said.
+- **Away and asking for more** (`CrewDay.onLeave[].waiting`): a half day approved with the other half still waiting, or a change asked, has the hourglass beside the leave in the Day, the phone's day and the Week. The pop-up and the sheet say it as before, in their chip.
 - **The laptop's Day** (`day-view.tsx`, `calm-day.tsx`): the pills, the day's lines (`day-lines.tsx`), and a card with who booked whom, who is away and who is free (`crew-lists.tsx`), then "+ New task".
 - **The phone's day** (`calm-day.tsx`, under the week strip and the compact month): the same lines, then the same lists; "+ New task" in the bar.
 - **The laptop's month** (`month-grid.tsx`, `waitingMark`): a request still waiting is the person and the amber hourglass; the words are on hover and in the box's name.
@@ -23,7 +25,7 @@ No read added, no migration, no permission change, no money. An Admin's page hol
 
 ## Tests
 - `e2e/calendar.spec.ts` (1280, 375, 430; installed back on the phones): the Week, the Day and the phone's day moved to the lines and lists; the hourglass; the pop-up's and the sheet's tests are as they were. New: "the now line on Crew's day" (8 and 28 minutes into a booking, on the browser's clock, by pixels), "back from a day's task", and a Crew member's own request keeps its words in the month.
-- Unit: `day-lines.test.ts` (new), `crew.test.ts`, `rework.test.ts`, `split-day.test.ts`.
+- Unit: `day-lines.test.ts` and `calm-views.test.tsx` (new), `crew.test.ts`, `calendar.test.ts`, `rework.test.ts`, `split-day.test.ts`.
 - The builder's walk: `e2e/walks/calm-calendar.walk.ts` (Preview → `walk`, `also=calm-calendar`, one run per role; read-only).
 
 ## Checked (22 Dec 2026, on the local build with made-up data)

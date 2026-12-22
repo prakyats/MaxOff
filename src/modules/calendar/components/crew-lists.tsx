@@ -15,7 +15,8 @@ import { LeaveWaiting } from "./leave-waiting";
  * only when it has someone:
  * - **Booked**: who booked whom, with the time, a plain line a booking in time order ("Ravi K · 11 am –
  *   1 pm · by Asha"; someone booked twice has two), never a task type, a title or a client;
- * - **On leave**: who is away, then who has asked, with the amber hourglass (`LeaveWaiting`);
+ * - **On leave**: who is away, then who has asked, with the amber hourglass (`LeaveWaiting`), which
+ *   also marks someone away who has asked for more ("Arjun · Half day" and the other half waiting);
  * - **Free**.
  * "Everyone is available" stands alone, and only when nobody is booked, away or waiting. The month's
  * popup and the phone's day sheet keep their own look (`CrewSections`). Plain markup, no state.
@@ -89,6 +90,7 @@ export function CrewLists({
                   {LEAVE_KIND[person.kind] ? (
                     <span className="text-muted-foreground"> · {LEAVE_KIND[person.kind]}</span>
                   ) : null}
+                  {person.waiting ? <LeaveWaiting /> : null}
                 </li>
               ))}
               {crew.requested.map((person) => (

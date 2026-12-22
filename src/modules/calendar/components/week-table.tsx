@@ -14,8 +14,9 @@ import { LeaveWaiting } from "./leave-waiting";
  * approval of 22 Dec 2026, version A): a table, one row a day, each booking said **once**. **Day**
  * ("Sat 14", "Today" under today's, whose row is tinted); **What's on** (a line each, in time
  * order: when, the event, the people on it; an Admin reads someone else's as the time, the people
- * and "booked by Vikram"), then what is due by name, or the day off it is; **On leave** (one line a
- * person: who is away, then who has asked, with the month's amber hourglass); **Free**, how many. People go
+ * and "booked by Vikram", gone with "Client work" chosen as in the month), then what is due by name, or
+ * the day off it is; **On leave** (one line a person: who is away, then who has asked, with the month's
+ * amber hourglass, which someone away who asks for more has too); **Free**, how many. People go
  * by their first name. Where What's on has no room for its three columns (a narrow window, an upright
  * tablet, large text) a line is two: what, then when and who. A click anywhere on a row, or Enter on
  * its day, opens that day's Day view (view state: replace, never history, ARCHITECTURE §14.2 d).
@@ -23,6 +24,8 @@ import { LeaveWaiting } from "./leave-waiting";
 
 const HEAD = "px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
 const CELL = "px-3 py-3 align-top break-words";
+/** The hourglass of someone away who has asked for more that day. */
+const waiting = (person: { waiting?: true }) => (person.waiting ? <LeaveWaiting /> : null);
 /**
  * An empty cell is left empty (owner, 19 Dec 2026: no placeholder for what was not entered); a
  * screen reader still hears "None".
@@ -36,6 +39,7 @@ export function WeekTable({
   crewOf,
   nameOf,
   person,
+  others,
   scope,
   onDay,
 }: {
@@ -48,6 +52,8 @@ export function WeekTable({
   nameOf: (name: string) => string;
   /** The people filter's one person, or null. */
   person: string | null;
+  /** Someone else's bookings are among an Admin's lines: not with "Client work" chosen, as the month. */
+  others: boolean;
   scope: CalendarScope;
   onDay: (date: ISODate) => void;
 }) {
@@ -100,7 +106,7 @@ export function WeekTable({
                 crew.busy.length === 0 &&
                 crew.onLeave.length === 0 &&
                 crew.requested.length === 0;
-              const lines = dayLines(day, crew, { spans: !owner, others: true, nameOf, person });
+              const lines = dayLines(day, crew, { spans: !owner, others, nameOf, person });
               return (
                 <tr
                   key={day.date}
@@ -194,13 +200,16 @@ export function WeekTable({
                           <li key={person.memberId} data-slot="calendar-week-away">
                             <span className="whitespace-nowrap">
                               {nameOf(person.name)}
-                              {person.kind === "full" ? null : (
+                              {person.kind === "full" ? (
+                                waiting(person)
+                              ) : (
                                 <span className="text-muted-foreground">{"\u00a0·"}</span>
                               )}
                             </span>
                             {person.kind === "full" ? null : (
                               <span className="text-muted-foreground whitespace-nowrap">
                                 {person.kind === "half" ? " Half day" : " Comp leave"}
+                                {waiting(person)}
                               </span>
                             )}
                           </li>

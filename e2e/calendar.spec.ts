@@ -869,6 +869,14 @@ test.describe("the calendar, as an Admin", () => {
       await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local S\b/]);
       await expect(row).not.toContainText(shoot.title);
       await expect(row).not.toContainText(SHOOT_TYPE);
+      // "Client work" leaves the bookings out of What's on, as the month does.
+      await chooseShow(page, "client");
+      await expect(page.locator('[data-slot="calendar-week-row"]')).toHaveCount(7);
+      await expect(
+        page.locator('[data-slot="calendar-week-events"] [data-slot="calendar-booking"]'),
+      ).toHaveCount(0);
+      await chooseShow(page, "all");
+      await expect(line).toBeVisible();
       // The Month's day popup: the bordered table, a row a booking, a column a fact, the popup as
       // wide as the table needs (owner, 19 Dec 2026).
       await page.goto("/calendar");
@@ -2988,6 +2996,39 @@ test.describe("a deadline moved earlier by someone else (6b.12)", () => {
 });
 
 /**
+ * A shoot of their own on a Wednesday between the 10th and the 20th, five months on or more: whatever
+ * today is, the day before it is in the same week and month, and no other test dates a row there.
+ */
+async function midMonthShoot(info: TestInfo) {
+  const title = `${prefixOf(info)}back shoot`;
+  await removeTasksTitled(title);
+  let day = addISTDays(
+    todayIST(),
+    { desktop: 150, mobile: 185, "mobile-lg": 220 }[info.project.name] ?? 255,
+  );
+  const midMonth = (date: string) => Number(date.slice(8)) >= 10 && Number(date.slice(8)) <= 20;
+  while (istWeekday(day) !== 3 || !midMonth(day)) day = addISTDays(day, 1);
+  const staffId = await memberIdOf(USERS.staff.email);
+  const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Shoot / Site Visit"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(day, "18:00"),
+    assignee_ids: [staffId],
+    primary_owner_id: staffId,
+    approving_admin_id: null,
+    stages: [],
+    event_date: day,
+    event_start_at: istInstant(day, "10:00"),
+    event_end_at: istInstant(day, "11:00"),
+    location: "Studio C",
+  });
+  return { title, day, shoot: { id } };
+}
+
+/**
  * Back from a task keeps the day that was chosen (22 Dec 2026: it showed the day the calendar had
  * opened on, though the address still held the chosen one). A day of the same month is written to the
  * address only, so the page that Back brings back must take its day from there.
@@ -2999,24 +3040,18 @@ for (const role of ["owner", "staff"] as const) {
     test("the day that was tapped is on screen again, not the one the calendar opened on", async ({
       page,
     }, info) => {
-      const { prefix, day, shoot } = await agendaDay(info);
-      // Opened on another day of its week and month, as a person would then move to it.
-      const monday = (date: string) => addISTDays(date, -((istWeekday(date) + 6) % 7));
-      const away = [1, -1, 2, -2, 3, -3].find((offset) => {
-        const date = addISTDays(day, offset);
-        return date.slice(0, 7) === day.slice(0, 7) && monday(date) === monday(day);
-      })!;
+      const { title, day, shoot } = await midMonthShoot(info);
+      // Opened on the day before, as a person would then move to the shoot's.
+      const before = addISTDays(day, -1);
       if (isPhone(info)) {
         await runInstalled(page);
-        await page.goto(`/calendar?date=${addISTDays(day, away)}`);
+        await page.goto(`/calendar?date=${before}`);
         await hydrated(page);
         await dayBox(page, day).click();
       } else {
-        await page.goto(`/calendar?view=day&date=${addISTDays(day, away)}`);
+        await page.goto(`/calendar?view=day&date=${before}`);
         await hydrated(page);
-        for (let step = 0; step < Math.abs(away); step += 1) {
-          await page.keyboard.press(away > 0 ? "ArrowLeft" : "ArrowRight");
-        }
+        await page.keyboard.press("ArrowRight");
       }
       await expect(detail(page)).toHaveAttribute("data-date", day);
       const task = eventOf(
@@ -3032,7 +3067,7 @@ for (const role of ["owner", "staff"] as const) {
       await hydrated(page);
       await expect(detail(page)).toHaveAttribute("data-date", day);
       await expect(task).toBeVisible();
-      await removeTasksTitled(prefix);
+      await removeTasksTitled(title);
     });
   });
 }

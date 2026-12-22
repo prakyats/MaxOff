@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { istInstant } from "@/core/time";
 
-import type { AvailabilitySource, EventSource } from "../domain/calendar";
+import type { AvailabilitySource, EventSource, LeaveSource } from "../domain/calendar";
 import {
   besideCrew,
   buildCrew,
@@ -237,6 +237,42 @@ describe("the Crew on a day (v6.0)", () => {
       expect(everyoneAvailable(crewOn(source, NEXT))).toBe(false);
       expect(everyoneAvailable(crewOn(source, "2026-11-16"))).toBe(true);
     }
+  });
+
+  it("someone away who has asked for more that day is on leave, with the request said beside it (22 Dec)", () => {
+    const half = (part: "morning" | "afternoon", pending: boolean) => ({
+      memberId: "r",
+      type: "half_day" as const,
+      startDate: DAY,
+      endDate: DAY,
+      pending,
+      half: part,
+    });
+    const of = (leave: LeaveSource[]) =>
+      crewOn(
+        buildCrew({
+          scope: "owner",
+          viewerId: "o",
+          owner: OWNER,
+          people,
+          types,
+          nameOf: () => null,
+          fallbackColor: "#2563eb",
+          events: [],
+          leave,
+          availability: null,
+        })!,
+        DAY,
+      );
+    const crew = of([half("morning", false), half("afternoon", true)]);
+    expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "half", waiting: true }]);
+    // Said once: beside their leave, not in the requests too, and never free.
+    expect(crew.requested).toEqual([]);
+    expect(crew.free.map((person) => person.name)).not.toContain("Arjun");
+    // Once it is decided there is nothing more to say.
+    expect(of([half("morning", false)]).onLeave).toEqual([
+      { memberId: "r", name: "Arjun", kind: "half" },
+    ]);
   });
 
   it("the Owner's Crew is built from the events and leave the Owner reads, with no title in it", () => {
