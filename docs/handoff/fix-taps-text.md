@@ -82,7 +82,8 @@ Two reds:
   | More, Owner | median 200 ms, 10 of 21 over 200 | 96 ms, 6 of 21 |
   | More, Admin | 112 ms, 2 of 21 | 112 ms, 5 of 21 |
   | All of `phone-inp`'s taps | 168 ms, 12 of 57 | 152 ms, 8 of 57 |
-- **`sidebar-rail.spec` "the move…" [desktop]**: the machine's speed, the same on main (IDEAS, 22 Dec).
+- **`sidebar-rail.spec` "the move…" [desktop]**: the test's, the same on main. It counted the frames of the closing move while the
+  page's late parts were still loading. It waits for them now; its limit is unchanged.
 
 The walk on that preview met React's error 419: main's too, and harmless (IDEAS, 22 Dec).
 
