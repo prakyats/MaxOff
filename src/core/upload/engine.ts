@@ -33,6 +33,8 @@ import type {
   UploadItem,
 } from "./types";
 
+/** Added again after one of these, a file starts from the beginning; otherwise it is on its way. */
+const ENDED: ReadonlySet<ItemState["state"]> = new Set(["refused", "failed", "done"]);
 /** Google's rule: every chunk but the last is a multiple of 256 KiB. */
 const CHUNK_QUANTUM = 256 * 1024;
 const DEFAULT_CHUNK_BYTES = 8 * 1024 * 1024;
@@ -804,7 +806,12 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
     add(items) {
       if (disposed) return;
       for (const item of items) {
-        if (entries.has(item.key)) continue;
+        const before = entries.get(item.key);
+        if (before) {
+          if (!ENDED.has(before.state.state)) continue;
+          // An old try's own timers and answers stop with it.
+          before.gen += 1;
+        }
         const entry: Entry = {
           item,
           state: { state: "waiting" },

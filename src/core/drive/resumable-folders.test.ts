@@ -5,6 +5,7 @@ import {
   ensureSubfolders,
   fileFacts,
   finishedFileProblem,
+  isRecordedFile,
   type SubfolderStore,
 } from "./resumable";
 
@@ -71,7 +72,15 @@ describe("making the subfolders", () => {
 });
 
 describe("the finished-file check", () => {
-  const facts = { id: "d1", sizeBytes: 10, md5: "abc", parents: ["p1"], trashed: false };
+  const facts = {
+    id: "d1",
+    name: "v1 - A.mov",
+    folder: false,
+    sizeBytes: 10,
+    md5: "abc",
+    parents: ["p1"],
+    trashed: false,
+  };
   it("passes a file of the right size in the right folder, with a matching checksum", () => {
     expect(finishedFileProblem(facts, { sizeBytes: 10, parentId: "p1", md5: "ABC" })).toBeNull();
     expect(finishedFileProblem(facts, { sizeBytes: 10, parentId: "p1" })).toBeNull();
@@ -89,17 +98,78 @@ describe("the finished-file check", () => {
   });
 });
 
+describe("the file a row records", () => {
+  const row = { name: "v1 - Café.mov", sizeBytes: 10, parentId: "p1" };
+  const facts = {
+    id: "d1",
+    name: "v1 - Café.mov",
+    folder: false,
+    sizeBytes: 10,
+    md5: null,
+    parents: ["p1"],
+    trashed: false,
+  };
+
+  it("is a file with its name, its size and its folder, all of them", () => {
+    expect(isRecordedFile(facts, row)).toBe(true);
+    expect(isRecordedFile(null, row)).toBe(false);
+    expect(isRecordedFile({ ...facts, folder: true }, row)).toBe(false);
+    expect(isRecordedFile({ ...facts, name: "v1 - Cafe.mov" }, row)).toBe(false);
+    expect(isRecordedFile({ ...facts, sizeBytes: 11 }, row)).toBe(false);
+    expect(isRecordedFile({ ...facts, parents: ["p2"] }, row)).toBe(false);
+  });
+
+  it("is never matched by a row that knows no name or no folder", () => {
+    expect(isRecordedFile({ ...facts, name: "" }, { ...row, name: null })).toBe(false);
+    expect(isRecordedFile({ ...facts, parents: [] }, { ...row, parentId: null })).toBe(false);
+    expect(isRecordedFile({ ...facts, parents: [] }, { ...row, parentId: "" })).toBe(false);
+  });
+
+  it("is the same file however its accents are written (a Mac sends them in two parts)", () => {
+    expect(isRecordedFile({ ...facts, name: "v1 - Café.mov".normalize("NFD") }, row)).toBe(true);
+    expect(isRecordedFile(facts, { ...row, name: "v1 - Café.mov".normalize("NFD") })).toBe(true);
+  });
+});
+
 describe("Google's record of a file", () => {
   const answer = (status: number, body: unknown) =>
     (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
-  it("reads size, checksum, parents and the bin; 404 is null; an outage throws", async () => {
+  it("reads the name, size, checksum, parents and the bin; 404 is null; an outage throws", async () => {
     expect(
       await fileFacts(
-        answer(200, { id: "d1", size: "10", md5Checksum: "ABC", parents: ["p1"], trashed: false }),
+        answer(200, {
+          id: "d1",
+          name: "v1 - A.mov",
+          mimeType: "video/quicktime",
+          size: "10",
+          md5Checksum: "ABC",
+          parents: ["p1"],
+          trashed: false,
+        }),
         "t",
         "d1",
       ),
-    ).toEqual({ id: "d1", sizeBytes: 10, md5: "abc", parents: ["p1"], trashed: false });
+    ).toEqual({
+      id: "d1",
+      name: "v1 - A.mov",
+      folder: false,
+      sizeBytes: 10,
+      md5: "abc",
+      parents: ["p1"],
+      trashed: false,
+    });
+    // A folder says so, and has no size of its own.
+    expect(
+      await fileFacts(
+        answer(200, {
+          id: "f1",
+          name: "19 - Brand reel",
+          mimeType: "application/vnd.google-apps.folder",
+        }),
+        "t",
+        "f1",
+      ),
+    ).toMatchObject({ folder: true, sizeBytes: 0, md5: null });
     expect(await fileFacts(answer(404, {}), "t", "d1")).toBeNull();
     await expect(fileFacts(answer(503, {}), "t", "d1")).rejects.toThrow();
     await expect(fileFacts(answer(401, {}), "t", "d1")).rejects.toThrow("access token");

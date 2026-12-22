@@ -26,8 +26,9 @@ import { formatSize, progressLines, statusOf } from "../domain/summary";
 import { leaveOutFile } from "../actions/handin";
 
 import { HandinLeaveOut } from "./handin-card";
+import { createHold, type Hold, type HoldReason } from "./hold";
 import { registerStopper } from "./stop-upload";
-import { markFinished } from "./live-status";
+import { markFinished, markHeld, unmarkFinished } from "./live-status";
 
 /**
  * v5.0: adding files to the open version (the approved sample §1, §3, §4). The phone's picker, or
@@ -49,6 +50,18 @@ const REFUSED_WORDS: Record<string, string> = {
   bad_name: "This file's name can't be used.",
   too_big: "This file is too big.",
   type_not_allowed: "This kind of file isn't accepted.",
+};
+
+/** The band above the files while Google takes no more of them (WORKFLOWS §5C). */
+const HOLD_WORDS: Record<HoldReason, { title: string; text: string }> = {
+  daily_limit: {
+    title: "Paused by Google's daily upload limit.",
+    text: "Keep MaxOff open: the files carry on by themselves when Google allows it. Or add them again later.",
+  },
+  busy: {
+    title: "Google is busy.",
+    text: "Keep MaxOff open: the files carry on by themselves in a moment.",
+  },
 };
 
 function folderOf(file: File): string {
@@ -110,11 +123,15 @@ type Store = {
   fileOf: Map<string, string>;
   /** Keys left out before their session opened: left out on the server as soon as it does. */
   leftOut: Set<string>;
+  /** Left-out files chosen again, until the page lists the new one: counted here meanwhile. */
+  again: Set<string>;
   rows: ReadonlyMap<string, Row>;
   meta: Map<string, { name: string; relativePath: string; size: number }>;
   listeners: Set<() => void>;
   /** Called when a file settles: the mounted card re-reads the page (one at a time). */
   settled: Set<() => void>;
+  /** Files Google takes no more of for now: they wait here and start again by themselves. */
+  hold: Hold<UploadItem>;
 };
 
 const stores = new Map<string, Store>();
@@ -130,8 +147,20 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
     keyOf: new Map(),
     fileOf: new Map(),
     leftOut: new Set(),
+    again: new Set(),
     listeners: new Set(),
     settled: new Set(),
+    hold: createHold<UploadItem>({
+      release: (items) => {
+        for (const item of items) markHeld(taskId, item.key, false);
+        store.engine.add(items);
+      },
+      // The band above the files is drawn from the rows' own store.
+      onChange: () => {
+        store.rows = new Map(store.rows);
+        for (const listener of store.listeners) listener();
+      },
+    }),
     engine: createUploadEngine({
       // v4.5's engine pieces: each file's MD5 read off the page's thread, and a chunk's progress
       // told as it leaves the device (a stalled chunk is given up and sent again).
@@ -141,6 +170,9 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         item: UploadItem,
         context?: { sessionGone: boolean },
       ): Promise<OpenedSession | SessionRefusal> => {
+        // Google took no more a moment ago: this one waits with the others, without asking.
+        const why = store.hold.reason();
+        if (why) return waits(item, why);
         const result = await postInBackground<StartAnswer>("/api/handin/start", {
           taskId,
           name: item.file.name,
@@ -152,7 +184,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         });
         if (!result.ok) return { refused: "stopped" };
         const answer = result.data;
-        if (answer.kind === "open") {
+        if (answer.kind === "open" || answer.kind === "wait") {
           store.keyOf.set(answer.fileId, item.key);
           store.fileOf.set(item.key, answer.fileId);
           if (store.leftOut.has(item.key)) {
@@ -161,6 +193,8 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
             void leaveOutFile({ fileId: answer.fileId, onBehalfOf });
             return { refused: "left_out" };
           }
+          if (answer.kind === "wait") return waits(item, answer.reason);
+          store.hold.accepted();
           return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
         }
         return { refused: answer.kind === "already_added" ? "already_sent" : answer.refused };
@@ -186,7 +220,9 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
       onChange: (key, state) => {
         const facts = store.meta.get(key);
         if (!facts) return;
-        set(store, key, { key, ...facts, state });
+        // For the engine a held file is refused; for the person it waits, and starts by itself.
+        const waiting = state.state === "refused" && store.hold.has(key);
+        set(store, key, { key, ...facts, state: waiting ? { state: "waiting" } : state });
         if (state.state === "done") markFinished(taskId, key);
       },
     }),
@@ -197,14 +233,37 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
   function settle() {
     for (const listener of store.settled) listener();
   }
+  function waits(item: UploadItem, why: HoldReason): SessionRefusal {
+    store.hold.add(item.key, item, why);
+    markHeld(taskId, item.key, true);
+    return { refused: "limit" };
+  }
   stores.set(id, store);
   registerStopper((fileId) => {
     const key = store.keyOf.get(fileId);
     if (!key) return false;
-    store.engine.cancel(key);
+    stop(taskId, store, key);
     return true;
   });
   return store;
+}
+
+/** Stops one file for good: sending, queued, or waiting for Google. */
+function stop(taskId: string, store: Store, key: string) {
+  store.engine.cancel(key);
+  if (!store.hold.remove(key)) return;
+  markHeld(taskId, key, false);
+  const row = store.rows.get(key);
+  if (row) set(store, key, { ...row, state: { state: "refused", refused: "left_out" } });
+}
+
+/** A file chosen again after it ended: nothing of its last try is carried over. */
+function startsAgain(taskId: string, store: Store, key: string) {
+  store.leftOut.delete(key);
+  const last = store.fileOf.get(key);
+  if (last) store.keyOf.delete(last);
+  store.fileOf.delete(key);
+  unmarkFinished(taskId, key);
 }
 
 function set(store: Store, key: string, row: Row) {
@@ -273,10 +332,17 @@ export function HandinAdder({
     };
   }, [storeKey, router, attached]);
 
+  // Once the page lists a file chosen again, its new row says how it stands.
+  useEffect(() => {
+    const again = stores.get(storeKey)?.again;
+    for (const key of onCard) again?.delete(key);
+  }, [storeKey, onCard]);
+
   const all = [...rows.values()];
   const compact = !expanded && !dragging && all.length === 0 && listed.length === 0;
   // A file left out is no longer part of the hand-in: the counter matches Mark done's line.
-  const list = all.filter((row) => !outOfHandin.has(row.key));
+  const again = stores.get(storeKey)?.again;
+  const list = all.filter((row) => !outOfHandin.has(row.key) || again?.has(row.key));
   const busy = list.some((row) => row.state.state === "uploading" || row.state.state === "waiting");
   useEffect(() => {
     if (!busy) return;
@@ -300,7 +366,12 @@ export function HandinAdder({
         continue;
       }
       const current = store.rows.get(key)?.state.state;
-      if (current && current !== "failed" && current !== "refused") continue;
+      const out = outOfHandin.has(key);
+      if (current === "waiting" || current === "uploading" || current === "paused") continue;
+      if (current === "done" && !out) continue;
+      startsAgain(taskId, store, key);
+      // Left out before and chosen again: a new file of the version.
+      if (out) store.again.add(key);
       items.push({ key, file, relativePath });
     }
     if (items.length > 0) store.engine.add(items);
@@ -311,7 +382,7 @@ export function HandinAdder({
     const store = stores.get(storeKey);
     if (!store) return;
     store.leftOut.add(key);
-    store.engine.cancel(key);
+    stop(taskId, store, key);
   }
 
   function fileOf(key: string): string | undefined {
@@ -385,6 +456,7 @@ export function HandinAdder({
   };
   const paused = list.some((row) => row.state.state === "paused");
   const lines = progressLines(progress, 0, paused);
+  const hold = stores.get(storeKey)?.hold.reason() ?? null;
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="handin-adder">
@@ -407,9 +479,19 @@ export function HandinAdder({
           className="bg-attention-soft rounded-md px-3 py-2 text-xs"
           role="status"
           data-slot="handin-keep-open"
+          data-hold={hold ?? undefined}
         >
-          <span className="text-attention font-semibold">Keep MaxOff open</span> until every file
-          says In Drive. Closing it stops the upload.
+          {hold ? (
+            <>
+              <span className="text-attention font-semibold">{HOLD_WORDS[hold].title}</span>{" "}
+              {HOLD_WORDS[hold].text}
+            </>
+          ) : (
+            <>
+              <span className="text-attention font-semibold">Keep MaxOff open</span> until every
+              file says In Drive. Closing it stops the upload.
+            </>
+          )}
         </p>
       ) : null}
       {visible.length > 0 ? (

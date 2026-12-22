@@ -11,7 +11,7 @@
  */
 import { googleOrigins } from "./endpoints";
 import { folderName } from "./folders";
-import { DriveApiError, DriveAuthError, type Fetch } from "./google";
+import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
 
 const uploadUrl = () => `${googleOrigins().api}/upload/drive/v3/files`;
 /** What Google answers about the finished file: enough to verify it and to link to it. */
@@ -120,10 +120,11 @@ export async function openResumableSession(
   );
   if (response.status === 401) throw new DriveAuthError("Google refused the access token");
   if (!response.ok) {
-    const answer = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+    const answer = (await response.json().catch(() => ({}))) as ErrorBody;
     throw new DriveApiError(
       answer.error?.message ?? `Opening an upload failed (${response.status})`,
       response.status,
+      answer.error?.errors?.[0]?.reason ?? null,
     );
   }
   const sessionUrl = response.headers.get("location");
@@ -256,6 +257,8 @@ const SEEN_AT_ONCE = 8;
 /** Google's own record of a file a MaxOff session made (`drive.file` sees it). */
 export type FileFacts = {
   id: string;
+  name: string;
+  folder: boolean;
   sizeBytes: number;
   /** Absent for Google's own document types; a binary upload always has one. Lower case. */
   md5: string | null;
@@ -273,13 +276,15 @@ export async function fileFacts(
   fileId: string,
 ): Promise<FileFacts | null> {
   const response = await fetchImpl(
-    `${googleOrigins().api}/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,size,md5Checksum,parents,trashed`,
+    `${googleOrigins().api}/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,md5Checksum,parents,trashed`,
     { headers: { authorization: `Bearer ${accessToken}` } },
   );
   if (response.status === 404) return null;
   if (response.status === 401) throw new DriveAuthError("Google refused the access token");
   const answer = (await response.json().catch(() => ({}))) as {
     id?: string;
+    name?: string;
+    mimeType?: string;
     size?: string;
     md5Checksum?: string;
     parents?: string[];
@@ -294,6 +299,8 @@ export async function fileFacts(
   }
   return {
     id: answer.id,
+    name: answer.name ?? "",
+    folder: answer.mimeType === FOLDER_MIME,
     sizeBytes: Number(answer.size ?? 0),
     md5: answer.md5Checksum ? answer.md5Checksum.toLowerCase() : null,
     parents: answer.parents ?? [],
@@ -309,13 +316,33 @@ export function finishedFileProblem(
   facts: FileFacts | null,
   expected: { sizeBytes: number; parentId: string; md5?: string | null },
 ): "missing" | "size_mismatch" | "wrong_folder" | "checksum_mismatch" | null {
-  if (!facts || facts.trashed) return "missing";
+  if (!facts || facts.trashed || facts.folder) return "missing";
   if (facts.sizeBytes !== expected.sizeBytes) return "size_mismatch";
   if (!facts.parents.includes(expected.parentId)) return "wrong_folder";
   if (expected.md5 && facts.md5 && facts.md5 !== expected.md5.toLowerCase()) {
     return "checksum_mismatch";
   }
   return null;
+}
+
+/** What a row records of its file in Drive: the name it was given, its size and its folder. */
+export type RecordedFile = { name: string | null; sizeBytes: number; parentId: string | null };
+
+/**
+ * Is this the file the row records? A file (never a folder) with its name and its size, in its folder.
+ * Asked before a hand-in file is put in Drive's trash or brought back (v5.0 Leave out, Put back).
+ */
+export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
+  return (
+    facts !== null &&
+    !facts.folder &&
+    row.name !== null &&
+    // One spelling for an accented letter, however the device or Google writes it.
+    facts.name.normalize() === row.name.normalize() &&
+    facts.sizeBytes === row.sizeBytes &&
+    row.parentId !== null &&
+    facts.parents.includes(row.parentId)
+  );
 }
 
 /** A store of folders under one parent, keyed by a path ('' = the top folder itself). */
