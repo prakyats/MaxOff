@@ -196,7 +196,7 @@ test("Crew: a late Start day asks the reason; the strip shows Late, the reason a
   await prompt.getByRole("button", { name: "Just looking" }).click();
   await expect(prompt).toBeHidden();
   await expect(strip(page).locator('[data-slot="attendance-status"]')).toHaveText(
-    /^Start your day · work starts \d{1,2}(?::\d{2})? [ap]m$/,
+    /^Start your day\s· work starts\s\d{1,2}(?::\d{2})?\s[ap]m$/,
   );
 
   await strip(page)
@@ -293,8 +293,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   expect(asked?.state).toBe("waiting");
 
   // W4 Q2: the badge counts it (from the shell's one read), and Today's Needs you lists it: the
-  // kind, the time and reason, how long it has waited, one outlined Approve; the row opens its
-  // group on Approvals.
+  // kind and the time, one outlined Approve; the row opens its group on Approvals.
   const name = (
     await serviceSelect<{ full_name: string }>(
       `members?email=eq.${encodeURIComponent(email)}&select=full_name`,
@@ -310,9 +309,11 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     )
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
+  // The time alone (owner 22 Dec 2026): the reason is on the row it opens, below.
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^Leave at \d{1,2}(?::\d{2})?\s[ap]m\s· “Doctor's appointment at 5”$/,
+    /^\d{1,2}(?::\d{2})?\s[ap]m$/,
   );
+  await expect(todayRow).not.toContainText("Doctor");
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);

@@ -141,7 +141,10 @@ export function CompactLine({
             ) : null}
           </span>
         ) : null}
-        {wait ? <WaitingWords waiting={wait} className="shrink-0" /> : null}
+        {/* Whole on a line of its own first; longer than the line itself (large text), it wraps. */}
+        {wait ? (
+          <WaitingWords waiting={wait} className="max-w-full shrink-0 whitespace-normal" />
+        ) : null}
       </span>
     </span>
   );

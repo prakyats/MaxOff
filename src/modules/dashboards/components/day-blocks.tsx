@@ -122,7 +122,12 @@ function riskRow(
       {...(waitForTab ? { waitForTab } : {})}
       title={words.title}
       lead={face ? <PersonAvatar person={face} size={20} /> : undefined}
-      meta={<span data-slot="risk-detail">{words.detail}</span>}
+      // In full, on as many lines as it takes: the task's page doesn't say who is away.
+      meta={
+        <span data-slot="risk-detail" className="block break-words whitespace-normal">
+          {words.detail}
+        </span>
+      }
       chips={
         <StatusBadge
           status={words.icon}
