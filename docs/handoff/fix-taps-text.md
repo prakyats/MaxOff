@@ -1,7 +1,7 @@
 # fix-taps-text (v4.10.2 "Every tap counts", 22 Dec 2026)
 
-Bug fixes only: no screen redesigned, no read, permission or money changed. One expand-only migration (hand-in's Put
-back). Nothing reaches GitHub without the advisor's "push approved fix-taps-text <sha>". The Owner's walk:
+Bug fixes only: no screen redesigned, no read, permission or money changed. Two expand-only migrations (hand-in's Put
+back; the timer of the Owner's 08:00 message, `owner-morning-message.md`). Nothing reaches GitHub without the advisor's "push approved fix-taps-text <sha>". The Owner's walk:
 `fix-taps-text-walk.md`; the notes: `docs/RELEASE-NOTES.md`, v4.10.2.
 
 ## What it holds, and how each was proven

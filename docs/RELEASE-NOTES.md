@@ -23,6 +23,11 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   out of this device" and "Export everything" wrap instead of being cut or running off the screen. At normal text size
   nothing changes.
 
+### What the Owner will notice
+- **Your 08:00 morning message now arrives,** every day, by notification and email: how many decisions wait for you, who is
+  behind, and one line on yesterday. It was approved on 30 Nov, but nothing was starting it. The first one comes the
+  morning after this release.
+
 ### What the Owner and Admins will notice
 - **A decision you see on the screen is always saved.** Two rare cases lost one without a word: Mark done on a
   deliverable, tapped in the first moment of a page; and Approve, Approve all or Mark done followed by a reload within
@@ -37,7 +42,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   they added.
 
 ### What happens on its own
-- Nothing. One database change (hand-in's Put back); no data is touched.
+- The Owner's morning message, every day at 08:00.
+- Two database changes: hand-in's Put back, and the timer of that message. No data is touched.
 
 ## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
 

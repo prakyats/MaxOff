@@ -26,5 +26,8 @@ Each step: **do this → you should see this.**
 7. **Approvals → Approve the other one, then press F5 at once** → a second or two after the reload it is gone from the
    list, and it is approved.
 
+## The morning after the release
+At 08:00 your morning message arrives, as a notification and an email. It can't be tried on the preview.
+
 ## Last check
 At your normal text size, does everything look as it did before? **Yes / No** (and what differed).
