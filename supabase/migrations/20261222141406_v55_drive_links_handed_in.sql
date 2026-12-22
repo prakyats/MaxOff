@@ -761,7 +761,7 @@ begin
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer then h.drive_file_id end,
+              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
               'stuck', h.state = 'uploading'
                 and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
