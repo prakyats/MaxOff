@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(175);
+select plan(183);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -272,6 +272,7 @@ select pg_temp.make('off', 'adm_c', 'crew', array['crew', 'owner'], null, null, 
 select pg_temp.make('free_primary', 'owner', 'free', array['free']);
 select pg_temp.make('states', 'adm_c', 'crew', array['crew', 'free2'], 'adm_a');
 select pg_temp.make('six', 'adm_c', 'crew', array['crew', 'crew2']);
+select pg_temp.make('torn_task', 'adm_c', 'crew', array['crew']);
 
 -- ===========================================================================================================
 -- 1. The owner's table, person by person: the read and the writes answer the same
@@ -727,6 +728,42 @@ select pg_temp.act_as('system');
 select is(app.upload_recipients(pg_temp.fx('t')), array[pg_temp.fx('adm_c'), pg_temp.fx('adm_a'), pg_temp.fx('adm_k'), pg_temp.fx('adm_on')],
   'the task''s Admins: its maker, its approver, a freelancer''s coordinator, the one on it; never the Crew or the client''s Admin');
 select is(app.upload_recipients(pg_temp.fx('owner_on')), array[pg_temp.fx('adm_c'), pg_temp.fx('owner')], 'the Owner where nobody approves it');
+
+-- ===========================================================================================================
+-- 11. A file that was damaged on the way: added again it is sent again; left out it goes with the rest
+-- ===========================================================================================================
+create function pg_temp.damaged(k text) returns text language plpgsql as $$
+declare
+  v public.handin_files := pg_temp.f(k);
+  v_said text;
+begin
+  perform pg_temp.act_as('service_role');
+  perform public.handin_file_drive(v.id);
+  perform public.handin_folder_put(v.task_id, v.version, 'sub-a', '', 'folder-' || v.task_id);
+  perform public.handin_session_set(v.id, 'sub-a', 'folder-' || v.task_id, 'sealed-' || k);
+  v_said := public.handin_file_done(v.id, 'drive-' || k, v.size_bytes, repeat('a', 32), 'folder-' || v.task_id, repeat('b', 32));
+  perform pg_temp.act_as('system');
+  return v_said;
+end;
+$$;
+grant execute on function pg_temp.damaged(text) to service_role;
+select is(pg_temp.start('torn', 'crew', 'torn_task', 30), 'start', 'a file is sent');
+select is(pg_temp.damaged('torn'), 'failed', 'and arrives damaged');
+select is((select row(state, failed_reason, session_uri_encrypted, drive_file_id)::text from pg_temp.f('torn')),
+  row('failed', 'damaged', null::text, 'drive-torn')::text, 'its session is over; what arrived is remembered');
+select is((select v -> 'drive_file_id' from pg_temp.row('adm_c', 'torn_task', 'torn') v), 'null'::jsonb, 'nobody is offered to open it');
+savepoint left_out_damaged;
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('system');
+select is((select row(state, cleanup)::text from pg_temp.f('torn')), row('left_out', 'trash')::text, 'left out: it goes to Drive''s trash');
+rollback to savepoint left_out_damaged;
+select pg_temp.act_as('crew');
+select is((select v - 'file_id' - 'name' - 'relative_path' - 'size' from public.handin_file_start(pg_temp.fx('torn_task'), 'torn.mp4', '', 30, 'video/mp4', null) v),
+  '{"outcome": "resume", "version": 1, "has_session": false}'::jsonb, 'added again: a new upload, not the damaged one coming back');
+select pg_temp.act_as('system');
+select is((select row(state, drive_file_id, md5_page)::text from pg_temp.f('torn')), row('uploading', null::text, null::text)::text, 'with nothing of the first left on it');
+select is(pg_temp.finish('torn'), 'done', 'and this time it is whole');
 
 select * from finish();
 rollback;
