@@ -69,8 +69,11 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
   return json({ id, md5Checksum: "a".repeat(32), ...file });
 }) as typeof fetch;
 
-/** The hand-in row, and what the database functions do to it (migrations 20261218142854, …42809). */
+/** The hand-in row, and what the database functions do to it (migrations 20261218142854, …42809,
+ * 20261222120703). */
 let row: Record<string, unknown>;
+/** What `handin_versions` answers (the read's own test). */
+let read: unknown;
 
 const client = {
   async rpc(name: string, args: Record<string, unknown> = {}) {
@@ -89,10 +92,14 @@ const client = {
       return { data: true, error: null };
     }
     if (name === "handin_cleanup_done" && row.cleanup) {
-      row = args.p_ok
-        ? { ...row, trashed_at: row.cleanup === "trash" ? "now" : null, cleanup: null, error: null }
-        : { ...row, error: args.p_error };
+      const error = args.p_error;
+      if (args.p_ok) {
+        const trashed_at = row.cleanup === "trash" ? "now" : null;
+        row = { ...row, trashed_at, cleanup: null, error: null };
+      } else if (error === "gone") row = { ...row, cleanup: null, trashed_at: null, error };
+      else row = { ...row, cleanup: row.cleanup === "untrash" ? null : row.cleanup, error };
     }
+    if (name === "handin_versions") return { data: read, error: null };
     return { data: null, error: null };
   },
   from(table: string) {
@@ -133,7 +140,7 @@ const sealed = {
   session: await encryptToken(SESSION, KEY),
 };
 
-const { finishFile, leaveOut, putBack, retryCleanup } = await import("../data/handin");
+const { finishFile, leaveOut, putBack, readHandin, retryCleanup } = await import("../data/handin");
 
 function file(name = NAME): InDrive {
   return { name, size: "10", mimeType: "video/quicktime", parents: [TASK_FOLDER], trashed: false };
@@ -158,14 +165,19 @@ const others = (): Record<string, InDrive> => ({
   longer: { ...longer },
   "a-folder": { ...sameNameFolder },
 });
-const NOT_THIS_FILE = [
+/** The recorded id itself, renamed or moved in Drive by hand… */
+const CHANGED_BY_HAND = [
   ["in another folder", "elsewhere"],
-  ["of another size", "longer"],
   ["with another name", "renamed"],
+] as const;
+/** … and what the id can never be. */
+const NEVER_THE_FILE = [
+  ["of another size", "longer"],
   ["a folder", "a-folder"],
   ["the task's own folder", TASK_FOLDER],
-  ["nothing Google shows", "gone"],
 ] as const;
+const NOT_THIS_FILE = [...CHANGED_BY_HAND, ...NEVER_THE_FILE] as const;
+const ANY_OTHER_ID = [...NOT_THIS_FILE, ["nothing Google shows", "deleted"]] as const;
 
 beforeEach(() => {
   googleDown = false;
@@ -204,14 +216,14 @@ describe("a finish call for a file already left out", () => {
     expect(changed).toEqual(["trash mine"]);
   });
 
-  it.each(NOT_THIS_FILE)("finds its own file beside others: %s", async (_, id) => {
+  it.each(ANY_OTHER_ID)("finds its own file beside others: %s", async (_, id) => {
     drive = { ...apart(), mine: file() };
     await finish(id);
     expect(changed).toEqual(["trash mine"]);
     expect(row.drive_file_id).toBe("mine");
   });
 
-  it.each(NOT_THIS_FILE)(
+  it.each(ANY_OTHER_ID)(
     "moves nothing when its own file is not in the folder: %s",
     async (_, id) => {
       drive = apart();
@@ -304,19 +316,70 @@ describe("the trash step itself, whoever asks for it", () => {
     expect(changed).toEqual(["trash mine"]);
   });
 
-  it("puts back only the file that is this one", async () => {
+  it("has nothing to do for a file Drive no longer has: it says so, and nothing is owed", async () => {
+    row = { ...row, drive_file_id: "deleted", cleanup: "trash" };
+    await expect(leaveOut("file-1", null)).resolves.toEqual({
+      step: "trash",
+      ok: false,
+      gone: true,
+    });
+    expect(row).toMatchObject({ state: "left_out", cleanup: null, trashed_at: null });
+    row = { ...row, cleanup: "untrash", trashed_at: "earlier" };
+    await expect(putBack("file-1", null)).resolves.toEqual({
+      step: "untrash",
+      ok: false,
+      gone: true,
+    });
+    expect(row).toMatchObject({ state: "left_out", cleanup: null, trashed_at: null });
+    expect(changed).toEqual([]);
+  });
+
+  it("does not call a file gone when another Google account is connected now", async () => {
+    row = { ...row, account_sub: "acct-0", drive_file_id: "deleted" };
+    row = { ...row, cleanup: "untrash", trashed_at: "earlier" };
+    await expect(putBack("file-1", null)).resolves.toEqual({
+      step: "untrash",
+      ok: false,
+      checkDrive: true,
+    });
+    expect(row).toMatchObject({ cleanup: null, trashed_at: "earlier" });
+  });
+
+  it("puts back the file that is this one", async () => {
     drive.mine!.trashed = true;
     row = { ...row, drive_file_id: "mine", cleanup: "untrash", trashed_at: "earlier" };
     await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
     expect(changed).toEqual(["restore mine"]);
   });
 
-  it.each(NOT_THIS_FILE)("never brings back an id that is %s", async (_, id) => {
+  // Bringing a file back takes nothing away, and the id is Google's own: with the recorded size it is
+  // this file, whatever somebody did to it in Drive. It was refused for good before (advisor, 22 Dec).
+  it.each(CHANGED_BY_HAND)("brings back this file when it is %s now", async (_, id) => {
+    drive[id]!.trashed = true;
+    row = { ...row, drive_file_id: id, cleanup: "untrash", trashed_at: "earlier" };
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
+    expect(changed).toEqual([`restore ${id}`]);
+  });
+
+  it.each(NEVER_THE_FILE)("never brings back an id that is %s", async (_, id) => {
     row = { ...row, drive_file_id: id, cleanup: "untrash", trashed_at: "earlier" };
     const outcome = await putBack("file-1", null);
     expect(outcome).toEqual({ step: "untrash", ok: false, checkDrive: true });
     expect(changed).toEqual([]);
-    expect(row).toMatchObject({ cleanup: "untrash", trashed_at: "earlier" });
+    // Left out as before the tap, so Put back can be tapped again; nothing is owed.
+    expect(row).toMatchObject({ cleanup: null, trashed_at: "earlier", error: "check_drive" });
+  });
+
+  it("leaves a file Drive refused to bring back as it was, for another Put back", async () => {
+    drive.mine!.trashed = true;
+    row = { ...row, drive_file_id: "mine", cleanup: "untrash", trashed_at: "earlier" };
+    googleDown = true;
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: false });
+    expect(row).toMatchObject({ cleanup: null, trashed_at: "earlier" });
+    googleDown = false;
+    row.cleanup = "untrash";
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
+    expect(changed).toEqual(["restore mine"]);
   });
 
   it("keeps the step for Try again when Google cannot be asked", async () => {
@@ -327,5 +390,28 @@ describe("the trash step itself, whoever asks for it", () => {
     expect(row.error).not.toBe("check_drive");
     googleDown = false;
     await expect(retryCleanup("file-1", null)).resolves.toEqual({ step: "trash", ok: true });
+  });
+});
+
+describe("what the read says of a left-out file", () => {
+  const raw = (facts: Record<string, unknown>) => ({
+    versions: [
+      { version: 1, files: [{ id: "f", state: "left_out", size: 1, bytes: 1, ...facts }] },
+    ],
+  });
+  it.each([
+    ["ended with nothing in Drive: gone", { cleanup: null, cleanup_failed: true }, true],
+    [
+      "refused, still in the trash",
+      { cleanup: null, cleanup_failed: true, trashed_at: "2026-12-22T10:00:00Z" },
+      false,
+    ],
+    ["a refused trash still owed", { cleanup: "trash", cleanup_failed: true }, false],
+    ["stopped while uploading, nothing kept", { cleanup: null, cleanup_failed: false }, false],
+    ["a failed upload", { state: "failed", cleanup: null, cleanup_failed: true }, false],
+  ])("%s", async (_, facts, gone) => {
+    read = raw(facts);
+    const { versions } = await readHandin("task-1");
+    expect(versions[0]!.files[0]!.gone).toBe(gone);
   });
 });

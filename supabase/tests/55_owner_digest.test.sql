@@ -7,11 +7,12 @@
 -- at once, no push. (3) Hidden in-app: the Owner never sees it (select, Alerts list, unread
 -- count); service_role does. (4) email_claim: its own email, after escalations and before older
 -- ordinary rows, capped as ordinary. (5) owner_digest_preview: the Owner only, writes nothing.
--- (6) The 08:00 IST pg_cron job.
+-- (6) The 08:00 IST pg_cron job: one row; its own command, run twice, sends one message; and the
+-- first message after weeks without one goes alone.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(58);
 
 -- 7A: client work rows reference clients and members, and the presets the organization (a
 -- Playwright run leaves some behind).
@@ -418,10 +419,33 @@ select ok(not has_function_privilege('authenticated', 'app.owner_digest_payload(
 select ok(has_function_privilege('authenticated', 'public.owner_digest_preview()', 'execute')
           and not has_function_privilege('anon', 'public.owner_digest_preview()', 'execute'),
   'the preview is callable by a signed-in member (and refuses all but the Owner)');
--- 6.5 (kickoff 6 decision 23) swapped the daily cron row for digest_weekly; the function stays as
--- history (everything above still holds), so no job calls it any more (pgTAP 64 has the schedule).
-select is((select count(*) from cron.job where jobname = 'digest_daily' or command like '%digest_daily%'), 0::bigint,
-  'the daily digest''s cron row is gone since 6.5 (digest_weekly took its place; the function is history)');
+-- 6.5 (kickoff 6 decision 23) took the daily cron row away for digest_weekly, and v3.1 made the function
+-- write the morning message without putting it back: v4.10.2 (v4102_morning_message_schedule) did.
+select results_eq(
+  $$ select jobname::text, schedule::text, command::text, active from cron.job
+     where jobname = 'digest_daily' or command ilike '%digest_daily%' $$,
+  $$ values ('digest_daily', '30 2 * * *', 'select public.digest_daily(now())', true) $$,
+  'pg_cron sends the morning message: one job, every day at 08:00 IST (02:30 UTC)');
+select pg_temp.reset_mail();
+do $$
+begin
+  for i in 1..2 loop
+    execute coalesce((select command from cron.job where jobname = 'digest_daily'), 'select null');
+  end loop;
+end;
+$$;
+select is((select string_agg(n.kind || ' ' || d.channel, ', ') from public.notifications n
+           left join public.notification_deliveries d on d.notification_id = n.id), 'owner_digest push',
+  'the job''s own command, run twice, writes one message with one push');
+-- Three weeks of notices behind it (v3.1 to v4.10.2, when no message went): none is sent along with it.
+select pg_temp.reset_mail();
+select pg_temp.note('owner', 'reminder_overdue', 'Told ' || g || ' days ago', 0, now() - make_interval(days => g))
+from generate_series(1, 21) g;
+select public.digest_daily(now());
+select count(*) from public.email_claim(now(), 20);
+select is((select string_agg(n.kind || ' ' || d.channel, ', ' order by d.channel) from public.notification_deliveries d
+           join public.notifications n on n.id = d.notification_id), 'owner_digest email, owner_digest push',
+  'the first message after weeks without one: one email and one push, no older notice with it');
 
 -- 8. The morning message (v3.1, spec §B) ---------------------------------------------------------------------
 select pg_temp.task('handed_late', pg_temp.run_at() - interval '1 hour');

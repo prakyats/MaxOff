@@ -6,7 +6,6 @@ import {
   cleanIp,
   doneBodySchema,
   failedReasonOf,
-  isDailyUploadLimit,
   registerBodySchema,
   secondsUntil,
   startBodySchema,
@@ -125,17 +124,7 @@ describe("the public API's bodies (plan C7, F2)", () => {
   });
 });
 
-describe("Google's refusals", () => {
-  it("tells the daily upload limit from storage and other 403s", () => {
-    expect(isDailyUploadLimit(403, "The user has exceeded their daily upload limit.")).toBe(true);
-    expect(isDailyUploadLimit(403, "uploadLimitExceeded")).toBe(true);
-    expect(isDailyUploadLimit(403, "The user's Drive storage quota has been exceeded.")).toBe(
-      false,
-    );
-    expect(isDailyUploadLimit(403, "The user does not have sufficient permissions.")).toBe(false);
-    expect(isDailyUploadLimit(429, "daily limit")).toBe(false);
-  });
-
+describe("the small answers", () => {
   it("names a failed check as the row keeps it, and counts whole seconds", () => {
     expect(failedReasonOf("checksum_mismatch")).toBe("damaged");
     expect(failedReasonOf("size_mismatch")).toBe("size_mismatch");

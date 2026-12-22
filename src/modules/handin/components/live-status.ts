@@ -18,6 +18,12 @@ export function markFinished(taskId: string, fileKey: string): void {
   for (const listener of listeners) listener();
 }
 
+/** Chosen again after it was left out: the row that comes is a new one, not finished yet. */
+export function unmarkFinished(taskId: string, fileKey: string): void {
+  if (!finished.delete(`${taskId}|${fileKey}`)) return;
+  for (const listener of listeners) listener();
+}
+
 export function useFinished(taskId: string, fileKey: string): boolean {
   const key = `${taskId}|${fileKey}`;
   return useSyncExternalStore(
@@ -26,6 +32,32 @@ export function useFinished(taskId: string, fileKey: string): boolean {
       return () => listeners.delete(onChange);
     },
     () => finished.has(key),
+    () => false,
+  );
+}
+
+/**
+ * The files this browser is holding back because Google takes no more for now (WORKFLOWS §5C): a
+ * Files row the server reads as "Uploading" says "Waiting". Keyed `taskId|sameFileKey`.
+ */
+const held = new Set<string>();
+
+export function markHeld(taskId: string, fileKey: string, on: boolean): void {
+  const key = `${taskId}|${fileKey}`;
+  if (held.has(key) === on) return;
+  if (on) held.add(key);
+  else held.delete(key);
+  for (const listener of listeners) listener();
+}
+
+export function useHeld(taskId: string, fileKey: string): boolean {
+  const key = `${taskId}|${fileKey}`;
+  return useSyncExternalStore(
+    (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+    () => held.has(key),
     () => false,
   );
 }

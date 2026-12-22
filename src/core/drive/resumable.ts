@@ -13,7 +13,7 @@ import { canBeSaved } from "@/core/lib/savable-text";
 
 import { googleOrigins } from "./endpoints";
 import { folderName } from "./folders";
-import { DriveApiError, DriveAuthError, type Fetch, FOLDER_MIME } from "./google";
+import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
 
 const uploadUrl = () => `${googleOrigins().api}/upload/drive/v3/files`;
 /** What Google answers about the finished file: enough to verify it and to link to it. */
@@ -123,10 +123,11 @@ export async function openResumableSession(
   );
   if (response.status === 401) throw new DriveAuthError("Google refused the access token");
   if (!response.ok) {
-    const answer = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+    const answer = (await response.json().catch(() => ({}))) as ErrorBody;
     throw new DriveApiError(
       answer.error?.message ?? `Opening an upload failed (${response.status})`,
       response.status,
+      answer.error?.errors?.[0]?.reason ?? null,
     );
   }
   const sessionUrl = response.headers.get("location");
@@ -332,7 +333,7 @@ export type RecordedFile = { name: string | null; sizeBytes: number; parentId: s
 
 /**
  * Is this the file the row records? A file (never a folder) with its name and its size, in its folder.
- * Asked before a hand-in file is put in Drive's trash or brought back (v5.0 Leave out, Put back).
+ * Asked before a hand-in file is put in Drive's trash (v5.0 Leave out).
  */
 export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
   return (
@@ -345,6 +346,17 @@ export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): fact
     row.parentId !== null &&
     facts.parents.includes(row.parentId)
   );
+}
+
+/**
+ * Is this still that file, whatever it is called now and wherever it was moved? Asked before a hand-in
+ * file is brought back (v5.0 Put back). Its id is Google's own and never another file's, so with the
+ * size the row records it is the same file: somebody who restored it in Drive by hand may have renamed
+ * or moved it, and Put back refused it every time (22 Dec 2026). Bringing a file back takes nothing
+ * away; putting one in the trash asks more (`isRecordedFile`).
+ */
+export function isStillThatFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
+  return facts !== null && !facts.folder && facts.sizeBytes === row.sizeBytes;
 }
 
 /** A store of folders under one parent, keyed by a path ('' = the top folder itself). */

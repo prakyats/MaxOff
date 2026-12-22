@@ -23,11 +23,15 @@ export class DriveAuthError extends Error {
   }
 }
 
-/** Any other refusal from Google, with its HTTP status. */
+/**
+ * Any other refusal from Google, with its HTTP status and, when Google names one, its `reason`
+ * ("storageQuotaExceeded"). The reason is what tells refusals apart: several share one message.
+ */
 export class DriveApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly reason: string | null = null,
   ) {
     super(message);
     this.name = "DriveApiError";
@@ -135,6 +139,9 @@ export function refreshAccess(
   );
 }
 
+/** Google's error body (Drive API v3): `errors[0].reason` names the refusal. */
+export type ErrorBody = { error?: { message?: string; errors?: { reason?: string }[] } };
+
 async function driveCall<T>(
   fetchImpl: Fetch,
   accessToken: string,
@@ -146,11 +153,12 @@ async function driveCall<T>(
     headers: { ...(init.headers ?? {}), authorization: `Bearer ${accessToken}` },
   });
   if (response.status === 401) throw new DriveAuthError("Google refused the access token");
-  const answer = (await response.json().catch(() => ({}))) as T & { error?: { message?: string } };
+  const answer = (await response.json().catch(() => ({}))) as T & ErrorBody;
   if (!response.ok) {
     throw new DriveApiError(
       answer.error?.message ?? `Drive call failed (${response.status})`,
       response.status,
+      answer.error?.errors?.[0]?.reason ?? null,
     );
   }
   return answer;

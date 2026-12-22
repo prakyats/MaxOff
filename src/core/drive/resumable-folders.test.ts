@@ -6,6 +6,7 @@ import {
   fileFacts,
   finishedFileProblem,
   isRecordedFile,
+  isStillThatFile,
   type SubfolderStore,
 } from "./resumable";
 
@@ -123,6 +124,15 @@ describe("the file a row records", () => {
     expect(isRecordedFile({ ...facts, name: "" }, { ...row, name: null })).toBe(false);
     expect(isRecordedFile({ ...facts, parents: [] }, { ...row, parentId: null })).toBe(false);
     expect(isRecordedFile({ ...facts, parents: [] }, { ...row, parentId: "" })).toBe(false);
+  });
+
+  it("is still that file under another name or in another folder, for bringing it back only", () => {
+    const moved = { ...facts, name: "Final.mov", parents: ["p2"] };
+    expect(isStillThatFile(moved, row)).toBe(true);
+    expect(isRecordedFile(moved, row)).toBe(false);
+    expect(isStillThatFile(null, row)).toBe(false);
+    expect(isStillThatFile({ ...facts, folder: true }, row)).toBe(false);
+    expect(isStillThatFile({ ...facts, sizeBytes: 11 }, row)).toBe(false);
   });
 
   it("is the same file however its accents are written (a Mac sends them in two parts)", () => {

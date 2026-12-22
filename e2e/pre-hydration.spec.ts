@@ -225,6 +225,9 @@ test.describe("a tap before hydration is held for the app, installed at phone wi
     await expectSettled(fresh);
     const link = control(fresh);
     await expect(link).toBeVisible();
+    // The page takes the loading screen's place with controls of its own. Until it has, the one found
+    // here can be gone before its box is read, and then has none (the bell, CI, 22 Dec 2026).
+    await expectSettled(fresh);
     await expect(link, "the tap lands before hydration").not.toHaveAttribute("data-live");
     const length = await historyLength(fresh);
 

@@ -54,7 +54,8 @@ export function ChatComposer({
 }: {
   taskId: string;
   body: string;
-  onBodyChange: (body: string) => void;
+  /** The box's new words, or how to make them from the ones there now. */
+  onBodyChange: (body: string | ((now: string) => string)) => void;
   writingFor: string;
   onWritingForChange: (writingFor: string) => void;
   forOptions: { id: string; name: string }[];
@@ -74,11 +75,12 @@ export function ChatComposer({
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
     async (sent: string, takeBack?: () => void) => {
-      // The words go back to the field, before whatever was typed there meanwhile.
+      // Its words go back to the box, above anything typed there meanwhile. A message the feed never
+      // showed is still there.
       const giveBack = () => {
-        takeBack?.();
-        const since = takeBack ? (field.current?.value ?? "") : "";
-        onBodyChange(since ? `${sent}\n${since}` : sent);
+        if (!takeBack) return;
+        takeBack();
+        onBodyChange((since) => (since.trim() ? `${sent}\n${since}` : sent));
       };
       const result = await addTaskComment({
         taskId,
@@ -96,7 +98,7 @@ export function ChatComposer({
         return;
       }
       // The saved message replaces the one on its way as the page re-reads; never left behind if that
-      // is slow. The field was cleared with the tap: what is in it now is the next message.
+      // is slow. Shown in the feed, it left the box with the tap: what is there now is the next message.
       if (takeBack) window.setTimeout(takeBack, 5000);
       else onBodyChange("");
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
