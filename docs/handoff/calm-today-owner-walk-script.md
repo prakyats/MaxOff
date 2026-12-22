@@ -1,4 +1,4 @@
-# The calm Today: the Owner's phone walk (about 7 minutes)
+# The calm Today: the Owner's phone walk (about 6 minutes)
 
 Use the **app on your phone**, on the **preview** of this release (`https://calm-today-maxoff-staging.pixoraclips.workers.dev`, head ‹sha at READY›), never on the live app. Staging sign-ins only: you (Owner), the test Admin, the test Crew member.
 
@@ -6,29 +6,27 @@ Nothing to prepare: what you need is there already, named **WALK calm**. The bui
 
 Each step: **do this → you should see this.**
 
-## As Owner, on the phone (4 minutes)
+## As Owner, on the phone (3 minutes)
 1. **Open Today** → every line is a name and one fact. Read it top to bottom: nothing is said twice.
-2. **Needs you: tap "Leave · Thu 14 – Fri 15 Jan"** (the line, not its button) → the reason is there: "WALK calm: my cousin's wedding". **Swipe back** → you are where you were.
-3. **Tap Approve** on that line, then **Undo** within 6 seconds → the line is back.
-4. **Attention: tap a client line, "‹Admin›'s clients · 18 overdue"** (or more) → By Admin. Its back arrow returns to Today.
-5. **Tap the Attendance line** → everyone by name; whoever didn't end yesterday comes first.
-6. **December revenue: tap Show, then Hide** → the amounts show, then the dots are back.
-7. **Team today** → the test Crew member and the test Admin: "4 – 6 pm · booked by …" with the Admin's name. **Tap Calendar ›** → "WALK calm · terrace shoot" with its place. Swipe back.
-8. **This week: tap "4 pm · WALK calm · terrace shoot"** → the task. Swipe back.
+2. **Needs you: tap "WALK calm · captions for the reel · Due today, 6 pm"** (the line, not its button) → who handed it in, when, and the note "Two versions. The second is the shorter one." **Swipe back** → you are where you were.
+3. **Attention: tap the first line, a name and "clients · … overdue"** → By Admin. Its back arrow returns to Today.
+4. **Tap the Attendance line** → everyone by name; whoever didn't end yesterday comes first. Swipe back.
+5. **December revenue: tap Show, then Hide** → the amounts show, then the dots are back.
+6. **Team today** → the test Crew member and the test Admin say "4 – 6 pm · booked by" and the Admin's name. **Tap Calendar ›** → "WALK calm · terrace shoot" with its place. Swipe back.
+7. **This week: tap "4 pm · WALK calm · terrace shoot"** → the task. Swipe back.
 
 ## As the test Admin, on the phone (1 minute)
-9. **Open Today** → "WALK calm · terrace shoot" under **My tasks** says when, and "Note it" says why it is there. No money anywhere.
-10. **Client work: tap a deliverable** → its project comes first in the panel, then its stages. Swipe back.
+8. **Open Today** → "WALK calm · terrace shoot" under **My tasks** says when, and "Note it" says why it is there. No money anywhere.
 
 ## As the test Crew member, on the phone (1 minute)
-11. **Open My Day** → "WALK calm · terrace shoot" under **Not noted** says when, where, for whom, who else is on it and what to hand in.
-12. **This week** → what else is coming; the shoot is not repeated there.
+9. **Open My Day** → "WALK calm · terrace shoot" under **Not noted** says when, where, for whom, who else is on it and what to hand in.
+10. **This week** → what else is coming; the shoot is not repeated there.
 
 ## On a laptop, as Owner (1 minute)
-13. **Open Today** → one line each, Team today and This week on the right, and the date alone under the title (the greeting is gone, as in the picture).
-14. **Help → "Read your Today screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
+11. **Open Today** → one line each, Team today and This week on the right, and the date alone under the title (the greeting is gone, as in the picture).
+12. **Help → "Read your Today screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
 
-Walk after 6 pm, and the shoot is over: it is then under Attention, late, instead of steps 7 and 8.
+Walking after 6 pm? The shoot is over by then: it is late, under Attention, instead of steps 6 and 7.
 
 ## Differences from the pictures you approved
 - "Waiting 1 day" where the pictures said "1 day": you asked for clear words.
