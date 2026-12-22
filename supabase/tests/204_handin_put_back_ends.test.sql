@@ -5,7 +5,7 @@
 -- Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(42);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -250,6 +250,68 @@ select ok((select bool_and(p.prosecdef and p.proconfig @> array['search_path=""'
            join pg_namespace n on n.oid = p.pronamespace
            where (n.nspname, p.proname) in (('public', 'handin_cleanup_done'), ('app', 'handin_on_submission'))),
   'both keep security definer and an empty search path');
+
+
+-- Left out just as it finished: Google had it whole, and nobody had recorded it yet -----------------------------
+create function pg_temp.on_its_way(k text, task text) returns void language plpgsql as $$
+declare
+  v uuid;
+  v_version integer;
+begin
+  perform pg_temp.act_as('staff');
+  v := (public.handin_file_start(pg_temp.fx(task), k || '.mp4', '', 10, 'video/mp4', null) ->> 'file_id')::uuid;
+  insert into fx values (k, v);
+  perform pg_temp.act_as('service_role');
+  select version into v_version from public.handin_session_get(v);
+  perform public.handin_folder_put(pg_temp.fx(task), v_version, 'sub-a', '', 'task-folder');
+  perform public.handin_session_set(v, 'sub-a', 'task-folder', 'sealed-' || k);
+  perform pg_temp.act_as('system');
+end;
+$$;
+grant execute on function pg_temp.on_its_way(text, text) to authenticated, service_role, anon;
+select pg_temp.act_as('admin');
+insert into fx select 't6', public.task_create(
+  title => 'Put back t6', description => null, task_type_id => pg_temp.fx('type'), client_id => null,
+  priority => 'medium', due_at => now() + interval '3 days',
+  assignee_ids => array[pg_temp.fx('staff')], primary_owner_id => pg_temp.fx('staff'),
+  approving_admin_id => pg_temp.fx('admin'));
+select pg_temp.on_its_way('just', 't6');
+select pg_temp.act_as('staff');
+select public.handin_file_left_out(pg_temp.fx('just'));
+select pg_temp.act_as('service_role');
+select is(public.handin_left_out_finished(pg_temp.fx('just'), 'drive-just'), true, 'left out while uploading, and Google had it whole');
+select pg_temp.worker('just', true);
+select is((select row(f.state, f.done_at, f.check_kind)::text from pg_temp.f('just') f), row('left_out', null::timestamptz, null::text)::text,
+  'it is in the trash, never recorded as in Drive');
+select pg_temp.put_back('just');
+select pg_temp.worker('just', true);
+select is((select row(f.state, f.done_at, f.check_kind, f.cleanup, f.bytes_at_google)::text from pg_temp.f('just') f),
+  row('done', now(), 'size_only', null::text, 10::bigint)::text, 'Put back: in the version, checked by its size');
+select pg_temp.act_as('staff');
+select is(public.task_submit_done(pg_temp.fx('t6')), 'submitted'::public.task_state, 'and handed in');
+select pg_temp.act_as('system');
+select ok((pg_temp.f('just')).submission_id is not null, 'with the others');
+
+-- Damaged on the way, then left out: never put back as a whole one
+select pg_temp.act_as('admin');
+insert into fx select 't7', public.task_create(
+  title => 'Put back t7', description => null, task_type_id => pg_temp.fx('type'), client_id => null,
+  priority => 'medium', due_at => now() + interval '3 days',
+  assignee_ids => array[pg_temp.fx('staff')], primary_owner_id => pg_temp.fx('staff'),
+  approving_admin_id => pg_temp.fx('admin'));
+select pg_temp.on_its_way('torn', 't7');
+select pg_temp.act_as('service_role');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn', 10, repeat('a', 32), 'task-folder', repeat('b', 32)), 'failed',
+  'its checksum differs from the one on the phone');
+select pg_temp.act_as('staff');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('service_role');
+select public.handin_left_out_finished(pg_temp.fx('torn'), 'drive-torn');
+select pg_temp.worker('torn', true);
+select ok((pg_temp.f('torn')).trashed_at is not null, 'left out, in the trash');
+select pg_temp.act_as('staff');
+select is(pg_temp.raised(format('select public.handin_file_put_back(%L)', pg_temp.fx('torn'))), 'INVALID_STATE', 'it can''t come back');
+select pg_temp.act_as('system');
 
 select * from finish();
 rollback;

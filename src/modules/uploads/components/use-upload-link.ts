@@ -54,8 +54,8 @@ export function useUploadLink({
   const [at, setAt] = useState(readAt);
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
-  /** The whole address, after a copy the browser refused. */
-  const [address, setAddress] = useState<string | null>(null);
+  /** The whole address, after a copy the browser refused, and the link it is of. */
+  const [shown, setShown] = useState<{ linkId: string; url: string } | null>(null);
   const undoCopied = useRef<number | null>(null);
 
   // The page's own fresh read (a new notification for this task brings one) replaces the card's; one
@@ -120,7 +120,7 @@ export function useUploadLink({
       ? await renewUploadLink({ taskId })
       : await getUploadLink({ taskId });
     const now = await reread();
-    setAddress(null);
+    setShown(null);
     // Somebody else made it a moment ago: it is there to copy all the same.
     if (result.ok || workingLink(now)) return;
     const { title, description } = describeError(result.error);
@@ -138,8 +138,12 @@ export function useUploadLink({
       const asked = copyUploadLink({ linkId: live.id });
       const done = await writeWhenReady(asked);
       const result = await asked;
-      if (!toastResult(result)) return "failed";
-      setAddress(done || !result.ok ? null : result.data.url);
+      if (!toastResult(result)) {
+        // Somebody else stopped it, most likely: the card shows what there is now.
+        void reread();
+        return "failed";
+      }
+      setShown(done || !result.ok ? null : { linkId: live.id, url: result.data.url });
       if (!done) return "shown";
     } catch (error) {
       toastThrown(error);
@@ -154,16 +158,22 @@ export function useUploadLink({
     return "copied";
   }
 
-  /** Stops the link; `tell` also tells whoever marks the task done that the files are in. */
+  /**
+   * Stops the link; `tell` also tells whoever marks the task done that the files are in. False: it still
+   * works, so the question stays.
+   */
   async function stop(tell: boolean): Promise<boolean> {
-    if (!live) return false;
+    if (!live) {
+      // Somebody else did while the question was open.
+      toast("This link is already stopped.");
+      return true;
+    }
     const result = tell
       ? await markFilesReceived({ linkId: live.id, markDone: false, lateReason: null })
       : await stopUploadLink({ linkId: live.id });
-    if (!toastResult<unknown>(result, { success: "Link stopped" })) return false;
-    setAddress(null);
-    await reread();
-    return true;
+    const stopped = toastResult<unknown>(result, { success: "Link stopped" });
+    const now = await reread();
+    return stopped || (now !== null && workingLink(now) === null);
   }
 
   return {
@@ -175,7 +185,8 @@ export function useUploadLink({
     /** The address is on its way to the clipboard. */
     copying,
     copied,
-    address,
+    /** To copy by hand, while its link still works. */
+    address: live !== null && shown?.linkId === live.id ? shown.url : null,
     reread,
     /** Making the link: `run` it from the tap that asks for one. */
     making,

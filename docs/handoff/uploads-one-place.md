@@ -9,7 +9,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On main `3fce092f` plus `handin-finish-check` and `handin-put-back`** (v4.10.1 and v4.10.2). If they are on `main` by the time this is pushed, the merge is empty for them.
 
 **Built**
-- Migration `20261222131802_uploads_one_place`, pgTAP **210** (175 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261222131802_uploads_one_place`, pgTAP **210** (183 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
 - Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
@@ -17,6 +17,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 - Mark done's refusal says whose files it waits for, in the same words as the card's `markDoneBlock(read.waiting)`.
 - "Removed in Drive" for the card asks about both kinds of file.
 - A finished upload's file is the one its own Google session names.
+- A file that was damaged on the way is sent again when it is added again (its finished session no longer brings the damaged one back). Left out, the damaged one goes to Drive's trash.
 
 **The read** (`readHandin`, also `/api/handin/versions`): the fields are described in `modules/handin/domain/choices.ts` and on `HandinRead`. For the Crew: `received` (a number, and whether more are coming) and nothing else about the link. pgTAP 210 pins the exact keys they get and searches their whole answer for names.
 
@@ -58,6 +59,16 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A ✕ whose call never reached MaxOff says so in its question, and the file goes on meanwhile (before: it was left hanging).
 - A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
 - A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
+
+**From the second review, a hunt for bugs on the real store and engine** (each has a test that fails without its fix; the live card has most of them too)
+- **The app's own re-reads no longer end an upload.** Next answers a re-read that fails, or one from a server updated since, by loading the whole page, and every file on its way stopped with it: MaxOff opened again without a signal, a notice in a weak spot, a deploy during a long upload. While this device sends files, `rereadPage()` (`core/upload/sending.ts`) asks MaxOff for its version first, for a return, a notice, a pull and a file's end. Next has a flag of its own for this (`experimental.useOffline`), in IDEAS.
+- **The browser asks before MaxOff is closed on every screen** while files are on their way (before: only on the task's page).
+- **A seventh file at once waits and starts by itself** (before: red, "Too many at once", after almost every ✕ on a file being sent). The order after Google's pause is the small-fixes branch's `createHold({ known })`, line for line.
+- **A failed file sent again is on its way in MaxOff too** (`askAgain` in `core/upload`), so Mark done waits for it. The sender's page of the upload link doesn't ask for it, and works as before.
+- **A damaged file can be added again** (with the backend's `handin_file_done`, bundle 04).
+- A colleague's file left out while their phone sends it stops there, and no longer comes back as a new one (`fileId` in `/api/handin/start`).
+- One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
+- A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
 
 **Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
 

@@ -1,0 +1,341 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Result } from "@/core/errors/result";
+import type * as Upload from "@/core/upload";
+import type { SendChunk } from "@/core/upload";
+import { anySending } from "@/core/upload/sending";
+
+/**
+ * The card's own store and engine on a MaxOff and a Google kept in memory (`handin_file_start` and its
+ * neighbours, a resumable session): what a person's taps and a bad line really end in. The browser tests
+ * walk the same on the real database.
+ */
+type Row = {
+  id: string;
+  name: string;
+  size: number;
+  state: "uploading" | "done" | "failed" | "left_out";
+  reason: string | null;
+  session: string | null;
+};
+type Body = { name: string; size: number; fileId?: string; sessionGone?: boolean; reason?: string };
+
+const world = {
+  rows: [] as Row[],
+  /** The bytes Google has of each session; gone once it was cancelled. */
+  sessions: new Map<string, number>(),
+  /** Every chunk waits for this, so files stay on their way. */
+  line: Promise.resolve(),
+  /** MaxOff's answer to a start waits for this. */
+  answers: Promise.resolve(),
+  down: false,
+  /** Google takes no new file for a moment. */
+  busy: false,
+  damaged: false,
+  hashed: 0,
+  cancelled: 499,
+  next: 0,
+};
+
+const row = (name: string) => world.rows.findLast((one) => one.name === name)!;
+const ok = (data: unknown): Result<unknown> => ({ ok: true, data });
+
+function leaveOut(name: string): void {
+  const left = row(name);
+  left.state = "left_out";
+  if (left.session) world.sessions.delete(left.session);
+  left.session = null;
+}
+
+function answerStart(body: Body): Result<unknown> {
+  const asked = world.rows.find((one) => one.id === body.fileId);
+  if (body.sessionGone && asked?.state === "left_out")
+    return ok({ kind: "refused", refused: "left_out" });
+  const like = world.rows.filter((one) => one.name === body.name && one.size === body.size);
+  const done = like.find((one) => one.state === "done");
+  if (done) return ok({ kind: "already_added", fileId: done.id, version: 1 });
+  let file = like.findLast((one) => one.state === "uploading" || one.state === "failed");
+  if (file) {
+    file.state = "uploading";
+    file.reason = null;
+    if (file.session && !body.sessionGone)
+      return ok({
+        kind: "open",
+        fileId: file.id,
+        sessionUrl: file.session,
+        resumed: true,
+        version: 1,
+      });
+  } else {
+    if (world.rows.filter((one) => one.state === "uploading").length >= 6)
+      return ok({ kind: "refused", refused: "limit" });
+    world.next += 1;
+    file = {
+      id: `file-${world.next}`,
+      name: body.name,
+      size: body.size,
+      state: "uploading",
+      reason: null,
+      session: null,
+    };
+    world.rows.push(file);
+  }
+  if (world.busy) return ok({ kind: "wait", fileId: file.id, reason: "busy", version: 1 });
+  world.next += 1;
+  file.session = `https://google/${world.next}`;
+  world.sessions.set(file.session, 0);
+  return ok({
+    kind: "open",
+    fileId: file.id,
+    sessionUrl: file.session,
+    resumed: false,
+    version: 1,
+  });
+}
+
+vi.mock("@/core/http/background", () => ({
+  postInBackground: async (path: string, body: Body): Promise<Result<unknown>> => {
+    await Promise.resolve();
+    if (path === "/api/handin/start") {
+      const answer = answerStart(body);
+      await world.answers;
+      return answer;
+    }
+    const file = world.rows.find((one) => one.id === body.fileId);
+    if (path === "/api/handin/finish" && file?.state === "uploading") {
+      file.state = world.damaged ? "failed" : "done";
+      file.reason = world.damaged ? "damaged" : null;
+      file.session = null;
+    }
+    if (path === "/api/handin/fail" && file?.state === "uploading") {
+      file.state = "failed";
+      file.reason = body.reason ?? null;
+    }
+    if (path === "/api/handin/leave-out" && file) leaveOut(file.name);
+    return ok(null);
+  },
+}));
+
+const google: SendChunk = async (url, { contentRange, signal }) => {
+  await Promise.race([
+    world.line,
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("abort")))),
+  ]);
+  if (world.down) return new Response(null, { status: 503 });
+  const has = world.sessions.get(url);
+  if (has === undefined) return new Response(null, { status: world.cancelled });
+  const last = /^bytes \d+-(\d+)\//.exec(contentRange)?.[1];
+  const now = last === undefined ? has : Number(last) + 1;
+  world.sessions.set(url, now);
+  const size = Number(contentRange.split("/")[1]);
+  return now >= size
+    ? Response.json({ id: `drive-${url.split("/").at(-1)}` })
+    : new Response(null, {
+        status: 308,
+        headers: now > 0 ? { range: `bytes=0-${now - 1}` } : {},
+      });
+};
+vi.mock("@/core/upload", async (original) => ({
+  ...(await original<typeof Upload>()),
+  xhrSendChunk: (...args: Parameters<SendChunk>) => google(...args),
+  createFileHasher: () => async () => {
+    world.hashed += 1;
+    return "0".repeat(32);
+  },
+}));
+
+const { addFiles, addingFor, dropUnknown, sendAgain, stopSending } =
+  await import("../components/adding");
+const { uploadRows } = await import("../domain/rows");
+// It loads after the page there; here it is ready, so no test waits for the import.
+await import("../components/adding-engine");
+type Whose = Parameters<typeof addingFor>[0];
+
+/** Turns the event loop until `cond`, moving the clock `stepMs` each turn. */
+async function until(what: string, cond: () => boolean, stepMs = 0): Promise<void> {
+  for (let turn = 0; turn < 600; turn += 1) {
+    if (cond()) return;
+    await new Promise((resolve) => setImmediate(resolve));
+    if (stepMs > 0) await vi.advanceTimersByTimeAsync(stepMs);
+  }
+  throw new Error(`never: ${what}`);
+}
+/** Chunks (or MaxOff's answers to a start) wait from now until what it gives back is called. */
+function hold(what: "line" | "answers" = "line"): () => void {
+  let go: () => void = () => undefined;
+  world[what] = new Promise((resolve) => (go = resolve));
+  return go;
+}
+
+const photo = (name: string) => new File(["abc"], name);
+const nothing = { inDrive: new Set<string>(), out: new Set<string>() };
+let task = 0;
+let whose: Whose;
+const adding = () => addingFor(whose);
+const shown = () =>
+  uploadRows({
+    listed: [],
+    sending: adding().files.values(),
+    leaving: adding().leaving,
+    open: true,
+  });
+const status = (name: string) => shown().find((one) => one.name === name)?.status ?? null;
+const keyOf = (name: string) => shown().find((one) => one.name === name)!.key;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  Object.assign(world, {
+    rows: [],
+    sessions: new Map(),
+    line: Promise.resolve(),
+    answers: Promise.resolve(),
+    down: false,
+    busy: false,
+    damaged: false,
+    hashed: 0,
+    cancelled: 499,
+  });
+  task += 1;
+  whose = { taskId: `sending-${task}`, version: 1, viewerId: "rohan", onBehalfOf: null };
+});
+afterEach(() => vi.useRealTimers());
+
+describe("sending files to a task", () => {
+  it("✕ on one of twelve: the next ones wait for their turn, and every other file gets in", async () => {
+    const go = hold();
+    const names = Array.from({ length: 12 }, (_, index) => `IMG_${index + 1}.jpg`);
+    addFiles(adding(), names.map(photo), nothing);
+    await until("six on their way", () => world.rows.length === 6);
+    await until("the first ones are known", () =>
+      shown().every((one, at) => at > 5 || one.id !== null || one.status === "waiting"),
+    );
+
+    // The next file asks at once, and MaxOff still counts the one just left out.
+    stopSending(adding(), keyOf("IMG_2.jpg"));
+    for (let turn = 0; turn < 30; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    expect(shown().map((one) => one.status)).not.toContain("not_added");
+    leaveOut("IMG_2.jpg");
+    go();
+    await until("all in", () => shown().every((one) => one.status === "in"), 500);
+    expect(shown()).toHaveLength(11);
+    expect(world.rows.filter((one) => one.state === "done")).toHaveLength(11);
+  });
+
+  it("✕ before MaxOff's answer came: the ones behind it get in all the same", async () => {
+    const go = hold();
+    const answer = hold("answers");
+    const names = Array.from({ length: 9 }, (_, index) => `A_${index + 1}.jpg`);
+    addFiles(adding(), names.map(photo), nothing);
+    await until("six asked for", () => world.rows.length === 6);
+    dropUnknown(adding(), keyOf("A_1.jpg"));
+    answer();
+    go();
+    await until("all in", () => shown().every((one) => one.status === "in"), 500);
+    expect(shown()).toHaveLength(8);
+    expect(world.rows.filter((one) => one.state === "done")).toHaveLength(8);
+    expect(row("A_1.jpg").state).toBe("left_out");
+  });
+
+  it("twenty photos while Google is busy: all of them get in once it isn't, and none turns red", async () => {
+    world.busy = true;
+    const names = Array.from({ length: 20 }, (_, index) => `B_${index + 1}.jpg`);
+    addFiles(adding(), names.map(photo), nothing);
+    await until("Google's pause", () => adding().view.hold === "busy");
+    expect(new Set(shown().map((one) => one.status))).toEqual(new Set(["waiting"]));
+    world.busy = false;
+    await until(
+      "all in",
+      () => {
+        expect(shown().map((one) => one.status)).not.toContain("not_added");
+        return shown().every((one) => one.status === "in");
+      },
+      1000,
+    );
+    expect(world.rows.filter((one) => one.state === "done")).toHaveLength(20);
+  });
+
+  it("a file sent again after it failed: MaxOff has it as on its way, so Mark done waits for it", async () => {
+    world.down = true;
+    addFiles(adding(), [photo("reel.mp4")], nothing);
+    await until("given up", () => status("reel.mp4") === "failed", 1000);
+    await until("MaxOff knows", () => row("reel.mp4").state === "failed", 100);
+
+    world.down = false;
+    const go = hold();
+    sendAgain(adding(), [keyOf("reel.mp4")]);
+    await until("on its way", () => row("reel.mp4").state === "uploading");
+    go();
+    await until("in", () => row("reel.mp4").state === "done");
+    expect(status("reel.mp4")).toBe("in");
+    expect(world.rows).toHaveLength(1);
+    // Read once, however often it is sent: a big video takes a while.
+    expect(world.hashed).toBe(1);
+  });
+
+  it("one that goes on again by itself half a minute later is on its way in MaxOff too", async () => {
+    world.down = true;
+    addFiles(adding(), [photo("reel.mp4")], nothing);
+    await until("MaxOff knows", () => world.rows[0]?.state === "failed", 1000);
+    world.down = false;
+    const go = hold();
+    await until("on its way again", () => row("reel.mp4").state === "uploading", 1000);
+    go();
+    await until("in", () => row("reel.mp4").state === "done");
+  });
+
+  it("damaged on the way: picked again it is sent again, not called already in", async () => {
+    world.damaged = true;
+    addFiles(adding(), [photo("clip.mp4")], nothing);
+    await until("damaged", () => world.rows[0]?.state === "failed");
+    expect(row("clip.mp4").reason).toBe("damaged");
+    world.damaged = false;
+
+    const out = new Set([row("clip.mp4").id]);
+    expect(addFiles(adding(), [photo("clip.mp4")], { inDrive: new Set(), out }).already).toEqual(
+      [],
+    );
+    await until("in", () => row("clip.mp4").state === "done");
+    expect(world.rows).toHaveLength(1);
+  });
+
+  it.each([499, 404])(
+    "left out by somebody else while it is sent: it stops, and isn't added again (Google says %i)",
+    async (cancelled) => {
+      world.cancelled = cancelled;
+      const go = hold();
+      addFiles(adding(), [photo("draft.mp4")], nothing);
+      await until("on its way", () => adding().files.get(keyOf("draft.mp4"))?.id !== null);
+      leaveOut("draft.mp4");
+      go();
+      await until("gone here", () => status("draft.mp4") === null, 100);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(world.rows.map((one) => one.state)).toEqual(["left_out"]);
+    },
+  );
+
+  it("in Drive already, by a colleague a moment ago: the card is told which", async () => {
+    world.rows.push({
+      id: "theirs",
+      name: "logo.png",
+      size: 3,
+      state: "done",
+      reason: null,
+      session: null,
+    });
+    const said: (string | undefined)[] = [];
+    adding().settled.add((name) => said.push(name));
+    addFiles(adding(), [photo("logo.png")], nothing);
+    await until("told", () => said.length > 0);
+    expect(said).toEqual(["logo.png"]);
+    expect(status("logo.png")).toBeNull();
+  });
+
+  it("the app around the card knows while files are on their way, and when they are all in", async () => {
+    const go = hold();
+    addFiles(adding(), [photo("a.jpg"), photo("b.jpg")], nothing);
+    expect(anySending()).toBe(true);
+    go();
+    await until("in", () => shown().every((one) => one.status === "in"));
+    expect(anySending()).toBe(false);
+  });
+});

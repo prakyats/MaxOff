@@ -21,7 +21,8 @@
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
- * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `reset`.
+ * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `damage/:name` (the next file
+ * of that name arrives with another checksum), `reset`.
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
@@ -74,6 +75,8 @@ let cancelled: string[] = [];
 /** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
  * the last chunk lands while a cancel is on its way (the owner's re-walk, 19 Dec). */
 let statusIncomplete = new Set<string>();
+/** The next file of these names arrives damaged (`damage/:name`): Drive's checksum isn't the file's. */
+let damaged = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
 const KIB256 = 256 * 1024;
@@ -149,7 +152,7 @@ function finish(session: Session): DriveFile {
     id: `fake-${session.id.slice(0, 12)}`,
     name: session.name,
     size: session.received,
-    md5: session.hash.digest("hex"),
+    md5: damaged.delete(session.name) ? "0".repeat(32) : session.hash.digest("hex"),
     parents: session.parents,
     trashed: false,
   };
@@ -177,6 +180,7 @@ const server = createServer(async (req, res) => {
     patchFails = 0;
     cancelled = [];
     statusIncomplete = new Set();
+    damaged = new Set();
     violations = [];
     slowMs = 0;
     lineRate = 0;
@@ -205,7 +209,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -227,6 +231,7 @@ const server = createServer(async (req, res) => {
     if (what === "fail") fails = Number(arg);
     if (what === "patch-fail") patchFails = Number(arg);
     if (what === "status-incomplete") statusIncomplete.add(decodeURIComponent(arg!));
+    if (what === "damage") damaged.add(decodeURIComponent(arg!));
     // A second file with the same name, size and folder (the "check Drive" case, 19 Dec).
     if (what === "copy") {
       const name = decodeURIComponent(arg!);

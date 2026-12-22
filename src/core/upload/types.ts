@@ -54,8 +54,8 @@ export type SessionRefusal = {
 export type OpenSession = (
   item: UploadItem,
   /**
-   * `sessionGone`: Google answered 404/410 for the session the module handed out, so a new one is
-   * needed, never that one again (review 1, S12).
+   * `sessionGone`: Google no longer has the session the module handed out (404, 410, or 499 once it
+   * was cancelled), so a new one is needed, never that one again (review 1, S12).
    */
   context?: { sessionGone: boolean },
 ) => Promise<OpenedSession | SessionRefusal>;
@@ -153,6 +153,12 @@ export type EngineOptions = {
    * 16 KiB a second.
    */
   sendChunk?: SendChunk;
+  /**
+   * A file sent again after it failed, by itself or by hand, asks the module for its session again
+   * (v5.5): the module's server then knows it is on its way, which is what Mark done waits for, and
+   * hands back the session it had. Default false: the file carries on without a word to the server.
+   */
+  askAgain?: boolean;
   /** How often to `report` progress for one file, at most, in ms. Default 5000. */
   reportEveryMs?: number;
   /** Injected for tests: the network, the clock, the online state. */

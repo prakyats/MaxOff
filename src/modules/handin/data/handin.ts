@@ -287,7 +287,15 @@ export type StartAnswer =
   | { kind: "already_added"; fileId: string; version: number }
   | {
       kind: "refused";
-      refused: "limit" | "no_space" | "empty" | "bad_name" | "too_big" | "type_not_allowed";
+      refused:
+        | "limit"
+        | "no_space"
+        | "empty"
+        | "bad_name"
+        | "too_big"
+        | "type_not_allowed"
+        /** Left out by someone while this device was sending it: it isn't started again. */
+        | "left_out";
     };
 
 type RawStart = {
@@ -386,9 +394,14 @@ export async function startFile(input: {
   size: number;
   mimeType: string | null;
   onBehalfOf: string | null;
-  /** Google answered 404/410 for the stored session: open a new one, never that one again. */
+  /** Google answered 404/410/499 for the stored session: open a new one, never that one again. */
   sessionGone?: boolean | undefined;
+  /** The file whose session that was. */
+  fileId?: string | undefined;
 }): Promise<StartAnswer> {
+  // A Leave out cancels the session: sent on as a new file, it would be undone (v5.5).
+  if (input.sessionGone && input.fileId && (await isLeftOut(input.taskId, input.fileId)))
+    return { kind: "refused", refused: "left_out" };
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("handin_file_start", {
     p_task_id: input.taskId,
@@ -484,6 +497,17 @@ export async function startFile(input: {
     sessionUrl: opened.sessionUrl,
     resumed: false,
   };
+}
+
+async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
+  const { data, error } = await createServiceSupabase()
+    .from("handin_files")
+    .select("state")
+    .eq("id", fileId)
+    .eq("task_id", taskId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.state === "left_out";
 }
 
 export async function reportProgress(fileId: string, bytes: number): Promise<void> {
