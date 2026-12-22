@@ -736,11 +736,18 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await expect(note).toHaveText("No longer in Drive, so it stays left out.");
     await expect(row.getByRole("button")).toHaveCount(0);
 
-    // And the task is marked done, with the file that is still there.
+    // Added again on the same page, as the message says: a new file of the version.
+    await expect(card(page).locator('[data-slot="handin-progress"]')).toContainText("1 of 1");
+    await addThroughPanel(page, [{ name: "gone.jpg", bytes: 1500 }]);
+    await inDrive(page, "v1 - gone (2).jpg");
+    await expect(card(page).locator('[data-slot="handin-progress"]')).toContainText("2 of 2");
+    await expect(note).toHaveText("No longer in Drive, so it stays left out.");
+
+    // And the task is marked done with the two files that are there.
     await page.getByRole("button", { name: "Mark done" }).first().click();
     const done = page.getByRole("dialog", { name: "Mark done" });
     await expect(done.locator('[data-slot="handin-done-line"]')).toContainText(
-      "Hand-in v1 · 1 file",
+      "Hand-in v1 · 2 files",
     );
     await done.getByRole("button", { name: "Mark done", exact: true }).click();
     await expect
@@ -750,6 +757,69 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
         ),
       )
       .toBe("submitted");
+  });
+
+  test("Google's daily limit: the files wait and start by themselves; one left out meanwhile never starts", async ({
+    page,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}limit`);
+    await started(taskId);
+    // The page's own clock, to move 15 minutes on without waiting for them.
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await fakeGoogle("daily-limit/on");
+    await addThroughPanel(page, [
+      { name: "one.jpg", bytes: 1600 },
+      { name: "two.jpg", bytes: 1700 },
+    ]);
+    const band = card(page).locator('[data-slot="handin-keep-open"]');
+    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
+    await expect(band).toContainText(
+      "Paused by Google's daily upload limit. Keep MaxOff open: the files carry on by themselves when Google allows it.",
+    );
+    const waiting = (name: string) =>
+      card(page)
+        .locator('[data-slot="handin-local-file"]:visible, [data-slot="handin-file"]:visible', {
+          hasText: name,
+        })
+        .first();
+    await expect(waiting("one.jpg")).toContainText("Waiting");
+    await expect(waiting("two.jpg")).toContainText("Waiting");
+    await expectNoHorizontalScroll(page);
+    // Still part of the hand-in: Mark done waits for them, as for any file on its way.
+    const rows = await serviceSelect<{ state: string }>(
+      `handin_files?task_id=eq.${taskId}&select=state`,
+    );
+    expect(new Set(rows.map((row) => row.state))).toEqual(new Set(["uploading"]));
+
+    // One is left out while it waits.
+    await waiting("two.jpg")
+      .getByRole("button", { name: /^Leave out (v1 - )?two\.jpg$/ })
+      .click();
+    await page
+      .getByRole("alertdialog", { name: /Leave out/ })
+      .getByRole("button", { name: "Stop and leave out" })
+      .click();
+    await expect
+      .poll(async () =>
+        serviceSelect<{ state: string }>(
+          `handin_files?task_id=eq.${taskId}&name=eq.two.jpg&select=state`,
+        ).then(([row]) => row?.state),
+      )
+      .toBe("left_out");
+
+    // Google allows it again; 15 minutes later the page asks by itself.
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("15:30");
+    await inDrive(page, "one.jpg");
+    await expect(band).toHaveCount(0);
+    const state = await fakeState();
+    expect(state.files.map((file) => file.name).filter((name) => /one|two/.test(name))).toEqual([
+      "v1 - one.jpg",
+    ]);
   });
 
   test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({

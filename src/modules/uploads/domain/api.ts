@@ -160,19 +160,6 @@ export function failedReasonOf(
   return problem === "checksum_mismatch" ? "damaged" : problem;
 }
 
-/**
- * Is this Google refusal the daily upload limit (Q10, WORKFLOWS §5B.6), rather than storage or a
- * passing rate limit? Google answers 403; its words name the upload or daily limit. (The exact
- * reason codes are the CORS spike's E0.6 to confirm on a test account.)
- */
-export function isDailyUploadLimit(status: number, message: string): boolean {
-  if (status !== 403) return false;
-  if (/storage|quota.*(full|exceeded).*storage/i.test(message)) return false;
-  return /upload ?limit|daily ?limit|dailyLimitExceeded|uploadLimitExceeded|upload quota/i.test(
-    message,
-  );
-}
-
 /** Whole seconds from `now` to `until` (at least 1), for a wait answer. */
 export function secondsUntil(until: Date, now: Date): number {
   return Math.max(1, Math.ceil((until.getTime() - now.getTime()) / 1000));

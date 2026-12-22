@@ -18,6 +18,7 @@ import {
   setTrashed,
   shareWithLink,
 } from "./google";
+import { openUnlessDailyLimit } from "./refusals";
 import { markChecked, recentlyChecked, repairIfGone } from "./repair";
 
 export { forgetChecks as forgetFolderChecks } from "./repair";
@@ -194,17 +195,19 @@ export async function openUploadSession(input: {
         sub = await chainOf(base.driveFolderId);
       }
       const open = (folderId: string) =>
-        openResumableSession(input.fetchImpl, connection.accessToken, {
-          target: {
-            folderId,
-            name: input.file.name,
-            size: input.file.size,
-            mimeType: input.file.mimeType,
-            ...(input.file.description ? { description: input.file.description } : {}),
-          },
-          policy: input.policy,
-          origin: input.origin,
-        });
+        openUnlessDailyLimit(() =>
+          openResumableSession(input.fetchImpl, connection.accessToken, {
+            target: {
+              folderId,
+              name: input.file.name,
+              size: input.file.size,
+              mimeType: input.file.mimeType,
+              ...(input.file.description ? { description: input.file.description } : {}),
+            },
+            policy: input.policy,
+            origin: input.origin,
+          }),
+        );
       // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
       // blocks an upload: a failure is reported and asked again on the next file. A task folder
       // made again (R3) is shared again.
