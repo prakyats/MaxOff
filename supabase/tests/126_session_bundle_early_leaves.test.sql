@@ -5,6 +5,8 @@
 -- count; approved, stay, corrected and lapsed do not; deciding one takes it out. Fixed dates far in
 -- the past, so the file never ages. Neutral names only.
 begin;
+-- The jobs answer and expire early leaves too: none may do it between two counts.
+\ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
 select plan(19);
 

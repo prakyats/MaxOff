@@ -166,13 +166,18 @@ const others = (): Record<string, InDrive> => ({
   longer: { ...longer },
   "a-folder": { ...sameNameFolder },
 });
-const NOT_THIS_FILE = [
+/** The recorded id itself, renamed or moved in Drive by hand… */
+const CHANGED_BY_HAND = [
   ["in another folder", "elsewhere"],
-  ["of another size", "longer"],
   ["with another name", "renamed"],
+] as const;
+/** … and what the id can never be. */
+const NEVER_THE_FILE = [
+  ["of another size", "longer"],
   ["a folder", "a-folder"],
   ["the task's own folder", TASK_FOLDER],
 ] as const;
+const NOT_THIS_FILE = [...CHANGED_BY_HAND, ...NEVER_THE_FILE] as const;
 const ANY_OTHER_ID = [...NOT_THIS_FILE, ["nothing Google shows", "deleted"]] as const;
 
 beforeEach(() => {
@@ -384,14 +389,23 @@ describe("the trash step itself, whoever asks for it", () => {
     expect(row).toMatchObject({ cleanup: null, trashed_at: "earlier" });
   });
 
-  it("puts back only the file that is this one", async () => {
+  it("puts back the file that is this one", async () => {
     drive.mine!.trashed = true;
     row = { ...row, drive_file_id: "mine", cleanup: "untrash", trashed_at: "earlier" };
     await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
     expect(changed).toEqual(["restore mine"]);
   });
 
-  it.each(NOT_THIS_FILE)("never brings back an id that is %s", async (_, id) => {
+  // Bringing a file back takes nothing away, and the id is Google's own: with the recorded size it is
+  // this file, whatever somebody did to it in Drive. It was refused for good before (advisor, 22 Dec).
+  it.each(CHANGED_BY_HAND)("brings back this file when it is %s now", async (_, id) => {
+    drive[id]!.trashed = true;
+    row = { ...row, drive_file_id: id, cleanup: "untrash", trashed_at: "earlier" };
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
+    expect(changed).toEqual([`restore ${id}`]);
+  });
+
+  it.each(NEVER_THE_FILE)("never brings back an id that is %s", async (_, id) => {
     row = { ...row, drive_file_id: id, cleanup: "untrash", trashed_at: "earlier" };
     const outcome = await putBack("file-1", null);
     expect(outcome).toEqual({ step: "untrash", ok: false, checkDrive: true });

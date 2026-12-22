@@ -4,6 +4,8 @@
 - **Date:** 2026-12-01. This records decisions already made: the owner's option (b) of 3 Nov 2026
   (v1.9), and options A and A2 of 1 Dec 2026 (v3.1.1; the owner approved A with "needs an ADR
   note", and the advisor approved A2 within that scope the same day).
+- **Amended:** 2026-12-22, "a missing prefetch is not an empty page" (at the end; the owner: "Yes,
+  correct it").
 
 ## Context
 
@@ -94,3 +96,42 @@ MaxOff carries `patches/next@16.3.5.patch` (pnpm `patchedDependencies`). It make
 - **The cost:** MaxOff owns a few lines of Next's router until upstream fixes them, and each
   upgrade takes the re-check above. In exchange the app keeps no holds on refreshes, and a view
   switch stays a fetch-free state change.
+
+## Amendment (2026-12-22): a missing prefetch is not an empty page
+
+**Decided by the owner**, 22 Dec 2026, through the advisor. Asked "May we correct that one line in the
+framework, so a quick tap never shows a blank page?", the owner answered: "Yes, correct it". That one
+line is the whole change; nothing else in the patch moves.
+
+**What people saw.** Open a screen and tap a link straight away: the address changes and everything
+under the shell is empty, with no loading screen and no back control, until the page's data comes. It
+was found as the open failure of the held-press fix (`e2e/held-press.spec.ts` could not find the back
+control), and it is on `main` at every width.
+
+**Why.**
+- As a screen opens, Next prefetches its links' loading screens. That answer stops at the first
+  `loading.tsx`, so it holds no page.
+- A tap that comes while the answer is still on its way takes it as the page's first content
+  (`createCacheNodeForSegment`, `EntryStatus.Pending`). It resolves to `null` for the page.
+- Upstream means `null` to say "missing, keep waiting" (`InnerLayoutRouter` suspends on it), but it checks
+  only its own deferred promises and a literal `null`. This promise's `null` is drawn: an empty page.
+- It happens both when the router already knows the route and when the tap's own answer teaches it.
+- 16.5.3 has the same code (`render-tree.js`), so an upgrade doesn't fix it.
+
+**How often.** With the answer landing 0, 30 and 60 ms after the tap's own request, on a processor slowed
+6×: 36 of 48 taps were empty before, 0 of 48 after. The page's data was on screen as fast as before.
+
+**Options.**
+- **Hold the tap in the app until the prefetch is in:** rejected. It makes a tap wait on the network,
+  and the app can't see the router's prefetches from outside.
+- **Prefetch later, or not at all:** rejected. The kept loading screens are what makes a tap instant
+  (ADR-0014).
+- **One line in the patch (chosen):** a segment missing from the answer never resolves, so React keeps the
+  loading screen and takes the real page the moment it is there. That is what upstream does when
+  nothing was prefetched. No fetch is added and nothing can loop. The head's own prefetch (title,
+  viewport) is left as upstream, because it would hold the whole page back.
+
+**The guards.** `tests/next-patch.test.ts` runs the installed line in both builds, with the page there, left
+out and empty; it fails by name if Next's file moves or changes. `e2e/quick-tap.spec.ts` forces both orders at
+1280, 375 and 430: the loading screen shows, the page fills in, and Back during the wait works. On every Next
+upgrade, run it beside `e2e/view-scroll.spec.ts`; the patch's header has the upstream issue to file.

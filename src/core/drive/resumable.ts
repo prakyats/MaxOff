@@ -333,7 +333,7 @@ export type RecordedFile = { name: string | null; sizeBytes: number; parentId: s
 
 /**
  * Is this the file the row records? A file (never a folder) with its name and its size, in its folder.
- * Asked before a hand-in file is put in Drive's trash or brought back (v5.0 Leave out, Put back).
+ * Asked before a hand-in file is put in Drive's trash (v5.0 Leave out).
  */
 export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
   return (
@@ -346,6 +346,17 @@ export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): fact
     row.parentId !== null &&
     facts.parents.includes(row.parentId)
   );
+}
+
+/**
+ * Is this still that file, whatever it is called now and wherever it was moved? Asked before a hand-in
+ * file is brought back (v5.0 Put back). Its id is Google's own and never another file's, so with the
+ * size the row records it is the same file: somebody who restored it in Drive by hand may have renamed
+ * or moved it, and Put back refused it every time (22 Dec 2026). Bringing a file back takes nothing
+ * away; putting one in the trash asks more (`isRecordedFile`).
+ */
+export function isStillThatFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
+  return facts !== null && !facts.folder && facts.sizeBytes === row.sizeBytes;
 }
 
 /** A store of folders under one parent, keyed by a path ('' = the top folder itself). */

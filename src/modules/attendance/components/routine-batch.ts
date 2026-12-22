@@ -17,8 +17,8 @@ const KEY = "routine-days";
  *   decides each day, only one they were shown).
  * - **Outlives the row**: it lives at module scope, so a refresh that drops the routine days below
  *   two (the row unmounts) neither cancels it nor sends it early; the Undo still works, and the
- *   send goes at the end of the 6 seconds. Only leaving the page sends it at once (`flush`, on
- *   `pagehide` or a hidden page, as every delayed send in the app).
+ *   send goes at the end of the 6 seconds. Only leaving the page sends it at once (`flush`, by
+ *   `onLeaving`, as every delayed send in the app).
  */
 export class RoutineBatch {
   private ids: string[] = [];
@@ -53,9 +53,9 @@ export class RoutineBatch {
     return dropped;
   }
 
-  /** Leaving the page: sends a waiting batch at once. */
-  flush(): void {
-    this.sends.flush();
+  /** Leaving the page: sends a waiting batch at once. Returns what was sent (nothing, or the batch). */
+  flush(): string[] {
+    return this.sends.flush();
   }
 
   waiting(): boolean {

@@ -125,7 +125,11 @@ function riskRow(
       {...(waitForTab ? { waitForTab } : {})}
       title={words.title}
       lead={face ? <PersonAvatar person={face} size={20} /> : undefined}
-      meta={<span data-slot="risk-detail">{words.detail}</span>}
+      meta={
+        <span data-slot="risk-detail" className={RISK_DETAIL}>
+          {words.detail}
+        </span>
+      }
       chips={
         <StatusBadge
           status={words.icon}
@@ -137,6 +141,14 @@ function riskRow(
     />
   );
 }
+
+/**
+ * A risk's reason: one line with an ellipsis, as every row that opens; where the row is in its
+ * large-text shape (`ListRow`, under 18rem) it wraps, so the reason is read in full, never cut or
+ * past the edge (§14.2 i; fix-taps-text, 22 Dec 2026).
+ */
+const RISK_DETAIL =
+  "block truncate @max-[18rem]/row:break-words @max-[18rem]/row:whitespace-normal";
 
 /** Whom a risk is about: the person whose photo leads its row. */
 function riskPersonId(risk: Risk): string | null {
@@ -250,7 +262,12 @@ export function WeekBlocks({
             </div>
             <ul className="flex flex-col pb-1">
               {block.rows.map((row) => (
-                <li key={row.key} data-slot="week-row" data-kind={row.kind}>
+                <li
+                  key={row.key}
+                  data-slot="week-row"
+                  data-kind={row.kind}
+                  className="@container/week-row"
+                >
                   <WeekRowLink row={row} chips={chips} waitForTab={waitForTab} />
                 </li>
               ))}
@@ -279,7 +296,9 @@ const EXCEPTION_CHIP = {
  * (another tab). `chips`: "every-deadline" (a "Due" chip on each deadline, PP-today-4) or, on the
  * Owner's Today since v3.2, "exceptions" (a chip only for overdue, on leave or a holiday; a plain
  * deadline shows its time only). v3.2 fix: › never wraps onto a line of its own (a laptop's narrow
- * column); the chip wraps under the title instead when the line is short.
+ * column); the chip wraps under the title instead when the line is short. Large text on a phone
+ * (§14.2 i; fix-taps-text, 22 Dec 2026): a row narrower than 16rem puts the time above the title;
+ * a laptop's narrowest column (30% of 56rem) and a 320 px phone at the normal size stay wider.
  */
 function WeekRowLink({
   row,
@@ -308,38 +327,45 @@ function WeekRowLink({
   const detail = owner && row.leave ? row.leave.until : row.detail;
   const content = (
     <>
-      <span
-        data-slot="week-row-when"
-        className={cn(
-          "text-muted-foreground shrink-0 text-xs tabular-nums",
-          owner ? "w-20" : "w-16",
-        )}
-      >
-        {when}
-      </span>
-      {/* The title and its chip share the flexible part: the chip sits on the title's line while
-          the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
-          never wraps. */}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
-          <span data-slot="week-row-title" className="font-medium break-words">
-            {title}
+      {/* The time beside the words; under 16rem (large text on a phone) above them, or the time
+          column leaves the title a letter's width and pushes its chip off the card. */}
+      <span className="flex min-w-0 flex-1 items-center gap-3 @max-[16rem]/week-row:flex-col @max-[16rem]/week-row:items-stretch @max-[16rem]/week-row:gap-0.5">
+        <span
+          data-slot="week-row-when"
+          className={cn(
+            "text-muted-foreground shrink-0 text-xs tabular-nums @max-[16rem]/week-row:w-auto",
+            owner ? "w-20" : "w-16",
+          )}
+        >
+          {when}
+        </span>
+        {/* The title and its chip share the flexible part: the chip sits on the title's line while
+            the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
+            never wraps. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 @max-[16rem]/week-row:flex-none">
+          <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
+            <span data-slot="week-row-title" className="font-medium break-words">
+              {title}
+            </span>
+            {detail ? (
+              <span
+                data-slot="week-row-detail"
+                className="text-muted-foreground text-xs break-words"
+              >
+                {detail}
+              </span>
+            ) : null}
           </span>
-          {detail ? (
-            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-              {detail}
+          {chip ? (
+            <span
+              data-slot="week-row-chip"
+              data-exception={row.exception ?? "due"}
+              className="shrink-0"
+            >
+              <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
             </span>
           ) : null}
         </span>
-        {chip ? (
-          <span
-            data-slot="week-row-chip"
-            data-exception={row.exception ?? "due"}
-            className="shrink-0"
-          >
-            <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
-          </span>
-        ) : null}
       </span>
       <ChevronRightIcon
         data-slot="week-row-chevron"

@@ -308,7 +308,8 @@ function PersonRow({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{first.memberName}</span>
-          <span className="text-muted-foreground truncate text-xs tabular-nums">
+          {/* Wraps, never cut short: it says an amount. */}
+          <span className="text-muted-foreground text-xs break-words tabular-nums">
             {formatRupees(group.paise / 100)} · {claimsLabel(group.claims.length)}
           </span>
         </span>
