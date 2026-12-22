@@ -86,6 +86,12 @@ async function connectDrive(): Promise<void> {
   });
 }
 
+/** How full the studio's Drive is, at Google and as MaxOff last read it. */
+async function driveUsed(bytes: number): Promise<void> {
+  await steer("used", bytes);
+  await serviceUpdate("drive_account?org_id=not.is.null", { quota_used_bytes: bytes });
+}
+
 let made = 0;
 type Item = {
   parents?: string[];
@@ -394,7 +400,7 @@ test.describe("the Crew", () => {
   }, info) => {
     const mixed = await shoot("Mixed day", 5, 2);
     const stock = await theirs("stock.mov", { canCopy: false, size: 3_000_000 });
-    const big = await theirs("archive.zip", { size: 900_000_000_000 });
+    const big = await theirs("archive.zip", { size: 20 * GB });
     await openTask(page, await crewTask(info, "cannot"));
     await openPaste(page);
 
@@ -414,6 +420,7 @@ test.describe("the Crew", () => {
     await paste(page).getByRole("button", { name: "Take this link out" }).click();
 
     // A tenth of the studio's Drive always stays free: refused at once, and the Owner is told.
+    await driveUsed(1_790_000_000_000);
     await pasteText(page, fileUrl(big));
     await expect(paste(page)).toContainText(
       "No room in the studio's Drive. The Owner has been told.",
@@ -424,7 +431,7 @@ test.describe("the Crew", () => {
     );
     expect(told.length).toBeGreaterThan(0);
     // Room was made.
-    await steer("change", { id: big, size: 5_000_000 });
+    await driveUsed(1_000_000_000_000);
     await paste(page).getByRole("button", { name: "Try again" }).click();
     await expect(startButton(page)).toHaveText("Copy the file");
   });
