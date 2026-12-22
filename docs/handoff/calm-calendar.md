@@ -10,7 +10,7 @@ Branch `calm-calendar`, on top of `calm-tasks` (it needs that branch's rows and 
 - **The phone's day** (`calm-day.tsx`, under the week strip and the compact month): the same lines, then the same lists; "+ New task" in the bar.
 - **The laptop's month** (`month-grid.tsx`, `waitingMark`): a request still waiting is the person and the amber hourglass; the words are on hover and in the box's name.
 - **Names** (`crewNames`): first names, the last initial on a clash, "Imran (freelancer)", "You".
-- **Back keeps the chosen day** (`openingDay`, `domain/calendar.ts`; every role): a day tapped in the month on screen is written to the address only, so Back from its task brought the page back on the day it had first opened on. Live since v6.0 at least; found by the walk.
+- **Back keeps the chosen day** (`openingDay`, `domain/calendar.ts`; every role): a day tapped in the month on screen is written to the address only, so Back from its task brought the page back on the day it had first opened on. It is so in the live app (v6.5); found by the walk.
 - **The now line** (`timeline.tsx`, the Crew's hour timelines): behind the words of the booking it crosses. The booking rises above the line and each line of words has its own ground.
 
 ## Not touched, on purpose
