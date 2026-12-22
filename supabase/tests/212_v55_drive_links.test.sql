@@ -6,7 +6,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(197);
+select plan(208);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -519,6 +519,10 @@ rollback to savepoint limits;
 savepoint room;
 update public.drive_account set quota_used_bytes = 1700000000000 where org_id = pg_temp.fx('org');
 select pg_temp.started('g2', 200000000000);
+update public.drive_account set quota_checked_at = now() - interval '1 second' where org_id = pg_temp.fx('org');
+select is(pg_temp.next('g2') ->> 'do', 'space', 'the space was read before the link last moved: Google is asked again before anybody is refused');
+select isnt((select problem from pg_temp.l('g2')), 'no_room', 'and nobody is told yet');
+update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
 select pg_temp.next('g2');
 select is((select row(state, problem)::text from pg_temp.l('g2')), row('failed', 'no_room')::text, 'it doesn''t fit with a tenth of the Drive left free: refused, nothing waits');
 select is((select array_agg(distinct kind || ' ' || (recipient_id = pg_temp.fx('owner'))) from public.notifications where entity_id = pg_temp.fx('later')),
@@ -526,6 +530,30 @@ select is((select array_agg(distinct kind || ' ' || (recipient_id = pg_temp.fx('
 select is(pg_temp.words('owner', 'drive_link_no_room'), 'Studio Drive is too full: ' || (select title from public.tasks where id = pg_temp.fx('later'))
   || ' / The files from the pasted Drive link don''t fit. Free up space in the studio''s Google Drive, then tap Try again on the link.', 'in these words');
 rollback to savepoint room;
+savepoint room_before_start;
+update public.drive_account set quota_used_bytes = 1700000000000 where org_id = pg_temp.fx('org');
+select pg_temp.pastes('g2b', 'crew', 'later');
+select pg_temp.holds('g2b');
+select pg_temp.reports('g2b', 'looked', format('%L', jsonb_build_object('kind', 'file', 'name', 'g2b.mov', 'size', 200000000000, 'md5', md5('g2b'), 'can_copy', true)));
+update public.drive_account set quota_checked_at = now() - interval '1 second' where org_id = pg_temp.fx('org');
+select is(pg_temp.next('g2b') ->> 'do', 'space', 'before anybody said "copy it", too');
+update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
+select pg_temp.next('g2b');
+select is((select row(state, problem)::text from pg_temp.l('g2b')), row('failed', 'no_room')::text,
+  'it doesn''t fit: refused as soon as its size is known, before anybody says "copy it"');
+select is(pg_temp.told('owner', 'drive_link_no_room'), 1::bigint, 'and the Owner is told then');
+select is(pg_temp.does('adm_c', 'retry', 'g2b') || ' ' || pg_temp.does('crew_out', 'retry', 'g2b') || ' ' || pg_temp.does('owner', 'left_out', 'g2b')
+  || ' ' || pg_temp.does('owner', 'start', 'g2b'), 'FORBIDDEN NOT_FOUND FORBIDDEN FORBIDDEN', 'nobody else tries again, and the Owner does nothing else with it');
+update public.drive_account set quota_used_bytes = 1000000000000 where org_id = pg_temp.fx('org');
+select is(pg_temp.does('owner', 'retry', 'g2b'), 'yes', 'the Owner, not on the task, made room: Try again is theirs');
+select is((select state from pg_temp.l('g2b')), 'counting', 'it is counted again');
+select pg_temp.next('g2b');
+select is((select row(state, problem)::text from pg_temp.l('g2b')), row('ready', null::text)::text, 'and now it fits');
+select is(pg_temp.does('owner', 'retry', 'g2b'), 'FORBIDDEN', 'and is theirs no longer');
+update public.drive_links set state = 'failed', problem = 'no_room' where id = pg_temp.fx('g2b');
+update public.tasks set state = 'admin_approved', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('later');
+select is(pg_temp.does('owner', 'retry', 'g2b'), 'INVALID_STATE', 'nor once the task is marked done');
+rollback to savepoint room_before_start;
 savepoint big;
 insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, drive_file_id, done_at, check_kind)
 values (pg_temp.fx('org'), pg_temp.fx('later'), 1, pg_temp.fx('crew'), 'x', 200000000000, 'sub-a', 'done', 'dx', now(), 'size_only');

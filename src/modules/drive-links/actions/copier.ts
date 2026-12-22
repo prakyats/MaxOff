@@ -81,8 +81,8 @@ export type CopierDeps = {
   store: LinkStore;
   /** A Drive call on the organisation's connected account; null: there is no usable connection. */
   drive: (orgId: string) => Promise<DriveAsk | null>;
-  /** Has Google's own count of the space read again when the last one is old. */
-  freshSpace: (orgId: string) => Promise<void>;
+  /** Has Google's own count of the space read again when the last one is old; `now`: whatever its age. */
+  freshSpace: (orgId: string, now?: boolean) => Promise<void>;
   /** The task's folder on that account, there and usable. */
   place: (
     orgId: string,
@@ -118,7 +118,8 @@ export async function runCopier(deps: CopierDeps): Promise<CopierReport> {
     const links = await deps.store.claim(null, AT_ONCE);
     if (links.length === 0) break;
     report.links += links.length;
-    await Promise.all([...new Set(links.map((link) => link.orgId))].map(deps.freshSpace));
+    const orgs = new Set(links.map((link) => link.orgId));
+    await Promise.all([...orgs].map((orgId) => deps.freshSpace(orgId)));
     const slots = links.map((_, i) => Math.floor((AT_ONCE + links.length - 1 - i) / links.length));
     const runs = await Promise.all(links.map((link, i) => runHeld(deps, link, slots[i]!, stopAt)));
     for (const run of runs) {
@@ -191,6 +192,7 @@ class LinkRun {
   private halted = false;
   /** What broke a copy in the background: the run ends with it, once the others are in. */
   private failure: unknown = null;
+  private lastStep: Step["do"] | null = null;
 
   constructor(
     private readonly deps: CopierDeps,
@@ -247,10 +249,16 @@ class LinkRun {
   private timeIsUp = (more = 0) => this.deps.clock().getTime() + more >= this.stopAt;
 
   private async step(step: Exclude<Step, { do: "copy" | "nothing" }>): Promise<void> {
+    const before = this.lastStep;
+    this.lastStep = step.do;
     switch (step.do) {
       case "ids":
         this.ids.push(...(await this.ask((token) => newFileIds(this.deps.fetchImpl, token, IDS))));
         return;
+      case "space":
+        // Asked for twice running: what Google answered couldn't be kept. Tried again later, never round and round.
+        if (before === "space") throw new Error("The studio Drive's space could not be read again");
+        return this.deps.freshSpace(this.link.orgId, true);
       case "look":
         return this.look(await this.keyed(step.source_id, step.source_key));
       case "list":
@@ -576,14 +584,16 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
       if (jobIsDown(row.copier_ran_at, systemClock())) captureException(new CopierDownError());
       return driveCalls({ service, row, fetchImpl, clock: systemClock });
     },
-    async freshSpace(orgId) {
+    async freshSpace(orgId, now = false) {
       try {
-        const now = systemClock();
+        const at = systemClock();
         const row = await connectedAccount(service, orgId);
         const read = row?.quota_checked_at ? Date.parse(row.quota_checked_at) : 0;
-        if (now.getTime() - read < QUOTA_MS) return;
-        await refreshDriveQuota({ service, orgId, fetchImpl, now });
+        if (!now && at.getTime() - read < QUOTA_MS) return;
+        if (now && !row) throw new DriveUnavailableError();
+        await refreshDriveQuota({ service, orgId, fetchImpl, now: at });
       } catch (error) {
+        if (now) throw error;
         // Copying goes by the last count; the daily check says when Drive can't be read at all.
         if (!isGoogle(error)) captureException(error);
       }

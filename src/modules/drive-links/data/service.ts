@@ -46,6 +46,7 @@ const root = z.object({ id: z.string().min(1), key: z.string().nullable() });
 const stepSchema = z.discriminatedUnion("do", [
   z.object({ do: z.literal("nothing") }),
   z.object({ do: z.literal("ids") }),
+  z.object({ do: z.literal("space") }),
   z.object({ do: z.literal("look"), ...source }),
   z.object({ do: z.literal("list"), item, ...source, root }),
   z.object({ do: z.literal("place") }),
