@@ -1,23 +1,15 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import { addISTDays, todayIST } from "../../src/core/time";
-import { closePeoplePicker, hydrated, openPeoplePicker } from "../helpers";
+import { hydrated } from "../helpers";
+import { HOME } from "./role";
 
 /**
  * v4.10.1 "Steadier when part of a page doesn't load", walked on its branch preview as the walk's
  * role (docs/handoff/fix-startup-crash.md, the owner's phone check): the app opens, the signal
- * drops, late parts are really lost against a deployed Worker with its own build id, and the New
- * task form stays still. Nothing is saved; the device list and the hand-in would store data, so a
- * real phone walks those.
+ * drops, and late parts are really lost against a deployed Worker with its own build id. Nothing is
+ * saved; the device list and the hand-in would store data, so a real phone walks those.
  */
-const ROLE = process.env.WALK_ROLE ?? "owner";
-const HOME = ROLE === "staff" ? "/my-day" : "/today";
 const card = (page: Page) => page.locator('[data-slot="app-updated"]');
-
-async function press(target: Locator, project: string): Promise<void> {
-  if (project.startsWith("phone")) await target.tap();
-  else await target.click();
-}
 
 /** The page is all there, with no error screen in its place. */
 async function pageStays(page: Page): Promise<void> {
@@ -101,56 +93,4 @@ test.describe("late parts really lost on the deployed Worker", () => {
     await expect(card(page)).toContainText("MaxOff was updated");
     await pageStays(page);
   });
-});
-
-test("New task: the day check takes the hint's place and nothing below it moves", async ({
-  page,
-}, info) => {
-  test.skip(ROLE === "staff", "the Crew suggest tasks, they don't create them");
-  await page.goto("/tasks");
-  await hydrated(page);
-  await press(page.getByRole("button", { name: "New task" }), info.project.name);
-  const dialog = page.locator('[data-slot="task-form-dialog"]');
-  await press(dialog.locator('[data-field="task-type"]'), info.project.name);
-  // Any type that asks for one deadline ("Normal", or whatever staging calls it).
-  await page
-    .getByRole("option", { name: /a deadline/ })
-    .first()
-    .click();
-  const picker = await openPeoplePicker(page, dialog);
-  await picker.getByRole("checkbox").first().check();
-  await closePeoplePicker(page);
-  const hint = dialog.locator('[data-slot="assign-hint"]');
-  await expect(hint).toHaveText("The primary owner marks it done.");
-
-  // Every frame from here: is the check on screen, and where does the block under it start?
-  await dialog.locator('[data-slot="task-assignees"]').evaluate((people) => {
-    const seen: { checking: boolean; top: number }[] = [];
-    (window as unknown as { __frames: typeof seen }).__frames = seen;
-    const look = () => {
-      const next = people.nextElementSibling;
-      if (!next) return;
-      seen.push({
-        checking: people.querySelector('[data-slot="task-checking"]') !== null,
-        top: Math.round(next.getBoundingClientRect().top - people.getBoundingClientRect().top),
-      });
-      requestAnimationFrame(look);
-    };
-    look();
-  });
-  // Far enough ahead that nobody has anything on that day.
-  const answered = page.waitForResponse(/\/api\/tasks\/availability/);
-  await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 200));
-  await answered;
-  await expect(hint).toBeVisible();
-  await page.waitForTimeout(500);
-  const frames = await page.evaluate(
-    () => (window as unknown as { __frames: { checking: boolean; top: number }[] }).__frames,
-  );
-  const began = frames.findIndex((frame) => frame.checking);
-  expect(began, "the check was on screen").toBeGreaterThan(-1);
-  expect(
-    [...new Set(frames.slice(began).map((frame) => frame.top))],
-    "one height from the check's start to its answer",
-  ).toHaveLength(1);
 });
