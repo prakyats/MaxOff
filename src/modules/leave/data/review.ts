@@ -8,7 +8,6 @@ import { mergePendingPairs, type PendingLeave, sortPendingLeave } from "../domai
 import {
   LEAVE_SOURCES,
   type LeaveSource,
-  type LeaveState,
   type LeaveHalf,
   type LeaveType,
   toHalf,
@@ -23,7 +22,7 @@ import {
 const PENDING_LIMIT = 200;
 
 const PENDING_COLUMNS =
-  "id, member_id, type, start_date, end_date, reason, source, requests_cancellation, created_at, credit_days, half, pair_id, member:members!member_id(full_name, avatar_file_id), original:leave_requests!supersedes_id(type, start_date, end_date, state)";
+  "id, member_id, type, start_date, end_date, reason, source, requests_cancellation, created_at, credit_days, half, pair_id, member:members!member_id(full_name, avatar_file_id), original:supersedes_id(type, start_date, end_date, state)";
 
 function toSource(value: string): LeaveSource {
   if ((LEAVE_SOURCES as readonly string[]).includes(value)) return value as LeaveSource;
@@ -50,14 +49,8 @@ export async function listPendingRequests(): Promise<PendingLeave[]> {
   return sortPendingLeave(
     mergePendingPairs(
       data.map((row): PendingLeave => {
-        // A self-embed on the row's own foreign key: one object or null (see data/leave.ts).
-        const embedded = row.original as unknown;
-        const original = (Array.isArray(embedded) ? (embedded[0] ?? null) : embedded) as {
-          type: LeaveType;
-          start_date: string;
-          end_date: string;
-          state: LeaveState;
-        } | null;
+        // The request this one changes: one object or null (see data/leave.ts).
+        const { original } = row;
         return {
           id: row.id,
           memberId: row.member_id,

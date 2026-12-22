@@ -306,6 +306,9 @@ export const OWNER_GUIDE: Guide = {
             text(
               'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off, such as "Half day · comp · afternoon off".',
             ),
+            text(
+              'Someone who wants to change or cancel approved leave sends a new request, and it says so: "Change to half day", "Cancel leave". Open it to see which leave it replaces. Approving it replaces or cancels that leave.',
+            ),
             note("A reason is required to reject a request."),
           ],
           link: { href: "/approvals", label: "Open Approvals" },

@@ -469,7 +469,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner".',
+              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner". It stands as a new request that names what it changes, such as "Change of leave on 1 Feb – 3 Feb 2027"; the approved leave stays as it is until the Owner decides.',
             },
             {
               kind: "note",
