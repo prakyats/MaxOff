@@ -75,11 +75,11 @@ export function useDriveLinks({
   const running = useRef(new Set<string>());
   // The page's own read replaces the card's, unless a tap brought it along. Where they differ it may still be the
   // older one, only later in: one more read says, or a link that waits for nobody would stay as it was before.
-  const [fromPage, setFromPage] = useState(listed);
-  if (listed !== fromPage) {
-    setFromPage(listed);
+  const [fromPage, setFromPage] = useState({ listed, version });
+  if (listed !== fromPage.listed) {
+    setFromPage({ listed, version });
     if (ahead) setAhead(false);
-    else {
+    if (!ahead || version !== fromPage.version) {
       setLinks(listed);
       setOnline(connected);
       setKnown(says);
@@ -137,7 +137,11 @@ export function useDriveLinks({
     [taskId, version, router],
   );
 
-  useReadAgain(root, unsure ?? readAgainIn(links, { connected: online }), reread);
+  const pace = readAgainIn(links, { connected: online });
+  useReadAgain(root, unsure === null ? pace : null, reread);
+  // Also with the card scrolled away: what it is unsure of may be what Mark done says.
+  const anywhere = useRef<HTMLElement>(null);
+  useReadAgain(anywhere, unsure, reread);
 
   /** What a tap has done. Without an answer nobody knows, so the card is asked until it has one. */
   async function settle(taken: boolean): Promise<readonly DriveLink[] | null> {
