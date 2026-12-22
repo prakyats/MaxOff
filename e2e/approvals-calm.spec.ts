@@ -15,6 +15,7 @@ import {
   PASSWORD,
   PEOPLE,
   reviewSheet,
+  tab,
   tapAndBack,
   today,
 } from "./calm-day";
@@ -22,6 +23,7 @@ import { expect, test } from "./fixtures";
 import {
   approvalRowOf,
   expectNoHorizontalScroll,
+  hydrated,
   openReview,
   rpcAs,
   serviceInsert,
@@ -156,7 +158,7 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
 
   const inPanel: [Locator, (string | RegExp)[]][] = [
     [absent, [PEOPLE.bhavin, "Absent (proposed)", "This week", "Correct…"]],
-    [late, [PEOPLE.anika, /Started\s*10:31 am/, "Approve"]],
+    [late, [PEOPLE.anika, /Started\s*10:31 am/, "31 min · “Rain, no autos”", "Approve"]],
     [
       leave,
       [PEOPLE.chitra, "Leave · 1 day", "A family function out of town", "Reject…", "Approve"],
@@ -200,6 +202,21 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   // A view control: no history. The first row it brought takes the focus the button left.
   expect(await page.evaluate(() => history.length)).toBe(before);
   await expect(rows.nth(3).locator('[data-slot="approval-row-open"]')).toBeFocused();
+
+  // Kept for Back: from the page a lower row leads to. The tab tapped again folds it with its address.
+  const lower = await openReview(rows.nth(4));
+  await lower.getByRole("link", { name: /'s leave$/ }).click();
+  await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/leave$/);
+  await hydrated(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/approvals\?all=leave$/);
+  await hydrated(page);
+  await expect(rows).toHaveCount(6);
+  await tab(page, "Approvals").click();
+  await expect(page).toHaveURL(/\/approvals$/);
+  await expect(rows).toHaveCount(3);
+  await page.goBack();
+  await expect(rows).toHaveCount(6);
 
   // What "Approve all…" would approve is on screen behind its question; Cancel approves nothing.
   await openApprovals(page, info);

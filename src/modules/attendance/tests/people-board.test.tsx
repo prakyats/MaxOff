@@ -66,6 +66,22 @@ describe("Everyone today", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("opens the person's attendance, the day the board is about; someone on leave, their leave", () => {
+    const away = person("Divya", {
+      dayId: null,
+      state: null,
+      startedAt: null,
+      onLeave: true,
+      leaveType: "leave",
+    });
+    const board = summariseToday([person("Meera"), away], false, [unended]);
+    const html = renderToStaticMarkup(<PeopleBoard summary={board} yesterday={[unended]} />);
+    expect(html).toContain('href="/people/Meera/attendance"');
+    expect(html).toContain('href="/people/Joel/attendance"');
+    expect(html).toContain('href="/people/Divya/leave"');
+    expect(html.match(/href="\/people\//g)).toHaveLength(3);
+  });
+
   it("leaves the section out when everyone ended, and still says when nobody is in", () => {
     expect(renderToStaticMarkup(<PeopleBoard summary={summary} />)).not.toContain("yesterday");
     const none = summariseToday([], true);
