@@ -80,6 +80,27 @@ describe("a workflow run's evidence", () => {
     }
   });
 
+  it("comes from this repository's own run when another workflow starts a job with keys", () => {
+    const started = WORKFLOWS.filter((file) =>
+      /^ {2}workflow_run:/m.test(read(".github", "workflows", file)),
+    );
+    expect(started).toEqual(["deploy.yml"]);
+    for (const job of KEYED.filter((one) => started.some((file) => one.name.startsWith(file)))) {
+      const condition = /^ {4}if: (?:>-\n((?: {6}.*\n)+)|(.*)\n)/m.exec(job.text);
+      const when = (condition?.[1] ?? condition?.[2] ?? "").replace(/\s+/g, " ").trim();
+      if (when.startsWith("github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"))
+        continue;
+      expect(when, job.name).toContain("github.event.workflow_run.conclusion == 'success'");
+      expect(when, job.name).toContain(
+        `contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)`,
+      );
+      expect(when, job.name).toContain(
+        "github.event.workflow_run.head_repository.full_name == github.repository",
+      );
+      expect(when, job.name).not.toContain("||");
+    }
+  });
+
   it("holds only what is listed, in a job with keys", () => {
     const all = Object.fromEntries(
       KEYED.map((job) => [job.name, published(job)] as const).filter(([, paths]) => paths.length),
