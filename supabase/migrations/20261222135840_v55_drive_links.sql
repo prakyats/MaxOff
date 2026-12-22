@@ -1196,11 +1196,11 @@ begin
         return '{"do": "nothing"}'::jsonb;
       end if;
       if l.started_at is not null then
-        update public.drive_links set state = 'copying' where id = l.id; -- "Copy it" was said while its room was being asked for.
+        update public.drive_links set state = 'copying', problem = null where id = l.id; -- "Copy it" was said while its room was being asked for.
         continue;
       end if;
       -- Ready only now: until it is known to fit, nobody is asked for anything. Then "copy it" is somebody's to say.
-      update public.drive_links set state = 'ready' where id = l.id and state = 'counting';
+      update public.drive_links set state = 'ready', problem = null where id = l.id and state = 'counting';
       return app.drive_link_idle(l.id, null);
     end if;
     if p_slots = 0 then

@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(324);
+select plan(325);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -554,6 +554,14 @@ update public.drive_account set quota_used_bytes = 1000000000000, quota_checked_
 select is(pg_temp.next('g2b') ->> 'do', 'place', 'then it goes on by itself once it is known to fit');
 select is((select state from pg_temp.l('g2b')), 'copying', 'and says so');
 rollback to savepoint said_meanwhile;
+savepoint busy_meanwhile;
+select public.drive_link_waits(pg_temp.fx('g2b'), (select lease_token from pg_temp.l('g2b')), true);
+update public.drive_account set quota_used_bytes = 1000000000000, quota_checked_at = now() where org_id = pg_temp.fx('org');
+update public.drive_links set next_at = now() where id = pg_temp.fx('g2b');
+select pg_temp.holds('g2b');
+select pg_temp.next('g2b');
+select is((select row(state, problem)::text from pg_temp.l('g2b')), row('ready', null::text)::text, 'Google was too busy to say, and then it was not: ready, and no longer "busy"');
+rollback to savepoint busy_meanwhile;
 update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
 select pg_temp.next('g2b');
 select is((select row(state, problem)::text from pg_temp.l('g2b')), row('failed', 'no_room')::text,
