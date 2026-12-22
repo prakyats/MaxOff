@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { assertStagingTarget, PRODUCTION_PROJECT_REF } from "../scripts/lib/staging-signin.mjs";
+import {
+  assertStagingTarget,
+  endSession,
+  PRODUCTION_PROJECT_REF,
+  roleSession,
+} from "../scripts/lib/staging-signin.mjs";
 
 /** The staging sign-in (staging screenshots and the builder's walk) never reaches production. */
 describe("the staging sign-in's target", () => {
@@ -34,6 +39,77 @@ describe("the staging sign-in's target", () => {
     ).toThrow(/production/);
     expect(() => assertStagingTarget({ base, supabaseUrl: "", role: "owner" })).toThrow();
     expect(() => assertStagingTarget({ base, supabaseUrl, role: "crew" })).toThrow();
+  });
+});
+
+/** Supabase as far as the sign-in uses it: the members read, the link, its check and the sign-out. */
+function supabase(first: string | null, signOutError: { name: string; message: string } | null) {
+  const asked: unknown[] = [];
+  const query = {
+    select: () => query,
+    order: () => query,
+    eq: (column: string, value: string) => {
+      asked.push(`${column}=${value}`);
+      return query;
+    },
+    limit: async () => ({ data: first ? [{ email: first }] : [], error: null }),
+  };
+  const generateLink = vi.fn(async ({ email }: { email: string }) => ({
+    data: { properties: { hashed_token: `hash of ${email}` } },
+    error: null,
+  }));
+  const signOut = vi.fn(async () => ({ data: null, error: signOutError }));
+  const verifyOtp = vi.fn(async ({ token_hash }: { token_hash: string }) => ({
+    data: { session: { access_token: `session for ${token_hash}` } },
+    error: null,
+  }));
+  return {
+    clients: {
+      service: { from: () => query, auth: { admin: { generateLink, signOut } } },
+      anon: { auth: { verifyOtp } },
+    },
+    asked,
+    signOut,
+  };
+}
+
+describe("signing in as a role", () => {
+  it("takes the first active member of the role, or the account named", async () => {
+    const { clients, asked } = supabase("first@maxoff.local", null);
+    expect(await roleSession(clients, "admin")).toEqual({
+      access_token: "session for hash of first@maxoff.local",
+    });
+    expect(asked).toEqual(["role=admin", "status=active"]);
+    expect(await roleSession(clients, "admin", "named@maxoff.local")).toEqual({
+      access_token: "session for hash of named@maxoff.local",
+    });
+  });
+
+  it("says which role has nobody", async () => {
+    await expect(roleSession(supabase(null, null).clients, "staff")).rejects.toThrow(
+      "no active staff",
+    );
+  });
+});
+
+describe("signing out", () => {
+  it("ends this one session, or every session of its member", async () => {
+    const { clients, signOut } = supabase(null, null);
+    await endSession(clients.service, "token");
+    await endSession(clients.service, "token", "global");
+    expect(signOut.mock.calls).toEqual([
+      ["token", "local"],
+      ["token", "global"],
+    ]);
+  });
+
+  it("takes a session that is already gone as ended, and says any other failure", async () => {
+    const gone = supabase(null, { name: "AuthSessionMissingError", message: "missing" });
+    await expect(endSession(gone.clients.service, "token")).resolves.toBeUndefined();
+    const down = supabase(null, { name: "AuthApiError", message: "unavailable" });
+    await expect(endSession(down.clients.service, "token")).rejects.toThrow(
+      "sign-out failed: unavailable",
+    );
   });
 });
 
