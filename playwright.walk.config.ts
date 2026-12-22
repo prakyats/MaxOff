@@ -13,7 +13,8 @@ import { WALK_STATE } from "./e2e/walks/state";
  *
  * A config of its own, so `pnpm test:e2e` and CI's shards (tests/ci-shards.test.ts) never run it.
  * Staging and its previews only: the global setup refuses any other host and production's project.
- * Every step is traced and screenshotted, so the run's artifact is the walk's evidence.
+ * The run's artifact is the walk's evidence: the HTML report (every step) and a screenshot after each
+ * test. To look closer, run the walk's steps on the local stack.
  */
 const WALK = process.env.WALK ?? "";
 if (!/^[a-z0-9-]{1,60}$/.test(WALK)) {
@@ -33,7 +34,7 @@ export default defineConfig({
     baseURL: BASE,
     storageState: WALK_STATE,
     timezoneId: "Asia/Kolkata",
-    trace: "on",
+    trace: "off",
     screenshot: "on",
   },
   projects: [
