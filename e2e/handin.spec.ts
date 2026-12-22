@@ -369,6 +369,7 @@ test.describe("whoever does the work", () => {
         session_opened_at: then,
         last_moved_at: then,
         created_at: then,
+        updated_at: then,
       });
     };
     await coming("hers.mov", USERS.admin.email, 1);
