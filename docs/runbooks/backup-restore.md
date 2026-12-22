@@ -71,23 +71,47 @@ unset PGPASSWORD
 ```
 
 ```sql
--- 3. The pg_cron jobs, in the new project's SQL editor. restore.sh's last WARNING names the two
---    cron.schedule calls: the cron schema is never dumped, and the restored migration history
+-- 3. The pg_cron jobs, in the new project's SQL editor. restore.sh's last WARNING names every missing
+--    cron.schedule call: the cron schema is never dumped, and the restored migration history
 --    means the next `db push` re-runs nothing, so the migrations' calls are re-run here by hand.
+--    All 16 jobs, as of v5.5's pasted Drive links (15 up to v4.10.0, checked 22 Dec 2026).
 --    (The three extension lines are the ones of supabase/migrations/20260921151323_core_base.sql;
---    the schedules are those of 20260925010221_attendance_jobs.sql and 20260927184255_start_end_day.sql;
---    7A's three client-work jobs are those of 20261008143534_client_work_transitions.sql,
---    20261008145504_client_work_close_prompt.sql and 20261008153613_client_work_escalations.sql; the
---    prompt moved to 08:05 IST in 20261008155951_client_work_alerts_answers.sql, and cycle_generate is at
---    00:00 IST again since 20261008182234_client_work_morning_window.sql, Q12 (b).)
+--    each job's schedule is that of the migration that last sets it:
+--      absent_check                20260925010221_attendance_jobs.sql
+--      approval_reminders          20261022085108_approval_reminders.sql
+--      attendance_hours_tick       20261022090443_working_hours.sql
+--      client_work_alerts          20261016032240_p2_db_memory.sql
+--      cron_history_trim           20261016032240_p2_db_memory.sql
+--      cycle_close_prompt          20261008155951_client_work_alerts_answers.sql (08:05 IST)
+--      cycle_generate              20261008182234_client_work_morning_window.sql (00:00 IST, Q12 (b))
+--      digest_weekly               20261016032240_p2_db_memory.sql
+--      drive_links_watch           20261222135840_v55_drive_links.sql (v5.5; leave it out for an older dump)
+--      end_not_recorded            20260927184255_start_end_day.sql
+--      eod_report                  20261007130000_eod_report_weekly_digest.sql
+--      expense_pay_day             20261208100000_v313_pay_day_reminder.sql
+--      notifications_remove_read   20261006170404_notifications_read_removal_schedule.sql
+--      reachability_check          20261003081852_reachability.sql
+--      reminders_tick              20261002103357_task_reminders.sql
+--      upload_housekeeping         20261125122610_upload_links_public.sql)
 create extension if not exists pg_cron with schema pg_catalog;
 grant usage on schema cron to postgres;
 create extension if not exists pg_net with schema extensions;
 select cron.schedule('absent_check', '29 18 * * *', $$select app.absent_check()$$);
-select cron.schedule('end_not_recorded', '30 18 * * *', $$select app.end_not_recorded()$$);
-select cron.schedule('cycle_generate', '30 18 * * *', $$select app.cycle_generate()$$);
+select cron.schedule('approval_reminders', '*/5 * * * *', $$select app.approval_reminders(now())$$);
+select cron.schedule('attendance_hours_tick', '*/5 * * * *', $$select app.attendance_hours_tick(now())$$);
+select cron.schedule('client_work_alerts', '30-55/5 2 * * *', $$select app.client_work_alerts()$$);
+select cron.schedule('cron_history_trim', '15 22 * * *', $$select app.cron_history_trim(now())$$);
 select cron.schedule('cycle_close_prompt', '35 2 * * *', $$select app.cycle_close_prompt()$$);
-select cron.schedule('client_work_alerts', '*/5 * * * *', $$select app.client_work_alerts()$$);
+select cron.schedule('cycle_generate', '30 18 * * *', $$select app.cycle_generate()$$);
+select cron.schedule('digest_weekly', '*/5 2-18 * * *', $$select public.digest_weekly(now())$$);
+select cron.schedule('drive_links_watch', '*/5 * * * *', $$select app.drive_links_watch(now())$$);
+select cron.schedule('end_not_recorded', '30 18 * * *', $$select app.end_not_recorded()$$);
+select cron.schedule('eod_report', '*/5 * * * *', $$select app.eod_report()$$);
+select cron.schedule('expense_pay_day', '30 2 * * *', $$select app.expense_pay_day_reminder(now())$$);
+select cron.schedule('notifications_remove_read', '0 22 * * *', $$select public.notifications_remove_read(now(), false)$$);
+select cron.schedule('reachability_check', '17 * * * *', $$select public.reachability_check(now())$$);
+select cron.schedule('reminders_tick', '*/5 * * * *', $$select app.reminders_tick()$$);
+select cron.schedule('upload_housekeeping', '50 21 * * *', $$select app.upload_housekeeping(now())$$);
 select jobname, schedule, command from cron.job order by jobname;   -- every row, active
 ```
 
@@ -135,15 +159,15 @@ It generates a throwaway age key pair, dumps the local database, encrypts and up
 and decrypts, then restores twice, each time into a fresh container of the stack's own image
 (`supabase/postgres:17.x`): **schema** mode into the bare container as `supabase_admin`, and **data**
 mode (a real recovery's) into a container first given GoTrue's own migrations by the stack's `gotrue`
-image and pg_cron, as the non-superuser `postgres`. Each run verifies, and the cron-jobs WARNING names the
-two `cron.schedule` calls (the container has no jobs, as a new project has none). It removes the
+image and pg_cron, as the non-superuser `postgres`. Each run verifies, and the cron-jobs WARNING names every
+`cron.schedule` call (the container has no jobs, as a new project has none). It removes the
 containers, the temp files and the object. About a minute.
 
 **Production, once after the first production deploy (3c.3) and then every quarter:** the "Restore"
 steps above against the latest production backup into a **throwaway** target (a fresh local container
 of the `supabase/postgres` image, `AUTH_MODE=schema`, or a scratch Supabase project, `AUTH_MODE=data`),
 read the three "verified" lines **and the pg_cron WARNING**: a throwaway target has no `cron.job` rows, so
-the run ends with the WARNING naming the two `cron.schedule` calls and the closing line "restore verified,
+the run ends with the WARNING naming every `cron.schedule` call and the closing line "restore verified,
 with 1 warning(s)". That is the expected outcome, not a failure; a run with no warning line at all, or with
 any line other than that one, is what to look into. Then delete the target. Write the date and the numbers
 into the table below.

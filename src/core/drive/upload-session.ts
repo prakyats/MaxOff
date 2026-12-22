@@ -40,6 +40,7 @@ import {
   type FileSeen,
   filesSeen,
   isRecordedFile,
+  isUploadAddress,
   openResumableSession,
   type RecordedFile,
   sessionStatus,
@@ -346,11 +347,16 @@ export async function readyTaskFolder(input: {
   return ready;
 }
 
-/** A stored session address, opened again to hand back to the browser that resumes it. */
+/**
+ * A stored session address, opened again to hand back to the browser that resumes it. The Drive tokens are
+ * sealed with the same key, so what comes out is handed on only when it is one of Google's upload addresses.
+ */
 export async function unsealSession(sealed: string): Promise<string> {
   const env = readDriveEnv();
   if (env.mode === "off") throw new DriveUnavailableError();
-  return decryptToken(sealed, env.tokenKey);
+  const address = await decryptToken(sealed, env.tokenKey);
+  if (!isUploadAddress(address)) throw new Error("What was stored is not an upload address");
+  return address;
 }
 
 /** What Google holds for a file (`null` = 404), asked by the Worker itself (v4.5 F1). */

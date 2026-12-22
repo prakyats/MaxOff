@@ -162,17 +162,31 @@
 
 **v5.5: one Uploads place, and who has which way** (owner, 22 Dec 2026, 18:03 IST; WORKFLOWS §5C.1). One rule in the database, `app.upload_way(task, way)`, answers for the read and for every write, so no screen offers what would be refused.
 
-| Who, on this task | Upload files (`handin_file_start`) | Upload link (`upload_link_create`) |
-|---|---|---|
-| Crew on the task; a Crew member who coordinates a freelancer on it (for them) | ✅ | ❌ |
-| The task's Admin (`app.upload_manager`), on the task or not | ✅, under their own name | ✅ |
-| The Owner, on the task | ✅ | ✅ |
-| The Owner, not on the task | ❌ (`FORBIDDEN`: a Drive link for the team goes in the brief or the chat) | ✅ |
-| Anyone else | ❌ | ❌ |
+| Who, on this task | Upload files (`handin_file_start`) | Upload link (`upload_link_create`) | Paste a Drive link (`drive_link_paste`) |
+|---|---|---|---|
+| Crew on the task; a Crew member who coordinates a freelancer on it (for them) | ✅ | ❌ | ✅ |
+| The task's Admin (`app.upload_manager`), on the task or not | ✅, under their own name | ✅ | ✅, under their own name |
+| The Owner, on the task | ✅ | ✅ | ✅ |
+| The Owner, not on the task | ❌ (`FORBIDDEN`: a Drive link for the team goes in the brief or the chat) | ✅ | ❌ (`FORBIDDEN`) |
+| Anyone else | ❌ | ❌ | ❌ |
 
 - **When:** To do, In progress or Changes requested, on hold too. From Mark done on, nobody; Request changes or a reopen brings it back. A type with "Takes files" off: nobody, except that a link that already works there can be replaced and stopped.
 - **What an Admin adds is handed in with the task's work.** It never makes them an assignee: Noted, Start and Mark done keep `app.task_actor`, unchanged.
-- A pasted Drive link (the third way) comes with the next part of v5.5.
+- **Pasting also needs** the studio's Drive connected with permission for the whole Drive (ADR-0020) and the key a link is looked at with; until then it isn't offered to anyone.
+
+**A pasted Drive link** (WORKFLOWS §5D, DATA-MODEL §8c; pgTAP 212 and 213):
+
+| Who | How far it is, and its numbers | The pasted address again | Its copy in the studio's Drive | What wasn't copied, by name | Start, Try again, Leave out, Put back (until Mark done) |
+|---|---|---|---|---|---|
+| Whoever pasted it | ✅ | ✅ | only the Owner or one of the task's Admins | ✅ | ✅, while they have a part in the task |
+| The primary owner (a freelancer primary's coordinator) | ✅ | ❌ | ❌ | ✅ | ✅ |
+| The Owner, the task's Admins | ✅ | ✅ | ✅ | ✅ | only as whoever pasted it, or as a freelancer primary's coordinator |
+| Others on the task | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Anyone who can't see the task | `NOT_FOUND` | — | — | `NOT_FOUND` | `NOT_FOUND` |
+| Signed out (`anon`) | no EXECUTE | — | — | no EXECUTE | no EXECUTE |
+
+- **MaxOff copies only what a stranger could open.** An item only the studio's account can see is counted and never named, to anybody, the Owner included.
+- The three tables (`drive_links`, `drive_link_items`, `drive_link_alerts`) have no API access at all; the copier's functions are the service role's alone.
 
 | Who | See the uploads (`handin_versions`: names, sizes, states) | Files that came by the upload link | Open in Drive (`drive_file_id`, `folder_id`) | Leave out, Put back | Mark done (hands the version in) |
 |---|---|---|---|---|---|

@@ -715,7 +715,7 @@ begin
                        order by x.added_by = v_me.id desc, app.member_name(x.added_by))
       from (select h.added_by, count(*) as files from public.handin_files h
             where h.task_id = p_task_id and h.version = v_open and h.state = 'uploading'
-              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at)
+              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
             group by h.added_by) x), '[]'::jsonb),
     -- Owner 18 Dec: one task folder (no v‹n› folders); for the Owner and the task's Admins only.
     'task_folder_id', v_task_folder,
@@ -761,13 +761,15 @@ begin
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer then h.drive_file_id end,
+              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
               'stuck', h.state = 'uploading'
-                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.created_at),
+                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
-                and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null,
+                and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null
+                -- What arrived damaged isn't brought back: the file is added again.
+                and (h.md5_page = h.md5_drive) is not false,
               -- A trash or a cancel Drive refused can be tried again after Mark done too; a Put back while open.
               'can_retry', v_part and (h.added_by = v_me.id or v_marks_done) and h.state = 'left_out'
                 and case h.cleanup when 'untrash' then v_with_people and h.version = v_open

@@ -1,6 +1,6 @@
 # ADR-0010: Google Drive is the permanent archive; MaxOff keeps a short-lived working copy
 
-- **Status:** accepted, amended 2026-09-21 (submissions only; previews kept after retention), 2026-11-19 (the upload link, accepted 25 Nov 2026), 2026-11-25 and 2026-12-18 (task hand-ins) and 2026-12-22 (one Uploads place)
+- **Status:** accepted, amended 2026-09-21 (submissions only; previews kept after retention), 2026-11-19 (the upload link, accepted 25 Nov 2026), 2026-11-25 and 2026-12-18 (task hand-ins) and 2026-12-22 (one Uploads place; pasted Google Drive links)
 - **Date:** 2026-09-21
 
 ## Context
@@ -74,3 +74,17 @@ The owner approved one **Uploads** place on a task in place of the two cards abo
 - **The Crew are told how many files came by the link, and whether more are coming** ("only the number"). Never the link, a sender, a file's name or anything to open.
 - **A finished upload's file is the one its own Google session names**, for files added on the task as for the upload link.
 - Unchanged: one task folder with version-prefixed names, each sender's own folder beside them, Leave out and Put back before Mark done, nothing handed in is ever trashed, tokens never reach a browser, and the Crew never get Drive access through MaxOff.
+
+## Amendment 2026-12-22: a pasted Google Drive link, copied by MaxOff (v5.5), accepted (owner, 22 Dec 2026)
+
+This ADR said from the start that a pasted link is duplicated with Google's own `files.copy`. It was never built: v4.5 and v5.0 brought files in another way. The owner's nine answers and his table of 22 Dec 2026 settle how it works now. WORKFLOWS §5D holds the rules, DATA-MODEL §8c the tables, ADR-0020 Google's permission and the key. What changes in the decisions above:
+
+- **A folder may be pasted, not only a file.** Everything inside it is copied with its folders, into the folder of the task (`<Client>/<YYYY-MM>/<task>/<sender> - <name>/`), never into `Photos|Videos/`. A pasted link's top item carries the version prefix like any other file; what is inside keeps its own names.
+- **Only what anyone with the link can open is copied.** MaxOff looks as a stranger, without an account, at the link and at every folder in it. Being shared with the studio's account alone isn't enough: whoever pasted it is asked to have the link opened.
+- **The database decides, the Worker asks Google.** `drive_link_next` hands out one step at a time under a lease, and only a person or that function changes a link's state. A copy is written down before it is asked for and looked for before it is asked for again, by a marker on the copy (`appProperties`), so a run that is cut off never leaves a second copy.
+- **Checked like everything else:** by size and checksum against the original. A copy that doesn't match is made again, and after two tries kept under a name that says it is older.
+- **It never holds the work up for longer than it must.** Mark done waits while a link is being looked at or copied, never while it is private, failed, in part or stuck. Google's time never makes anybody late.
+- **Leave out trashes only MaxOff's own copy,** the link's one top item, until Mark done. The source is never changed, moved or trashed, and nothing that was handed in is ever trashed.
+- **Uploads come first.** MaxOff copies at most 500 GB of Google's 750 GB a day, less what people uploaded, and always leaves a tenth of the studio's Drive free.
+
+Considered and not done: copying with the studio's account alone (it would open what other people shared with it), copying from the person's phone (their data plan, and the phone must stay awake), and telling people when a copy has finished (owner: nothing is sent).
