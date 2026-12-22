@@ -40,6 +40,9 @@ export type LinkHelp = {
 
 const isFolder = (link: DriveLink) => link.kind === "folder" || link.kind === null;
 
+/** What "Copy 115 files" copies: every file but the refused; refused folders never were in the number. */
+const toCopy = (link: DriveLink) => link.files - (link.filesRefused - link.foldersRefused);
+
 /** What helps where one failed. */
 const FAILED: Record<
   Exclude<NonNullable<DriveLink["problem"]>, "busy" | "daily_limit" | "arriving" | "no_room">,
@@ -127,8 +130,8 @@ function helpWith(link: DriveLink, viewer: LinkViewer): LinkHelp {
     case "waits_for_owner":
       return {
         why: viewer.owner
-          ? "MaxOff can't reach the studio's Drive. The copy carries on once you reconnect it."
-          : "The Owner has to reconnect Google Drive. The copy then carries on by itself.",
+          ? "MaxOff can't reach the studio's Drive. It carries on once you reconnect it."
+          : "The Owner has to reconnect Google Drive. It then carries on by itself.",
         acts: ["reconnect"],
       };
     case "stuck":
@@ -163,7 +166,7 @@ export function linkFacts(link: ListedLink, words: LinkWords): string {
   if (["copying", "checking", "paused"].includes(words.status) || (words.bar && soFar))
     return join(
       soFar && `${soFar} files`,
-      soFar && sizeOfWords(link.bytesCopied, link.bytes),
+      soFar && link.bytes > 0 ? sizeOfWords(link.bytesCopied, link.bytes) : null,
       soFar ? null : words.line,
       by,
     );
@@ -206,17 +209,28 @@ export function notOpenWords(notOpen: number, more = false): string | null {
     : `${what} aren't open to anyone with the link.`;
 }
 
-/** Before the copy: how many of the files it will leave behind, or null. */
-export function cantCopyWords(link: Pick<DriveLink, "filesRefused">): string | null {
-  return link.filesRefused === 0 ? null : `${count(link.filesRefused)} of them can't be copied.`;
+/** Before the copy: how many of the files, and folders beside them, it will leave behind; or null. */
+export function cantCopyWords(
+  link: Pick<DriveLink, "filesRefused" | "foldersRefused">,
+): string | null {
+  const files = link.filesRefused - link.foldersRefused;
+  const folders = link.foldersRefused === 1 ? "1 folder" : `${count(link.foldersRefused)} folders`;
+  if (files === 0) return link.foldersRefused === 0 ? null : `${folders} in it can't be copied.`;
+  return link.foldersRefused === 0
+    ? `${count(files)} of them can't be copied.`
+    : `${count(files)} of them and ${folders} can't be copied.`;
 }
 
-/** What Mark done says of a link that goes in half, or not at all: it is handed in as it is now. */
-export function handedInShort(links: readonly DriveLink[]): string[] {
+/**
+ * What Mark done says of a link that goes in half, or not at all: it is handed in as it is now. `waits`: Mark done
+ * waits for the links that still move, and says so itself. It doesn't while Drive isn't connected or the copier has
+ * stopped, and then they go in as they are too.
+ */
+export function handedInShort(links: readonly DriveLink[], waits: boolean): string[] {
   return links.flatMap((link) => {
     if (link.state === "left_out" || link.state === "done") return [];
-    // Mark done waits for these, and says so itself.
-    if (["checking", "counting", "ready"].includes(link.state) && !link.stuck) return [];
+    const moves = ["checking", "counting", "ready", "copying", "verifying"].includes(link.state);
+    if (moves && waits && !link.stuck) return [];
     const name = link.name ?? "the Drive link";
     if (link.filesCopied === 0) return [`Nothing of ${name} is copied, so it isn't handed in.`];
     if (link.state === "partly") {
@@ -227,10 +241,6 @@ export function handedInShort(links: readonly DriveLink[]): string[] {
           : `${count(missed)} files of ${name} weren't copied, so they aren't handed in.`,
       ];
     }
-    if (link.state === "copying" || link.state === "verifying")
-      return link.stuck
-        ? [`${name}: ${part(link)} files are copied. Only those are handed in.`]
-        : [];
     return [`${name}: ${part(link)} files are copied. Only those are handed in.`];
   });
 }
@@ -308,8 +318,7 @@ export function startWords(link: DriveLink | null): NextStart {
     case "private":
       return start("Copy when it opens");
     case "ready": {
-      if (link.fits === false) return again;
-      const files = link.files - link.filesRefused;
+      const files = toCopy(link);
       return folder
         ? start(files === 1 ? "Copy the file" : `Copy ${filesWord(files)}`)
         : start("Copy the file", false);
@@ -333,7 +342,7 @@ export function startedWords(link: DriveLink): string {
   if (link.state === "private") return `It's copied once it opens. ${end}`;
   if (link.state === "failed") return `It's copied once its owner allows it. ${end}`;
   if (link.state !== "ready") return `It's copied once it's counted. ${end}`;
-  const files = link.files - link.filesRefused;
+  const files = toCopy(link);
   return isFolder(link) && files !== 1
     ? `Copying ${filesWord(files)}. ${end}`
     : `Copying the file. ${end}`;

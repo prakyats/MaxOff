@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2Icon, XIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { type PastedLink, pastedLinkProblem, readPastedLink } from "@/core/drive/pasted-link";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -29,8 +29,10 @@ import { LinkActs, NotCopiedList } from "./drive-link-details";
 import { LinkMark } from "./drive-link-rows";
 import type { DriveLinks } from "./use-drive-links";
 
-/** This many letters at once are no typing: a paste, a suggestion of the phone's keyboard, a drop. */
+/** This many letters at once are no typing: a suggestion of the phone's keyboard, say. */
 const PASTED_AT_ONCE = 10;
+/** What a browser calls a paste and a drop (`InputEvent.inputType`). */
+const PASTED = ["insertFromPaste", "insertFromDrop"];
 
 /**
  * Paste a Drive link (v5.5, approved by the owner on 22 Dec 2026): the link is looked at as soon as it is in the
@@ -39,7 +41,8 @@ const PASTED_AT_ONCE = 10;
  * under it, with what helps; ✕ takes it out for another.
  *
  * The link is in the task from the moment it is looked at, so closing this loses nothing: its row on the card
- * says that it isn't copied yet, and opens this again.
+ * says that it isn't copied yet, and opens this again. Once its copy was asked for, ✕ here only makes room for
+ * another link: leaving it out is its row's own ✕, which asks first.
  */
 export function PasteStep({
   links,
@@ -59,39 +62,53 @@ export function PasteStep({
   const [text, setText] = useState("");
   const [id, setId] = useState(at);
   const [allIn, setAllIn] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  /** Why the link in the box won't do; `again`: MaxOff couldn't look just now, and may be asked once more. */
+  const [problem, setProblem] = useState<{ words: string; again: boolean } | null>(null);
   const errorId = useId();
   const link = id === null ? null : (links.rows.find((one) => one.id === id) ?? null);
+  /** False once this window is closed: an answer that comes later must not close the next one. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   const looking = useAction(async (pasted: { text: string; id: string }) => {
     const answer = await links.paste(pasted);
-    if ("problem" in answer) return setProblem(answer.problem);
+    if ("problem" in answer) return setProblem({ words: answer.problem, again: answer.again });
     setId(answer.id);
     setText("");
     setAllIn(false);
   });
   const starting = useAction(async () => {
     if (!link) return;
-    if (await links.start(link.id, startedWords(link))) onClose();
+    if ((await links.start(link.id, startedWords(link))) && here.current) onClose();
   });
   const removing = useAction(async () => {
     if (!link) return;
     if (await links.leaveOut(link, true)) setId(null);
   });
+  /** Nothing of it was copied, and nothing will be. */
+  const goes =
+    link !== null && (!link.started || (link.state === "failed" && link.filesCopied === 0));
+  const makeRoom = () => (goes ? removing.run() : setId(null));
 
   function look(pasted: string) {
     const read = readPastedLink(pasted);
-    if (!read.ok) return setProblem(pastedLinkProblem(read.reason));
+    if (!read.ok) return setProblem({ words: pastedLinkProblem(read.reason), again: false });
     setProblem(null);
     looking.run({ text: pasted, id: read.id });
   }
 
   /** Pasted: looked at (or refused) at once. Typed: only once it is sent, so half a link is never an error. */
-  function change(next: string) {
-    const atOnce = next.length - text.length >= PASTED_AT_ONCE;
+  function change(next: string, how: string | undefined) {
+    const atOnce =
+      (how !== undefined && PASTED.includes(how)) || next.length - text.length >= PASTED_AT_ONCE;
     setText(next);
     setProblem(null);
-    if (atOnce) look(next);
+    if (atOnce && next.trim() !== "") look(next);
   }
 
   const typed: PastedLink | null = text.trim() === "" ? null : readPastedLink(text);
@@ -117,8 +134,9 @@ export function PasteStep({
           link={link}
           links={links}
           owner={owner}
+          goes={goes}
           removing={removing.pending}
-          onRemove={() => removing.run()}
+          onRemove={makeRoom}
           allIn={allIn}
           onAllIn={setAllIn}
         />
@@ -137,9 +155,11 @@ export function PasteStep({
             className="h-11 md:h-10"
             placeholder="https://drive.google.com/…"
             value={text}
-            onChange={(event) => change(event.target.value)}
+            onChange={(event) =>
+              change(event.target.value, (event.nativeEvent as InputEvent).inputType)
+            }
           />
-          {problem ? <ErrorText id={errorId}>{problem}</ErrorText> : null}
+          {problem ? <ErrorText id={errorId}>{problem.words}</ErrorText> : null}
         </div>
       )}
 
@@ -164,14 +184,15 @@ export function PasteStep({
         ) : null}
         <MainButton
           link={link}
-          typed={typed?.ok === true && problem === null}
+          typed={typed?.ok === true && (problem === null || problem.again)}
+          again={problem?.again === true}
           allIn={allIn}
           looking={looking.pending}
           starting={starting.pending}
           retrying={link !== null && links.busy.has(link.id)}
           removing={removing.pending}
           onRetry={() => link && void links.retry(link.id)}
-          onAnother={() => removing.run()}
+          onAnother={makeRoom}
           onClose={onClose}
         />
       </DialogFooter>
@@ -183,6 +204,7 @@ export function PasteStep({
 function MainButton({
   link,
   typed,
+  again,
   allIn,
   looking,
   starting,
@@ -195,6 +217,8 @@ function MainButton({
   link: ListedLink | null;
   /** A whole Drive link is in the box, typed by hand. */
   typed: boolean;
+  /** It was asked for, and MaxOff couldn't look at it just now. */
+  again: boolean;
   allIn: boolean;
   looking: boolean;
   starting: boolean;
@@ -233,8 +257,16 @@ function MainButton({
     );
   if (next.does === "close")
     return (
-      // pending: none (it only closes the window)
-      <Button type="button" variant="primary" data-slot="uploads-paste-done" onClick={onClose}>
+      // pending: none (it only closes the window, its history entry with it: ARCHITECTURE §14.2 a)
+      <Button
+        type="button"
+        variant="primary"
+        data-slot="uploads-paste-done"
+        onClick={(event) => {
+          noteDismiss(event.nativeEvent);
+          onClose();
+        }}
+      >
         {next.words}
       </Button>
     );
@@ -247,7 +279,7 @@ function MainButton({
       pending={starting || looking}
       pendingLabel={looking ? "Looking…" : "Starting…"}
     >
-      {link || !typed ? next.words : "Look at it"}
+      {link || !typed ? next.words : again ? "Try again" : "Look at it"}
     </Button>
   );
 }
@@ -257,6 +289,7 @@ function Found({
   link,
   links,
   owner,
+  goes,
   removing,
   onRemove,
   allIn,
@@ -265,6 +298,8 @@ function Found({
   link: ListedLink | null;
   links: DriveLinks;
   owner: boolean;
+  /** ✕ takes the link out of the task; false: only out of the box. */
+  goes: boolean;
   removing: boolean;
   onRemove: () => void;
   allIn: boolean;
@@ -315,7 +350,7 @@ function Found({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Take this link out"
+            aria-label={goes ? "Take this link out" : "Paste another link"}
             data-slot="uploads-clear-link"
             disabled={removing}
             className="text-muted-foreground size-11 shrink-0 md:size-8"

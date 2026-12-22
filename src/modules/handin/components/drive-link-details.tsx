@@ -123,7 +123,7 @@ function LinkDetail({
         bar={words.bar}
         action={
           <>
-            {onLeave ? <LeaveOutLink name={name} onClick={onLeave} /> : null}
+            {onLeave ? <LeaveOutLink name={name} disabled={busy} onClick={onLeave} /> : null}
             {done && copied ? (
               <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
             ) : link.url && (words.status === "partly" || help.acts.includes("ask")) ? (
@@ -231,10 +231,7 @@ async function askSender(link: DriveLink): Promise<void> {
  */
 export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: string | null }) {
   const [items, setItems] = useState<NotCopied[] | "loading" | "failed" | null>(null);
-  // Whoever may know the names (`drive_link_not_copied`): who pasted it, who marks it done, the reviewers.
-  const mayAsk =
-    link.filesRefused > 0 &&
-    (link.url !== null || link.driveId !== null || link.canLeaveOut || link.canRetry);
+  const mayAsk = link.filesRefused > 0 && link.canListNotCopied;
   async function load() {
     setItems("loading");
     try {

@@ -16,6 +16,7 @@ import { cn } from "@/core/lib/utils";
 import type { MemberRole } from "@/core/permissions";
 import { QuietRow, WorkingRow } from "@/core/ui/composites/quiet-row";
 import { ICONS } from "@/core/ui/icons";
+import { toastThrown } from "@/core/ui/toast";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { Button } from "@/core/ui/primitives/button";
 import type { LinkFiles, ListedFile, ListedLink, ReceivedByLink } from "@/modules/handin";
@@ -201,7 +202,7 @@ export function UploadsCard(props: UploadsCardProps) {
   const bytes =
     inDrive.reduce((sum, row) => sum + row.size, 0) +
     byLink.bytes +
-    copied.reduce((sum, link) => sum + link.bytesCopied, 0);
+    copied.reduce((sum, link) => sum + link.bytesCopied - link.bytesLate, 0);
 
   const openPanel = () => setPanel(true);
   const pickFiles = () => filesInput.current?.click();
@@ -225,20 +226,22 @@ export function UploadsCard(props: UploadsCardProps) {
   };
   /**
    * Nothing of it is in Drive: it just goes, and the list moves up. A double tap's second lands on the next
-   * row's ✕, which nobody meant.
+   * row's ✕, which nobody meant; a link's row goes with the answer, so the guard begins again then.
    */
-  const dropOnce = (drop: () => void) => {
+  const dropOnce = (drop: () => Promise<unknown>) => {
     const now = performance.now();
     if (now - droppedAt.current < DOUBLE_TAP_MS) return;
     droppedAt.current = now;
-    drop();
+    drop().then(() => {
+      droppedAt.current = performance.now();
+    }, toastThrown);
   };
   const leave = (row: Files["rows"][number]) => {
-    if (row.id === null) return dropOnce(() => void files.leaveOut(row.key));
+    if (row.id === null) return dropOnce(() => files.leaveOut(row.key));
     setAsking({ kind: "leave", key: row.key, name: row.name, coming: row.status !== "in" });
   };
   const leaveLink = (one: ListedLink) => {
-    if (!one.started && one.filesCopied === 0) return dropOnce(() => void drive.leaveOut(one));
+    if (!one.started && one.filesCopied === 0) return dropOnce(() => drive.leaveOut(one));
     setAsking({ kind: "leave-link", link: one });
   };
   const stop = () => setAsking({ kind: "stop", tell: link.senders.length > 0 ? tell : null });
@@ -252,6 +255,12 @@ export function UploadsCard(props: UploadsCardProps) {
     !linkFailed &&
     received === null &&
     earlier.length === 0;
+
+  const windowed = ways.link || ways.drive || live || drive.rows.some((one) => one.canStart);
+  // What was open goes with what it was about, and never comes back by itself with the next file or link.
+  if (empty && panel) setPanel(false);
+  if (!windowed && choosing !== null) setChoosing(null);
+  if (!open && asking !== null) setAsking(null);
 
   return (
     <section
@@ -430,7 +439,7 @@ export function UploadsCard(props: UploadsCardProps) {
         </div>
       ) : null}
 
-      {ways.link || ways.drive || live || drive.rows.some((one) => one.canStart) ? (
+      {windowed ? (
         <AfterPage
           load={loadWindow}
           props={{

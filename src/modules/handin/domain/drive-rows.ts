@@ -74,10 +74,12 @@ function size(link: DriveLink): string | null {
   return link.bytes > 0 ? sizeWords(link.bytes) : null;
 }
 
-/** "118 files · 64.2 GB", or one file's size. */
+/** "118 files · 64.2 GB", or one file's size. Google's own documents have no size. */
 export function whole(link: DriveLink): string | null {
   const counted = size(link);
-  return link.kind === "folder" && counted ? `${counted} · ${sizeWords(link.bytes)}` : counted;
+  return link.kind === "folder" && counted && link.bytes > 0
+    ? `${counted} · ${sizeWords(link.bytes)}`
+    : counted;
 }
 
 /** "34 of 118", for a folder that has begun. */
@@ -87,10 +89,13 @@ export function part(link: DriveLink): string | null {
     : null;
 }
 
-/** Refused in one plain line (the owner's answer 6): found out when it was counted, or half way. */
+/**
+ * Refused in one plain line (the owner's answer 6), when it was counted or half way: the Owner has been told by
+ * then. One that has lost its room since it was counted (`fits`) is still offered: the copy looks again, and
+ * refuses it as any other.
+ */
 export function hasNoRoom(link: DriveLink): boolean {
-  if (link.state === "failed") return link.problem === "no_room";
-  return link.state === "ready" && !link.started && link.fits === false;
+  return link.state === "failed" && link.problem === "no_room";
 }
 
 /** Why it failed, in the few words a row has. */
@@ -121,7 +126,13 @@ export function linkWords(link: DriveLink, viewer: LinkViewer): LinkWords {
 function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
   const soFar = part(link);
   const some = link.filesCopied > 0 ? soFar : null;
-  const bar = link.kind === "folder" ? { done: link.bytesCopied, total: link.bytes } : null;
+  // By size, or by number where nothing has a size (Google's own documents).
+  const bar =
+    link.kind !== "folder"
+      ? null
+      : link.bytes > 0
+        ? { done: link.bytesCopied, total: link.bytes }
+        : { done: link.filesCopied, total: link.files };
   const say = (
     status: LinkStatus,
     word: string | null,
@@ -150,6 +161,9 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
     }
     case "done":
       return say("in", null, join(size(link), "In Drive"));
+    case "ready":
+      if (!link.started)
+        return say("not_started", "Not copied yet", join(size(link), "Not copied yet"), theirs);
   }
 
   // On its way: looked at, counted, copied, checked.
@@ -165,8 +179,6 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
       "Counting…",
       link.files > 0 ? `${filesWord(link.files)} so far…` : "Counting the files…",
     );
-  if (link.state === "ready" && !link.started)
-    return say("not_started", "Not copied yet", join(size(link), "Not copied yet"), theirs);
   // What it waits for while it carries on by itself.
   if (link.problem === "daily_limit")
     return say("paused", "Paused", join(soFar, "Paused by Google's daily limit"), { bar });
@@ -184,16 +196,20 @@ export function readAgainIn(
   links: readonly DriveLink[],
   { connected }: Pick<LinkViewer, "connected">,
 ): number | null {
+  // Nothing of any of them moves then.
+  if (!connected) return null;
   const every = links.map((link) => {
-    if (link.state === "left_out") return link.cleanup && !link.cleanupFailed ? 2_000 : null;
-    if (!connected) return null;
-    if (link.state === "checking" || link.state === "counting") return link.stuck ? null : 2_000;
-    const copies =
+    // Its copy goes to Drive's trash, or out of it. The tap itself follows the first seconds.
+    if (link.state === "left_out") return link.cleanup && !link.cleanupFailed ? 10_000 : null;
+    const looked = link.state === "checking" || link.state === "counting";
+    const copied =
       link.state === "copying" ||
       link.state === "verifying" ||
       (link.state === "ready" && link.started);
-    if (!copies || link.stuck) return null;
-    return link.problem === "daily_limit" || link.problem === "busy" ? 60_000 : 10_000;
+    if (link.stuck || (!looked && !copied)) return null;
+    // Google has said not now.
+    if (link.problem === "daily_limit" || link.problem === "busy") return 60_000;
+    return looked ? 2_000 : 10_000;
   });
   const soonest = Math.min(...every.filter((one) => one !== null));
   return Number.isFinite(soonest) ? soonest : null;
@@ -202,7 +218,7 @@ export function readAgainIn(
 /** How many links a card names; the rest are one tap in. */
 export const FIRST_LINKS = 3;
 
-/** The first few, always counting in whatever the viewer has to put right. The order never changes. */
+/** The first few, and every one the viewer has to put right, however many. The order never changes. */
 export function firstLinks(
   links: readonly ListedLink[],
   viewer: LinkViewer,
@@ -210,10 +226,7 @@ export function firstLinks(
   // One row more costs what "1 more" would.
   if (links.length <= FIRST_LINKS + 1) return { shown: [...links], rest: [] };
   const chosen = new Set(
-    links
-      .filter((link) => linkWords(link, viewer).yours)
-      .slice(0, FIRST_LINKS)
-      .map((link) => link.id),
+    links.filter((link) => linkWords(link, viewer).yours).map((link) => link.id),
   );
   for (const link of links) {
     if (chosen.size >= FIRST_LINKS) break;
@@ -232,5 +245,5 @@ export function restLinkWords(rest: readonly DriveLink[], viewer: LinkViewer): s
       linkWords(link, viewer).status,
     ),
   ).length;
-  return coming > 0 ? `${count(coming)} copying` : null;
+  return coming > 0 ? `${count(coming)} not in yet` : null;
 }

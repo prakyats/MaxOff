@@ -19,7 +19,7 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
   const files = inDrive.length + links.reduce((sum, one) => sum + one.filesCopied, 0);
   // The database refuses with the same words, one at a time.
   const waits = [markDoneBlock(read.waiting), read.copying].filter((words) => words !== null);
-  const short = handedInShort(links);
+  const short = handedInShort(links, read.copying !== null);
   const sending = read.received?.more || (read.linkSending ?? 0) > 0;
   if (files === 0 && byLink === 0 && waits.length === 0 && short.length === 0 && !sending)
     return null;

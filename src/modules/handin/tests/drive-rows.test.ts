@@ -46,9 +46,11 @@ const LINK: DriveLink = {
   filesCopied: 34,
   bytesCopied: 18.2 * GB,
   filesRefused: 0,
+  foldersRefused: 0,
   filesOwned: 0,
   notOpen: 0,
   filesLate: 0,
+  bytesLate: 0,
   fits: null,
   today: null,
   leftOutAt: null,
@@ -66,6 +68,7 @@ const LINK: DriveLink = {
   canLeaveOut: true,
   canPutBack: false,
   canRetry: false,
+  canListNotCopied: true,
   url: "https://drive.google.com/drive/folders/x",
   driveId: null,
 };
@@ -102,6 +105,14 @@ describe("a pasted link that is on its way", () => {
     expect(said(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
       "118 of 118 copied · Checking",
     );
+  });
+
+  it("counts by number where nothing has a size: Google's own documents", () => {
+    const docs = link({ files: 12, filesCopied: 4, bytes: 0, bytesCopied: 0 });
+    expect(linkWords(docs, CREW).bar).toEqual({ done: 4, total: 12 });
+    expect(linkFacts({ ...docs, by: "Rohan" }, linkWords(docs, CREW))).toBe("4 of 12 files · You");
+    const counted = link({ state: "ready", started: false, files: 12, filesCopied: 0, bytes: 0 });
+    expect(foundWords(counted, CREW).line).toBe("12 files");
   });
 
   it("has no count and no bar for one file, whose copy Google makes at once", () => {
@@ -378,7 +389,9 @@ describe("reading again", () => {
     expect(every({})).toBe(10_000);
     expect(every({ state: "ready", started: true })).toBe(10_000);
     expect(every({ problem: "daily_limit" })).toBe(60_000);
-    expect(every({ state: "left_out", cleanup: "trash" })).toBe(2_000);
+    expect(every({ state: "left_out", cleanup: "trash" })).toBe(10_000);
+    // Google has said not now, while it was copied or before it could be looked at.
+    expect(every({ state: "checking", problem: "busy" })).toBe(60_000);
     expect(every()).toBeNull();
     expect(
       every(
@@ -389,32 +402,60 @@ describe("reading again", () => {
         { state: "left_out" },
       ),
     ).toBeNull();
-    expect(readAgainIn([LINK], { connected: false })).toBeNull();
+    const off = { connected: false };
+    expect(readAgainIn([LINK], off)).toBeNull();
+    expect(readAgainIn([link({ state: "left_out", cleanup: "trash" })], off)).toBeNull();
   });
 });
 
 describe("Mark done", () => {
   it("says which links go in as they are, and none that it waits for or that are complete", () => {
     expect(
-      handedInShort([
-        link({ state: "done" }),
-        link({}),
-        link({ state: "ready", started: false }),
-        link({ state: "left_out" }),
-      ]),
+      handedInShort(
+        [
+          link({ state: "done" }),
+          link({}),
+          link({ state: "ready", started: false }),
+          link({ state: "left_out" }),
+        ],
+        true,
+      ),
     ).toEqual([]);
     expect(
-      handedInShort([
-        link({ state: "private", name: null, filesCopied: 0 }),
-        link({ state: "private", filesCopied: 80 }),
-        link({ state: "partly", filesCopied: 117, filesRefused: 1 }),
-        link({ stuck: true }),
-      ]),
+      handedInShort(
+        [
+          link({ state: "private", name: null, filesCopied: 0 }),
+          link({ state: "private", filesCopied: 80 }),
+          link({ state: "partly", filesCopied: 117, filesRefused: 1 }),
+          link({ stuck: true }),
+        ],
+        true,
+      ),
     ).toEqual([
       "Nothing of the Drive link is copied, so it isn't handed in.",
       "Marigold shoot day 1: 80 of 118 files are copied. Only those are handed in.",
       "1 file of Marigold shoot day 1 wasn't copied, so it isn't handed in.",
       "Marigold shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+    ]);
+  });
+
+  it("names every link that isn't in while Mark done waits for none: Drive is off, or the copier stopped", () => {
+    expect(
+      handedInShort(
+        [
+          link({ state: "done" }),
+          link({}),
+          link({ state: "verifying", filesCopied: 117 }),
+          link({ state: "ready", started: false, filesCopied: 0, name: "Day 2" }),
+          link({ state: "counting", filesCopied: 0, name: null }),
+        ],
+        false,
+      ),
+    ).toEqual([
+      "Marigold shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+      "Marigold shoot day 1: 117 of 118 files are copied. Only those are handed in.",
+      "Nothing of Day 2 is copied, so it isn't handed in.",
+      "Nothing of the Drive link is copied, so it isn't handed in.",
     ]);
   });
 });
@@ -481,7 +522,16 @@ describe("the window a link is pasted in", () => {
       words: "Copy when it opens",
       tick: true,
     });
-    expect(next({ ...ready, fits: false })).toMatchObject({ does: "retry", words: "Try again" });
+    // Its room went since it was counted: the copy looks again and says so, and the Owner is told then.
+    expect(next({ ...ready, fits: false })).toMatchObject({
+      does: "start",
+      words: "Copy 118 files",
+    });
+    // Folders nobody may open are refused too, and never were in the number.
+    expect(next({ ...ready, files: 1, filesRefused: 2, foldersRefused: 2 }).words).toBe(
+      "Copy the file",
+    );
+    expect(next({ ...ready, filesRefused: 5, foldersRefused: 2 }).words).toBe("Copy 115 files");
   });
 
   it("offers another link where trying again wouldn't help", () => {
@@ -528,6 +578,12 @@ describe("the window a link is pasted in", () => {
       more: "It may take until tomorrow.",
     });
     expect(cantCopyWords(link({ filesRefused: 3 }))).toBe("3 of them can't be copied.");
+    expect(cantCopyWords(link({ filesRefused: 1, foldersRefused: 1 }))).toBe(
+      "1 folder in it can't be copied.",
+    );
+    expect(cantCopyWords(link({ filesRefused: 5, foldersRefused: 2 }))).toBe(
+      "3 of them and 2 folders can't be copied.",
+    );
     expect(cantCopyWords(link({}))).toBeNull();
     expect(found({ state: "private", name: null, kind: null, filesCopied: 0 })).toMatchObject({
       title: "This link is private",
@@ -578,12 +634,19 @@ describe("a version with many links", () => {
     );
     expect(shown.map((one) => one.id)).toEqual(["0", "1", "6"]);
     expect(restLinkWords(rest, CREW)).toBeNull();
+    // Nor a fourth one.
+    expect(
+      firstLinks(
+        many(9, (index) => (index > 3 ? { state: "private", canRetry: true } : {})),
+        CREW,
+      ).shown.map((one) => one.id),
+    ).toEqual(["4", "5", "6", "7", "8"]);
     expect(
       restLinkWords(
         many(2, () => ({ state: "copying" })),
         CREW,
       ),
-    ).toBe("2 copying");
+    ).toBe("2 not in yet");
   });
 });
 

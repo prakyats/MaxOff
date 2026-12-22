@@ -245,6 +245,24 @@ async function as(browser: Browser, role: SessionRole): Promise<Page> {
   const context = await browser.newContext({ storageState: storageStateFor(role) });
   return context.newPage();
 }
+/** Rules that don't change with the width are proven once. */
+const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
+/** Every tap's request takes this long to be answered, as on a slow line. */
+const slowLine = (page: Page, ms: number) =>
+  page.route("**/tasks/*", async (route) => {
+    if (route.request().method() === "POST") await new Promise((go) => setTimeout(go, ms));
+    await route.continue().catch(() => undefined);
+  });
+/** Nobody waits for it any more: Try again was taken, not only tapped. */
+const notStuck = (linkId: string) =>
+  expect
+    .poll(async () => {
+      const [one] = await serviceSelect<{ stuck_at: string | null }>(
+        `drive_links?id=eq.${linkId}&select=stuck_at`,
+      );
+      return one?.stuck_at;
+    })
+    .toBeNull();
 const isAmber = async (page: Page) =>
   (await wordOf(page).getAttribute("class"))?.includes("text-attention") ?? false;
 
@@ -401,6 +419,7 @@ test.describe("the Crew", () => {
     const mixed = await shoot("Mixed day", 5, 2);
     const stock = await theirs("stock.mov", { canCopy: false, size: 3_000_000 });
     const big = await theirs("archive.zip", { size: 20 * GB });
+    const since = systemClock().toISOString();
     await openTask(page, await crewTask(info, "cannot"));
     await openPaste(page);
 
@@ -427,9 +446,9 @@ test.describe("the Crew", () => {
     );
     await expect(startButton(page)).toHaveCount(0);
     const told = await serviceSelect<{ title: string }>(
-      `notifications?kind=eq.drive_link_no_room&recipient_id=eq.${await memberIdOf(owner.email)}&select=title`,
+      `notifications?kind=eq.drive_link_no_room&recipient_id=eq.${await memberIdOf(owner.email)}&created_at=gte.${since}&select=title`,
     );
-    expect(told.length).toBeGreaterThan(0);
+    expect(told).toHaveLength(1);
     // Room was made.
     await driveUsed(1_000_000_000_000);
     await paste(page).getByRole("button", { name: "Try again" }).click();
@@ -502,6 +521,9 @@ test.describe("the Crew", () => {
     await toastSaying(page, "Shoot day 5 left out")
       .getByRole("button", { name: "Put back" })
       .click(READ_AGAIN);
+    // Said once it is so, not at the tap.
+    await expect(toastSaying(page, "Shoot day 5 is back")).toBeVisible(READ_AGAIN);
+    expect(await row(page).count()).toBe(1);
     await steer("slow", 0);
     await expect(wordOf(page)).toHaveText("2 files · In Drive", READ_AGAIN);
 
@@ -544,7 +566,8 @@ test.describe("the Crew", () => {
     await doneDialog(page).getByRole("button", { name: "Cancel" }).click();
     await openPanel(page);
     await detail(page).getByRole("button", { name: "Try again" }).click();
-    await expect(detail(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await notStuck(id);
+    await expect(detail(page).getByRole("button", { name: /^Try/ })).toHaveCount(0);
 
     await linkRow(
       taskId,
@@ -572,6 +595,162 @@ test.describe("the Crew", () => {
     await expect(more).toContainText("A shortcut, not a file");
     await expect(more).toContainText("1 more isn't open to anyone with the link.");
     await expectNoHorizontalScroll(page);
+  });
+
+  test("a link that has begun: ✕ in the window only makes room for another", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "begun");
+    const source = "seeded-begun-000000001";
+    const id = await linkRow(taskId, {
+      state: "done",
+      files_copied: 118,
+      bytes_copied: Math.round(64.2 * GB),
+      done_at: systemClock().toISOString(),
+      source_id: source,
+    });
+    await openTask(page, taskId);
+    await openPaste(page);
+    await pasteText(page, folderUrl(source));
+    await expect(paste(page).getByRole("button", { name: "Done" })).toBeVisible();
+    await paste(page).getByRole("button", { name: "Paste another link" }).click();
+    await expect(box(page)).toBeFocused();
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await expect(wordOf(page)).toHaveText("118 files · In Drive");
+    const [still] = await serviceSelect<{ state: string }>(`drive_links?id=eq.${id}&select=state`);
+    expect(still?.state).toBe("done");
+  });
+
+  test("the last row taken out in the panel: neither it nor the window comes back by itself", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const cut = await theirs("Shortcut to day 7", {
+      mimeType: "application/vnd.google-apps.shortcut",
+      size: 0,
+    });
+    const day = await shoot("Shoot day 7", 2);
+    await openTask(page, await crewTask(info, "only a shortcut"));
+    await openPaste(page);
+    await pasteText(page, fileUrl(cut));
+    await expect(found(page)).toContainText("A shortcut, not the folder");
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await openPanel(page);
+    await detail(page)
+      .getByRole("button", { name: /^Leave out/ })
+      .click();
+    await expect(place(page)).toHaveAttribute("data-empty", "");
+    await expect(panel(page)).toHaveCount(0);
+    await openPaste(page);
+    await pasteText(page, folderUrl(day));
+    await expect(found(page)).toContainText("Shoot day 7");
+    await expect(row(page)).toHaveCount(1);
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test("counted, and then the room goes: it is still offered, and refused when it is copied", async ({
+    page,
+    request,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const since = systemClock().toISOString();
+    const big = await theirs("Big day", { mimeType: FOLDER, size: 0 });
+    for (const name of ["a.mov", "b.mov"]) await theirs(name, { parents: [big], size: 20 * GB });
+    const taskId = await crewTask(info, "room goes");
+    await openTask(page, taskId);
+    await openPaste(page);
+    await pasteText(page, folderUrl(big));
+    await expect(startButton(page)).toHaveText("Copy 2 files");
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await driveUsed(1_790_000_000_000);
+    await openTask(page, taskId);
+    await expect(wordOf(page)).toHaveText("2 files · Not copied yet");
+    await row(page).getByRole("button", { name: "Copy Big day" }).click();
+    await tick(page).click();
+    await startButton(page).click();
+    await expect(asked(page)).toBeHidden();
+    await minute(request);
+    await expect(wordOf(page)).toContainText("No room", READ_AGAIN);
+    const told = await serviceSelect<{ title: string }>(
+      `notifications?kind=eq.drive_link_no_room&recipient_id=eq.${await memberIdOf(owner.email)}&created_at=gte.${since}&select=title`,
+    );
+    expect(told).toHaveLength(1);
+  });
+
+  test("on a slow line: one ✕ takes one link, and a window opened again stays open", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "slow line");
+    const counted = { state: "ready", started_at: null, started_by: null, files_copied: 0 };
+    const nothing = { bytes_copied: 0, drive_id: null, drive_name: null, parent_drive_id: null };
+    for (const name of ["Day 1", "Day 2", "Day 3"])
+      await linkRow(taskId, { ...counted, ...nothing, name });
+    await openTask(page, taskId);
+    await expect(row(page)).toHaveCount(3);
+    await slowLine(page, 900);
+    const cross = row(page).first().getByRole("button", { name: "Leave out Day 1" });
+    const at = (await cross.boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.dblclick(x, y);
+    await page.waitForTimeout(450);
+    await page.mouse.click(x, y);
+    // The list moves up under the finger with the answer: the next link's ✕ is there now.
+    await expect(row(page)).toHaveCount(2);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(1200);
+    await expect(row(page)).toHaveCount(2);
+    expect(
+      await serviceSelect<{ name: string }>(
+        `drive_links?task_id=eq.${taskId}&state=eq.left_out&select=name`,
+      ),
+    ).toEqual([{ name: "Day 1" }]);
+
+    // Started, closed by hand before the answer, opened again for another link: that one stays.
+    await row(page).first().getByRole("button", { name: "Copy Day 2" }).click();
+    await tick(page).click();
+    await startButton(page).click();
+    await asked(page).getByRole("button", { name: "Close" }).click();
+    await expect(asked(page)).toBeHidden();
+    await openPaste(page);
+    await expect(toastSaying(page, "Copying 118 files")).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(box(page)).toBeVisible();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("Drive isn't connected: Mark done waits for nothing, and says what goes in half", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "half way");
+    await linkRow(taskId);
+    await serviceUpdate("drive_account?org_id=not.is.null", { state: "needs_reconnect" });
+    await openTask(page, taskId);
+    await expect(wordOf(page)).toHaveText("34 of 118 · Paused");
+    await openMarkDone(page);
+    await expect(doneDialog(page).locator('[data-slot="uploads-done-short"]')).toHaveText(
+      "Shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+    );
+    await expect(doneDialog(page).getByRole("status")).toHaveCount(0);
+  });
+
+  test("a wrong link pasted over another as long: what is wrong is said each time", async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    await openTask(page, await crewTask(info, "pasted over"));
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openPaste(page);
+    for (const wrong of ["https://we.tl/t-sample4Kq", "https://we.tl/t-sample7Zx"]) {
+      await page.evaluate((words) => navigator.clipboard.writeText(words), wrong);
+      await box(page).press("ControlOrMeta+a");
+      await box(page).press("ControlOrMeta+v");
+      await expect(box(page)).toHaveValue(wrong);
+      await expect(paste(page)).toContainText("This isn't a Google Drive link.");
+    }
   });
 
   test("late is when the version was all there, never how long Google took", async ({
@@ -633,7 +812,8 @@ test.describe("the Crew", () => {
   }, info) => {
     test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
     const taskId = await crewTask(info, "back");
-    await linkRow(taskId, { problem: "daily_limit" });
+    const source = `seeded-back-${info.project.name}-00001`;
+    await linkRow(taskId, { problem: "daily_limit", source_id: source });
     await runInstalled(page);
     await page.goto("/tasks");
     await hydrated(page);
@@ -647,6 +827,11 @@ test.describe("the Crew", () => {
     await paste(page).getByRole("button", { name: "Back" }).click();
     await expect(asked(page)).toHaveAttribute("data-step", "choice");
     await expectBackStack(page, [{ closes: asked(page), url: here }]);
+    // Nor does Done, on a link that was pasted before.
+    await openPaste(page);
+    await pasteText(page, folderUrl(source));
+    await paste(page).getByRole("button", { name: "Done" }).click();
+    await expect(asked(page)).toBeHidden();
     await openPanel(page);
     await detail(page).getByRole("button", { name: "Leave out Shoot day 1" }).click();
     const question = page.getByRole("alertdialog", { name: "Leave out Shoot day 1?" });
@@ -664,7 +849,7 @@ test.describe("the others", () => {
     browser,
   }, info) => {
     const taskId = await crewTask(info, "roles");
-    await linkRow(taskId, { stuck_at: systemClock().toISOString() });
+    const id = await linkRow(taskId, { stuck_at: systemClock().toISOString() });
     const boss = await as(browser, "admin");
     await openTask(boss, taskId);
     await boss.locator('[data-slot="uploads-button"]').first().click();
@@ -684,7 +869,8 @@ test.describe("the others", () => {
     await openPanel(top);
     await expect(detail(top)).toContainText("34 of 118 files · 18.2 of 64.2 GB");
     await detail(top).getByRole("button", { name: "Try again" }).click();
-    await expect(detail(top).getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await notStuck(id);
+    await expect(detail(top).getByRole("button", { name: /^Try/ })).toHaveCount(0);
     await top.context().close();
   });
 
@@ -692,11 +878,17 @@ test.describe("the others", () => {
     browser,
   }, info) => {
     const taskId = await crewTask(info, "handed in");
+    const copy = await theirs("v1 - Shoot day 1", {
+      mimeType: FOLDER,
+      size: 0,
+      parents: ["fake-root"],
+    });
     await linkRow(taskId, {
       state: "done",
       files_copied: 118,
       bytes_copied: Math.round(64.2 * GB),
       done_at: systemClock().toISOString(),
+      drive_id: copy,
     });
     await rpcAs(crew.email, crew.password, "task_submit_done", { task_id: taskId });
     const boss = await as(browser, "admin");
@@ -728,5 +920,23 @@ test.describe("the others", () => {
     await place(maker).locator('[data-slot="uploads-version"]').getByRole("button").click();
     await expect(detail(maker)).toContainText("To redo");
     await maker.context().close();
+  });
+
+  test("a copy somebody removed in Drive: a reviewer who opens the task is told", async ({
+    browser,
+  }, info) => {
+    test.skip(info.project.name !== "working-hours", "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "removed");
+    // Nothing but a pasted link in it, and its copy is no longer at Google.
+    await linkRow(taskId, {
+      state: "done",
+      files_copied: 118,
+      bytes_copied: Math.round(64.2 * GB),
+      done_at: systemClock().toISOString(),
+    });
+    const boss = await as(browser, "admin");
+    await openTask(boss, taskId);
+    await expect(wordOf(boss)).toHaveText("Removed in Drive", READ_AGAIN);
+    await boss.context().close();
   });
 });

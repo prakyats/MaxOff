@@ -93,12 +93,12 @@ export function heldWords({
 
 /** All the Crew are told of the upload link (owner: "only the number"). */
 export function receivedWords(files: number): string {
-  return `${files === 1 ? "1 file" : `${files} files`} received by link`;
+  return `${filesWords(files)} received by link`;
 }
 
-/** "66 files". */
+/** "66 files", "1,240 files". */
 export function filesWords(files: number): string {
-  return files === 1 ? "1 file" : `${files} files`;
+  return files === 1 ? "1 file" : `${files.toLocaleString("en-IN")} files`;
 }
 
 /**

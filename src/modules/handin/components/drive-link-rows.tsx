@@ -98,7 +98,11 @@ export function DriveLinkRows({
                     </Button>
                   ) : null}
                   {link.canLeaveOut ? (
-                    <LeaveOutLink name={name} onClick={() => onLeave(link)} />
+                    <LeaveOutLink
+                      name={name}
+                      disabled={links.busy.has(link.id)}
+                      onClick={() => onLeave(link)}
+                    />
                   ) : null}
                 </span>
               ) : null

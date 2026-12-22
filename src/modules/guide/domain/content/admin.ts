@@ -705,7 +705,7 @@ export const ADMIN_GUIDE: Guide = {
                 'Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".',
                 "Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.",
                 'For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy 118 files". You can close MaxOff now.',
-                'Its row counts along ("34 of 118 copied"), whoever pasted it. When it is in, tap it, then ↗ to open the copy in Drive.',
+                'Its row shows that it is copying, whoever pasted it; tap it to see how far it is ("34 of 118 files"). Once it is in, ↗ there opens the copy in Drive.',
               ],
             },
             {

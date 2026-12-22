@@ -66,14 +66,17 @@ export type DriveLink = {
   bytes: number;
   filesCopied: number;
   bytesCopied: number;
-  /** Not copied, each with a name and a reason (`driveLinkNotCopied`). */
+  /** Not copied, each with a name and a reason (`driveLinkNotCopied`): files, and folders nobody may open. */
   filesRefused: number;
+  /** How many of those are folders, which `files` doesn't count. */
+  foldersRefused: number;
   /** In the studio's Drive already. */
   filesOwned: number;
   /** Items in it that aren't open to anyone with the link: counted, never named. */
   notOpen: number;
   /** Copied after the version was handed in. */
   filesLate: number;
+  bytesLate: number;
   /** While `ready`: does what will be copied fit in the studio's Drive, and may Google copy it all today? Else null. */
   fits: boolean | null;
   today: boolean | null;
@@ -99,6 +102,8 @@ export type DriveLink = {
   canPutBack: boolean;
   /** Also the Owner's, on any task, when there was no room for it. */
   canRetry: boolean;
+  /** May read which files weren't copied, and why (`driveLinkNotCopied`). */
+  canListNotCopied: boolean;
   /** The pasted link again, for whoever pasted it, the Owner and the task's Admins; null for others. */
   url: string | null;
   /** The copy in the studio's Drive, for the Owner and the task's Admins only. */
