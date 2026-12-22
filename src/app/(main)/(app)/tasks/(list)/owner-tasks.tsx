@@ -184,11 +184,14 @@ export function OwnerTasksSkeleton() {
   return (
     <div className="@container min-w-0">
       <div className={cn("flex min-w-0 flex-col gap-6", TWO_COLUMNS)}>
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2" data-slot="loading-needs-you">
           <DashSectionHeadingSkeleton />
           <FactRowsSkeleton rows={3} />
         </div>
-        <div className="flex min-w-0 flex-col gap-2 @min-[56rem]:row-span-2">
+        <div
+          className="flex min-w-0 flex-col gap-2 @min-[56rem]:row-span-2"
+          data-slot="loading-open-tasks"
+        >
           <DashSectionHeadingSkeleton />
           <AgendaSkeleton days={[3, 2]} />
         </div>

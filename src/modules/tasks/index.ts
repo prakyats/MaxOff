@@ -39,7 +39,6 @@ export {
   listOpenTaskRows,
   listOpenTaskRowsDueBetween,
   listOpenTaskRowsWithBriefs,
-  listOwnBriefs,
   listTaskBriefs,
   listTasksAtBothSteps,
   listTasksToDecide,

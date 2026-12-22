@@ -318,7 +318,12 @@ test.describe("staff tasks, the flows", () => {
       await expect(pickerRow(busy, away.name).locator('[data-chip="leave_requested"]')).toHaveText(
         "Leave requested",
       );
-      await expect(pickerRow(free, helper.name)).toContainText("Free");
+      // Free then is said by the heading alone (owner, 22 Dec 2026): the row is the name.
+      await expect(free.getByRole("heading")).toContainText("Free then");
+      await expect(pickerRow(free, helper.name)).toBeVisible();
+      await expect(pickerRow(free, helper.name).locator('[data-slot="picker-line"]')).toHaveCount(
+        0,
+      );
       await expect(pickerRow(free, away.name)).toHaveCount(0);
       // Never a title of someone else's task.
       await expect(picker).not.toContainText(`${prefix}shoot`);

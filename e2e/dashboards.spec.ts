@@ -951,7 +951,7 @@ test.describe("the Owner's Today (6.2)", () => {
     }
   });
 
-  test('a task waiting for the Owner after the Admin\'s check reads "Admin approved · needs you", never "Checked"', async ({
+  test('a task waiting for the Owner after the Admin\'s check reads "Admin approved · needs you", never "Checked"; on Tasks, "To approve"', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "desktop", "one check is enough: the Owner is shared");
@@ -990,10 +990,13 @@ test.describe("the Owner's Today (6.2)", () => {
       const needsRow = needs
         .locator('[data-slot="task-row"]')
         .filter({ hasText: `${prefix}checked` });
-      await expect(needsRow).toContainText("Admin approved · needs you");
-      // Item 9 (i), v4.7.2: the state chip says it once; no "To approve" chip, no note repeating it.
-      await expect(needsRow).not.toContainText("To approve");
-      await expect(needsRow).not.toContainText("Waiting for your approval");
+      // One fact and what it asks, once (owner, 22 Dec 2026): the deadline and "To approve"; who
+      // checked it and whose it is are on the task's page (above) and in Approvals.
+      await expect(needsRow.locator('[data-slot="approval-waiting"]')).toHaveText("To approve");
+      await expect(needsRow.locator('[data-slot="approval-detail"]')).toHaveText(
+        /^Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/,
+      );
+      await expect(needsRow).not.toContainText(/Admin approved|Waiting for your approval/);
       // Counted as rows, so the claim holds when Open tasks has nothing else and draws no section
       // at all (FINAL 1): the old `not.toContainText` on a missing section failed whenever the
       // database had no other open task (X5, dashboards:765).

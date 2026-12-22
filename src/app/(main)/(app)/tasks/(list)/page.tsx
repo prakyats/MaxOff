@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
 import { can } from "@/core/permissions";
-import { withSessionUserId } from "@/core/auth/server";
+import { getCurrentMember } from "@/core/auth/server";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -22,7 +22,6 @@ import {
   forLabel,
   heldOpen,
   lateLabel,
-  listOwnBriefs,
   listTaskBriefs,
   listUnreadCounts,
   MY_GROUP_TITLES,
@@ -98,8 +97,12 @@ export default async function TasksPage() {
   // it, so the Owner's and Admins' page never waits on it.
   const today = todayIST();
   const weekRead = readOwnWeek(today);
-  // What to hand in, on the Crew's rows only, in the same wave.
-  const briefsRead = withSessionUserId(listOwnBriefs);
+  // What to hand in, on the Crew's rows only: read beside the unread counts, once the rows and the
+  // role are known, so nobody's first wave holds a seventh read and a manager's page reads none.
+  const briefsRead = Promise.all([readOpenTasks(), getCurrentMember()]).then(
+    ([open, member]): Promise<Readonly<Record<string, string>>> | Record<string, string> =>
+      member && !can(member.role, "tasks.create") ? listTaskBriefs(open.map((row) => row.id)) : {},
+  );
   startEarly(weekRead, briefsRead);
   const [viewer, [rows, directory, labels, own, counts, requests, settings, unread]] =
     await checkThenRead(
@@ -175,13 +178,8 @@ export default async function TasksPage() {
       said: new Set(listed.map((row) => row.id)),
     });
     // What they need to turn up and deliver (owner, 22 Dec 2026): who is with them, what to hand in.
-    // A coordinator also reads their freelancers' briefs, which only this list tells them apart.
-    const theirs = listed.filter((row) => !ownPart(row, listViewer).self).map((row) => row.id);
-    const [ownBriefs, freelancersBriefs] = await Promise.all([
-      briefsRead.catch(() => ({})),
-      listTaskBriefs(theirs).catch(() => ({})),
-    ]);
-    const briefs: Readonly<Record<string, string>> = { ...freelancersBriefs, ...ownBriefs };
+    // The list stands without the briefs if they could not be read.
+    const briefs: Readonly<Record<string, string>> = await briefsRead.catch(() => ({}));
     // A freelancer reads "Asha (freelancer)" wherever a person is named (ADR-0013).
     const withName = (id: string) => {
       const member = names.get(id);
@@ -434,11 +432,16 @@ function MyTasks({
         actions={<SuggestTaskButton clients={clients} />}
       />
       {/* PP-crew-7 (FINAL 8): "This week" beside the list on a laptop, under it below an 896 px
-          content width; the phone keeps its one list (laptopOnly). */}
+          content width; the phone keeps its one list (laptopOnly). It says only what the list
+          doesn't (a holiday, their leave), so most weeks have none; the list keeps its width. */}
       <DayColumns
         slot="tasks-mine"
         laptopOnly
-        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />}
+        week={
+          week.blocks.length > 0 ? (
+            <ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />
+          ) : null
+        }
         main={
           <>
             {upcoming}

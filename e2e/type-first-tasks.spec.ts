@@ -271,10 +271,13 @@ test.describe("New task, type first: the flows", () => {
         await expect(pickerRow(busy, staff.name).locator('[data-slot="picker-chip"]')).toHaveText(
           "Clashes",
         );
-        // A date-only booking is busy all day; another Admin booked it, by their full name.
-        await expect(pickerRow(busy, away.name)).toContainText(
-          `Meeting all day · booked by ${LOCAL_ADMIN.name}`,
-        );
+        // A date-only booking is busy all day; another Admin booked it, named as the list names
+        // them: short, the full name on hover and read out (owner, 20 and 22 Dec 2026).
+        const booker = pickerRow(picker, LOCAL_ADMIN.name).locator('[data-slot="picker-name"]');
+        await expect(booker).toHaveAttribute("title", LOCAL_ADMIN.name);
+        await expect(pickerRow(busy, away.name).locator('[data-slot="picker-line"]')).toHaveText([
+          `Meeting all day · booked by ${await booker.innerText()}`,
+        ]);
         await expect(pickerRow(busy, away.name).locator('[data-slot="picker-chip"]')).toHaveText(
           "Clashes",
         );
@@ -283,6 +286,11 @@ test.describe("New task, type first: the flows", () => {
         await expect(pickerRow(busy, coord.name).locator('[data-slot="picker-chip"]')).toHaveText(
           "On leave",
         );
+        // "Free" is the group's word, never a person's (owner, 22 Dec 2026): the heading alone.
+        await expect(free.locator('[data-slot="picker-row"]').first()).toBeVisible();
+        await expect(
+          free.locator('[data-slot="picker-row"]').filter({ hasText: /\bFree\b/ }),
+        ).toHaveCount(0);
         // A half day stays under Free then, with its note and no chip.
         await expect(pickerRow(free, helper.name)).toContainText("Half day that day");
         await expect(pickerRow(free, helper.name).locator('[data-slot="picker-chip"]')).toHaveCount(
@@ -303,8 +311,8 @@ test.describe("New task, type first: the flows", () => {
         await expect(picker).not.toContainText("secret");
       });
 
-      // The list follows the time: after the shoot ends its person is free, with the shoot said
-      // as earlier that day; an all-day booking still clashes. Done by follows the new end.
+      // The list follows the time: after the shoot ends its person is free, with the shoot said,
+      // its own time telling when; an all-day booking still clashes. Done by follows the new end.
       await field(dialog, "From").fill("16:30");
       await field(dialog, "To").fill("18:00");
       await expect(doneBy).toContainText(`Done by ${dayWords(day)}, 6 pm`);
@@ -314,9 +322,9 @@ test.describe("New task, type first: the flows", () => {
         );
         const busy = picker.locator('[data-slot="picker-busy"]');
         const free = picker.locator('[data-slot="picker-free"]');
-        await expect(pickerRow(free, staff.name)).toContainText(
-          "Free · earlier: Shoot / Site Visit 2 – 4 pm · booked by Owner",
-        );
+        await expect(pickerRow(free, staff.name).locator('[data-slot="picker-line"]')).toHaveText([
+          "Shoot / Site Visit 2 – 4 pm · booked by Owner",
+        ]);
         await expect(pickerRow(busy, staff.name)).toHaveCount(0);
         await expect(pickerRow(busy, away.name)).toContainText("Meeting all day");
       });
@@ -443,9 +451,9 @@ test.describe("New task, type first: the flows", () => {
         const busy = picker.locator('[data-slot="picker-busy"]');
         const free = picker.locator('[data-slot="picker-free"]');
         // The person already on it is free: this task's own hour is not said against it.
-        await expect(pickerRow(free, staff.name)).toContainText(
-          "Free · later: Shoot / Site Visit 2 – 4 pm · booked by Owner",
-        );
+        await expect(pickerRow(free, staff.name).locator('[data-slot="picker-line"]')).toHaveText([
+          "Shoot / Site Visit 2 – 4 pm · booked by Owner",
+        ]);
         await expect(pickerRow(free, staff.name)).not.toContainText("10 am");
         await expect(pickerRow(free, staff.name).getByRole("checkbox")).toBeChecked();
         await expect(pickerRow(busy, helper.name)).toContainText(
@@ -621,8 +629,11 @@ test.describe("New task, type first: the flows", () => {
         await expect(status(staff.name)).toHaveText("Busy");
         await expect(pickerRow(picker, coord.name)).toContainText("On leave that day");
         await expect(status(coord.name)).toHaveText("On leave");
-        await expect(pickerRow(picker, helper.name)).toContainText("Nothing that day");
+        // Nothing that day: the chip says it, no line repeats it (owner, 22 Dec 2026).
         await expect(status(helper.name)).toHaveText("Free");
+        await expect(
+          pickerRow(picker, helper.name).locator('[data-slot="picker-line"]'),
+        ).toHaveCount(0);
         await expect(picker).not.toContainText("secret");
 
         // A search that finds nobody says so, and clearing it brings the list back.
