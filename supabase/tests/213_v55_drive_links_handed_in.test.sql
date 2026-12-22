@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(126);
+select plan(137);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -466,6 +466,15 @@ select ok(exists (select 1 from public.report_task_delays_v2(app.today_ist() - 1
 select is((select r.handed_in_at from public.report_task_delays_v2(app.today_ist() - 1, app.today_ist() + 1) r where r.task_id = pg_temp.fx('late')),
   (select s.judged_at from public.task_submissions s where s.task_id = pg_temp.fx('late')), 'late by when it was all there, not by when Google was done');
 select pg_temp.act_as('system');
+-- Given to its primary owner after the footage was pasted
+savepoint given_later;
+update public.task_assignees set assigned_at = now() - interval '1 hour' where task_id = pg_temp.fx('ontime');
+update public.tasks set completed_at = now() - interval '40 days' where id in (pg_temp.fx('plain'), pg_temp.fx('late'));
+select pg_temp.act_as('owner');
+select is((select round(p.hand_in_hours::numeric, 2) from public.report_people_v2(app.today_ist() - 1, app.today_ist() + 1) p where p.member_id = pg_temp.fx('crew')), 1.00,
+  'how long it took is by the clock, from the assignment to the tap: never less than nothing');
+select pg_temp.act_as('system');
+rollback to savepoint given_later;
 
 -- 5. Not overdue while a link pasted in time is copied --------------------------------------------------------------------------------
 select pg_temp.folder('soon1', 'crew2', 'soon', 2, 1);
@@ -480,6 +489,23 @@ select ok(not exists (select 1 from public.report_task_delays_v2(app.today_ist()
 select pg_temp.act_as('system');
 select is((select count(*) from public.activity_log where entity = 'tasks' and entity_id = pg_temp.fx('soon') and action <> 'insert' and diff::text like '%copying_since%'), 0::bigint,
   'and the history isn''t told of it');
+savepoint by_the_clock;
+update public.drive_account set copier_ran_at = now() - interval '16 minutes' where org_id = pg_temp.fx('org');
+select app.drive_links_watch(now());
+select ok(exists (select 1 from app.tasks_overdue(pg_temp.fx('org'), now()) o where o.id = pg_temp.fx('soon')), 'the copier has stopped: a task no longer waits for it, and is overdue like any other');
+update public.drive_account set copier_ran_at = now() where org_id = pg_temp.fx('org');
+select app.drive_links_watch(now());
+select is((select copying_since from public.tasks where id = pg_temp.fx('soon')), now() - interval '1 hour', 'it runs again: so does the copy');
+update public.drive_account set state = 'needs_reconnect' where org_id = pg_temp.fx('org');
+select app.drive_links_watch(now());
+select is((select copying_since from public.tasks where id = pg_temp.fx('soon')), null, 'nor for a Drive that waits to be connected');
+rollback to savepoint by_the_clock;
+savepoint another_deadline;
+update public.tasks set due_at = now() - interval '2 hours' where id = pg_temp.fx('soon');
+select is((select copying_since from public.tasks where id = pg_temp.fx('soon')), null, 'the deadline is moved to before the paste: overdue');
+update public.tasks set due_at = now() - interval '30 minutes' where id = pg_temp.fx('soon');
+select is((select copying_since from public.tasks where id = pg_temp.fx('soon')), now() - interval '1 hour', 'and to after it: not while it is copied');
+rollback to savepoint another_deadline;
 delete from public.task_reminders where task_id = pg_temp.fx('soon');
 insert into public.task_reminders (org_id, task_id, kind, deadline, fire_at)
 select org_id, id, 'overdue', due_at, now() - interval '1 minute' from public.tasks where id = pg_temp.fx('soon');
@@ -658,6 +684,29 @@ select is((select row(l.missing_seen_at, (select count(*) from public.activity_l
 select pg_temp.act_as('service_role');
 select is((select count(*) from public.drive_links_check_daily(now() + interval '1 day') d where d.link_id = pg_temp.fx('handed')), 1::bigint, 'the daily check asks about it too');
 select is((select count(*) from public.drive_links_check_daily(now() + interval '40 days') d where d.link_id = pg_temp.fx('handed')), 0::bigint, 'for thirty days');
+savepoint another_account;
+select pg_temp.act_as('system');
+update public.drive_account set google_sub = 'sub-b' where org_id = pg_temp.fx('org');
+update public.drive_links set drive_checked_at = null where id = pg_temp.fx('handed');
+select is(pg_temp.checks('handed'), 0::bigint, 'another Google account is connected: its files are safe in the old one, and nobody can ask about them');
+select pg_temp.act_as('service_role');
+select is((select count(*) from public.drive_links_check_daily(now() + interval '1 day') d where d.link_id = pg_temp.fx('handed')), 0::bigint, 'nor does the daily check');
+select pg_temp.act_as('system');
+insert into public.handin_files (org_id, task_id, version, submission_id, added_by, name, size_bytes, account_sub, state, drive_file_id, done_at, check_kind)
+select l.org_id, l.task_id, l.version, l.submission_id, pg_temp.fx('crew'), v.name, 5, v.sub, 'done', v.id, now(), 'size_only'
+from pg_temp.l('handed') l, (values ('old.mp4', 'sub-a', 'in-the-old'), ('new.mp4', 'sub-b', 'in-the-new')) v(name, sub, id);
+select pg_temp.act_as('service_role');
+select is((select array_agg(c.drive_file_id) from public.handin_drive_check_claim(array(select h.id from public.handin_files h where h.drive_file_id like 'in-the-%')) c),
+  array['in-the-new'], 'the same for files added on the task: only those in the connected account');
+select is((select array_agg(d.drive_file_id) from public.handin_drive_check_daily(now() + interval '1 hour') d where d.drive_file_id like 'in-the-%'), array['in-the-new'], 'daily too');
+rollback to savepoint another_account;
+select pg_temp.act_as('system');
+savepoint fewer_than_handed_in;
+update public.drive_links set files_handed_in = files_copied + 2, bytes_handed_in = bytes_copied + 2 where id = pg_temp.fx('handed');
+select is((select row(x ->> 'files_late', x ->> 'bytes_late')::text from pg_temp.row('adm_c', 'handed_task', 'handed') x), row('0', '0')::text,
+  'one folder of the copy was deleted since: never fewer than none "arrived after"');
+rollback to savepoint fewer_than_handed_in;
+select pg_temp.act_as('service_role');
 select is(pg_temp.code(format('select public.drive_link_seen(%L, ''maybe'')', pg_temp.fx('handed'))), 'VALIDATION', 'only Drive''s three answers count');
 select pg_temp.act_as('system');
 select is((select count(*) from unnest(array['drive_links_check_claim', 'drive_links_check_daily', 'drive_link_seen', 'drive_ids_elsewhere']) f

@@ -1374,6 +1374,7 @@ export type Database = {
           parent_id: string | null;
           path: string;
           reason: string | null;
+          seen_round: number;
           size_bytes: number | null;
           source_id: string;
           source_key_sealed: string | null;
@@ -1402,6 +1403,7 @@ export type Database = {
           parent_id?: string | null;
           path?: string;
           reason?: string | null;
+          seen_round?: number;
           size_bytes?: number | null;
           source_id: string;
           source_key_sealed?: string | null;
@@ -1430,6 +1432,7 @@ export type Database = {
           parent_id?: string | null;
           path?: string;
           reason?: string | null;
+          seen_round?: number;
           size_bytes?: number | null;
           source_id?: string;
           source_key_sealed?: string | null;
@@ -7364,7 +7367,11 @@ export type Database = {
         Returns: undefined;
       };
       drive_link_left_out: {
-        Args: { p_link_id: string; p_on_behalf_of?: string; p_unstarted?: boolean };
+        Args: {
+          p_link_id: string;
+          p_on_behalf_of?: string;
+          p_unstarted?: boolean;
+        };
         Returns: undefined;
       };
       drive_link_listed: {

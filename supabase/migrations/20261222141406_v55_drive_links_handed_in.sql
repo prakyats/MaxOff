@@ -21,10 +21,27 @@ alter table public.handin_redo drop constraint handin_redo_one_file;
 alter table public.handin_redo
   add constraint handin_redo_one_file check (num_nonnulls(file_id, upload_file_id, drive_link_id) = 1),
   add constraint handin_redo_pasted_once unique (review_id, drive_link_id);
+create index handin_redo_drive_link_idx on public.handin_redo (drive_link_id) where drive_link_id is not null;
 comment on column public.handin_redo.drive_link_id is
   'v5.5: the ticked pasted link (file_id and upload_file_id are then null): its one top item moves whole.';
 
 -- 2. What a pasted link means for Mark done, late and overdue --------------------------------------------------------------------
+create function app.drive_copying_on(p_org uuid, p_now timestamptz default now())
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.drive_can_copy(p_org)
+    and exists (select 1 from public.drive_account a where a.org_id = p_org and a.copier_ran_at > p_now - interval '15 minutes');
+$$;
+revoke all on function app.drive_copying_on(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function app.drive_copying_on(uuid, timestamptz) to service_role;
+comment on function app.drive_copying_on(uuid, timestamptz) is
+  'Internal (v5.5): MaxOff can copy into the studio''s Drive and its copier ran in the last 15 minutes. While it is not, a pasted '
+  'link holds nothing up: not Mark done, and no deadline.';
+
 create function app.drive_links_wait_for(p_task_id uuid, p_version integer)
 returns text
 language plpgsql
@@ -44,11 +61,11 @@ begin
          count(*) filter (where l.state <> 'left_out'), count(*) filter (where l.state = 'ready'),
          coalesce(min(app.drive_link_words(l)) filter (where l.state = 'ready'), min(app.drive_link_words(l)) filter (where l.state <> 'left_out'))
   into v_back, v_count, v_ready, v_name
-  from public.drive_links l join public.drive_account a on a.org_id = l.org_id
+  from public.drive_links l
   where l.task_id = p_task_id and l.version = p_version and l.submission_id is null and l.stuck_at is null
     and (l.state in ('checking', 'counting', 'ready', 'copying', 'verifying')
          or (l.state = 'left_out' and l.cleanup = 'untrash' and l.failing_since is null))
-    and app.drive_can_copy(l.org_id) and a.copier_ran_at > now() - interval '15 minutes';
+    and app.drive_copying_on(l.org_id);
   return case
     when v_back is not null then format('%s is still being put back. Try again in a moment.', v_back)
     -- One nobody has started waits for a tap, so it is said before those that only take time.
@@ -94,6 +111,23 @@ comment on function app.drive_links_judged_at(uuid, integer) is
   'Internal (v5.5, owner 22 Dec 2026): when the open version was all there, for one that holds a pasted link: the last paste, '
   'file or stage. Never Google''s time.';
 
+create function app.drive_copying_since(p_task_id uuid, p_now timestamptz default now())
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select min(l.pasted_at) from public.drive_links l join public.tasks t on t.id = l.task_id
+  where l.task_id = p_task_id and l.submission_id is null and l.stuck_at is null and l.version = app.handin_open_version(p_task_id)
+    and l.pasted_at <= t.due_at and l.state in ('checking', 'counting', 'copying', 'verifying') and app.drive_copying_on(l.org_id, p_now);
+$$;
+revoke all on function app.drive_copying_since(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function app.drive_copying_since(uuid, timestamptz) to service_role;
+comment on function app.drive_copying_since(uuid, timestamptz) is
+  'Internal (v5.5): tasks.copying_since as it is now: the first paste before the deadline that is still being copied. Kept by the '
+  'links'' and the deadline''s triggers, and by the clock in app.drive_links_watch.';
+
 create function app.drive_links_copying()
 returns trigger
 language plpgsql
@@ -101,15 +135,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_task_id uuid := new.task_id;
+  v_task_id uuid := case tg_table_name when 'tasks' then (to_jsonb(new) ->> 'id')::uuid else (to_jsonb(new) ->> 'task_id')::uuid end;
+  v_since timestamptz := app.drive_copying_since(v_task_id);
 begin
-  update public.tasks t
-  set copying_since = x.since
-  from (select t2.id, (select min(l.pasted_at) from public.drive_links l
-                       where l.task_id = t2.id and l.submission_id is null and l.stuck_at is null and l.version = app.handin_open_version(t2.id)
-                         and l.pasted_at <= t2.due_at and l.state in ('checking', 'counting', 'copying', 'verifying')) as since
-        from public.tasks t2 where t2.id = v_task_id) x
-  where t.id = x.id and t.copying_since is distinct from x.since;
+  update public.tasks t set copying_since = v_since where t.id = v_task_id and t.copying_since is distinct from v_since;
   return null;
 end;
 $$;
@@ -117,9 +146,12 @@ revoke all on function app.drive_links_copying() from public, anon, authenticate
 grant execute on function app.drive_links_copying() to service_role;
 create trigger drive_links_copying after insert or update of state, stuck_at, version, submission_id on public.drive_links
   for each row execute function app.drive_links_copying();
+-- The deadline moves while a link is copied.
+create trigger drive_links_deadline after update of due_at on public.tasks
+  for each row when (old.due_at is distinct from new.due_at) execute function app.drive_links_copying();
 
--- The watch takes the task before the link, as everyone else does.
-create or replace function app.drive_links_watch(p_now timestamptz default now())
+-- Nothing moves and nobody knows why.
+create function app.drive_links_watch(p_now timestamptz default now())
 returns integer
 language plpgsql
 security definer
@@ -132,30 +164,64 @@ declare
   v_title text;
   v_count integer := 0;
 begin
-  -- Inside Postgres on purpose: it also speaks up when the copier itself has stopped running.
-  for v_id, v_task_id in
-    select x.id, x.task_id from public.drive_links x
-    where x.state in ('checking', 'counting', 'copying', 'verifying') and x.stuck_at is null and x.moved_at <= p_now - interval '30 minutes'
-      and coalesce(x.problem, '') not in ('busy', 'daily_limit', 'arriving') and app.drive_can_copy(x.org_id)
-      -- Google takes its time over a very big file: known, until it is looked for.
-      and not exists (select 1 from public.drive_link_items i where i.link_id = x.id and i.state = 'copying' and i.next_try_at > p_now)
+  -- By the clock, too: a copier that has stopped, or a Drive that waits to be connected, holds no deadline.
+  for v_task_id in
+    select c.id from public.tasks c
+    where (c.copying_since is not null
+           or exists (select 1 from public.drive_links d where d.task_id = c.id and d.submission_id is null and d.stuck_at is null
+                      and d.state in ('checking', 'counting', 'copying', 'verifying')))
+      and c.copying_since is distinct from app.drive_copying_since(c.id, p_now)
   loop
-    -- After Mark done nobody is asked for anything: the mark alone.
+    -- A task somebody is changing is looked at the next time: the watch waits for nobody.
+    perform 1 from public.tasks t where t.id = v_task_id for no key update skip locked;
+    continue when not found;
+    update public.tasks t set copying_since = app.drive_copying_since(t.id, p_now)
+    where t.id = v_task_id and t.copying_since is distinct from app.drive_copying_since(t.id, p_now);
+  end loop;
+  for v_id, v_task_id in
+    select x.id, x.task_id from public.drive_links x join public.drive_account a on a.org_id = x.org_id
+    where x.state in ('checking', 'counting', 'copying', 'verifying') and x.stuck_at is null and app.drive_can_copy(x.org_id)
+      -- Only just connected again: the copier is picking them up.
+      and a.connected_at <= p_now - interval '30 minutes'
+      -- What it waits for is known until half an hour after it should have gone on.
+      and (coalesce(x.problem, '') not in ('busy', 'daily_limit', 'arriving') or x.next_at <= p_now - interval '30 minutes')
+      -- Stopped here before, and nothing has come in since: looked at again (every hour) it is no half hour's hope again.
+      and (exists (select 1 from public.drive_link_alerts s where s.link_id = x.id and s.kind = 'drive_link_stuck'
+                   and s.answers = x.files_copied || ' of ' || x.files_total)
+           or (x.moved_at <= p_now - interval '30 minutes'
+               -- Google takes its time over a very big file: known, until it is looked for.
+               and not exists (select 1 from public.drive_link_items i where i.link_id = x.id and i.state = 'copying' and i.next_try_at > p_now)))
+  loop
+    -- The task before the link, as everyone else does. After Mark done nobody is asked for anything: the mark alone.
     select case when t.state in ('todo', 'in_progress', 'changes_requested') then t.title end into v_title
     from public.tasks t where t.id = v_task_id for no key update skip locked;
     continue when not found;
     update public.drive_links set stuck_at = p_now
-    where id = v_id and stuck_at is null and moved_at <= p_now - interval '30 minutes' and state in ('checking', 'counting', 'copying', 'verifying')
+    where id = v_id and stuck_at is null and state in ('checking', 'counting', 'copying', 'verifying')
     returning * into l;
     continue when l.id is null;
     v_count := v_count + 1;
-    if v_title is not null and app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
+    -- A copier that has stopped is ours to put right, and told to us (job_runs), never to people.
+    if v_title is not null and app.drive_copying_on(l.org_id, p_now)
+       and app.drive_link_told(l, 'drive_link_stuck', l.files_copied || ' of ' || l.files_total) then
       perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
         'drive_link_stuck', 'Copying has stopped: ' || v_title,
         'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');
     end if;
   end loop;
   return v_count;
+end;
+$$;
+revoke all on function app.drive_links_watch(timestamptz) from public, anon, authenticated;
+grant execute on function app.drive_links_watch(timestamptz) to service_role;
+comment on function app.drive_links_watch(timestamptz) is
+  'v5.5, every 5 minutes (pg_cron): a link being looked at or copied that has not moved for 30 minutes without a known reason is '
+  'stuck. It no longer holds Mark done, and whoever pasted it and the task''s Admins are told once a stop (the Owner by the upload '
+  'link''s rule: he made the task, or nobody approves it), never about a copier that has stopped itself. It also keeps '
+  'tasks.copying_since by the clock.';
+do $$
+begin
+  perform cron.schedule('drive_links_watch', '*/5 * * * *', 'select app.drive_links_watch(now())');
 end;
 $$;
 
@@ -575,12 +641,15 @@ as $$
     -- Who may ask which weren't copied, and why, as drive_link_not_copied decides it: also after Mark done.
     'can_list_not_copied', p_reviewer or l.pasted_by = p_viewer or p_marks_done,
     -- After the hand-in: counted apart, "Arrived after Mark done".
-    'files_late', case when l.submission_id is not null then l.files_copied - coalesce(l.files_handed_in, 0)
+    'files_late', case when l.submission_id is not null then greatest(l.files_copied - coalesce(l.files_handed_in, 0), 0)
                        when not p_open then l.files_copied else 0 end,
-    'bytes_late', case when l.submission_id is not null then l.bytes_copied - coalesce(l.bytes_handed_in, 0)
+    'bytes_late', case when l.submission_id is not null then greatest(l.bytes_copied - coalesce(l.bytes_handed_in, 0), 0)
                        when not p_open then l.bytes_copied else 0 end,
-    'fits', case when l.state = 'ready' then coalesce(c.to_copy <= app.drive_room(l.org_id), true) end,
-    'today', case when l.state = 'ready' then c.to_copy <= app.drive_copy_left(l.org_id) end,
+    -- The studio's room and the day's allowance: asked once, for however many links.
+    'fits', case when l.state = 'ready'
+                 then coalesce(c.to_copy <= (select app.drive_room(t.org_id) from public.tasks t where t.id = p_task_id), true) end,
+    'today', case when l.state = 'ready'
+                  then c.to_copy <= (select app.drive_copy_left(t.org_id) from public.tasks t where t.id = p_task_id) end,
     'left_out_at', l.left_out_at, 'left_out_by', l.left_out_by, 'trashed_at', l.trashed_at, 'cleanup', l.cleanup,
     'cleanup_failed', l.cleanup_failed_at is not null,
     -- Not in Drive any more, or moved out of the task's folder by hand: MaxOff leaves it where it is.
@@ -597,7 +666,7 @@ as $$
     'can_leave_out', c.may and l.state <> 'left_out',
     'can_put_back', c.may and l.state = 'left_out' and l.cleanup is null and (l.drive_id is null or l.trashed_at is not null)
       and not exists (select 1 from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.source_id = l.source_id
-                      and o.state <> 'left_out')
+                      and o.id <> l.id and (o.state <> 'left_out' or o.cleanup = 'untrash'))
       and (select count(*) from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.state <> 'left_out') < 10,
     -- The Owner and the task's Admins always may, too (owner, 22 Dec 2026). A left-out copy's place in Drive's trash is still
     -- owed after Mark done; nothing else is anybody's to do then.
@@ -1308,6 +1377,8 @@ begin
     select t.id, t.primary_owner_id, t.due_at,
       (select coalesce(s.judged_at, s.at) from public.task_submissions s where s.task_id = t.id
         order by s.version limit 1) as first_hand_in,
+      -- How long it took is by the clock; whether it was on time is judged_at's to say (v5.5).
+      (select s.at from public.task_submissions s where s.task_id = t.id order by s.version limit 1) as handed_in_at,
       (select a.assigned_at from public.task_assignees a where a.task_id = t.id
         and a.member_id = t.primary_owner_id and a.removed_at is null
         order by a.assigned_at limit 1) as owner_assigned_at,
@@ -1324,7 +1395,7 @@ begin
         and d.first_hand_in <= d.due_at)::integer as on_time,
       sum(d.sent_back)::integer as loops,
       percentile_cont(0.5) within group (
-        order by extract(epoch from d.first_hand_in - d.owner_assigned_at) / 3600
+        order by extract(epoch from d.handed_in_at - d.owner_assigned_at) / 3600
       ) filter (where d.owner_assigned_at is not null) as hand_in_hours
     from done d
     group by d.primary_owner_id
@@ -1848,6 +1919,8 @@ as $$
   update public.drive_links l
   set drive_checked_at = now()
   where l.id = any (p_link_ids) and l.drive_id is not null and l.submission_id is not null and l.state <> 'left_out'
+    -- In the account that is connected: another one's files are safe, and nobody can ask about them.
+    and exists (select 1 from public.drive_account a where a.org_id = l.org_id and a.google_sub = l.account_sub)
     and (l.drive_checked_at is null or l.drive_checked_at < now() - interval '10 minutes')
   returning l.id, l.drive_id;
 $$;
@@ -1867,6 +1940,7 @@ as $$
   where l.id in (
     select c.id from public.drive_links c
     where c.drive_id is not null and c.submission_id is not null and c.state <> 'left_out'
+      and exists (select 1 from public.drive_account a where a.org_id = c.org_id and a.google_sub = c.account_sub)
       and (coalesce(c.done_at, c.moved_at) >= p_now - interval '30 days' or c.missing_seen_at >= p_now - interval '30 days')
       and (c.drive_checked_at is null or c.drive_checked_at < p_now - interval '10 minutes')
     order by c.drive_checked_at nulls first, coalesce(c.done_at, c.moved_at)
@@ -1877,6 +1951,41 @@ revoke all on function public.drive_links_check_daily(timestamptz, integer) from
 grant execute on function public.drive_links_check_daily(timestamptz, integer) to service_role;
 comment on function public.drive_links_check_daily(timestamptz, integer) is
   'v5.5, service_role only: the pasted links the daily Drive check asks about (handed in, copied or found gone in the last 30 days).';
+
+-- The same for files added on a task (v5.0): only what is in the connected account is asked about, as for files sent by the
+-- upload link. Before, connecting another account made every file of the last 30 days read "Removed in Drive".
+create or replace function public.handin_drive_check_claim(p_file_ids uuid[])
+returns table (file_id uuid, drive_file_id text, account_sub text)
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.handin_files h
+  set drive_checked_at = now()
+  where h.id = any (p_file_ids) and h.state in ('done', 'missing_in_drive')
+    and exists (select 1 from public.drive_account a where a.org_id = h.org_id and a.google_sub = h.account_sub)
+    and (h.drive_checked_at is null or h.drive_checked_at < now() - interval '10 minutes')
+  returning h.id, h.drive_file_id, h.account_sub;
+$$;
+
+create or replace function public.handin_drive_check_daily(p_now timestamptz, p_limit integer default 500)
+returns table (file_id uuid, org_id uuid, drive_file_id text)
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.handin_files h
+  set drive_checked_at = p_now
+  where h.id in (
+    select c.id from public.handin_files c
+    where c.state in ('done', 'missing_in_drive') and c.submission_id is not null
+      and exists (select 1 from public.drive_account a where a.org_id = c.org_id and a.google_sub = c.account_sub)
+      and (c.done_at >= p_now - interval '30 days' or c.missing_seen_at >= p_now - interval '30 days')
+      and (c.drive_checked_at is null or c.drive_checked_at < p_now - interval '10 minutes')
+    order by c.drive_checked_at nulls first, c.done_at
+    limit greatest(least(coalesce(p_limit, 500), 2000), 1))
+  returning h.id, h.org_id, h.drive_file_id;
+$$;
 
 create function public.drive_link_seen(p_link_id uuid, p_seen text)
 returns boolean
