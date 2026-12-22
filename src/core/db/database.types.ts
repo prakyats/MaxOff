@@ -7117,6 +7117,7 @@ export type Database = {
         Args: { p_file_id: string; p_on_behalf_of?: string };
         Returns: undefined;
       };
+      handin_file_no_room: { Args: { p_file_id: string }; Returns: undefined };
       handin_file_put_back: {
         Args: { p_file_id: string; p_on_behalf_of?: string };
         Returns: undefined;
