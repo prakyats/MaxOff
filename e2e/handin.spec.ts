@@ -549,6 +549,75 @@ test.describe("the approving Admin", () => {
     await expect(page.locator("body")).toContainText("v1 · 2 files");
   });
 
+  test("adds files too: under their own name, theirs to leave out and put back; the Crew read whose they are", async ({
+    page,
+    browser,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}admin adds`);
+    const phone = !wide(page);
+    if (phone) await runInstalled(page);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    const asked = page.locator('[data-slot="uploads-choice"]');
+    const chooser = page.waitForEvent("filechooser");
+    await asked.getByRole("button", { name: "Upload files" }).click();
+    await (
+      await chooser
+    ).setFiles([{ name: "logo.png", mimeType: "image/png", buffer: Buffer.alloc(1700, 3) }]);
+    await expect(asked).toBeHidden();
+    // Names only on an Admin's card: a word while it is on its way, none once it is in.
+    const row = fileRow(page, "logo.png");
+    await expect(row).toBeVisible();
+    await expect(row.locator('[data-slot="row-state"]')).toHaveCount(0, { timeout: 20_000 });
+    await expect(row.getByRole("link", { name: "Open logo.png in Drive" })).toBeVisible();
+
+    // Everything else is in the panel, ✕ too; its question is a layer over the panel.
+    await row.getByRole("button").click();
+    const mine = panelRow(page, "logo.png");
+    await expect(mine).toContainText("1.7 KB · You · ");
+    const leave = mine.getByRole("button", { name: "Leave out logo.png" });
+    await leave.click();
+    await expect(question(page, "logo.png")).toBeVisible();
+    if (phone) {
+      await page.goBack();
+      await expect(question(page, "logo.png")).toBeHidden();
+      await expect(panel(page)).toBeVisible();
+      await leave.click();
+    }
+    await question(page, "logo.png").getByRole("button", { name: "Leave it out" }).click();
+    await expect.poll(() => trashed("v1 - logo.png")).toBe(true);
+    await leftOutFile(page, "logo.png")
+      .getByRole("button", { name: /^Put back/ })
+      .click();
+    await expect(mine).toBeVisible();
+    await expect.poll(() => trashed("v1 - logo.png")).toBe(false);
+    if (phone) {
+      await expectBackStack(page, [
+        { closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) },
+        { url: /\/tasks$/ },
+      ]);
+    }
+    const [record] = await serviceSelect<{ added_by: string; on_behalf_of: string | null }>(
+      `handin_files?task_id=eq.${taskId}&select=added_by,on_behalf_of`,
+    );
+    expect(record).toEqual({
+      added_by: await memberIdOf(USERS.admin.email),
+      on_behalf_of: null,
+    });
+
+    const crew = await browser.newContext({ storageState: storageStateFor("staff") });
+    const crewPage = await crew.newPage();
+    await crewPage.goto(`/tasks/${taskId}`);
+    await uploadsReady(crewPage);
+    await expect(fileRow(crewPage, "logo.png")).toContainText(/\S+ · In Drive/);
+    await expect(fileRow(crewPage, "logo.png").getByRole("link")).toHaveCount(0);
+    await crew.close();
+  });
+
   test("handed in without files: a reviewer is told so, in one line", async ({ page }, info) => {
     await driveRow("connected");
     await removeTasksTitled(prefixOf(info));

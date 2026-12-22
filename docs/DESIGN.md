@@ -195,6 +195,7 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 |---|---|
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
 | The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
+| A calm list inside one record (v5.5; owner, 22 Dec 2026: "a minimal app") | `QuietRow` / `WorkingRow` / `DetailRow` (`core/ui/composites/quiet-row.tsx`), first on a task's Uploads. **A line is a mark, a name, and a quiet word only while something is still to come**; the whole line opens the rest (›), or ends in ↗ for what opens elsewhere, a target of its own. Whoever works on it gets two lines and what can be done (✕, Try again). Five names at most, then "n more". Red only where the viewer has to act, amber where only they can help. Everything left out is one tap in, a `DetailRow` in the panel (`ReviewSheet`). A list of records keeps `ListRow` |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |

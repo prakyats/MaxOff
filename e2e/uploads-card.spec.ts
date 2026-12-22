@@ -7,6 +7,7 @@ import { expect, test } from "./fixtures";
 import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -63,7 +64,7 @@ async function connectDrive(): Promise<void> {
   });
 }
 
-/** The Admin makes a task for the seeded Crew member: the Admin is its creator (Q1), the Owner decides. */
+/** The Admin makes a task for the seeded Crew member: the Admin is its creator (Q1) and checks it first. */
 async function adminTask(title: string): Promise<string> {
   const staffId = await memberIdOf(staff.email);
   return rpcAs<string>(admin.email, admin.password, "task_create", {
@@ -145,6 +146,8 @@ const inDrive = (uploader: string, name: string, size: number) => ({
   drive_file_id: `drive-${uploader}-${name}`,
   done_at: minutesAgo(35),
   check_kind: "md5",
+  // The server puts a file that arrives into the version open then.
+  version: 1,
 });
 
 /**
@@ -198,6 +201,7 @@ async function seedSenders(taskId: string, linkId: string): Promise<void> {
         drive_file_id: `drive-${alex}-removed`,
         done_at: minutesAgo(36),
         check_kind: "md5",
+        version: 1,
         missing_seen_at: minutesAgo(20),
       },
     ],
@@ -262,6 +266,7 @@ async function openTask(page: Page, taskId: string): Promise<void> {
 async function openPanel(page: Page, name = "Sam"): Promise<void> {
   await sender(page, name).getByRole("button").click();
   await expect(panel(page)).toBeVisible();
+  await animationsSettled(page);
 }
 
 const linksOf = (taskId: string) =>
@@ -565,7 +570,7 @@ test.describe("the task's Admin", () => {
     expect(await toldReceived(taskId)).toHaveLength(1);
   });
 
-  test("sent back: a new link is for the corrected files only, and the last version's senders are its own", async ({
+  test("sent back: what came by link and is to be redone is named, and a new link is for the corrected files only", async ({
     page,
   }, info) => {
     const title = titleOf(info, "corrected");
@@ -573,14 +578,33 @@ test.describe("the task's Admin", () => {
     const taskId = await adminTask(title);
     await seedFinishedSenders(taskId, await linkOn(taskId));
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
-    await rpcAs(owner.email, owner.password, "task_review", {
-      task_id: taskId,
-      decision: "changes_requested",
-      reason: "The drone clip is shaky",
-    });
+    // The Admin who made it checks it: files that came by the link are ticked like any other.
     await openTask(page, taskId);
-    await expect(place(page).locator('[data-slot="uploads-version"]')).toContainText("Sent back");
-    await expect(sender(page, "Jordan")).toHaveCount(0);
+    await expect(sender(page, "Kim")).toBeVisible();
+    await page.getByRole("button", { name: "Request changes" }).first().click();
+    const changes = page.getByRole("dialog", { name: "Request changes" });
+    await changes.getByRole("checkbox", { name: "drone.mov" }).check();
+    await changes.getByRole("textbox").fill("The drone clip is shaky");
+    await changes.getByRole("button", { name: "Request changes" }).click();
+    await expect(changes).toBeHidden();
+
+    const before = place(page).locator('[data-slot="uploads-version"]');
+    await expect(before).toHaveText("Version 1Sent back");
+    // Whoever sent for version 1 is one tap in, with the file to ask for again.
+    await expect(sender(page, "Kim")).toHaveCount(0);
+    await before.getByRole("button").click();
+    await animationsSettled(page);
+    const version = panel(page).locator('[data-slot="uploads-earlier"]');
+    await expect(version).toContainText("The drone clip is shaky");
+    await expect(version).toContainText("2 files received by link");
+    await expect(version).toContainText("Jordan, 1 file · Kim, 1 file");
+    const redo = version.locator('[data-slot="uploads-file-details"]');
+    await expect(redo).toHaveCount(1);
+    await expect(redo).toContainText(/drone\.mov.*Kim.*To redo/);
+    await expectNoHorizontalScroll(page);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+
     await place(page).getByRole("button", { name: "Add more" }).click();
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
