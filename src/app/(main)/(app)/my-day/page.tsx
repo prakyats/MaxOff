@@ -201,15 +201,11 @@ export default async function MyDayPage() {
                               { ...context, peopleSaid: withWhom !== null },
                               eventLead(row, today),
                             )}
-                            wrapMeta
+                            whole
                             status={row.state}
                             statusLabel={stateLabel(row)}
                             flag={rowFlag(row, now)}
-                            note={
-                              note.length > 0 ? (
-                                <span className="line-clamp-2">{note.join(" · ")}</span>
-                              ) : null
-                            }
+                            note={note.length > 0 ? note.join(" · ") : null}
                             unread={unread[row.id] ?? 0}
                           />
                         );

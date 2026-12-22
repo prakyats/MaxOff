@@ -144,17 +144,18 @@ describe("Team today (v6.5 S1)", () => {
       const line = team.find((one) => one.memberId === id);
       return line && [line.kind, line.card, line.when, line.text];
     };
+    // The leave is one unbroken piece (non-breaking spaces), and beside a bare time it says "today".
     expect(words("divya")).toEqual([
       "booked",
-      "2 – 4 pm · booked by Asha · on leave today",
-      "2 – 4 pm · on leave today",
-      "Shoot 2 – 4 pm · booked by Asha · on leave today",
+      "2 – 4 pm · booked by Asha · on\u00a0leave",
+      "2 – 4 pm · on\u00a0leave\u00a0today",
+      "Shoot 2 – 4 pm · booked by Asha · on\u00a0leave",
     ]);
     expect(words("isha")).toEqual([
       "booked",
-      "5 – 6 pm · booked by you · half day today",
-      "5 – 6 pm · half day today",
-      "Shoot 5 – 6 pm · booked by you · half day today",
+      "5 – 6 pm · booked by you · half\u00a0day",
+      "5 – 6 pm · half\u00a0day\u00a0today",
+      "Shoot 5 – 6 pm · booked by you · half\u00a0day",
     ]);
     // The day it is over, only the leave is left to say.
     const later = teamToday(source(shoots), DAY, new Date(at("19:00")));

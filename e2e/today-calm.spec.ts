@@ -945,6 +945,8 @@ test.describe("the Crew", () => {
       event_end_at: at(2, "17:00"),
       location: "MG Road",
     });
+    const long = "send the October originals to the archive drive";
+    await late(await makeTask(long, [ids.anika], at(3, "18:00")), 1);
     const held = await makeTask("drone permit", [ids.anika], at(4, "18:00"));
     await rpcAs(admin.email, admin.password, "task_hold", {
       task_id: held,
@@ -976,6 +978,18 @@ test.describe("the Crew", () => {
         await expect(page.locator("main")).toContainText(PEOPLE.bhavin);
       },
     });
+
+    // A long name is whole beside its two chips, on a phone too: the Crew's rows cut nothing they need.
+    const name = page
+      .locator('[data-slot="my-day-group-overdue"]:visible [data-slot="list-row-title"]')
+      .filter({ hasText: long });
+    await expect(name).toHaveText(`${PREFIX}${long}`);
+    expect(
+      await name.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1,
+      ),
+      "the name is not cut",
+    ).toBe(true);
 
     // The week says until when, where and for whom, and nothing the list beside it says.
     const week = page.locator('[data-slot="my-day-events"]:visible');
