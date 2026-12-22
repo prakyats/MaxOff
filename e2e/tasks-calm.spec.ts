@@ -564,7 +564,8 @@ test.describe("the Crew", () => {
       expect(await isCut(line), plain(await line.innerText())).toBe(false);
     }
 
-    // This week, on a laptop beside the list: her leave, and none of the tasks the list has.
+    // This week, on a laptop beside the list: her leave, and none of the tasks the list has (with
+    // neither a holiday nor leave, its one quiet line: `today-calm.spec.ts`).
     const week = page.locator('[data-slot="day-week"]');
     if (isPhone(info)) await expect(week).toBeHidden();
     else {
@@ -576,7 +577,7 @@ test.describe("the Crew", () => {
     await expectNoHorizontalScroll(page);
   });
 
-  test("the list keeps its place and width as it loads, with or without a week beside it", async ({
+  test("the list and the week beside it keep their places as they load, with or without anything in the week", async ({
     page,
   }, info) => {
     await makeTask("captions", [ids.farhan], at(4, "12:00"), { description: "Two lines at most." });
@@ -586,6 +587,16 @@ test.describe("the Crew", () => {
       expect(box, `${slot} is on the page`).not.toBeNull();
       return box!;
     };
+    type Box = Awaited<ReturnType<typeof boxOf>>;
+    const expectStill = (what: string, from: Box, to: Box, sides: (keyof Box)[]) => {
+      for (const side of sides) {
+        expect(
+          Math.abs(to[side] - from[side]),
+          `${what}, ${side}: ${from[side]} then ${to[side]}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    };
+    const week = page.locator('[data-slot="day-week"]:visible');
     await signIn(page, emailOf(info, "farhan"), PASSWORD);
     for (const withLeave of [false, true]) {
       if (withLeave) {
@@ -607,20 +618,28 @@ test.describe("the Crew", () => {
         const loading = page.locator('[data-slot="loading-tasks"]');
         await expect(loading).toBeVisible();
         await expect.poll(() => held.caught()).toBe(true);
-        await expect(page.locator('[data-slot="day-week"]')).toHaveCount(0);
+        // A phone has only the list, loading and loaded.
+        await expect(week).toHaveCount(isPhone(info) ? 0 : 1);
         const skeleton = await boxOf("loading-tasks");
+        const line = isPhone(info) ? null : await boxOf("loading-this-week");
         held.release();
         await expect(loading).toHaveCount(0);
         await expectSettled(page);
         await hydrated(page);
-        const settled = await boxOf("tasks-mine");
-        for (const side of ["x", "y", "width"] as const) {
-          expect(
-            Math.abs(settled[side] - skeleton[side]),
-            `${side}: ${skeleton[side]} then ${settled[side]}`,
-          ).toBeLessThanOrEqual(1);
+        expectStill("the list", skeleton, await boxOf("tasks-mine"), ["x", "y", "width"]);
+        await expect(week).toHaveCount(isPhone(info) ? 0 : 1);
+        if (line) {
+          // Most weeks have nothing the list doesn't: the quiet line the outline drew, as tall.
+          expectStill("this week", line, await boxOf("tasks-week"), [
+            "x",
+            "y",
+            "width",
+            ...(withLeave ? [] : (["height"] as const)),
+          ]);
+          await expect(week).toContainText(
+            withLeave ? "You're on leave" : "Nothing else this week.",
+          );
         }
-        await expect(page.locator('[data-slot="day-week"]')).toHaveCount(withLeave ? 1 : 0);
       } finally {
         held.release();
       }

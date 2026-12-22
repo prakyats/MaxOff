@@ -239,7 +239,7 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
     await resetAttendanceAndLeave(fx.askerId);
   });
 
-  test("the Owner: a name and when; who booked it is one tap in, on the Calendar's day", async ({
+  test("the Owner: a name, when and who booked them; the rest is one tap in, on the Calendar's day", async ({
     page,
   }, info) => {
     const fx = await fixture(info);
@@ -247,7 +247,7 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
     await page.goto("/today");
     const card = await openCard(page);
     const line = card.locator(`[data-slot="team-today-line"][data-member="${fx.crewId}"]`);
-    await expect(seen(line)).resolves.toBe(fx.time);
+    await expect(seen(line)).resolves.toBe(`${fx.time} · booked by you`);
     await expect(
       card.locator(`[data-slot="team-today-line"][data-member="${fx.freelancerId}"]`),
     ).toHaveCount(0);

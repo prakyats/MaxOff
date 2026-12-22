@@ -105,7 +105,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'On a laptop "This week" is a column on the right; in a narrow window or on a phone it sits below. "Suggest a task" is a quiet link at the bottom.',
+              text: 'On a laptop "This week" is a column on the right, and says "Nothing else this week." when nothing more is ahead; in a narrow window or on a phone it sits below, only when there is something in it. "Suggest a task" is a quiet link at the bottom.',
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -554,7 +554,7 @@ export const CREW_GUIDE: Guide = {
                 'At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".',
                 'Each task says what you need to turn up and deliver: when it is, where and who it is for, then who is with you ("With Meera, Kiran") and the start of what to hand in. A link in the brief shows as "(link)". Names, times and places are always shown in full.',
                 'On the right are chips, such as a red "2 days late" or "3 h late" on a late task, and the task\'s state, then ›. A speech bubble beside the name counts new comments. Tap anywhere on a row, its chips included, to open the task: the whole brief and its links are there.',
-                'On a laptop, "This week" sits beside the list (below it on a narrow window) when the next seven days have a holiday or your own leave. Your tasks are only in the list, never twice. A phone shows only the list.',
+                'On a laptop, "This week" sits beside the list (below it on a narrow window) with what the list doesn\'t have: a holiday or your own leave in the next seven days. With neither it says "Nothing else this week." Your tasks are only in the list, never twice. A phone shows only the list.',
               ],
             },
             {

@@ -433,15 +433,13 @@ function MyTasks({
       />
       {/* PP-crew-7 (FINAL 8): "This week" beside the list on a laptop, under it below an 896 px
           content width; the phone keeps its one list (laptopOnly). It says only what the list
-          doesn't (a holiday, their leave), so most weeks have none; the list keeps its width. */}
+          doesn't (a holiday, their leave); most weeks have neither, and beside the list it says so
+          in one quiet line ("Nothing else this week."), never under it. */}
       <DayColumns
         slot="tasks-mine"
         laptopOnly
-        week={
-          week.blocks.length > 0 ? (
-            <ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />
-          ) : null
-        }
+        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />}
+        besideOnly={week.blocks.length === 0}
         main={
           <>
             {upcoming}

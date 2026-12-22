@@ -1706,7 +1706,7 @@ for (const role of ["owner", "admin", "staff"] as const) {
  * more than 30% of the width. Held at 1280 and 1440 px, the skeleton's column (`ThisWeekSkeleton`)
  * is where the page's is, on Today (the Owner) and My Day (Crew): the same left edge, width and top,
  * and its first day and first row at the page's. (My tasks' week says only what its list doesn't, so
- * its loading screen draws none: `tasks-calm.spec.ts`, owner 22 Dec 2026.) **On Today the column
+ * its loading screen draws one quiet line: `tasks-calm.spec.ts`, owner 22 Dec 2026.) **On Today the column
  * starts with Team today** (v6.5), whose lines are as many as the people booked right now (22 Dec
  * 2026): its own heading and first line are traced where they are, This week by its gap under that
  * card, and its day and row from its own top. On a phone My tasks shows no column at all (as live); My

@@ -83,3 +83,19 @@ export function approvalWords(
     })),
   };
 }
+
+const counted = (count: number, one: string, many = `${one}s`) =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** What each group's rows are, for the line in their place when their code did not load. */
+export function missingWords(counts: Record<keyof Shown | "routine", number>) {
+  return {
+    early: counted(counts.early, "request to leave early", "requests to leave early"),
+    routine: counted(counts.routine, "attendance day"),
+    days: counted(counts.days, "attendance day"),
+    requests: counted(counts.requests, "leave request"),
+    notes: counted(counts.notes, "extra work note"),
+    claims: counted(counts.claims, "expense claim"),
+    tasks: counted(counts.tasks, "task to approve", "tasks to approve"),
+  };
+}
