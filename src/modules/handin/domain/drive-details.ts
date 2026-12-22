@@ -9,6 +9,7 @@ import type { DriveLink, NotCopied } from "./drive-links";
 import {
   count,
   hasNoRoom,
+  isLookedAt,
   join,
   type LinkViewer,
   type LinkWords,
@@ -324,7 +325,7 @@ export function startWords(link: DriveLink | null): NextStart {
     return link.canRetry ? again : close;
   // Asked for already: it goes on by itself.
   if (link?.started && link.state !== "failed") return close;
-  if (!link || link.state === "checking") return { ...start("Copy the files", false), wait: true };
+  if (!link || isLookedAt(link)) return { ...start("Copy the files", false), wait: true };
   const folder = isFolder(link);
   switch (link.state) {
     case "counting":

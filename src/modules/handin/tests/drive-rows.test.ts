@@ -21,6 +21,7 @@ import {
   linkWords,
   readAgainIn,
   restLinkWords,
+  standings,
 } from "../domain/drive-rows";
 
 const GB = 1024 ** 3;
@@ -107,6 +108,13 @@ describe("a pasted link that is on its way", () => {
     expect(said(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
       "118 of 118 copied · Checking",
     );
+  });
+
+  it("is still looked at while nobody knows whether one file fits", () => {
+    const file = link({ kind: "file", state: "counting", started: false, files: 1 });
+    expect(linkWords(file, CREW)).toMatchObject({ status: "looking", line: "Looking at it…" });
+    expect(startWords({ ...file, canStart: true })).toMatchObject({ wait: true });
+    expect(readAgainIn([file], CREW)).toBe(2_000);
   });
 
   it("stays the copy it is while its folder is counted once more, as it is before every copy", () => {
@@ -309,6 +317,30 @@ describe("a pasted link that can't be copied", () => {
     expect(said(failed("no_room"), OWNER).why).toContain("Free some space");
     // Half way it is one line on a phone.
     expect(said(failed("no_room", { filesCopied: 34 }), CREW).line).toBe("34 of 118 · No room");
+  });
+});
+
+describe("what the page is read again for", () => {
+  it("a link that begins to wait, ends or needs somebody; not each step of a copy", () => {
+    const at = (patch: Partial<DriveLink>) => standings([link(patch)]);
+    for (const patch of [
+      { state: "checking" },
+      { state: "counting", files: 40 },
+      { state: "verifying", filesCopied: 118 },
+      { problem: "daily_limit" },
+    ] as const)
+      expect(at(patch)).toBe(standings([LINK]));
+    for (const patch of [
+      { state: "ready", started: false },
+      { state: "done" },
+      { state: "partly" },
+      { state: "failed", problem: "no_room" },
+      { state: "left_out" },
+      { stuck: true },
+      { missing: true },
+    ] as const)
+      expect(at(patch)).not.toBe(standings([LINK]));
+    expect(standings([LINK, link({ id: "2" })])).not.toBe(standings([LINK]));
   });
 });
 

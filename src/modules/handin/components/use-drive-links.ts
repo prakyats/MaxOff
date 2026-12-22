@@ -18,28 +18,12 @@ import {
 } from "../actions/drive-links";
 import type { HandinRead } from "../data/handin";
 import type { DriveLink } from "../domain/drive-links";
-import { type ListedLink, linkName, readAgainIn } from "../domain/drive-rows";
+import { type ListedLink, linkName, readAgainIn, standings } from "../domain/drive-rows";
 
 /** How long the message after ✕ stays, with its Put back. */
 const UNDO_MS = 6000;
 /** How long Put back is followed for its message; after that the link's own row says how it goes. */
 const PUT_BACK_MS = 20_000;
-
-/** What the page's own parts hang on: which links there are, and where each one stands. */
-const standing = (links: readonly DriveLink[]) =>
-  links
-    .map((link) =>
-      [
-        link.id,
-        link.state,
-        link.problem,
-        link.started,
-        link.stuck,
-        link.missing,
-        link.cleanup,
-      ].join(),
-    )
-    .join(";");
 
 /** Who pasted it, and for whom: a freelancer's coordinator pastes for each of them. */
 const whose = (link: DriveLink) => `${link.pastedBy} for ${link.onBehalfOf ?? ""}`;
@@ -48,7 +32,7 @@ const whose = (link: DriveLink) => `${link.pastedBy} for ${link.onBehalfOf ?? ""
  * A version's pasted Google Drive links, live (v5.5, WORKFLOWS §5D): read again every 2 seconds while one is
  * looked at and every 10 while it is copied, with the card on screen (ARCHITECTURE §10a's exception for a
  * task's Uploads); nothing runs once nothing moves. The page itself is read again only when a link's standing
- * changes, for the parts that hang on it (Mark done, the folder in Drive).
+ * changes (`standings`), for the parts that hang on it; a tap's own answer brings the page with it.
  */
 export function useDriveLinks({
   taskId,
@@ -71,16 +55,18 @@ export function useDriveLinks({
   const router = useRouter();
   const [links, setLinks] = useState(listed);
   const [online, setOnline] = useState(connected);
-  /** The read after a paste failed: asked again soon, so the link is there. */
+  /** The card isn't sure of what it shows (the read after a paste failed, say): it is asked again soon. */
   const [awaited, setAwaited] = useState(false);
   /** Links whose tap is on its way. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /** The same, known within the tap: a double tap acts once. */
   const running = useRef(new Set<string>());
-  // The page's own fresh read replaces the card's.
+  // The page's own read replaces the card's. Where they differ it may be the older one, only later in: one more
+  // read says, or a link that waits for nobody would stay as it was a moment before.
   const [fromPage, setFromPage] = useState(listed);
   if (listed !== fromPage) {
     setFromPage(listed);
+    if (standings(listed) !== standings(links)) setAwaited(true);
     setLinks(listed);
     setOnline(connected);
   }
@@ -100,27 +86,31 @@ export function useDriveLinks({
   /** The reads in their order: an old answer that lands late undoes nothing. */
   const reads = useRef({ asked: 0, shown: 0 });
 
-  const reread = useCallback(async (): Promise<ListedLink[] | null> => {
-    const turn = ++reads.current.asked;
-    const read = await getInBackground<HandinRead>("/api/handin/versions", { task: taskId });
-    if (!read.ok) return null;
-    const now = read.data.versions.find((one) => one.version === version)?.driveLinks ?? [];
-    const named = now.map((link) => ({
-      ...link,
-      by: names.get(link.id) ?? names.get(whose(link)) ?? "Someone",
-    }));
-    if (turn < reads.current.shown) return named;
-    reads.current.shown = turn;
-    setLinks(named);
-    setAwaited(false);
-    setOnline(read.data.drive === "connected");
-    const stands = standing(named);
-    if (stands !== standing(listed) && stands !== asked.current) {
-      asked.current = stands;
-      void rereadPage(() => router.refresh());
-    }
-    return named;
-  }, [taskId, version, names, listed, router]);
+  /** `page` false: right after a tap that was taken, whose answer has the page in it. */
+  const reread = useCallback(
+    async (page = true): Promise<ListedLink[] | null> => {
+      const turn = ++reads.current.asked;
+      const read = await getInBackground<HandinRead>("/api/handin/versions", { task: taskId });
+      if (!read.ok) return null;
+      const now = read.data.versions.find((one) => one.version === version)?.driveLinks ?? [];
+      const named = now.map((link) => ({
+        ...link,
+        by: names.get(link.id) ?? names.get(whose(link)) ?? "Someone",
+      }));
+      if (turn < reads.current.shown) return named;
+      reads.current.shown = turn;
+      setLinks(named);
+      setAwaited(false);
+      setOnline(read.data.drive === "connected");
+      const stands = standings(named);
+      if (page && stands !== standings(listed) && stands !== asked.current) {
+        asked.current = stands;
+        void rereadPage(() => router.refresh());
+      }
+      return named;
+    },
+    [taskId, version, names, listed, router],
+  );
 
   useReadAgain(root, awaited ? 2_000 : readAgainIn(links, { connected: online }), reread);
 
@@ -163,7 +153,7 @@ export function useDriveLinks({
   }): Promise<{ id: string } | { problem: string; again: boolean }> {
     const result = await pasteDriveLink({ taskId, text: pasted.text, onBehalfOf });
     if (result.ok) {
-      if ((await reread()) === null) setAwaited(true);
+      if ((await reread(false)) === null) setAwaited(true);
       return { id: result.data.linkId };
     }
     const mine = (await reread())?.find(
@@ -193,15 +183,16 @@ export function useDriveLinks({
         return false;
       }
     });
-    void reread();
+    void reread(started !== true);
     return started === true;
   }
 
   const retry = (id: string) =>
     once(id, async () => {
       try {
-        toastResult(await retryDriveLink({ linkId: id, onBehalfOf }));
-        await reread();
+        const result = await retryDriveLink({ linkId: id, onBehalfOf });
+        toastResult(result);
+        await reread(!result.ok);
       } catch (error) {
         toastThrown(error);
       }
@@ -240,7 +231,7 @@ export function useDriveLinks({
         const message = toast.success(`${name} left out`, { duration: UNDO_MS });
         if (link.started) void offerPutBack(message, link.id, name);
       }
-      await reread();
+      await reread(!result.ok);
       return result.ok || result.error.code !== "INTERNAL";
     });
     return done === true;

@@ -462,6 +462,21 @@ test.describe("the Crew", () => {
     await expect(startButton(page)).toHaveText("Copy the file");
   });
 
+  test("Google takes its time: a link that doesn't fit is never offered to be copied", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: no width changes it");
+    const big = await theirs("archive.zip", { size: 20 * GB });
+    await openTask(page, await crewTask(info, "slow space"));
+    await openPaste(page);
+    await driveUsed(1_790_000_000_000);
+    // Longer than the page waits between two reads: one falls after it was counted and before Google has said how
+    // much room there is.
+    await steer("slow", 2500);
+    await pasteText(page, fileUrl(big));
+    await expect(paste(page)).toContainText("No room in the studio's Drive.", { timeout: 20_000 });
+  });
+
   test("closing the window loses nothing: the row says it isn't copied yet, and opens it again", async ({
     page,
   }, info) => {
