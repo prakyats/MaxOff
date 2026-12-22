@@ -1691,8 +1691,8 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     await expect(text).toBeInViewport({ ratio: 1 });
 
     // Its one link is on the last line: reached by the keyboard, the brief opens to it.
-    await page.getByRole("heading", { name: "Brief", exact: true }).click();
-    await page.keyboard.press("Tab");
+    await more.focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(text.getByRole("link")).toBeFocused();
     await expect(more).toHaveText("Show less");
     await expect(text.getByRole("link")).toBeInViewport();
@@ -1780,6 +1780,12 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     );
     await expect(page.getByRole("button", { name: "Edit stages" })).toHaveCount(0);
   });
+});
+
+test.describe("before the app's code is there", () => {
+  test.skip(({ viewport }) => viewport?.width === 430, "the flows run at 375px and desktop");
+  // The service worker would hand the page its code from its own store.
+  test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
 
   test("the first paint is where everything stays: nothing is placed by a script", async ({
     page,
@@ -2423,8 +2429,17 @@ test.describe("the laptop's chat", () => {
     await expect(panel(page, "chat")).toBeVisible();
     expect(await reading(thread)).toBe("Cut note 8");
     await receiptsSettled(page);
-    // Longer than the screen, so there is a place on the page to keep.
-    await page.locator('[data-slot="task-stages"] summary').click();
+    // Longer than the screen, so there is a place on the page to keep. The list brings itself into view
+    // as it opens, a moment after the tap: only then does the test scroll.
+    const stages = page.locator('details[data-slot="task-stages"]');
+    const opened = stages.evaluate(
+      (node) =>
+        new Promise((resolve) =>
+          node.addEventListener("toggle", () => requestAnimationFrame(resolve), { once: true }),
+        ),
+    );
+    await stages.locator("summary").click();
+    await opened;
 
     const enlarged = page.locator('[data-slot="task-chat-enlarged"]');
     const enlarge = page.locator('[data-slot="task-chat-enlarge"]:visible');
