@@ -2,24 +2,26 @@ import { describe, expect, it } from "vitest";
 
 import type { UploadCard, UploadCardUploader, UploaderSheetFile } from "../domain/card";
 import {
-  activityWords,
   cardIsMoving,
+  everyoneSent,
+  FIRST_SENDERS,
+  firstSenders,
+  senderWord,
+} from "../domain/card-view";
+import {
+  activityWords,
   checkBeforeOpening,
   driveFileUrl,
-  everyoneSent,
   fileChip,
   fileLine,
   fileNotes,
   fileTag,
-  FIRST_SENDERS,
-  firstSenders,
   removedGroupWords,
   senderFacts,
-  senderWord,
   sheetGroups,
   stoppedLine,
   uploaderProgress,
-} from "../domain/card-view";
+} from "../domain/panel-view";
 import { sizeOfWords } from "@/core/lib/size-words";
 
 // 18 Nov 2026, 2:30 pm IST.
@@ -449,7 +451,7 @@ describe("the card re-reads itself only while something moves", () => {
 });
 
 describe("walk fixes, 10 Dec 2026", async () => {
-  const { browserWords, nameParts } = await import("../domain/card-view");
+  const { browserWords, nameParts } = await import("../domain/panel-view");
 
   it("cuts a long name in the middle, keeping its ending; never a name to check first", () => {
     expect(nameParts("A001_C002_0101XY_001.mov")).toEqual({

@@ -67,6 +67,8 @@ export function useDriveLinks({
   const router = useRouter();
   const [links, setLinks] = useState(listed);
   const [online, setOnline] = useState(connected);
+  /** The read after a paste failed: asked again soon, so the link is there. */
+  const [awaited, setAwaited] = useState(false);
   /** Links whose tap is on its way. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   // The page's own fresh read replaces the card's.
@@ -87,6 +89,7 @@ export function useDriveLinks({
     const now = read.data.versions.find((one) => one.version === version)?.driveLinks ?? [];
     const named = now.map((link) => ({ ...link, by: names.get(link.pastedBy) ?? "Someone" }));
     setLinks(named);
+    setAwaited(false);
     setOnline(read.data.drive === "connected");
     const stands = standing(named);
     if (stands !== standing(listed) && stands !== asked.current) {
@@ -96,7 +99,7 @@ export function useDriveLinks({
     return named;
   }, [taskId, version, names, listed, router]);
 
-  useReadAgain(root, readAgainIn(links, { connected: online }), reread);
+  useReadAgain(root, awaited ? 2_000 : readAgainIn(links, { connected: online }), reread);
 
   async function tap(
     id: string,
@@ -129,13 +132,8 @@ export function useDriveLinks({
   }): Promise<{ id: string } | { problem: string }> {
     const result = await pasteDriveLink({ taskId, text: pasted.text, onBehalfOf });
     if (result.ok) {
-      const { linkId } = result.data;
-      await reread();
-      // Shown as "Looking…" even when that read failed; the next one has it.
-      setLinks((now) =>
-        now.some((link) => link.id === linkId) ? now : [...now, justPasted(linkId)],
-      );
-      return { id: linkId };
+      if ((await reread()) === null) setAwaited(true);
+      return { id: result.data.linkId };
     }
     const mine = (await reread())?.find(
       (link) => link.mine && link.state !== "left_out" && link.url?.includes(pasted.id),
@@ -183,6 +181,7 @@ export function useDriveLinks({
     /** Left out once its copy was asked for: before that there was nothing to put back. */
     leftOut: links.filter((link) => link.state === "left_out" && link.started),
     connected: online,
+    awaited,
     busy,
     paste,
     start,
@@ -194,53 +193,3 @@ export function useDriveLinks({
 }
 
 export type DriveLinks = ReturnType<typeof useDriveLinks>;
-
-/** A link the page hasn't read yet: being looked at, and nothing else known of it. */
-function justPasted(id: string): ListedLink {
-  return {
-    id,
-    name: null,
-    driveName: null,
-    kind: null,
-    state: "checking",
-    problem: null,
-    stateBefore: null,
-    pastedBy: "",
-    onBehalfOf: null,
-    pastedAt: "",
-    mine: true,
-    started: false,
-    doneAt: null,
-    stuck: false,
-    resumesAt: null,
-    files: 0,
-    folders: 0,
-    bytes: 0,
-    filesCopied: 0,
-    bytesCopied: 0,
-    filesRefused: 0,
-    filesOwned: 0,
-    notOpen: 0,
-    filesLate: 0,
-    fits: null,
-    today: null,
-    leftOutAt: null,
-    leftOutBy: null,
-    trashedAt: null,
-    cleanup: null,
-    cleanupFailed: false,
-    gone: false,
-    moved: false,
-    missing: false,
-    redo: false,
-    redoneIn: null,
-    movedEarlier: false,
-    canStart: false,
-    canLeaveOut: true,
-    canPutBack: false,
-    canRetry: false,
-    url: null,
-    driveId: null,
-    by: "",
-  };
-}

@@ -112,7 +112,7 @@ export function PasteStep({
         <DialogTitle>Paste a Drive link</DialogTitle>
       </DialogHeader>
 
-      {link || looking.pending ? (
+      {link || looking.pending || (id !== null && links.awaited) ? (
         <Found
           link={link}
           links={links}

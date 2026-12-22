@@ -18,7 +18,8 @@ import {
   part,
   whole,
 } from "./drive-rows";
-import { filesWord, leftOutNote } from "./summary";
+import { leftOutNote } from "./left-out";
+import { filesWord } from "./summary";
 
 /** What the viewer can do about it, in the order it is offered. Leaving it out is every row's own ✕. */
 export type LinkAct =

@@ -8,7 +8,8 @@ import { DetailRow, RowTile } from "@/core/ui/composites/quiet-row";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { UploadCardUploader } from "../domain/card";
-import { senderFacts, senderWord, stoppedLine, uploaderProgress } from "../domain/card-view";
+import { senderWord } from "../domain/card-view";
+import { senderFacts, stoppedLine, uploaderProgress } from "../domain/panel-view";
 
 import { copyWord, senderTone } from "./link-rows";
 import type { UploadLink } from "./use-upload-link";

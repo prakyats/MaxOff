@@ -12,7 +12,8 @@ import {
   handinFolderPath,
   versionFolderName,
 } from "../domain/files";
-import { handInTag, leftOutNote, markDoneBlock } from "../domain/summary";
+import { leftOutNote } from "../domain/left-out";
+import { handInTag, markDoneBlock } from "../domain/summary";
 
 describe("cleanFileName", () => {
   it("keeps an ordinary name", () => {

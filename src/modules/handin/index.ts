@@ -24,7 +24,8 @@ export type { ListedLink } from "./domain/drive-rows";
 export { handedInShort } from "./domain/drive-details";
 export { linkName } from "./domain/drive-rows";
 export type { FileState } from "./domain/summary";
-export { handInTag, leftOutNote, markDoneBlock } from "./domain/summary";
+export { leftOutNote } from "./domain/left-out";
+export { handInTag, markDoneBlock } from "./domain/summary";
 export type { ListedFile } from "./domain/rows";
 export {
   checkHandinInDrive,
