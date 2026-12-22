@@ -1245,6 +1245,9 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   await serviceRest(`task_requests?task_id=in.(${ids})`, { method: "DELETE" });
   for (const table of [
     "task_warnings",
+    // v5.0: the files ticked to redo point at the review and at the file.
+    "handin_redo",
+    "handin_earlier_folders",
     "task_reviews",
     // v5.0: a hand-in's files and folders point at the task and its versions.
     "handin_files",
