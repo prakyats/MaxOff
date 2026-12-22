@@ -867,6 +867,7 @@ test.describe("the task's Admin", () => {
       await animationsSettled(page);
       await expectNoHorizontalScroll(page);
       await stopQuestion(page).getByRole("button", { name: "Not yet" }).click();
+      await expect(stopQuestion(page)).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(panel(page)).toBeHidden();
     }
