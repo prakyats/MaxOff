@@ -20,7 +20,8 @@ export function LogoutButton() {
       variant="destructive"
       onClick={requestLogout}
       data-slot="me-sign-out"
-      className="w-full md:w-auto"
+      // At large system text on a phone the words wrap inside the button.
+      className="h-auto w-full py-1.5 whitespace-normal md:h-8 md:w-auto md:py-0"
     >
       <LogOutIcon aria-hidden />
       Sign out of this device

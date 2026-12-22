@@ -228,6 +228,7 @@ const LARGE_TEXT_SCREENS = {
     "/settings/expenses",
     "/reports",
     "/reports/month",
+    "/reports/exports",
     "/me",
     "/clients",
     "/tasks",
@@ -327,6 +328,37 @@ async function expectReadableTruncation(page: Page): Promise<void> {
   expect(squeezed, `a cut-short line keeps ${MIN_TRUNCATED_WIDTH}px`).toEqual([]);
 }
 
+/**
+ * A button's words stay inside it: past its edge they lie on the page behind (22 Dec 2026). A label
+ * that shortens itself with an ellipsis is inside by its own box, and is left out here.
+ */
+async function expectWordsInsideButtons(page: Page): Promise<void> {
+  const outside = await page.evaluate(() => {
+    const spills = (button: HTMLElement) => {
+      const box = button.getBoundingClientRect();
+      const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (words.nextNode()) {
+        const text = words.currentNode;
+        if (!text.textContent?.trim()) continue;
+        let el = text.parentElement!;
+        while (el !== button && getComputedStyle(el).overflowX === "visible")
+          el = el.parentElement!;
+        if (el !== button) continue;
+        range.selectNodeContents(text);
+        const { left, right } = range.getBoundingClientRect();
+        if (left < box.left - 1 || right > box.right + 1) return true;
+      }
+      return false;
+    };
+    return [...document.querySelectorAll<HTMLElement>("[data-variant][data-size]")]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .filter(spills)
+      .map((el) => `"${el.textContent?.trim().slice(0, 40)}"`);
+  });
+  expect(outside, "a button's words stay inside it").toEqual([]);
+}
+
 for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
   test.describe(`${role} screens at large system text`, () => {
     test.use({ storageState: storageStateFor(role as keyof typeof LARGE_TEXT_SCREENS) });
@@ -343,6 +375,7 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
           await animationsSettled(page);
           await expectNoHorizontalScroll(page);
           await expectReadableTruncation(page);
+          await expectWordsInsideButtons(page);
         }
       });
     }
