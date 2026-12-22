@@ -950,8 +950,9 @@ begin
       when v_reasons && array['no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up'] then 'gave_up'
       else 'empty' end);
   elsif v_waiting > 0 then
+    -- "Ready" only once it is known to fit (drive_link_next): until then nobody is offered to copy it.
     update public.drive_links
-    set state = case when started_at is null then 'ready' else 'copying' end, problem = null, waiting_since = null
+    set state = case when started_at is null then 'counting' else 'copying' end, problem = null, waiting_since = null
     where id = v.id;
   elsif v.state = 'counting' then
     -- Looked at again, and nothing new: it goes on to its end.
@@ -1195,6 +1196,7 @@ begin
         perform app.drive_link_fails(l.id, 'no_room');
         return '{"do": "nothing"}'::jsonb;
       end if;
+      update public.drive_links set state = 'ready' where id = l.id and state = 'counting';
       return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
     end if;
     if p_slots = 0 then
@@ -1443,7 +1445,8 @@ begin
       rounds_done = case when v_kind = 'folder' then rounds_done else round end,
       files_total = case when v_kind = 'folder' then files_total else 1 end,
       bytes_total = case when v_kind = 'folder' then bytes_total else coalesce(v_size, 0) end,
-      state = case when v_kind = 'folder' then 'counting' when started_at is null then 'ready' else 'copying' end
+      -- One file is counted by now, but "ready" only once it is known to fit (drive_link_next).
+      state = case when v_kind = 'folder' or started_at is null then 'counting' else 'copying' end
   where id = l.id returning * into l;
   return l.state;
 end;
