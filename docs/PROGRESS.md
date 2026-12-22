@@ -34,7 +34,7 @@ The first release that is approved and green takes the next slot; the advisor ha
 ## In flight (one row per branch)
 | Version | Branch @ head | State | Next step | Handoff |
 |---|---|---|---|---|
-| ci: faster tests | `ci-balance`, PR #243 | shards split by measured time; the required check answers before the report is merged | its next PR run → merge | `docs/handoff/ci-balance.md` (on the branch) |
+| ci: faster tests | `ci-balance`, PR #243 | shards split by measured time; the required check answers before the report is merged; no head tested twice. Its last run was green in 804 s (from 1,039); v4.10.1 and the 22 Dec docs merged in since | its final run → merge | `docs/handoff/ci-balance.md` |
 | ci: staging tools | `ci-staging-tools` (local) | shared tools for the staging jobs; nothing in the app | one push with the phone timings | on the branch |
 | Phone timings | `phone-speed` (local) | built: how long each screen takes on real phones, per version; timings only, no person, kept 30 days | review → one push with the staging tools | on the branch |
 | **v4.10.2** small fixes | `fix-taps-text` (PR #246) | slow and lost first taps, a decision lost to a reload, the empty page after a quick tap, large text on phones, the chat message, Put back and left-out files in Hand-in, whole amounts on Revenue, the Owner's 08:00 message, month-end database tests | new head: last checks → push (advisor approval, 23 Dec about 01:00) → PR run → the builder's walk → the Owner's | `docs/handoff/fix-taps-text.md`, `docs/handoff/fix-taps-text-walk.md`, `docs/handoff/owner-morning-message.md`, `docs/handoff/fix-revenue-amounts.md` (with the branch) |
