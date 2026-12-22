@@ -1977,7 +1977,7 @@ drive_jobs           later (v4.5+): id, subject, kind ('copy_link'|'upload_file'
 - Folder rules (owner Q1–Q4, 18 Nov): folders are made on first use; a task's folder sits under the month it was first made in and stays there; a client folder whose cached name differs from the client's name is renamed in Drive when MaxOff next uses it; a task with no client goes under `Internal`.
 - **An account switch** (a different `google_sub`) starts quota, `quota_alert_level` and the root folder again; disconnecting clears the tokens and keeps the address, quota and folder cache.
 - **The folder cache** is keyed by what a folder is for (client id, month, task id), never by a name, and by `account_sub`, so a renamed client keeps its folder and switching accounts never reuses (or deletes) another account's folders.
-- `drive_jobs` is the retry queue (v4.5+): idempotent, with exponential backoff and a cap.
+- `drive_jobs` was planned as one retry queue and never built: an upload's own row (§8a, §8b) and a pasted link's own row and items (§8c) are their retry state.
 - **`drive_folder_claims` (v4.5 walk, migration `20261210092359_upload_walk_fixes`, pgTAP 182): one maker per Drive folder.** Columns `org_id`, `account_sub`, `claim_key` (what the folder is for: `task:<kind>:<client>:<month>:<task>` for the task tree, `sub:<parent drive id>:<top>/<path>` for an uploader's folders, `root:<replaced id|new>` for the top folder), `state` ('making'|'made'), `drive_folder_id` null, `claimed_at`, `made_at`; primary key (`account_sub`, `claim_key`). RLS on, no policy, no grant: service_role only. `drive_folder_claim(org, account_sub, key, now)` answers `yours` (make it), `made` + `drive_folder_id` (reuse it) or `wait` (another run is making it; a `making` claim older than 60 s is taken over); another organisation's key is FORBIDDEN. `drive_folder_claim_done(org, account_sub, key, drive_folder_id, now)` records it and answers the id kept (the first one made wins). The Worker waits for a `wait` up to 15 s (then "try again soon") and shares one claim per key inside a Worker. Every folder MaxOff makes goes through it: the v4.0 task tree, the upload link's folders and connect's top folder.
 
 ### 8a. The upload link (v4.5)
@@ -2211,6 +2211,55 @@ handin_redo (added)  upload_file_id null → upload_files; file_id is null for t
 - **An upload that stopped moving** (`app.upload_moving`: bytes, a new session or the start itself in the last 15 minutes) no longer holds Mark done, one of the person's 6 places, or room in Drive. It stays `uploading`: if its page comes back it carries on.
 - **Mark done's refusal says whose files it waits for:** "Kavya Rao is still uploading 3 files. Wait for them, or leave them out."
 - **`handin_versions` keeps its shape and gains:** `choices` (`files`, `link`: `shown` and `reason`), `received` (`files`, `more`; null for the task's Admins), `link_sending` (people sending now; the task's Admins only), `waiting` (whose uploads hold Mark done), per file `stuck`, `can_leave_out`, `can_put_back`, `can_retry`, and per version `link` (`files`, `bytes`, `senders`, and the first 200 as `rows`), **present for the task's Admins only**. pgTAP pins the exact keys the Crew get.
+
+### 8c. Pasted Google Drive links (v5.5, owner 22 Dec 2026)
+
+> WORKFLOWS §5D says what people see and what happens; PERMISSIONS §1 who may do what; ADR-0010 (amendment 2026-12-22) and ADR-0020 why. Migrations `v55_drive_links` (the links and the copier's steps) and `v55_drive_links_handed_in` (Mark done, redo, late and overdue, the read), pgTAP 212 and 213; the whole way with a pretend Google in `e2e/drive-copy.spec.ts`. Expand-only.
+
+A person pastes a link to a file or a folder. MaxOff looks at it as a stranger would, counts what is behind it, copies it on Google's side into the task's folder of the studio Drive (no byte passes through MaxOff), checks every copy and lists the source again later. **The database decides what comes next (`drive_link_next`) and keeps it; the Worker only asks Google and reports.**
+
+```
+drive_account (added)  copy_paused_until null, copy_pause_reason null ('busy' | 'daily_limit'), copy_refused_since null
+                       (the first of the refusals running now), copier_ran_at null (when the every-minute job last ran)
+drive_links            id, org_id, task_id, version (the open one when it was pasted; moves with the task while nothing is
+                       copied), submission_id null, pasted_by, on_behalf_of null, pasted_at, source_id, source_key_sealed null
+                       (Google's resource key), kind null ('folder' | 'file' | 'doc'), name null (its own, once a stranger
+                       could read it), state, problem null, started_at / _by null ("The upload is finished, copy it"),
+                       account_sub null, parent_drive_id null (the task's folder), drive_id null unique (its one top item),
+                       drive_name null ("v2 - Day 1"), round, rounds_done, relists, relist_at null (listings of the source),
+                       files_total, folders_total, bytes_total, files_copied, bytes_copied, files_refused, files_owned,
+                       not_open, files_handed_in null, next_at null (when the copier looks at it), lease_token / _until null,
+                       moved_at, failures, failing_since null, waiting_since null, stuck_at null, done_at null,
+                       state_before / left_out_at / left_out_by null, cleanup null ('trash' | 'untrash'),
+                       cleanup_failed_at / cleanup_error null, trashed_at null, drive_checked_at / missing_seen_at null
+                       -- unique (task_id, version, source_id) unless left out
+drive_link_items       every file and folder behind a link, the pasted one included (parent_id null): kind, source_id,
+                       source_key_sealed null, name, path (its folders inside the pasted one), size_bytes, md5, changed_at,
+                       arrived_at, state ('waiting' | 'copying' | 'copied' | 'checked' | 'refused' | 'owned'), reason null,
+                       drive_id null unique, aside_id null (an older copy to be renamed), listed_round, not_open, tries,
+                       again, next_try_at null, failing_since null, copied_at null -- unique (link_id, source_id)
+drive_link_alerts      link_id, kind, answers, sent_at -- unique (link_id, kind, answers): each notice goes once
+task_submissions (added) judged_at null: on time or late is judged by this when a pasted link is in the version
+tasks (added)          copying_since null: a link pasted before the deadline is being copied; the task isn't overdue meanwhile
+handin_redo (added)    drive_link_id null (exactly one of file_id, upload_file_id, drive_link_id)
+```
+
+- **States:** `checking` → `counting` → `ready` → `copying` → `verifying` → `done`, or `partly` (some items can't be copied). Also `private` (nobody can open it: looked at daily for 7 days), `failed` (Try again), `stopped` (the task was cancelled), `left_out`. **`problem`:** `shortcut`, `copy_off` (looked at daily for 7 days), `studio_owned`, `empty`, `too_many` (over 20,000 files), `too_big` (over 750 GB, Google's most), `no_room`, `still_private`, `account_changed`, `folder_removed`, `gave_up`; while it goes on: `busy`, `daily_limit`, `arriving` (a file still changing).
+- **No API access at all:** RLS without a policy, every privilege revoked. With an item's id and key anyone can open somebody's footage, so the address is never stored (its id and sealed key are) and only `handin_versions` gives them, to whoever pasted the link and the task's Admins. History rows are on entity `tasks`, with a link's name and counts only: `drive_link_pasted`, `_started`, `_copied`, `_left_out`, `_trashed`, `_put_back`, `_missing_in_drive`, `_back_in_drive`.
+- **Members** (security definer, each through `app.handin_actor`): `drive_link_paste(task, source_id, source_key_sealed, on_behalf_of)` (`app.upload_way(task, 'drive')`; at most 10 a version and 30 an hour; the same item once a version), `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back` (`app.drive_link_for_change`: whoever pasted it, or whoever marks the task done, until the version is handed in), and `drive_link_not_copied(link)`: up to 200 items with why, for the paster, the primary owner (or a freelancer primary's coordinator) and the task's Admins.
+- **`app.upload_way`** knows the third way: `not_ready` until the connection has permission for the whole Drive (`app.drive_can_copy`), `too_many` at 10 links.
+- **The Worker (service_role only), each call naming the lease its run holds the link by (`app.drive_link_held`, five minutes, longer with each call):** `drive_links_claim` (due links, oldest first, `for update skip locked`; without a link it stamps `copier_ran_at`), `drive_link_next` (**the one place that decides**: look, list, place, make, copy, find, aside, trash, untrash, ids or nothing), `drive_link_looked`, `_listed` (a page is compared here, so an unchanged listing writes nothing), `_placed`, `_made`, `_copied`, `_missed`, `_rests` (Google takes no copies: the whole studio waits 1, 5, 15 minutes, then hourly; an hour of refusals counts as the daily limit), `_waits` (a step about no single file got no answer), `_fails`, `_asided`, `_cleaned`, `_release`.
+- **Never a second copy:** the id a copy will have comes from Google beforehand and is stored on the item before the copy is asked for. A run that dies, or never hears the answer, is followed by one that looks for that id first. A Google document takes no chosen id: its copy carries the item's id as a marker (`appProperties.maxoff_copy`) and is found by it.
+- **A copy is right** when its size and checksum are the original's (a Google document: when it is there). When they differ, the original is read again: the copy may be right by now; otherwise the file is copied again once it has been still for 10 minutes, twice at most, and the older copy keeps its place as "clip (older copy).mp4".
+- **Limits:** 500 GB of copies in 24 hours, less what was uploaded in that time (`app.drive_copy_left`; Google's own 750 GB counts both); one bigger file goes alone. A tenth of the Drive stays free, counting everything on its way (`app.drive_room`).
+- **Names:** `app.drive_top_name(task, name)` is the one rule for a file added on the task and a pasted link's top item, " (2)" for the second, asked under the task's lock.
+- **Mark done** waits for a link that is being looked at, counted, ready or copied only while the copier ran in the last 15 minutes and the link isn't stuck (`app.drive_links_wait_for`), so a dead job, a disconnected Drive or a hanging copy frees it. `task_submit_done` hands in every link something was copied of, with `files_handed_in`.
+- **On time or late:** `app.drive_links_judged_at`: with such a link in the version, the last thing somebody put into it (the last paste, file or stage; a file put into the pasted folder after the paste counts from its arrival there), never Google's time. Kept as `task_submissions.judged_at`; the reports read `coalesce(judged_at, at)`. **Overdue:** the callers of `app.task_is_overdue` pass `coalesce(held_at, copying_since)`; `isTaskOverdue` is the screens' twin.
+- **Triggers:** `drive_links_on_task` (cancelled: links stop, copies stay; sent back or reopened: a link nothing was copied from moves to the open version), `drive_links_copying` (keeps `copying_since`, which `app.audit_row_change` leaves out of the history).
+- **`drive_links_watch`** (pg_cron, every 5 minutes): a link that hasn't moved for 30 minutes without a known reason is stuck.
+- **Leave out never takes another file with it:** `drive_ids_elsewhere(file, ids)` says which Drive ids are recorded for something else; the Worker asks before it chooses, and `handin_left_out_finished` refuses them.
+- **`handin_versions` gains** `choices.drive`, `copying` (what Mark done waits for, in its words), `judged_at`, and per version `drive_links`: one line a link, everyone on the task the same but for `source_id` / `source_key` (the paster and the task's Admins) and `drive_id` (the Admins). pgTAP pins the keys.
+- **`drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`** (service_role): "Removed in Drive" for a handed-in link's top item, as for a file.
 
 ## 9. Files, notifications, audit, reports
 ```
