@@ -588,6 +588,55 @@ test.describe("large text with long words", () => {
   }
 });
 
+/**
+ * The client-work report beside a client with nothing planned (fix-taps-text, 22 Dec 2026): the
+ * key number "Nothing planned" never breaks, and left the client's name 35 px at 200 %. The sweep
+ * above met it only when another spec's client stood in the database.
+ */
+test.describe("a client with nothing planned, at large text", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  const clientName = (project: string) => `Monsoon jewellery house ${project}`;
+
+  test.beforeAll(async ({}, info) => {
+    const name = clientName(info.project.name);
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const { id } = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", { client_id: id });
+  });
+  test.afterAll(async ({}, info) => {
+    await removeClientFixture(clientName(info.project.name));
+  });
+
+  test("/reports/client-work: its name is read at 130% and 200%, unchanged at 100%", async ({
+    page,
+  }, info) => {
+    await page.goto("/reports/client-work");
+    await expectSettled(page);
+    const row = page
+      .locator('[data-slot="by-client-row"]')
+      .filter({ hasText: clientName(info.project.name) });
+    await expect(row).toBeVisible();
+    const key = row.locator('[data-slot="by-client-key"]');
+    await expect(key).toHaveText("Nothing planned");
+    const name = row.getByText(clientName(info.project.name), { exact: true });
+    const [nameBox, keyBox] = [await name.boundingBox(), await key.boundingBox()];
+    expect(keyBox!.x, "beside the name, as always").toBeGreaterThan(nameBox!.x + nameBox!.width);
+    for (const scale of [130, 200]) {
+      await page.evaluate((percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+      }, scale);
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await expectReadableTruncation(page);
+    }
+  });
+});
+
 /** What a stand-in used to say (3c.3; the last one, the Calendar, went with 6.4), and anything like it. */
 const BUILD_WORDS = /is filled in|\b(task|phase) \d|arrives with its module|shared components/i;
 

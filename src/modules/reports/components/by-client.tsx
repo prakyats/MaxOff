@@ -20,6 +20,16 @@ import { GhostWords, PartsBar, partsLabel, TONE_TEXT } from "./glance";
 const GRID =
   "md:grid-cols-[minmax(0,13.75rem)_minmax(0,1fr)_5rem_4.5rem_4.5rem_3.75rem_4.5rem_1rem]";
 
+/**
+ * On a phone the key number stands beside the client's name. In a card narrower than 14rem (large
+ * text, §14.2 i) it goes under it: beside it, "Nothing planned" left the name 35 px of a 375 px
+ * screen (fix-taps-text, 22 Dec 2026). The card is the container.
+ */
+const CARD = "@container/by-client border-border bg-card rounded-lg border";
+const PHONE_GRID =
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 max-md:@max-[14rem]/by-client:grid-cols-1 md:py-2";
+const WHOLE_ROW = "col-span-2 max-md:@max-[14rem]/by-client:col-span-1";
+
 const KEY_TONE: Record<Tone, string> = TONE_TEXT;
 
 function Cell({ value, tone }: { value: number; tone: Tone }) {
@@ -58,7 +68,7 @@ export function ByClientRows({
           No clients yet.
         </p>
       ) : (
-        <div className="border-border bg-card rounded-lg border" data-slot="by-client-rows">
+        <div className={CARD} data-slot="by-client-rows">
           <div
             aria-hidden
             className={cn(
@@ -112,7 +122,8 @@ function ByClientRow({ row, runner }: { row: ClientRow; runner: string }) {
       <DrillLink
         href={`/clients/${row.clientId}`}
         className={cn(
-          "focus-visible:ring-ring grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset md:py-2",
+          "focus-visible:ring-ring text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          PHONE_GRID,
           GRID,
         )}
       >
@@ -122,14 +133,14 @@ function ByClientRow({ row, runner }: { row: ClientRow; runner: string }) {
         </span>
         <span
           className={cn(
-            "text-right text-xs font-medium whitespace-nowrap md:hidden",
+            "text-right text-xs font-medium whitespace-nowrap md:hidden max-md:@max-[14rem]/by-client:text-left",
             KEY_TONE[key.tone],
           )}
           data-slot="by-client-key"
         >
           {key.text}
         </span>
-        <span className="col-span-2 min-w-0 md:col-span-1">
+        <span className={cn(WHOLE_ROW, "min-w-0 md:col-span-1")}>
           {row.planned > 0 ? (
             <PartsBar
               bar={boardBar(row)}
@@ -161,7 +172,7 @@ function ByClientRow({ row, runner }: { row: ClientRow; runner: string }) {
           {onTime === null ? "—" : `${onTime}%`}
         </span>
         <ChevronRight aria-hidden className="text-muted-foreground hidden size-4 md:block" />
-        <span className="col-span-2 flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs md:hidden">
+        <span className={cn(WHOLE_ROW, "flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs md:hidden")}>
           {meta.map((part) => (
             <span key={part.text} className={TONE_TEXT[part.tone]}>
               {part.text}
@@ -183,30 +194,24 @@ export function ByClientRowsSkeleton() {
           <GhostWords text="Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name" />
         </span>
       </div>
-      <div className="border-border bg-card rounded-lg border" data-slot="by-client-rows-skeleton">
+      <div className={CARD} data-slot="by-client-rows-skeleton">
         {/* The laptop's column row: two lines of text-xs (the bar column's header wraps). */}
         <div className="border-border hidden h-[3.0625rem] items-center border-b px-4 md:flex">
           <Skeleton className="h-3 w-full" />
         </div>
         {[0, 1, 2, 3, 4, 5].map((row) => (
-          <div
-            key={row}
-            className={cn(
-              "border-border grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b px-4 py-3 last:border-b-0 md:py-2",
-              GRID,
-            )}
-          >
+          <div key={row} className={cn("border-border border-b last:border-b-0", PHONE_GRID, GRID)}>
             <span className="flex min-w-0 flex-col gap-1">
               <Skeleton className="h-4 w-32 max-w-full" />
               <Skeleton className="hidden h-3 w-20 md:block" />
             </span>
             <Skeleton className="h-3 w-16 md:hidden" />
-            <Skeleton className="col-span-2 h-2 w-full md:col-span-1" />
+            <Skeleton className={cn(WHOLE_ROW, "h-2 w-full md:col-span-1")} />
             {[0, 1, 2, 3, 4].map((cell) => (
               <Skeleton key={cell} className="hidden h-4 w-8 justify-self-end md:block" />
             ))}
             <span className="hidden md:block" />
-            <Skeleton className="col-span-2 h-3 w-48 max-w-full md:hidden" />
+            <Skeleton className={cn(WHOLE_ROW, "h-3 w-48 max-w-full md:hidden")} />
           </div>
         ))}
       </div>
