@@ -2,7 +2,7 @@ import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { DayColumns } from "@/modules/dashboards";
+import { DayColumns, ThisWeekSkeleton } from "@/modules/dashboards";
 import { TaskRowsSkeleton, TaskSectionHeadingSkeleton } from "@/modules/tasks";
 
 import { OwnerTasksSkeleton } from "./owner-tasks";
@@ -15,8 +15,8 @@ import { OwnerTasksSkeleton } from "./owner-tasks";
  * two links deeper; on a phone a name takes two lines (`wrapped`). **Staff, "My tasks"** with
  * "Suggest a task" (the FAB on a phone, 4.6): their own shoots and visits first, then two groups of
  * rows, each row with its third line (who is with them, what to hand in), and the links, in the
- * page's own two columns from an 896 px content width; "This week" beside them is not drawn, as it
- * holds only a holiday or their leave and most weeks have neither. In the `(list)` group so it never
+ * page's own two columns from an 896 px content width; "This week" beside them is its heading and one
+ * quiet line, as most weeks have neither a holiday nor their leave. In the `(list)` group so it never
  * wraps a task's page (the 2.9 rule). The `(app)` layout already read the member for this request
  * (`cache()`), so asking costs no query.
  */
@@ -75,7 +75,8 @@ function MyTasksLoading() {
         slot="loading-tasks"
         loading="Loading tasks"
         laptopOnly
-        week={null}
+        week={<ThisWeekSkeleton nothing />}
+        besideOnly
         main={
           <>
             <section className="flex min-w-0 flex-col gap-2">

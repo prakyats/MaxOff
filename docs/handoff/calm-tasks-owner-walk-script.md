@@ -28,6 +28,6 @@ As yourself, make a second one, **for the test Admin**, tomorrow at 4 pm: **"WAL
 
 ## Differences from the pictures you approved
 - An Admin's phone shows whole task names, as you asked.
-- The Crew on a laptop: "This week" is there only when it has something the list doesn't, a holiday or their own leave.
+- The Crew on a laptop: "This week" says only what the list doesn't, a holiday or their own leave; with neither, "Nothing else this week.".
 
 **Everything above as described? Yes / No** (and what differed).

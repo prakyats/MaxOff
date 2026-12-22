@@ -25,5 +25,11 @@ No read added, no migration, no permission change, no money. An Admin's page hol
 - Unit: `day-lines.test.ts` (new), `crew.test.ts`, `rework.test.ts`, `split-day.test.ts`.
 - The builder's walk: `e2e/walks/calm-calendar.walk.ts` (Preview → `walk`, `also=calm-calendar`, one run per role; read-only).
 
+## Checked (22 Dec 2026, on the local build with made-up data)
+- `e2e/calendar.spec.ts` on a fresh database, one worker: 1280 42 passed, 375 34 passed, 430 34 passed.
+- Beside the approved pictures, dark, both roles, a usual week and a very full one: the Week and the Day at 1024, 1280 and 1440, the phone's day at 360, 375 and 430, all the same to the pixel. The pop-up, the phone's sheet, the phone's months and the Crew's calendar: the same as the live app to the pixel, but for the now line.
+- Not in the pictures, found by looking: from 768 to 880 px a Week line ran into On leave and the Day's list was squeezed beside its card; at very large text a long time ran under the arrow. Both fixed; the approved widths did not change.
+- Light, 150 and 200 % text, 320 px: nothing sideways, nothing cut.
+
 ## Next
 See PROGRESS for the one-line state.

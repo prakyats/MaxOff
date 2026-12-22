@@ -160,6 +160,7 @@ export default async function MyDayPage() {
       <DayColumns
         slot="my-day"
         week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="my-day-events" />}
+        besideOnly={week.blocks.length === 0}
         main={
           <>
             {nothing ? (

@@ -127,6 +127,9 @@ export const OWNER_GUIDE: Guide = {
             note(
               'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
             ),
+            note(
+              'If a line says "Couldn\'t load 2 leave requests.", the signal dropped while Today was opening. The rest still works and nothing was changed: tap "Try again".',
+            ),
           ],
           link: { href: "/today", label: "Open Today" },
           keywords: ["home", "dashboard", "needs you", "attention", "overdue", "in"],
@@ -159,14 +162,14 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time: “Ravi · 2 – 4 pm”, with a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · on leave today”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time, with who booked them: “Ravi · 2 – 4 pm · booked by Asha”, and a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · booked by Asha · on leave”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
             },
             {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes after Attention.",
                 "When the list is long, tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
-                "Tap “Calendar ›” to open today on the Calendar, where the Day says where each booking is and who booked it, and “+ New task” books someone.",
+                "Tap “Calendar ›” to open today on the Calendar, where the Day says where each booking is and what it is, and “+ New task” books someone.",
               ],
             },
             {

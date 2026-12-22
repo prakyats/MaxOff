@@ -581,7 +581,7 @@ test.describe("the Owner", () => {
     }
   });
 
-  test("the week and Team today: when and the name; the place and who booked it are one tap in", async ({
+  test("the week and Team today: when, the name and who booked them; the place is one tap in", async ({
     page,
   }, info) => {
     await clearApprovals();
@@ -600,9 +600,12 @@ test.describe("the Owner", () => {
       team
         .locator(`[data-slot="team-today-line"][data-member="${ids[who]}"]`)
         .locator('[data-slot="team-today-words"]');
-    await expect(wordsOf("anika")).toHaveText("Shoot / Site Visit 11 – 11:45 pm");
+    // When, and who booked them (the Admin made it); the type is for a screen reader and on hover.
+    const booked = "Shoot / Site Visit 11 – 11:45 pm · booked by Local A";
+    await expect(wordsOf("anika")).toHaveText(booked);
     // Away and still booked: the line says both.
-    await expect(wordsOf("bhavin")).toHaveText("Shoot / Site Visit 11 – 11:45 pm · half day today");
+    await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);
+    await expect(team).not.toContainText("Temple Road");
     await tapAndBack(page, team.locator('[data-slot="team-today-calendar"]'), {
       opens: new RegExp(`/calendar\\?view=day&date=${today}$`),
       shows: async () => {
@@ -1036,6 +1039,210 @@ test.describe("the Crew", () => {
     await expect(page.locator('[data-slot^="team-today"]')).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("₹");
     await expectNoHorizontalScroll(page);
+  });
+});
+
+/**
+ * A block's rows come in a file of their own. When it does not load (a weak signal, or a deploy took it
+ * away) only that block says so, with Try again, and the rest of Today stays; it used to replace the
+ * whole page with "MaxOff was updated" (22 Dec 2026).
+ */
+test.describe("a block of Today's whose file does not load", () => {
+  // Blocked, so every script request reaches the route.
+  test.use({ serviceWorkers: "block" });
+
+  /**
+   * From now on the block's own file does not arrive: every script holding `marker` (the build makes a
+   * copy for the page and one for Try again) is dropped, as a weak signal does, or gone, as after a
+   * deploy. The answer says when the signal is back.
+   */
+  async function lose(
+    page: Page,
+    marker: string,
+    how: "dropped" | "gone",
+  ): Promise<() => Promise<void>> {
+    const scripts = "**/_next/static/chunks/**";
+    await page.route(scripts, async (route) => {
+      const response = await route.fetch();
+      if (!(await response.text()).includes(marker)) return route.fulfill({ response });
+      if (how === "dropped") return route.abort("connectionreset");
+      return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
+    });
+    return () => page.unroute(scripts);
+  }
+
+  /** Today without that file: the block says so, and nothing else is lost or replaced. */
+  async function losesOnly(page: Page, says: string): Promise<Locator> {
+    await page.goto("/today");
+    await hydrated(page);
+    const lost = page.locator('[data-slot="rows-lost"]');
+    await expect(lost).toHaveCount(1);
+    await expect(lost.getByRole("alert")).toHaveText(says);
+    await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="app-updated"]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/today$/);
+    await expectNoHorizontalScroll(page);
+    return lost;
+  }
+
+  /** Once a deploy really happened, the update card shows too, over the same page. */
+  async function announcesANewVersion(page: Page, marker: string): Promise<void> {
+    const back = await lose(page, marker, "gone");
+    await page.route("**/api/deployment", (route) =>
+      route.fulfill({ json: { id: "a-newer-build" } }),
+    );
+    await page.goto("/today");
+    await expect(page.locator('[data-slot="app-updated"]')).toBeVisible();
+    await expect(page.locator('[data-slot="rows-lost"]')).toHaveCount(1);
+    await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
+    await back();
+  }
+
+  test.describe("the Owner", () => {
+    test.use({ storageState: storageStateFor("owner") });
+
+    test("the leave requests' file: their line says so, the other approvals stay, Try again brings them", async ({
+      page,
+    }, info) => {
+      await clearApprovals();
+      await serviceInsert("attendance_days", {
+        member_id: ids.bhavin,
+        work_date: addISTDays(today, -3),
+        state: "pending_review",
+        final_status: "absent",
+        proposed_by_system: true,
+      });
+      for (const [who, from] of [
+        ["anika", 20],
+        ["chitra", 24],
+      ] as const) {
+        await rpcAs(emailOf(info, who), PASSWORD, "leave_submit", {
+          type: "leave",
+          start_date: addISTDays(today, from),
+          end_date: addISTDays(today, from + 1),
+        });
+      }
+      const file = 'heading:"Leave"';
+      await openToday(page, info);
+      await expect(approvalRow(page, "Chitra")).toBeVisible();
+
+      const back = await lose(page, file, "dropped");
+      const lost = await losesOnly(page, "Couldn't load 2 leave requests.");
+      // The heading still counts all three, and the attendance day beside them is there to approve.
+      await expect(page.locator("#today-approvals-title")).toContainText("· 3");
+      await expect(
+        approvalRow(page, "Bhavin").getByRole("button", { name: "Approve" }),
+      ).toBeEnabled();
+      await expect(page.locator('[data-slot="today-attendance-row"]')).toBeVisible();
+      // Still no signal: it says so again, and stays.
+      const again = lost.getByRole("button", { name: "Try again" });
+      await again.click();
+      await expect(again).toBeEnabled();
+      await expect(lost).toHaveCount(1);
+
+      await back();
+      await again.click();
+      for (const who of ["Anika", "Chitra"]) {
+        await expect(approvalRow(page, who).getByRole("button", { name: "Approve" })).toBeEnabled();
+      }
+      await expect(lost).toHaveCount(0);
+
+      await announcesANewVersion(page, file);
+      await clearApprovals();
+    });
+  });
+
+  test.describe("an Admin", () => {
+    test.use({ storageState: storageStateFor("admin") });
+
+    test("Client work's file: its card says so, the rest stays, Try again brings it", async ({
+      page,
+    }, info) => {
+      const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
+        client_id: ids.client,
+        name: "Calm weak signal",
+        recurrence: "one_time",
+        stages: ["Shoot"],
+        items: ["Calm lost reel"],
+        delivery_date: addISTDays(today, 9),
+      });
+      const [item] = await serviceSelect<{ id: string }>(
+        `project_items?project_id=eq.${project}&select=id`,
+      );
+      await rpcAs(admin.email, admin.password, "item_update", {
+        item_id: item!.id,
+        changes: { planned_date: today },
+      });
+      const file = "today-client-work-rows";
+      await openToday(page, info);
+      const rows = page.locator(`[data-slot="${file}"]`);
+      await expect(rows).toContainText("Calm lost reel");
+
+      const back = await lose(page, file, "dropped");
+      const lost = await losesOnly(page, "Couldn't load your client work.");
+      await expect(page.locator('[data-slot="attendance-strip"]')).toBeVisible();
+      await expect(page.locator('[data-slot^="team-today"]:visible').first()).toBeVisible();
+      await back();
+      await lost.getByRole("button", { name: "Try again" }).click();
+      await expect(rows).toContainText("Calm lost reel");
+      await expect(lost).toHaveCount(0);
+
+      await announcesANewVersion(page, file);
+      await serviceDelete(`project_items?project_id=eq.${project}`).catch(() => undefined);
+    });
+  });
+});
+
+test.describe("the Crew, with nothing ahead", () => {
+  test("a laptop's column says so in one quiet line, on My Day and on Tasks; under the list it is left out", async ({
+    page,
+  }, info) => {
+    // Nothing at all in the next seven days: no task of theirs, and no holiday of the organisation's.
+    const soon = `holidays?date=gte.${today}&date=lte.${addISTDays(today, 6)}`;
+    const holidays = await serviceSelect<Record<string, unknown>>(`${soon}&select=*`);
+    if (holidays.length > 0) await serviceDelete(soon);
+    const nothing = page.locator('[data-slot="week-empty"]');
+    /** Where My Day's list stands, across: the column beside it must not move it. */
+    const list = async () => {
+      const box = await page.locator('[data-slot="my-day"]').boundingBox();
+      return { x: box!.x, width: box!.width };
+    };
+    try {
+      await signIn(page, emailOf(info, "chitra"), PASSWORD);
+      for (const [path, slot] of [
+        ["/tasks", "tasks-week"],
+        ["/my-day", "my-day-events"],
+      ] as const) {
+        await openToday(page, info, path);
+        const week = page.locator(`[data-slot="${slot}"]`);
+        if (isPhone(info)) {
+          await expect(week).toBeHidden();
+          continue;
+        }
+        await expect(week.getByRole("heading", { name: "This week" })).toBeVisible();
+        await expect(week.getByRole("link", { name: "Calendar" })).toBeVisible();
+        await expect(nothing).toHaveText("Nothing else this week.");
+        expect((await nothing.boundingBox())!.height, "as tall as one row").toBe(44);
+        // A narrow window has one column: under the list the line would say nothing new.
+        const size = page.viewportSize()!;
+        await page.setViewportSize({ width: 900, height: size.height });
+        await expect(week).toBeHidden();
+        await page.setViewportSize(size);
+        await expect(week).toBeVisible();
+      }
+      const quiet = await list();
+
+      // Something ahead: its row takes the line's place, and the list beside it stays where it was.
+      await makeTask("rough cut", [ids.chitra], at(3, "18:00"));
+      await openToday(page, info, "/my-day");
+      await expect(page.locator('[data-slot="my-day-events"] [data-slot="week-row"]')).toHaveCount(
+        1,
+      );
+      await expect(nothing).toHaveCount(0);
+      expect(await list()).toEqual(quiet);
+    } finally {
+      for (const holiday of holidays) await serviceInsert("holidays", holiday);
+    }
   });
 });
 

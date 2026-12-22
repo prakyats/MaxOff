@@ -65,7 +65,7 @@ import {
 import { firstInGroupOrder, taskItem } from "../approvals/items";
 import { readDirectory, readOpenTasks, readTaskTypes } from "../tasks/reads";
 
-import { approvalWords } from "./approval-words";
+import { approvalWords, missingWords } from "./approval-words";
 import {
   PreviewClaims,
   PreviewEarly,
@@ -116,7 +116,7 @@ const TASKS_TAB = "/tasks";
  *    never Present (`attendanceIsIn`). The revenue line (v2.5 R5) is for whoever holds `finance.view`,
  *    its amounts masked; the figures are read only on Show (v2.5 review), so Today's render
  *    reads no money (`TodayRevenueLine`).
- * 4. **Team today** (names and times) and **This week** (when, and the name): the right column on a
+ * 4. **Team today** (when, and who booked them) and **This week** (when, and the name): the right column on a
  *    laptop; on a phone Team today comes after Attention and This week is last.
  */
 export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
@@ -280,6 +280,15 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     ),
   };
   const words = approvalWords({ ...shown, tasks }, waiting, nameOf, today);
+  const missing = missingWords({
+    early: shown.early.length,
+    routine: routine.length,
+    days: shown.days.length,
+    requests: shown.requests.length,
+    notes: shown.notes.length,
+    claims: shown.claims.length,
+    tasks: tasks.length,
+  });
 
   // 2. Attention: only what is red (amber for not noted). Overdue by the one definition.
   const riskTasks = open.map(toRiskTask);
@@ -355,6 +364,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {shown.early.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.early} avatars />}>
                         <PreviewEarly
+                          missing={missing.early}
                           requests={shown.early}
                           today={today}
                           waiting={waiting.early}
@@ -373,7 +383,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                           />
                         }
                       >
-                        <PreviewRoutineDays days={routine} />
+                        <PreviewRoutineDays missing={missing.routine} days={routine} />
                       </Suspense>
                     ) : null}
                     {folded.map((person) => (
@@ -393,6 +403,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {shown.days.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.days} avatars />}>
                         <PreviewDays
+                          missing={missing.days}
                           days={shown.days}
                           today={today}
                           waiting={waiting.days}
@@ -404,6 +415,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {shown.requests.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.requests} avatars />}>
                         <PreviewLeave
+                          missing={missing.requests}
                           requests={shown.requests}
                           waiting={waiting.requests}
                           names={shortNames}
@@ -415,6 +427,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {shown.notes.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.notes} avatars />}>
                         <PreviewNotes
+                          missing={missing.notes}
                           notes={shown.notes}
                           today={today}
                           waiting={waiting.notes}
@@ -426,6 +439,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {shown.claims.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.claims} avatars />}>
                         <PreviewClaims
+                          missing={missing.claims}
                           claims={shown.claims}
                           waiting={waiting.claims}
                           names={shortNames}
@@ -436,6 +450,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {tasks.length > 0 ? (
                       <Suspense fallback={<ApprovalRowSkeletons rows={words.tasks} avatars />}>
                         <PreviewTasks
+                          missing={missing.tasks}
                           tasks={tasks}
                           heading="Tasks"
                           waiting={waiting.tasks}
