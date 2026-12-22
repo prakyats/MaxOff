@@ -503,6 +503,15 @@ async function addThroughPanel(page: Page, files: { name: string; bytes: number 
   );
 }
 
+/**
+ * The live channel never opens on this page. A notification's live event (this task's own "New
+ * task" can arrive a second late) re-reads the page, and a re-read that lands as the file starts
+ * swaps the local row for the server's: what these tests check is the local row itself.
+ */
+async function withoutLiveUpdates(page: Page) {
+  await page.routeWebSocket(/\/realtime\/v1\//, () => {});
+}
+
 async function inDrive(page: Page, name: string) {
   await expect(
     card(page).locator('[data-slot="handin-file"]', { hasText: name }).first(),
@@ -743,6 +752,7 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}onebutton`);
     await started(taskId);
+    await withoutLiveUpdates(page);
     await page.goto(`/tasks/${taskId}`);
     await taskReady(page);
     // The start answer is on its way; the row's Leave out is already there.
@@ -783,6 +793,7 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}early`);
     await started(taskId);
+    await withoutLiveUpdates(page);
     await page.goto(`/tasks/${taskId}`);
     await taskReady(page);
     // A slow network: every Google call answers late, so the start answer is still on its way.

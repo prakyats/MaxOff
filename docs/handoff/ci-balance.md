@@ -47,7 +47,22 @@ The new shards whose files have the most new neighbours, each on a freshly reset
 
 Shard 12 a second time as CI runs it, with its two steps after the share on the same database, because the new split puts new files in front of them (`owner-review`, for one): share 269 / 96 again, owner-bulk 3 passed, push-cron 8 passed; the three reports merged into one (280 passed, 96 skipped).
 
-Not run locally: 1, 5 and 6 (no new neighbours), 2 (18 of 190) and 11 (15 of 36), 7 (11 of 78). The pull request's run covers them.
+Not run locally at first: 1, 2, 5, 6, 7 and 11. **Shard 7 then went red on the pull request.** The count above is of files that got *new* neighbours; what broke was a file that *lost* the ones before it. When the cuts move again, look at both, first of all at the file each shard now starts with.
+
+**The audit after that** (advisor: every file that now runs first in its shard, or lost the files before it, checked for data it only had by luck). 114 file + project pairs lost earlier neighbours. The luck that broke shard 7 was the clock: jobs that run every five minutes. So the start of each re-cut shard ran on a new database with **every scheduled job off**: 2 and 11 in full, about the first 5.5 minutes of 3, 4, 5, 7, 8, 9, 10 and 12 (1 and 6 start as before). All ten green, 1,878 tests passed, none failed, no saved day in the database at the end. 101 of the 114 ran in it; the other 13 start later than that in their shards, after the first tick. To repeat it: `select cron.alter_job(jobid, active => false) from cron.job` after `db:reset`, then the shard's `--test-list`.
+
+One more red showed on the way, not from the split: `mobile.spec` "the explanation is behind the help sheet" tapped the "?" button 0.3 s after opening Settings, before the page had hydrated. It now waits, as the other specs do.
+
+## 6. The pull request's first run (#243, run 51057056976, 5b1d187)
+
+`playwright` answered after **881 s** (50625998853: 1,039; 51045298298: 949). Regular shards 563–829 s (from 498–964), mean 707; the two longest, 3 and 9, ran 25 % and 22 % over their planned time. Shard seconds 1–15: 625, 788, 829, 697, 685, 698, 563, 671, 824, 731, 660, 718, 469, 604, 531. 13 shards green, two red, both causes found and fixed:
+
+- **Shard 7, `loading-screens.spec` /reports/end-of-day on a phone (this branch's):** its pace card needs a closed working day saved, which the `eod_report` job writes every five minutes on the clock. The file now starts its shard on a new database and ran 52 s before the first tick; in five earlier runs all 15 runs of it came after one. The test now writes its own saved day.
+- **Shard 13, `handin.spec` "one button from adding to sending" (a race already on main):** a notification's live event re-reads the page about 400 ms later; landing just after `/api/handin/start`, the server's row replaces the local one, so `data-known` never shows. 1 red in 30 plain repeats on main's code, 3 in 10 with a notification sent while the file was being added. The two tests about the local row now keep the live channel closed (as `view-scroll.spec` does): 16 of 16 green under the same notifications. The parallel start is not involved: that shard's first 20 tests ran in 0.77 of the time of the green run before it.
+
+## 7. Next gain, not built here
+
+`next build` takes 41–70 s in a pull request's first run and 14–21 s with the build cache: `main` skips the shards, so it seems never to save their cache for the next branch to start from. Saving it on `main` should cut about 35 s from every first run.
 
 ## State
-Built, reviewed and checked locally on main 3fce092. Next: push (advisor approval) → its pull request's run is the proof: put its wall clock and per-shard times here, beside run 50625998853's (1,039 s; shards 1–12: 676, 580, 498, 693, 964, 724, 674, 569, 756, 882, 507, 516 s) → merge. `branch-push.yml` first runs on the next `phase-*` push that contains this: check then that it skips beside an open pull request.
+Pull request #243: first run 881 s, two reds, both fixed (§6). Second batch committed on top; next: merge main once the crash fix is in → push (advisor approval) → its one full run → merge. Then check that main's own run finds the 15 shard names and skips them. `branch-push.yml` first runs on the next `phase-*` push that contains this: check then that it skips beside an open pull request. After that, `fix-flaky-specs` (tests and CI only): the rest of "Flaky on main", the build cache saved from main (§7), and main not repeating `check` and pgTAP on a tree its pull request already tested.
