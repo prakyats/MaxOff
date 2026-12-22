@@ -293,7 +293,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const redoChoices =
     actions.review && latestHandedIn
       ? latestHandedIn.files
-          .filter((file) => file.state === "done")
+          .filter((file) => file.handedIn && file.state === "done")
           .map((file) => ({ id: file.id, name: file.driveName ?? file.name }))
       : [];
   if (

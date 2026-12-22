@@ -48,8 +48,7 @@ function leaveOut(name: string): void {
 }
 
 function answerStart(body: Body): Result<unknown> {
-  const asked = world.rows.find((one) => one.id === body.fileId);
-  if (body.sessionGone && asked?.state === "left_out")
+  if (world.rows.find((one) => one.id === body.fileId)?.state === "left_out")
     return ok({ kind: "refused", refused: "left_out" });
   const like = world.rows.filter((one) => one.name === body.name && one.size === body.size);
   const done = like.find((one) => one.state === "done");
@@ -312,6 +311,26 @@ describe("sending files to a task", () => {
       expect(world.rows.map((one) => one.state)).toEqual(["left_out"]);
     },
   );
+
+  it("left out by somebody else while it waits for Google: it isn't started again", async () => {
+    world.busy = true;
+    addFiles(adding(), [photo("draft.mp4"), photo("final.mp4")], nothing);
+    await until("both wait", () =>
+      shown().every((one) => one.id !== null && one.status === "waiting"),
+    );
+    leaveOut("draft.mp4");
+    world.busy = false;
+    await until("the other is in", () => status("final.mp4") === "in", 1000);
+    await until("gone here", () => status("draft.mp4") === null, 1000);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(world.rows.map((one) => [one.name, one.state])).toEqual([
+      ["draft.mp4", "left_out"],
+      ["final.mp4", "done"],
+    ]);
+    // Picked again after all: a new file, on its way like any other.
+    addFiles(adding(), [photo("draft.mp4")], nothing);
+    await until("in", () => status("draft.mp4") === "in");
+  });
 
   it("in Drive already, by a colleague a moment ago: the card is told which", async () => {
     world.rows.push({
