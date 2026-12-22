@@ -29,6 +29,8 @@ export type TaskListRow = {
   heldAt?: string | null;
   /** Why it is on hold, shown on the row (v1.9 W7). */
   holdReason?: string | null;
+  /** v5.5: a Drive link pasted before the deadline is being copied: never overdue meanwhile. */
+  copyingSince?: string | null;
   /**
    * A shoot's, visit's or meeting's event (Kickoff 4; v6.5 S2: its row leads with the day, time
    * and place instead of "Due …"); null or absent on a task with no event.
@@ -131,7 +133,8 @@ export function myGroupOf(
   if (row.state === "changes_requested") return "changes_requested";
   if (REVIEW_STATES.includes(row.state)) return "with_reviewers";
   if (isOverdue(row, now)) return "overdue";
-  return toISTDate(row.dueAt) === today ? "due_today" : "upcoming";
+  // Past its deadline and not overdue: its files are still being copied. It is today's all the same.
+  return toISTDate(row.dueAt) <= today ? "due_today" : "upcoming";
 }
 
 export function myTaskGroups(

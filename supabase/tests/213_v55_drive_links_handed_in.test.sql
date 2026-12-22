@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(93);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -457,7 +457,7 @@ select pg_temp.folder('half1', 'crew2', 'half', 3, 1);
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.row('crew', 'half', 'half1')) k),
   array['bytes', 'bytes_copied', 'can_leave_out', 'can_put_back', 'can_retry', 'can_start', 'cleanup', 'cleanup_failed', 'done_at', 'drive_id', 'drive_name',
         'files', 'files_copied', 'files_late', 'files_owned', 'files_refused', 'fits', 'folders', 'gone', 'id', 'kind', 'left_out_at', 'left_out_by', 'mine', 'missing',
-        'moved_earlier', 'name', 'not_open', 'on_behalf_of', 'pasted_at', 'pasted_by', 'problem', 'redo', 'redone_in', 'resumes_at', 'source_id', 'source_key', 'started',
+        'moved', 'moved_earlier', 'name', 'not_open', 'on_behalf_of', 'pasted_at', 'pasted_by', 'problem', 'redo', 'redone_in', 'resumes_at', 'source_id', 'source_key', 'started',
         'state', 'state_before', 'stuck', 'today', 'trashed_at'], 'a pasted link''s row');
 select is((select row(x ->> 'name', x ->> 'state', x ->> 'files', x ->> 'files_copied', x ->> 'mine')::text from pg_temp.row('crew', 'half', 'half1') x),
   row('Half1', 'copying', '3', '1', 'false')::text, 'everyone on the task sees how far it is');
@@ -491,6 +491,10 @@ select pg_temp.lists('mixed', 'mixed', array['ok.mp4:file:10', 'locked.mp4:file:
 select pg_temp.next('mixed');
 select is((select row(x ->> 'state', x ->> 'files', x ->> 'files_refused', x ->> 'not_open', x ->> 'fits', x ->> 'today', x ->> 'can_start')::text from pg_temp.row('crew2', 'half', 'mixed') x),
   row('ready', '3', '2', '4', 'true', 'true', 'true')::text, 'before the start: how many, what can''t be copied, whether it fits');
+savepoint no_room;
+update public.drive_account set quota_used_bytes = 1799999999990 where org_id = pg_temp.fx('org');
+select is(pg_temp.row('crew2', 'half', 'mixed') ->> 'fits', 'false', 'too full: said before anything starts');
+rollback to savepoint no_room;
 select pg_temp.act_as('crew2');
 select is((select array_agg(name || ': ' || reason) from public.drive_link_not_copied(pg_temp.fx('mixed'))), array['link: shortcut', 'locked.mp4: copy_off'], 'whoever pasted it reads which, and why');
 select pg_temp.act_as('system');
@@ -508,10 +512,77 @@ grant execute on function pg_temp.asks(text) to authenticated, service_role, ano
 select is(array[pg_temp.asks('crew'), pg_temp.asks('adm_c'), pg_temp.asks('owner'), pg_temp.asks('adm_x'), pg_temp.asks('crew_out'), pg_temp.asks('gone')],
   array['yes', 'yes', 'yes', 'NOT_FOUND', 'NOT_FOUND', 'UNAUTHENTICATED'], 'so do the primary owner, the task''s Admin and the Owner; nobody outside');
 select is(pg_temp.asks('anon'), 'permission denied for function drive_link_not_copied', 'anon: no EXECUTE');
-savepoint no_room;
-update public.drive_account set quota_used_bytes = 1799999999990 where org_id = pg_temp.fx('org');
-select is(pg_temp.row('crew2', 'half', 'mixed') ->> 'fits', 'false', 'too full: said before anything starts');
-rollback to savepoint no_room;
+
+
+create function pg_temp.may_run(who text) returns text language plpgsql as $$
+declare
+  v text;
+begin
+  perform pg_temp.act_as(who);
+  v := pg_temp.code('select public.drive_ids_elsewhere(null, ''{}'')');
+  perform pg_temp.act_as('system');
+  return v;
+end;
+$$;
+grant execute on function pg_temp.may_run(text) to authenticated, service_role, anon;
+-- 7. Leave out of an upload never takes a file that is something else's -------------------------------------------------------------------
+select pg_temp.act_as('system');
+insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, drive_file_id, drive_name, left_out_at, left_out_by, done_at, check_kind)
+values (pg_temp.fx('org'), pg_temp.fx('half'), 1, pg_temp.fx('crew'), 'other.mp4', 5, 'sub-a', 'done', 'drive-other', 'v1 - other.mp4', null, null, now(), 'size_only'),
+       (pg_temp.fx('org'), pg_temp.fx('half'), 1, pg_temp.fx('crew'), 'cut.mp4', 5, 'sub-a', 'left_out', null, 'v1 - cut.mp4', now(), pg_temp.fx('crew'), null, null);
+insert into fx select 'cut_off', id from public.handin_files where name = 'cut.mp4' and task_id = pg_temp.fx('half');
+insert into fx select 'other', id from public.handin_files where name = 'other.mp4' and task_id = pg_temp.fx('half');
+select is((select array_agg(x order by x) from unnest(public.drive_ids_elsewhere(pg_temp.fx('cut_off'),
+    array['drive-other', (pg_temp.l('half1')).drive_id, 'drive-nobodys'])) x), (select array_agg(x order by x) from unnest(array['drive-other', (pg_temp.l('half1')).drive_id]) x),
+  'another file added on the task and a pasted link''s copy are something else''s; an id nobody recorded is not');
+select is(public.drive_ids_elsewhere(pg_temp.fx('other'), array['drive-other']), '{}'::text[], 'a file''s own id is its own');
+select pg_temp.act_as('service_role');
+select is(pg_temp.code(format('select public.handin_left_out_finished(%L, %L)', pg_temp.fx('cut_off'), (select drive_id from public.drive_links where id = pg_temp.fx('half1')))), 'VALIDATION',
+  'so a left-out upload is never recorded as one of them, whatever the Worker says');
+select is(pg_temp.code(format('select public.handin_left_out_finished(%L, ''drive-cut'')', pg_temp.fx('cut_off'))), 'yes', 'and still as its own');
+select is(array[pg_temp.may_run('crew'), pg_temp.may_run('anon')], array['permission denied for function drive_ids_elsewhere', 'permission denied for function drive_ids_elsewhere'],
+  'only the Worker asks');
+select pg_temp.act_as('system');
+
+-- 8. "Removed in Drive": the copy of a handed-in link, asked about at most every ten minutes, and again when it comes back -------------------
+create function pg_temp.checks(k text) returns bigint language plpgsql as $$
+declare
+  v bigint;
+begin
+  perform pg_temp.act_as('service_role');
+  select count(*) into v from public.drive_links_check_claim(array[pg_temp.fx(k)]);
+  perform pg_temp.act_as('system');
+  return v;
+end;
+$$;
+grant execute on function pg_temp.checks(text) to service_role;
+select is((select submission_id from pg_temp.l('mixed')), null, 'a link that isn''t handed in');
+select is(pg_temp.checks('mixed'), 0::bigint, 'is not asked about');
+create temporary table handed as select l.id, l.task_id from public.drive_links l where l.submission_id is not null and l.drive_id is not null and l.state <> 'left_out' order by l.pasted_at, l.id limit 1;
+insert into fx select 'handed', id from handed on conflict (key) do update set id = excluded.id;
+insert into fx select 'handed_task', task_id from handed on conflict (key) do update set id = excluded.id;
+update public.drive_links set drive_checked_at = null, done_at = now() where id = pg_temp.fx('handed');
+select is(array[pg_temp.checks('handed'), pg_temp.checks('handed')], array[1, 0]::bigint[], 'one that is: once in ten minutes');
+select pg_temp.act_as('service_role');
+select is(public.drive_link_seen(pg_temp.fx('handed'), 'trashed'), true, 'in Drive''s bin');
+select is(public.drive_link_seen(pg_temp.fx('handed'), 'not_found'), true, 'then gone altogether');
+select pg_temp.act_as('system');
+select is((select missing_seen_at from pg_temp.l('handed')), now(), 'the link says so');
+select is((select count(*) from public.activity_log where action = 'drive_link_missing_in_drive' and entity_id = pg_temp.fx('handed_task')), 1::bigint, 'with one line in the history');
+select pg_temp.act_as('service_role');
+select is(public.drive_link_seen(pg_temp.fx('handed'), 'present'), false, 'somebody brought it back');
+select is(public.drive_link_seen(pg_temp.fx('handed'), 'present'), false, 'and it is still there');
+select pg_temp.act_as('system');
+select is((select row(l.missing_seen_at, (select count(*) from public.activity_log a where a.action = 'drive_link_back_in_drive' and a.entity_id = l.task_id))::text from pg_temp.l('handed') l),
+  row(null::timestamptz, 1)::text, 'so does the link, once');
+select pg_temp.act_as('service_role');
+select is((select count(*) from public.drive_links_check_daily(now() + interval '1 day') d where d.link_id = pg_temp.fx('handed')), 1::bigint, 'the daily check asks about it too');
+select is((select count(*) from public.drive_links_check_daily(now() + interval '40 days') d where d.link_id = pg_temp.fx('handed')), 0::bigint, 'for thirty days');
+select is(pg_temp.code(format('select public.drive_link_seen(%L, ''maybe'')', pg_temp.fx('handed'))), 'VALIDATION', 'only Drive''s three answers count');
+select pg_temp.act_as('system');
+select is((select count(*) from unnest(array['drive_links_check_claim', 'drive_links_check_daily', 'drive_link_seen', 'drive_ids_elsewhere']) f
+           join pg_proc p on p.proname = f and p.pronamespace = 'public'::regnamespace
+           where has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')), 0::bigint, 'the Worker''s alone');
 
 select * from finish();
 rollback;

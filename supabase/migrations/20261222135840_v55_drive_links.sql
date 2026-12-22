@@ -953,11 +953,20 @@ begin
       if l.cleanup is null or l.cleanup_failed_at is not null then
         return app.drive_link_idle(l.id, null);
       end if;
+      -- Google may still be making a copy it never answered for: waited for, or it would turn up after everything else is gone.
+      select max(i.next_try_at) into v_when from public.drive_link_items i
+      where i.link_id = l.id and i.state = 'copying' and i.next_try_at > now();
+      if l.cleanup = 'trash' and v_when is not null then
+        return app.drive_link_idle(l.id, v_when);
+      end if;
       return jsonb_build_object('do', l.cleanup, 'drive_id', l.drive_id, 'name', l.drive_name, 'parent_id', l.parent_drive_id,
         'folder', l.kind = 'folder', 'size', case when l.kind = 'file' then l.bytes_total end, 'account_sub', l.account_sub);
     end if;
-    if l.state in ('checking', 'private') or (l.state = 'failed' and l.problem = 'copy_off' and l.next_at is not null) then
+    if l.state = 'checking' or ((l.state = 'private' or l.state = 'failed' and l.problem = 'copy_off') and l.next_at <= now()) then
       return jsonb_build_object('do', 'look', 'source_id', l.source_id, 'source_key', l.source_key_sealed);
+    end if;
+    if l.state = 'private' or l.state = 'failed' and l.problem = 'copy_off' then
+      return '{"do": "nothing"}'::jsonb; -- Looked at: again tomorrow.
     end if;
     if l.state in ('failed', 'stopped') then
       return app.drive_link_idle(l.id, null);
@@ -1038,7 +1047,7 @@ begin
     end if;
     -- An older copy whose original was replaced gets a name that says so.
     select coalesce(jsonb_agg(jsonb_build_object('item', x.id, 'drive_id', x.aside_id, 'name', x.name)), '[]'::jsonb) into v_items
-    from (select i.id, i.aside_id, i.name from public.drive_link_items i
+    from (select i.id, i.aside_id, case when i.parent_id is null then l.drive_name else i.name end as name from public.drive_link_items i
           where i.link_id = l.id and i.aside_id is not null limit 10) x;
     if jsonb_array_length(v_items) > 0 then
       return jsonb_build_object('do', 'aside', 'items', v_items);
@@ -1085,7 +1094,9 @@ begin
         end if;
         v_left := v_left - coalesce(r.size_bytes, 0);
         update public.drive_link_items
-        set state = 'copying', tries = tries + 1, next_try_at = now() + interval '10 minutes', drive_id = r.drive_id
+        set state = 'copying', tries = tries + 1, drive_id = r.drive_id,
+            -- When it is looked for, should no answer come: ten minutes, and one more for each 10 GB.
+            next_try_at = now() + interval '10 minutes' + (coalesce(r.size_bytes, 0) / 10000000000) * interval '1 minute'
         where id = r.id;
         if r.parent_id is null then
           update public.drive_links set drive_id = r.drive_id where id = l.id;

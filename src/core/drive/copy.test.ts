@@ -6,15 +6,20 @@ import {
   COPY_MARKER,
   copyFile,
   copyProblem,
+  DriveNoAnswerError,
   driveTrouble,
   listFolder,
   makeCopyFolder,
   newFileIds,
+  olderCopyName,
+  patientFetch,
   resourceKeyHeader,
   SHORTCUT_MIME,
   sourceItem,
+  strangerChildren,
+  strangerItem,
 } from "./copy";
-import { FakeDrive } from "./fake-drive.test-util";
+import { FakeDrive, type FakeItem } from "./fake-drive.test-util";
 import { DriveApiError, DriveAuthError } from "./google";
 
 const DOC = "application/vnd.google-apps.document";
@@ -114,6 +119,91 @@ describe("what a pasted item is", () => {
     expect(resourceKeyHeader([{ id: "a", resourceKey: null }])).toEqual({});
     expect(resourceKeyHeader([{ id: "a", resourceKey: "x\r\nX-Evil: 1" }])).toEqual({});
   });
+});
+
+describe("as a stranger", () => {
+  const as = (google: FakeDrive) => [google.fetch, google.apiKey] as const;
+
+  it("sees what anyone with the link sees, and sends no account", async () => {
+    const { google } = drive();
+    const open = google.add({ name: "open.mov", size: 5 });
+    const shared = google.add({ name: "shared with the studio.mov", open: false });
+    const binned = google.add({ name: "binned.mov", trashed: true });
+    await expect(strangerItem(...as(google), file_(open))).resolves.toMatchObject({
+      name: "open.mov",
+      sizeBytes: 5,
+    });
+    await expect(strangerItem(...as(google), file_(shared))).resolves.toBeNull();
+    await expect(strangerItem(...as(google), file_(binned))).resolves.toBeNull();
+    expect(google.calls.every((call) => call.headers.authorization === undefined)).toBe(true);
+    // The key is in a header: an address may end up in a log.
+    expect(google.calls.some((call) => call.query.has("key"))).toBe(false);
+  });
+
+  it("lists a whole folder, and tells a closed or limited one from an empty one", async () => {
+    const { google } = drive();
+    const day = google.folder("Day 1");
+    for (let i = 0; i < 5; i += 1) google.add({ name: `${i}.mov`, parents: [day.id] });
+    google.add({ name: "closed.mov", parents: [day.id], open: false });
+    google.pageSize = 2;
+    const children = (folder: FakeItem, most = 100) =>
+      strangerChildren(...as(google), { folder: file_(folder), most });
+    const seen = await children(day);
+    expect(seen instanceof Map && [...seen.values()].map((item) => item.name)).toEqual([
+      "0.mov",
+      "1.mov",
+      "2.mov",
+      "3.mov",
+      "4.mov",
+    ]);
+    await expect(children(google.folder("Empty"))).resolves.toEqual(new Map());
+    await expect(children(google.folder("Limited", { canList: false }))).resolves.toBeNull();
+    await expect(children(google.folder("Closed", { open: false }))).resolves.toBeNull();
+    await expect(children(day, 3)).resolves.toBe("too_many");
+  });
+
+  it.each([
+    [
+      "MaxOff's key is refused",
+      { status: 400, reason: "badRequest", message: "API key not valid." },
+    ],
+    ["the key may not be used here", { status: 403, message: "API key service blocked." }],
+    ["too many were asked at once", { status: 403, reason: "rateLimitExceeded" }],
+    ["Google is down", { status: 503 }],
+  ])("%s: never read as a private link", async (_, refuse) => {
+    const { google } = drive();
+    const file = google.add({ name: "open.mov" });
+    google.faults = [{ when: () => true, refuse }];
+    await expect(strangerItem(...as(google), file_(file))).rejects.toBeInstanceOf(DriveApiError);
+  });
+});
+
+describe("no answer", () => {
+  it("is told as one: the line dropped, or the call gave up", async () => {
+    const { google, token } = drive();
+    const file = google.add({ name: "a.mov" });
+    google.faults = [{ when: () => true, times: 1, drop: "before" }];
+    const patient = patientFetch(google.fetch, 20);
+    await expect(sourceItem(patient, token, file_(file))).rejects.toMatchObject({
+      name: "DriveNoAnswerError",
+      timedOut: false,
+    });
+    google.faults = [{ when: () => true, hang: "before" }];
+    await expect(sourceItem(patient, token, file_(file))).rejects.toMatchObject({ timedOut: true });
+    const over = patientFetch(google.fetch, 60_000, AbortSignal.timeout(10));
+    await expect(sourceItem(over, token, file_(file))).rejects.toMatchObject({ timedOut: true });
+    expect(driveTrouble(new DriveNoAnswerError(true))).toBe("unanswered");
+  });
+});
+
+describe("the name an older copy gets", () => {
+  it.each([
+    ["clip.mp4", "clip (older copy).mp4"],
+    ["v1 - Day 1", "v1 - Day 1 (older copy)"],
+    ["archive.tar.gz", "archive.tar (older copy).gz"],
+    [".env", " (older copy).env"],
+    ["Mr. Kim's notes", "Mr. Kim's notes (older copy)"],
+  ])("%s becomes %s", (name, older) => expect(olderCopyName(name)).toBe(older));
 });
 
 describe("listing a folder", () => {

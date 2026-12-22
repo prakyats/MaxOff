@@ -46,7 +46,14 @@ import {
   type SubfolderStore,
   type UploadPolicy,
 } from "./resumable";
-import { ACCOUNT_COLUMNS, type AccountRow, folderClaims, folderStore, withDrive } from "./server";
+import {
+  ACCOUNT_COLUMNS,
+  type AccountRow,
+  type DriveConnection,
+  folderClaims,
+  folderStore,
+  withDrive,
+} from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
 
 /**
@@ -90,6 +97,90 @@ export type UploadSession = {
   accountId: string;
 };
 
+/**
+ * The task's folder on the connected account, made if it isn't there yet, with what a caller needs to keep it
+ * usable: `repair` makes a folder that was binned or deleted in Drive again, `share` opens it with its link.
+ */
+async function taskFolderIn(
+  input: {
+    service: ServiceSupabase;
+    orgId: string;
+    task: TaskFolderInput;
+    subfolders?: SubfolderStore;
+    fetchImpl: Fetch;
+    now: Date;
+  },
+  connection: DriveConnection,
+) {
+  const store = folderStore(input.service, input.orgId);
+  const root = await store.find(
+    { kind: "root", name: ROOT_FOLDER, clientId: null, month: null, taskId: null },
+    connection.accountId,
+  );
+  if (!root) throw new DriveUnavailableError();
+  const claim = folderClaims(input.service, input.orgId, connection.accountId, () => input.now);
+  const make = (folder: { name: string; parentId: string | null }) =>
+    createFolder(input.fetchImpl, connection.accessToken, folder);
+  // A folder binned or deleted in Drive is made again before a file goes in (review 3, R3).
+  const repair = (taskFolder: CachedFolder, sub: SubfolderChain, force = false) =>
+    repairIfGone({
+      taskFolder,
+      taskChain: async () => {
+        const chain: CachedFolder[] = [taskFolder];
+        let at = taskFolder;
+        // At most root → Clients → client → month → task (five), never a loop.
+        while (at.parentId && store.byId && chain.length < 8) {
+          const up = await store.byId(at.parentId);
+          if (!up) break;
+          chain.unshift(up);
+          at = up;
+        }
+        return chain;
+      },
+      sub,
+      usable: (id) => folderUsable(input.fetchImpl, connection.accessToken, id),
+      make,
+      claim,
+      replaceTask: (folder, id) => store.replace(folder, id),
+      replaceSub: async (relativePath, id) => {
+        if (!input.subfolders?.replace) {
+          throw new Error("This upload cannot remake its folders.");
+        }
+        return input.subfolders.replace(relativePath, id);
+      },
+      now: input.now.getTime(),
+      force,
+    });
+  const isGone = (error: unknown) => error instanceof DriveApiError && error.status === 404;
+  const ensured = await ensureTaskFolder({
+    store,
+    claim,
+    make,
+    isGone,
+    // A cached folder above the task's was deleted: made again before the task's (R3).
+    remakeParent: async (parent) =>
+      (await repair(parent, { keys: [], names: [], ids: [] }, true)).taskFolder,
+    rename: (folder) => renameFolder(input.fetchImpl, connection.accessToken, folder),
+    accountId: connection.accountId,
+    root,
+    folder: input.task,
+  });
+  // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
+  // blocks an upload: a failure is reported and asked again on the next file. A task folder
+  // made again (R3) is shared again.
+  const share = async (folder: CachedFolder) => {
+    if (folder.sharedAt) return;
+    try {
+      await shareWithLink(input.fetchImpl, connection.accessToken, folder.driveFolderId);
+      await store.markShared?.(folder);
+    } catch (error) {
+      if (error instanceof DriveAuthError) throw error;
+      captureException(error);
+    }
+  };
+  return { claim, make, repair, isGone, ensured, share };
+}
+
 export async function openUploadSession(input: {
   service: ServiceSupabase;
   orgId: string;
@@ -113,63 +204,11 @@ export async function openUploadSession(input: {
   if (input.accountId && row.google_sub !== input.accountId) throw new DriveUnavailableError();
   const env = readDriveEnv();
   if (env.mode === "off") throw new DriveUnavailableError();
-  const store = folderStore(input.service, input.orgId);
 
   const opened = await withDrive(
     { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
     async (connection) => {
-      const root = await store.find(
-        { kind: "root", name: ROOT_FOLDER, clientId: null, month: null, taskId: null },
-        connection.accountId,
-      );
-      if (!root) throw new DriveUnavailableError();
-      const claim = folderClaims(input.service, input.orgId, connection.accountId, () => input.now);
-      const make = (folder: { name: string; parentId: string | null }) =>
-        createFolder(input.fetchImpl, connection.accessToken, folder);
-      // A folder binned or deleted in Drive is made again before a file goes in (review 3, R3).
-      const repair = (taskFolder: CachedFolder, sub: SubfolderChain, force = false) =>
-        repairIfGone({
-          taskFolder,
-          taskChain: async () => {
-            const chain: CachedFolder[] = [taskFolder];
-            let at = taskFolder;
-            // At most root → Clients → client → month → task (five), never a loop.
-            while (at.parentId && store.byId && chain.length < 8) {
-              const up = await store.byId(at.parentId);
-              if (!up) break;
-              chain.unshift(up);
-              at = up;
-            }
-            return chain;
-          },
-          sub,
-          usable: (id) => folderUsable(input.fetchImpl, connection.accessToken, id),
-          make,
-          claim,
-          replaceTask: (folder, id) => store.replace(folder, id),
-          replaceSub: async (relativePath, id) => {
-            if (!input.subfolders.replace) {
-              throw new Error("This upload cannot remake its folders.");
-            }
-            return input.subfolders.replace(relativePath, id);
-          },
-          now: input.now.getTime(),
-          force,
-        });
-      const isGone = (error: unknown) => error instanceof DriveApiError && error.status === 404;
-      const ensured = await ensureTaskFolder({
-        store,
-        claim,
-        make,
-        isGone,
-        // A cached folder above the task's was deleted: made again before the task's (R3).
-        remakeParent: async (parent) =>
-          (await repair(parent, { keys: [], names: [], ids: [] }, true)).taskFolder,
-        rename: (folder) => renameFolder(input.fetchImpl, connection.accessToken, folder),
-        accountId: connection.accountId,
-        root,
-        folder: input.task,
-      });
+      const { claim, make, repair, isGone, ensured, share } = await taskFolderIn(input, connection);
       const chainOf = (parentDriveId: string, cachedOnly = false) =>
         ensureSubfolderChain({
           parentDriveId,
@@ -205,19 +244,6 @@ export async function openUploadSession(input: {
             origin: input.origin,
           }),
         );
-      // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
-      // blocks an upload: a failure is reported and asked again on the next file. A task folder
-      // made again (R3) is shared again.
-      const share = async (folder: CachedFolder) => {
-        if (folder.sharedAt) return;
-        try {
-          await shareWithLink(input.fetchImpl, connection.accessToken, folder.driveFolderId);
-          await store.markShared?.(folder);
-        } catch (error) {
-          if (error instanceof DriveAuthError) throw error;
-          captureException(error);
-        }
-      };
       // R3: the file's folder is asked about while its session opens (no wait added). Only when
       // it is gone is that session left unused, the chain made again and a new one opened.
       const target = sub.ids.at(-1) ?? base.driveFolderId;
@@ -293,6 +319,31 @@ export async function prepareTaskFolder(input: {
       return null;
     },
   );
+}
+
+/**
+ * The task's folder, there and usable, for a copy that goes into it (v5.5): made, made again when somebody
+ * removed it in Drive, and shared with its link, as before an upload.
+ */
+export async function readyTaskFolder(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  task: TaskFolderInput;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<{ folderId: string; accountId: string }> {
+  const row = await connectedAccount(input.service, input.orgId);
+  const ready = await withDrive(
+    { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
+    async (connection) => {
+      const { repair, ensured, share } = await taskFolderIn(input, connection);
+      const { taskFolder } = await repair(ensured, { keys: [], names: [], ids: [] }, true);
+      await share(taskFolder);
+      return { folderId: taskFolder.driveFolderId, accountId: connection.accountId };
+    },
+  );
+  if (!ready) throw new DriveUnavailableError();
+  return ready;
 }
 
 /** A stored session address, opened again to hand back to the browser that resumes it. */
@@ -440,6 +491,7 @@ export async function driveSettleLeftOut(input: {
   size: number;
   parentId: string | null;
   name: string;
+  elsewhere: IdsElsewhere;
   fetchImpl: Fetch;
   now: Date;
 }): Promise<LeftOutAtGoogle> {
@@ -450,9 +502,13 @@ export async function driveSettleLeftOut(input: {
   return driveLeftOutInFolder(input);
 }
 
+/** Which of these Drive ids MaxOff has recorded for something else (v5.5, `drive_ids_elsewhere`). */
+export type IdsElsewhere = (ids: string[]) => Promise<readonly string[]>;
+
 /**
  * The folder's own answer for a left-out file: **exactly one** file there with the row's Drive name
- * and size counts as it (`leftOutVerdict`). Throws when Google cannot be asked.
+ * and size counts as it (`leftOutVerdict`). A file recorded for something else (a pasted link's copy of the
+ * same clip, another person's upload) is never it. Throws when Google cannot be asked.
  */
 export async function driveLeftOutInFolder(input: {
   service: ServiceSupabase;
@@ -460,6 +516,7 @@ export async function driveLeftOutInFolder(input: {
   size: number;
   parentId: string | null;
   name: string;
+  elsewhere: IdsElsewhere;
   fetchImpl: Fetch;
   now: Date;
 }): Promise<LeftOutAtGoogle> {
@@ -476,7 +533,11 @@ export async function driveLeftOutInFolder(input: {
     }),
   );
   if (!found) throw new DriveUnavailableError();
-  return leftOutVerdict(found.files, input.size);
+  const others = found.files.length ? await input.elsewhere(found.files.map((f) => f.id)) : [];
+  return leftOutVerdict(
+    found.files.filter((file) => !others.includes(file.id)),
+    input.size,
+  );
 }
 
 /**

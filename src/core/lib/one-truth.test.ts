@@ -12,6 +12,7 @@ describe("one truth: the twins of the SQL definitions (PRODUCT §2.1)", () => {
       expect(isTaskOverdue({ state, dueAt: PAST }, NOW)).toBe(true);
       expect(isTaskOverdue({ state, dueAt: FUTURE }, NOW)).toBe(false);
       expect(isTaskOverdue({ state, dueAt: PAST, heldAt: PAST }, NOW)).toBe(false);
+      expect(isTaskOverdue({ state, dueAt: PAST, copyingSince: PAST }, NOW)).toBe(false);
     }
     for (const state of ["submitted", "admin_approved", "completed", "cancelled"]) {
       expect(isTaskOverdue({ state, dueAt: PAST }, NOW)).toBe(false);

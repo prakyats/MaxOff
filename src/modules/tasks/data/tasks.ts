@@ -80,6 +80,7 @@ function toTask(row: Tables<"tasks">): Task {
     heldBy: row.held_by,
     holdReason: row.hold_reason,
     resumedAt: row.resumed_at,
+    copyingSince: row.copying_since,
   };
 }
 
@@ -424,7 +425,7 @@ export async function readTaskPage(id: string) {
 // Lists (4.5) --------------------------------------------------------------------------------------
 
 const LIST_COLUMNS =
-  "id, title, state, admin_step, priority, due_at, client_id, task_type_id, primary_owner_id, approving_admin_id, created_by, submitted_at, created_at, held_at, hold_reason, event_date, event_start_at, event_end_at, location, task_assignees(member_id, is_primary, assigned_at, acknowledged_at, removed_at)";
+  "id, title, state, admin_step, priority, due_at, client_id, task_type_id, primary_owner_id, approving_admin_id, created_by, submitted_at, created_at, held_at, hold_reason, copying_since, event_date, event_start_at, event_end_at, location, task_assignees(member_id, is_primary, assigned_at, acknowledged_at, removed_at)";
 
 type ListRowData = {
   id: string;
@@ -442,6 +443,7 @@ type ListRowData = {
   created_at: string;
   held_at: string | null;
   hold_reason: string | null;
+  copying_since: string | null;
   // v6.5 S2: an event task's row leads with its day, time and place (no read more).
   event_date: string | null;
   event_start_at: string | null;
@@ -473,6 +475,7 @@ function toListRow(row: ListRowData): TaskListRow {
     createdAt: row.created_at,
     heldAt: row.held_at,
     holdReason: row.hold_reason,
+    copyingSince: row.copying_since,
     event: row.event_date
       ? {
           date: row.event_date as ISODate,

@@ -26,6 +26,20 @@ export type PastedLink =
         | "several";
     };
 
+/** What a paste that is no one Drive link says to the person: under the box, and as the action's refusal. */
+export function pastedLinkProblem(reason: Extract<PastedLink, { ok: false }>["reason"]): string {
+  switch (reason) {
+    case "empty":
+      return "Paste a Google Drive link first.";
+    case "not_drive":
+      return "This isn't a Google Drive link.";
+    case "no_item":
+      return "This opens a Drive page, not one file or folder. Open the folder, then copy its link.";
+    case "several":
+      return "There is more than one link here. Paste them one at a time.";
+  }
+}
+
 /** Longer than any Drive link with its message around it; anything more is not a pasted link. */
 export const PASTED_TEXT_MAX = 4_000;
 
@@ -110,10 +124,15 @@ export function readPastedLink(text: string): PastedLink {
 /** MaxOff's own link to a Drive item (an Admin's "Open in Drive", the pasted link shown again). */
 export function driveItemUrl(item: {
   id: string;
-  folder: boolean;
+  /** Null: not known yet, so Google is left to say what it is. */
+  folder: boolean | null;
   resourceKey?: string | null;
 }): string {
   const id = encodeURIComponent(item.id);
+  if (item.folder === null) {
+    const key = item.resourceKey ? `&resourcekey=${encodeURIComponent(item.resourceKey)}` : "";
+    return `https://drive.google.com/open?id=${id}${key}`;
+  }
   const path = item.folder ? `drive/folders/${id}` : `file/d/${id}/view`;
   const query = item.resourceKey ? `?resourcekey=${encodeURIComponent(item.resourceKey)}` : "";
   return `https://drive.google.com/${path}${query}`;

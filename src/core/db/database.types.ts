@@ -7263,6 +7263,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      drive_ids_elsewhere: {
+        Args: { p_file_id: string; p_ids: string[] };
+        Returns: string[];
+      };
       drive_link_asided: {
         Args: { p_items: string[]; p_lease: string; p_link_id: string };
         Returns: undefined;
@@ -7380,6 +7384,10 @@ export type Database = {
         Args: { p_link_id: string; p_on_behalf_of?: string };
         Returns: string;
       };
+      drive_link_seen: {
+        Args: { p_link_id: string; p_seen: string };
+        Returns: boolean;
+      };
       drive_link_start: {
         Args: { p_link_id: string; p_on_behalf_of?: string };
         Returns: string;
@@ -7387,6 +7395,21 @@ export type Database = {
       drive_link_waits: {
         Args: { p_busy?: boolean; p_lease: string; p_link_id: string };
         Returns: string;
+      };
+      drive_links_check_claim: {
+        Args: { p_link_ids: string[] };
+        Returns: {
+          drive_id: string;
+          link_id: string;
+        }[];
+      };
+      drive_links_check_daily: {
+        Args: { p_limit?: number; p_now: string };
+        Returns: {
+          drive_id: string;
+          link_id: string;
+          org_id: string;
+        }[];
       };
       drive_links_claim: {
         Args: { p_limit?: number; p_link_id?: string };

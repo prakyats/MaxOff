@@ -50,7 +50,7 @@ export type FakeCall = {
 
 type Refusal = { status: number; reason?: string; message?: string };
 
-/** A fault for the calls that match: refuse, or do the work and never answer. */
+/** A fault for the calls that match: refuse, drop the line, or never answer. */
 export type Fault = {
   when: (call: FakeCall) => boolean;
   /** How many matching calls it lasts; every one when left out. */
@@ -58,6 +58,8 @@ export type Fault = {
   refuse?: Refusal;
   /** The connection drops: before the work, or after it is done. */
   drop?: "before" | "after";
+  /** Never answers, until the caller gives up: with the work done, or not. */
+  hang?: "before" | "after";
 };
 
 const json = (status: number, body: unknown) =>
@@ -174,7 +176,12 @@ export class FakeDrive {
     if (fault) {
       if (fault.times !== undefined) fault.times -= 1;
       if (fault.refuse) return refusal(fault.refuse);
-      if (fault.drop === "after") this.answer(call);
+      if (fault.drop === "after" || fault.hang === "after") this.answer(call);
+      if (fault.hang) {
+        return new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason as Error));
+        });
+      }
       throw new TypeError("fetch failed");
     }
     return this.answer(call);

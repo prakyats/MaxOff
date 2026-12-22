@@ -168,6 +168,47 @@ export async function withDrive<T>(
   }
 }
 
+/**
+ * `withDrive` for the many calls of one run (the copier, v5.5): the connection is opened once and kept, and
+ * when Google drops the token in the middle, the calls refused together share one renewal.
+ */
+export function driveCalls(input: {
+  service: ServiceSupabase;
+  row: AccountRow;
+  fetchImpl: Fetch;
+  clock: Clock;
+}): <T>(call: (connection: DriveConnection) => Promise<T>) => Promise<T | null> {
+  const open = (forceRefresh: boolean) => {
+    const opening = connectionFor({ ...input, now: input.clock(), forceRefresh });
+    // A failure to connect is the next call's to try again.
+    opening.catch(() => {
+      if (current === opening) current = null;
+    });
+    return opening;
+  };
+  let current: Promise<DriveConnection | null> | null = null;
+  return async (call) => {
+    const used = (current ??= open(false));
+    const connection = await used;
+    if (!connection) return null;
+    try {
+      return await call(connection);
+    } catch (error) {
+      if (!(error instanceof DriveAuthError)) throw error;
+      if (current === used) current = open(true);
+      const renewed = await (current ??= open(true));
+      if (!renewed) return null;
+      try {
+        return await call(renewed);
+      } catch (again) {
+        if (!(again instanceof DriveAuthError)) throw again;
+        await markNeedsReconnect(input.service, input.row, errorWords(again));
+        return null;
+      }
+    }
+  };
+}
+
 export type SpaceCheckReport = {
   checked: number;
   alerts: number;

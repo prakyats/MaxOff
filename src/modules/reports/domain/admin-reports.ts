@@ -166,14 +166,15 @@ export function ackLagHours(
 
 /**
  * **Handed in on time**: of the tasks first handed in during the range, the share whose first
- * hand-in came on or before the deadline (the landing's "completed late" rule, turned round).
+ * hand-in came on or before the deadline (the landing's "completed late" rule, turned round), judged as
+ * Mark done judged it (v5.5: a pasted Drive link by when it was all there, never by Google's time).
  * Each task counts once, by its first hand-in in the facts. Null when none were handed in.
  */
 export function handedInOnTime(
   facts: Pick<ReportFacts, "submissions">,
   range: { from: ISODate; to: ISODate },
 ): number | null {
-  const first = new Map<string, { at: string; dueAt: string }>();
+  const first = new Map<string, { at: string; judgedAt?: string; dueAt: string }>();
   for (const s of facts.submissions) {
     const seen = first.get(s.taskId);
     if (!seen || Date.parse(s.at) < Date.parse(seen.at)) first.set(s.taskId, s);
@@ -183,7 +184,7 @@ export function handedInOnTime(
   for (const s of first.values()) {
     if (!inRange(s.at, range)) continue;
     total += 1;
-    if (Date.parse(s.at) <= Date.parse(s.dueAt)) onTime += 1;
+    if (Date.parse(s.judgedAt ?? s.at) <= Date.parse(s.dueAt)) onTime += 1;
   }
   return percentOf(onTime, total);
 }

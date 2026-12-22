@@ -23,6 +23,31 @@ import {
   type FoundFile,
 } from "./google";
 
+/** Google didn't answer: the call timed out or the line dropped. **What was asked may still have been done.** */
+export class DriveNoAnswerError extends Error {
+  constructor(readonly timedOut: boolean) {
+    super(timedOut ? "Google took too long to answer" : "The connection to Google dropped");
+    this.name = "DriveNoAnswerError";
+  }
+}
+
+/** `fetch` for Google's calls: each gives up after `callMs`, and any lost connection is told as such. */
+export function patientFetch(
+  fetchImpl: Fetch,
+  callMs: number,
+  whole: AbortSignal | null = null,
+): Fetch {
+  return async (input, init) => {
+    const signals = [AbortSignal.timeout(callMs), whole, init?.signal].filter((one) => one != null);
+    try {
+      return await fetchImpl(input, { ...init, signal: AbortSignal.any(signals) });
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      throw new DriveNoAnswerError(name === "TimeoutError" || name === "AbortError");
+    }
+  };
+}
+
 export const SHORTCUT_MIME = "application/vnd.google-apps.shortcut";
 const GOOGLE_MIME = "application/vnd.google-apps.";
 /** A third party's shortcut: "can never be copied" (Google). */
@@ -143,6 +168,25 @@ type ListAnswer = { files?: RawItem[]; nextPageToken?: string; incompleteSearch?
 
 const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
+function folderQuery(folderId: string, pageToken: string | null): string {
+  return new URLSearchParams({
+    q: `'${quote(folderId)}' in parents and trashed = false`,
+    pageSize: String(PAGE_SIZE),
+    fields: `nextPageToken,incompleteSearch,files(${ITEM_FIELDS})`,
+    // A folder may sit in somebody's shared drive.
+    supportsAllDrives: "true",
+    includeItemsFromAllDrives: "true",
+    ...(pageToken ? { pageToken } : {}),
+  }).toString();
+}
+
+/** A listing Google calls incomplete is an outage: a file it left out would look like one that isn't there. */
+function refusePartial(answer: ListAnswer): void {
+  if (answer.incompleteSearch) {
+    throw new DriveApiError("Google listed this folder only in part", 503, "incompleteSearch");
+  }
+}
+
 /** What the pasted item is, or null when Google shows the studio's account nothing (404). */
 export async function sourceItem(
   fetchImpl: Fetch,
@@ -174,24 +218,13 @@ export async function listFolder(
   input: { folder: KeyedId; pageToken: string | null; keys?: readonly KeyedId[] },
   options: CallOptions = {},
 ): Promise<{ items: SourceItem[]; nextPageToken: string | null }> {
-  const query = new URLSearchParams({
-    q: `'${quote(input.folder.id)}' in parents and trashed = false`,
-    pageSize: String(PAGE_SIZE),
-    fields: `nextPageToken,incompleteSearch,files(${ITEM_FIELDS})`,
-    // A folder may sit in somebody's shared drive.
-    supportsAllDrives: "true",
-    includeItemsFromAllDrives: "true",
-    ...(input.pageToken ? { pageToken: input.pageToken } : {}),
-  });
   const answer = await driveCall<ListAnswer>(
     fetchImpl,
     accessToken,
-    `/files?${query.toString()}`,
+    `/files?${folderQuery(input.folder.id, input.pageToken)}`,
     init([input.folder, ...(input.keys ?? [])], options),
   );
-  if (answer.incompleteSearch) {
-    throw new DriveApiError("Google listed this folder only in part", 503, "incompleteSearch");
-  }
+  refusePartial(answer);
   return {
     items: (answer.files ?? []).filter((raw) => raw.id).map(toItem),
     nextPageToken: answer.nextPageToken ?? null,
@@ -245,40 +278,40 @@ export async function strangerItem(
   return raw?.id && !raw.trashed ? toItem(raw) : null;
 }
 
-/** What of a folder a stranger sees: each item's id, and whether they may look inside a folder. */
+/**
+ * Everything in a folder a stranger can see. Null: they can't look inside it: its owner closed it, or limited
+ * who sees what is in it (Google then answers an empty list, with no error, so an empty one is asked about
+ * itself). "too_many": more than `most`; the rest is not read.
+ */
 export async function strangerChildren(
   fetchImpl: Fetch,
   apiKey: string,
-  input: { folder: KeyedId; keys?: readonly KeyedId[] },
+  input: { folder: KeyedId; keys?: readonly KeyedId[]; most: number },
   options: CallOptions = {},
-): Promise<Map<string, { canList: boolean }> | null> {
-  const seen = new Map<string, { canList: boolean }>();
+): Promise<Map<string, SourceItem> | null | "too_many"> {
+  const seen = new Map<string, SourceItem>();
+  const keys = [input.folder, ...(input.keys ?? [])];
   let pageToken: string | null = null;
   do {
-    const query: URLSearchParams = new URLSearchParams({
-      q: `'${quote(input.folder.id)}' in parents and trashed = false`,
-      pageSize: String(PAGE_SIZE),
-      fields: "nextPageToken,incompleteSearch,files(id,mimeType,capabilities(canListChildren))",
-      supportsAllDrives: "true",
-      includeItemsFromAllDrives: "true",
-      ...(pageToken ? { pageToken } : {}),
-    });
     const answer: ListAnswer | null = await strangerCall<ListAnswer>(
       fetchImpl,
       apiKey,
-      `/files?${query.toString()}`,
-      [input.folder, ...(input.keys ?? [])],
+      `/files?${folderQuery(input.folder.id, pageToken)}`,
+      keys,
       options,
     );
     if (!answer) return null;
-    if (answer.incompleteSearch) {
-      throw new DriveApiError("Google listed this folder only in part", 503, "incompleteSearch");
-    }
+    refusePartial(answer);
     for (const raw of answer.files ?? []) {
-      if (raw.id) seen.set(raw.id, { canList: raw.capabilities?.canListChildren !== false });
+      if (raw.id) seen.set(raw.id, toItem(raw));
     }
+    if (seen.size > input.most) return "too_many";
     pageToken = answer.nextPageToken ?? null;
   } while (pageToken);
+  if (seen.size === 0) {
+    const folder = await strangerItem(fetchImpl, apiKey, input.folder, options);
+    if (!folder?.canList) return null;
+  }
   return seen;
 }
 
@@ -420,6 +453,15 @@ export async function copiedFile(
     if (error instanceof DriveApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+/**
+ * The name an older copy gets when its original was replaced at the source and copied again: it stays in the
+ * studio's Drive and says what it is ("clip (older copy).mp4").
+ */
+export function olderCopyName(name: string): string {
+  const ending = /\.[^./ ]{1,12}$/.exec(name)?.[0] ?? "";
+  return `${name.slice(0, name.length - ending.length)} (older copy)${ending}`;
 }
 
 /** The copies in a folder that carry a marker: what a try that never answered may have left. */

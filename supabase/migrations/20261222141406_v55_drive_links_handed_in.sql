@@ -559,7 +559,9 @@ as $$
     'fits', case when l.state = 'ready' then coalesce(l.bytes_total <= app.drive_room(l.org_id), true) end,
     'today', case when l.state = 'ready' then l.bytes_total <= app.drive_copy_left(l.org_id) end,
     'left_out_at', l.left_out_at, 'left_out_by', l.left_out_by, 'trashed_at', l.trashed_at, 'cleanup', l.cleanup,
-    'cleanup_failed', l.cleanup_failed_at is not null, 'gone', l.cleanup_error = 'gone',
+    'cleanup_failed', l.cleanup_failed_at is not null,
+    -- Not in Drive any more, or moved out of the task's folder by hand: MaxOff leaves it where it is.
+    'gone', coalesce(l.cleanup_error = 'gone', false), 'moved', coalesce(l.cleanup_error = 'moved', false),
     'missing', l.missing_seen_at is not null,
     'redo', exists (select 1 from public.handin_redo r where r.drive_link_id = l.id),
     'redone_in', (select max(r.redone_in) from public.handin_redo r where r.drive_link_id = l.id),
@@ -700,6 +702,8 @@ begin
         'reason', case when v_no_drive in ('task_closed', 'drive_off', 'too_many') then v_no_drive end)),
     -- What Mark done waits for of the pasted links, in the words it refuses with; null: nothing.
     'copying', case when v_with_people then app.drive_links_wait_for(p_task_id, v_open) end,
+    -- With a pasted link in the open version: when it was all there, which Mark done judges on time or late by.
+    'judged_at', case when v_with_people then app.drive_links_judged_at(p_task_id, v_open) end,
     -- All anyone but the task's Admins is told of the upload link: a number, and whether more are coming.
     'received', case when not v_reviewer and (v_received > 0 or v_sending > 0)
                      then jsonb_build_object('files', v_received, 'more', v_sending > 0) end,
@@ -1731,3 +1735,131 @@ begin
   return (select count(*)::integer from public.task_reminders r where r.sent_at = p_now);
 end;
 $$;
+
+-- 7. A left-out upload is never taken for a file that is something else's ---------------------------------------------------------
+create index drive_link_items_aside_idx on public.drive_link_items (aside_id) where aside_id is not null;
+
+create function public.drive_ids_elsewhere(p_file_id uuid, p_ids text[])
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(x.id), '{}') from unnest(coalesce(p_ids, '{}')) x(id)
+  where exists (select 1 from public.handin_files h where h.drive_file_id = x.id and h.id is distinct from p_file_id)
+     or exists (select 1 from public.upload_files f where f.drive_file_id = x.id)
+     or exists (select 1 from public.drive_link_items i where i.drive_id = x.id)
+     or exists (select 1 from public.drive_link_items i where i.aside_id = x.id)
+     or exists (select 1 from public.drive_links l where l.drive_id = x.id);
+$$;
+revoke all on function public.drive_ids_elsewhere(uuid, text[]) from public, anon, authenticated;
+grant execute on function public.drive_ids_elsewhere(uuid, text[]) to service_role;
+comment on function public.drive_ids_elsewhere(uuid, text[]) is
+  'v5.5, service_role only: which of these Drive ids MaxOff has recorded for something other than this hand-in file (another '
+  'file added on a task, one that came by the upload link, a copy of a pasted link). Leave out never puts one of them away.';
+
+create or replace function public.handin_left_out_finished(p_file_id uuid, p_drive_file_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.handin_files;
+begin
+  if nullif(btrim(coalesce(p_drive_file_id, '')), '') is null then
+    perform app.fail('VALIDATION', 'A Drive file id is needed.');
+  end if;
+  select h.* into v from public.handin_files h where h.id = p_file_id for update;
+  if v.id is null then
+    perform app.fail('NOT_FOUND', 'This file does not exist.');
+  end if;
+  -- Only a left-out file; one already trashed (or owed a trash or a put back) is left as it is.
+  if v.state <> 'left_out' or v.trashed_at is not null or v.cleanup in ('trash', 'untrash') then
+    return false;
+  end if;
+  -- v5.5: the Worker asks before it chooses; asked again here, where it is recorded.
+  if cardinality(public.drive_ids_elsewhere(v.id, array[p_drive_file_id])) > 0 then
+    perform app.fail('VALIDATION', 'That file in Drive belongs to something else.');
+  end if;
+  update public.handin_files
+  set drive_file_id = coalesce(v.drive_file_id, p_drive_file_id), cleanup = 'trash',
+      cancel_session_encrypted = null, cleanup_failed_at = null, cleanup_error = null,
+      updated_at = now()
+  where id = v.id;
+  return true;
+end;
+$$;
+
+-- 8. "Removed in Drive", for the copy of a pasted link: its one top item, as for a file added on the task --------------------------
+create function public.drive_links_check_claim(p_link_ids uuid[])
+returns table (link_id uuid, drive_id text)
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.drive_links l
+  set drive_checked_at = now()
+  where l.id = any (p_link_ids) and l.drive_id is not null and l.submission_id is not null and l.state <> 'left_out'
+    and (l.drive_checked_at is null or l.drive_checked_at < now() - interval '10 minutes')
+  returning l.id, l.drive_id;
+$$;
+revoke all on function public.drive_links_check_claim(uuid[]) from public, anon, authenticated;
+grant execute on function public.drive_links_check_claim(uuid[]) to service_role;
+comment on function public.drive_links_check_claim(uuid[]) is
+  'v5.5, service_role only: which of these handed-in pasted links are asked about in Drive now, at most every 10 minutes each.';
+
+create function public.drive_links_check_daily(p_now timestamptz, p_limit integer default 500)
+returns table (link_id uuid, org_id uuid, drive_id text)
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.drive_links l
+  set drive_checked_at = p_now
+  where l.id in (
+    select c.id from public.drive_links c
+    where c.drive_id is not null and c.submission_id is not null and c.state <> 'left_out'
+      and (c.done_at >= p_now - interval '30 days' or c.missing_seen_at >= p_now - interval '30 days')
+      and (c.drive_checked_at is null or c.drive_checked_at < p_now - interval '10 minutes')
+    order by c.drive_checked_at nulls first, c.done_at
+    limit greatest(least(coalesce(p_limit, 500), 2000), 1))
+  returning l.id, l.org_id, l.drive_id;
+$$;
+revoke all on function public.drive_links_check_daily(timestamptz, integer) from public, anon, authenticated;
+grant execute on function public.drive_links_check_daily(timestamptz, integer) to service_role;
+comment on function public.drive_links_check_daily(timestamptz, integer) is
+  'v5.5, service_role only: the pasted links the daily Drive check asks about (handed in, copied or found gone in the last 30 days).';
+
+create function public.drive_link_seen(p_link_id uuid, p_seen text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  l public.drive_links;
+begin
+  if p_seen is null or p_seen not in ('present', 'not_found', 'trashed') then
+    perform app.fail('VALIDATION', 'Unknown answer.');
+  end if;
+  select d.* into l from public.drive_links d where d.id = p_link_id for update;
+  if l.id is null then
+    perform app.fail('NOT_FOUND', 'This link does not exist.');
+  end if;
+  if p_seen = 'present' and l.missing_seen_at is not null then
+    update public.drive_links set missing_seen_at = null where id = l.id;
+    perform app.drive_link_history(l, null, 'drive_link_back_in_drive');
+  elsif p_seen <> 'present' and l.missing_seen_at is null then
+    update public.drive_links set missing_seen_at = now() where id = l.id;
+    perform app.drive_link_history(l, null, 'drive_link_missing_in_drive', jsonb_build_object('seen', p_seen));
+  end if;
+  return p_seen <> 'present';
+end;
+$$;
+revoke all on function public.drive_link_seen(uuid, text) from public, anon, authenticated;
+grant execute on function public.drive_link_seen(uuid, text) to service_role;
+comment on function public.drive_link_seen(uuid, text) is
+  'v5.5, service_role only: what Drive answered about a pasted link''s copy (present, not_found, trashed). Shown as "Removed in '
+  'Drive"; it comes back when the copy does. One history row a change, and nobody is notified. Returns whether it is gone.';

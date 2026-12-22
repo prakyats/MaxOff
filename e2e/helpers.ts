@@ -1246,6 +1246,7 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   // v5.0, v5.5: the files ticked to redo point at the review and at the file, of either kind.
   await serviceRest(`handin_redo?task_id=in.(${ids})`, { method: "DELETE" });
   await removeUploadRows(ids);
+  await removeDriveLinkRows(ids);
   for (const table of [
     "task_warnings",
     "handin_earlier_folders",
@@ -1279,6 +1280,19 @@ async function removeUploadRows(taskIds: string): Promise<void> {
   for (const table of ["upload_files", "upload_uploaders", "upload_links"]) {
     await serviceRest(`${table}?task_id=in.(${taskIds})`, { method: "DELETE" });
   }
+}
+
+/** The Google Drive links pasted on these tasks (v5.5), with what was found behind them. */
+async function removeDriveLinkRows(taskIds: string): Promise<void> {
+  const links = await serviceSelect<{ id: string }>(
+    `drive_links?task_id=in.(${taskIds})&select=id`,
+  );
+  if (links.length === 0) return;
+  const ids = links.map((link) => link.id).join(",");
+  for (const table of ["drive_link_alerts", "drive_link_items"]) {
+    await serviceRest(`${table}?link_id=in.(${ids})`, { method: "DELETE" });
+  }
+  await serviceRest(`drive_links?id=in.(${ids})`, { method: "DELETE" });
 }
 
 /** A task type's id by its seeded name ("Normal", "Shoot / Site Visit", …). */

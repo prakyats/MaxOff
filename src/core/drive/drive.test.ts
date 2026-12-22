@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { driveApp, readDriveEnv } from "./env";
+import { driveApp, canPasteDriveLinks, readDriveEnv } from "./env";
 import { type CachedFolder, ensureTaskFolder, type FolderStore } from "./ensure";
 import { todayIST } from "@/core/time";
 
@@ -49,7 +49,20 @@ describe("the Drive settings", () => {
       apps: { main, personal: null },
       connectWith: { app: "main", client: main },
       personalFaults: [],
+      apiKey: null,
     });
+  });
+
+  it("pasting Drive links needs the key a link is looked at with, and Drive itself", () => {
+    const key = "AIzaFakeFakeFakeFakeFakeFakeFakeFakeFake";
+    expect(canPasteDriveLinks(good)).toBe(false);
+    expect(canPasteDriveLinks({ ...good, GOOGLE_DRIVE_API_KEY: ` ${key}\n` })).toBe(true);
+    expect(readDriveEnv({ ...good, GOOGLE_DRIVE_API_KEY: ` ${key}\n` })).toMatchObject({
+      apiKey: key,
+    });
+    // A half-pasted value is no key: nothing is offered rather than every link called private.
+    expect(canPasteDriveLinks({ ...good, GOOGLE_DRIVE_API_KEY: "see the console" })).toBe(false);
+    expect(canPasteDriveLinks({ GOOGLE_DRIVE_API_KEY: key })).toBe(false);
   });
 
   it("signs in with the studio's own app once both its values are here, and keeps the main one", () => {

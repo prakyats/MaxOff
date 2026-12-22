@@ -35,15 +35,19 @@ export function isLocked(state: TaskState): boolean {
   return !WORK_STATES.includes(state);
 }
 
+/** What says whether a task is overdue: its deadline, its state, and what stops its clock. */
+export type DueTask = Pick<Task, "dueAt" | "state"> & {
+  heldAt?: string | null;
+  copyingSince?: string | null;
+};
+
 /**
  * Overdue is derived, never a state (v3.1 one truth, `isTaskOverdue` / `app.task_is_overdue`): still
  * with its people, past the deadline, not On hold. A task handed in waits for a decision and is never
- * overdue; a held task's clocks stop (v1.9 W7).
+ * overdue; a held task's clocks stop (v1.9 W7), and Google's time copying a link pasted in time is
+ * nobody's lateness (v5.5).
  */
-export function isOverdue(
-  task: Pick<Task, "dueAt" | "state"> & { heldAt?: string | null },
-  now: Date,
-): boolean {
+export function isOverdue(task: DueTask, now: Date): boolean {
   return isTaskOverdue(task, now);
 }
 
@@ -51,10 +55,7 @@ export function isOverdue(
  * A late task's chip, "3 h late" / "2 days late" (PP-tasks-2: the words of the Owner's Today
  * risks, never a bare "Overdue"), or null when it is not overdue.
  */
-export function lateLabel(
-  task: Pick<Task, "dueAt" | "state"> & { heldAt?: string | null },
-  now: Date,
-): string | null {
+export function lateLabel(task: DueTask, now: Date): string | null {
   return isOverdue(task, now) ? lateWords(now.getTime() - Date.parse(task.dueAt)) : null;
 }
 

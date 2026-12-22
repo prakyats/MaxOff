@@ -3,6 +3,7 @@
  * runtime (Worker secrets through `deploy.yml`; `.env.local` locally) and checked with zod. Without
  * the first three **Drive is not set up**: Settings says so, nothing calls Google, and the app never
  * crashes. The studio's own app is optional: missing or malformed, everything runs on the main one.
+ * So is the API key (v5.5): without it nobody is offered to paste a Drive link.
  * Values are never printed or logged here.
  */
 import { z } from "zod";
@@ -12,6 +13,7 @@ export const GOOGLE_OAUTH_CLIENT_SECRET = "GOOGLE_OAUTH_CLIENT_SECRET";
 export const GOOGLE_PERSONAL_CLIENT_ID = "GOOGLE_PERSONAL_CLIENT_ID";
 export const GOOGLE_PERSONAL_CLIENT_SECRET = "GOOGLE_PERSONAL_CLIENT_SECRET";
 export const DRIVE_TOKEN_KEY = "DRIVE_TOKEN_KEY";
+export const GOOGLE_DRIVE_API_KEY = "GOOGLE_DRIVE_API_KEY";
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
@@ -54,6 +56,8 @@ export type DriveEnv =
       connectWith: { app: DriveApp; client: DriveClient };
       /** The studio's own app is half set up: the names of the missing or faulty values. */
       personalFaults: string[];
+      /** Looks at a pasted Drive link as a stranger would, with no account (v5.5); null: not set. */
+      apiKey: string | null;
     }
   | { mode: "off"; reason: string };
 
@@ -84,7 +88,19 @@ export function readDriveEnv(env: EnvSource = process.env): DriveEnv {
       ? { app: "personal", client: personal.client }
       : { app: "main", client: main },
     personalFaults: personal.faults,
+    apiKey: readApiKey(env),
   };
+}
+
+function readApiKey(env: EnvSource): string | null {
+  const key = env[GOOGLE_DRIVE_API_KEY]?.trim() ?? "";
+  return /^[\w.-]{20,200}$/.test(key) ? key : null;
+}
+
+/** May people paste Drive links here: Drive is set up, and the key a link is looked at with is there. */
+export function canPasteDriveLinks(env: EnvSource = process.env): boolean {
+  const drive = readDriveEnv(env);
+  return drive.mode === "on" && drive.apiKey !== null;
 }
 
 function readPersonalApp(env: EnvSource): { client: DriveClient | null; faults: string[] } {

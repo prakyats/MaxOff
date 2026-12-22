@@ -109,6 +109,8 @@ export type Task = {
   heldBy: string | null;
   holdReason: string | null;
   resumedAt: string | null;
+  /** v5.5: a Drive link pasted before the deadline is being copied since then; never overdue meanwhile. */
+  copyingSince?: string | null;
 };
 
 /** One person on a task (WORKFLOWS §3.2). `acknowledgedBy` is the coordinator when on behalf. */

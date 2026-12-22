@@ -6,7 +6,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(184);
+select plan(187);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -442,6 +442,7 @@ select pg_temp.pastes('shut', 'crew2', 'trouble');
 select pg_temp.holds('shut');
 select is(pg_temp.reports('shut', 'looked', $$'{"problem": "private", "name": "Secret name"}'$$), 'private', 'a link that isn''t open');
 select is((select row(name, next_at)::text from pg_temp.l('shut')), row(null::text, now() + interval '1 day')::text, 'nothing of it is kept, and it is looked at again tomorrow');
+select is((select row(v ->> 'do', (pg_temp.l('shut')).next_at)::text from pg_temp.next('shut') v), row('nothing', now() + interval '1 day')::text, 'not before');
 select is(pg_temp.told('crew2', 'drive_link_needs_you') + pg_temp.told('crew', 'drive_link_needs_you') * 10, 1::bigint, 'whoever pasted it is told, and only they');
 update public.drive_links set next_at = now() where id = pg_temp.fx('shut');
 select is(pg_temp.next('shut') ->> 'do', 'look', 'the next day');
@@ -604,6 +605,11 @@ select is(pg_temp.copies('g5', 'g5'), 'checked', 'a copy that lands after Leave 
 select is((select state from pg_temp.l('g5')), 'left_out', 'and the link stays left out');
 select is(pg_temp.next('g5') ->> 'do', 'trash', 'so it goes to the trash with the rest');
 rollback to savepoint left_out_midway;
+savepoint left_out_unanswered;
+select pg_temp.does('crew', 'left_out', 'g5');
+select is(pg_temp.next('g5'), '{"do": "nothing"}'::jsonb, 'a copy Google never answered for is waited for first,');
+select is((select next_at from pg_temp.l('g5')), now() + interval '10 minutes', 'or it would turn up after the rest is gone');
+rollback to savepoint left_out_unanswered;
 insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('later'), 1, pg_temp.fx('crew'));
 update public.tasks set state = 'admin_approved', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('later');
 savepoint sent_back;

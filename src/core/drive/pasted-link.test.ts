@@ -105,6 +105,17 @@ describe("driveItemUrl", () => {
     );
   });
 
+  it("leaves it to Google while MaxOff doesn't know what the item is", () => {
+    const url = driveItemUrl({ id: FOLDER, folder: null, resourceKey: KEY });
+    expect(url).toBe(`https://drive.google.com/open?id=${FOLDER}&resourcekey=${KEY}`);
+    expect(readPastedLink(url)).toEqual({
+      ok: true,
+      id: FOLDER,
+      resourceKey: KEY,
+      kind: "unknown",
+    });
+  });
+
   it("is read back as the same item", () => {
     const url = driveItemUrl({ id: FOLDER, folder: true, resourceKey: KEY });
     expect(readPastedLink(url)).toEqual({ ok: true, id: FOLDER, resourceKey: KEY, kind: "folder" });

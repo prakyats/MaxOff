@@ -168,7 +168,7 @@ export async function listKpiFacts(from: ISODate, to: ISODate): Promise<KpiFacts
     allPages((first, last) =>
       supabase
         .from("task_submissions")
-        .select("id, task_id, at, tasks!inner(primary_owner_id, due_at)")
+        .select("id, task_id, at, judged_at, tasks!inner(primary_owner_id, due_at)")
         .gte("at", start)
         .lt("at", end)
         .order("id")
@@ -213,6 +213,8 @@ export async function listKpiFacts(from: ISODate, to: ISODate): Promise<KpiFacts
     submissions: submissions.map((s) => ({
       taskId: s.task_id,
       at: s.at,
+      // v5.5: with a pasted Drive link in it, on time or late is when it was all there, not Google's time.
+      judgedAt: s.judged_at ?? s.at,
       primaryOwnerId: s.tasks.primary_owner_id,
       dueAt: s.tasks.due_at,
     })),

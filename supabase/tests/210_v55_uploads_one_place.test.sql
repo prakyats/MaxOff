@@ -510,8 +510,8 @@ select is(pg_temp.read('adm_l', 't') -> 'received', '{"files": 2, "more": true}'
 
 -- What each side reads -------------------------------------------------------------------------------------
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.read('crew', 't')) k),
-  array['can_add', 'choices', 'copying', 'drive', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id',
-        'task_open', 'versions', 'waiting'], 'the read''s own keys (copying: v5.5''s pasted links)');
+  array['can_add', 'choices', 'copying', 'drive', 'judged_at', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id',
+        'task_open', 'versions', 'waiting'], 'the read''s own keys (copying, judged_at: v5.5''s pasted links)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.version('crew', 't', 1)) k),
   array['drive_links', 'files', 'folder_id', 'handed_in', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by',
         'version'], 'a version as the Crew read it: nothing about the link');
