@@ -258,8 +258,8 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
     ).json()) as number;
 
   test.beforeAll(async () => {
-    // The local stack keeps rows between runs: an earlier run's digest of today would make this
-    // one write nothing. Only this spec writes owner_digest rows.
+    // The local stack keeps rows between runs: an earlier run's digest of today, or the database's own
+    // 08:00 IST job (since v4.10.2), would make this one write nothing.
     await serviceDelete("notifications?kind=eq.owner_digest");
     await ownTheDispatchQueue();
   });

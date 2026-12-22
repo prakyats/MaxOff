@@ -49,8 +49,8 @@ notification_kind  a lookup table, not an enum (5.1, expand-only across releases
                    12, migration task_assigned_fallback_only: task_assigned was always_email until
                    then, now fallback only). 5B adds the reminder, escalation, digest and
                    reachability kinds by inserting rows; its always-emailed ones carry always_email.
-                   in_app (5B, migration owner_digest): false for an email-only kind (owner_digest,
-                   the Owner's morning summary), hidden in-app and never pushed (§9).
+                   in_app (5B, migration owner_digest): false for a kind never shown in-app (owner_digest,
+                   the Owner's morning message, pushed since v3.1; owner_digest_weekly, email only) (§9).
                    member_unreachable (5B 5.4, migration reachability: actionable false,
                    always_email true, in_app true): the Owner's alert that someone has not been
                    reachable by push for 48 h, at most weekly per person (§9 member_reachability).
@@ -2244,10 +2244,11 @@ files                id, org_id, storage_key, name, mime, size_bytes, sha256 nul
 notification_kinds   kind pk, actionable bool, always_email bool, description   -- §0 (5.1); API select only
                      in_app bool not null default true (5B, migration owner_digest, expand-only): false =
                      -- an email-only kind, never in the bell, its unread count, the Alerts list or
-                     -- Realtime (the notifications SELECT policy hides it) and never pushed. The one
-                     -- such kind is owner_digest (actionable false, always_email true): the Owner's 08:00
-                     -- IST morning summary, written by public.digest_daily() (pg_cron) directly, not
-                     -- through app.notify(), with read_at set at insert and no push delivery.
+                     -- Realtime (the notifications SELECT policy hides it). Two such kinds, both the
+                     -- Owner's, actionable false, always_email true, written directly by their pg_cron
+                     -- function (not through app.notify()) with read_at set at insert: owner_digest, the
+                     -- 08:00 IST morning message (public.digest_daily(); since v3.1 with one push delivery),
+                     -- and owner_digest_weekly (6.5, public.digest_weekly(); no push).
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb
@@ -2651,7 +2652,7 @@ app.first_priced_month(org_id) returns date             internal: the earliest m
 No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):
 - Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, and since v3.0.2 `app.deliverable_period_date(planned, period_end, delivery)` and the six-argument `app.deliverable_status(item_state, planned_date, period_date, project_state, project_held_at, today)` → done / on_hold / overdue / **no_date** / on_track (read by `report_*_v2`, `app.deliverables_by_admin` and `app.eod_report_payload`; E1 stays dated-only), `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
 - Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
-- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery.
+- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
 - Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
 - Migration `20261130140505_v31_morning_escalated` (advisor 30 Nov): `app.morning_message_payload` / `_text` re-created; each `behind` row gains `escalated` (overdue deliverables whose E1 notice to that Admin counts and whose `item_overdue_escalate_hours` have passed, read from the notices, never from the escalation row), `told_at` and `told_days` ("Ravi: 3 overdue · 2 escalated (told 2 days ago)"; escalated rows first, the oldest told first).
 - Migration `20261130151500_v31_one_truth_yours` (after v3.0.1, advisor 30 Nov): re-creates `app.client_work_alerts` (v3.0.1's body from `20261130134139`, which sorts before v3.1, + v3.1's two edits), `app.eod_report_payload` (v3.1's v2 + v3.0.1's "Yours" attribution from `20261130140244`, which sorts after v3.1, the overdue-now group included), `app.deliverables_by_admin` (an Owner-run client under `admin_id` null, "Yours"), `app.morning_message_payload` (never escalated about an Owner-run client) and `app.morning_message_text` ("Yours"). pgTAP 90 and 151 prove both releases' rules on the final schema.
