@@ -3,6 +3,7 @@
  * sample `docs/design/v45-upload-link-sample.html` §1, §5, §6). Pure: the screens and their tests
  * read the same lines. Names are text only (plan D2): nothing here builds markup.
  */
+import { splitName } from "@/core/lib/name-parts";
 import { sizeWords } from "@/core/lib/size-words";
 import { clockWords, dayClockWords, dayKeyWords } from "@/core/time/clock-words";
 import { spanWords } from "@/core/time/span";
@@ -239,6 +240,78 @@ export function uploaderChips(u: UploadCardUploader, now: Date, linkOpen = true)
   return chips;
 }
 
+/** Nothing has moved from this sender for this long: they went away (the database's own rule). */
+const GONE_MS = 15 * 60_000;
+
+/** What of a sender's batch is not in: on its way, stopped, or never started. */
+function missingOf(u: UploadCardUploader): number {
+  return u.filesUploading + u.filesNotFinished + notStartedOf(u);
+}
+
+export type SenderWord = {
+  word: string;
+  /** `held` waits for room in the studio's Drive: only the Owner can make some. */
+  kind: "coming" | "stuck" | "held" | "failed" | "missing";
+};
+
+/**
+ * One sender on the task's calm Uploads card (v5.5): a word only while something of theirs isn't in,
+ * null once it all is. Their counts and times are one tap in (`uploaderFilesLine`).
+ */
+export function senderWord(u: UploadCardUploader, now: Date, linkOpen: boolean): SenderWord | null {
+  const missing = missingOf(u);
+  if (!linkOpen) return missing > 0 ? { word: `${missing} not sent`, kind: "missing" } : null;
+  if (u.filesHeld > 0) return { word: "Waiting for space", kind: "held" };
+  const quiet = now.getTime() - Date.parse(u.lastActivityAt) >= GONE_MS;
+  if (u.stuckSince || (missing > 0 && u.filesUploading === 0 && quiet))
+    return { word: "Stuck", kind: "stuck" };
+  if (missing > 0) return { word: "Uploading", kind: "coming" };
+  return u.filesFailed > 0 ? { word: `${u.filesFailed} failed`, kind: "failed" } : null;
+}
+
+/**
+ * A sender in full, in one line of the panel: "6 of 9 files · 12.8 of 19.2 GB · 5 min ago", and
+ * "24 files · 38.6 GB · said \"I'm done\" 4:49 pm" once everything is in. What is wrong, or left out,
+ * comes before the time.
+ */
+export function senderFacts(u: UploadCardUploader, now: Date, linkOpen: boolean): string {
+  const total = receivableOf(u);
+  const missing = missingOf(u);
+  const word = senderWord(u, now, linkOpen);
+  const parts =
+    u.filesDone >= total
+      ? [u.filesDone === 1 ? "1 file" : `${u.filesDone} files`, sizeWords(u.bytesDone)]
+      : [`${u.filesDone} of ${total} files`, uploaderProgress(u, linkOpen).line];
+  if (!linkOpen && missing > 0) parts.push(`${missing} not sent`);
+  if (u.filesHeld > 0) parts.push(`${u.filesHeld} waiting for space`);
+  if (u.filesFailed > 0) parts.push(`${u.filesFailed} failed`);
+  const removed = removedWords(u.filesRemoved);
+  if (removed) parts.push(removed);
+  if (u.hiddenSkipped > 0) {
+    parts.push(`${u.hiddenSkipped} hidden ${u.hiddenSkipped === 1 ? "file" : "files"} skipped`);
+  }
+  if (word?.kind === "stuck") {
+    parts.push(`stuck ${spanWords(now.getTime() - Date.parse(u.stuckSince ?? u.lastActivityAt))}`);
+  } else if (u.saidDoneAt && missing === 0) {
+    parts.push(`said "I'm done" ${activityWords(u.saidDoneAt, now)}`);
+  } else {
+    parts.push(activityWords(u.lastActivityAt, now));
+  }
+  return parts.join(" · ");
+}
+
+/** Every sender on the open link has finished: said so, or gone quiet with everything in. */
+export function everyoneSent(card: UploadCard): boolean {
+  if (card.state !== "active" && card.state !== "looks_finished") return false;
+  const senders = card.uploaders.filter((u) => u.currentLink);
+  return (
+    senders.some((u) => u.filesDone > 0) &&
+    senders.every(
+      (u) => (u.saidDoneAt !== null || u.looksFinished) && missingOf(u) === 0 && u.filesHeld === 0,
+    )
+  );
+}
+
 /** The card header's chip. */
 export function cardChip(card: UploadCard): Chip | null {
   switch (card.state) {
@@ -453,15 +526,12 @@ export function cardIsMoving(card: UploadCard): boolean {
 export const CARD_POLL_MS = 5000;
 
 /**
- * A file name split for one line (walk, 10 Dec 2026: long names broke mid-word, "…25f / ps.mp4"):
- * the start, which the screen cuts with "…" where it runs out of room, and the last `tail`
- * characters, always shown, so the ending and the extension stay visible. Null for a short name
- * and for one "Check before opening" flags, which is never cut (plan D2, D3) and wraps instead.
+ * A file name split for one line (`splitName`; walk, 10 Dec 2026: long names broke mid-word, "…25f /
+ * ps.mp4"). Null for a short name and for one "Check before opening" flags, which is never cut (plan
+ * D2, D3) and wraps instead.
  */
 export function nameParts(name: string, tail = 12): { head: string; tail: string } | null {
-  const chars = Array.from(name);
-  if (chars.length <= tail + 8 || checkBeforeOpening(name)) return null;
-  return { head: chars.slice(0, -tail).join(""), tail: chars.slice(-tail).join("") };
+  return checkBeforeOpening(name) ? null : splitName(name, tail);
 }
 
 /**

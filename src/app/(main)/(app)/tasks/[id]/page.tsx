@@ -35,7 +35,6 @@ import {
   holdLine,
   isOnHold,
   reopenAfterHandIn,
-  sendBacksByVersion,
   isFinal,
   isLocked,
   latestChangeRequest,
@@ -61,8 +60,7 @@ import {
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
 import { moveRedoneFiles, readHandin } from "@/modules/handin";
-import { cardShown, readUploadCardForPage, UploadsCardBody } from "@/modules/uploads";
-import { UploadsCardLazy } from "@/modules/uploads/components/uploads-card-lazy";
+import { readUploadCardForPage } from "@/modules/uploads";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
 import { TaskHoldLine } from "@/modules/tasks/components/task-hold";
 import { TaskMenu } from "@/modules/tasks/components/task-menu";
@@ -74,8 +72,9 @@ import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { loadTaskFormSetup } from "../task-form-setup";
 
-import { HandinDoneSummary, HandinFiles } from "./handin-files";
 import { loadNames, loadTask, TASK_BACK, UUID } from "./task";
+import { UploadsDoneSummary } from "./uploads-done";
+import { UploadsSlot } from "./uploads-slot";
 
 /**
  * The tab names the task ("Test 4 · MaxOff") from its title alone (`getTaskTitle`, one column under
@@ -117,9 +116,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const viewer = await requirePermission("tasks.work");
   const namesRead = loadNames(can(viewer.role, "team.view"), reads);
   startEarly(namesRead);
-  // v4.5: the Uploads card, read beside the task (not after it) for anyone who may manage uploads;
-  // the database answers only the Owner and the task's three Admins, so any other Admin gets no
-  // card (WORKFLOWS §5B.3).
+  // v4.5: the upload link, read beside the task (not after it) for anyone who may manage uploads;
+  // the database answers only the Owner and the task's own Admins, so any other Admin gets none
+  // (WORKFLOWS §5B.3).
   const uploadsRead = can(viewer.role, "uploads.manage") ? readUploadCardForPage(id) : null;
   if (uploadsRead) startEarly(uploadsRead);
   // v5.0: the hand-in files, read beside the task (keyed by the URL like the task's reads), so the
@@ -265,7 +264,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       doneExtra={
         hasHandin ? (
           <Suspense fallback={null}>
-            <HandinDoneSummary read={handinRead} />
+            <UploadsDoneSummary read={handinRead} />
           </Suspense>
         ) : undefined
       }
@@ -274,97 +273,51 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     />
   );
 
-  const uploadsCard = uploadsRead ? await uploadsRead : null;
-  const markDoneFor = actions.done
-    ? actions.done.onBehalfOf
-      ? name(actions.done.onBehalfOf)
-      : ""
-    : null;
-  const uploads =
-    uploadsCard?.kind === "failed" ||
-    (uploadsCard?.kind === "card" && cardShown(uploadsCard.card, task.state)) ? (
-      <UploadsCardLazy
-        key="uploads"
-        taskId={task.id}
-        taskTitle={task.title}
-        taskState={task.state}
-        initial={uploadsCard?.kind === "card" ? uploadsCard.card : null}
-        viewerName={names[viewer.id] ?? null}
-        network={can(viewer.role, "uploads.network")}
-        driveSettings={can(viewer.role, "drive.manage")}
-        markDoneFor={markDoneFor}
-        completes={actions.done?.completes ?? false}
-        primaryName={name(task.primaryOwnerId)}
-        dueAt={task.dueAt}
-        solid={next === null}
-      >
-        {uploadsCard?.kind === "card" ? (
-          <UploadsCardBody
-            card={uploadsCard.card}
-            taskState={task.state}
-            now={systemClock()}
-            viewerName={names[viewer.id] ?? null}
-            driveSettings={can(viewer.role, "drive.manage")}
-            solid={next === null}
-            markDoneFor={markDoneFor}
-          />
-        ) : null}
-      </UploadsCardLazy>
-    ) : null;
-  // B5 on Files: reopened after its hand-in, the last version is earlier work, collapsed.
-  const reopenedAfter = reopenAfterHandIn(data.submissions[0] ?? null, data.activity);
-  const reopenedLabel = reopenedAfter ? earlierHandInLabel(reopenedAfter) : null;
-  // v5.0 (WORKFLOWS §5C): the hand-in files, streamed beside the rest of the Work view.
+  // v5.5: the task's one Uploads place (`uploads-slot.tsx`), and under it what whoever handed the
+  // version in view wrote with it (the notes of the earlier ones are in the place's own panel).
+  const latest = data.submissions[0] ?? null;
+  const handedInNow =
+    hasHandin && latest && isLocked(task.state) && task.state !== "cancelled" ? latest : null;
   const files = (
-    // It leads the Work view (v5.0 layout) and everything sits under it, so it is drawn with the
-    // page, never streamed after it: its read started beside the task's own (`handinRead`), and a
-    // panel arriving later moved the stages below it (uploads-card S16, a layout shift).
-    <HandinFiles
-      key="files"
-      read={handinRead}
-      uploads={
-        uploads
-          ? {
-              node: uploads,
-              stopped:
-                uploadsCard?.kind === "card" && uploadsCard.card.state === "stopped"
-                  ? {
-                      files: uploadsCard.card.files,
-                      bytes: uploadsCard.card.bytes,
-                      people: uploadsCard.card.people,
-                    }
-                  : null,
-            }
-          : null
-      }
-      taskId={task.id}
-      hasHandin={hasHandin}
-      names={names}
-      viewerId={viewer.id}
-      viewerMarksDone={actions.handin.marksDone}
-      onBehalfOf={actions.handin.onBehalfOf}
-      primaryName={name(task.primaryOwnerId)}
-      notes={Object.fromEntries(
-        data.submissions.flatMap((submission) =>
-          submission.note ? [[submission.version, submission.note]] : [],
-        ),
-      )}
-      lateReason={task.lateReason}
-      reopenedLabel={reopenedLabel}
-      sentBack={Object.fromEntries(
-        Object.entries(sendBacksByVersion(data.submissions, data.reviews)).map(
-          ([version, request]) => [
-            version,
-            { by: name(request.reviewerId), reason: request.reason },
-          ],
-        ),
-      )}
-      changeReason={
-        changeRequest?.reason
-          ? { by: name(changeRequest.reviewerId), reason: changeRequest.reason }
-          : null
-      }
-    />
+    <div key="files" className="flex min-w-0 flex-col gap-3 empty:hidden">
+      <UploadsSlot
+        task={task}
+        viewer={viewer}
+        read={handinRead}
+        link={uploadsRead}
+        hasHandin={hasHandin}
+        people={people}
+        assignees={active}
+        crewOnTask={active.some(
+          (assignee) =>
+            directory.find((member) => member.id === assignee.memberId)?.role === "staff",
+        )}
+        handin={actions.handin}
+        submissions={data.submissions}
+        reviews={data.reviews}
+        activity={data.activity}
+      />
+      {handedInNow?.note ? (
+        <LinkedText
+          slot="task-hand-in-note"
+          className="text-sm"
+          lead={
+            <span className="text-muted-foreground">
+              {handedInNow.submittedBy === viewer.id ? "You" : name(handedInNow.submittedBy)}:{" "}
+            </span>
+          }
+          text={handedInNow.note}
+        />
+      ) : null}
+      {handedInNow && task.lateReason ? (
+        <LinkedText
+          slot="task-late-reason"
+          className="text-sm"
+          lead={<span className="text-muted-foreground">Late: </span>}
+          text={task.lateReason}
+        />
+      ) : null}
+    </div>
   );
   const work = workPanel({ data, task, actions, pair, files, filesHoldHandIn: hasHandin });
   const chat = await chatData({ data, viewerId: viewer.id, names, faces, active });

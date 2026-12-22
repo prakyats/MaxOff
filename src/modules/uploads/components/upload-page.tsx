@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
 import type { ItemState, UploadEngine } from "@/core/upload";
+import { droppedFiles } from "@/core/upload/folders";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -1672,44 +1673,6 @@ function NameStep({
       </Dock>
     </form>
   );
-}
-
-/** Files from a drop, folders walked (their path kept as `maxoffPath`), the laptop's §4. */
-async function droppedFiles(data: DataTransfer, onFound: (count: number) => void): Promise<File[]> {
-  const entries = [...data.items]
-    .map((item) => (item.kind === "file" ? item.webkitGetAsEntry?.() : null))
-    .filter((entry): entry is FileSystemEntry => Boolean(entry));
-  if (entries.length === 0) return [...data.files];
-  const out: File[] = [];
-  const walk = async (entry: FileSystemEntry, folder: string): Promise<void> => {
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) =>
-        (entry as FileSystemFileEntry).file(resolve, reject),
-      ).catch(() => null);
-      if (file) {
-        Object.defineProperty(file, "maxoffPath", {
-          value: folder ? `${folder}/${file.name}` : file.name,
-        });
-        out.push(file);
-        // Told at most every 50 files: a 5,000-file folder doesn't repaint 5,000 times.
-        if (out.length % 50 === 0) onFound(out.length);
-      }
-      return;
-    }
-    if (entry.isDirectory) {
-      const reader = (entry as FileSystemDirectoryEntry).createReader();
-      const path = folder ? `${folder}/${entry.name}` : entry.name;
-      for (;;) {
-        const batch = await new Promise<FileSystemEntry[]>((resolve) =>
-          reader.readEntries(resolve, () => resolve([])),
-        );
-        if (batch.length === 0) break;
-        for (const child of batch) await walk(child, path);
-      }
-    }
-  };
-  for (const entry of entries) await walk(entry, "");
-  return out;
 }
 
 /** MaxOff's mark: the app icon's logo tile with its geometric M (`public/icons/icon.svg`). */

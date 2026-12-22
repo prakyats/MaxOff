@@ -68,9 +68,6 @@ export type {
   UploaderSheetFile,
 } from "./domain/card";
 export { canMakeLink, cardShown } from "./domain/card-view";
-// The card's server-drawn first paint (no hooks, not a client component; the live card is
-// `components/uploads-card-lazy`).
-export { UploadsCardBody } from "./components/uploads-card-body";
 export {
   type CardRead,
   readUploadCard,

@@ -1,0 +1,118 @@
+"use client";
+
+import { postInBackground } from "@/core/http/background";
+import {
+  createFileHasher,
+  createUploadEngine,
+  type OpenedSession,
+  type SessionRefusal,
+  type UploadEngine,
+  type UploadItem,
+  xhrSendChunk,
+} from "@/core/upload";
+
+import { leaveOutFile } from "../actions/handin";
+import type { StartAnswer } from "../data/handin";
+
+import { type Adding, publish, setId, setSend } from "./adding";
+import { createHold, type HoldReason } from "./hold";
+
+/**
+ * A file's end must reach the server, or it stays "Uploading" there: a call that got no answer is thrown,
+ * so the engine sends it again. A refusal is an answer.
+ */
+async function reached(path: string, body: unknown): Promise<void> {
+  const result = await postInBackground(path, body);
+  if (!result.ok && result.error.code === "INTERNAL") throw new Error(`${path} got no answer`);
+}
+
+/**
+ * What sends the files of `adding.ts`, loaded after the page: the shared upload engine
+ * (`core/upload`) told how a task's files are started, reported and finished. Each file goes straight
+ * to Google; MaxOff's server opens its session and records what Google says.
+ */
+export function startEngine(adding: Adding): UploadEngine {
+  const { taskId, onBehalfOf } = adding;
+
+  const hold = createHold<UploadItem>({
+    release: (items) => engine.add(items),
+    onChange: () => publish(adding),
+  });
+  adding.hold = hold;
+
+  /** Google takes no more for now: this file waits with the others and starts again by itself. */
+  function waits(item: UploadItem, why: HoldReason): SessionRefusal {
+    hold.add(item.key, item, why);
+    return { refused: "limit" };
+  }
+
+  /** The server has this file's end: the page reads it again (its checks are the server's). */
+  function settle() {
+    for (const listener of adding.settled) listener();
+  }
+
+  const engine = createUploadEngine({
+    // Each file's MD5 is read off the page's thread, and a chunk's progress told as it leaves the
+    // device (a stalled chunk is given up and sent again).
+    hashFile: createFileHasher(),
+    sendChunk: xhrSendChunk,
+    openSession: async (item, context): Promise<OpenedSession | SessionRefusal> => {
+      // Google took no more a moment ago: this one waits too, without asking.
+      const why = hold.reason();
+      if (why) return waits(item, why);
+      const result = await postInBackground<StartAnswer>("/api/handin/start", {
+        taskId,
+        name: item.file.name,
+        relativePath: item.relativePath,
+        size: item.file.size,
+        mimeType: item.file.type || null,
+        onBehalfOf,
+        ...(context?.sessionGone ? { sessionGone: true } : {}),
+      });
+      if (!result.ok) return { refused: "stopped" };
+      const answer = result.data;
+      if (answer.kind === "open" || answer.kind === "wait") {
+        if (adding.leftOut.has(item.key)) {
+          // Left out while its session was opening (the owner's re-walk, 19 Dec 2026): the server
+          // leaves it out too, so it never holds Mark done; nothing is sent.
+          adding.leaving.add(answer.fileId);
+          void leaveOutFile({ fileId: answer.fileId, onBehalfOf }).then(settle, settle);
+          return { refused: "left_out" };
+        }
+        setId(adding, item.key, answer.fileId);
+        if (answer.kind === "wait") return waits(item, answer.reason);
+        hold.accepted();
+        return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
+      }
+      if (answer.kind === "already_added") {
+        settle();
+        return { refused: "already_sent" };
+      }
+      return { refused: answer.refused };
+    },
+    report: async (event) => {
+      if (event.kind === "progress") {
+        // A lost one is made good by the next.
+        await postInBackground("/api/handin/progress", { fileId: event.fileId, bytes: event.sent });
+        return;
+      }
+      if (event.kind === "done") {
+        await reached("/api/handin/finish", {
+          fileId: event.fileId,
+          driveFileId: event.driveFileId,
+          localMd5: event.localMd5,
+        });
+      } else {
+        await reached("/api/handin/fail", { fileId: event.fileId, reason: "gave_up" });
+      }
+      settle();
+    },
+    onChange: (key, state) => {
+      // For the engine a held file is refused; for the person it waits, and starts by itself.
+      if (state.state === "refused" && hold.has(key)) return setSend(adding, key, { state: "waiting" });
+      if (state.state === "done") adding.items.delete(key);
+      setSend(adding, key, state);
+    },
+  });
+  return engine;
+}

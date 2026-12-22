@@ -653,24 +653,5 @@ export function interruptedWhileHidden(input: {
   return input.hiddenMs >= HIDDEN_STALL_MS && input.sentAtShow <= input.sentAtHide;
 }
 
-/** Folders a footage folder never needs (owner, 10 Dec 2026), in any letter case. */
-const SYSTEM_FOLDERS = new Set(["__macosx", "node_modules"]);
-/** Files a computer leaves in folders (owner, 10 Dec 2026), in any letter case. */
-const SYSTEM_FILES = new Set(["thumbs.db", "desktop.ini"]);
-
-/**
- * Whether a file inside a chosen FOLDER is a hidden or system file the page leaves out by default
- * (owner, 10 Dec 2026): any part of its path starting with "." (.git, .DS_Store, ._clip.mov,
- * .Spotlight-V100…), __MACOSX, node_modules, Thumbs.db or desktop.ini. A file picked on its own
- * (no folder in its path) is never left out. `path` is the folder path and name, "Shoot/.git/HEAD".
- */
-export function hiddenInFolder(path: string): boolean {
-  const parts = path.split("/").filter((part) => part !== "");
-  if (parts.length < 2) return false;
-  return parts.some(
-    (part, index) =>
-      part.startsWith(".") ||
-      SYSTEM_FOLDERS.has(part.toLowerCase()) ||
-      (index === parts.length - 1 && SYSTEM_FILES.has(part.toLowerCase())),
-  );
-}
+// Shared with a task's own Uploads (`core/upload/folders.ts`); this page leaves them out by default too.
+export { hiddenInFolder } from "@/core/upload/folders";
