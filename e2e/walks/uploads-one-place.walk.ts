@@ -11,6 +11,7 @@ import {
   taskView,
   uploadsReady,
 } from "../helpers";
+import { justLooking } from "./role";
 
 /**
  * "One Uploads place" and the task page in its final layout (owner 22 Dec 2026), walked as the team uses
@@ -63,6 +64,7 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 async function find(page: Page, info: TestInfo): Promise<boolean> {
   await page.goto("/tasks/all");
   await hydrated(page);
+  await justLooking(page);
   await page.getByRole("searchbox", { name: "Search tasks" }).fill(titleOf(info));
   const row = page.getByRole("link", { name: titleOf(info) }).filter({ visible: true });
   await expect(row.or(page.getByText(/^(No |Nothing )/).first()).first()).toBeVisible();
@@ -371,6 +373,13 @@ async function approve(page: Page, info: TestInfo): Promise<void> {
 
 test("one task, one step further, as whoever opens it", async ({ page }, info) => {
   test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await part(page, info);
+  expect(errors, "no script on the way threw").toEqual([]);
+});
+
+async function part(page: Page, info: TestInfo): Promise<void> {
   const there = await find(page, info);
   const role = roleOf(info);
   if (role === "admin") {
@@ -422,4 +431,4 @@ test("one task, one step further, as whoever opens it", async ({ page }, info) =
     );
   });
   await shot(page, info, "cancelled");
-});
+}

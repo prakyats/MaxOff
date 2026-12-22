@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronLeftIcon, Maximize2Icon, XIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import {
+  type ComponentProps,
+  type ComponentType,
   type CSSProperties,
   type RefObject,
   useCallback,
@@ -15,6 +16,8 @@ import {
 import { getInBackground, postInBackground } from "@/core/http/background";
 import { cn } from "@/core/lib/utils";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
+import { useOnline } from "@/core/ui/connection/online";
+import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
 import { Button } from "@/core/ui/primitives/button";
 import {
   Sheet,
@@ -31,19 +34,38 @@ import { type ChatEvent, type ChatFace, type ChatMessage, mergeMessages } from "
 import { chatSpace, enlargedTitle, notedLine } from "../domain/chat-space";
 import { WRITING_AS_SELF } from "../domain/page";
 
+import type { ChatComposer } from "./task-chat-composer";
 import { ChatFeed, type ChatPlace } from "./task-chat-feed";
 import { ChatComposerSkeleton } from "./task-chat-skeleton";
 import { taskReads } from "./task-reads";
 import { TaskViewPanel, useTaskView } from "./task-view";
 
+type ComposerProps = ComponentProps<typeof ChatComposer>;
+/** Kept for the next box (the large chat, the next task opened), which has it from its first paint. */
+let loadedComposer: ComponentType<ComposerProps> | null = null;
+
 /**
  * The composer (a form with a select and the post action) loads after the page, not in its
- * first-load JavaScript (ARCHITECTURE §19); its skeleton traces it meanwhile (decision 31).
+ * first-load JavaScript (ARCHITECTURE §19); its skeleton traces it meanwhile (decision 31). Held in
+ * state, never thrown: beside the work it comes with every task opened on a laptop, so a file lost
+ * on the way leaves the outline and the page stays. It is asked for again with the connection.
  */
-const ChatComposer = dynamic(
-  () => import("./task-chat-composer").then((module) => module.ChatComposer),
-  { ssr: false, loading: () => <ChatComposerSkeleton /> },
-);
+function ChatComposerLazy(props: ComposerProps) {
+  const [Composer, setComposer] = useState(() => loadedComposer);
+  const online = useOnline();
+  useEffect(() => {
+    if (Composer || !online) return;
+    let left = false;
+    void import("./task-chat-composer").then((module) => {
+      loadedComposer = module.ChatComposer;
+      if (!left) setComposer(() => module.ChatComposer);
+    }, reportLazyFailure);
+    return () => {
+      left = true;
+    };
+  }, [Composer, online]);
+  return Composer ? <Composer {...props} /> : <ChatComposerSkeleton />;
+}
 
 /** Below the panel on a laptop: the page's own foot padding. */
 const PANEL_FOOT_PX = 24;
@@ -243,7 +265,7 @@ export function TaskChat({
     />
   );
   const composer = (
-    <ChatComposer
+    <ChatComposerLazy
       taskId={taskId}
       body={body}
       onBodyChange={setBody}
