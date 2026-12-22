@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(102);
+select plan(123);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -246,12 +246,14 @@ declare
   n integer;
 begin
   perform pg_temp.pastes(k, who, task);
+  if go then
+    perform pg_temp.does(who, 'start', k);
+  end if;
   perform pg_temp.holds(k);
   perform pg_temp.reports(k, 'looked', format('%L', jsonb_build_object('kind', 'folder', 'name', initcap(k))));
   perform pg_temp.lists(k, k, (select array_agg(k || x || '.mp4:file:100') from generate_series(1, files) x));
   perform pg_temp.next(k);
   if go then
-    perform pg_temp.does(who, 'start', k);
     perform pg_temp.reports(k, 'placed', $q$'task-folder', 'sub-a'$q$);
     perform pg_temp.next(k);
     perform pg_temp.reports(k, 'made', format('array[%L]::uuid[]', (pg_temp.i(k, k)).id));
@@ -306,12 +308,32 @@ select is(pg_temp.read('crew', 'waits') ->> 'copying', 'The Drive link is still 
 select pg_temp.does('crew2', 'left_out', 'reel');
 select is(pg_temp.read('crew', 'waits') -> 'copying', 'null'::jsonb, 'left out: nothing holds it');
 select pg_temp.folder('teaser', 'crew2', 'waits', 2, 0, false);
-select is(pg_temp.done_says('waits'), 'Teaser hasn''t been copied yet. Start it, or leave it out.', 'counted and not started');
+select is(pg_temp.done_says('waits'), 'Teaser hasn''t been copied yet. Copy it, or leave it out.', 'counted and not started');
 select pg_temp.does('crew2', 'start', 'teaser');
 select is(pg_temp.done_says('waits'), 'Teaser is still copying. Wait for it, or leave it out.', 'being copied, by its name');
 select pg_temp.pastes('more', 'crew', 'waits');
 select is(pg_temp.done_says('waits'), '2 Drive links are still being copied. Wait for them, or leave them out.', 'two of them');
 select pg_temp.does('crew', 'left_out', 'more');
+savepoint words;
+select pg_temp.folder('two_a', 'crew', 'waits', 1, 0, false);
+select is(pg_temp.done_says('waits'), 'Two_a hasn''t been copied yet. Copy it, or leave it out.', 'one that waits for a tap is said before one that only takes time');
+select pg_temp.folder('two_b', 'crew', 'waits', 1, 0, false);
+select is(pg_temp.done_says('waits'), '2 Drive links haven''t been copied yet. Copy them, or leave them out.', 'two nobody has started');
+rollback to savepoint words;
+-- A Put back is waited for, as one of a file is; one Drive doesn't do ends with Mark done
+savepoint put_back;
+select pg_temp.folder('pb', 'crew', 'waits', 1, 1);
+select pg_temp.does('crew', 'left_out', 'teaser');
+select pg_temp.does('crew', 'left_out', 'pb');
+select pg_temp.holds('pb');
+select pg_temp.reports('pb', 'cleaned', 'true');
+select pg_temp.does('crew', 'put_back', 'pb');
+select is(pg_temp.done_says('waits'), 'Pb is still being put back. Try again in a moment.', 'Mark done waits a moment for a Put back');
+select pg_temp.reports('pb', 'waits', 'false');
+select is(pg_temp.done_says('waits'), null, 'one Drive didn''t answer holds nobody');
+select is((select row(state, cleanup, submission_id, next_at, trashed_at is not null)::text from pg_temp.l('pb')), row('left_out', null::text, null::uuid, null::timestamptz, true)::text,
+  'and ends with it: left out, in Drive''s trash');
+rollback to savepoint put_back;
 -- Never for ever
 savepoint frees;
 update public.drive_account set copier_ran_at = now() - interval '14 minutes' where org_id = pg_temp.fx('org');
@@ -356,7 +378,7 @@ update public.drive_links set state = 'copying', next_at = now() where id = pg_t
 select pg_temp.holds('raw');
 select pg_temp.next('raw', 1);
 select is(pg_temp.copies('raw', 'raw2.mp4'), 'checked', 'the closed link opens and goes on');
-select is(pg_temp.row('adm_c', 't', 'raw') ->> 'files_late', '1', 'that file reads "Arrived after hand-in"');
+select is(pg_temp.row('adm_c', 't', 'raw') ->> 'files_late', '1', 'that file reads "Arrived after Mark done"');
 select pg_temp.act_as('adm_c');
 select is((select files from public.handin_counts(array[pg_temp.fx('v1')])), 5, 'and the version''s count stays');
 select pg_temp.act_as('system');
@@ -366,6 +388,21 @@ select pg_temp.act_as('owner');
 select is(pg_temp.words(format('select public.task_review_files(%L, ''x'', array[%L]::uuid[])', pg_temp.fx('t'), pg_temp.fx('none'))),
   'Only files of the version handed in, in Drive, can be ticked.', 'one that isn''t part of the version can''t be ticked');
 select pg_temp.act_as('system');
+select is((select string_agg(k || ' ' || (pg_temp.row('owner', 't', k) ->> 'handed_in'), ', ' order by k) from unnest(array['day', 'none', 'raw']) k), 'day true, none false, raw true',
+  'the read says which can');
+savepoint removed;
+update public.drive_links set missing_seen_at = now() where id = pg_temp.fx('day');
+select pg_temp.act_as('owner');
+select is(pg_temp.code(format('select public.task_review_files(%L, ''x'', array[%L]::uuid[])', pg_temp.fx('t'), pg_temp.fx('day'))), 'VALIDATION', 'nor one that was removed in Drive, as a file can''t');
+select pg_temp.act_as('system');
+select is(pg_temp.row('owner', 't', 'day') ->> 'handed_in', 'false', 'and the read says so');
+rollback to savepoint removed;
+-- What it was when it was handed in stays on record, whatever becomes of its folder; it is looked for daily, though it isn't through
+savepoint swept;
+select is((select count(*) from public.drive_links_check_daily(now() + interval '1 hour') d where d.link_id = pg_temp.fx('raw')), 1::bigint, 'one handed in halfway is checked daily too');
+select pg_temp.reports('raw', 'fails', '''folder_removed''');
+select is((select row(state, files_copied, files_handed_in, missing_seen_at)::text from pg_temp.l('raw')), row('partly', 2, 1, now())::text, 'its folder was removed in Drive: the numbers stay, and it reads "Removed in Drive"');
+rollback to savepoint swept;
 insert into fx select 'cut', id from public.handin_files where drive_file_id = 'd-cut';
 select pg_temp.act_as('owner');
 select is(public.task_review_files(pg_temp.fx('t'), 'Wrong day', array[pg_temp.fx('day'), pg_temp.fx('cut')]), 'changes_requested'::public.task_state,
@@ -420,6 +457,8 @@ select ok(exists (select 1 from public.report_task_delays_v2(app.today_ist() - 1
           and exists (select 1 from public.report_task_delays_v2(app.today_ist() - 1, app.today_ist() + 1) r where r.task_id = pg_temp.fx('plain'))
           and not exists (select 1 from public.report_task_delays_v2(app.today_ist() - 1, app.today_ist() + 1) r where r.task_id = pg_temp.fx('ontime')),
   'Reports list the two late ones and not the one Google kept waiting');
+select is((select r.handed_in_at from public.report_task_delays_v2(app.today_ist() - 1, app.today_ist() + 1) r where r.task_id = pg_temp.fx('late')),
+  (select s.judged_at from public.task_submissions s where s.task_id = pg_temp.fx('late')), 'late by when it was all there, not by when Google was done');
 select pg_temp.act_as('system');
 
 -- 5. Not overdue while a link pasted in time is copied --------------------------------------------------------------------------------
@@ -456,7 +495,7 @@ rollback to savepoint pasted_late;
 select pg_temp.folder('half1', 'crew2', 'half', 3, 1);
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.row('crew', 'half', 'half1')) k),
   array['bytes', 'bytes_copied', 'can_leave_out', 'can_put_back', 'can_retry', 'can_start', 'cleanup', 'cleanup_failed', 'done_at', 'drive_id', 'drive_name',
-        'files', 'files_copied', 'files_late', 'files_owned', 'files_refused', 'fits', 'folders', 'gone', 'id', 'kind', 'left_out_at', 'left_out_by', 'mine', 'missing',
+        'files', 'files_copied', 'files_late', 'files_owned', 'files_refused', 'fits', 'folders', 'gone', 'handed_in', 'id', 'kind', 'left_out_at', 'left_out_by', 'mine', 'missing',
         'moved', 'moved_earlier', 'name', 'not_open', 'on_behalf_of', 'pasted_at', 'pasted_by', 'problem', 'redo', 'redone_in', 'resumes_at', 'source_id', 'source_key', 'started',
         'state', 'state_before', 'stuck', 'today', 'trashed_at'], 'a pasted link''s row');
 select is((select row(x ->> 'name', x ->> 'state', x ->> 'files', x ->> 'files_copied', x ->> 'mine')::text from pg_temp.row('crew', 'half', 'half1') x),
@@ -499,8 +538,17 @@ select is(pg_temp.row('crew2', 'half', 'mixed') ->> 'fits', 'false', 'too full: 
 select pg_temp.next('mixed');
 select is((select row(x ->> 'state', x ->> 'problem')::text from pg_temp.row('crew2', 'half', 'mixed') x), row('failed', 'no_room')::text, 'and refused');
 select is((select string_agg(who || ':' || (pg_temp.row(who, 'half', 'mixed') ->> 'can_retry'), ' ' order by who) from unnest(array['adm_c', 'crew', 'crew2', 'owner']) who),
-  'adm_c:false crew:true crew2:true owner:true', 'Try again: whoever pasted it, the primary owner, and the Owner, who can make room');
-select is(pg_temp.differences(w.who, 'half'), null, w.who || ': offered what the database allows') from (values ('owner'), ('adm_c'), ('crew2')) w(who);
+  'adm_c:true crew:true crew2:true owner:true', 'Try again: whoever pasted it, the primary owner, the Owner and the task''s Admin');
+select is(pg_temp.differences(w.who, 'half'), null, w.who || ': offered what the database allows') from (values ('owner'), ('adm_c'), ('crew'), ('crew2')) w(who);
+savepoint refused_trash;
+select pg_temp.does('crew2', 'left_out', 'mixed');
+update public.drive_links set drive_id = 'made-mixed', cleanup = 'trash', cleanup_failed_at = now() where id = pg_temp.fx('mixed');
+select is(pg_temp.differences(w.who, 'half'), null, w.who || ': a trash Drive refused') from (values ('owner'), ('adm_c'), ('crew'), ('crew2')) w(who);
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('half');
+select is(pg_temp.differences(w.who, 'half'), null, w.who || ': after Mark done too') from (values ('owner'), ('adm_c'), ('crew'), ('crew2')) w(who);
+select is((select string_agg(who || ':' || (pg_temp.row(who, 'half', 'mixed') ->> 'can_retry'), ' ' order by who) from unnest(array['adm_c', 'crew', 'crew2', 'owner']) who),
+  'adm_c:true crew:true crew2:true owner:true', 'it is still owed then');
+rollback to savepoint refused_trash;
 rollback to savepoint no_room;
 savepoint copying_off;
 select pg_temp.pastes('noncopy', 'crew2', 'half');

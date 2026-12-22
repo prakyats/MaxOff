@@ -176,17 +176,17 @@
 
 **A pasted Drive link** (WORKFLOWS §5D, DATA-MODEL §8c; pgTAP 212 and 213):
 
-| Who | How far it is, and its numbers | The pasted address again | Its copy in the studio's Drive | What wasn't copied, by name | Start, Try again, Leave out, Put back (until Mark done) |
-|---|---|---|---|---|---|
-| Whoever pasted it | ✅ | ✅ | only the Owner or one of the task's Admins | ✅ | ✅, while they have a part in the task |
-| The primary owner (a freelancer primary's coordinator) | ✅ | ❌ | ❌ | ✅ | ✅ |
-| The Owner, the task's Admins | ✅ | ✅ | ✅ | ✅ | only as whoever pasted it, or as a freelancer primary's coordinator |
-| Others on the task | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Anyone who can't see the task | `NOT_FOUND` | — | — | `NOT_FOUND` | `NOT_FOUND` |
-| Signed out (`anon`) | no EXECUTE | — | — | no EXECUTE | no EXECUTE |
+| Who | How far it is, and its numbers | The pasted address again | Its copy in the studio's Drive | What wasn't copied, by name | Start, Leave out, Put back (until Mark done) | Try again (until Mark done) |
+|---|---|---|---|---|---|---|
+| Whoever pasted it | ✅ | ✅ | only the Owner or one of the task's Admins | ✅ | ✅, while they have a part in the task | ✅, while they have a part in the task |
+| The primary owner (a freelancer primary's coordinator) | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ |
+| The Owner, the task's Admins | ✅ | ✅ | ✅ | ✅ | only as whoever pasted it, or as a freelancer primary's coordinator | ✅ always, with no part in the task |
+| Others who see the task (a colleague on it, the client's Admin) | ✅ | ❌ | ❌ | ❌ | ❌ (`FORBIDDEN`) | ❌ (`FORBIDDEN`) |
+| Anyone who can't see the task | `NOT_FOUND` | — | — | `NOT_FOUND` | `NOT_FOUND` | `NOT_FOUND` |
+| Signed out (`anon`) | no EXECUTE | — | — | no EXECUTE | no EXECUTE | no EXECUTE |
 
 - **MaxOff copies only what a stranger could open.** An item only the studio's account can see is counted and never named, to anybody, the Owner included.
-- **Try again when the studio's Drive had no room** is the Owner's too, on any task and with no part in it: the Owner alone is told, and alone can make room.
+- **Try again is always the Owner's and the task's Admins' too** (owner, 22 Dec 2026: he and the task's Admins may always tap Try again on a pasted link that stopped or failed; after Mark done nobody is asked to). One thing is left to do after Mark done, for the same people: a copy that was left out and that Drive hasn't put in its trash yet.
 - The three tables (`drive_links`, `drive_link_items`, `drive_link_alerts`) have no API access at all; the copier's functions are the service role's alone.
 
 | Who | See the uploads (`handin_versions`: names, sizes, states) | Files that came by the upload link | Open in Drive (`drive_file_id`, `folder_id`) | Leave out, Put back | Mark done (hands the version in) |

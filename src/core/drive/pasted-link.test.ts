@@ -13,6 +13,12 @@ describe("readPastedLink", () => {
     [`https://drive.google.com/drive/folders/${FOLDER}?usp=sharing`, FOLDER, "folder"],
     [`https://drive.google.com/drive/u/0/folders/${FOLDER}`, FOLDER, "folder"],
     [`https://drive.google.com/drive/mobile/folders/${FOLDER}`, FOLDER, "folder"],
+    // A phone names every folder on the way: the last is the one that is open.
+    [
+      `https://drive.google.com/drive/mobile/folders/1ParentParentParent/${FOLDER}?sort=13&direction=a`,
+      FOLDER,
+      "folder",
+    ],
     [`https://drive.google.com/folderview?id=${FOLDER}`, FOLDER, "folder"],
     [`https://drive.google.com/file/d/${FILE}/view?usp=drive_link`, FILE, "file"],
     [`https://drive.google.com/file/d/${FILE}`, FILE, "file"],

@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!cronAuthorised(request)) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
   try {
     const report = await driveCopyJob();
-    if (report.held > 0) await flushCaptured();
+    await flushCaptured();
     return Response.json({ job: "drive_copy", ...report });
   } catch (error) {
     const eventId = captureException(error);

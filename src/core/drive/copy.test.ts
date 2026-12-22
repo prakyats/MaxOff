@@ -6,6 +6,7 @@ import {
   COPY_MARKER,
   copyFile,
   copyProblem,
+  DriveKeyRefusedError,
   DriveNoAnswerError,
   driveTrouble,
   listFolder,
@@ -163,18 +164,52 @@ describe("as a stranger", () => {
   });
 
   it.each([
-    [
-      "MaxOff's key is refused",
-      { status: 400, reason: "badRequest", message: "API key not valid." },
-    ],
-    ["the key may not be used here", { status: 403, message: "API key service blocked." }],
     ["too many were asked at once", { status: 403, reason: "rateLimitExceeded" }],
     ["Google is down", { status: 503 }],
   ])("%s: never read as a private link", async (_, refuse) => {
     const { google } = drive();
     const file = google.add({ name: "open.mov" });
     google.faults = [{ when: () => true, refuse }];
-    await expect(strangerItem(...as(google), file_(file))).rejects.toBeInstanceOf(DriveApiError);
+    const look = strangerItem(...as(google), file_(file));
+    await expect(look).rejects.toBeInstanceOf(DriveApiError);
+    await expect(look).rejects.not.toBeInstanceOf(DriveKeyRefusedError);
+  });
+
+  it.each([
+    ["a wrong key", { status: 400, reason: "badRequest", message: "API key not valid." }],
+    [
+      "the Drive API switched off in the key's project",
+      { status: 403, reason: "accessNotConfigured", message: "…in project 1234567890 before…" },
+    ],
+    [
+      "a key for another API",
+      { status: 403, reason: "forbidden", message: "Requests to this API … are blocked." },
+    ],
+    [
+      "a key for websites only",
+      { status: 403, reason: "forbidden", message: "Requests from referer <empty> are blocked." },
+    ],
+    ["a page instead of an answer", { status: 403 }],
+  ])("%s: MaxOff's to put right, never the link's fault", async (_, refuse) => {
+    const { google } = drive();
+    const file = google.add({ name: "open.mov" });
+    google.faults = [{ when: () => true, refuse }];
+    const look = strangerItem(...as(google), file_(file));
+    await expect(look).rejects.toBeInstanceOf(DriveKeyRefusedError);
+    // Google's words can name the key's project: they go nowhere.
+    await expect(look).rejects.not.toThrow(/project|referer|API key/i);
+  });
+
+  it.each([
+    ["sign in first", { status: 401, reason: "required", message: "Login Required" }],
+    ["not for you", { status: 403, reason: "insufficientFilePermissions" }],
+    ["for members of its shared drive", { status: 403, reason: "teamDriveMembershipRequired" }],
+    ["no such file, says Google", { status: 404, reason: "notFound" }],
+  ])("%s: the link isn't open", async (_, refuse) => {
+    const { google } = drive();
+    const file = google.add({ name: "closed.mov" });
+    google.faults = [{ when: () => true, refuse }];
+    await expect(strangerItem(...as(google), file_(file))).resolves.toBeNull();
   });
 });
 
@@ -193,6 +228,48 @@ describe("no answer", () => {
     const over = patientFetch(google.fetch, 60_000, AbortSignal.timeout(10));
     await expect(sourceItem(over, token, file_(file))).rejects.toMatchObject({ timedOut: true });
     expect(driveTrouble(new DriveNoAnswerError(true))).toBe("unanswered");
+  });
+
+  it("one that stops in its middle is no answer: not a closed link, not half a folder", async () => {
+    const { google, token } = drive();
+    const day = google.folder("Day 1");
+    for (let n = 0; n < 5; n += 1) google.add({ name: `${n}.jpg`, parents: [day.id] });
+    google.pageSize = 2;
+    /** Google's answer up to its middle, and then the line drops, or something else comes back. */
+    const cut = (which: (url: string) => boolean, then: "drop" | "page"): typeof fetch =>
+      (async (input: string, init: RequestInit) => {
+        const answer = await google.fetch(input, init);
+        if (!which(String(input))) return answer;
+        if (then === "page") return new Response("<html>Sorry…</html>", { status: 200 });
+        const half = (await answer.text()).slice(0, 40);
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(half));
+            controller.error(new TypeError("terminated"));
+          },
+        });
+        return new Response(body, { status: 200, headers: answer.headers });
+      }) as typeof fetch;
+    const noAnswer = { name: "DriveNoAnswerError", timedOut: false };
+    for (const then of ["drop", "page"] as const) {
+      const always = patientFetch(
+        cut(() => true, then),
+        5_000,
+      );
+      await expect(strangerItem(always, google.apiKey, file_(day))).rejects.toMatchObject(noAnswer);
+      await expect(sourceItem(always, token, file_(day))).rejects.toMatchObject(noAnswer);
+      const second = patientFetch(
+        cut((url) => url.includes("pageToken"), then),
+        5_000,
+      );
+      await expect(
+        strangerChildren(second, google.apiKey, { folder: file_(day), most: 100 }),
+      ).rejects.toMatchObject(noAnswer);
+    }
+    const whole = patientFetch(google.fetch, 5_000);
+    await expect(
+      strangerChildren(whole, google.apiKey, { folder: file_(day), most: 100 }),
+    ).resolves.toHaveProperty("size", 5);
   });
 });
 

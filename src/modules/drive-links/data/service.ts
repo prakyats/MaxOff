@@ -228,6 +228,17 @@ export function linkStore(service: ServiceSupabase) {
     async missed(link: HeldLink, itemId: string, why: Missed): Promise<void> {
       must(await service.rpc("drive_link_missed", { ...by(link), p_item: itemId, p_reason: why }));
     },
+    /** Somebody removed this folder of the copy in the studio's Drive: it, and what was to go into it, isn't copied. */
+    async folderGone(link: HeldLink, folderId: string): Promise<void> {
+      must(await service.rpc("drive_link_folder_gone", { ...by(link), p_drive_id: folderId }));
+    },
+    /** The copy's one top item in the studio's Drive. */
+    async topOf(link: HeldLink): Promise<string | null> {
+      const row = must(
+        await service.from("drive_links").select("drive_id").eq("id", link.linkId).single(),
+      );
+      return row!.drive_id;
+    },
     /** Google takes no more copies for now, for the whole studio. */
     async rests(
       link: HeldLink,

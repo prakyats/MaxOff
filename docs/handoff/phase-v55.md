@@ -49,9 +49,10 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 - `20261222141406_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive".
 - `core/drive/copy.ts` (Google's side) and `pasted-link.ts` (what counts as a link); `modules/drive-links` (the every-minute job, `/api/cron/drive-copy`); `modules/handin/actions/drive-links.ts` (what a person taps).
 - `core/lib/one-truth.ts` `isTaskOverdue`: a task whose link was pasted in time isn't overdue while Google copies. Every screen and report that counts overdue goes through it or through the database's own rule; the contract test (151) holds one such task.
+- Late and overdue in three more places: the calendar (`dueLate`), the Owner's own tasks on Today, and the late report judge a task with a pasted link as every list does.
 - Expand-only: an older Worker works on the new database. Nothing can be pasted there, and links already there wait.
 
-**Proven:** the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
+**Proven:** the database by its two test files and by thousands of random stories (taps, answers that never came, a full Drive, another account, Mark done and cancel in the middle), each ending with every link settled and no file in Drive twice; the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
 
 **What the screens still need to do** (the types are in `modules/handin/domain/drive-links.ts`)
 - The row of a link and its sheet; "Paste a Drive link" in the card's button, only when `choices.drive.shown`.
@@ -62,13 +63,13 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 
 **On staging, before the owner's walk**
 1. The key: `GOOGLE_DRIVE_API_KEY` in GitHub → Environments → `staging`, made in the test app's project and limited to the Google Drive API. Preview → `staging-drive-secrets`, then Preview.
-2. Preview → `drive-copy-check`: what only the real Google can answer. With two or three links made in another Google account (`DRIVE_CHECK_LINKS`, a staging secret) it copies those too. Run it again more than 8 days after staging was connected.
+2. Preview → `drive-copy-check`: what only the real Google can answer. It works only in a Drive of at most 20 GB, the test account's, so the studio's own can never be the one it writes to. With two or three links made in another Google account (`DRIVE_CHECK_LINKS`, a staging secret) it copies those too. Run it again more than 8 days after staging was connected.
 
 **On production:** the studio's own app must be connected first (above), then the key, made in that app's project. Without either, nobody is offered to paste; everything else works.
 
 **For whoever merges**
 - `drive_links_watch` is a new pg_cron job (every 5 minutes) and `drive_copy` a third call on the Worker's every-minute trigger.
-- v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps, `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
+- v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps (`drive_link_folder_gone` among them), `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
 - v7.5's pgTAP 202 wants every text column bounded or named with a reason. These join its "written by the server alone" group: `drive_links.account_sub`, `.drive_id`, `.parent_drive_id`, `.state_before`, `drive_link_items.source_id`, `.source_key_sealed`, `.drive_id`, `.aside_id`, `drive_link_alerts.kind`, `.answers`. The migrations get dates after v7.5's, in the same order (tried on 22 Dec: everything else passes).
 - `core/observability/scrub.ts` is changed by both: keep v7.5's file and add the Google Drive patterns to its list.
-- `00_core_base` counts 202 internal helpers once all of v5.5 is in.
+- `00_core_base` counts 207 internal helpers once all of v5.5 is in.

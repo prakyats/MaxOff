@@ -52,6 +52,8 @@ function bench(steps: Next[], links: HeldLink[] = [LINK]) {
     missed: vi.fn<LinkStore["missed"]>(async () => undefined),
     rests: vi.fn<LinkStore["rests"]>(async () => undefined),
     fails: vi.fn<LinkStore["fails"]>(async () => undefined),
+    folderGone: vi.fn<LinkStore["folderGone"]>(async () => undefined),
+    topOf: vi.fn<LinkStore["topOf"]>(async () => null),
     asided: vi.fn<LinkStore["asided"]>(async () => undefined),
     cleaned: vi.fn<LinkStore["cleaned"]>(async () => undefined),
     waits: vi.fn<LinkStore["waits"]>(async () => undefined),
@@ -548,6 +550,40 @@ describe("copying", () => {
     expect(b.store.copied).not.toHaveBeenCalled();
   });
 
+  it("one folder of the copy removed in Drive: that one is told, and the rest goes on", async () => {
+    const b = bench([]);
+    const top = b.google.studioFolder("v1 - Day 1", [b.target.id]);
+    const camA = b.google.studioFolder("CAM A", [top.id]);
+    b.store.topOf.mockResolvedValue(top.id);
+    camA.trashed = true;
+    const into = (folder: FakeItem, name: string) => ({
+      ...copyOf(b, b.google.add({ name })),
+      parent_id: folder.id,
+    });
+    const [inside, beside] = [into(camA, "a.mov"), into(top, "b.mov")];
+    b.store.next.mockResolvedValueOnce(copy(inside, beside));
+    const report = await runCopier(b.deps);
+    expect(b.store.folderGone).toHaveBeenCalledExactlyOnceWith(LINK, camA.id);
+    expect(b.store.fails).not.toHaveBeenCalled();
+    expect(report.copied).toBe(1);
+    // A folder that was to be made in it, too.
+    b.google.items.delete(camA.id);
+    b.store.claim.mockResolvedValueOnce([LINK]);
+    b.store.next.mockResolvedValueOnce({
+      do: "make",
+      used: 0,
+      items: [{ item: "f1", drive_id: "1NewFolderNewFolder", name: "Audio", parent_id: camA.id }],
+    });
+    await runCopier(b.deps);
+    expect(b.store.folderGone).toHaveBeenCalledTimes(2);
+    // The top of the copy: the whole of it.
+    top.trashed = true;
+    b.store.claim.mockResolvedValueOnce([LINK]);
+    b.store.next.mockResolvedValueOnce(copy(into(top, "c.mov")));
+    await runCopier(b.deps);
+    expect(b.store.fails).toHaveBeenCalledExactlyOnceWith(LINK, "folder_removed");
+  });
+
   it("before a link is refused for want of room, Google's own count is read again, whatever its age", async () => {
     const b = bench([{ do: "space" }]);
     await runCopier(b.deps);
@@ -693,6 +729,9 @@ describe("how a run ends", () => {
     await runCopier(b.deps);
     expect(b.store.looked).not.toHaveBeenCalled();
     expect(b.store.waits).toHaveBeenCalledExactlyOnceWith(LINK, false);
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: "DriveKeyRefusedError" }),
+    );
   });
 
   it("a fault of ours is reported, once the open copies are in", async () => {
