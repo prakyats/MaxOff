@@ -35,6 +35,20 @@ See "Checks" for the numbers. A production build reporting to a local listener, 
 opening and three taps make one request; no person, address or IP lookup in it; an error is still captured, with the
 member id only and amounts and emails removed.
 
+## Checks (22 Dec, this machine)
+- `pnpm check`'s parts: types, lint, format, unit (346 files, 3,752 tests), pgTAP (171 files, 9,185 tests), build, budgets:
+  all passed. First load against main: +0.2 KB on most routes, +0.1 on `/upload`; no budget raised.
+- Requests to the listener for the app's opening and three taps: **3 instead of 14**, none while a screen was opening; the
+  times' own is one request of 5.6 KB (8 times).
+- The privacy tests bite: without the batch's own scope two fail (the trace id is shared), without the scrubber one does.
+- `e2e/phone-speed.spec.ts`: 10 of 10 (five times, 1280 and 375 px).
+- The navigation specs that share the touched code (tap-feedback, refresh, pull-to-refresh, instant-skeleton, view-scroll,
+  phone-speed; 1280, 375 and 430 px): 122 passed, 53 not for that width, **1 failed**:
+  `tap-feedback.spec.ts:257` [mobile], the press seen in 141 ms, not under 100. **Not this branch's:** main fails it the
+  same way here. The same press, turn about on both builds: three browsers at once (the run's own load), main median
+  190 ms with 41 of 42 over the limit, this branch 179 ms with 42 of 42; one browser, main 73 ms with 1 of 16 over, this
+  branch 76 ms with 1 of 16. Nothing this branch adds runs on a press.
+
 ## Open
 - The day-after job's query is **not verified against Sentry** (no token here, and Sentry's docs don't show how a metric is
   named in a median). Its first run needs data in Sentry, so after the release.
