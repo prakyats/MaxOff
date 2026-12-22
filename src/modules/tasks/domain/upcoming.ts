@@ -98,6 +98,12 @@ export function eventLead(row: TaskListRow, today: ISODate): string | undefined 
   return event ? upcomingWhen(event, today) : undefined;
 }
 
+/** The Admin's Today: an event's day and time, "Today · 11 am – 1 pm" (they set the place). */
+export function eventDayTime(row: TaskListRow, today: ISODate): string | undefined {
+  const event = eventOf(row);
+  return event ? upcomingWhen({ ...event, location: null }, today) : undefined;
+}
+
 /**
  * An Upcoming row's one line: "Today · 2:00 pm – 4:00 pm · Riverside Cafe · Ravi Kumar" (day,
  * time, place, people; an empty part left out), no deadline.
@@ -163,10 +169,17 @@ export function upcomingWhen(event: EventTask, today: ISODate): string {
  * ("you"); null with nobody on it.
  */
 export function upcomingPeople(event: EventTask, nameOf: (id: string) => string): string | null {
-  if (event.assigneeIds.length === 0) return null;
-  const ids = [...event.assigneeIds].sort(
-    (a, b) => Number(b === event.primaryOwnerId) - Number(a === event.primaryOwnerId),
+  return namedPeople(
+    [...event.assigneeIds].sort(
+      (a, b) => Number(b === event.primaryOwnerId) - Number(a === event.primaryOwnerId),
+    ),
+    nameOf,
   );
+}
+
+/** "PShetty, Kiran +2": the first two by name, then how many more; null with nobody. */
+export function namedPeople(ids: readonly string[], nameOf: (id: string) => string): string | null {
+  if (ids.length === 0) return null;
   const named = ids.slice(0, PEOPLE_NAMED).map(nameOf).join(", ");
   const more = ids.length - PEOPLE_NAMED;
   return more > 0 ? `${named} +${more}` : named;

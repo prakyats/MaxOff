@@ -34,6 +34,7 @@ export function PendingClaimsGroup({
   claims,
   preview = false,
   waiting,
+  names,
 }: {
   claims: PendingClaim[];
   /**
@@ -43,6 +44,8 @@ export function PendingClaimsGroup({
   preview?: boolean;
   /** Each claim's waiting words on the Owner's Today, worked out on the server. */
   waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names?: Readonly<Record<string, string>>;
 }) {
   const router = useRouter();
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export function PendingClaimsGroup({
         noun={{ one: "claim", other: "claims" }}
         rows={claims.map((claim) => ({
           id: claim.id,
-          title: claim.memberName,
+          title: names?.[claim.memberId] ?? claim.memberName,
           avatar: {
             id: claim.memberId,
             name: claim.memberName,

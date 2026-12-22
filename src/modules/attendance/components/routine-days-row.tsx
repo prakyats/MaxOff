@@ -1,11 +1,13 @@
 "use client";
 
+import { UsersRoundIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { CompactLine, RowMark } from "@/core/ui/composites/compact-line";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import {
@@ -125,40 +127,26 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
         disabled={held}
         data-slot="routine-days-open"
         className={cn(
-          "pressable-row focus-visible:ring-ring flex items-center gap-3 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex items-center self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_WORDS,
         )}
       >
-        {/* The photos from `sm`: on a phone the words need the width beside "Approve all…". */}
-        <span className="hidden shrink-0 -space-x-2 sm:flex" aria-hidden>
-          {days.slice(0, 3).map((day) => (
-            <PersonAvatar
-              key={day.id}
-              person={{
-                id: day.memberId,
-                name: day.memberName,
-                avatarFileId: day.memberAvatarFileId ?? null,
-              }}
-              size={28}
-              className="ring-card ring-2"
-            />
-          ))}
-        </span>
-        {/* v3.2.1: two lines, as every Needs you row; never cut (at large text the words wrap). */}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span data-slot="routine-days-label" className="text-sm font-medium break-words">
-            {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
-          </span>
-          {error ? (
-            <span role="status" className="text-destructive text-sm break-words">
-              {error}
+        {/* Several people: one quiet mark in the photo's place. Who they are, and when each
+            started, is in the sheet, one tap in (owner 22 Dec 2026). */}
+        <CompactLine
+          lead={
+            <RowMark>
+              <UsersRoundIcon className="size-4" />
+            </RowMark>
+          }
+          title={
+            <span data-slot="routine-days-label">
+              {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
             </span>
-          ) : (
-            <span data-slot="routine-days-detail" className="text-muted-foreground text-sm">
-              Started on time · ready to approve
-            </span>
-          )}
-        </span>
+          }
+          detail={error}
+          detailError={error !== null}
+        />
       </button>
       <Button
         variant="secondary"

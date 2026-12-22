@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { describeEvent, describeHistoryDay, type HistoryDay } from "../domain/history";
 import {
   approvedLabel,
+  attendanceFacts,
   expectedToday,
   boardStatus,
   type PendingDay,
@@ -18,12 +19,6 @@ import {
   setHoursMembers,
   routineDaysLabel,
   summariseToday,
-  TODAY_CARD_COUNTS,
-  TODAY_CARD_LABELS,
-  TODAY_CARD_TONES,
-  TODAY_CARD_LINES,
-  TODAY_STRIP_COUNTS,
-  cardLineWords,
   todayBucket,
   type TodayDetailRow,
   todayPersonFromRow,
@@ -193,35 +188,54 @@ describe("summariseToday: the card and the board from one read", () => {
       yesterday,
     );
     expect(summary.counts).toMatchObject({ present: 3, absent: 1, end_not_recorded: 1 });
-    // The strip is the four groups, always, in one row (owner 2026-10-09): Not started · Waiting ·
-    // Present · On leave. The problem counts are red lines under it, only above zero.
-    expect(TODAY_STRIP_COUNTS).toEqual(["not_chosen", "waiting", "present", "on_leave"]);
-    expect(TODAY_CARD_LINES).toEqual(["absent", "end_not_recorded"]);
-    expect([...TODAY_STRIP_COUNTS, ...TODAY_CARD_LINES]).toEqual([...TODAY_CARD_COUNTS]);
-    expect(cardLineWords("absent", summary.counts.absent)).toBe("1 is absent today");
-    expect(cardLineWords("end_not_recorded", summary.counts.end_not_recorded)).toBe(
-      "1 didn't end their day yesterday",
-    );
-    expect(TODAY_CARD_LABELS.not_chosen).toBe("Not started");
-    expect(TODAY_CARD_LABELS.waiting).toBe("Waiting");
-    expect(TODAY_CARD_LABELS.end_not_recorded).toBe("End of day not recorded");
-    expect(TODAY_CARD_TONES).toEqual({
-      waiting: "attention",
-      not_chosen: "attention",
-      present: "neutral",
-      on_leave: "neutral",
-      absent: "danger",
-      end_not_recorded: "danger",
-    });
+    expect(attendanceFacts(summary, 0)).toEqual([
+      { key: "in", words: "0 in", tone: "neutral" },
+      { key: "not_chosen", words: "1 not started", tone: "attention" },
+      { key: "absent", words: "1 absent", tone: "danger" },
+      { key: "end_not_recorded", words: "1 didn't end yesterday", tone: "danger" },
+    ]);
   });
 
-  it("says each problem count as one red line, hidden at zero, plural right (owner 2026-10-09)", () => {
-    expect(cardLineWords("absent", 0)).toBeNull();
-    expect(cardLineWords("end_not_recorded", 0)).toBeNull();
-    expect(cardLineWords("absent", 1)).toBe("1 is absent today");
-    expect(cardLineWords("absent", 3)).toBe("3 are absent today");
-    expect(cardLineWords("end_not_recorded", 1)).toBe("1 didn't end their day yesterday");
-    expect(cardLineWords("end_not_recorded", 4)).toBe("4 didn't end their day yesterday");
+  describe("attendanceFacts (the Owner's Today, one line, owner 22 Dec 2026)", () => {
+    const counts = {
+      waiting: 0,
+      not_chosen: 0,
+      present: 0,
+      on_leave: 0,
+      absent: 0,
+      end_not_recorded: 0,
+    };
+    const words = (over: Partial<typeof counts>, more: { in?: number; late?: number } = {}) =>
+      attendanceFacts(
+        { isDayOff: false, counts: { ...counts, ...over }, in: more.in ?? 0 },
+        more.late ?? 0,
+      ).map((fact) => `${fact.words}${fact.tone === "neutral" ? "" : ` (${fact.tone})`}`);
+
+    it("says who is in, then only what is out of the ordinary", () => {
+      expect(words({}, { in: 11 })).toEqual(["11 in"]);
+      expect(words({ not_chosen: 5 }, { in: 6, late: 1 })).toEqual([
+        "6 in",
+        "5 not started (attention)",
+        "1 late",
+      ]);
+      expect(words({ absent: 2, end_not_recorded: 1 }, { in: 3 })).toEqual([
+        "3 in",
+        "2 absent (danger)",
+        "1 didn't end yesterday (danger)",
+      ]);
+      expect(words({})).toEqual(["0 in"]);
+    });
+
+    it("never repeats what the page says elsewhere: the days to approve, who is on leave", () => {
+      expect(words({ waiting: 4, on_leave: 2, present: 1 }, { in: 5 })).toEqual(["5 in"]);
+    });
+
+    it("says a day off, and counts only who came in", () => {
+      const off = (inToday: number) =>
+        attendanceFacts({ isDayOff: true, counts, in: inToday }, 0).map((fact) => fact.words);
+      expect(off(0)).toEqual(["Day off"]);
+      expect(off(2)).toEqual(["Day off", "2 in"]);
+    });
   });
 
   it("orders the board by what needs the Owner, then by name", () => {
@@ -614,14 +628,11 @@ describe("the day reads' rows, exactly as the RPCs answer them (decision 24, ame
     ).toMatchObject({ dayId: null, state: null, overtimeFlag: false, endNotRecorded: false });
   });
 
-  it("counts yesterday's rows on the card and draws them with yesterday's state", () => {
+  it("counts yesterday's rows and draws them with yesterday's state", () => {
     const today = [todayPersonFromRow(noDayRow)];
     const yesterday = [todayPersonFromRow(yesterdayRow)];
     const summary = summariseToday(today, false, yesterday);
     expect(summary.counts).toMatchObject({ not_chosen: 1, end_not_recorded: 1 });
-    expect(cardLineWords("end_not_recorded", summary.counts.end_not_recorded)).toBe(
-      "1 didn't end their day yesterday",
-    );
     // The board on that group: yesterday's day, waiting for the Owner.
     const board = summariseToday(yesterday, false).board;
     expect(board).toEqual([{ bucket: "waiting", people: yesterday }]);
@@ -725,7 +736,7 @@ describe("v3.2 Today: the routine days and the In count", () => {
       ],
       false,
     );
-    expect(summary.in).toEqual({ count: 2, awaiting: 1 });
+    expect(summary.in).toBe(2);
     expect(summary.counts.present).toBe(1);
     expect(summary.counts.not_chosen).toBe(1);
   });

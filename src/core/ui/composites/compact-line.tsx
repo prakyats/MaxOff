@@ -47,11 +47,6 @@ export function WaitingWords({
   );
 }
 
-/** "Waiting 3 days" → "3 days": in a row's second line the dot and colour say it is a wait. */
-function shortWaiting(label: string): string {
-  return label.replace(/^Waiting /, "");
-}
-
 /** The detail without the kind it starts with ("Leave · Sat 6 Dec" under the kind "Leave"). */
 function withoutKind(kind: string | undefined, detail: ReactNode): ReactNode {
   if (!kind || typeof detail !== "string") return detail;
@@ -60,84 +55,105 @@ function withoutKind(kind: string | undefined, detail: ReactNode): ReactNode {
 }
 
 /**
- * One Needs you row's words (v3.2.1, owner-approved sample, 2 Dec): two lines beside the person's
- * photo. Line 1: the name or title in full (cut with "…" only when it truly cannot fit). Line 2,
- * 14 px muted: the kind first ("Leave", "Expense", "Attendance"), then what and when, then, from a
- * day, the waiting chip ("1 day" amber, red from three). The row's one button sits beside both
- * lines. On the owner's 412 px phone the one-line row cut names to a letter ("R", "I…").
+ * One row of the Owner's Today, Needs you and Attention alike: **a name and the one fact that
+ * decides it** (owner 22 Dec 2026, the calm Today). A row from 26 rem wide (a laptop) is one line,
+ * the name on the left and the fact on the right beside the button; narrower (a phone, large text)
+ * the name comes first, in full up to two lines, then the fact. The fact is the kind and what
+ * ("Leave · Thu 24 – Sat 26"), a deadline ("Due Mon 21 Dec"), and a dot with words ("Waiting 1 day"
+ * amber, "17 h late" red). Everything else is one tap in.
  */
 export function CompactLine({
   kind,
   avatar,
+  lead,
   title,
   marker,
   detail,
   detailError = false,
   waiting,
+  person = false,
 }: {
   /** The row's kind first ("Leave"); left out, the row starts with its detail (v3.4). */
   kind?: string | undefined;
   avatar?: AvatarPerson | undefined;
+  /** In the photo's place when the row is not about one person (`RowMark`), so the names line up. */
+  lead?: ReactNode;
   title: ReactNode;
   marker?: ReactNode;
-  detail: ReactNode;
+  detail?: ReactNode;
   detailError?: boolean;
+  /** A dot and words: a wait (shown only from a day, amber; red from three), or what is wrong. */
   waiting?: ApprovalWaiting | undefined | null;
+  /** The title is a person's name: short, so where the row stacks the wait sits beside it. */
+  person?: boolean;
 }) {
   const bare = detailError ? detail : withoutKind(kind, detail);
   // A date, a time range and "·" never split across lines (owner's v6.5 walk, 20 Dec 2026).
   const hasWhat = bare !== "" && bare !== null && bare !== undefined;
   const what = typeof bare === "string" && hasWhat ? <KeepTogether text={bare} /> : bare;
-  const shownWaiting =
+  const wait =
     waiting && (waiting.tone !== "muted" || waiting.label === "Approved") ? waiting : null;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
-      {avatar ? <PersonAvatar person={avatar} size={28} /> : null}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span data-slot="approval-title" className="min-w-0 truncate text-sm font-medium">
+    <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+      {avatar ? <PersonAvatar person={avatar} size={28} /> : (lead ?? null)}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 @min-[26rem]/line:flex-nowrap">
+        <span
+          className={cn(
+            "flex min-w-0 items-center gap-1.5 @min-[26rem]/line:flex-1",
+            !person && "basis-full",
+          )}
+        >
+          <span
+            data-slot="approval-title"
+            className="line-clamp-2 min-w-0 text-sm font-medium break-words @min-[26rem]/line:line-clamp-1"
+          >
             {title}
           </span>
           {marker}
         </span>
-        <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
-          {/* Each part its own box, so a cut detail is clipped in its own place (never past the
-              row's edge), and keeps 4 rem: narrower (large text), it wraps under the kind. */}
-          {/* v3.4 (owner, from staging v3.2.1): an attendance row says its state and day first, with
-              no generic kind before them ("Absent (proposed) · Wed 2 Dec"): leave `kind` out (or ""). */}
-          {kind ? (
-            <span data-slot="approval-kind" className="shrink-0">
-              {kind}
-            </span>
-          ) : null}
-          {hasWhat ? (
-            <>
-              {kind ? (
-                <span aria-hidden className="shrink-0">
-                  ·
-                </span>
-              ) : null}
+        {kind || hasWhat ? (
+          <span
+            className={cn(
+              "text-muted-foreground min-w-0 text-sm break-words @min-[26rem]/line:shrink-0 @min-[26rem]/line:text-right",
+              // Two lines before an ellipsis (owner, v3.4); a refusal is always read in full.
+              !detailError && "line-clamp-2",
+              person &&
+                "order-last basis-full @min-[26rem]/line:order-none @min-[26rem]/line:basis-auto",
+              // The name keeps its share of the line beside a long fact.
+              wait ? "@min-[26rem]/line:max-w-[40%]" : "@min-[26rem]/line:max-w-[60%]",
+            )}
+          >
+            {kind ? <span data-slot="approval-kind">{kind}</span> : null}
+            {kind && hasWhat ? <span aria-hidden>{" · "}</span> : null}
+            {hasWhat ? (
               <span
                 data-slot={detailError ? "approval-error" : "approval-detail"}
                 role={detailError ? "status" : undefined}
-                className={cn(
-                  // Two lines before an ellipsis (owner, v3.4): the useful part is never cut first.
-                  "line-clamp-2 min-w-16 flex-1 basis-16 break-words",
-                  detailError && "text-destructive",
-                )}
+                className={cn(detailError && "text-destructive")}
               >
                 {what}
               </span>
-            </>
-          ) : null}
-          {shownWaiting ? (
-            <WaitingWords
-              waiting={{ ...shownWaiting, label: shortWaiting(shownWaiting.label) }}
-              className="shrink-0"
-            />
-          ) : null}
-        </span>
+            ) : null}
+          </span>
+        ) : null}
+        {wait ? <WaitingWords waiting={wait} className="shrink-0" /> : null}
       </span>
+    </span>
+  );
+}
+
+/**
+ * What stands in the photo's place when a row is not about one person (several people's days, the
+ * emails held back): a quiet mark of the photo's size (28 px), so every name starts on one edge.
+ */
+export function RowMark({ children }: { children: ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="row-mark"
+      className="bg-muted text-muted-foreground grid size-7 shrink-0 place-items-center rounded-full"
+    >
+      {children}
     </span>
   );
 }

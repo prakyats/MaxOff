@@ -1,15 +1,15 @@
 /**
- * The Team today card (v6.5; plan unit 10; the approved sample S1, 19 Dec 2026, amended 20 Dec), for
- * the Owner and Admins on Today: three counts (Free now, Booked today, On leave) and one line per
- * person, booked first by start ("Shoot 2:00 pm – 4:00 pm · booked by Asha"), then free ("Free from
- * 1:00 pm", "Free all day"), then away ("On leave", "Half day", "Leave requested"). Built from the
- * bookings and leave of `CrewSource` (v6.0: `member_availability()`), **never attendance**.
+ * The Team today card (v6.5; plan unit 10; the approved sample S1, 19 Dec 2026, amended 20 Dec; the
+ * calm Today, owner 22 Dec 2026), for the Owner and Admins on Today: one line per person, booked first
+ * by start ("2 – 4 pm · booked by Asha"), then free ("Free from 1 pm", "Free all day"), then away ("On
+ * leave", "Half day", "Leave requested"); on the card everyone free all day shares one line
+ * (`teamRows`). The names are the counts. Built from the bookings and leave of `CrewSource` (v6.0:
+ * `member_availability()`), **never attendance**.
  *
  * - Freelancers are never part of availability (owner, 20 Dec 2026): the caller leaves them out of
  *   `source.people`, as the calendar does.
- * - The Owner is never counted free or on leave (6b.2): named only when booked.
- * - A leave request still waiting is not free (v6.0 audit): its own "Leave requested" line, counted
- *   in no tile.
+ * - The Owner is never shown free or on leave (6b.2): named only when booked.
+ * - A leave request still waiting is not free (v6.0 audit): its own "Leave requested" line.
  *
  * Pure (ADR-0011).
  */
@@ -30,18 +30,15 @@ export type TeamLine = {
    * the type's colour dot says it; the type name goes to the tooltip and screen readers); else `text`.
    */
   card: string;
+  /** The Owner's card: a booking's time alone, "2 – 4 pm" (owner 22 Dec 2026); else `text`. */
+  when: string;
   /** A booking's type name ("Shoot / Site Visit"), for the card's tooltip; null for anything else. */
   typeName: string | null;
   /** The booking type's colour, for its dot; null for anything else. */
   color: string | null;
 };
 
-export type TeamToday = {
-  freeNow: number;
-  bookedToday: number;
-  onLeave: number;
-  lines: TeamLine[];
-};
+const FREE_ALL_DAY = "Free all day";
 
 /** Lines shown before "Show all N" (the rest open in place: a view control, no history). */
 export const TEAM_FIRST_LINES = 5;
@@ -57,9 +54,9 @@ function endOf(booking: CrewBooking): number {
   return booking.endAt ? Date.parse(booking.endAt) : Date.parse(booking.startAt) + HOUR_MS;
 }
 
-/** Inside a booking at `at` (an all-day booking is busy all day). */
-export function busyAt(bookings: readonly CrewBooking[], at: number): boolean {
-  return bookings.some((booking) => startOf(booking) <= at && at < endOf(booking));
+/** A line with no booking: the same words everywhere, no type and no dot. */
+function unbooked(words: string): Pick<TeamLine, "text" | "card" | "when" | "typeName" | "color"> {
+  return { text: words, card: words, when: words, typeName: null, color: null };
 }
 
 /** A short name for compact lists (`nameShortener`, core/lib/short-name); the name as given by default. */
@@ -78,7 +75,7 @@ export function teamToday(
   date: ISODate,
   now: Date,
   options: { shortName?: ShortName } = {},
-): TeamToday {
+): TeamLine[] {
   const at = now.getTime();
   const day = source.days[date];
   const byPerson = new Map<string, CrewBooking[]>();
@@ -95,13 +92,10 @@ export function teamToday(
   const booked: { line: TeamLine; start: number }[] = [];
   const free: { line: TeamLine; from: number }[] = [];
   const away: TeamLine[] = [];
-  let freeNow = 0;
-  let bookedToday = 0;
   for (const person of [...source.people, ...source.busyOnly]) {
     const bookings = [...(byPerson.get(person.id) ?? [])].sort((a, b) => startOf(a) - startOf(b));
     const kind = leave.get(person.id);
     const base = { memberId: person.id, name: person.name };
-    if (bookings.length > 0) bookedToday += 1;
     // The booking going on now, else the next one today.
     const named =
       bookings.find((booking) => startOf(booking) <= at && at < endOf(booking)) ??
@@ -121,68 +115,29 @@ export function teamToday(
           card: [bookingTime(named), byWords(named.by, options.shortName ?? asGiven)]
             .filter(Boolean)
             .join(" · "),
+          when: bookingTime(named),
           typeName: named.typeName ?? BOOKING_FALLBACK_TYPE,
           color: named.color,
         },
       });
-      if (
-        !owner.has(person.id) &&
-        kind === undefined &&
-        !requested.has(person.id) &&
-        !busyAt(bookings, at)
-      ) {
-        freeNow += 1;
-      }
       continue;
     }
     // The Owner is named only while booked (6b.2).
     if (owner.has(person.id)) continue;
     if (kind === "half") {
-      away.push({
-        ...base,
-        kind: "half",
-        text: "Half day",
-        card: "Half day",
-        typeName: null,
-        color: null,
-      });
+      away.push({ ...base, kind: "half", ...unbooked("Half day") });
     } else if (kind !== undefined) {
-      away.push({
-        ...base,
-        kind: "leave",
-        text: "On leave",
-        card: "On leave",
-        typeName: null,
-        color: null,
-      });
+      away.push({ ...base, kind: "leave", ...unbooked("On leave") });
     } else if (requested.has(person.id)) {
-      away.push({
-        ...base,
-        kind: "requested",
-        text: "Leave requested",
-        card: "Leave requested",
-        typeName: null,
-        color: null,
-      });
+      away.push({ ...base, kind: "requested", ...unbooked("Leave requested") });
     } else {
       // Booked earlier today and done: free from the end of the last one.
       const last = bookings.at(-1);
       const from = last ? endOf(last) : Number.NEGATIVE_INFINITY;
-      freeNow += 1;
       const freeWords = last
         ? `Free from ${compactTime(new Date(from).toISOString())}`
-        : "Free all day";
-      free.push({
-        from,
-        line: {
-          ...base,
-          kind: "free",
-          text: freeWords,
-          card: freeWords,
-          typeName: null,
-          color: null,
-        },
-      });
+        : FREE_ALL_DAY;
+      free.push({ from, line: { ...base, kind: "free", ...unbooked(freeWords) } });
     }
   }
   booked.sort((a, b) => a.start - b.start || byName(a.line, b.line));
@@ -192,12 +147,23 @@ export function teamToday(
   free.sort((a, b) => freeKey(a) - freeKey(b) || byName(a.line, b.line));
   const awayOrder = { leave: 0, half: 1, requested: 2, booked: 3, free: 3 } as const;
   away.sort((a, b) => awayOrder[a.kind] - awayOrder[b.kind] || byName(a, b));
-  return {
-    freeNow,
-    bookedToday,
-    onLeave: away.filter((line) => line.kind !== "requested").length,
-    lines: [...booked.map((entry) => entry.line), ...free.map((entry) => entry.line), ...away],
-  };
+  return [...booked.map((entry) => entry.line), ...free.map((entry) => entry.line), ...away];
+}
+
+/**
+ * The card's rows: everyone free all day shares one ("Free all day · Asha, Kiran, Ravi S"), in the
+ * place the first of them had; a booking, a later "Free from 4 pm", leave and a request keep a row
+ * each. One person alone keeps their own row.
+ */
+export type TeamRow = { key: string; line: TeamLine } | { key: string; free: TeamLine[] };
+
+export function teamRows(lines: readonly TeamLine[]): TeamRow[] {
+  const free = lines.filter((line) => line.kind === "free" && line.card === FREE_ALL_DAY);
+  if (free.length < 2) return lines.map((line) => ({ key: line.memberId, line }));
+  return lines.flatMap((line): TeamRow[] => {
+    if (!free.includes(line)) return [{ key: line.memberId, line }];
+    return line === free[0] ? [{ key: "free-all-day", free }] : [];
+  });
 }
 
 /** One row of `member_people_glance()` (v6.5), as the data layer gives it. */
@@ -222,21 +188,17 @@ export type PeopleGlance = {
  * freelancer; the Owner when not booked).
  */
 export function peopleToday(
-  team: TeamToday,
+  lines: readonly TeamLine[],
   glance: ReadonlyMap<string, PeopleGlance>,
   dayName: (date: ISODate) => string,
 ): Map<string, TeamLine> {
   const out = new Map<string, TeamLine>();
-  for (const line of team.lines) {
+  for (const line of lines) {
     const backOn = glance.get(line.memberId)?.backOn ?? null;
     out.set(
       line.memberId,
       line.kind === "leave" && backOn
-        ? {
-            ...line,
-            text: `On leave · back ${dayName(backOn)}`,
-            card: `On leave · back ${dayName(backOn)}`,
-          }
+        ? { ...line, ...unbooked(`On leave · back ${dayName(backOn)}`) }
         : line,
     );
   }

@@ -91,11 +91,17 @@ describe("loading.tsx coverage", () => {
     // 6.1 My Day: the strip first (ROADMAP 6.1), then a section of `TaskRow`s.
     expect(sourceOf("my-day")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("my-day")).toContain("TaskRowsSkeleton");
+    // The Crew's rows carry a third line: who is with them and what to hand in (22 Dec 2026).
+    expect(sourceOf("my-day")).toMatch(/<TaskRowsSkeleton [^>]*notes=\{2\}/);
     expect(sourceOf("my-day")).not.toContain(standIn);
-    // 6.2 / 6.3 Today: the Owner's approvals as one-line rows, then the attendance card (v3.2,
-    // advisor review of #190, M4); an Admin's strip and Needs you. The full board moved to its own
-    // drill-down (`today/people`), traced there.
-    expect(sourceOf("today")).toContain("TodayCardSkeleton");
+    // 6.2 / 6.3 Today, the calm rows (owner 22 Dec 2026): the Owner's approvals, his attendance and
+    // revenue lines, Team today and the week's agenda; an Admin's strip, Needs you and Client work.
+    // The full board moved to its own drill-down (`today/people`), traced there.
+    expect(sourceOf("today")).toContain("TodayAttendanceRowSkeleton");
+    expect(sourceOf("today")).toContain("TodayRevenueLineSkeleton");
+    expect(sourceOf("today")).toContain("TeamTodaySkeleton");
+    expect(sourceOf("today")).toContain('<ThisWeekSkeleton variant="agenda" />');
+    expect(sourceOf("today")).toContain("ClientWorkRowsSkeleton");
     expect(sourceOf("today")).toContain("ApprovalRowsSkeleton");
     expect(sourceOf("today")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("today")).not.toContain(standIn);

@@ -102,9 +102,9 @@ const HALF_WORDS = { morning: "morning off", afternoon: "afternoon off" } as con
  * 19 – Tue 20 Oct", "Half day · Fri 23 Oct", "Cancel leave · Mon 12 Oct", "Change to half day ·
  * Mon 12 Oct". The dates say how many days, so no count; short enough never to be cut short.
  */
-export function pendingLeaveDetail(request: PendingLeave): string {
+export function pendingLeaveDetail(request: PendingLeave, today?: string): string {
   if (request.pair) {
-    return `${pendingPairTitle(request.pair.compHalf)} · ${shortDates(request.startDate, request.endDate)}`;
+    return `${pendingPairTitle(request.pair.compHalf)} · ${shortDates(request.startDate, request.endDate, today)}`;
   }
   const kind =
     request.type === "half_day" && request.creditDays
@@ -116,11 +116,19 @@ export function pendingLeaveDetail(request: PendingLeave): string {
       ? `Change to ${kind.toLowerCase()}`
       : kind;
   const half = request.half ? ` (${HALF_WORDS[request.half]})` : "";
-  return `${what}${half} · ${shortDates(request.startDate, request.endDate)}`;
+  return `${what}${half} · ${shortDates(request.startDate, request.endDate, today)}`;
 }
 
-/** "Mon 12 Oct", "Mon 12 – Wed 14 Oct", or "Fri 30 Oct – Mon 2 Nov" across a month. */
-export function shortDates(startDate: string, endDate: string): string {
+/**
+ * "Mon 12 Oct", "Mon 12 – Wed 14 Oct", or "Fri 30 Oct – Mon 2 Nov" across a month. With `today`, the
+ * month is left out when it is this one ("Mon 12 – Wed 14": the Owner's Today, 22 Dec 2026).
+ */
+export function shortDates(startDate: string, endDate: string, today?: string): string {
+  const month = today?.slice(0, 7);
+  if (month !== undefined && startDate.startsWith(month) && endDate.startsWith(month)) {
+    const [from, to] = [startDate, endDate].map((date) => formatIST(istDayStart(date), "EEE d"));
+    return from === to ? `${from}` : `${from} – ${to}`;
+  }
   const start = istDayStart(startDate);
   if (startDate === endDate) return formatIST(start, "EEE d MMM");
   const end = formatIST(istDayStart(endDate), "EEE d MMM");

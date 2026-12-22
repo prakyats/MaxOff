@@ -8,6 +8,7 @@ import {
   type PeopleGlance,
   peopleToday,
   TEAM_FIRST_LINES,
+  teamRows,
   teamToday,
 } from "../domain/team-today";
 
@@ -65,18 +66,9 @@ describe("Team today (v6.5 S1)", () => {
     requested: ["arjun"],
   };
 
-  it("counts free now, booked today and on leave; a request is in no tile; the Owner never counted", () => {
-    const team = teamToday(source(day), DAY, NOW);
-    // Free now: Ravi (later), Kiran (done), Meera (all day). Not Tara (in a shoot), not Arjun (asked).
-    expect(team.freeNow).toBe(3);
-    expect(team.bookedToday).toBe(3);
-    // On leave: Divya and Isha's half day; Arjun's request is not leave.
-    expect(team.onLeave).toBe(2);
-  });
-
   it("orders booked by start, then free (free since earlier first), then away", () => {
     const team = teamToday(source(day), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
-    expect(team.lines.map((line) => [line.memberId, line.kind, line.text])).toEqual([
+    expect(team.map((line) => [line.memberId, line.kind, line.text])).toEqual([
       ["tara", "booked", "Shoot 1 – 3 pm · booked by Owner"],
       ["ravi", "booked", "Shoot 2 – 4 pm · booked by Asha"],
       ["kiran", "free", "Free from 11 am"],
@@ -85,13 +77,13 @@ describe("Team today (v6.5 S1)", () => {
       ["isha", "half", "Half day"],
       ["arjun", "requested", "Leave requested"],
     ]);
-    expect(team.lines[0]?.color).toBe(SHOOT);
-    expect(team.lines.find((line) => line.kind === "free")?.color).toBeNull();
+    expect(team[0]?.color).toBe(SHOOT);
+    expect(team.find((line) => line.kind === "free")?.color).toBeNull();
   });
 
   it("names the Owner only while booked; an all-day booking is busy all day", () => {
     const quiet = teamToday(source({ busy: [], leave: [] }), DAY, NOW);
-    expect(quiet.lines.map((line) => line.memberId)).not.toContain("owner");
+    expect(quiet.map((line) => line.memberId)).not.toContain("owner");
     const busy = teamToday(
       source({
         busy: [booking("owner", null, null, { typeName: "Meeting", by: "you" })],
@@ -100,44 +92,88 @@ describe("Team today (v6.5 S1)", () => {
       DAY,
       NOW,
     );
-    expect(busy.lines[0]).toMatchObject({
+    expect(busy[0]).toMatchObject({
       memberId: "owner",
       text: "Meeting All day · booked by you",
     });
-    expect(busy.freeNow).toBe(people.length);
-    expect(busy.bookedToday).toBe(1);
+    expect(busy.filter((line) => line.kind === "free")).toHaveLength(people.length);
   });
 
   it("a day with nothing: everyone free all day, by name; five lines first", () => {
     const team = teamToday(source(undefined, false), DAY, NOW);
-    expect(team.freeNow).toBe(people.length);
-    expect(team.lines.every((line) => line.text === "Free all day")).toBe(true);
-    expect(team.lines.map((line) => line.name)).toEqual([...people.map((p) => p.name)].sort());
+    expect(team).toHaveLength(people.length);
+    expect(team.every((line) => line.text === "Free all day")).toBe(true);
+    expect(team.map((line) => line.name)).toEqual([...people.map((p) => p.name)].sort());
     expect(TEAM_FIRST_LINES).toBe(5);
   });
 
   it("the card's words leave the type out; its name stays for the tooltip (owner 20 Dec 2026)", () => {
     const team = teamToday(source(day), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
-    const ravi = team.lines.find((line) => line.memberId === "ravi");
+    const ravi = team.find((line) => line.memberId === "ravi");
     expect(ravi?.card).toBe("2 – 4 pm · booked by Asha");
     expect(ravi?.typeName).toBe("Shoot");
     expect(ravi?.text).toBe("Shoot 2 – 4 pm · booked by Asha");
-    const kiran = team.lines.find((line) => line.memberId === "kiran");
+    const kiran = team.find((line) => line.memberId === "kiran");
     expect(kiran?.card).toBe(kiran?.text);
     expect(kiran?.typeName).toBeNull();
+  });
+
+  it("the Owner's words are the time alone, any other line its own words (owner 22 Dec 2026)", () => {
+    const when = teamToday(source(day), DAY, NOW).map((line) => [line.memberId, line.when]);
+    expect(when).toEqual([
+      ["tara", "1 – 3 pm"],
+      ["ravi", "2 – 4 pm"],
+      ["kiran", "Free from 11 am"],
+      ["meera", "Free all day"],
+      ["divya", "On leave"],
+      ["isha", "Half day"],
+      ["arjun", "Leave requested"],
+    ]);
   });
 
   it("names who booked it by the short name it is given (owner 20 Dec 2026)", () => {
     const clash = teamToday(source(day), DAY, NOW, {
       shortName: nameShortener(["Asha Nair", "Asha Rao"]),
     });
-    expect(clash.lines.find((line) => line.memberId === "ravi")?.text).toBe(
+    expect(clash.find((line) => line.memberId === "ravi")?.text).toBe(
       "Shoot 2 – 4 pm · booked by Asha N",
     );
     const asGiven = teamToday(source(day), DAY, NOW);
-    expect(asGiven.lines.find((line) => line.memberId === "ravi")?.text).toBe(
+    expect(asGiven.find((line) => line.memberId === "ravi")?.text).toBe(
       "Shoot 2 – 4 pm · booked by Asha Nair",
     );
+  });
+});
+
+describe("teamRows (everyone free all day on one line, owner 22 Dec 2026)", () => {
+  const rows = (day: CrewSource["days"][string]) =>
+    teamRows(teamToday(source(day, false), DAY, NOW)).map((row) =>
+      "free" in row ? row.free.map((line) => line.memberId) : row.line.memberId,
+    );
+
+  it("puts them where the first of them stood: after the booked and the ones free later", () => {
+    expect(
+      rows({
+        busy: [booking("ravi", "14:00", "16:00"), booking("kiran", "10:00", "11:00")],
+        leave: [["divya", "full"]],
+        requested: ["arjun"],
+      }),
+    ).toEqual(["ravi", "kiran", ["isha", "meera", "tara"], "divya", "arjun"]);
+  });
+
+  it("one person alone keeps their own line, and so does each person away", () => {
+    expect(
+      rows({
+        busy: [],
+        leave: people
+          .filter((person) => person.id !== "tara")
+          .map((person): [string, "full"] => [person.id, "full"]),
+      }),
+    ).toEqual(["tara", "arjun", "divya", "isha", "kiran", "meera", "ravi"]);
+  });
+
+  it("a day with nothing booked and nobody away is one line", () => {
+    expect(rows({ busy: [], leave: [] })).toHaveLength(1);
   });
 });
 

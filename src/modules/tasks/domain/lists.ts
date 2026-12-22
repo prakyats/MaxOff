@@ -310,7 +310,8 @@ export function waitedLabel(hours: number): string {
 
 /**
  * A row's second line: the deadline, whose it is and the client label ("Due Thu 1 Oct, 6:00 pm ·
- * Asha · Sharma Weddings"). The viewer's own task leaves their name out; a freelancer reads "Asha
+ * Asha · Sharma Weddings"). The viewer's own task leaves their name out, as does a row that names
+ * its people on another line (`peopleSaid`, My Day's "With Meera"); a freelancer reads "Asha
  * (freelancer)" (ADR-0013: the mark wherever a person is named).
  */
 export function rowMeta(
@@ -320,12 +321,13 @@ export function rowMeta(
     nameOf: (memberId: string) => string;
     engagementOf: (memberId: string) => Engagement | undefined;
     clientName: (clientId: string) => string | null;
+    peopleSaid?: boolean;
   },
   /** What leads in place of the deadline: an event's "Today · 2:00 pm – 4:00 pm · Studio" (v6.5 S2). */
   lead?: string,
 ): string {
   const parts = [lead ?? deadlineLabel(row.dueAt)];
-  if (row.primaryOwnerId !== context.viewerId) {
+  if (row.primaryOwnerId !== context.viewerId && !context.peopleSaid) {
     const name = context.nameOf(row.primaryOwnerId);
     parts.push(
       context.engagementOf(row.primaryOwnerId) === "freelance" ? `${name} (freelancer)` : name,

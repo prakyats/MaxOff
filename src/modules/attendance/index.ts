@@ -2,7 +2,7 @@
  * modules/attendance: the public API (ARCHITECTURE §3.1: `app → modules (index.ts only) → core`).
  * The working day (3b.1): the Start-day prompt the `(app)` layout mounts, the attendance strip,
  * Start day / End day, the attendance history and, since 2.4, the Owner's review: the Attendance
- * group of Approvals, today's card and people board.
+ * group of Approvals, today's line and people board.
  *
  * Client components are not exported here: a route imports them one file at a time from
  * `components/` (ADR-0011 amendment, task 2.8), because a barrel is not tree-shaken per route.
@@ -22,14 +22,12 @@ export {
   listEarlyLeaveRequests,
 } from "./data/hours";
 export {
-  afterEndLineWords,
   boardHoursDetail,
   canSetStayUntil,
   type EarlyLeaveRequest,
   type LateRule,
-  hoursTodayCounts,
+  lateToday,
   type HoursToday,
-  lateLineWords,
   type MonthHours,
   monthHoursCounts,
 } from "./domain/hours";
@@ -39,9 +37,8 @@ export {
   PersonRowsSkeleton,
   PersonTodayLine,
   PersonTodayLineSkeleton,
-  TodayAttendanceCard,
-  TodayBoardSkeleton,
-  TodayCardSkeleton,
+  TodayAttendanceRow,
+  TodayAttendanceRowSkeleton,
 } from "./components/today-board";
 export {
   countPendingDays,

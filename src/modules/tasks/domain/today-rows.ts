@@ -1,0 +1,91 @@
+import { addISTDays, formatIST, formatTime, type ISODate, toISTDate } from "@/core/time";
+
+import type { TaskListRow } from "./lists";
+import { activeAssignees, deadlineLabel } from "./task";
+import { namedPeople } from "./upcoming";
+
+/**
+ * A task's words on Today (owner 22 Dec 2026, the calm Today). **The Owner's**: its one fact, when it
+ * is due ("in the task approval tab, the task name is enough, and deadline"). **An Admin's**: when and
+ * who (`rowMeta` with `eventDayTime`). For both, the step, who handed it in, the client and the place
+ * are one tap in (the review panel, the task's page). **The Crew's** (My Day): everything they need to
+ * turn up and deliver, so the row also says who is with them and what to hand in. Pure (ADR-0011).
+ */
+
+/** "Due today, 6 pm", "Due tomorrow", "Due Mon 21 Dec": the hour matters only today. */
+export function dueFact(dueAt: string, today: ISODate): string {
+  const day = toISTDate(dueAt);
+  if (day === today) return `Due today, ${formatTime(dueAt)}`;
+  if (day === addISTDays(today, 1)) return "Due tomorrow";
+  return `Due ${formatIST(dueAt, "EEE d MMM")}`;
+}
+
+/** A task waiting for the Owner's approval: its deadline, and "late" when it was handed in late. */
+export function approvalFact(
+  task: { dueAt: string; lateReason: string | null },
+  today: ISODate,
+): string {
+  const due = dueFact(task.dueAt, today);
+  return task.lateReason ? `${due} · late` : due;
+}
+
+/**
+ * The Owner's own task due today: a meeting or a shoot says when it starts ("Today, 4:30 pm"; its
+ * deadline is when it ends), any other task its deadline ("Due today, 6 pm").
+ */
+export function ownTaskFact(row: Pick<TaskListRow, "dueAt" | "event">, today: ISODate): string {
+  const start = row.event?.date === today ? row.event.startAt : null;
+  return start ? `Today, ${formatTime(start)}` : dueFact(row.dueAt, today);
+}
+
+/**
+ * An Admin's task someone has not noted past the escalation: when it is, then whoever still has to
+ * note it, the longest waiting first ("Today · 11 am – 1 pm · Meera, Kiran +1"); the row's chip says
+ * for how long. `lead` is an event's day and time (`eventDayTime`).
+ */
+export function notNotedMeta(
+  row: Pick<TaskListRow, "dueAt">,
+  waitingOn: readonly { memberId: string }[],
+  nameOf: (memberId: string) => string,
+  lead: string | undefined,
+): string {
+  const who = namedPeople(
+    waitingOn.map((person) => person.memberId),
+    nameOf,
+  );
+  return [lead ?? deadlineLabel(row.dueAt), who].filter(Boolean).join(" · ");
+}
+
+/**
+ * "With Meera, Kiran" on a Crew member's own task: everyone else on it by first name, whoever marks
+ * it done first; null when they are alone on it. `nameOf` gives null for someone whose name the
+ * reader's directory does not have, and they are left out. `besides`: people the row names already.
+ */
+export function withPeople(
+  row: Pick<TaskListRow, "assignees" | "primaryOwnerId">,
+  besides: ReadonlySet<string>,
+  nameOf: (memberId: string) => string | null,
+): string | null {
+  const others = activeAssignees(row.assignees)
+    .filter((who) => !besides.has(who.memberId))
+    .sort(
+      (a, b) =>
+        Number(b.memberId === row.primaryOwnerId) - Number(a.memberId === row.primaryOwnerId),
+    )
+    .flatMap((who) => nameOf(who.memberId) ?? []);
+  return others.length > 0 ? `With ${others.join(", ")}` : null;
+}
+
+/** How much of a task's brief its row carries (two lines of it show; the page has it whole). */
+export const ROW_BRIEF_MAX = 240;
+
+/** A task's description as its row says it: one run of words, cut at a whole word; null when empty. */
+export function rowBrief(description: string | null): string | null {
+  const words = (description ?? "").replace(/\s+/g, " ").trim();
+  if (words === "") return null;
+  if (words.length <= ROW_BRIEF_MAX) return words;
+  const cut = words.slice(0, ROW_BRIEF_MAX);
+  const space = cut.lastIndexOf(" ");
+  // Never half a character: a cut through an emoji leaves its first half at the end.
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:.–\uD800-\uDBFF-]+$/, "")}…`;
+}

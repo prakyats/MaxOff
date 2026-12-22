@@ -1,20 +1,26 @@
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { APPROVAL_ROW_MIN_H, LIST_ROW_MIN_H } from "./row-metrics";
+import {
+  APPROVAL_ROW_BUTTON,
+  APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
+  LIST_ROW_MIN_H,
+} from "./row-metrics";
 
 /**
  * Compact approval rows (`ApprovalGroup` with `layout="rows"`, the Owner's Today) while the screen
- * loads: the same list box, the same row height, the kind label and title on the first line, the
- * two meta lines (what and when; how long it has waited) under it, and the one outlined button
- * beside them (44px on a phone, 32px from `md`).
+ * loads: the same list box, the same row height and the same line (`CompactLine`): the photo, the
+ * name and its one fact, on one line from 26 rem and the fact under the name on a phone, then the
+ * one outlined button (44px on a phone, 32px from `md`).
  */
 export function ApprovalRowsSkeleton({
   rows = 2,
   avatars = false,
 }: {
   rows?: number;
-  /** The person's 20 px photo before the name (#89). */
+  /** The person's 28 px photo before the name (#89). */
   avatars?: boolean;
 }) {
   return (
@@ -46,18 +52,26 @@ export function ApprovalRowSkeletons({
       key={i}
       aria-hidden
       data-slot="loading-approval-row"
-      className={cn("flex min-w-0 items-center gap-3 pr-4", APPROVAL_ROW_MIN_H)}
+      className={cn(
+        "flex min-w-0 items-center gap-x-3 pr-4",
+        APPROVAL_ROW_MIN_H,
+        APPROVAL_ROW_WRAP,
+      )}
     >
-      {/* v3.2.1: a Needs you row's two lines (`CompactLine`): the 28 px photo, the name over the
-          kind and detail. */}
-      <div className="flex min-w-0 flex-1 items-center gap-3 py-2 pl-4">
-        {avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-0.5">
-          <Skeleton className="h-3.5 w-32 max-w-full" />
-          <Skeleton className="h-3.5 w-40 max-w-full" />
-        </div>
+      <div className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
+        <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+          {avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null}
+          <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton className="h-3.5 w-20 max-w-full" />
+            </span>
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton className="h-3.5 w-36 max-w-full" />
+            </span>
+          </span>
+        </span>
       </div>
-      <Skeleton className="h-11 w-20 shrink-0 rounded-lg" />
+      <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
     </li>
   ));
 }

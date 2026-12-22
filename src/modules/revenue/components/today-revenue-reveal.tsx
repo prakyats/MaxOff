@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { getInBackground } from "@/core/http/background";
 
-import { type MonthTotals, todayRevenueHeadline, todayRevenueSub } from "../domain/today";
+import type { MonthTotals } from "../domain/today";
 
-import { TodayRevenueFailed, TodayRevenueLoading, TodayRevenueToggle } from "./today-revenue-parts";
+import { TodayRevenueRow } from "./today-revenue-parts";
 
 type View =
   | { kind: "masked" }
@@ -21,7 +21,7 @@ type View =
  * (`GET /api/revenue/month-totals`, `finance.view`, never cached) with a loading bar in the line's
  * box; a second tap masks them again and a third shows them without another request. A view
  * control: no history entry, nothing kept (a reload starts masked). A read that fails says so in
- * the same box, muted, beside "Open Revenue"; no amount is in any message.
+ * the same box, muted, and the next tap asks again; no amount is in any message.
  */
 export function TodayRevenueReveal({
   today,
@@ -51,26 +51,15 @@ export function TodayRevenueReveal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (view.kind === "loading") return <TodayRevenueLoading />;
-  if (view.kind === "failed") return <TodayRevenueFailed onRetry={read} />;
-  if (view.kind === "shown") {
-    return (
-      <TodayRevenueToggle
-        words={todayRevenueHeadline(today, view.totals)}
-        sub={todayRevenueSub(view.totals)}
-        shown
-        onPress={() => setView({ kind: "hidden", totals: view.totals })}
-      />
-    );
-  }
   return (
-    <TodayRevenueToggle
-      words={todayRevenueHeadline(today, null)}
-      sub={todayRevenueSub(null)}
-      shown={false}
-      onPress={() =>
-        view.kind === "hidden" ? setView({ kind: "shown", totals: view.totals }) : read()
-      }
+    <TodayRevenueRow
+      today={today}
+      state={view.kind === "hidden" ? { kind: "masked" } : view}
+      onPress={() => {
+        if (view.kind === "shown") setView({ kind: "hidden", totals: view.totals });
+        else if (view.kind === "hidden") setView({ kind: "shown", totals: view.totals });
+        else read();
+      }}
     />
   );
 }

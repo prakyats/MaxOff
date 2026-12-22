@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
-import { ProgressBar } from "@/core/ui/progress/segmented-meter";
 
 import { readyToMarkDone } from "../domain/deliverable";
-import { itemMeter } from "../domain/progress";
 import type { ItemView } from "../domain/views";
 
 import { ItemSheet, type ItemPermissions } from "./item-sheet";
@@ -21,29 +19,36 @@ const noChanges = () => () => {};
 
 export type TodayItem = {
   view: ItemView;
-  /** "Monthly reels · Sharma Weddings". */
+  /** The client on Today ("Sharma Weddings"), the project on a client's own page. */
   where: string;
+  /** Today: the project, the first fact of the sheet a tap opens. */
+  project?: string;
   href: string;
 };
 
 /**
  * The Admin's **Client work** on Today (7.3; PRODUCT §4.7, kickoff 7 decision 19): the items
- * overdue or due this week, oldest first (the server sends at most five), each with its own stages
- * in miniature (6b.11 (5)). Each row has one quiet action (N5, UX review 2026-10-21: no Mark done
- * at 0/6): **Next: ‹stage›** while stages are left, a one-tap tick of that stage with Undo (as the
- * project page's rows), and once every stage is ticked (or there are none) one neutral
- * **Mark done**, instant with the 6-second Undo (a delayed send, flushed when the app is hidden or
- * left, as Approvals' Approve; done is the approval since amendment D3), and a tap on the row
- * opens the item sheet (its own stages, notes, last change) with a way to the project; the sheet's
- * Mark done takes the same Undo. A row stays, faded, until the server's refreshed list arrives. Loaded after
- * the page (`today/client-work-lazy.tsx`): Today's first load never grows (ARCHITECTURE §19).
+ * overdue or due this week, oldest first (the server sends at most five). A row is **the
+ * deliverable, its client and when** (owner 22 Dec 2026: "name, when and who") with one quiet action
+ * (N5, UX review 2026-10-21: no Mark done at 0/6): **Next: ‹stage›** while stages are left, a
+ * one-tap tick of that stage with Undo (as the project page's rows), and once every stage is ticked
+ * (or there are none) one neutral **Mark done**, instant with the 6-second Undo (a delayed send,
+ * flushed when the app is hidden or left, as Approvals' Approve; done is the approval since
+ * amendment D3). A tap on the row opens the item sheet: its project, its stages with how many are
+ * done, its notes and last change, and a way to the project; the sheet's Mark done takes the same
+ * Undo. A row stays, faded, until the server's refreshed list arrives. `more` is the list's last row
+ * ("See all 8"). Loaded after the page (`today/client-work-lazy.tsx`): Today's first load never
+ * grows (ARCHITECTURE §19).
  */
 export function TodayClientWork({
   items,
   permissions,
+  more = null,
 }: {
   items: readonly TodayItem[];
   permissions: ItemPermissions;
+  /** The list's last row, an `<li>` drawn by the page (a `LinkRow`); null when all are shown. */
+  more?: ReactNode;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // The Next tick on its way (N5): its button waits.
@@ -75,7 +80,6 @@ export function TodayClientWork({
       >
         {items.map((item) => {
           const waiting = held.has(item.view.id);
-          const meter = itemMeter(item.view);
           return (
             <li
               key={item.view.id}
@@ -103,20 +107,6 @@ export function TodayClientWork({
                     </>
                   ) : null}
                 </span>
-                {meter.total > 0 ? (
-                  // The deliverable's own stages in miniature (6b.11 (5)).
-                  <span className="mt-0.5 flex items-center gap-2 text-xs">
-                    <ProgressBar
-                      counts={meter}
-                      label={`Stages ${meter.done} of ${meter.total} ticked`}
-                      slot="today-item-meter"
-                      className="w-20 shrink-0"
-                    />
-                    <span className="text-muted-foreground tabular-nums">
-                      {meter.done}/{meter.total}
-                    </span>
-                  </span>
-                ) : null}
               </button>
               {permissions.tick ? (
                 <RowAction
@@ -133,6 +123,7 @@ export function TodayClientWork({
             </li>
           );
         })}
+        {more}
       </ul>
       <ItemSheet
         item={open?.view ?? null}
@@ -140,6 +131,7 @@ export function TodayClientWork({
         open={open !== null}
         onOpenChange={(next) => (next ? null : setOpenId(null))}
         onMarkDone={(item) => start(item.id, item.title)}
+        {...(open?.project ? { projectName: open.project } : {})}
         {...(open ? { projectHref: open.href } : {})}
       />
     </>

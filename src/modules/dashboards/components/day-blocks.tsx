@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { RowMark } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { ListRow } from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
@@ -20,9 +21,9 @@ import {
   riskWords,
   RISKS_SHOWN,
 } from "../domain/today";
-import { dueWhen, SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
+import { agendaWords, SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
 
-import { DashSection, LinkRow, RowList, ShowFirst } from "./blocks";
+import { DashSection, FactRow, LinkRow, RowList, ShowFirst } from "./blocks";
 
 /**
  * The dashboards' day blocks (6A): event rows, the risk rows, "This week" and the clients'
@@ -112,13 +113,9 @@ function riskRow(
   // Only a task's row waits for the tab's prefetch (`tab-prefetch-gate.ts`).
   const waitForTab = words.href.startsWith("/tasks/") ? context.waitForTab : undefined;
   const face = context.faceOf?.(riskPersonId(risk) ?? "");
-  const key =
-    "taskId" in risk
-      ? `${risk.kind}-${risk.taskId}-${"memberId" in risk ? risk.memberId : ""}`
-      : `${risk.kind}-${risk.memberId}`;
   return (
     <ListRow
-      key={key}
+      key={riskKey(risk)}
       slot="risk-row"
       data={{ "data-kind": words.icon }}
       href={words.href}
@@ -138,6 +135,12 @@ function riskRow(
   );
 }
 
+function riskKey(risk: Risk): string {
+  return "taskId" in risk
+    ? `${risk.kind}-${risk.taskId}-${"memberId" in risk ? risk.memberId : ""}`
+    : `${risk.kind}-${risk.memberId}`;
+}
+
 /** Whom a risk is about: the person whose photo leads its row. */
 function riskPersonId(risk: Risk): string | null {
   switch (risk.kind) {
@@ -152,13 +155,11 @@ function riskPersonId(risk: Risk): string | null {
 }
 
 /**
- * Overdue and risks (the Owner, decision 6) or Issues (an Admin, decision 10): rows, the first
- * five, then "See all". The emails-held row (the Owner, decision 23) follows, outside the five.
+ * An Admin's Issues (decision 10): rows with their reason in words, the first five, then "See all".
+ * The Owner's own list is `AttentionRows`.
  */
 export function RiskRows({
   risks,
-  held,
-  empty,
   label,
   slot,
   nameOf,
@@ -168,10 +169,6 @@ export function RiskRows({
   waitForTab,
 }: {
   risks: readonly Risk[];
-  /** The Owner's held emails; null for an Admin. */
-  held: HeldEmails | null;
-  /** What shows when there is no row at all (null: the section is hidden by the caller). */
-  empty: ReactNode;
   label: string;
   slot: string;
   nameOf: (id: string) => string;
@@ -182,56 +179,125 @@ export function RiskRows({
   /** A task row's prefetch waits for this tab's (Today: "/tasks", `tab-prefetch-gate.ts`). */
   waitForTab?: string;
 }) {
-  const line = held ? heldEmailsLine(held) : null;
-  if (risks.length === 0 && !line) return <>{empty}</>;
   const context = { nameOf, faceOf, today, now, waitForTab };
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {risks.length > 0 ? (
-        <ShowFirst
-          rows={risks.map((risk) => riskRow(risk, context))}
-          shown={RISKS_SHOWN}
-          label={label}
-          slot={slot}
-        />
-      ) : null}
-      {line ? (
-        <RowList label="Emails held back">
-          <LinkRow
-            href="/settings/thresholds"
-            slot="risk-emails-held"
-            icon={<MailWarningIcon className="size-4" aria-hidden />}
-            title={line.title}
-            detail={line.detail}
-          />
-        </RowList>
-      ) : null}
-    </div>
+    <ShowFirst
+      rows={risks.map((risk) => riskRow(risk, context))}
+      shown={RISKS_SHOWN}
+      label={label}
+      slot={slot}
+    />
   );
 }
 
 /**
- * The Owner's "This week" (the Today refresh, owner 2026-10-09, in the detailed layout of his
- * final note): `weekBlocks`' day blocks, each a heading ("Today", "Wed 14 Oct") over its rows, a
- * time on the left ("All day", "11:49 am", "Due") and the words on the right, each row opening
- * its task (an event) or the calendar's day; "See the week" only when rows were left out. The
- * section's header carries "Calendar ›" (`CalendarHeaderLink`); no separate calendar card.
+ * The Owner's Attention (v3.2; owner 22 Dec 2026, the calm Today): **one card, one line a row**, a
+ * name and what is wrong with it. First each Admin behind on deliverables ("Vikram's clients · 2
+ * overdue", opening By Admin), then the late tasks ("17 h late"), the ones not noted, leave clashes
+ * and who can't be reached, and last the emails held back. Whom a task is about is their photo; who
+ * else is on it, the client and the rest are one tap in. The first five risks, then "See all".
  */
-/** Which rows carry a chip: every deadline ("Due"), or only the exceptions (the Owner's Today, v3.2). */
-export type WeekChips = "every-deadline" | "exceptions";
+export function AttentionRows({
+  ownerId,
+  behind,
+  risks,
+  held,
+  nameOf,
+  faceOf,
+  today,
+  now,
+  waitForTab,
+}: {
+  /** The viewer: "Your clients" (`adminId` null) is led by their own photo. */
+  ownerId: string;
+  behind: readonly { adminId: string | null; overdue: number }[];
+  risks: readonly Risk[];
+  held: HeldEmails | null;
+  /** Each person as the page's lists name them: the first name (`core/lib/short-name`). */
+  nameOf: (id: string) => string;
+  faceOf: (id: string) => AvatarPerson | undefined;
+  today: ISODate;
+  now: Date;
+  waitForTab?: string;
+}) {
+  const emails = held ? heldEmailsLine(held) : null;
+  const rows = [
+    ...behind.map((row) => (
+      <FactRow
+        key={`behind-${row.adminId ?? "yours"}`}
+        slot="today-behind-row"
+        href="/reports/client-work?view=admin"
+        person={faceOf(row.adminId ?? ownerId)}
+        personNamed
+        title={row.adminId === null ? "Your clients" : `${nameOf(row.adminId)}'s clients`}
+        alert={{ label: `${row.overdue} overdue`, tone: "danger" }}
+      />
+    )),
+    ...risks.map((risk) => {
+      const words = riskWords(risk, { nameOf, today, now });
+      return (
+        <FactRow
+          key={riskKey(risk)}
+          slot="risk-row"
+          kind={words.icon}
+          href={words.href}
+          waitForTab={words.href.startsWith("/tasks/") ? waitForTab : undefined}
+          person={faceOf(riskPersonId(risk) ?? "")}
+          // The person is the title, or named in a clash's own words.
+          personNamed={risk.kind === "unreachable" || risk.kind === "on_leave"}
+          title={words.title}
+          alert={{ label: words.fact, tone: words.tone }}
+        />
+      );
+    }),
+    ...(emails
+      ? [
+          <FactRow
+            key="emails"
+            slot="risk-emails-held"
+            href="/settings/thresholds"
+            lead={
+              <RowMark>
+                <MailWarningIcon className="size-4" />
+              </RowMark>
+            }
+            title={emails.title}
+            fact={emails.fact}
+          />,
+        ]
+      : []),
+  ];
+  return (
+    <ShowFirst
+      rows={rows}
+      shown={behind.length + RISKS_SHOWN}
+      label="Attention"
+      slot="today-risk-rows"
+    />
+  );
+}
 
+/** How the week is drawn: the Crew's rows in full, or Today's agenda (when, and the name). */
+export type WeekVariant = "full" | "agenda";
+
+/**
+ * "This week" (the Today refresh, owner 2026-10-09): `weekBlocks`' day blocks in one card, each a
+ * heading ("Today", "Wed 14 Oct") over its rows, each row opening its task (an event, a deadline) or
+ * the calendar's day; then "See the week", the card's last row, only when rows were left out.
+ */
 export function WeekBlocks({
   blocks,
   hidden,
-  chips = "every-deadline",
+  variant = "full",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
   hidden: number;
-  chips?: WeekChips;
+  variant?: WeekVariant;
   /** A task row's prefetch waits for this tab's (Today: "/tasks", `tab-prefetch-gate.ts`). */
   waitForTab?: string | undefined;
 }) {
+  const agenda = variant === "agenda";
   return (
     <div className="flex min-w-0 flex-col gap-2" data-slot="week-blocks">
       <ul
@@ -245,20 +311,31 @@ export function WeekBlocks({
             data-date={block.date}
             className="flex flex-col"
           >
-            <div className="flex min-h-9 items-center px-4 pt-2 text-xs font-semibold">
+            <div className={WEEK_HEADING}>
               <span data-slot="week-day-label">{block.label}</span>
             </div>
-            <ul className="flex flex-col pb-1">
+            <ul className={cn("flex flex-col", agenda ? "pb-1.5" : "pb-1")}>
               {block.rows.map((row) => (
                 <li key={row.key} data-slot="week-row" data-kind={row.kind}>
-                  <WeekRowLink row={row} chips={chips} waitForTab={waitForTab} />
+                  <WeekRowLink row={row} agenda={agenda} waitForTab={waitForTab} />
                 </li>
               ))}
             </ul>
           </li>
         ))}
+        {agenda && hidden > 0 ? (
+          <li data-slot="today-see-the-week">
+            <Link
+              href={SEE_THE_WEEK_HREF}
+              className="pressable-row focus-visible:ring-ring text-muted-foreground flex min-h-11 items-center justify-between gap-3 px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            >
+              See the week
+              <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
+            </Link>
+          </li>
+        ) : null}
       </ul>
-      {hidden > 0 ? (
+      {!agenda && hidden > 0 ? (
         <RowList label="The rest of the week">
           <LinkRow href={SEE_THE_WEEK_HREF} slot="today-see-the-week" title="See the week" tab />
         </RowList>
@@ -267,89 +344,32 @@ export function WeekBlocks({
   );
 }
 
-/** v3.2: an exception's chip words and tone (the colour rule: red only for overdue). */
-const EXCEPTION_CHIP = {
-  overdue: { label: "Overdue", tone: "danger" },
-  leave: { label: "On leave", tone: "attention" },
-  holiday: { label: "Holiday", tone: "neutral" },
-} as const;
+/** A day's heading, shared with its skeleton. */
+const WEEK_HEADING = "flex min-h-9 items-center px-4 pt-2 text-xs font-semibold";
+/** A full row's box, and an agenda line's (44 px to tap on a phone, 32 px on a laptop). */
+const WEEK_ROW = "flex min-h-11 items-center gap-3 px-4 py-1.5 text-sm";
+const AGENDA_ROW = "flex min-h-11 items-start gap-2 px-4 py-3 text-sm md:min-h-8 md:py-1.5";
+/** An agenda line's time column: "Due 11:30 am" on one line. */
+const AGENDA_WHEN = "w-17 shrink-0";
 
 /**
- * One row of a day: an event or a deadline drills into its task; the rest open the calendar
- * (another tab). `chips`: "every-deadline" (a "Due" chip on each deadline, PP-today-4) or, on the
- * Owner's Today since v3.2, "exceptions" (a chip only for overdue, on leave or a holiday; a plain
- * deadline shows its time only). v3.2 fix: › never wraps onto a line of its own (a laptop's narrow
- * column); the chip wraps under the title instead when the line is short.
+ * One row of a day: an event or a deadline drills into its task; the rest open the calendar (another
+ * tab). The ›, where there is one, never wraps onto a line of its own (a laptop's narrow column).
  */
 function WeekRowLink({
   row,
-  chips,
+  agenda,
   waitForTab,
 }: {
   row: WeekRow;
-  chips: WeekChips;
+  agenda: boolean;
   waitForTab: string | undefined;
 }) {
-  const owner = chips === "exceptions";
-  const chip = owner
-    ? row.exception === "leave" && row.leave?.kind === "half_day"
-      ? ({ label: "Half day", tone: "attention" } as const)
-      : row.exception
-        ? EXCEPTION_CHIP[row.exception]
-        : null
-    : row.kind === "due"
-      ? ({ label: "Due", tone: "attention" } as const)
-      : null;
-  // v3.2.1 (owner-approved sample): on the Owner's Today one row per item, time | name or title |
-  // one chip: a leave row is the person (its span's end under it), never "X on leave" beside an
-  // "On leave" chip; a deadline's time column says "Due 6 pm".
-  const when = owner && row.kind === "due" ? dueWhen(row.when) : row.when;
-  const title = owner && row.leave ? row.leave.who : row.title;
-  const detail = owner && row.leave ? row.leave.until : row.detail;
-  const content = (
-    <>
-      <span
-        data-slot="week-row-when"
-        className={cn(
-          "text-muted-foreground shrink-0 text-xs tabular-nums",
-          owner ? "w-20" : "w-16",
-        )}
-      >
-        {when}
-      </span>
-      {/* The title and its chip share the flexible part: the chip sits on the title's line while
-          the title keeps 8 rem, and wraps under it when not (a narrow column, large text); the ›
-          never wraps. */}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
-          <span data-slot="week-row-title" className="font-medium break-words">
-            {title}
-          </span>
-          {detail ? (
-            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-              {detail}
-            </span>
-          ) : null}
-        </span>
-        {chip ? (
-          <span
-            data-slot="week-row-chip"
-            data-exception={row.exception ?? "due"}
-            className="shrink-0"
-          >
-            <StatusBadge status={row.exception ?? "due"} tone={chip.tone} label={chip.label} />
-          </span>
-        ) : null}
-      </span>
-      <ChevronRightIcon
-        data-slot="week-row-chevron"
-        className="text-muted-foreground size-4 shrink-0"
-        aria-hidden
-      />
-    </>
+  const content = agenda ? <AgendaWords row={row} /> : <FullWords row={row} />;
+  const className = cn(
+    "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+    agenda ? AGENDA_ROW : WEEK_ROW,
   );
-  const className =
-    "focus-visible:ring-ring flex min-h-11 items-center gap-3 px-4 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
   return row.kind === "event" || row.kind === "due" ? (
     <DrillLink href={row.href} className={className} {...(waitForTab ? { waitForTab } : {})}>
       {content}
@@ -361,34 +381,90 @@ function WeekRowLink({
   );
 }
 
+/** The Crew's row: the time, the title over its place and client, a "Due" chip on a deadline, ›. */
+function FullWords({ row }: { row: WeekRow }) {
+  return (
+    <>
+      <span
+        data-slot="week-row-when"
+        className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums"
+      >
+        {row.when}
+      </span>
+      {/* The title and its chip share the flexible part: the chip sits on the title's line while
+          the title keeps 8 rem, and wraps under it when not (a narrow column, large text). */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
+          <span data-slot="week-row-title" className="font-medium break-words">
+            {row.title}
+          </span>
+          {row.detail ? (
+            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
+              {row.detail}
+            </span>
+          ) : null}
+        </span>
+        {row.kind === "due" ? (
+          <span data-slot="week-row-chip" className="shrink-0">
+            <StatusBadge status="due" tone="attention" label="Due" />
+          </span>
+        ) : null}
+      </span>
+      <ChevronRightIcon
+        data-slot="week-row-chevron"
+        className="text-muted-foreground size-4 shrink-0"
+        aria-hidden
+      />
+    </>
+  );
+}
+
+/** Today's agenda line (owner 22 Dec 2026: "a task name is enough"): when, then the name. */
+function AgendaWords({ row }: { row: WeekRow }) {
+  const { when, title } = agendaWords(row);
+  return (
+    <>
+      <span
+        data-slot="week-row-when"
+        className={cn("text-muted-foreground pt-0.5 text-xs tabular-nums", AGENDA_WHEN)}
+      >
+        {when}
+      </span>
+      <span data-slot="week-row-title" className="line-clamp-2 min-w-0 flex-1 break-words">
+        {title}
+      </span>
+    </>
+  );
+}
+
 /**
- * "This week" as a section (FINAL 8, major change 1): the day blocks under the heading, with
- * "Calendar ›" beside it. Nothing at all when the week holds nothing (FINAL 1: an empty section
- * takes no heading).
+ * "This week" as a section (FINAL 8, major change 1): the day blocks under the heading. The Crew's
+ * has "Calendar ›" beside it; Today's agenda ends in "See the week" instead when there is more, and
+ * Team today beside it has the Calendar. Nothing at all when the week holds nothing (FINAL 1: an
+ * empty section takes no heading).
  */
 export function ThisWeek({
   blocks,
   hidden,
   slot = "today-events",
-  chips,
+  variant = "full",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
   hidden: number;
   slot?: string;
-  chips?: WeekChips;
+  variant?: WeekVariant;
   /** Its task rows' prefetch waits for this tab's (Today only, `tab-prefetch-gate.ts`). */
   waitForTab?: string;
 }) {
   if (blocks.length === 0) return null;
   return (
-    <DashSection title="This week" slot={slot} action={<CalendarHeaderLink />}>
-      <WeekBlocks
-        blocks={blocks}
-        hidden={hidden}
-        {...(chips ? { chips } : {})}
-        waitForTab={waitForTab}
-      />
+    <DashSection
+      title="This week"
+      slot={slot}
+      action={variant === "agenda" ? undefined : <CalendarHeaderLink />}
+    >
+      <WeekBlocks blocks={blocks} hidden={hidden} variant={variant} waitForTab={waitForTab} />
     </DashSection>
   );
 }
@@ -444,87 +520,56 @@ export function DayColumns({
   );
 }
 
-/**
- * The Owner's Today, Attention: each Admin behind on deliverables (v3.2, v3.1's By Admin rule;
- * v3.2.1: the risk rows' two-line shape). Line 1 "Ravi's clients" ("Your clients" for the Owner's
- * own, `adminId` null), line 2 what it is, the count as the row's one red chip, then ›; it opens
- * the By Admin view.
- */
-export function BehindRows({
-  rows,
-}: {
-  rows: readonly { adminId: string | null; name: string | null; overdue: number }[];
-}) {
-  return (
-    <RowList label="Behind on deliverables" slot="today-behind">
-      {rows.map((row) => (
-        <ListRow
-          key={row.adminId ?? "yours"}
-          slot="today-behind-row"
-          href="/reports/client-work?view=admin"
-          title={row.adminId === null ? "Your clients" : `${row.name ?? "An Admin"}'s clients`}
-          meta="Deliverables overdue · By Admin"
-          chips={
-            <StatusBadge
-              status="overdue"
-              tone="danger"
-              label={`${row.overdue} overdue`}
-              className="whitespace-nowrap"
-            />
-          }
-        />
-      ))}
-    </RowList>
-  );
-}
-
-/** "Calendar ›" beside a section's heading: another tab, a 44px target on a 20px line. */
+/** "Calendar ›" beside a section's heading: another tab, muted, a 44px target on a 20px line. */
 export function CalendarHeaderLink() {
-  return <SectionHeaderLink href="/calendar" slot="open-calendar" label="Calendar" />;
-}
-
-/**
- * A section heading's own link on its right ("Calendar ›", "Approvals ›", "Everyone ›"): another
- * tab or the full list, muted, a 44px target (v3.2.1).
- */
-export function SectionHeaderLink({
-  href,
-  slot,
-  label,
-}: {
-  href: string;
-  slot: string;
-  label: string;
-}) {
   return (
     <Link
-      href={href}
-      data-slot={slot}
+      href="/calendar"
+      data-slot="open-calendar"
       className="pressable focus-visible:ring-ring text-muted-foreground hover:text-foreground -my-3 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm font-medium outline-none focus-visible:ring-2"
     >
-      {label}
+      Calendar
       <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
     </Link>
   );
 }
 
-/** "This week" while the page loads: its heading with "Calendar ›", then two day blocks. */
-export function ThisWeekSkeleton() {
+/**
+ * "This week" while the page loads, in the rows' own boxes: the Crew's heading with "Calendar ›" and
+ * two days of one row; Today's agenda with no link beside its heading, its lines closer together.
+ */
+export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }) {
+  const agenda = variant === "agenda";
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-2" data-slot="loading-this-week">
       <div className="flex min-h-5 items-center justify-between gap-3">
         <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-4 w-20" />
+        {agenda ? null : <Skeleton className="h-4 w-20" />}
       </div>
       <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
-        {[0, 1].map((day) => (
+        {(agenda ? [3, 1] : [1, 1]).map((rows, day) => (
           <li key={day} className="flex flex-col">
-            <div className="flex min-h-9 items-center px-4 pt-2">
+            <div className={WEEK_HEADING}>
               <Skeleton className="h-3 w-16" />
             </div>
-            <div className="flex min-h-11 items-center gap-3 px-4 py-1.5 pb-1">
-              <Skeleton className="h-3 w-14 shrink-0" />
-              <Skeleton className="h-4 w-40 max-w-full" />
+            <div className={cn("flex flex-col", agenda ? "pb-1.5" : "pb-1")}>
+              {Array.from({ length: rows }, (_, row) =>
+                agenda ? (
+                  <div key={row} className={AGENDA_ROW}>
+                    <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
+                      <Skeleton className="h-3 w-10" />
+                    </span>
+                    <span className="flex h-5 min-w-0 flex-1 items-center">
+                      <Skeleton className="h-4 w-36 max-w-full" />
+                    </span>
+                  </div>
+                ) : (
+                  <div key={row} className={WEEK_ROW}>
+                    <Skeleton className="h-3 w-16 shrink-0" />
+                    <Skeleton className="h-4 w-40 max-w-full" />
+                  </div>
+                ),
+              )}
             </div>
           </li>
         ))}

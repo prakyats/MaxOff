@@ -76,12 +76,12 @@ export {
   type CrewSource,
 } from "./domain/crew";
 export { CalendarSkeleton } from "./components/calendar-skeleton";
-export type { PeopleGlance, TeamLine, TeamToday } from "./domain/team-today";
+export type { PeopleGlance, TeamLine, TeamRow } from "./domain/team-today";
 export {
-  busyAt,
   type ShortName,
   nextBookedLine,
   peopleToday,
   TEAM_FIRST_LINES,
+  teamRows,
   teamToday,
 } from "./domain/team-today";

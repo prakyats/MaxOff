@@ -15,7 +15,8 @@ import { UnreadMarker } from "./unread-marker";
  * at most one line that says why it is here ("for Asha", "Asha hasn't noted it · 9 h"), then on
  * the right the chips (the reason, "Overdue" red or "Note it" amber, then the state; PP-tasks-2,
  * PP-admin-13) and ›. A drill-down to the task's page (ARCHITECTURE §14.2 b). A server component:
- * it draws nothing a phone has to hydrate.
+ * it draws nothing a phone has to hydrate. On the Admin's Today a row has the reason's chip alone
+ * (owner 22 Dec 2026): no `status`, the state is on the task's page.
  */
 export function TaskRow({
   id,
@@ -35,9 +36,9 @@ export function TaskRow({
   title: string;
   /** "Due Thu 1 Oct, 6:00 pm · Asha · Sharma Weddings". */
   meta: string;
-  /** The task state (the chip's tone) and its word. */
-  status: string;
-  statusLabel: string;
+  /** The task state (the chip's tone) and its word; left out, no state chip. */
+  status?: string;
+  statusLabel?: string;
   tone?: StatusTone;
   /** A chip before the state: "Overdue", "Note it", "High". */
   flag?: { label: string; tone: StatusTone } | null;
@@ -52,6 +53,7 @@ export function TaskRow({
   /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
   waitForTab?: string;
 }) {
+  const reason = flag && !onHold ? flag : null;
   return (
     <ListRow
       slot="task-row"
@@ -74,16 +76,22 @@ export function TaskRow({
       }
       note={note ? <span data-slot="task-row-note">{note}</span> : undefined}
       chips={
-        <>
-          {flag && !onHold ? (
-            <StatusBadge status={flag.label} tone={flag.tone} label={flag.label} />
-          ) : null}
-          {onHold ? (
-            <OnHoldBadge />
-          ) : (
-            <StatusBadge status={status} label={statusLabel} {...(tone ? { tone } : {})} />
-          )}
-        </>
+        reason || onHold || status !== undefined ? (
+          <>
+            {reason ? (
+              <StatusBadge status={reason.label} tone={reason.tone} label={reason.label} />
+            ) : null}
+            {onHold ? (
+              <OnHoldBadge />
+            ) : status !== undefined ? (
+              <StatusBadge
+                status={status}
+                {...(statusLabel !== undefined ? { label: statusLabel } : {})}
+                {...(tone ? { tone } : {})}
+              />
+            ) : null}
+          </>
+        ) : undefined
       }
     />
   );

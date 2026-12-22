@@ -6,6 +6,7 @@ import { cn } from "@/core/lib/utils";
 import { addISTDays, formatTime, systemClock } from "@/core/time";
 
 import { FollowUpHost } from "@/core/ui/composites/follow-up";
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -94,8 +95,13 @@ export async function TodayAttendanceStrip({
         ) : (
           <StatusDot status={strip.dot} label="" className="shrink-0" />
         )}
-        <span data-slot="attendance-status" className="truncate text-sm font-medium">
-          {strip.text}
+        {/* Beside a phone's button the words take a second line, never "…" (22 Dec 2026): two lines
+            fit the same 44 px. */}
+        <span
+          data-slot="attendance-status"
+          className="min-w-0 py-0.5 text-sm font-medium break-words"
+        >
+          <KeepTogether text={strip.text} />
         </span>
         {strip.action ? null : (
           <ChevronRightIcon className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />

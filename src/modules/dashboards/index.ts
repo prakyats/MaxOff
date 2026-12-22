@@ -33,7 +33,6 @@ export {
   adminScope,
   boardForGroup,
   clientCounts,
-  clientCountsLine,
   eventsStrip,
   heldEmailsLine,
   leaveRisks,
@@ -70,12 +69,15 @@ export {
   type WaitingTone,
 } from "./domain/waiting";
 export {
+  leaveAfterToday,
+  OWNER_WEEK_ROWS,
   SEE_THE_WEEK_HREF,
   WEEK_DAYS_SHOWN,
   WEEK_ROWS_SHOWN,
   ownLeaveDays,
   ownWeekDays,
   weekBlocks,
+  withoutSaid,
   type WeekBlock,
   type WeekDay,
   type WeekRow,
@@ -83,6 +85,7 @@ export {
 export {
   ApprovalPersonRow,
   DashSection,
+  FactRow,
   PhoneDateLine,
   DashSectionHeadingSkeleton,
   LinkRow,
@@ -92,9 +95,8 @@ export {
   RowList,
 } from "./components/blocks";
 export {
-  BehindRows,
+  AttentionRows,
   CalendarHeaderLink,
-  SectionHeaderLink,
   DayColumns,
   EventRows,
   RiskRows,

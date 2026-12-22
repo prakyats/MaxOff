@@ -1,17 +1,10 @@
-import { todayRevenueHeadline, todayRevenueSub } from "../domain/today";
-
-import {
-  TODAY_REVENUE_CARD,
-  TODAY_REVENUE_ROW,
-  TodayRevenueLoading,
-  TodayRevenueToggle,
-} from "./today-revenue-parts";
+import { TODAY_REVENUE_ROW, TodayRevenueRow } from "./today-revenue-parts";
 import { TodayRevenueShow } from "./today-revenue-show";
 
 /**
- * The Owner's **Today line** (v2.5 "Revenue every day", kickoff 9 R5): the last line of Today's
- * main column (recorded decision Q12(a)). v3.2.1 (owner-approved sample): one row, "December · ₹ •••
- * of ₹ •••" over "Revenue achieved" (the link to Revenue) and a real "Show" button beside it.
+ * The month's revenue on the Owner's Today (v2.5 "Revenue every day", kickoff 9 R5): **one line** in
+ * his list with Attendance (owner 22 Dec 2026, the calm Today): "December revenue" and "₹ ••• of
+ * ₹ •••" (the link to Revenue), with a real "Show" button beside it.
  *
  * **The figures load on tap** (owner answer, v2.5 review): this server part is drawn from today's
  * IST date alone and reads nothing, so no amount is in Today's HTML or RSC payload (nor in a
@@ -23,27 +16,15 @@ import { TodayRevenueShow } from "./today-revenue-show";
  * Today renders this only for a viewer with `finance.view` (the Owner); an Admin's Today has no
  * line, and the address refuses anyone else (invariant 2).
  */
-export function TodayRevenueLine({
-  today,
-  variant = "card",
-}: {
-  today: string;
-  /** "row": a row of the Owner's Reports list (v3.4), the list's border around it. */
-  variant?: "card" | "row";
-}) {
+export function TodayRevenueLine({ today }: { today: string }) {
   return (
-    <section
-      aria-label="Revenue this month"
-      data-slot="today-revenue"
-      className={variant === "row" ? TODAY_REVENUE_ROW : TODAY_REVENUE_CARD}
-    >
-      <TodayRevenueShow today={today} loading={<TodayRevenueLoading />}>
-        <TodayRevenueToggle
-          words={todayRevenueHeadline(today, null)}
-          sub={todayRevenueSub(null)}
-          shown={false}
-        />
+    <li data-slot="today-revenue" className={TODAY_REVENUE_ROW}>
+      <TodayRevenueShow
+        today={today}
+        loading={<TodayRevenueRow today={today} state={{ kind: "loading" }} />}
+      >
+        <TodayRevenueRow today={today} state={{ kind: "masked" }} />
       </TodayRevenueShow>
-    </section>
+    </li>
   );
 }

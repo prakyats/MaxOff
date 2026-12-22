@@ -3,10 +3,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
-import { CompactLine } from "@/core/ui/composites/compact-line";
+import { type ApprovalWaiting, CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
-import { TabGatedLink } from "@/core/ui/composites/tab-gated-link";
 import {
   APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
@@ -151,68 +150,110 @@ export function LinkRow({
 }
 
 /**
- * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the
- * kind, the name, what is waiting ("5 days proposed absent") and how long the oldest has waited,
- * with Review, the same outline as a single row's. The whole row opens Approvals, where each day
- * is decided (Approve, Review, Approve all). Shaped as the compact approval row beside it
- * (`ApprovalGroup` layout "rows"), so the list reads as one.
+ * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
+ * what is waiting ("5 days proposed absent") and how long the oldest has waited, with Review, the
+ * same outline as a single row's. The whole row opens Approvals, where each day is decided (Approve,
+ * Review, Approve all). Shaped as the compact approval row beside it (`ApprovalGroup` layout
+ * "rows"), so the list reads as one.
  */
 export function ApprovalPersonRow({
   href,
-  kind,
   name,
   person,
   detail,
   waiting,
-  action = "Review",
-  slot = "approval-person-row",
-  waitForTab,
 }: {
   href: string;
-  /** Its prefetch waits for this tab's (`TabGatedLink`; Today's own task rows). */
-  waitForTab?: string;
-  /** Left out, the row starts with its detail (an attendance row's state and day, v3.4). */
-  kind?: string;
   name: string;
-  /** The row's one button's words (v3.2: "Open" on the Owner's own task due today). */
-  action?: string;
-  slot?: string;
   /** Their photo before the name, as the compact approval row beside it (#89). */
-  person?: AvatarPerson;
+  person: AvatarPerson;
   detail: string;
-  waiting: { label: string; tone: "muted" | "attention" | "danger" } | null;
+  waiting: ApprovalWaiting | null;
 }) {
-  const className = cn(
-    "focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-    APPROVAL_ROW_MIN_H,
-    APPROVAL_ROW_WRAP,
-  );
-  const content = (
-    <>
-      {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
-      <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
-        <CompactLine kind={kind} avatar={person} title={name} detail={detail} waiting={waiting} />
-      </span>
-      <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
-        {action}
-      </span>
-    </>
-  );
   return (
-    <li data-slot={slot} className="min-w-0">
-      {waitForTab ? (
-        <TabGatedLink
-          href={href}
-          waitForTab={waitForTab}
-          className={cn("pressable-row", className)}
-        >
-          {content}
-        </TabGatedLink>
-      ) : (
-        <Link href={href} className={cn("pressable-row", className)}>
-          {content}
-        </Link>
-      )}
+    <li data-slot="approval-person-row" className="min-w-0">
+      <Link
+        href={href}
+        className={cn(
+          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          APPROVAL_ROW_MIN_H,
+          APPROVAL_ROW_WRAP,
+        )}
+      >
+        <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
+          <CompactLine avatar={person} title={name} detail={detail} waiting={waiting} person />
+        </span>
+        <span className={cn(buttonVariants({ variant: "secondary" }), APPROVAL_ROW_BUTTON)}>
+          Review
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** A fact row's box: 48 px on one line, taller where it stacks. */
+const FACT_ROW = "flex min-h-12 items-center gap-3 px-4 py-2";
+
+/**
+ * A row of the Owner's Today that only opens (owner 22 Dec 2026): **a name, its one fact, ›**, the
+ * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows and
+ * the Owner's own tasks. `person` leads with the photo of whom it is about; when the title does not
+ * name them, `personNamed` false says so to a screen reader and in the tooltip.
+ */
+export function FactRow({
+  slot,
+  kind,
+  href,
+  waitForTab,
+  person,
+  personNamed = false,
+  lead,
+  title,
+  fact,
+  alert,
+}: {
+  slot: string;
+  /** What the row is, for a screen's specs ("overdue", "not_noted"). */
+  kind?: string;
+  href: string;
+  /** Its prefetch waits for this tab's (`tab-prefetch-gate.ts`; a task's row on Today). */
+  waitForTab?: string | undefined;
+  person?: AvatarPerson | undefined;
+  personNamed?: boolean;
+  /** In the photo's place when the row is about no one person (`RowMark`). */
+  lead?: ReactNode;
+  title: string;
+  /** Plain words ("Today, 4:30 pm"). */
+  fact?: string;
+  /** A dot and words: what is wrong ("17 h late" red, "Not noted · 24 h" amber). */
+  alert?: { label: string; tone: "attention" | "danger" };
+}) {
+  const named = person && !personNamed ? person.name : null;
+  return (
+    <li data-slot={slot} data-kind={kind} className="min-w-0">
+      <DrillLink
+        href={href}
+        {...(waitForTab ? { waitForTab } : {})}
+        {...(named ? { title: named } : {})}
+        className={cn(
+          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          FACT_ROW,
+        )}
+      >
+        <CompactLine
+          avatar={person}
+          lead={lead}
+          title={
+            <>
+              {title}
+              {named ? <span className="sr-only">, {named}</span> : null}
+            </>
+          }
+          detail={fact}
+          waiting={alert}
+        />
+        <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
+      </DrillLink>
     </li>
   );
 }
@@ -273,8 +314,10 @@ export function QuietTextSkeleton({ width = "w-48" }: { width?: string }) {
 }
 
 /**
- * The first `shown` rows, then the rest behind a native "See all N" (decision 6: "5, then See
- * all"): a view control that opens in place, adds no history and needs no script.
+ * One card: the first `shown` rows, then the rest behind a native "See all N", the card's last row
+ * (decision 6: "5, then See all"; one card since 22 Dec 2026): a view control that opens in place,
+ * adds no history and needs no script. It takes a row's height itself, so it comes only when it
+ * hides two or more.
  */
 export function ShowFirst({
   rows,
@@ -287,24 +330,33 @@ export function ShowFirst({
   label: string;
   slot: string;
 }) {
-  const first = rows.slice(0, shown);
-  const rest = rows.slice(shown);
+  const cut = rows.length > shown + 1 ? shown : rows.length;
+  const first = rows.slice(0, cut);
+  const rest = rows.slice(cut);
   return (
-    <div data-slot={slot} className="flex min-w-0 flex-col gap-2">
-      <RowList label={label}>{first}</RowList>
+    <div
+      data-slot={slot}
+      className="border-border bg-card shadow-raised min-w-0 overflow-hidden rounded-lg border"
+    >
+      <ul aria-label={label} className="divide-border divide-y">
+        {first}
+      </ul>
       {rest.length > 0 ? (
-        <details className="group flex min-w-0 flex-col gap-2" data-slot={`${slot}-more`}>
-          <summary className="border-border bg-card text-foreground focus-visible:ring-ring pressable-row flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm font-medium outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+        <details className="group border-border border-t" data-slot={`${slot}-more`}>
+          <summary className="text-muted-foreground focus-visible:ring-ring pressable-row flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">See all {rows.length}</span>
             <span className="hidden group-open:inline">Show fewer</span>
             <ChevronRightIcon
-              className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-90"
+              className="text-faint size-4 shrink-0 transition-transform group-open:rotate-90"
               aria-hidden
             />
           </summary>
-          <div className="mt-2">
-            <RowList label={`${label}, the rest`}>{rest}</RowList>
-          </div>
+          <ul
+            aria-label={`${label}, the rest`}
+            className="divide-border border-border divide-y border-t"
+          >
+            {rest}
+          </ul>
         </details>
       ) : null}
     </div>

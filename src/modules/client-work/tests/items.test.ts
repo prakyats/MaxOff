@@ -28,7 +28,6 @@ import {
   clientDueOf,
   clientWorkLine,
   dueByClient,
-  progressByClient,
   projectSummaries,
   readyToComplete,
 } from "../domain/projects";
@@ -403,24 +402,10 @@ describe("the Projects tab", () => {
     });
   });
 
-  it("adds up each client's current cycles (Today's My clients)", () => {
-    const sums = progressByClient([
-      {
-        id: "c1",
-        projectId: "p",
-        clientId: "k",
-        label: null,
-        states: ["done", "open", "cancelled"],
-      },
-      { id: "c2", projectId: "q", clientId: "k", label: null, states: ["approved", "carried"] },
-      { id: "c3", projectId: "r", clientId: "m", label: null, states: [] },
-    ]);
-    expect(sums.get("k")).toEqual({ total: 3, done: 2, closed: 1 });
-    expect(sums.get("m")).toEqual({ total: 0, done: 0, closed: 0 });
-    // N4: the Admin's Clients list says what is open and done, never money.
+  it("says what is open and done on a client's work (the Clients list), never money", () => {
     // One item is open (done, open and approved count; the cancelled one is closed): "1 open",
     // where total − done − closed said 0 (the Owner's audit, 19 Dec 2026).
-    expect(clientWorkLine(sums.get("k"))).toBe("1 open · 2/3 done");
+    expect(clientWorkLine({ total: 3, done: 2, closed: 1 })).toBe("1 open · 2/3 done");
     // total already leaves out the cancelled one: 12 − 9 = 3 open, never 2 (the Owner's audit).
     expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("3 open · 9/12 done");
     // v4.7.2: open counts every cycle's open work (earlier periods too), done/total this cycle's.
@@ -429,7 +414,7 @@ describe("the Projects tab", () => {
     );
     expect(clientWorkLine({ total: 0, done: 0, closed: 0, openItems: 2 })).toBe("2 open");
     expect(clientWorkLine({ total: 0, done: 0, closed: 1, openItems: 0 })).toBeNull();
-    expect(clientWorkLine(sums.get("m"))).toBeNull();
+    expect(clientWorkLine({ total: 0, done: 0, closed: 0 })).toBeNull();
     expect(clientWorkLine(undefined)).toBeNull();
   });
 });

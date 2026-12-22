@@ -57,7 +57,6 @@ export type {
 } from "./domain/month-close";
 export { TodayRevenueLine } from "./components/today-revenue-line";
 export { TodayRevenueLineSkeleton } from "./components/today-revenue-parts";
-export { todayRevenueHeadline } from "./domain/today";
 export {
   readBillingHistoryPage,
   readTodayRevenue,
