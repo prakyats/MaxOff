@@ -66,14 +66,19 @@ export type DriveLink = {
   bytes: number;
   filesCopied: number;
   bytesCopied: number;
-  /** Not copied, each with a name and a reason (`driveLinkNotCopied`). */
+  /** Not copied, each with a name and a reason (`driveLinkNotCopied`): files, and folders that aren't open. */
   filesRefused: number;
+  /** How many of those are folders: they aren't in `files`, so what can be copied is `files - (filesRefused - foldersRefused)`. */
+  foldersRefused: number;
+  /** May the viewer ask which (`driveLinkNotCopied`)? Also after Mark done. */
+  canListNotCopied: boolean;
   /** In the studio's Drive already. */
   filesOwned: number;
   /** Items in it that aren't open to anyone with the link: counted, never named. */
   notOpen: number;
-  /** Copied after the version was handed in. */
+  /** Copied after the version was handed in, and their size (part of `filesCopied` and `bytesCopied`). */
   filesLate: number;
+  bytesLate: number;
   /** While `ready`: does what will be copied fit in the studio's Drive, and may Google copy it all today? Else null. */
   fits: boolean | null;
   today: boolean | null;

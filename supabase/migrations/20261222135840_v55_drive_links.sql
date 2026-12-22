@@ -63,6 +63,7 @@ create table public.drive_links (
   files_owned integer not null default 0,
   not_open integer not null default 0,
   files_handed_in integer null,
+  bytes_handed_in bigint null,
   next_at timestamptz null default now(),
   lease_token uuid null,
   lease_until timestamptz null,
@@ -1338,6 +1339,10 @@ begin
     if v_when is not null then
       update public.drive_links set state = 'verifying' where id = l.id and state = 'copying'
         and not exists (select 1 from public.drive_link_items i where i.link_id = l.id and i.state in ('waiting', 'copying'));
+      -- All that is left are files Google lets nobody open for now: known, so it never reads as stuck.
+      update public.drive_links set problem = 'busy' where id = l.id and state = 'copying' and problem is null
+        and not exists (select 1 from public.drive_link_items i where i.link_id = l.id
+                        and (i.state in ('copying', 'copied') or i.state = 'waiting' and (i.failing_since is not null or i.next_try_at is null or i.next_try_at <= now())));
       return app.drive_link_idle(l.id, greatest(v_when, now() + interval '5 seconds'));
     end if;
     if l.state in ('copying', 'verifying') or l.done_at is null then

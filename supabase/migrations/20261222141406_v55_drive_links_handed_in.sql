@@ -261,7 +261,7 @@ begin
   where l.task_id = v_task.id and l.version = v_version and l.state = 'left_out' and l.cleanup = 'untrash';
   -- A pasted link is handed in with what was copied of it, all or in part.
   with linked as (
-    update public.drive_links l set submission_id = v_submission, files_handed_in = l.files_copied
+    update public.drive_links l set submission_id = v_submission, files_handed_in = l.files_copied, bytes_handed_in = l.bytes_copied
     where l.task_id = v_task.id and l.version = v_version and l.submission_id is null and l.state <> 'left_out' and l.files_copied > 0
     returning l.files_copied, l.bytes_copied)
   select v_files + coalesce(sum(files_copied), 0), v_bytes + coalesce(sum(bytes_copied), 0) into v_files, v_bytes from linked;
@@ -341,7 +341,7 @@ begin
     perform app.fail('VALIDATION', 'Ask for at most 500 hand-ins at a time.');
   end if;
   return query
-  select s.id, (added.files + sent.files + pasted.files)::integer, added.bytes::bigint
+  select s.id, (added.files + sent.files + pasted.files)::integer, (added.bytes + pasted.bytes)::bigint
   from public.task_submissions s
   cross join lateral (
     select count(*) as files, coalesce(sum(h.size_bytes), 0) as bytes from public.handin_files h
@@ -351,10 +351,10 @@ begin
   cross join lateral (
     select count(*) as files from public.upload_files f
     where f.submission_id = s.id and f.state in ('done', 'missing_in_drive')) sent
-  -- And the files of its pasted Drive links: what was copied when the version was handed in. Their size stays out
-  -- too: it goes on growing with what comes in later.
+  -- And the files of its pasted Drive links: what was copied when the version was handed in.
   cross join lateral (
-    select coalesce(sum(l.files_handed_in), 0) as files from public.drive_links l where l.submission_id = s.id) pasted
+    select coalesce(sum(l.files_handed_in), 0) as files, coalesce(sum(l.bytes_handed_in), 0) as bytes
+    from public.drive_links l where l.submission_id = s.id) pasted
   where s.id = any (p_submission_ids) and added.files + sent.files + pasted.files > 0 and app.task_visible(s.task_id);
 end;
 $$;
@@ -568,9 +568,16 @@ as $$
     'folders', l.folders_total, 'bytes', l.bytes_total,
     'files_copied', l.files_copied, 'bytes_copied', l.bytes_copied,
     'files_refused', l.files_refused, 'files_owned', l.files_owned, 'not_open', l.not_open,
+    -- Folders among the refused: not files, and not in "files".
+    'folders_refused', case when l.files_refused > 0 then (select count(*) from public.drive_link_items i
+                                                           where i.link_id = l.id and i.state = 'refused' and i.kind = 'folder') else 0 end,
+    -- Who may ask which weren't copied, and why, as drive_link_not_copied decides it: also after Mark done.
+    'can_list_not_copied', p_reviewer or l.pasted_by = p_viewer or p_marks_done,
     -- After the hand-in: counted apart, "Arrived after Mark done".
     'files_late', case when l.submission_id is not null then l.files_copied - coalesce(l.files_handed_in, 0)
                        when not p_open then l.files_copied else 0 end,
+    'bytes_late', case when l.submission_id is not null then l.bytes_copied - coalesce(l.bytes_handed_in, 0)
+                       when not p_open then l.bytes_copied else 0 end,
     'fits', case when l.state = 'ready' then coalesce(c.to_copy <= app.drive_room(l.org_id), true) end,
     'today', case when l.state = 'ready' then c.to_copy <= app.drive_copy_left(l.org_id) end,
     'left_out_at', l.left_out_at, 'left_out_by', l.left_out_by, 'trashed_at', l.trashed_at, 'cleanup', l.cleanup,

@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(315);
+select plan(320);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -1156,6 +1156,27 @@ select is(pg_temp.next('ba') ->> 'do', 'list', 'listed again,');
 select pg_temp.lists('ba', 'ba', array['a.mp4:file:10', 'new.mp4:file:20']);
 select is(pg_temp.names(pg_temp.next('ba')), array['new.mp4'], 'and the new file is copied');
 rollback to savepoint busy_again;
+
+-- The one file left was opened too often today, says Google: known, so never "stuck"
+savepoint one_busy;
+select pg_temp.day('ob', 'busy', array['a.mp4:file:10', 'b.mp4:file:20']);
+select pg_temp.reports('ob', 'missed', format('%L, ''source_busy''', (pg_temp.i('ob', 'a.mp4')).id));
+select pg_temp.copies('ob', 'b.mp4');
+select is(pg_temp.next('ob') ->> 'do', 'nothing', 'nothing to do for an hour');
+select is(pg_temp.state('ob'), 'copying busy 1/2', 'and it says why');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('ob');
+select is(app.drive_links_watch(now()), 0, 'so nobody is told that it stopped');
+rollback to savepoint one_busy;
+-- One Google doesn't answer for is another matter
+savepoint one_silent;
+select pg_temp.day('os', 'busy', array['a.mp4:file:10', 'b.mp4:file:20']);
+select pg_temp.reports('os', 'missed', format('%L, ''again''', (pg_temp.i('os', 'a.mp4')).id));
+select pg_temp.copies('os', 'b.mp4');
+select pg_temp.next('os');
+select is(pg_temp.state('os'), 'copying 1/2', 'no answer isn''t a reason');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('os');
+select is(app.drive_links_watch(now()), 1, 'and after half an hour somebody hears of it');
+rollback to savepoint one_silent;
 
 -- Replaced at its source after it was copied: the copy that is in is the file's until the newer one is
 savepoint newer;

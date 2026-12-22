@@ -1464,6 +1464,7 @@ export type Database = {
         Row: {
           account_sub: string | null;
           bytes_copied: number;
+          bytes_handed_in: number | null;
           bytes_total: number;
           cleanup: string | null;
           cleanup_by: string | null;
@@ -1522,6 +1523,7 @@ export type Database = {
         Insert: {
           account_sub?: string | null;
           bytes_copied?: number;
+          bytes_handed_in?: number | null;
           bytes_total?: number;
           cleanup?: string | null;
           cleanup_by?: string | null;
@@ -1580,6 +1582,7 @@ export type Database = {
         Update: {
           account_sub?: string | null;
           bytes_copied?: number;
+          bytes_handed_in?: number | null;
           bytes_total?: number;
           cleanup?: string | null;
           cleanup_by?: string | null;

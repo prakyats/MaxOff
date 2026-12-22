@@ -37,9 +37,12 @@ export type RawDriveLink = {
   files_copied: number;
   bytes_copied: number;
   files_refused: number;
+  folders_refused: number;
+  can_list_not_copied: boolean;
   files_owned: number;
   not_open: number;
   files_late: number;
+  bytes_late: number;
   fits: boolean | null;
   today: boolean | null;
   left_out_at: string | null;
@@ -86,9 +89,12 @@ export async function toDriveLink(raw: RawDriveLink): Promise<DriveLink> {
     filesCopied: raw.files_copied,
     bytesCopied: Number(raw.bytes_copied),
     filesRefused: raw.files_refused,
+    foldersRefused: raw.folders_refused,
+    canListNotCopied: raw.can_list_not_copied,
     filesOwned: raw.files_owned,
     notOpen: raw.not_open,
     filesLate: raw.files_late,
+    bytesLate: Number(raw.bytes_late),
     fits: raw.fits,
     today: raw.today,
     leftOutAt: raw.left_out_at,

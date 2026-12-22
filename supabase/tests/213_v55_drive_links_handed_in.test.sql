@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(123);
+select plan(126);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -287,6 +287,12 @@ begin
         v := v || format('%s %s: row %s, database %s', x ->> 'name', w.flag, x ->> w.flag, v_said);
       end if;
     end loop;
+    perform pg_temp.act_as(who);
+    v_said := pg_temp.undone(format('select count(*) from public.drive_link_not_copied(%L)', x ->> 'id'));
+    perform pg_temp.act_as('system');
+    if (v_said = 'yes') is distinct from (x ->> 'can_list_not_copied')::boolean then
+      v := v || format('%s can_list_not_copied: row %s, database %s', x ->> 'name', x ->> 'can_list_not_copied', v_said);
+    end if;
   end loop;
   return nullif(array_to_string(v[1:4], '; '), '');
 end;
@@ -371,16 +377,16 @@ select is((select array_agg(d.name || ' ' || d.files_handed_in order by d.name) 
 select is((select meta - 'late' - 'admin_step' from public.activity_log where action = 'submitted' and entity_id = pg_temp.fx('t')), '{"version": 1, "files": 5, "bytes": 450}'::jsonb, 'five files in the history');
 select ok((select body like '% · v1 · 5 files' from public.notifications where kind = 'task_submitted' and entity_id = pg_temp.fx('t')), 'and in the notice');
 select pg_temp.act_as('adm_c');
-select is((select row(files, bytes)::text from public.handin_counts(array[pg_temp.fx('v1')])), row(5, 50::bigint)::text, 'and for Approvals, with the size of what was added on the task alone');
+select is((select row(files, bytes)::text from public.handin_counts(array[pg_temp.fx('v1')])), row(5, 450::bigint)::text, 'and for Approvals');
 select pg_temp.act_as('system');
 -- The rest of it comes later.
 update public.drive_links set state = 'copying', next_at = now() where id = pg_temp.fx('raw');
 select pg_temp.holds('raw');
 select pg_temp.next('raw', 1);
 select is(pg_temp.copies('raw', 'raw2.mp4'), 'checked', 'the closed link opens and goes on');
-select is(pg_temp.row('adm_c', 't', 'raw') ->> 'files_late', '1', 'that file reads "Arrived after Mark done"');
+select is((select row(x ->> 'files_late', x ->> 'bytes_late')::text from pg_temp.row('adm_c', 't', 'raw') x), row('1', '100')::text, 'that file reads "Arrived after Mark done", its size apart too');
 select pg_temp.act_as('adm_c');
-select is((select files from public.handin_counts(array[pg_temp.fx('v1')])), 5, 'and the version''s count stays');
+select is((select row(files, bytes)::text from public.handin_counts(array[pg_temp.fx('v1')])), row(5, 450::bigint)::text, 'and the version''s count and size stay');
 select pg_temp.act_as('system');
 
 -- 3. Request changes: a pasted link is one line, and moves whole ----------------------------------------------------------------
@@ -494,8 +500,8 @@ rollback to savepoint pasted_late;
 -- 6. What each person reads of a link, and may do with it ---------------------------------------------------------------------------------
 select pg_temp.folder('half1', 'crew2', 'half', 3, 1);
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.row('crew', 'half', 'half1')) k),
-  array['bytes', 'bytes_copied', 'can_leave_out', 'can_put_back', 'can_retry', 'can_start', 'cleanup', 'cleanup_failed', 'done_at', 'drive_id', 'drive_name',
-        'files', 'files_copied', 'files_late', 'files_owned', 'files_refused', 'fits', 'folders', 'gone', 'handed_in', 'id', 'kind', 'left_out_at', 'left_out_by', 'mine', 'missing',
+  array['bytes', 'bytes_copied', 'bytes_late', 'can_leave_out', 'can_list_not_copied', 'can_put_back', 'can_retry', 'can_start', 'cleanup', 'cleanup_failed', 'done_at', 'drive_id', 'drive_name',
+        'files', 'files_copied', 'files_late', 'files_owned', 'files_refused', 'fits', 'folders', 'folders_refused', 'gone', 'handed_in', 'id', 'kind', 'left_out_at', 'left_out_by', 'mine', 'missing',
         'moved', 'moved_earlier', 'name', 'not_open', 'on_behalf_of', 'pasted_at', 'pasted_by', 'problem', 'redo', 'redone_in', 'resumes_at', 'source_id', 'source_key', 'started',
         'state', 'state_before', 'stuck', 'today', 'trashed_at'], 'a pasted link''s row');
 select is((select row(x ->> 'name', x ->> 'state', x ->> 'files', x ->> 'files_copied', x ->> 'mine')::text from pg_temp.row('crew', 'half', 'half1') x),
@@ -514,7 +520,7 @@ select is(pg_temp.read('crew', 'half') -> 'choices' -> 'drive', '{"shown": false
 rollback to savepoint not_ready;
 select is(pg_temp.differences(w.who, w.task), null, w.label || ': offered what the database allows')
 from (values ('crew', 'half', 'the primary owner'), ('crew2', 'half', 'whoever pasted it'), ('adm_c', 'half', 'the task''s Admin'), ('owner', 'half', 'the Owner'),
-             ('crew', 't', 'after the hand-in')) w(who, task, label);
+             ('crew', 't', 'after the hand-in'), ('crew2', 't', 'a colleague, after the hand-in'), ('adm_l', 't', 'the client''s Admin')) w(who, task, label);
 select pg_temp.does('crew2', 'left_out', 'half1');
 select is(pg_temp.differences('crew2', 'half') is null and pg_temp.differences('crew', 'half') is null, true, 'left out, its step in Drive owed');
 select pg_temp.holds('half1');
@@ -550,6 +556,16 @@ select is((select string_agg(who || ':' || (pg_temp.row(who, 'half', 'mixed') ->
   'adm_c:true crew:true crew2:true owner:true', 'it is still owed then');
 rollback to savepoint refused_trash;
 rollback to savepoint no_room;
+-- Folders that aren't open to everybody are refused as folders: "Copy 1 file", never fewer than none
+savepoint closed_folders;
+select pg_temp.pastes('subs', 'crew2', 'half');
+select pg_temp.holds('subs');
+select pg_temp.reports('subs', 'looked', $q$'{"kind": "folder", "name": "Subs"}'$q$);
+select pg_temp.lists('subs', 'subs', array['ok.mp4:file:10', 'x:folder', 'y:folder'], '{"x": {"can_list": false}, "y": {"can_list": false}}');
+select pg_temp.next('subs');
+select is((select row(x ->> 'state', x ->> 'files', x ->> 'files_refused', x ->> 'folders_refused')::text from pg_temp.row('crew2', 'half', 'subs') x),
+  row('ready', '1', '2', '2')::text, 'one file to copy, two folders that can''t be');
+rollback to savepoint closed_folders;
 savepoint copying_off;
 select pg_temp.pastes('noncopy', 'crew2', 'half');
 select pg_temp.holds('noncopy');
