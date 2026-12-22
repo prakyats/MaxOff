@@ -92,16 +92,63 @@ export function istMinutes(epochMs) {
 }
 
 /**
- * Whether the Start days may go out now (Preview 45674894596): they must all land on one IST day,
- * after 22:00 IST and no later than 23:45 IST, so the whole spread (and its stragglers) stays
- * before midnight, when a day's Start belongs to the next date. Returns the refusal, or null.
+ * Whether the Start days may go out now (Preview 45674894596): at night, and all on one IST day:
+ * from 22:00 to 23:45 IST, so the whole spread (and its stragglers) stays before midnight, when a
+ * day's Start belongs to the next date, or from 00:05 to 07:00 IST (23 Dec 2026: the slot after the
+ * night's pushes), before anyone is at work. Returns the refusal, or null.
  */
 export function rushWindowRefusal(epochMs, spreadMs) {
   const start = istMinutes(epochMs);
   const end = start + Math.ceil(spreadMs / 60_000);
-  if (start < 22 * 60) return "Refused: the rush test starts after 22:00 IST.";
+  if (start >= 5 && end <= 7 * 60) return null;
+  if (start < 22 * 60)
+    return "Refused: the rush test runs from 22:00 to 23:45 or 00:05 to 07:00 IST.";
   if (end > 23 * 60 + 45) {
     return "Refused: the Start days would end after 23:45 IST and could cross midnight into the next IST date. Run it between 22:00 and 23:45 IST.";
   }
   return null;
+}
+
+/** The health check answers slower than this, or not at all: it counts as slow. */
+export const HEALTH_SLOW_MS = 5000;
+/** Slow for this long without a break: the test stops (the advisor, 23 Dec 2026). */
+export const HEALTH_STOP_MS = 60_000;
+
+/** Whether the health answers so far (`{ at, ms, status }`, oldest first) say stop. */
+export function healthSaysStop(answers) {
+  let since = null;
+  for (const { at, ms, status } of answers) {
+    const slow = status !== 200 || ms > HEALTH_SLOW_MS;
+    since = slow ? (since ?? at) : null;
+    if (since !== null && at + ms - since >= HEALTH_STOP_MS) return true;
+  }
+  return false;
+}
+
+/** One step of the climb: how `people` at once were answered, and the health check meanwhile. */
+export function rampStep(people, pages, health) {
+  const lost = pages.filter((p) => p.status === 0 || p.status >= 500);
+  return {
+    people,
+    pages: stepSummary(pages.map((p) => p.ms)),
+    lost: lost.length,
+    health: stepSummary(health.map((h) => h.ms)),
+  };
+}
+
+/** The climb as a table, and in one line where it began to hurt. */
+export function rampLines(steps, stopped) {
+  const ms = (v) => (v === null ? "-" : `${Math.round(v)} ms`);
+  const firstSlow = steps.find((s) => (s.pages.p95 ?? 0) > WAIT_LIMIT_MS);
+  const firstLost = steps.find((s) => s.lost > 0);
+  return [
+    "| People at once | pages | p50 | p95 | max | no answer or 5xx | health p50 | health max |",
+    "|---|---|---|---|---|---|---|---|",
+    ...steps.map(
+      (s) =>
+        `| ${s.people} | ${s.pages.n} | ${ms(s.pages.p50)} | ${ms(s.pages.p95)} | ${ms(s.pages.max)} | ${s.lost} | ${ms(s.health.p50)} | ${ms(s.health.max)} |`,
+    ),
+    "",
+    `Pages slower than 3 s (19 of 20) from: ${firstSlow ? `${firstSlow.people} people` : "never"} · pages lost from: ${firstLost ? `${firstLost.people} people` : "never"}${stopped ? ` · ${stopped}` : ""}`,
+  ];
 }

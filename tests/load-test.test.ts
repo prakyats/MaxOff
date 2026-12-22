@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { assertLoadTarget, isLoadEmail, loadPerson } from "../scripts/lib/load-guard.mjs";
 import {
+  healthSaysStop,
   istMinutes,
   percentile,
+  rampLines,
+  rampStep,
   refusalOf,
   rushWindowRefusal,
   tally,
@@ -144,9 +147,53 @@ describe("the rush test's IST window (Preview 45674894596 crossed midnight)", ()
     expect(rushWindowRefusal(at("2026-11-25T18:14:00Z"), 60_000)).toBeNull(); // 23:44 + 1 min
   });
 
-  it("refuses before 22:00 and anything that could reach midnight", () => {
-    expect(rushWindowRefusal(at("2026-11-25T16:29:00Z"), 60_000)).toMatch(/after 22:00/);
+  it("allows the small hours, before anyone is at work (23 Dec 2026)", () => {
+    expect(rushWindowRefusal(at("2026-12-22T18:35:00Z"), 60_000)).toBeNull(); // 00:05
+    expect(rushWindowRefusal(at("2026-12-22T23:30:00Z"), 60_000)).toBeNull(); // 05:00
+    expect(rushWindowRefusal(at("2026-12-23T01:29:00Z"), 60_000)).toBeNull(); // 06:59 + 1 min
+  });
+
+  it("refuses the day's hours, and anything that could reach midnight", () => {
+    expect(rushWindowRefusal(at("2026-12-23T01:30:00Z"), 60_000)).toMatch(/00:05 to 07:00/); // 07:00
+    expect(rushWindowRefusal(at("2026-12-22T18:34:00Z"), 60_000)).toMatch(/00:05 to 07:00/); // 00:04
+    expect(rushWindowRefusal(at("2026-12-23T04:30:00Z"), 60_000)).toMatch(/22:00 to 23:45/); // 10:00
+    expect(rushWindowRefusal(at("2026-11-25T16:29:00Z"), 60_000)).toMatch(/22:00 to 23:45/);
     expect(rushWindowRefusal(at("2026-11-25T18:29:20Z"), 60_000)).toMatch(/midnight/);
     expect(rushWindowRefusal(at("2026-11-25T18:15:00Z"), 60_000)).toMatch(/23:45/);
+  });
+});
+
+describe("the rush test's climb (23 Dec 2026)", () => {
+  const health = (at: number, ms: number, status = 200) => ({ at, ms, status });
+  const quick = Array.from({ length: 40 }, (_, i) => health(i * 2000, 200));
+
+  it("stops once health has been slower than 5 s, or gone, for a minute without a break", () => {
+    expect(healthSaysStop(quick)).toBe(false);
+    const slow = Array.from({ length: 8 }, (_, i) => health(100_000 + i * 8000, 8000));
+    expect(healthSaysStop([...quick, ...slow])).toBe(true);
+    expect(healthSaysStop([...quick, ...slow.slice(0, 4)])).toBe(false);
+    // One quick answer in between starts the minute again.
+    const broken = [...slow.slice(0, 4), health(131_000, 300), ...slow.slice(5)];
+    expect(healthSaysStop(broken)).toBe(false);
+    const gone = Array.from({ length: 7 }, (_, i) => health(i * 10_000, 10_000, 0));
+    expect(healthSaysStop(gone)).toBe(true);
+  });
+
+  it("says at how many people it began to hurt", () => {
+    const page = (ms: number, status = 200) => ({ ms, status });
+    const steps = [
+      rampStep(4, [page(400), page(700)], [health(0, 200)]),
+      rampStep(8, [page(900), page(4100)], [health(0, 900)]),
+      rampStep(12, [page(900), page(30_000, 0), page(800, 503)], [health(0, 6000)]),
+    ];
+    expect(steps.map((step) => step.lost)).toEqual([0, 0, 2]);
+    const lines = rampLines(steps, "stopped: a quarter of the pages were lost");
+    expect(lines).toContain("| 8 | 2 | 900 ms | 4100 ms | 4100 ms | 0 | 900 ms | 900 ms |");
+    expect(lines.at(-1)).toBe(
+      "Pages slower than 3 s (19 of 20) from: 8 people · pages lost from: 12 people · stopped: a quarter of the pages were lost",
+    );
+    expect(rampLines(steps.slice(0, 1), null).at(-1)).toBe(
+      "Pages slower than 3 s (19 of 20) from: never · pages lost from: never",
+    );
   });
 });

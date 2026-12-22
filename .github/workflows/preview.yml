@@ -1011,9 +1011,11 @@ jobs:
             load-test-people) node scripts/load-10am.mjs people --count 20 ;;
             load-test-people-off) node scripts/load-10am.mjs people --count 20 --off ;;
             load-test)
+              status=0
               node scripts/load-10am.mjs run --base "$STAGING_URL" --count 20 --spread 60 \
-                --out "$RUNNER_TEMP/rush-test.json" | tee "$RUNNER_TEMP/rush-test.txt"
+                --ramp 2,4,6,8,12,16,20 --out "$RUNNER_TEMP/rush-test.json" | tee "$RUNNER_TEMP/rush-test.txt" || status=$?
               { echo "### The 10:00 rush test (staging)"; echo; cat "$RUNNER_TEMP/rush-test.txt"; } >>"$GITHUB_STEP_SUMMARY"
+              exit "$status"
               ;;
           esac
       - name: Keep the raw numbers

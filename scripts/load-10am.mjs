@@ -8,13 +8,19 @@
 // (the screen showing the started day). Then the database is asked: exactly one day and one
 // `started` event per person.
 //
+// With `--ramp 2,4,6,8,12,16,20` it climbs first (23 Dec 2026, after 8 walks started together stopped
+// staging for two minutes): that many people open the app in the same two seconds and look at four
+// screens, step by step, with the health check watched all the while. It stops climbing when a quarter
+// of a step's pages are lost, or health is slower than 5 s for a minute.
+//
 //   node scripts/load-10am.mjs people --count 20          # make or reactivate the people
-//   node scripts/load-10am.mjs run --base <staging> --count 20 [--spread 60] [--out run.json]
+//   node scripts/load-10am.mjs run --base <staging> --count 20 [--ramp 2,4,…] [--spread 60] [--out run.json]
 //   node scripts/load-10am.mjs people --count 20 --off    # deactivate them again (never deleted)
 //
 // Environment: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY of **staging's**
 // project. Sessions are minted before the start, paced for GoTrue's sign-in limit. Run Monday to
-// Saturday after 22:00 IST, never in a speed-gate window, once per night (a day starts once).
+// Saturday at night (22:00 to 23:45 or 00:05 to 07:00 IST), never in a speed-gate window, once per
+// IST date (a day starts once).
 // Exit code 1 on FAIL.
 
 import { writeFileSync } from "node:fs";
@@ -23,6 +29,9 @@ import { parseArgs } from "node:util";
 
 import { assertLoadTarget, isLoadEmail, loadPerson } from "./lib/load-guard.mjs";
 import {
+  healthSaysStop,
+  rampLines,
+  rampStep,
   refusalOf,
   reportLines,
   rushWindowRefusal,
@@ -40,6 +49,8 @@ const { positionals, values: args } = parseArgs({
     count: { type: "string", default: "20" },
     spread: { type: "string", default: "60" },
     pace: { type: "string", default: "11" },
+    ramp: { type: "string" },
+    rest: { type: "string", default: "15" },
     off: { type: "boolean", default: false },
     out: { type: "string" },
   },
@@ -204,7 +215,7 @@ async function timed(run) {
 
 const home = (cookie) =>
   timed(async () => {
-    const response = await fetch(`${args.base.replace(/\/+$/, "")}/my-day`, {
+    const response = await fetch(`${site()}/my-day`, {
       headers: { cookie },
       redirect: "manual",
       signal: AbortSignal.timeout(30_000),
@@ -246,6 +257,100 @@ const startDay = (session) =>
   });
 startDay.days = new Map();
 startDay.refusals = [];
+
+const site = () => args.base.replace(/\/+$/, "");
+
+/** A screen as the app's router asks for it after a tap; `ahead`, as it asks before one. */
+const screen = (cookie, path, ahead = false) =>
+  timed(async () => {
+    const response = await fetch(`${site()}${path}`, {
+      headers: { cookie, rsc: "1", ...(ahead ? { "next-router-prefetch": "1" } : {}) },
+      signal: AbortSignal.timeout(30_000),
+    });
+    await response.arrayBuffer();
+    return response.status;
+  });
+
+const TABS = ["/tasks", "/calendar", "/leave", "/me"];
+
+/**
+ * Opens the app and looks around, as in the morning: home, the bar's four screens asked for ahead
+ * together, then each of them a second apart.
+ */
+async function visit({ cookie }, delayMs) {
+  await sleep(delayMs);
+  const seen = [await home(cookie)];
+  seen.push(...(await Promise.all(TABS.map((path) => screen(cookie, path, true)))));
+  for (const path of TABS) {
+    await sleep(1000);
+    seen.push(await screen(cookie, path));
+  }
+  return seen;
+}
+
+/** The health check every 2 s until `stop()`. */
+function watchHealth() {
+  const answers = [];
+  let watching = true;
+  const loop = (async () => {
+    while (watching) {
+      const at = performance.now();
+      const { ms, status } = await timed(async () => {
+        const response = await fetch(`${site()}/api/health`, {
+          signal: AbortSignal.timeout(10_000),
+        });
+        await response.text();
+        return response.status;
+      });
+      answers.push({ at, ms, status });
+      await sleep(Math.max(0, 2000 - ms));
+    }
+  })();
+  return {
+    answers,
+    stop: async () => {
+      watching = false;
+      await loop;
+    },
+  };
+}
+
+/** More people at once, step by step, until the list ends or it begins to hurt. */
+async function climb(sessions, health) {
+  const steps = [];
+  let stopped = null;
+  for (const people of args.ramp.split(",").map(Number)) {
+    if (!Number.isInteger(people) || people < 1 || people > sessions.length) {
+      throw new Error(`--ramp: ${people} is not between 1 and ${sessions.length}.`);
+    }
+    const from = health.answers.length;
+    const pages = (
+      await Promise.all(
+        sessions.slice(0, people).map((entry, i) => visit(entry, (i / people) * 2000)),
+      )
+    ).flat();
+    const step = rampStep(people, pages, health.answers.slice(from));
+    steps.push(step);
+    process.stdout.write(
+      `${people} at once: p95 ${Math.round(step.pages.p95)} ms, lost ${step.lost}, health max ${Math.round(step.health.max ?? 0)} ms\n`,
+    );
+    if (healthSaysStop(health.answers)) stopped = "stopped: health slower than 5 s for a minute";
+    else if (step.lost * 4 >= pages.length) stopped = "stopped: a quarter of the pages were lost";
+    if (stopped) break;
+    await sleep(Number(args.rest) * 1000);
+  }
+  return { steps, stopped };
+}
+
+/** Waits until the last five health checks were quick, three minutes at most. */
+async function untilHealthy(health) {
+  for (let waited = 0; waited < 180; waited += 5) {
+    const last = health.answers.slice(-5);
+    if (last.length === 5 && last.every((h) => h.status === 200 && h.ms < 1500)) return true;
+    await sleep(5000);
+  }
+  return false;
+}
 
 async function onePerson({ session, cookie }, delayMs) {
   await sleep(delayMs);
@@ -316,11 +421,20 @@ async function run() {
     local ? null : rushWindowRefusal(performance.timeOrigin + performance.now(), spreadMs);
   if (outsideWindow()) throw new Error(outsideWindow());
   const sessions = await mintSessions();
+  const health = watchHealth();
+  const climbed = args.ramp ? await climb(sessions, health) : null;
+  if (climbed) process.stdout.write(`${rampLines(climbed.steps, climbed.stopped).join("\n")}\n\n`);
+  if (climbed?.stopped && !(await untilHealthy(health))) {
+    await health.stop();
+    if (args.out) writeFileSync(args.out, JSON.stringify({ climbed, health: health.answers }));
+    throw new Error("Staging did not answer quickly again within three minutes: no Start days.");
+  }
   if (outsideWindow()) throw new Error(outsideWindow());
   process.stdout.write(`T0: ${people.length} Start days over ${args.spread} s\n`);
   const results = await Promise.all(
     sessions.map((entry, i) => onePerson(entry, Math.round((i / people.length) * spreadMs))),
   );
+  await health.stop();
   const ids = people.map((p) => members.get(p.email).id);
   const istDate = await startedDate(results.map((r) => r.start.dayId).filter(Boolean));
   if (istDate === null) throw new Error("No Start day answered with a day: nothing to count.");
@@ -358,6 +472,8 @@ async function run() {
       args.out,
       JSON.stringify(
         {
+          climbed,
+          health: health.answers,
           outcome,
           steps,
           perPerson,
