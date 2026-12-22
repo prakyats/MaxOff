@@ -46,7 +46,7 @@ export function TodayClientWork({
 }: {
   items: readonly TodayItem[];
   permissions: ItemPermissions;
-  /** The list's last row, an `<li>` drawn by the page (a `LinkRow`); null when all are shown. */
+  /** The list's last row, an `<li>` drawn by the page (`MoreRow`); null when all are shown. */
   more?: ReactNode;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);

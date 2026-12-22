@@ -28,6 +28,7 @@ import {
   LinkRow,
   leaveRisks,
   leaveWindow,
+  MoreRow,
   ownLeaveDays,
   ownWeekDays,
   PhoneDateLine,
@@ -416,11 +417,9 @@ export async function AdminToday({
                     }}
                     more={
                       due.length > CLIENT_WORK_SHOWN ? (
-                        <LinkRow
-                          href="/clients/items"
-                          slot="today-see-all-items"
-                          title={`See all ${due.length}`}
-                        />
+                        <MoreRow href="/clients/items" slot="today-see-all-items">
+                          See all {due.length}
+                        </MoreRow>
                       ) : null
                     }
                   />

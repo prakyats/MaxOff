@@ -129,7 +129,8 @@ export function CompactLine({
             )}
           >
             {kind ? <span data-slot="approval-kind">{kind}</span> : null}
-            {kind && hasWhat ? <span aria-hidden>{" · "}</span> : null}
+            {/* Read aloud, as on every other line: hidden, "Leave" and "Thu 24" ran together. */}
+            {kind && hasWhat ? " · " : null}
             {hasWhat ? (
               <span
                 data-slot={detailError ? "approval-error" : "approval-detail"}

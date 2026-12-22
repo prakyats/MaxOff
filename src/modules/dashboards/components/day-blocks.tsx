@@ -23,7 +23,7 @@ import {
 } from "../domain/today";
 import { agendaWords, SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
 
-import { DashSection, FactRow, LinkRow, RowList, ShowFirst } from "./blocks";
+import { DashSection, FactRow, LinkRow, MoreRow, RowList, ShowFirst } from "./blocks";
 
 /**
  * The dashboards' day blocks (6A): event rows, the risk rows, "This week" and the clients'
@@ -329,15 +329,9 @@ export function WeekBlocks({
           </li>
         ))}
         {agenda && hidden > 0 ? (
-          <li data-slot="today-see-the-week">
-            <Link
-              href={SEE_THE_WEEK_HREF}
-              className="pressable-row focus-visible:ring-ring text-muted-foreground flex min-h-11 items-center justify-between gap-3 px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset"
-            >
-              See the week
-              <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
-            </Link>
-          </li>
+          <MoreRow href={SEE_THE_WEEK_HREF} slot="today-see-the-week" tab>
+            See the week
+          </MoreRow>
         ) : null}
       </ul>
       {!agenda && hidden > 0 ? (

@@ -20,6 +20,10 @@ describe("CompactLine", () => {
     expect(text({ kind: "Leaving early", title: "Arjun", detail: "4:30 pm" })).toBe(
       "ArjunLeaving early · 4:30 pm",
     );
+    // A screen reader hears the separator too: the kind and the fact never run together.
+    expect(html({ kind: "Leave", title: "Meera", detail: "Leave · Thu 24" })).not.toContain(
+      "aria-hidden",
+    );
     // A kind alone has no separator after it, and a title alone has nothing after it.
     expect(text({ kind: "Leave", title: "Meera", detail: "" })).toBe("MeeraLeave");
     expect(text({ title: "5 days, all on time" })).toBe("5 days, all on time");

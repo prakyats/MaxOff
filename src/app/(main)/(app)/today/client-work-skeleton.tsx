@@ -63,9 +63,9 @@ export function ClientWorkRowsSkeleton({
         );
       })}
       {more ? (
-        <li className="flex min-h-12 items-center gap-3 px-4 py-2.5">
+        <li className="flex min-h-11 items-center justify-between gap-3 px-4">
           <Skeleton className="h-3.5 w-20" />
-          <Skeleton className="ml-auto size-4 shrink-0 rounded-sm" />
+          <Skeleton className="size-4 shrink-0 rounded-sm" />
         </li>
       ) : null}
     </ul>

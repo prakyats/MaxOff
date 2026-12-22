@@ -5,6 +5,7 @@ import {
   agendaWords,
   dayHref,
   daySpan,
+  isStillToCome,
   leaveAfterToday,
   leaveSpans,
   ownLeaveDays,
@@ -444,5 +445,16 @@ describe("withoutSaid (nothing twice: the page's own list and its week)", () => 
     // The days handed in are left as they were.
     expect(days[0]!.events).toHaveLength(2);
     expect(withoutSaid(days, new Set())).toEqual(days);
+  });
+});
+
+describe("isStillToCome (a week says only what is still to come)", () => {
+  it("is every state but handed in and done", () => {
+    for (const state of ["todo", "in_progress", "changes_requested"]) {
+      expect(isStillToCome({ state }), state).toBe(true);
+    }
+    for (const state of ["submitted", "admin_approved", "completed"]) {
+      expect(isStillToCome({ state }), state).toBe(false);
+    }
   });
 });

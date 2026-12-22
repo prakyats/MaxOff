@@ -151,6 +151,46 @@ export function LinkRow({
   );
 }
 
+/** The look of a card's last row, "See all 14" opening in place included (`ShowFirst`). */
+const MORE_ROW =
+  "text-muted-foreground focus-visible:ring-ring flex min-h-11 items-center justify-between gap-3 px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset";
+
+/**
+ * A card's last row when it holds more than it shows: "+3 more", "See all 8", "See the week". Quiet, so
+ * the rows above it lead (owner 22 Dec 2026). `tab`: another tab, else a drill-down (§14.2 b).
+ */
+export function MoreRow({
+  href,
+  slot,
+  tab = false,
+  children,
+}: {
+  href: string;
+  slot: string;
+  tab?: boolean;
+  children: ReactNode;
+}) {
+  const content = (
+    <>
+      <span className="min-w-0 break-words">{children}</span>
+      <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
+    </>
+  );
+  return (
+    <li data-slot={slot}>
+      {tab ? (
+        <Link href={href} className={cn("pressable-row", MORE_ROW)}>
+          {content}
+        </Link>
+      ) : (
+        <DrillLink href={href} className={MORE_ROW}>
+          {content}
+        </DrillLink>
+      )}
+    </li>
+  );
+}
+
 /**
  * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
  * what is waiting ("5 days proposed absent") and how long the oldest has waited, with Review, the
@@ -352,7 +392,12 @@ export function ShowFirst({
       </ul>
       {rest.length > 0 ? (
         <details className="group border-border border-t" data-slot={`${slot}-more`}>
-          <summary className="text-muted-foreground focus-visible:ring-ring pressable-row flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+          <summary
+            className={cn(
+              MORE_ROW,
+              "pressable-row cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            )}
+          >
             <span className="group-open:hidden">See all {rows.length}</span>
             <span className="hidden group-open:inline">Show fewer</span>
             <ChevronRightIcon

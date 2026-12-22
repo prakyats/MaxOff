@@ -44,7 +44,7 @@ export async function TeamToday({
   viewerId: string;
   today: ISODate;
   slot: string;
-  /** The Owner's: names and times only, and never their own booking (it is in Needs you). */
+  /** The Owner's: names and times only, and never their own booking (Needs you or This week has it). */
   forOwner: boolean;
 }) {
   const [availability, directory, types] = await Promise.all([
@@ -82,9 +82,10 @@ export async function TeamToday({
   const short = nameShortener(
     directory.filter((member) => member.status === "active").map((member) => member.fullName),
   );
-  const lines = teamToday(crew, today, systemClock(), { shortName: short }).filter(
-    (line) => !(forOwner && line.memberId === viewerId),
-  );
+  const lines = teamToday(crew, today, systemClock(), {
+    shortName: short,
+    except: forOwner ? viewerId : undefined,
+  });
   const rows = teamRows(lines);
   if (rows.length === 0) return null;
   // "Show all" is taller than a line, so it comes only when it hides two or more.

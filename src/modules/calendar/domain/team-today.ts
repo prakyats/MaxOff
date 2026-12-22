@@ -23,7 +23,10 @@ export type TeamLine = {
   /** The full name: the line shows the first name, the full name on hover. */
   name: string;
   kind: "booked" | "free" | "leave" | "half" | "requested";
-  /** "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). */
+  /**
+   * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). Someone away
+   * today who is still booked says so last, here and in `card` and `when`: "… · on leave today".
+   */
   text: string;
   /**
    * The card's words: a booking without its type, "2 – 4 pm · booked by Asha" (owner 20 Dec 2026:
@@ -74,7 +77,11 @@ export function teamToday(
   source: CrewSource,
   date: ISODate,
   now: Date,
-  options: { shortName?: ShortName } = {},
+  options: {
+    shortName?: ShortName;
+    /** Left out: the Owner on their own card, whose own day is in Needs you and This week. */
+    except?: string | undefined;
+  } = {},
 ): TeamLine[] {
   const at = now.getTime();
   const day = source.days[date];
@@ -93,6 +100,7 @@ export function teamToday(
   const free: { line: TeamLine; from: number }[] = [];
   const away: TeamLine[] = [];
   for (const person of [...source.people, ...source.busyOnly]) {
+    if (person.id === options.except) continue;
     const bookings = [...(byPerson.get(person.id) ?? [])].sort((a, b) => startOf(a) - startOf(b));
     const kind = leave.get(person.id);
     const base = { memberId: person.id, name: person.name };
@@ -101,22 +109,23 @@ export function teamToday(
       bookings.find((booking) => startOf(booking) <= at && at < endOf(booking)) ??
       bookings.find((booking) => startOf(booking) > at);
     if (named) {
+      const time = bookingTime(named);
+      const type = named.typeName ?? BOOKING_FALLBACK_TYPE;
+      // Away today and still booked: the line says both, since nothing else on the Owner's Today
+      // says who is away today (`leaveAfterToday`).
+      const off = kind === undefined ? null : kind === "half" ? "half day today" : "on leave today";
+      const card = [time, byWords(named.by, options.shortName ?? asGiven), off]
+        .filter(Boolean)
+        .join(" · ");
       booked.push({
         start: startOf(named),
         line: {
           ...base,
           kind: "booked",
-          text: [
-            `${named.typeName ?? BOOKING_FALLBACK_TYPE} ${bookingTime(named)}`,
-            byWords(named.by, options.shortName ?? asGiven),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          card: [bookingTime(named), byWords(named.by, options.shortName ?? asGiven)]
-            .filter(Boolean)
-            .join(" · "),
-          when: bookingTime(named),
-          typeName: named.typeName ?? BOOKING_FALLBACK_TYPE,
+          text: `${type} ${card}`,
+          card,
+          when: [time, off].filter(Boolean).join(" · "),
+          typeName: type,
           color: named.color,
         },
       });

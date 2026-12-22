@@ -131,6 +131,49 @@ describe("Team today (v6.5 S1)", () => {
     ]);
   });
 
+  it("someone away who is still booked says both, in the card, the Owner's words and People's", () => {
+    const shoots: CrewSource["days"][string] = {
+      busy: [booking("divya", "14:00", "16:00"), booking("isha", "17:00", "18:00", { by: "you" })],
+      leave: [
+        ["divya", "full"],
+        ["isha", "half"],
+      ],
+    };
+    const team = teamToday(source(shoots), DAY, NOW, { shortName: nameShortener(["Asha Nair"]) });
+    const words = (id: string) => {
+      const line = team.find((one) => one.memberId === id);
+      return line && [line.kind, line.card, line.when, line.text];
+    };
+    expect(words("divya")).toEqual([
+      "booked",
+      "2 – 4 pm · booked by Asha · on leave today",
+      "2 – 4 pm · on leave today",
+      "Shoot 2 – 4 pm · booked by Asha · on leave today",
+    ]);
+    expect(words("isha")).toEqual([
+      "booked",
+      "5 – 6 pm · booked by you · half day today",
+      "5 – 6 pm · half day today",
+      "Shoot 5 – 6 pm · booked by you · half day today",
+    ]);
+    // The day it is over, only the leave is left to say.
+    const later = teamToday(source(shoots), DAY, new Date(at("19:00")));
+    expect(later.find((line) => line.memberId === "divya")?.when).toBe("On leave");
+    expect(later.find((line) => line.memberId === "isha")?.when).toBe("Half day");
+  });
+
+  it("the Owner's own card leaves out the Owner's own booking, an Admin's names it", () => {
+    const booked: CrewSource["days"][string] = {
+      busy: [booking("owner", "16:30", "17:30", { typeName: "Meeting", by: "Owner" })],
+      leave: [],
+    };
+    const ids = (except?: string) =>
+      teamToday(source(booked), DAY, NOW, { except }).map((line) => line.memberId);
+    expect(ids()).toContain("owner");
+    expect(ids("owner")).not.toContain("owner");
+    expect(ids("owner")).toHaveLength(people.length);
+  });
+
   it("names who booked it by the short name it is given (owner 20 Dec 2026)", () => {
     const clash = teamToday(source(day), DAY, NOW, {
       shortName: nameShortener(["Asha Nair", "Asha Rao"]),

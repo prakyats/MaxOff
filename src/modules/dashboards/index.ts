@@ -69,6 +69,7 @@ export {
   type WaitingTone,
 } from "./domain/waiting";
 export {
+  isStillToCome,
   leaveAfterToday,
   OWNER_WEEK_ROWS,
   SEE_THE_WEEK_HREF,
@@ -89,6 +90,7 @@ export {
   PhoneDateLine,
   DashSectionHeadingSkeleton,
   LinkRow,
+  MoreRow,
   LinkRowsSkeleton,
   QuietText,
   QuietTextSkeleton,

@@ -35,7 +35,7 @@ import {
   heldEmailsLine,
   leaveAfterToday,
   leaveRisks,
-  LinkRow,
+  MoreRow,
   notNotedRisks,
   overdueRisks,
   OWNER_APPROVALS_SHOWN,
@@ -75,6 +75,7 @@ import {
   PreviewRoutineDays,
   PreviewTasks,
 } from "./approvals-preview";
+import { leftOutOfWeek } from "./owner-week";
 import {
   readApprovals,
   readDeliverablesBehind,
@@ -94,9 +95,6 @@ import { TeamTodayColumn } from "./team-today";
  * that prefetch keeps the form a cold reopen asks for (`core/ui/navigation/tab-prefetch-gate.ts`).
  */
 const TASKS_TAB = "/tasks";
-
-/** Handed in, or done: nothing left to happen, so This week leaves it out. */
-const HANDED_IN: ReadonlySet<string> = new Set(["submitted", "admin_approved", "completed"]);
 
 /**
  * The Owner's Today, **calm** (owner 22 Dec 2026, version A of the approved sample; on top of v3.2's
@@ -306,18 +304,12 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   const heldLine = held !== null && heldEmailsLine(held) !== null;
   const attention = risks.length > 0 || behind.length > 0 || heldLine;
 
-  // 4. This week, with nothing the page already says (owner 22 Dec 2026): his own task today is in
-  // Needs you, late work is Attention's and who is away today is Team today's; work handed in or
-  // done has nothing left to happen.
-  const said = new Set([
-    ...mine.rows.map((row) => row.id),
-    ...open.filter((row) => isOverdue(row, now) || HANDED_IN.has(row.state)).map((row) => row.id),
-    ...events.filter((event) => HANDED_IN.has(event.state)).map((event) => event.id),
-  ]);
+  // 4. This week, with nothing the page already says (`leftOutOfWeek`; who is away today is Team
+  // today's).
   const week = weekBlocks({
     days: withoutSaid(
       calendarWeek({ today, last, viewerId: viewer.id, events, open, types, holidays }),
-      said,
+      leftOutOfWeek({ listed: mine.rows, open, events, now }),
     ),
     leave: leaveAfterToday(leaveDays, today),
     nameOf,
@@ -466,20 +458,18 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     ))}
                     {/* "+n more" only when the list is cut, the card's last row. */}
                     {more > 0 ? (
-                      <LinkRow
-                        href="/approvals"
-                        slot="today-see-all-approvals"
-                        title={`+${more} more`}
-                        tab
-                      />
+                      <MoreRow href="/approvals" slot="today-see-all-approvals" tab>
+                        +{more} more
+                      </MoreRow>
                     ) : null}
                     {mine.total > mine.rows.length ? (
-                      <LinkRow
+                      <MoreRow
                         href={`/tasks/all?person=${viewer.id}`}
                         slot="today-see-all-my-tasks"
-                        title={`+${mine.total - mine.rows.length} more of your own tasks`}
                         tab
-                      />
+                      >
+                        +{mine.total - mine.rows.length} more of your own tasks
+                      </MoreRow>
                     ) : null}
                   </ul>
                 </div>

@@ -3,6 +3,7 @@ import "server-only";
 import { withSessionUserId } from "@/core/auth/server";
 import { addISTDays, formatTime, type ISODate } from "@/core/time";
 import {
+  isStillToCome,
   MY_DAY_AHEAD_DAYS,
   ownLeaveDays,
   ownWeekDays,
@@ -72,7 +73,10 @@ export function ownWeek(input: {
   today: ISODate;
   /** My Day: an event also says until when and for which client (owner 22 Dec 2026). */
   clientName?: (id: string) => string | null;
-  /** My Day: the tasks its own list shows, never said twice (`withoutSaid`). */
+  /**
+   * My Day: the tasks its own list shows, never said twice (`withoutSaid`). Its week is then only what
+   * is still to come: a shoot marked Done has left the list and must not come back here.
+   */
   said?: ReadonlySet<string>;
 }) {
   const [events, holidays, leave] = input.read;
@@ -95,6 +99,7 @@ export function ownWeek(input: {
     holidays,
     events: events
       .filter((event) => event.assigneeIds.some((id) => mine.has(id)))
+      .filter((event) => !input.said || isStillToCome(event))
       .map((event) => ({
         ...event,
         detail:

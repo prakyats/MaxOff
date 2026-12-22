@@ -72,6 +72,17 @@ export function withoutSaid<T extends Pick<WeekDay, "due" | "events">>(
   }));
 }
 
+/** Handed in, or done. */
+const NOTHING_LEFT: ReadonlySet<string> = new Set(["submitted", "admin_approved", "completed"]);
+
+/**
+ * Whether a task still has something to happen: the Owner's agenda and My Day's week leave out one
+ * handed in or done (owner 22 Dec 2026), so a finished shoot never reads as one still to come.
+ */
+export function isStillToCome(task: { state: string }): boolean {
+  return !NOTHING_LEFT.has(task.state);
+}
+
 /** One day as the calendar's month view has it. */
 export type WeekDay = {
   date: ISODate;
