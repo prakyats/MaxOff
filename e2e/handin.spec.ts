@@ -19,6 +19,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  signIn,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -1192,5 +1193,71 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     await expect(card(page).locator('[data-slot="handin-folder-link"]').first()).toHaveText(
       /Open the folder in Drive/,
     );
+  });
+});
+
+/**
+ * The coordinator of a freelancer on the task, not on it themselves: what they add is the freelancer's,
+ * and they can leave it out. While the freelancer only helps, and while the task is on hold (when
+ * nobody may mark it done), the page sent both without the freelancer's name and both were refused.
+ */
+test.describe("a freelancer's coordinator who isn't on the task (fake Google)", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  // The seeded pair (supabase/seed.sql).
+  const coordinator = { email: "task-coord-desktop@maxoff.local", password: "task-local-password" };
+  const freelancerId = "40000000-0000-4000-8000-000000000001";
+
+  test("adds a file for them and leaves it out: when they only help, and on hold", async ({
+    page,
+  }, info) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const staffId = await memberIdOf(staff.email);
+    const taskFor = async (title: string, primary: string, others: string[]) =>
+      rpcAs<string>(owner.email, owner.password, "task_create", {
+        title: `${prefixOf(info)}${title}`,
+        description: null,
+        task_type_id: await taskTypeId("Normal"),
+        client_id: null,
+        priority: "medium",
+        due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+        assignee_ids: [primary, ...others],
+        primary_owner_id: primary,
+        approving_admin_id: await memberIdOf(USERS.admin.email),
+      });
+    const helping = await taskFor("helping", staffId, [freelancerId]);
+    const held = await taskFor("held", freelancerId, []);
+    await rpcAs(owner.email, owner.password, "task_hold", {
+      task_id: held,
+      reason: "The client moved the date.",
+    });
+
+    await signIn(page, coordinator.email, coordinator.password);
+    for (const taskId of [helping, held]) {
+      await page.goto(`/tasks/${taskId}`);
+      await taskReady(page);
+      await addThroughPanel(page, [{ name: "theirs.jpg", bytes: 1500 }]);
+      await inDrive(page, "v1 - theirs.jpg");
+      const read = () =>
+        serviceSelect<{ state: string; on_behalf_of: string; left_out_by: string | null }>(
+          `handin_files?task_id=eq.${taskId}&select=state,on_behalf_of,left_out_by`,
+        );
+      expect(await read()).toEqual([
+        { state: "done", on_behalf_of: freelancerId, left_out_by: null },
+      ]);
+      await card(page)
+        .locator('[data-slot="handin-file"]:visible', { hasText: "theirs.jpg" })
+        .getByRole("button", { name: /^Leave out/ })
+        .click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
+      await expect.poll(read).toEqual([
+        {
+          state: "left_out",
+          on_behalf_of: freelancerId,
+          left_out_by: await memberIdOf(coordinator.email),
+        },
+      ]);
+    }
   });
 });

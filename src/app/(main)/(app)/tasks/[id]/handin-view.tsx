@@ -54,7 +54,7 @@ export type HandinViewProps = {
   viewerId: string;
   /** The viewer marks Done (the primary owner, or a freelancer primary's coordinator). */
   viewerMarksDone: boolean;
-  /** The freelancer the viewer acts for, when they coordinate the primary owner. */
+  /** The freelancer whose part the viewer handles; null for their own (`TaskActions.handin`). */
   onBehalfOf: string | null;
   primaryName: string;
   /** The reason of the latest send-back, shown above the open version (sample §7). */
@@ -471,7 +471,7 @@ function VersionFiles({
       canLeaveOut={!left && openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
       canPutBack={openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
       canRetry={file.mine || viewerMarksDone}
-      onBehalfOf={file.mine ? null : onBehalfOf}
+      onBehalfOf={onBehalfOf}
     />
   );
   const more = visible.slice(FIRST_FILES);
