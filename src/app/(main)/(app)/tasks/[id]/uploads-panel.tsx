@@ -114,6 +114,7 @@ export function UploadsPanel({
                     ].join(" · ")}
                   />
                 ) : null}
+                <EarlierFiles files={version.byLinkToSay} />
               </ul>
             </Part>
           ))}
