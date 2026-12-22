@@ -1106,9 +1106,9 @@ test.describe("adding files (fake Google)", () => {
   test("in Drive, another task, and back within seconds: the file is still on its task", async ({
     page,
   }, info) => {
+    const taskId = await openTask(page, info, "back soon");
     const other = await handinTask(`${prefixOf(info)}other`);
     await started(other);
-    const taskId = await openTask(page, info, "back soon");
     await addFiles(page, [{ name: "quick.jpg", bytes: 2100 }]);
     await inDrive(page, "quick.jpg");
     // Away before the page has read itself again, then back to the page as it was.
@@ -1142,6 +1142,31 @@ test.describe("adding files (fake Google)", () => {
     expect(
       await serviceSelect<{ state: string }>(`handin_files?task_id=eq.${taskId}&select=state`),
     ).toEqual([{ state: "done" }]);
+  });
+
+  test("damaged on the way: the row says so, and adding it again sends it again", async ({
+    page,
+  }, info) => {
+    const taskId = await openTask(page, info, "damaged");
+    await fakeGoogle(`damage/${encodeURIComponent("v1 - clip.mp4")}`);
+    await addFiles(page, [{ name: "clip.mp4", bytes: 5000 }]);
+    await expect(fileRow(page, "clip.mp4")).toContainText(
+      "Failed · It was damaged on the way. Add it again.",
+      { timeout: 15_000 },
+    );
+    await expectNoHorizontalScroll(page);
+    await addFiles(page, [{ name: "clip.mp4", bytes: 5000 }]);
+    await expect
+      .poll(
+        () =>
+          serviceSelect<{ state: string; failed_reason: string | null }>(
+            `handin_files?task_id=eq.${taskId}&select=state,failed_reason`,
+          ),
+        { timeout: 15_000 },
+      )
+      .toEqual([{ state: "done", failed_reason: null }]);
+    await inDrive(page, "clip.mp4");
+    await expect(page.locator("[data-sonner-toast]", { hasText: "already in" })).toHaveCount(0);
   });
 
   test("a double tap on a waiting file's ✕ takes that one only, not the next that moved under it", async ({

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
 import { toastResult, toastThrown } from "@/core/ui/toast";
-import { anySending } from "@/core/upload/sending";
+import { anySending, rereadPage } from "@/core/upload/sending";
 
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
@@ -72,21 +72,21 @@ export function useFiles({
   }, [mayAdd]);
 
   // A file's end reads the page again: its name in Drive and Mark done's line are the server's. Seldom
-  // while others are on their way, and never without a connection: a read that fails loads the whole
-  // page, and every file still being sent would stop with it.
+  // while others are on their way, and never without a connection: a read that fails loads the whole page.
   useEffect(() => {
     const adding = addingFor(whose);
     let timer: number | null = null;
+    let readAt = performance.now();
     let already: string[] = [];
-    const within = (ms: number) => {
-      if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(reread, ms);
-    };
-    const reread = () => {
-      timer = null;
-      if (!navigator.onLine) return within(SETTLE_MS);
-      already = [];
-      router.refresh();
+    const readSoon = () => {
+      timer ??= window.setTimeout(() => {
+        timer = null;
+        const lately = performance.now() - readAt < SETTLE_SENDING_MS;
+        if (!navigator.onLine || (anySending() && lately)) return readSoon();
+        readAt = performance.now();
+        already = [];
+        void rereadPage(() => router.refresh());
+      }, SETTLE_MS);
     };
     const settle = (name?: string) => {
       if (name !== undefined) {
@@ -94,8 +94,7 @@ export function useFiles({
         already = [...already, name];
         toast(pickedWords({ already, hidden: 0 }), { id: `already-in-${whose.taskId}` });
       }
-      if (!anySending()) within(SETTLE_MS);
-      else if (timer === null) within(SETTLE_SENDING_MS);
+      readSoon();
     };
     adding.settled.add(settle);
     return () => {

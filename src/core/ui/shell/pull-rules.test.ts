@@ -8,7 +8,6 @@ const base = {
   overlayOpen: false,
   editing: false,
   sendWaiting: false,
-  stopsFiles: false,
   now: 100_000,
   lastPull: 0,
 };
@@ -19,10 +18,6 @@ describe("pull to refresh (ARCHITECTURE §14.2 i)", () => {
     expect(canPull({ ...base, pathname: "/tasks/123" })).toBe(false);
     expect(canPull({ ...base, pathname: "/today", scrollY: 10 })).toBe(false);
     expect(canPull({ ...base, pathname: "/today", overlayOpen: true })).toBe(false);
-  });
-
-  it("never pulls without a connection while this device sends files (v5.5)", () => {
-    expect(canPull({ ...base, pathname: "/today", stopsFiles: true })).toBe(false);
   });
 
   it("is off on the calendar, whose vertical swipe is its own (Kickoff 6 decision 25, 6.4b)", () => {

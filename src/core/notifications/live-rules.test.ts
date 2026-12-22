@@ -32,12 +32,10 @@ describe("catchUpRefreshes (the first join's catch-up)", () => {
 
 describe("liveRefreshWaits", () => {
   it("refreshes only when nothing is in the way", () => {
-    const free = { sendWaiting: false, editing: false, navigating: false, stopsFiles: false };
-    expect(liveRefreshWaits(free)).toBe(false);
-    expect(liveRefreshWaits({ ...free, sendWaiting: true })).toBe(true);
-    expect(liveRefreshWaits({ ...free, editing: true })).toBe(true);
-    expect(liveRefreshWaits({ ...free, navigating: true })).toBe(true);
-    expect(liveRefreshWaits({ ...free, stopsFiles: true })).toBe(true);
+    expect(liveRefreshWaits({ sendWaiting: false, editing: false, navigating: false })).toBe(false);
+    expect(liveRefreshWaits({ sendWaiting: true, editing: false, navigating: false })).toBe(true);
+    expect(liveRefreshWaits({ sendWaiting: false, editing: true, navigating: false })).toBe(true);
+    expect(liveRefreshWaits({ sendWaiting: false, editing: false, navigating: true })).toBe(true);
   });
 });
 

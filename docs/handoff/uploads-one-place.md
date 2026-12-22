@@ -60,6 +60,16 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
 - A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
 
+**From the second review, a hunt for bugs on the real store and engine** (each has a test that fails without its fix; the live card has most of them too)
+- **The app's own re-reads no longer end an upload.** Next answers a re-read that fails, or one from a server updated since, by loading the whole page, and every file on its way stopped with it: MaxOff opened again without a signal, a notice in a weak spot, a deploy during a long upload. While this device sends files, `rereadPage()` (`core/upload/sending.ts`) asks MaxOff for its version first, for a return, a notice, a pull and a file's end. Next has a flag of its own for this (`experimental.useOffline`), in IDEAS.
+- **The browser asks before MaxOff is closed on every screen** while files are on their way (before: only on the task's page).
+- **A seventh file at once waits and starts by itself** (before: red, "Too many at once", after almost every ✕ on a file being sent). The order after Google's pause is the small-fixes branch's `createHold({ known })`, line for line.
+- **A failed file sent again is on its way in MaxOff too** (`askAgain` in `core/upload`), so Mark done waits for it. The sender's page of the upload link doesn't ask for it, and works as before.
+- **A damaged file can be added again** (with the backend's `handin_file_done`, bundle 04).
+- A colleague's file left out while their phone sends it stops there, and no longer comes back as a new one (`fileId` in `/api/handin/start`).
+- One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
+- A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
+
 **Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
 
 **For c2** (a pasted Drive link): one more row in the window, one more kind of row on the card and in the panel. `UploadWays` and `heldWords` already take a third way.
