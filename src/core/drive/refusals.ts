@@ -5,9 +5,11 @@ import { DriveApiError } from "./google";
  * reads it, for upload links and hand-ins alike.
  *
  * Google documents no error for its **daily limit** (about 750 GB uploaded and copied). What it answers
- * in practice (rclone issue 3857, and rclone's own check since): 403, `userRateLimitExceeded`, "User rate
- * limit exceeded." and nothing more. The passing per-minute limit has the same reason and goes on:
- * "User Rate Limit Exceeded. Rate of requests for user exceed configured project quota…".
+ * in practice (rclone issue 3857, and rclone's own check since): 403, `userRateLimitExceeded`, and exactly
+ * "User rate limit exceeded." The passing per-user limit has the same reason in other words: "User Rate
+ * Limit Exceeded" (Google's own error guide), alone or with "Rate of requests for user exceed configured
+ * project quota…" after it. Taken for the daily one, a burst of photos would pause a whole upload link for
+ * 15 minutes and tell the Owner so.
  */
 export type UploadRefusal =
   /** No more files for now: pause, and carry on by itself. */
@@ -51,13 +53,16 @@ function namesDailyLimit(error: DriveApiError): boolean {
   return /\b(daily|upload) ?limit|dailyLimitExceeded|uploadLimitExceeded/i.test(error.message);
 }
 
-/** The short form, which a moment's burst might also get: never believed the first time. */
+/** Google's exact words for the daily limit; its guide's capitals are the passing one. */
+const DAILY_WORDS = "User rate limit exceeded.";
+
+/** Those words might still answer a moment's burst: never believed the first time. */
 function readsAsDailyLimit(error: unknown): error is DriveApiError {
   if (!(error instanceof DriveApiError)) return false;
   if (namesDailyLimit(error)) return true;
   if (error.status !== 403 || (error.reason && error.reason !== "userRateLimitExceeded"))
     return false;
-  return /^user rate limit exceeded\.?$/i.test(error.message.trim());
+  return error.message.trim() === DAILY_WORDS;
 }
 
 /** How long before a refusal that reads as the daily limit is asked again. */

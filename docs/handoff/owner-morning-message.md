@@ -36,8 +36,10 @@ With the default quiet hours (22:00 to 07:00) 08:00 is not quiet; the daily emai
 ordinary mail.
 
 ## When it starts
-The first 08:00 IST after the release is deployed (staging: after staging's). On the weekly digest's day (Monday unless he
-changed it) he gets both emails at 08:00, as approved.
+The first 08:00 IST after its migration reaches the database: production, the morning after the release. **Staging got it with
+the branch's first push** (22 Dec, 21:22 IST: the Preview workflow applies a branch's migrations there before it builds), so
+the staging Owner's address gets one every morning from 23 Dec, and nothing in it says "Staging" (IDEAS). On the weekly
+digest's day (Monday unless he changed it) he gets both emails at 08:00, as approved.
 
 ## Release note lines, for v4.10.2's section
 - Owner: **"Your 08:00 morning message now arrives,** every day, by notification and email: how many decisions wait for you, who

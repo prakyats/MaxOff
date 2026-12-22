@@ -49,8 +49,9 @@ vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => client }));
 const { DriveBusyError } = await import("@/core/drive/server");
 const { startFile } = await import("../data/handin");
 
-const start = () =>
+const start = (more: { fileId?: string } = {}) =>
   startFile({
+    ...more,
     taskId: "task-1",
     name: "clip.mov",
     relativePath: "",
@@ -98,6 +99,24 @@ describe("starting a hand-in file", () => {
     await expect(start()).resolves.toEqual({ kind: "wait", fileId: "file-1", reason, version: 2 });
     expect(called).not.toContain("handin_file_failed");
     expect(called).not.toContain("handin_session_set");
+  });
+
+  it("asked for again after a wait: carried on with, unless it was left out meanwhile", async () => {
+    const file = (ANSWERS["handin_session_get"] as { state?: string }[])[0]!;
+    openUploadSession.mockRejectedValue(new DriveApiError("Backend Error", 503));
+    file.state = "uploading";
+    await expect(start({ fileId: "file-1" })).resolves.toMatchObject({ kind: "wait" });
+    expect(called).toContain("handin_file_start");
+
+    called = [];
+    file.state = "left_out";
+    await expect(start({ fileId: "file-1" })).resolves.toEqual({
+      kind: "refused",
+      refused: "left_out",
+    });
+    // Asked as the person who added it, and nothing made anew.
+    expect(called).toEqual(["handin_progress", "handin_session_get"]);
+    delete file.state;
   });
 
   it("refuses a file that can never go, and says which way", async () => {

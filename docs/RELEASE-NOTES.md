@@ -28,13 +28,13 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   morning after this release.
 
 ### What the Owner and Admins will notice
-- **A decision you see on the screen is always saved.** Two rare cases lost one without a word: Mark done on a
-  deliverable, tapped in the first moment of a page; and Approve, Approve all or Mark done followed by a reload within
-  the 6 seconds of Undo.
+- **A decision is saved even if you refresh or move to another page at once.** Two rare cases lost one without a word:
+  Mark done on a deliverable, tapped in the first moment of a page; and Approve, Approve all or Mark done followed by a
+  reload within the 6 seconds of Undo.
 
 ### What changes in Hand-in
-- **Google's daily upload limit:** the files say "Waiting" and carry on by themselves while MaxOff stays open. Before,
-  they failed.
+- **Google's daily upload limit:** the files say "Waiting" and carry on by themselves while MaxOff stays open; one you
+  leave out meanwhile stays out. Before, they failed.
 - **Put back always ends, so it never blocks Mark done for good.** A file that can't be brought back stays left out,
   and the row says so. A file somebody renamed or moved in Drive can be put back too, and so can one left out just as it
   finished uploading. A file that was damaged on the way can't: it is added again.

@@ -121,7 +121,7 @@ type Store = {
   keyOf: Map<string, string>;
   /** And back: each key's server id, once its session opened (the row's own Leave out). */
   fileOf: Map<string, string>;
-  /** Keys left out before their session opened: left out on the server as soon as it does. */
+  /** Keys left out here: a session that opens after that is left out on the server at once. */
   leftOut: Set<string>;
   /** Left-out files chosen again, until the page lists the new one: counted here meanwhile. */
   again: Set<string>;
@@ -174,6 +174,8 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         // Google took no more a moment ago: this one waits with the others, without asking.
         const why = store.hold.reason();
         if (why) return waits(item, why);
+        // Asked for before (it waited, or its session was lost): the server says if it was left out.
+        const known = store.fileOf.get(item.key);
         const result = await postInBackground<StartAnswer>("/api/handin/start", {
           taskId,
           name: item.file.name,
@@ -182,6 +184,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
           mimeType: item.file.type || null,
           onBehalfOf,
           ...(context?.sessionGone ? { sessionGone: true } : {}),
+          ...(known ? { fileId: known } : {}),
         });
         if (!result.ok) return { refused: "stopped" };
         const answer = result.data;
@@ -190,15 +193,19 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
           store.fileOf.set(item.key, answer.fileId);
           if (store.leftOut.has(item.key)) {
             // Left out while its session was opening (the owner's re-walk, 19 Dec 2026): the server
-            // leaves it out too, so it never holds Mark done; nothing is sent.
-            void leaveOutFile({ fileId: answer.fileId, onBehalfOf });
+            // leaves it out too, so it never holds Mark done; nothing is sent. One the page knew
+            // before is left out by the tap itself.
+            if (answer.fileId !== known) void leaveOutFile({ fileId: answer.fileId, onBehalfOf });
             return { refused: "left_out" };
           }
           if (answer.kind === "wait") return waits(item, answer.reason);
           store.hold.accepted();
           return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
         }
-        return { refused: answer.kind === "already_added" ? "already_sent" : answer.refused };
+        if (answer.kind === "already_added") return { refused: "already_sent" };
+        // Left out on another device while it waited: the card still lists it as on its way.
+        if (answer.refused === "left_out") settle();
+        return { refused: answer.refused };
       },
       report: async (event) => {
         if (event.kind === "progress") {
@@ -251,6 +258,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
 
 /** Stops one file for good: sending, queued, or waiting for Google. */
 function stop(taskId: string, store: Store, key: string) {
+  store.leftOut.add(key);
   store.engine.cancel(key);
   if (!store.hold.remove(key)) return;
   markHeld(taskId, key, false);
@@ -368,7 +376,9 @@ export function HandinAdder({
       }
       const current = store.rows.get(key)?.state.state;
       const out = outOfHandin.has(key);
-      if (current === "waiting" || current === "uploading" || current === "paused") continue;
+      // Left out on another device while it waited here, and now chosen again: what waited is let go.
+      if (current === "waiting" && out) stop(taskId, store, key);
+      else if (current === "waiting" || current === "uploading" || current === "paused") continue;
       if (current === "done" && !out) continue;
       startsAgain(taskId, store, key);
       // Left out before and chosen again: a new file of the version.
@@ -381,9 +391,7 @@ export function HandinAdder({
   /** A row not yet known to the server: stopped here; its session, if it opens, is left out. */
   function leaveOutHere(key: string) {
     const store = stores.get(storeKey);
-    if (!store) return;
-    store.leftOut.add(key);
-    stop(taskId, store, key);
+    if (store) stop(taskId, store, key);
   }
 
   function fileOf(key: string): string | undefined {

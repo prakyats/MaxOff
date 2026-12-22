@@ -57,14 +57,16 @@ Also: 61, 69, 70 and 71 could deadlock with a scheduled job at any time (`drop t
 - A plain "Loading" can show for a moment before a screen's own outline.
 - Reports moves 20 px on a phone when "Most open" names two people; a decision that fails after its list was left says nothing.
 
-## The independent review (22 Dec, one reviewer, the whole branch)
-One must-fix and four smaller points, all settled in the branch; nothing private found.
+## The reviews (22 Dec: one of the whole branch before the push, the advisor's second after it)
+All settled in the branch; nothing private found.
 | Found | Now |
 |---|---|
 | After a pause for Google's limit, files the server did not know yet could fill the queue and hold the others back | the ones the server knows go first (`hold.ts`, `hold-many.test.ts`: red without it) |
 | After Approve and a reload the decided row could be back in the list | the page reads itself again |
 | A refused chat message replaced what was typed since | both are kept |
-| "Never blocked" in the notes | "never for good" |
+| Google's passing limit for one user was read as its daily one: 300 photos would have taken 121 minutes instead of 4, and told the Owner so | only Google's exact sentence is the daily limit (`refusals.ts`) |
+| A hand-in file left out while it waited, or on another device, came back by itself (in mid-upload on main too) | the page names the file it asked for before, and the server refuses one that was left out (`startFile`, `handin-adder.tsx`); no SQL changed |
+| "Never blocked" and "always saved" in the notes | "never for good"; "saved even if you refresh or move to another page" |
 
 ## Checked
 - **`pnpm check` on the final contents**, on a fresh database (e38341df; only the walk's scripts and this file changed after

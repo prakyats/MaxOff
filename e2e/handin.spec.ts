@@ -832,6 +832,166 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     ]);
   });
 
+  /** A task's recorded files, in the order they were added. */
+  const recorded = (taskId: string) =>
+    serviceSelect<{ id: string; name: string; state: string }>(
+      `handin_files?task_id=eq.${taskId}&select=id,name,state&order=created_at,name`,
+    );
+  /** The hand-in files the fake Drive holds (its folders have other names). */
+  const driveNames = async () =>
+    (await fakeState()).files.map((file) => file.name).filter((name) => name.startsWith("v1 - "));
+
+  test("a file left out on another device while it waits for Google stays out; chosen again, it goes", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}elsewhere`);
+    await started(taskId);
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await fakeGoogle("daily-limit/on");
+    await addThroughPanel(page, [
+      { name: "stays-out.jpg", bytes: 1600 },
+      { name: "again.jpg", bytes: 1700 },
+    ]);
+    const band = card(page).locator('[data-slot="handin-keep-open"]');
+    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
+    await expect.poll(async () => (await recorded(taskId)).length).toBe(2);
+    for (const { id } of await recorded(taskId)) {
+      await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: id });
+    }
+
+    // Back on this device, the page reads it, and one of the two is chosen again.
+    await page.clock.fastForward("00:31");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("2 left out");
+    await addThroughPanel(page, [{ name: "again.jpg", bytes: 1700 }]);
+
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("15:30");
+    // A new file of the version, so with a name of its own.
+    await inDrive(page, "again (2).jpg");
+    await expect(band).toHaveCount(0);
+    expect(await driveNames()).toEqual(["v1 - again (2).jpg"]);
+    const after = (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
+    expect(after.sort()).toEqual([
+      "again.jpg done",
+      "again.jpg left_out",
+      "stays-out.jpg left_out",
+    ]);
+  });
+
+  test("left out as it asks Google once more after a wait: it stays out", async ({
+    page,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}asks again`);
+    await started(taskId);
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await fakeGoogle("daily-limit/on");
+    await addThroughPanel(page, [{ name: "late.jpg", bytes: 1600 }]);
+    const band = card(page).locator('[data-slot="handin-keep-open"]');
+    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
+
+    // It asks again by itself. Google still takes nothing, and that answer is on its way…
+    let deliver!: () => void;
+    const delivered = new Promise<void>((resolve) => (deliver = resolve));
+    let asked!: () => void;
+    const asking = new Promise<void>((resolve) => (asked = resolve));
+    await page.route("**/api/handin/start", async (route) => {
+      const response = await route.fetch();
+      asked();
+      await delivered;
+      await route.fulfill({ response });
+    });
+    await page.clock.fastForward("15:30");
+    await asking;
+    // …as the person leaves the file out.
+    await card(page)
+      .getByRole("button", { name: /^Leave out (v1 - )?late\.jpg$/ })
+      .first()
+      .click();
+    await page
+      .getByRole("alertdialog", { name: /Leave out/ })
+      .getByRole("button", { name: "Stop and leave out" })
+      .click();
+    await expect.poll(async () => (await recorded(taskId))[0]?.state).toBe("left_out");
+    const answer = page.waitForResponse("**/api/handin/start");
+    deliver();
+    await (await answer).finished();
+
+    // An hour later Google allows it, and another file goes: the one left out doesn't.
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("01:00:30");
+    await addThroughPanel(page, [{ name: "next.jpg", bytes: 1700 }]);
+    await inDrive(page, "next.jpg");
+    await expect(band).toHaveCount(0);
+    expect(await driveNames()).toEqual(["v1 - next.jpg"]);
+    expect((await recorded(taskId)).map((file) => `${file.name} ${file.state}`)).toEqual([
+      "late.jpg left_out",
+      "next.jpg done",
+    ]);
+  });
+
+  test("left out on another device in the middle of its upload: it stops and stays out", async ({
+    page,
+    browser,
+  }, info) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 0) < 768,
+      "once, at 1280: the same calls at every width",
+    );
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}half way`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    // A slow line, and a file of two chunks: the first is on its way when the file is left out.
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addThroughPanel(page, [{ name: "half.jpg", bytes: 9 * 1024 * 1024 }]);
+    await expect
+      .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - half.jpg"))
+      .toBe(true);
+
+    const otherDevice = await browser.newContext({ storageState: storageStateFor("staff") });
+    const other = await otherDevice.newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await taskReady(other);
+    await card(other).getByRole("button", { name: "Leave out v1 - half.jpg" }).click();
+    await other
+      .getByRole("alertdialog", { name: /Leave out/ })
+      .getByRole("button", { name: "Stop and leave out" })
+      .click();
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - half.jpg");
+    await otherDevice.close();
+    await fakeGoogle("rate/0");
+
+    // Here the next chunk finds its session gone: the page asks for the file again, and hears that
+    // it was left out.
+    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out", {
+      timeout: 20_000,
+    });
+    await expect(card(page).locator('[data-slot="handin-keep-open"]')).toHaveCount(0);
+    expect(await driveNames()).toEqual([]);
+    expect((await recorded(taskId)).map((file) => `${file.name} ${file.state}`)).toEqual([
+      "half.jpg left_out",
+    ]);
+  });
+
   test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({
     page,
   }, info) => {

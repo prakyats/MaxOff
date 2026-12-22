@@ -210,7 +210,15 @@ export type StartAnswer =
   | { kind: "already_added"; fileId: string; version: number }
   | {
       kind: "refused";
-      refused: "limit" | "no_space" | "empty" | "bad_name" | "too_big" | "type_not_allowed";
+      refused:
+        | "limit"
+        | "no_space"
+        | "empty"
+        | "bad_name"
+        | "too_big"
+        | "type_not_allowed"
+        /** Left out while the page waited to ask again. */
+        | "left_out";
     };
 
 type RawStart = {
@@ -298,6 +306,28 @@ async function appOrigin(): Promise<string> {
 }
 
 /**
+ * Whether the caller's own file was left out since the page last asked: here, or on another device while
+ * it waited for Google. `handin_file_start` carries on only with a file still on its way, so asked again
+ * it would make this one anew and hand it in.
+ */
+async function wasLeftOut(
+  caller: Awaited<ReturnType<typeof createServerSupabase>>,
+  fileId: string,
+): Promise<boolean> {
+  // Refuses anyone but the person who added it.
+  const { error: ownError } = await caller.rpc("handin_progress", {
+    p_file_id: fileId,
+    p_bytes: 0,
+  });
+  if (ownError) throw ownError;
+  const { data, error } = await createServiceSupabase().rpc("handin_session_get", {
+    p_file_id: fileId,
+  });
+  if (error) throw error;
+  return data?.[0]?.state === "left_out";
+}
+
+/**
  * One file added to the open version: the caller's own `handin_file_start` decides (who, the
  * task's state, Drive, limits); then, for a new file, the Worker makes the folders and opens the
  * session; for a resumed one it hands the stored session back.
@@ -311,8 +341,13 @@ export async function startFile(input: {
   onBehalfOf: string | null;
   /** Google answered 404/410 for the stored session: open a new one, never that one again. */
   sessionGone?: boolean | undefined;
+  /** The page has asked for this file before and got this id (it waited, or its session was lost). */
+  fileId?: string | undefined;
 }): Promise<StartAnswer> {
   const supabase = await createServerSupabase();
+  if (input.fileId && (await wasLeftOut(supabase, input.fileId))) {
+    return { kind: "refused", refused: "left_out" };
+  }
   const { data, error } = await supabase.rpc("handin_file_start", {
     p_task_id: input.taskId,
     p_name: input.name,
