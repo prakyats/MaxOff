@@ -245,8 +245,8 @@ const FACT_ROW = "flex min-h-12 items-center gap-3 px-4 py-2";
 
 /**
  * A row of the Owner's Today that only opens (owner 22 Dec 2026): **a name, its one fact, ›**, the
- * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows and
- * the Owner's own tasks. `person` leads with the photo of whom it is about; when the title does not
+ * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows, the
+ * Owner's own tasks and the Owner's Tasks tab. `person` leads with the photo of whom it is about; when the title does not
  * name them, `personNamed` false says so to a screen reader and in the tooltip.
  */
 export function FactRow({
@@ -258,12 +258,16 @@ export function FactRow({
   personNamed = false,
   lead,
   title,
+  marker,
   fact,
   alert,
+  data,
 }: {
   slot: string;
   /** What the row is, for a screen's specs ("overdue", "not_noted"). */
   kind?: string;
+  /** More `data-*` attributes on the row, for a screen's specs (`{ "data-task": id }`). */
+  data?: { [key: `data-${string}`]: string | undefined };
   href: string;
   /** Its prefetch waits for this tab's (`tab-prefetch-gate.ts`; a task's row on Today). */
   waitForTab?: string | undefined;
@@ -272,6 +276,8 @@ export function FactRow({
   /** In the photo's place when the row is about no one person (`RowMark`). */
   lead?: ReactNode;
   title: string;
+  /** Beside the title: new comments. */
+  marker?: ReactNode;
   /** Plain words ("Today, 4:30 pm"). */
   fact?: string;
   /** A dot and words: what is wrong ("17 h late" red, "Not noted · 24 h" amber). */
@@ -279,7 +285,7 @@ export function FactRow({
 }) {
   const named = person && !personNamed ? person.name : null;
   return (
-    <li data-slot={slot} data-kind={kind} className="min-w-0">
+    <li {...data} data-slot={slot} data-kind={kind} className="min-w-0">
       <DrillLink
         href={href}
         {...(waitForTab ? { waitForTab } : {})}
@@ -298,6 +304,7 @@ export function FactRow({
               {named ? <span className="sr-only">, {named}</span> : null}
             </>
           }
+          marker={marker}
           detail={fact}
           waiting={alert}
         />

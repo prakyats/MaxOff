@@ -426,6 +426,11 @@ function FullWords({ row }: { row: WeekRow }) {
 /** Today's agenda line (owner 22 Dec 2026: "a task name is enough"): when, then the name. */
 function AgendaWords({ row }: { row: WeekRow }) {
   const { when, title } = agendaWords(row);
+  return <WhenAndName when={when} title={title} />;
+}
+
+/** The two words of an agenda line, the time in its own column. */
+function WhenAndName({ when, title }: { when: string; title: ReactNode }) {
   return (
     <>
       <span
@@ -438,6 +443,71 @@ function AgendaWords({ row }: { row: WeekRow }) {
         {title}
       </span>
     </>
+  );
+}
+
+/** One day of the Owner's open tasks (`AgendaTask`s in a `RowList`), headed as This week's days. */
+export function AgendaDay({
+  date,
+  label,
+  children,
+}: {
+  date: ISODate;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <li data-slot="task-day" data-date={date} className="@container/week flex flex-col">
+      <h3 className={WEEK_HEADING}>{label}</h3>
+      <ul className="flex flex-col pb-1.5">{children}</ul>
+    </li>
+  );
+}
+
+/**
+ * A task on an agenda (owner 22 Dec 2026, the Owner's Tasks): when, then the name, the same line as
+ * Today's This week. New comments and one word, "Urgent" or "High", only when it has them; who is on
+ * it is read out and on hover, the rest is on the task's page.
+ */
+export function AgendaTask({
+  id,
+  when,
+  title,
+  who,
+  marker,
+  flag,
+}: {
+  id: string;
+  /** "11 am" for a shoot, "Due 6 pm" for a deadline. */
+  when: string;
+  title: string;
+  who?: string | undefined;
+  marker?: ReactNode;
+  flag?: string | null;
+}) {
+  return (
+    <li data-slot="task-row" data-task={id}>
+      <DrillLink
+        href={`/tasks/${id}`}
+        {...(who ? { title: who } : {})}
+        className={cn(
+          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          AGENDA_ROW,
+        )}
+      >
+        <WhenAndName
+          when={when}
+          title={
+            <>
+              {title}
+              {who ? <span className="sr-only">, {who}</span> : null}
+            </>
+          }
+        />
+        {marker}
+        {flag ? <span className="text-attention shrink-0 pt-0.5 text-xs">{flag}</span> : null}
+      </DrillLink>
+    </li>
   );
 }
 

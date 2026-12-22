@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { KeepTogether } from "@/core/ui/composites/keep-together";
-import { ListRow, ListRowSkeleton } from "@/core/ui/composites/list-row";
+import {
+  ListRow,
+  ListRowSkeleton,
+  rowTextClass,
+  type RowWhole,
+} from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { OnHoldBadge, type StatusTone, StatusBadge } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -17,7 +23,8 @@ import { UnreadMarker } from "./unread-marker";
  * the right the chips (the reason, "Overdue" red or "Note it" amber, then the state; PP-tasks-2,
  * PP-admin-13) and ›. A drill-down to the task's page (ARCHITECTURE §14.2 b). A server component:
  * it draws nothing a phone has to hydrate. On the Admin's Today a row has the reason's chip alone
- * (owner 22 Dec 2026): no `status`, the state is on the task's page.
+ * (owner 22 Dec 2026): no `status`, the state is on the task's page. On the Tasks tab the Crew's rows
+ * are `whole` (name and line wrap, never cut), and an Admin's on a phone (the same day).
  */
 export function TaskRow({
   id,
@@ -32,6 +39,7 @@ export function TaskRow({
   person,
   onHold = false,
   wrapMeta = false,
+  whole = false,
   waitForTab,
 }: {
   id: string;
@@ -54,20 +62,24 @@ export function TaskRow({
   onHold?: boolean;
   /** My Day: the meta line takes a second line rather than cut the place (owner 22 Dec 2026). */
   wrapMeta?: boolean;
+  /** The name and the meta line wrap as far as they need: everywhere, or on a phone only. */
+  whole?: RowWhole;
   /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
   waitForTab?: string;
 }) {
   const reason = flag && !onHold ? flag : null;
+  const cut = cn("block", rowTextClass(true, whole));
   return (
     <ListRow
       slot="task-row"
       data={{ "data-task": id }}
       href={`/tasks/${id}`}
       {...(waitForTab ? { waitForTab } : {})}
+      whole={whole}
       // Block and cut themselves: an inline span would run on past its cut parent's box, reaching
       // past the screen's edge at large text (the `expectNoHorizontalScroll` sweep).
       title={
-        <span data-slot="task-row-title" className="block truncate">
+        <span data-slot="task-row-title" className={cut}>
           {title}
         </span>
       }
@@ -76,9 +88,9 @@ export function TaskRow({
       meta={
         <span
           data-slot="task-row-meta"
-          className={wrapMeta ? "line-clamp-2 break-words whitespace-normal" : "block truncate"}
+          className={wrapMeta ? "line-clamp-2 break-words whitespace-normal" : cut}
         >
-          {wrapMeta ? <KeepTogether text={meta} /> : meta}
+          {wrapMeta || whole ? <KeepTogether text={meta} /> : meta}
         </span>
       }
       note={note ? <span data-slot="task-row-note">{note}</span> : undefined}

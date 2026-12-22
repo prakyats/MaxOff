@@ -97,6 +97,8 @@ export {
   RowList,
 } from "./components/blocks";
 export {
+  AgendaDay,
+  AgendaTask,
   AttentionRows,
   CalendarHeaderLink,
   DayColumns,

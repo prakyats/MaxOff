@@ -529,6 +529,48 @@ export async function listOpenTaskRowsWithBriefs(): Promise<
 }
 
 /**
+ * What to hand in on the viewer's own open tasks, cut for a row (`rowBrief`), by task: the Crew's
+ * Tasks tab, whose rows say it as My Day's do. Keyed by their id, so it starts with the page's other
+ * reads; a manager's page, which shows no briefs, drops it (ARCHITECTURE §19).
+ */
+export async function listOwnBriefs(memberId: string): Promise<Record<string, string>> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, description, task_assignees!inner(member_id)")
+    .eq("task_assignees.member_id", memberId)
+    .is("task_assignees.removed_at", null)
+    .not("state", "in", "(completed,cancelled)")
+    .not("description", "is", null);
+  if (error) throw error;
+  return briefsOf(data);
+}
+
+/** The same for named tasks: the freelancers' a Crew member coordinates. */
+export async function listTaskBriefs(ids: readonly string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, description")
+    .in("id", [...ids])
+    .not("description", "is", null);
+  if (error) throw error;
+  return briefsOf(data);
+}
+
+function briefsOf(
+  rows: readonly Pick<Tables<"tasks">, "id" | "description">[],
+): Record<string, string> {
+  return Object.fromEntries(
+    rows.flatMap((row) => {
+      const brief = rowBrief(row.description);
+      return brief ? [[row.id, brief]] : [];
+    }),
+  );
+}
+
+/**
  * The open tasks due in `[from, to)` (instants), the calendar's Due lists and counts for the range
  * it draws (6.4b; 6B review later item (f): the calendar no longer reads every open task). Page by
  * page under PostgREST's 1000-row answer (6A mechanics (1)). RLS decides which tasks.
