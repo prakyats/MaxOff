@@ -4,12 +4,15 @@ import { headers } from "next/headers";
 
 import { createServerSupabase } from "@/core/db/server";
 import { createServiceSupabase } from "@/core/db/service";
+import { DriveApiError } from "@/core/drive/google";
+import { uploadRefusal } from "@/core/drive/refusals";
 import {
   type FileSeen,
   finishedFileProblem,
   type SubfolderStore,
   UploadPolicyError,
 } from "@/core/drive/resumable";
+import { DriveBusyError } from "@/core/drive/server";
 import {
   driveFileFacts,
   driveFilesSeen,
@@ -197,11 +200,13 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
 
 /**
  * What starting one file gives the browser: a session (new, or the caller's own earlier one,
- * `resumed`), a refusal the row shows, or "already added" (the same file is in Drive for this
- * version). The shape follows the shared engine's contract (`core/upload/types.ts`).
+ * `resumed`), a refusal the row shows, "already added" (the same file is in Drive for this
+ * version), or `wait`: Google takes no new file for now, so the page asks again by itself. The shape
+ * follows the shared engine's contract (`core/upload/types.ts`).
  */
 export type StartAnswer =
   | { kind: "open"; fileId: string; sessionUrl: string; resumed: boolean; version: number }
+  | { kind: "wait"; fileId: string; reason: "daily_limit" | "busy"; version: number }
   | { kind: "already_added"; fileId: string; version: number }
   | {
       kind: "refused";
@@ -377,6 +382,14 @@ export async function startFile(input: {
     if (error instanceof UploadPolicyError) {
       await markFailed(fileId, "unreadable");
       return { kind: "refused", refused: error.reason };
+    }
+    // Google takes no new file for now (§5C): the file stays on its way, and the page asks again.
+    const refusal = error instanceof DriveApiError ? uploadRefusal(error) : null;
+    if (refusal === "daily_limit" || refusal === "busy") {
+      return { kind: "wait", fileId, reason: refusal, version: raw.version };
+    }
+    if (error instanceof DriveBusyError) {
+      return { kind: "wait", fileId, reason: "busy", version: raw.version };
     }
     throw error;
   }

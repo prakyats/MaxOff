@@ -24,6 +24,7 @@ vi.mock("@/core/drive/upload-session", async (original) => ({
 }));
 
 import { DriveApiError } from "@/core/drive/google";
+import { DriveDailyLimitError } from "@/core/drive/refusals";
 import { DriveUnavailableError } from "@/core/drive/upload-session";
 
 import { handleUploadApi, type PublicDeps, type UploadEndpoint } from "../actions/public-api";
@@ -711,8 +712,11 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       fileStart: vi.fn(async () => START_ROW),
       fileRow: vi.fn(async () => FILE_ROW),
     });
+    // As Google answers it, confirmed by core's second try (`core/drive/refusals.ts`).
     openUploadSession.mockRejectedValue(
-      new DriveApiError("The user has exceeded their daily upload limit.", 403),
+      new DriveDailyLimitError(
+        new DriveApiError("User rate limit exceeded.", 403, "userRateLimitExceeded"),
+      ),
     );
     const response = await handleUploadApi(
       "start",

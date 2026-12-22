@@ -11,7 +11,7 @@
  */
 import { googleOrigins } from "./endpoints";
 import { folderName } from "./folders";
-import { DriveApiError, DriveAuthError, type Fetch, FOLDER_MIME } from "./google";
+import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
 
 const uploadUrl = () => `${googleOrigins().api}/upload/drive/v3/files`;
 /** What Google answers about the finished file: enough to verify it and to link to it. */
@@ -120,10 +120,11 @@ export async function openResumableSession(
   );
   if (response.status === 401) throw new DriveAuthError("Google refused the access token");
   if (!response.ok) {
-    const answer = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+    const answer = (await response.json().catch(() => ({}))) as ErrorBody;
     throw new DriveApiError(
       answer.error?.message ?? `Opening an upload failed (${response.status})`,
       response.status,
+      answer.error?.errors?.[0]?.reason ?? null,
     );
   }
   const sessionUrl = response.headers.get("location");
