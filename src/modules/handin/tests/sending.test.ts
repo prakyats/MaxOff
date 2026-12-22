@@ -4,6 +4,7 @@ import type { Result } from "@/core/errors/result";
 import type * as Upload from "@/core/upload";
 import type { SendChunk } from "@/core/upload";
 import { anySending } from "@/core/upload/sending";
+import { signedOutShown } from "@/core/ui/connection/app-updated";
 
 /**
  * The card's own store and engine on a MaxOff and a Google kept in memory (`handin_file_start` and its
@@ -32,6 +33,8 @@ const world = {
   /** Google takes no new file for a moment. */
   busy: false,
   damaged: false,
+  /** The person's session has ended. */
+  signedOut: false,
   hashed: 0,
   cancelled: 499,
   /** Starts asked for. */
@@ -98,6 +101,7 @@ function answerStart(body: Body): Result<unknown> {
 vi.mock("@/core/http/background", () => ({
   postInBackground: async (path: string, body: Body): Promise<Result<unknown>> => {
     await Promise.resolve();
+    if (world.signedOut) return { ok: false, error: { code: "UNAUTHENTICATED", message: "" } };
     if (path === "/api/handin/start") {
       const answer = answerStart(body);
       await world.answers;
@@ -194,6 +198,7 @@ beforeEach(() => {
     down: false,
     busy: false,
     damaged: false,
+    signedOut: false,
     hashed: 0,
     cancelled: 499,
   });
@@ -433,6 +438,24 @@ describe("sending files to a task", () => {
     await until("told", () => said.length > 0);
     expect(said).toEqual(["logo.png"]);
     expect(status("logo.png")).toBeNull();
+  });
+
+  it("signed out meanwhile: the files wait, the notice says why, and they go on once the person is back", async () => {
+    const go = hold();
+    addFiles(adding(), [photo("a.jpg")], nothing);
+    await until("on its way", () => adding().files.get(keyOf("a.jpg"))?.id !== null);
+    world.signedOut = true;
+    go();
+    addFiles(adding(), [photo("b.jpg")], nothing);
+    await until("said", () => signedOutShown());
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(shown().map((one) => one.status)).not.toContain("not_added");
+    expect(world.rows.map((one) => one.state)).toEqual(["uploading"]);
+
+    world.signedOut = false;
+    const bothIn = () => world.rows.filter((one) => one.state === "done").length === 2;
+    await until("both in", bothIn, 1000);
+    expect(signedOutShown()).toBe(false);
   });
 
   it("the app around the card knows while files are on their way, and when they are all in", async () => {

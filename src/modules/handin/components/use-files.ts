@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
+import { signedOutShown } from "@/core/ui/connection/app-updated";
 import { toastResult, toastThrown } from "@/core/ui/toast";
 import { anySending, rereadPage } from "@/core/upload/sending";
 
@@ -72,7 +73,8 @@ export function useFiles({
   }, [mayAdd]);
 
   // A file's end reads the page again: its name in Drive and Mark done's line are the server's. Seldom
-  // while others are on their way, and never without a connection: a read that fails loads the whole page.
+  // while others are on their way, and never without a connection or a session: a read that fails loads the
+  // whole page, and one from somebody signed out puts the sign-in page in its place (v7.5).
   useEffect(() => {
     const adding = addingFor(whose);
     let timer: number | null = null;
@@ -82,7 +84,8 @@ export function useFiles({
       timer ??= window.setTimeout(() => {
         timer = null;
         const lately = performance.now() - readAt < SETTLE_SENDING_MS;
-        if (!navigator.onLine || (anySending() && lately)) return readSoon();
+        const cannot = !navigator.onLine || signedOutShown();
+        if (cannot || (anySending() && lately)) return readSoon();
         readAt = performance.now();
         already = [];
         void rereadPage(() => router.refresh());
