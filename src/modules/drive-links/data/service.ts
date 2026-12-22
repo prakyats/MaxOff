@@ -15,14 +15,19 @@ import { systemClock, todayIST } from "@/core/time";
 
 export const serviceClient = createServiceSupabase;
 
-/** The organisation's connected Drive, and when Google last said how full it is; null: none is usable. */
+/**
+ * The organisation's connected Drive, when Google last said how full it is, and when the every-minute job last ran;
+ * null: no Drive is usable.
+ */
 export async function connectedAccount(
   service: ServiceSupabase,
   orgId: string,
-): Promise<(AccountRow & { quota_checked_at: string | null }) | null> {
+): Promise<
+  (AccountRow & { quota_checked_at: string | null; copier_ran_at: string | null }) | null
+> {
   const { data, error } = await service
     .from("drive_account")
-    .select(`${ACCOUNT_COLUMNS}, quota_checked_at`)
+    .select(`${ACCOUNT_COLUMNS}, quota_checked_at, copier_ran_at`)
     .eq("org_id", orgId)
     .eq("state", "connected")
     .maybeSingle();

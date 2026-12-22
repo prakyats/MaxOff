@@ -142,9 +142,9 @@ begin
     continue when l.id is null;
     v_count := v_count + 1;
     if app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
-      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id) || app.org_owner_id(l.org_id),
-        'drive_link_stuck', 'A copy has stopped: ' || v_title,
-        'Files from a pasted Drive link have not moved for 30 minutes. Tap Try again on the link; the task can be marked done without them.');
+      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
+        'drive_link_stuck', 'Copying has stopped: ' || v_title,
+        'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');
     end if;
   end loop;
   return v_count;

@@ -6,7 +6,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(187);
+select plan(197);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -180,6 +180,11 @@ end;
 $$;
 create function pg_temp.told(who text, p_kind text) returns bigint language sql stable security definer as $$
   select count(*) from public.notifications n where n.recipient_id = pg_temp.fx(who) and n.kind = p_kind;
+$$;
+-- What their last notice of a kind says.
+create function pg_temp.words(who text, p_kind text) returns text language sql stable security definer as $$
+  select n.title || ' / ' || n.body from public.notifications n where n.recipient_id = pg_temp.fx(who) and n.kind = p_kind
+  order by n.created_at desc, n.body desc limit 1;
 $$;
 create function pg_temp.names(v jsonb) returns text[] language sql immutable as $$
   select array_agg(x ->> 'name' order by x ->> 'name') from jsonb_array_elements(v -> 'items') x;
@@ -502,6 +507,8 @@ select is(pg_temp.next('g1') ->> 'do', 'copy', 'then it is asked again');
 select is(pg_temp.reports('g1', 'rests', format('array[%L]::uuid[], ''busy''', (pg_temp.i('g1', 'g1')).id)), (now() + interval '1 hour')::text, 'an hour of refusals is the day''s limit: hourly from now on');
 select is((select problem from pg_temp.l('g1')), 'daily_limit', 'and the link says so');
 select is(pg_temp.told('crew', 'drive_link_paused') + pg_temp.told('adm_c', 'drive_link_paused'), 2::bigint, 'whoever pasted it and the task''s Admin are told');
+select is(pg_temp.words('crew', 'drive_link_paused'), 'Copying carries on tomorrow: ' || (select title from public.tasks where id = pg_temp.fx('later'))
+  || ' / Google allows only so much copying in a day. The rest of the files carry on by themselves. You don''t need to do anything.', 'in these words');
 select pg_temp.reports('g1', 'rests', format('array[%L]::uuid[], ''daily_limit''', (pg_temp.i('g1', 'g1')).id));
 select is(pg_temp.told('crew', 'drive_link_paused'), 1::bigint, 'once a day');
 update public.drive_account set copy_paused_until = now() - interval '1 second' where org_id = pg_temp.fx('org');
@@ -516,6 +523,8 @@ select pg_temp.next('g2');
 select is((select row(state, problem)::text from pg_temp.l('g2')), row('failed', 'no_room')::text, 'it doesn''t fit with a tenth of the Drive left free: refused, nothing waits');
 select is((select array_agg(distinct kind || ' ' || (recipient_id = pg_temp.fx('owner'))) from public.notifications where entity_id = pg_temp.fx('later')),
   array['drive_link_no_room true'], 'only the Owner is told, who can make room');
+select is(pg_temp.words('owner', 'drive_link_no_room'), 'Studio Drive is too full: ' || (select title from public.tasks where id = pg_temp.fx('later'))
+  || ' / The files from the pasted Drive link don''t fit. Free up space in the studio''s Google Drive, then tap Try again on the link.', 'in these words');
 rollback to savepoint room;
 savepoint big;
 insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, drive_file_id, done_at, check_kind)
@@ -619,7 +628,17 @@ rollback to savepoint sent_back;
 select is(pg_temp.does('crew', 'left_out', 'g5'), 'INVALID_STATE', 'handed in: nobody leaves a link out');
 select is(pg_temp.copies('g5', 'g5'), 'checked', 'its file arrives after the hand-in');
 select is((select version from pg_temp.l('g5')), 1, 'into the version handed in');
-select is(pg_temp.told('adm_c', 'drive_link_late'), 1::bigint, 'and the task''s Admin is told');
+select is(pg_temp.told('adm_c', 'drive_link_late'), 0::bigint, 'nobody is told while more may come');
+select is(pg_temp.next('g5'), '{"do": "nothing"}'::jsonb, 'the link is through');
+select is(pg_temp.words('adm_c', 'drive_link_late'), 'Arrived after hand-in: ' || (select title from public.tasks where id = pg_temp.fx('later'))
+  || ' / 1 file came in after the task was marked done.', 'the task''s Admin is told, with how many');
+select is(pg_temp.told('crew', 'drive_link_late'), 0::bigint, 'and not the Crew');
+select app.drive_link_late(pg_temp.fx('g5'));
+select is(pg_temp.told('adm_c', 'drive_link_late'), 1::bigint, 'nothing new: nothing more is said');
+update public.drive_links set files_copied = 3 where id = pg_temp.fx('g5');
+select app.drive_link_late(pg_temp.fx('g5'));
+select is((select array_agg(n.body order by n.body) from public.notifications n where n.recipient_id = pg_temp.fx('adm_c') and n.kind = 'drive_link_late'),
+  array['1 file came in after the task was marked done.', '3 files came in after the task was marked done.'], 'more came later: said again');
 select pg_temp.pastes('g6', 'crew', 'cancel');
 select pg_temp.does('crew', 'start', 'g6');
 update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'No longer needed' where id = pg_temp.fx('cancel');
@@ -633,8 +652,17 @@ select is(app.drive_links_watch(now()), 0, 'quiet for 29 minutes: nothing yet');
 update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('g7');
 select is(app.drive_links_watch(now()), 1, 'after 30 it is stuck');
 select is(app.drive_links_watch(now()), 0, 'once');
-select is(pg_temp.told('crew2', 'drive_link_stuck') + pg_temp.told('adm_c', 'drive_link_stuck') + pg_temp.told('owner', 'drive_link_stuck'), 3::bigint,
-  'whoever pasted it, the task''s Admin and the Owner are told');
+select is(pg_temp.told('crew2', 'drive_link_stuck') + pg_temp.told('adm_c', 'drive_link_stuck'), 2::bigint, 'whoever pasted it and the task''s Admin are told');
+select is(pg_temp.told('owner', 'drive_link_stuck'), 1::bigint, 'and the Owner, because nobody approves this one');
+select is(pg_temp.words('adm_c', 'drive_link_stuck'), 'Copying has stopped: ' || (select title from public.tasks where id = pg_temp.fx('still'))
+  || ' / Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.', 'in these words');
+select pg_temp.make('still_checked', 'crew2', array['crew2']);
+update public.tasks set approving_admin_id = pg_temp.fx('adm_c') where id = pg_temp.fx('still_checked');
+select pg_temp.pastes('g8', 'crew2', 'still_checked');
+update public.drive_links set moved_at = now() - interval '31 minutes' where id = pg_temp.fx('g8');
+select app.drive_links_watch(now());
+select is(row(pg_temp.told('crew2', 'drive_link_stuck'), pg_temp.told('adm_c', 'drive_link_stuck'), pg_temp.told('owner', 'drive_link_stuck'))::text,
+  row(2, 2, 1)::text, 'where an Admin approves, the Owner isn''t told');
 select is(pg_temp.does('crew2', 'retry', 'g7'), 'yes', 'Try again');
 select is((select stuck_at from pg_temp.l('g7')), null, 'starts it over');
 select pg_temp.act_as('service_role');

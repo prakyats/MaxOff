@@ -74,6 +74,8 @@ const MOST = 20_001;
 const PAGE = 1_000;
 /** Google's own count of the space is read again when the last one is older. */
 const QUOTA_MS = 10 * 60_000;
+/** The every-minute job is down when it last ran longer ago: Mark done stops waiting for copies then, too. */
+const DOWN_MS = 15 * 60_000;
 
 export type CopierDeps = {
   store: LinkStore;
@@ -570,7 +572,9 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
     store: linkStore(service),
     async drive(orgId) {
       const row = await connectedAccount(service, orgId);
-      return row ? driveCalls({ service, row, fetchImpl, clock: systemClock }) : null;
+      if (!row) return null;
+      if (jobIsDown(row.copier_ran_at, systemClock())) captureException(new CopierDownError());
+      return driveCalls({ service, row, fetchImpl, clock: systemClock });
     },
     async freshSpace(orgId) {
       try {
@@ -593,6 +597,22 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
     // Not all at the same moment again: Google was busy because of too many at once.
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms * (0.75 + Math.random() / 2))),
   };
+}
+
+/**
+ * A timer that no longer fires reports nothing by itself. So a person's tap on a link finds it out for us: one issue
+ * in Sentry, however many taps. It is ours to put right, so it is never said to people.
+ */
+export class CopierDownError extends Error {
+  constructor() {
+    super("drive_copy has not run for 15 minutes: pasted Drive links are not being copied");
+    this.name = "CopierDownError";
+  }
+}
+
+/** It has run before, and not for 15 minutes (each run stamps `drive_account.copier_ran_at` first). */
+export function jobIsDown(ranAt: string | null, now: Date): boolean {
+  return ranAt !== null && now.getTime() - Date.parse(ranAt) > DOWN_MS;
 }
 
 /** `drive_copy` (WORKFLOWS §8): every minute, behind `/api/cron/drive-copy`. */

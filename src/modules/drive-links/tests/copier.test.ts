@@ -20,7 +20,8 @@ vi.mock("@/core/observability/capture", () => ({
   captureException: (...args: unknown[]) => captureException(...args) as unknown,
 }));
 
-const { lookAtLink, RUN_MS, runCopier } = await import("../actions/copier");
+const { CopierDownError, jobIsDown, lookAtLink, RUN_MS, runCopier } =
+  await import("../actions/copier");
 
 const LINK: HeldLink = { linkId: "link-1", lease: "lease-1", orgId: "org-1" };
 const DOC = "application/vnd.google-apps.document";
@@ -712,5 +713,24 @@ describe("how a run ends", () => {
     const two = bench([], links.slice(0, 2));
     await runCopier(two.deps);
     expect(two.store.next.mock.calls.map(([, , slots]) => slots)).toEqual([2, 1]);
+  });
+});
+
+describe("the every-minute job has stopped: a person's tap says so to us", () => {
+  const now = new Date("2026-12-22T09:00:00Z");
+  const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+
+  it("after fifteen minutes, as Mark done sees it; not before its first run", () => {
+    expect(jobIsDown(minutesAgo(1), now)).toBe(false);
+    expect(jobIsDown(minutesAgo(15), now)).toBe(false);
+    expect(jobIsDown(minutesAgo(16), now)).toBe(true);
+    // A release's first minute: the job hasn't run yet, and nothing is wrong.
+    expect(jobIsDown(null, now)).toBe(false);
+  });
+
+  it("always in the same words, so Sentry keeps one issue, with nothing about the link", () => {
+    expect(new CopierDownError().message).toBe(
+      "drive_copy has not run for 15 minutes: pasted Drive links are not being copied",
+    );
   });
 });
