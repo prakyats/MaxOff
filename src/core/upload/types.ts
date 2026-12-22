@@ -162,7 +162,10 @@ export type EngineOptions = {
 };
 
 export type UploadEngine = {
-  /** Adds files; they start as soon as a slot is free. */
+  /**
+   * Adds files; they start as soon as a slot is free. A file already on its way is left alone; one
+   * that ended (refused, failed, done) starts from the beginning, with the file given now.
+   */
   add(items: readonly UploadItem[]): void;
   /** Retries a failed file (a new session if Google forgot the old one). */
   retry(key: string): void;

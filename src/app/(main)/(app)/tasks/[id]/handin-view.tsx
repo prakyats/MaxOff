@@ -54,7 +54,7 @@ export type HandinViewProps = {
   viewerId: string;
   /** The viewer marks Done (the primary owner, or a freelancer primary's coordinator). */
   viewerMarksDone: boolean;
-  /** The freelancer the viewer acts for, when they coordinate the primary owner. */
+  /** The freelancer whose part the viewer handles; null for their own (`TaskActions.handin`). */
   onBehalfOf: string | null;
   primaryName: string;
   /** The reason of the latest send-back, shown above the open version (sample §7). */
@@ -93,10 +93,12 @@ function nameOf(names: Record<string, string>, id: string | null): string {
 }
 
 function shown(files: HandinFile[]): { visible: HandinFile[]; leftOut: HandinFile[] } {
+  // A left-out file Drive refused to trash stays in view, with its Try again (owner 18 Dec 2026).
+  const settled = (file: HandinFile) =>
+    file.state === "left_out" && !(file.cleanup && file.cleanupFailed);
   return {
-    // A left-out file Drive refused to trash stays in view, with its Try again (owner 18 Dec 2026).
-    visible: files.filter((file) => file.state !== "left_out" || file.cleanupFailed),
-    leftOut: files.filter((file) => file.state === "left_out" && !file.cleanupFailed),
+    visible: files.filter((file) => !settled(file)),
+    leftOut: files.filter(settled),
   };
 }
 
@@ -186,9 +188,7 @@ export function HandinView(props: HandinViewProps) {
               listed={(open?.files ?? [])
                 .filter((file) => file.state === "done" || file.state === "uploading")
                 .map((file) => sameFileKey(file))}
-              leftOut={(open?.files ?? [])
-                .filter((file) => file.state === "left_out")
-                .map((file) => sameFileKey(file))}
+              leftOut={leftOutOnly(open?.files ?? [])}
             />
           ) : null}
           {mayAddNow && !props.viewerMarksDone ? (
@@ -471,7 +471,7 @@ function VersionFiles({
       canLeaveOut={!left && openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
       canPutBack={openVersion && read.taskOpen && (file.mine || viewerMarksDone)}
       canRetry={file.mine || viewerMarksDone}
-      onBehalfOf={file.mine ? null : onBehalfOf}
+      onBehalfOf={onBehalfOf}
     />
   );
   const more = visible.slice(FIRST_FILES);
@@ -511,6 +511,37 @@ function VersionFiles({
   );
 }
 
+/** The left-out files that are not in the version again (the same file, added once more). */
+function leftOutOnly(files: HandinFile[]): string[] {
+  const keysOf = (out: boolean) =>
+    files.filter((file) => (file.state === "left_out") === out).map((file) => sameFileKey(file));
+  const inVersion = new Set(keysOf(false));
+  return keysOf(true).filter((key) => !inVersion.has(key));
+}
+
+/** What a left-out file's row says of Drive: what is still owed there, or how the last step ended. */
+function leftOutNote(file: HandinFile): string | null {
+  const { cleanup, cleanupFailed, checkDrive, trashedAt } = file;
+  if (file.gone) return "No longer in Drive, so it stays left out.";
+  if (cleanup === "untrash") {
+    return cleanupFailed ? "Drive didn't put it back yet." : "Putting it back…";
+  }
+  if (cleanup === null && cleanupFailed) {
+    return checkDrive
+      ? "Still left out. Check Drive: MaxOff couldn't find this file there, so it put nothing back."
+      : "Drive didn't put it back.";
+  }
+  if (checkDrive) {
+    return "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash.";
+  }
+  if (cleanupFailed) {
+    return cleanup === "cancel"
+      ? "Drive didn't stop its upload yet."
+      : "Drive didn't move it to the trash yet.";
+  }
+  return trashedAt ? "Moved to Drive's trash. It can be restored there for 30 days." : null;
+}
+
 function FileRow({
   taskId,
   file,
@@ -539,19 +570,7 @@ function FileRow({
   const leaveable = canLeaveOut && file.state !== "left_out" && file.state !== "missing_in_drive";
   const left = file.state === "left_out";
   const note = left
-    ? file.checkDrive
-      ? "Left out. Check Drive: MaxOff couldn't tell which file it was, so it moved nothing to the trash."
-      : file.cleanupFailed
-        ? file.cleanup === "untrash"
-          ? "Drive didn't put it back yet."
-          : file.cleanup === "cancel"
-            ? "Drive didn't stop its upload yet."
-            : "Drive didn't move it to the trash yet."
-        : file.cleanup === "untrash"
-          ? "Putting it back…"
-          : file.trashedAt
-            ? "Moved to Drive's trash. It can be restored there for 30 days."
-            : null
+    ? leftOutNote(file)
     : file.redoneIn !== null
       ? file.movedEarlier
         ? `In "Earlier versions"`
@@ -573,7 +592,7 @@ function FileRow({
         <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
         <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">{where}</span>
         {note ? (
-          <span className="text-muted-foreground text-xs" data-slot="handin-file-note">
+          <span className="text-muted-foreground text-xs text-pretty" data-slot="handin-file-note">
             {note}
           </span>
         ) : null}
@@ -616,7 +635,10 @@ function FileRow({
           onBehalfOf={onBehalfOf}
           uploading={file.state === "uploading" || file.state === "failed"}
         />
-      ) : left && file.cleanupFailed && !file.checkDrive && canRetry ? (
+      ) : left &&
+        // A refused trash or stop; or a Put back whose answer never came.
+        (file.cleanup === "untrash" || (file.cleanup && file.cleanupFailed && !file.checkDrive)) &&
+        canRetry ? (
         <HandinRetryCleanup fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
       ) : left && file.trashedAt && file.cleanup === null && canPutBack ? (
         <HandinPutBack fileId={file.id} name={name} onBehalfOf={onBehalfOf} />
