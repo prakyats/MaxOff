@@ -12,7 +12,8 @@ Each step: **do this → you should see this.**
 1. **Open MaxOff and tap Tasks the moment Today appears.** Then Calendar, then Today, quickly → each screen shows its
    outline at once. Never an empty page.
 2. **Approvals → Approve one, and put the app away at once** → open it again: it is approved.
-3. **Open the project → Mark done on a deliverable → Undo** → it is open again. **Mark done** once more → it stays done.
+3. **Open the project → Mark done on a deliverable → Undo** → it is open again. **Mark done** once more → a few seconds
+   later it is under "Done and closed", and it stays there.
 4. **Open the task → Chat. Send a message and type the next one straight away** → your new words stay in the box.
 5. **Your phone's Settings → text size, the largest. Back in MaxOff: Today, then Clients** → long lines wrap; nothing is
    cut off or runs past the side. Then set your text size back.
