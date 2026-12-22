@@ -38,6 +38,9 @@ export type LinkHelp = {
   acts: LinkAct[];
 };
 
+/** `tip`: what helps, said only to whoever may do it. After Mark done nobody is asked for anything (the owner). */
+type Help = LinkHelp & { tip?: string };
+
 const isFolder = (link: DriveLink) => link.kind === "folder" || link.kind === null;
 
 /** What "Copy 115 files" copies: every file but the refused; refused folders never were in the number. */
@@ -46,10 +49,11 @@ const toCopy = (link: DriveLink) => link.files - (link.filesRefused - link.folde
 /** What helps where one failed. */
 const FAILED: Record<
   Exclude<NonNullable<DriveLink["problem"]>, "busy" | "daily_limit" | "arriving" | "no_room">,
-  LinkHelp
+  Help
 > = {
   shortcut: {
-    why: "Leave it out, and paste the link of the folder or file itself.",
+    why: null,
+    tip: "Leave it out, and paste the link of the folder or file itself.",
     acts: [],
   },
   copy_off: {
@@ -60,29 +64,37 @@ const FAILED: Record<
     why: "Everything behind this link is in the studio's Drive already, so nothing was copied.",
     acts: [],
   },
-  empty: { why: "Ask the sender whether this is the right folder.", acts: ["again"] },
-  too_many: { why: "Leave it out, and paste its folders one by one.", acts: [] },
-  too_big: { why: "Google copies no file bigger than that. Ask for it in parts.", acts: [] },
+  empty: { why: null, tip: "Ask the sender whether this is the right folder.", acts: ["again"] },
+  too_many: { why: null, tip: "Leave it out, and paste its folders one by one.", acts: [] },
+  too_big: {
+    why: "Google copies no file bigger than that.",
+    tip: "Ask for it in parts.",
+    acts: [],
+  },
   still_private: {
-    why: "MaxOff has stopped looking. Once the sender opens it, try again.",
+    why: "MaxOff has stopped looking.",
+    tip: "Once the sender opens it, try again.",
     acts: ["ask", "again"],
   },
   account_changed: {
-    why: "The studio's Google account changed. Try again to copy it into the new one.",
+    why: "The studio's Google account changed.",
+    tip: "Try again to copy it into the new one.",
     acts: ["again"],
   },
   folder_removed: {
-    why: "The folder it was going into was removed in Drive. Try again to make a new one.",
+    why: "The folder it was going into was removed in Drive.",
+    tip: "Try again to make a new one.",
     acts: ["again"],
   },
   gave_up: { why: "Google refused it for a whole day.", acts: ["again"] },
 };
 
-function failedHelp({ problem, resumesAt }: DriveLink): LinkHelp {
+function failedHelp({ problem, resumesAt }: DriveLink): Help {
   // Looked at every day for a week, then no more.
   if (problem === "copy_off" && resumesAt === null)
     return {
-      why: "MaxOff has stopped looking. Once its owner allows it, try again.",
+      why: "MaxOff has stopped looking.",
+      tip: "Once its owner allows it, try again.",
       acts: ["ask", "again"],
     };
   return FAILED[problem as keyof typeof FAILED] ?? FAILED.gave_up;
@@ -93,7 +105,7 @@ const roomWords = (viewer: LinkViewer) =>
 
 /** Why a link waits or stopped, and what this viewer can do about it. */
 export function linkHelp(link: DriveLink, viewer: LinkViewer): LinkHelp {
-  const { why, acts } = helpWith(link, viewer);
+  const { why, tip = null, acts: all } = helpWith(link, viewer);
   // Only what the database lets this viewer do; asking needs the address too.
   const may = (act: LinkAct) => {
     if (act === "copy") return link.canStart;
@@ -101,10 +113,12 @@ export function linkHelp(link: DriveLink, viewer: LinkViewer): LinkHelp {
     if (act === "reconnect") return viewer.owner;
     return link.canRetry;
   };
-  return { why, acts: acts.filter(may) };
+  const acts = all.filter(may);
+  const theirs = acts.length > 0 || link.canLeaveOut;
+  return { why: [why, theirs ? tip : null].filter(Boolean).join(" ") || null, acts };
 }
 
-function helpWith(link: DriveLink, viewer: LinkViewer): LinkHelp {
+function helpWith(link: DriveLink, viewer: LinkViewer): Help {
   switch (linkWords(link, viewer).status) {
     case "stopped":
       return {
@@ -123,7 +137,7 @@ function helpWith(link: DriveLink, viewer: LinkViewer): LinkHelp {
     }
     case "failed":
       return hasNoRoom(link)
-        ? { why: `The studio's Drive is nearly full. ${roomWords(viewer)}`, acts: ["again"] }
+        ? { why: "The studio's Drive is nearly full.", tip: roomWords(viewer), acts: ["again"] }
         : failedHelp(link);
     case "partly":
       return { why: null, acts: ["again"] };

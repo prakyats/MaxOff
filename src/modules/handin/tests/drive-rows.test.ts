@@ -218,25 +218,26 @@ describe("a pasted link that waits for a person", () => {
   });
 });
 
+/** Every way one can fail but "no room", which the Owner alone can put right. */
+const FAILURES = [
+  "shortcut",
+  "copy_off",
+  "studio_owned",
+  "empty",
+  "too_many",
+  "too_big",
+  "still_private",
+  "account_changed",
+  "folder_removed",
+  "gave_up",
+] as const;
+
 describe("a pasted link that can't be copied", () => {
   const failed = (problem: DriveLink["problem"], patch: Partial<DriveLink> = {}) =>
     link({ state: "failed", problem, filesCopied: 0, canRetry: true, ...patch });
 
   it("says why in a few words, and offers only what helps", () => {
-    const every = (
-      [
-        "shortcut",
-        "copy_off",
-        "studio_owned",
-        "empty",
-        "too_many",
-        "too_big",
-        "still_private",
-        "account_changed",
-        "folder_removed",
-        "gave_up",
-      ] as const
-    ).map((problem) => {
+    const every = FAILURES.map((problem) => {
       const { word, line, acts, yours } = said(
         failed(problem, { resumesAt: problem === "copy_off" ? TOMORROW : null }),
         CREW,
@@ -314,15 +315,29 @@ describe("who it is for", () => {
     expect(said(full, CREW)).toMatchObject({ acts: ["again"], yours: false });
   });
 
-  it("asks nobody for anything once the version is handed in", () => {
-    const handed = link({
-      ...LOOKS,
-      state: "partly",
-      filesCopied: 115,
-      filesRefused: 3,
-      url: "https://x",
-    });
-    expect(said(handed, OWNER)).toMatchObject({ acts: [], yours: false });
+  it("asks nobody for anything once the version is handed in, and not a colleague who only looks", () => {
+    const quiet = (patch: Partial<DriveLink>, viewer: LinkViewer) => {
+      const one = said(link({ ...LOOKS, url: "https://x", ...patch }), viewer);
+      expect(one).toMatchObject({ acts: [], yours: false });
+      expect(one.why ?? "").not.toMatch(/again\.|leave it out|\bask\b|free some/i);
+    };
+    for (const viewer of [CREW, OWNER]) {
+      quiet({ state: "partly", filesCopied: 115, filesRefused: 3 }, viewer);
+      quiet({ state: "private", name: null, kind: null, filesCopied: 0 }, viewer);
+      quiet({ state: "stopped" }, viewer);
+      quiet({ stuck: true }, viewer);
+      for (const problem of [...FAILURES, "no_room"] as const)
+        quiet({ state: "failed", problem, filesCopied: 0 }, viewer);
+    }
+  });
+
+  it("tells whoever only looks why it isn't in", () => {
+    const why = (problem: DriveLink["problem"]) =>
+      said(link({ ...LOOKS, state: "failed", problem }), CREW).why;
+    expect(why("no_room")).toBe("The studio's Drive is nearly full.");
+    expect(why("still_private")).toBe("MaxOff has stopped looking.");
+    // The row's own line says all there is to say.
+    expect(why("shortcut")).toBeNull();
   });
 });
 

@@ -118,8 +118,9 @@ const FAILED: Record<
 export function linkWords(link: DriveLink, viewer: LinkViewer): LinkWords {
   const words = standing(link, viewer);
   // The Owner and the task's Admins may always try again (the owner, 22 Dec 2026), but it isn't theirs to do:
-  // amber is for whoever pasted it or marks the task done, and for the Owner where only he can help.
-  const theirs = link.canLeaveOut || (viewer.owner && link.problem === "no_room");
+  // amber is for whoever pasted it or marks the task done, and for the Owner where only they can help. After
+  // Mark done it is for nobody.
+  const theirs = link.canLeaveOut || (viewer.owner && link.canRetry && link.problem === "no_room");
   return { ...words, yours: words.yours && theirs };
 }
 
