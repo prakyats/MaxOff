@@ -105,6 +105,10 @@ test.describe("as the Crew member", () => {
       await api("rpc/task_start", { task_id: task!.id });
     }
     await open(page, `/tasks/${task!.id}`);
+    await expect(
+      card(page).locator('[data-slot="handin-add"]'),
+      "staging's Drive is connected, so files can be added",
+    ).toBeVisible();
     const photo = await page.screenshot({ type: "jpeg", quality: 60 });
     await card(page)
       .locator('[data-slot="handin-file-input"]')
