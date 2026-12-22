@@ -1838,8 +1838,9 @@ test.describe("before the app's code is there", () => {
         ),
       );
     for (const query of ["", "?tab=details"]) {
-      // The page as the server drew it: the app's code never arrives, so no script places anything.
-      const code = "**/_next/static/chunks/**";
+      // The page as the server drew it, styles and all: the app's code never arrives, so no script
+      // places anything.
+      const code = /\/_next\/static\/chunks\/[^?]*\.js(\?|$)/;
       await page.route(code, (route) => route.abort());
       await page.goto(`/tasks/${taskId}${query}`);
       await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
