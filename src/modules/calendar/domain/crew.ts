@@ -479,6 +479,11 @@ export function dayLines(
   return lines.sort((a, b) => a.at - b.at).map((entry) => entry.line);
 }
 
+/** "10:30 am – 12:30 pm" as the lines draw it: with no room it breaks at its dash, never before "am". */
+export function wholeTime(when: string): string {
+  return when.replace(/ (am|pm)\b/g, "\u00a0$1");
+}
+
 /**
  * Who booked whom on a day, with the time (owner 22 Dec 2026: "the main reason why we designed the
  * day and the week page"): a line a booking, in time order, so someone booked twice has two.

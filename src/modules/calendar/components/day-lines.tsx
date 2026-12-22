@@ -8,7 +8,7 @@ import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
 import type { CalendarDay, DueItem } from "../domain/calendar";
-import type { DayLine } from "../domain/crew";
+import { type DayLine, wholeTime } from "../domain/crew";
 import { DoneTick, HeldWord, TypeDot } from "./calendar-chip";
 import { eventLink } from "./day-detail";
 
@@ -20,7 +20,7 @@ import { eventLink } from "./day-detail";
  * - **wide** (38 rem: the laptop's Day): columns, as wide as the day's longest time (subgrid), so the
  *   titles start in one line;
  * - **narrow** (a phone; the Day beside its card on a small laptop): the title on the full width, then
- *   "11 am – 1 pm · Ravi K, Meera".
+ *   "11 am – 1 pm · Ravi K, Meera". Narrower than 15 rem (very large text) the sides give way first.
  */
 
 const FOCUS = "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset";
@@ -29,7 +29,7 @@ const COLUMNS =
   "@min-[38rem]:grid @min-[38rem]:grid-cols-[max-content_0.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)_2rem] @min-[38rem]:gap-x-4";
 const ROW = "@min-[38rem]:col-span-full @min-[38rem]:grid @min-[38rem]:grid-cols-subgrid";
 const LINE =
-  "grid min-h-14 grid-cols-[0.5rem_minmax(0,1fr)_1rem] content-center items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm @min-[38rem]:col-span-full @min-[38rem]:min-h-11 @min-[38rem]:grid-cols-subgrid @min-[38rem]:gap-x-4";
+  "grid min-h-14 grid-cols-[0.5rem_minmax(0,1fr)_1rem] content-center items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm @max-[15rem]:gap-x-2 @max-[15rem]:px-3 @min-[38rem]:col-span-full @min-[38rem]:min-h-11 @min-[38rem]:grid-cols-subgrid @min-[38rem]:gap-x-4";
 
 /** "Ravi S, Divya" breaks after a comma, never inside a name. */
 const wholeNames = (names: string) => names.replace(/(?<!,) /g, "\u00a0");
@@ -68,12 +68,12 @@ function Line({
         <span
           data-slot="calendar-event-time"
           className={cn(
-            "whitespace-nowrap tabular-nums @min-[38rem]:col-start-1 @min-[38rem]:row-start-1",
+            "tabular-nums @min-[38rem]:col-start-1 @min-[38rem]:row-start-1 @min-[38rem]:whitespace-nowrap",
             beside,
             tone ?? "text-foreground/80 @min-[38rem]:text-foreground",
           )}
         >
-          {when}
+          {wholeTime(when)}
         </span>
         {who ? <span className="@min-[38rem]:hidden"> · </span> : null}
         <span

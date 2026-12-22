@@ -20,8 +20,9 @@ import { CrewLists } from "./crew-lists";
  * ARCHITECTURE §14.2 d), then two columns. **Left**, the day's lines (`CalmDay`): the toolbar above
  * already says the date, so nothing repeats it. **Right**, who booked whom, who is away and who is
  * free (`CrewLists`), with the day's action under them ("+ New task", outlined: the card's one action,
- * a trigger that opens a form with this day filled in). The page scrolls; nothing here has a scroll of
- * its own.
+ * a trigger that opens a form with this day filled in). Where the two have no room side by side (a
+ * narrow window, an upright tablet, large text) the card goes under the lines. The page scrolls;
+ * nothing here has a scroll of its own.
  */
 export function DayView({
   days,
@@ -83,8 +84,8 @@ export function DayView({
           );
         })}
       </ol>
-      <div className="flex min-w-0 items-start gap-6">
-        <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap items-start gap-6">
+        <div className="min-w-0 flex-1 basis-72">
           <CalmDay
             day={day}
             today={today}
@@ -99,7 +100,7 @@ export function DayView({
           <aside
             aria-label={ROLE_LABELS.staff}
             data-slot="calendar-people-card"
-            className="border-border bg-card shadow-raised flex w-80 shrink-0 flex-col gap-4 rounded-xl border p-4 xl:w-88"
+            className="border-border bg-card shadow-raised flex w-80 max-w-full shrink-0 flex-col gap-4 rounded-xl border p-4 xl:w-88"
           >
             <CrewLists
               crew={crew}

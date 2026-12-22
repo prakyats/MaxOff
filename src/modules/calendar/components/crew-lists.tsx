@@ -5,6 +5,7 @@ import {
   EVERYONE_AVAILABLE,
   everyoneAvailable,
   hasCrew,
+  wholeTime,
 } from "../domain/crew";
 import { LeaveWaiting } from "./leave-waiting";
 
@@ -69,7 +70,7 @@ export function CrewLists({
                   className="flex flex-wrap items-baseline gap-x-2 @min-[17rem]:col-span-3 @min-[17rem]:grid @min-[17rem]:grid-cols-subgrid @min-[17rem]:gap-x-3.5"
                 >
                   <span className="whitespace-nowrap">{line.who}</span>
-                  <span className="tabular-nums">{line.when.replace(/ (am|pm)/g, "\u00a0$1")}</span>
+                  <span className="tabular-nums">{wholeTime(line.when)}</span>
                   <span className="whitespace-nowrap">{line.by ? `by ${line.by}` : null}</span>
                 </li>
               ))}

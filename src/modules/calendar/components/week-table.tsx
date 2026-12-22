@@ -5,7 +5,7 @@ import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
 import { type CalendarDay, type CalendarScope, dueNames } from "../domain/calendar";
-import { type CrewDay, dayLines, shortDayName, weekEvents } from "../domain/crew";
+import { type CrewDay, dayLines, shortDayName, weekEvents, wholeTime } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
 import { LeaveWaiting } from "./leave-waiting";
 
@@ -16,8 +16,9 @@ import { LeaveWaiting } from "./leave-waiting";
  * order: when, the event, the people on it; an Admin reads someone else's as the time, the people
  * and "booked by Vikram"), then what is due by name, or the day off it is; **On leave** (one line a
  * person: who is away, then who has asked, with the month's amber hourglass); **Free**, how many. People go
- * by their first name. A click anywhere on a row, or Enter on its day, opens that day's Day view
- * (view state: replace, never history, ARCHITECTURE §14.2 d).
+ * by their first name. Where What's on has no room for its three columns (a narrow window, an upright
+ * tablet, large text) a line is two: what, then when and who. A click anywhere on a row, or Enter on
+ * its day, opens that day's Day view (view state: replace, never history, ARCHITECTURE §14.2 d).
  */
 
 const HEAD = "px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
@@ -52,9 +53,12 @@ export function WeekTable({
 }) {
   const owner = scope === "owner";
   // The Owner's lines say when each starts; an Admin plans around others, so theirs say until when.
-  const when = owner
-    ? "grid-cols-[4rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]"
-    : "grid-cols-[7.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]";
+  const columns = cn(
+    "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 @min-[22rem]:gap-x-3",
+    owner
+      ? "@min-[22rem]:grid-cols-[4rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]"
+      : "@min-[22rem]:grid-cols-[7.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]",
+  );
   return (
     <div data-slot="calendar-week-view" className="flex min-w-0 flex-col gap-3">
       <div className="border-border overflow-hidden rounded-xl border">
@@ -130,51 +134,56 @@ export function WeekTable({
                     </button>
                   </th>
                   <td data-slot="calendar-week-events" className={CELL}>
-                    {cell.off ? <span className="block truncate">{cell.off}</span> : null}
-                    {lines.length > 0 ? (
-                      <ul className="flex flex-col gap-1">
-                        {lines.map((line) => (
-                          <li
-                            key={line.key}
-                            data-slot={line.event ? "calendar-week-event" : "calendar-booking"}
-                            className={cn("grid items-baseline gap-x-3", when)}
-                          >
-                            <span className="text-muted-foreground whitespace-nowrap tabular-nums">
-                              {line.when}
-                            </span>
-                            <span
-                              title={line.what}
-                              className={cn(
-                                "truncate",
-                                line.event ? "font-medium" : "text-muted-foreground",
-                              )}
+                    <div className="@container">
+                      {cell.off ? <span className="block truncate">{cell.off}</span> : null}
+                      {lines.length > 0 ? (
+                        <ul className="flex flex-col gap-2.5 @min-[22rem]:gap-1">
+                          {lines.map((line) => (
+                            <li
+                              key={line.key}
+                              data-slot={line.event ? "calendar-week-event" : "calendar-booking"}
+                              className={columns}
                             >
-                              {line.what}
-                            </span>
-                            <span
-                              title={line.who}
-                              className={cn("truncate", line.event && "text-muted-foreground")}
-                            >
-                              {line.who}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {cell.due ? (
-                      <span
-                        className={cn(
-                          "text-muted-foreground grid items-baseline gap-x-3 not-first:mt-1",
-                          when,
-                        )}
-                      >
-                        <span>Due</span>
-                        <span className="col-span-2 truncate" title={cell.due}>
-                          {cell.due}
+                              <span className="text-muted-foreground col-start-1 row-start-2 text-xs tabular-nums @min-[22rem]:row-start-1 @min-[22rem]:text-sm @min-[22rem]:whitespace-nowrap">
+                                {wholeTime(line.when)}
+                              </span>
+                              <span
+                                title={line.what}
+                                className={cn(
+                                  "col-span-2 row-start-1 truncate @min-[22rem]:col-span-1 @min-[22rem]:col-start-2",
+                                  line.event ? "font-medium" : "text-muted-foreground",
+                                )}
+                              >
+                                {line.what}
+                              </span>
+                              <span
+                                title={line.who}
+                                className={cn(
+                                  "col-start-2 row-start-2 truncate text-xs @min-[22rem]:col-start-3 @min-[22rem]:row-start-1 @min-[22rem]:text-sm",
+                                  line.event && "text-muted-foreground",
+                                )}
+                              >
+                                {line.who}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {cell.due ? (
+                        <span
+                          className={cn(
+                            "text-muted-foreground not-first:mt-2.5 @min-[22rem]:not-first:mt-1",
+                            columns,
+                          )}
+                        >
+                          <span>Due</span>
+                          <span className="truncate @min-[22rem]:col-span-2" title={cell.due}>
+                            {cell.due}
+                          </span>
                         </span>
-                      </span>
-                    ) : null}
-                    {!cell.off && !cell.due && lines.length === 0 ? NONE : null}
+                      ) : null}
+                      {!cell.off && !cell.due && lines.length === 0 ? NONE : null}
+                    </div>
                   </td>
                   <td data-slot="calendar-week-leave" className={CELL}>
                     {crew.onLeave.length + crew.requested.length === 0 ? (

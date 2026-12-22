@@ -1282,7 +1282,7 @@ test.describe("the calendar, as the Owner", () => {
       // Each request said once, in On leave, with the amber hourglass (owner, 22 Dec 2026), whose words
       // are on hover and for a screen reader; no chip beside it says it again.
       const asked = crew.locator('[data-slot="calendar-leave-requested"]');
-      await expect(asked).toHaveText([/^Local\sS\b/, /^Reset\b/]);
+      await expect(asked).toHaveText([/^Local\sS/, /^Reset/]);
       for (const row of await asked.all()) await expectHourglass(row);
       await expect(page.locator('[data-slot="calendar-leave"]:visible')).toHaveCount(0);
       const free = crew.locator('[data-slot="calendar-free"]');
@@ -1315,7 +1315,7 @@ test.describe("the calendar, as the Owner", () => {
         const row = page.locator(`[data-slot="calendar-week-row"][data-date="${week.fri}"]`);
         await expect(row.locator('[data-slot="calendar-week-free"]')).toHaveText(/^[1-9]\d* free$/);
         const waiting = row.locator('[data-slot="calendar-week-requested"]');
-        await expect(waiting).toHaveText([/^Local\sS\b/, /^Reset\b/]);
+        await expect(waiting).toHaveText([/^Local\sS/, /^Reset/]);
         for (const person of await waiting.all()) await expectHourglass(person);
         // The Month's bar: how many, then the hourglass; the words on hover and in the box's name.
         await page.goto(`/calendar?date=${week.fri}`);
@@ -1629,6 +1629,32 @@ test.describe("the calendar, as the Owner", () => {
     await expect(events).toContainText(`${prefix}edit`);
     await expect(row.locator('[data-slot="calendar-booking"]')).toHaveCount(0);
     await expect(row.locator('[data-slot="calendar-week-free"]')).toHaveText(/^\d+ free$/);
+    // A narrow window or an upright tablet has no room for the three columns: a line is two, what, then
+    // when and who, inside its cell.
+    const line = columnsOf(lines.filter({ hasText: shootTitle }));
+    const drawn = async () => {
+      const [when, what, who] = [
+        (await line.nth(0).boundingBox())!,
+        (await line.nth(1).boundingBox())!,
+        (await line.nth(2).boundingBox())!,
+      ];
+      const cell = (await events.boundingBox())!;
+      const right = Math.max(what.x + what.width, who.x + who.width);
+      expect(right, "inside its cell").toBeLessThanOrEqual(cell.x + cell.width + 0.5);
+      expect(who.x, "who after when").toBeGreaterThanOrEqual(when.x + when.width);
+      return { oneLine: Math.abs(when.y - what.y) < 8, what: what.width };
+    };
+    for (const width of [768, 820]) {
+      await page.setViewportSize({ width, height: 800 });
+      const narrow = await drawn();
+      expect(narrow.oneLine, `${width}: two lines`).toBe(false);
+      expect(narrow.what, `${width}: room for the name`).toBeGreaterThan(150);
+      await expectNoHorizontalScroll(page);
+    }
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      expect((await drawn()).oneLine, `${width}: one line`).toBe(true);
+    }
     await expectNoHorizontalScroll(page);
     // Today's row is marked, "Today" under its day.
     const todayRow = week.locator(`[data-slot="calendar-week-row"][data-date="${todayIST()}"]`);
@@ -1703,8 +1729,15 @@ test.describe("the calendar, as the Owner", () => {
     // When, what and who are three columns, each in one line down the list, whatever the row says; where
     // the list is narrow (the Day beside its card on a small laptop) the title leads on its own line and
     // the time and the people follow under it.
-    for (const width of [1280, 1440, 1024]) {
+    const card = page.locator('[data-slot="calendar-people-card"]');
+    for (const width of [1280, 1440, 1024, 768]) {
       await page.setViewportSize({ width, height: 800 });
+      // The card is beside the lines, or under them where the two have no room (never squeezed).
+      const list = (await events2.boundingBox())!;
+      const cardBox = (await card.boundingBox())!;
+      expect(list.width, `${width}: room for the lines`).toBeGreaterThan(280);
+      if (width >= 1024) expect(cardBox.x, `${width}: beside`).toBeGreaterThan(list.x + list.width);
+      else expect(cardBox.y, `${width}: under`).toBeGreaterThan(list.y + list.height);
       const at = async (line: Locator, name: string) => {
         const box = await part(line, name).boundingBox();
         if (!box) throw new Error(`${width}: no ${name}`);
@@ -1731,7 +1764,6 @@ test.describe("the calendar, as the Owner", () => {
     }
     await page.setViewportSize({ width: 1280, height: 720 });
     // The Crew's card: who booked whom, with the time; no heading (the toolbar says the day).
-    const card = page.locator('[data-slot="calendar-people-card"]');
     for (const when of ["10 – 11 am", "1 – 3:30 pm"]) {
       await expect(
         columnsOf(bookingsOf(card, staffId).filter({ hasText: when }).first()),

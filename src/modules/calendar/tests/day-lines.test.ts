@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { istInstant } from "@/core/time";
 
 import type { AvailabilitySource, EventItem, EventSource } from "../domain/calendar";
-import { bookedLines, buildCrew, crewNames, crewOn, dayLines } from "../domain/crew";
+import { bookedLines, buildCrew, crewNames, crewOn, dayLines, wholeTime } from "../domain/crew";
 
 /**
  * The calm Calendar (owner, 22 Dec 2026): a day is lines of when, what and who, first names, each
@@ -76,6 +76,14 @@ function admins(availability: AvailabilitySource[], events: EventSource[] = []) 
   if (!crew) throw new Error("an Admin has a Crew");
   return { crew, nameOf: crewNames(crew), day: crewOn(crew, DAY) };
 }
+
+describe("a time with little room", () => {
+  it("breaks at its dash, never before am or pm", () => {
+    expect(wholeTime("10:30 am – 12:30 pm")).toBe("10:30\u00a0am – 12:30\u00a0pm");
+    expect(wholeTime("2 – 4 pm")).toBe("2 – 4\u00a0pm");
+    expect(wholeTime("All day")).toBe("All day");
+  });
+});
 
 describe("a day's lines", () => {
   const { nameOf } = admins([]);
