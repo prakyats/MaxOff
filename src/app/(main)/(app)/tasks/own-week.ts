@@ -118,7 +118,8 @@ export function ownWeek(input: {
   });
   return weekBlocks({
     days: input.said ? withoutSaid(days, input.said) : days,
-    leave: ownLeaveDays(viewerId, leave, { from: today, to: last }),
+    // One day past the week, so leave that goes on after it says so (`weekBlocks`).
+    leave: ownLeaveDays(viewerId, leave, { from: today, to: addISTDays(last, 1) }),
     nameOf: () => "You",
     today,
     selfId: viewerId,

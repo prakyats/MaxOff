@@ -1,6 +1,9 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
+import { formatIST, istDayStart } from "../../src/core/time";
 import { expectNoHorizontalScroll, hydrated, scrollByHand, scrollPlace } from "../helpers";
+import { asMember } from "./as-member";
+import { SHOOT } from "./calm-today-items";
 import { HOME, justLooking } from "./role";
 
 /**
@@ -211,6 +214,67 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   }
   walked(info, "This week's lines", eventCount);
   expect(errors, "no script on the way threw").toEqual([]);
+});
+
+test("the walk's own shoot and leave are where the walk script says", async ({ page }, info) => {
+  await open(page, "/");
+  await justLooking(page);
+  const api = await asMember(page);
+  const [shoot] = await api<{ id: string; client_id: string | null }[]>(
+    `tasks?title=eq.${encodeURIComponent(SHOOT)}&state=not.in.(completed,cancelled)&select=id,client_id&limit=1`,
+  );
+  test.skip(!shoot, "not made yet: run calm-today-items as admin, then as staff");
+  const main = page.locator("main");
+  const inWeek = main
+    .locator('[data-slot="today-events"]:visible [data-slot="week-row"]')
+    .filter({ hasText: SHOOT });
+  const booked = main
+    .locator('[data-slot="team-today-line"][data-kind="booked"]:visible')
+    .filter({ hasText: /4\s–\s6\spm\s·\sbooked\sby/ });
+
+  if (ROLE === "staff") {
+    // Everything to turn up and deliver: when, where, for whom, who else, what to hand in.
+    const row = main.locator('[data-slot="task-row"]:visible').filter({ hasText: SHOOT });
+    await expect(row).toHaveCount(1);
+    const said = await words(row);
+    expect(said).toMatch(/Today · 4 – 6 pm · Temple Road, second floor · \S/);
+    expect(said).toMatch(/With \S.* · Ten product photos on the terrace/);
+    await expect(
+      main.locator('[data-slot="my-day-events"] [data-slot="week-row"]').filter({ hasText: SHOOT }),
+      "the week does not say it again",
+    ).toHaveCount(0);
+    return;
+  }
+  await expect(inWeek).toHaveCount(1);
+  await expect(inWeek).toContainText("4 pm");
+  await expect(booked.first()).toBeVisible();
+  if (ROLE === "admin") {
+    const mine = main
+      .locator('[data-slot="today-my-tasks"]:visible [data-slot="task-row"]')
+      .filter({ hasText: SHOOT });
+    await expect(mine).toHaveCount(1);
+    expect(await words(mine)).toMatch(/Today · 4 – 6 pm/);
+    await expect(mine).toContainText("Note it");
+    return;
+  }
+  const [leave] = await api<{ start_date: string; end_date: string }[]>(
+    `leave_requests?reason=like.${encodeURIComponent("WALK calm*")}&state=eq.submitted&select=start_date,end_date&limit=1`,
+  );
+  expect(leave, "the leave waits: run calm-today-items as staff").toBeDefined();
+  const day = (date: string) => formatIST(istDayStart(date), "EEE d");
+  const asked = main
+    .locator('[data-slot="today-approval-rows"] > li:visible')
+    .filter({ hasText: new RegExp(day(leave!.start_date).replace(" ", "\\s")) });
+  await expect(asked).toHaveCount(1);
+  expect(await words(asked)).toMatch(/Leave ?· ?/);
+  await openAndBack(
+    page,
+    info,
+    asked.locator('[data-slot="approval-row-open"]').first(),
+    async () => {
+      await expect(sheet(page)).toContainText("WALK calm: my cousin's wedding");
+    },
+  );
 });
 
 test("the pages Today opens go back to Today by their own back control", async ({ page }, info) => {

@@ -5,6 +5,7 @@ import {
   acceptFixtureInvite,
   expectBackStack,
   inviteFixturePerson,
+  memberIdOf,
   removeFixturePerson,
   removeTasksTitled,
   resetAttendanceAndLeave,
@@ -152,7 +153,8 @@ const crowdTitle = (info: TestInfo, of: Crowd) => `Crowd v65 ${info.project.name
 
 /**
  * Seven people of this test's own, booked together around now: more lines than the card shows, so
- * "Show all" is there whoever else is on the team. Removed again by `removeCrowd`.
+ * "Show all" is there whoever else is on the team. The last two are folded: one is on leave today, the
+ * other has asked for it. Removed again by `removeCrowd`.
  */
 async function crowd(info: TestInfo, of: Crowd): Promise<string[]> {
   const ids = await Promise.all(
@@ -181,6 +183,16 @@ async function crowd(info: TestInfo, of: Crowd): Promise<string[]> {
     event_end_at: istInstant(today, to as "11:00"),
     location: null,
   });
+  const leave = { type: "leave", start_date: today, end_date: today };
+  await serviceInsert("leave_requests", {
+    member_id: ids[5],
+    ...leave,
+    state: "approved",
+    source: "owner",
+    decided_by: await memberIdOf(USERS.owner.email),
+    decided_at: systemClock().toISOString(),
+  });
+  await serviceInsert("leave_requests", { member_id: ids[6], ...leave, source: "form" });
   return ids;
 }
 
@@ -269,7 +281,10 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
       await page.goto("/today");
       const card = page.locator('[data-slot^="team-today"]:visible').first();
       const more = card.locator('[data-slot="team-today-more"]');
-      await expect(more.locator("span:visible")).toHaveText(/^Show all \d+$/);
+      // The fold says who is away among those it hides: nothing else on Today does.
+      const says = more.locator("> span:visible");
+      await expect(says).toHaveText(/^Show\sall\s\d+\s·\s\d+\son\sleave/);
+      await expect(says.locator('[data-slot="leave-waiting"]')).toBeVisible();
       const shown = card.locator('[data-slot="team-today-line"]:visible');
       await expect(shown).toHaveCount(5);
       const before = await page.evaluate(() => history.length);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { istInstant } from "@/core/time";
+import { addISTDays, istInstant } from "@/core/time";
 import type { isOverdue } from "@/modules/tasks";
 
 import { leftOutOfWeek } from "./owner-week";
@@ -18,6 +18,12 @@ const task = (id: string, state: State, due: string, heldAt: string | null = nul
   dueAt: istInstant(TODAY, due),
   heldAt,
 });
+/** The task's event: that many days from today, at an hour (none: all day). */
+const at = (days: number, start: string | null) => {
+  const date = addISTDays(TODAY, days);
+  const startAt = start ? istInstant(date, start) : null;
+  return { event: { date, startAt, endAt: null, location: null } };
+};
 
 describe("what the Owner's This week leaves out (nothing twice, only what is still to come)", () => {
   it("own tasks Needs you lists, late work, and work handed in or done", () => {
@@ -59,5 +65,35 @@ describe("what the Owner's This week leaves out (nothing twice, only what is sti
       now,
     });
     expect(left.size).toBe(0);
+  });
+
+  it("keeps a shoot or a meeting still ahead whose own deadline is today or has passed", () => {
+    const left = leftOutOfWeek({
+      // Needs you says "Due today, 6 pm" of Thursday's meeting; of today's it says the hour.
+      listed: [
+        { id: "own-thursday", ...at(2, "10:00") },
+        { id: "own-today", ...at(0, "16:30") },
+      ],
+      open: [
+        { ...task("late-shoot-thursday", "in_progress", "11:00"), ...at(2, "10:00") },
+        { ...task("late-shoot-friday-all-day", "todo", "11:00"), ...at(3, null) },
+        { ...task("late-shoot-this-evening", "todo", "11:00"), ...at(0, "17:00") },
+        // Over, or its day begun: only late now, which Attention says.
+        { ...task("late-shoot-this-morning", "todo", "11:00"), ...at(0, "10:00") },
+        { ...task("late-shoot-today-all-day", "todo", "11:00"), ...at(0, null) },
+        { ...task("late-shoot-yesterday", "todo", "11:00"), ...at(-1, "10:00") },
+        // Handed in, though its day is still to come.
+        { ...task("handed-in-early", "submitted", "18:00"), ...at(2, "10:00") },
+      ],
+      events: [],
+      now,
+    });
+    expect([...left].sort()).toEqual([
+      "handed-in-early",
+      "late-shoot-this-morning",
+      "late-shoot-today-all-day",
+      "late-shoot-yesterday",
+      "own-today",
+    ]);
   });
 });

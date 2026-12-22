@@ -1,10 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
-import { openParts, withPart } from "@/core/ui/navigation/open-parts";
-import { replaceViewAddress } from "@/core/ui/navigation/view-address";
+import { useOpenPart } from "@/core/ui/navigation/use-open-part";
 
 /**
  * A native `<details>` that Back finds as it was left (§14.2 d, g): "See all 8" opened, one of the lower
@@ -24,8 +22,7 @@ export function KeptDetails({
   className?: string;
   children: ReactNode;
 }) {
-  const params = useSearchParams();
-  const [open, setOpen] = useState(() => openParts(params).includes(part));
+  const [open, keepOpen] = useOpenPart(part);
   return (
     <details
       data-slot={slot}
@@ -33,10 +30,7 @@ export function KeptDetails({
       open={open}
       onToggle={(event) => {
         const now = event.currentTarget.open;
-        if (now === open) return;
-        setOpen(now);
-        const { pathname, search, hash } = window.location;
-        replaceViewAddress(withPart(`${pathname}${search}${hash}`, part, now));
+        if (now !== open) keepOpen(now);
       }}
     >
       {children}

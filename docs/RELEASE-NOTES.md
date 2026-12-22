@@ -14,11 +14,13 @@ a line leaves off is one tap in, with Back to the same place.
 - **The Owner's Today:** every line is a name and the one fact that decides it ("Meera · Leave · Thu 24 – Sat 26").
   How long something has waited shows only from a day, in words ("Waiting 1 day"). Attendance and the month's revenue are
   one line each. Team today is a line a person, with when and who booked them; someone away who is still booked says both, and a
-  leave request still waiting is an amber hourglass beside the name. This week is the time and the name, only for what is still to come.
+  leave request still waiting is an amber hourglass beside the name. On a full day it shows five lines, then "Show all 11 ·
+  1 on leave". This week is the time and the name, only for what is still to come, and who is away from tomorrow, until when.
 - **The Admin's Today:** the same sections, each task saying when and who, with one chip for why it is there. A client
   says one thing: what is late, or how much is open. A deliverable names its client; its project is in its panel.
 - **The Crew's My Day:** each task says when, where, for whom, who is with them and what to hand in. This week shows what
   else is coming, without repeating the list.
+- **A deadline that is not the end of the shoot** is said beside its time ("Mon 21 Dec · 2 – 4 pm · due today, 6 pm").
 - **First names in these lists** (the last initial only when two people share one); full names one tap in.
 - **The date stands alone under Today's title** on a laptop, as on a phone: "Hello, ‹name›" is gone. My Day keeps it.
 - **Fixed on the way:** on a phone the day's line cut "waiting for approval"; By Admin, Revenue, Thresholds and

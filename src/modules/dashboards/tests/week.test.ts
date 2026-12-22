@@ -370,10 +370,58 @@ describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
   });
 });
 
+describe("leave that goes on after the days the week shows", () => {
+  // `week()` ends on Thu 15 Oct; the callers read one day more.
+  const LAST = "2026-10-15";
+  const lines = (leave: LeaveDay[], selfId?: string) => {
+    const { blocks } = weekBlocks({
+      days: week(),
+      leave,
+      nameOf,
+      today: TODAY,
+      ...(selfId ? { selfId } : {}),
+    });
+    return [text(blocks), agenda(blocks)];
+  };
+
+  it("says 'or later', never the last day it can see as the last day away", () => {
+    expect(
+      lines([off("anna", "2026-10-14"), off("anna", LAST), off("anna", "2026-10-16")]),
+    ).toEqual([
+      ["Wed 14 Oct: All day Anna on leave · until Thu 15 or later"],
+      ["Wed 14 Oct: On leave Anna until Thu 15 or later"],
+    ]);
+    // Beginning on that last day.
+    expect(lines([off("anna", LAST), off("anna", "2026-10-16")])[1]).toEqual([
+      "Thu 15 Oct: On leave Anna until Thu 15 or later",
+    ]);
+    // Back at work the day after: the end is known, and someone else's leave says nothing about it.
+    expect(
+      lines([
+        off("anna", "2026-10-14"),
+        off("anna", LAST),
+        off("anna", "2026-10-16", null),
+        off("ravi", "2026-10-16"),
+      ])[1],
+    ).toEqual(["Wed 14 Oct: On leave Anna until Thu 15"]);
+  });
+
+  it("one's own leave the same, from one day more of the request", () => {
+    const own = ownLeaveDays(
+      "me",
+      [{ type: "leave", startDate: "2026-10-13", endDate: "2026-11-02" }],
+      { from: TODAY, to: "2026-10-16" },
+    );
+    expect(lines(own, "me")[0]).toEqual([
+      "Tue 13 Oct: All day You're on leave · until Thu 15 or later",
+    ]);
+  });
+});
+
 describe("leaveAfterToday (who is away today is Team today's)", () => {
   const days = (rows: LeaveDay[]) => rows.map((row) => `${row.memberId} ${row.day.slice(8)}`);
 
-  it("leaves out the run of days that holds today, however long, and keeps later leave", () => {
+  it("leaves out today alone: someone away for days is in the week from tomorrow on", () => {
     expect(
       days(
         leaveAfterToday(
@@ -381,13 +429,25 @@ describe("leaveAfterToday (who is away today is Team today's)", () => {
             off("anna", "2026-10-08"),
             off("anna", TODAY),
             off("anna", "2026-10-10"),
+            off("anna", "2026-10-11"),
             off("ravi", "2026-10-14"),
             off("ravi", "2026-10-15"),
           ],
           TODAY,
         ),
       ),
-    ).toEqual(["ravi 14", "ravi 15"]);
+    ).toEqual(["anna 10", "anna 11", "ravi 14", "ravi 15"]);
+    // On the page: Team today says "On leave" today, the week until when.
+    const { blocks } = weekBlocks({
+      days: week(),
+      leave: leaveAfterToday(
+        [off("anna", TODAY), off("anna", "2026-10-10"), off("anna", "2026-10-11")],
+        TODAY,
+      ),
+      nameOf,
+      today: TODAY,
+    });
+    expect(agenda(blocks)).toEqual(["Tomorrow: On leave Anna until Sun 11"]);
   });
 
   it("keeps the leave that begins after today's half day, and a second leave in the same week", () => {
@@ -406,7 +466,7 @@ describe("leaveAfterToday (who is away today is Team today's)", () => {
     ).toEqual(["asha 10", "prakyat 13"]);
   });
 
-  it("counts only days with approved leave: a working day or a request never joins a run", () => {
+  it("counts only days with approved leave, never a working day or a request", () => {
     expect(
       days(
         leaveAfterToday(
