@@ -1434,7 +1434,7 @@ function TaskForm({
           <section
             aria-label="Who's on it?"
             data-slot="people-column"
-            className="border-border flex min-w-0 flex-col gap-2 border-l pl-6 md:sticky md:top-0 md:h-[min(34rem,calc(100dvh-15rem))] md:self-start"
+            className="border-border flex min-w-0 flex-col gap-2 border-l pl-6 md:sticky md:top-0 md:h-[min(40rem,calc(100dvh-13rem))] md:self-start"
           >
             <div className="flex shrink-0 flex-col gap-0.5">
               <h3 className="text-sm font-medium">Who&apos;s on it?</h3>
@@ -1445,8 +1445,7 @@ function TaskForm({
             {picker}
             {isEvent ? (
               <p className="text-muted-foreground shrink-0 text-xs" data-slot="people-follow-note">
-                The list follows the date and time: change them and who&apos;s free changes with
-                them.
+                Follows the date and time you pick.
               </p>
             ) : null}
           </section>

@@ -1,3 +1,4 @@
+import { nameShortener } from "@/core/lib/short-name";
 import {
   formatDateTime,
   formatIST,
@@ -29,18 +30,22 @@ import {
  *   by Nikhil Rao" with a "Clashes" chip, and a full day of leave ("On leave", no reason and no
  *   type). A half day has no morning or afternoon, so the person stays under Free then with "Half
  *   day that day". A pending request is not free (owner's audit, 19 Dec 2026): it is under Busy then
- *   with "Leave requested that day" and a "Leave requested" chip, still pickable. A booking that day
- *   that does not clash is said under Free: "Free · earlier: Meeting 11:00 am – 1:00 pm · booked
- *   by Owner".
+ *   with "Leave requested that day" and a "Leave requested" chip, still pickable. **Free is said
+ *   once, by the heading** (owner, 22 Dec 2026): a person with nothing that day is the name alone; a
+ *   booking that day that does not clash is said as it is, "Meeting 11:00 am – 1:00 pm · booked by
+ *   Owner", its time saying earlier or later.
  * - **A deadline only**: one list, each person with that day's lines (their bookings, leave, how
  *   many tasks are already due) and a status beside the name: **Free**, **Busy** (a booking that
  *   day: events and booked hours only, never tasks due, or everyone would look busy at 6 pm),
- *   **On leave**, **Half day** or **Leave requested**. No groups and no Clashes chip.
+ *   **On leave**, **Half day** or **Leave requested**. No groups and no Clashes chip. A free
+ *   person's chip says it; no line repeats it (owner, 22 Dec 2026).
+ * - **First names** (owner, 20 and 22 Dec 2026), with the last initial when two share one; the full
+ *   name is on hover, read out, and found by the search. Whoever booked is a first name too.
  * - **The Owner** (assignable since 6b.2) is never said to be Free (PERMISSIONS §2, v6.0:
  *   `member_availability()` answers the Owner's bookings only, never leave). With a booking that
  *   clashes, the Owner is under Busy then like anyone; otherwise in a small **Owner** group after
- *   Busy then, with no "Free" line (only what else they have that day: "Earlier: Meeting …").
- *   For a deadline the Owner's row says their bookings and tasks due, never "Nothing that day".
+ *   Busy then, never called free (only what else they have that day: "Meeting 6 – 7 pm · …").
+ *   For a deadline the Owner's row says their bookings and tasks due, and no chip.
  *
  * - **Freelancers** (owner, 20 Dec 2026: the app never tracks their availability) are their own
  *   last group, **Freelancers**, names only: pickable, never a status, a line or a chip, never
@@ -73,7 +78,10 @@ export const ATTENTION_CHIPS: ReadonlySet<PickerChip> = new Set([
 
 export type PickerRow = {
   memberId: string;
+  /** The full name: searched, read out, and on hover. */
   name: string;
+  /** As the list shows them: "Asha", "Ravi K". */
+  shown: string;
   /** The status under the name, a line each; none while their day is not known. */
   lines: string[];
   chips: PickerChip[];
@@ -115,17 +123,12 @@ export type PickerInput = {
 
 export { bookingLine };
 
-/** The line of a person with nothing at the task's time, the one line the list draws in green. */
-export const FREE_LINE = "Free";
-
 const FULL_LEAVE: readonly LeaveMark[] = ["leave", "comp_leave"];
 
 /** A half day leaves the person free then: leave does not record which half (owner Q2). */
-function softLeaveWords(leave: LeaveMark | null): string | null {
-  return leave === "half_day" ? "Half day that day" : null;
-}
-
+const HALF_DAY_LINE = "Half day that day";
 const REQUESTED_LINE = "Leave requested that day";
+const NOT_CHECKED_LINE = "Their day could not be checked";
 
 function eventRow(
   person: PickerPerson,
@@ -133,12 +136,14 @@ function eventRow(
   window: EventWindow | null,
   own: { window: EventWindow | null } | null,
   input: PickerInput,
+  shown: (name: string) => string,
 ): { group: "free" | "busy" | "owner"; row: PickerRow } {
   const blocks = withoutOwnBlock(row.eventBlocks, own);
   const clashes = blocks.filter((block) => blockClashes(block, window));
   const onLeave = row.leave !== null && FULL_LEAVE.includes(row.leave);
   const requested = row.leave === "requested";
-  const say = (block: EventBlock) => bookingLine(block, input.viewerId, input.ownerId);
+  const say = (block: EventBlock) => bookingLine(block, input.viewerId, input.ownerId, shown);
+  const who = { memberId: person.id, name: person.name, shown: shown(person.name) };
 
   if (clashes.length > 0 || onLeave || requested) {
     const chips: PickerChip[] = [
@@ -149,8 +154,7 @@ function eventRow(
     return {
       group: "busy",
       row: {
-        memberId: person.id,
-        name: person.name,
+        ...who,
         lines: [
           ...clashes.map(say),
           ...(clashes.length === 0 && onLeave ? ["On leave that day"] : []),
@@ -162,43 +166,24 @@ function eventRow(
     };
   }
 
-  // Free then. What else they have that day is said, so a tight day is not a surprise.
-  const others = blocks.map((block) => {
-    const earlier =
-      window !== null &&
-      block.endAt !== null &&
-      Date.parse(block.endAt) <= Date.parse(window.startAt);
-    return `${earlier ? "earlier" : "later"}: ${say(block)}`;
-  });
+  // Not busy then. What else they have that day is said, so a tight day is not a surprise.
+  const others = blocks.map(say);
   if (person.id === input.ownerId) {
     // The Owner is never said to be Free: only what else they have that day.
-    return {
-      group: "owner",
-      row: {
-        memberId: person.id,
-        name: person.name,
-        lines: others.map(capitalise),
-        chips: [],
-        short: "",
-      },
-    };
+    return { group: "owner", row: { ...who, lines: others, chips: [], short: "" } };
   }
-  const head = softLeaveWords(row.leave) ?? FREE_LINE;
+  const half = row.leave === "half_day";
   const [first, ...rest] = others;
   return {
     group: "free",
     row: {
-      memberId: person.id,
-      name: person.name,
-      lines: [first ? `${head} · ${first}` : head, ...rest.map(capitalise)],
+      ...who,
+      // "Free then" is over them: a line says only what else is on, and a half day.
+      lines: half ? [first ? `Half day · ${first}` : HALF_DAY_LINE, ...rest] : others,
       chips: [],
-      short: head === "Half day that day" ? "Half day" : head,
+      short: half ? "Half day" : PICKER_CHIP_LABELS.free,
     },
   };
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function dayRow(
@@ -207,15 +192,15 @@ function dayRow(
   own: { window: EventWindow | null } | null,
   ownCount: number,
   input: PickerInput,
+  shown: (name: string) => string,
 ): PickerRow {
   const lines = withoutOwnBlock(row.eventBlocks, own).map((block) =>
-    bookingLine(block, input.viewerId, input.ownerId),
+    bookingLine(block, input.viewerId, input.ownerId, shown),
   );
   const booked = lines.length > 0;
   const onLeave = row.leave !== null && FULL_LEAVE.includes(row.leave);
   if (onLeave) lines.push("On leave that day");
-  const soft = softLeaveWords(row.leave);
-  if (soft) lines.push(soft);
+  if (row.leave === "half_day") lines.push(HALF_DAY_LINE);
   if (row.leave === "requested") lines.push(REQUESTED_LINE);
   const due = Math.max(0, row.openTasksDue - ownCount);
   if (due > 0) lines.push(`${due} ${due === 1 ? "task" : "tasks"} already due`);
@@ -236,8 +221,10 @@ function dayRow(
   return {
     memberId: person.id,
     name: person.name,
-    // The Owner's day is never claimed empty: their leave is not in the answer.
-    lines: lines.length > 0 || isOwner ? lines : ["Nothing that day"],
+    shown: shown(person.name),
+    // Nothing that day: the "Free" chip says it. The Owner's day is never claimed empty (their
+    // leave is not in the answer): no line and no chip.
+    lines,
     chips: chip ? [chip] : [],
     short: chip ? PICKER_CHIP_LABELS[chip] : "",
   };
@@ -246,9 +233,11 @@ function dayRow(
 /** The picker's rows: the people in their order, grouped for an event. */
 export function pickerList(input: PickerInput): PickerList {
   const { when, availability, current } = input;
+  const shown = nameShortener(input.people.map((person) => person.name));
   const unknown = (person: PickerPerson): PickerRow => ({
     memberId: person.id,
     name: person.name,
+    shown: shown(person.name),
     lines: [],
     chips: [],
     short: "",
@@ -274,7 +263,7 @@ export function pickerList(input: PickerInput): PickerList {
         const row = rows.get(person.id);
         if (!row) return unknown(person);
         const ownCount = current && wasOn(person.id) && current.dueDate === when.date ? 1 : 0;
-        return dayRow(person, row, ownBlock(person.id), ownCount, input);
+        return dayRow(person, row, ownBlock(person.id), ownCount, input, shown);
       }),
     };
   }
@@ -282,10 +271,12 @@ export function pickerList(input: PickerInput): PickerList {
   const groups: Record<"free" | "busy" | "owner", PickerRow[]> = { free: [], busy: [], owner: [] };
   for (const person of people) {
     const row = rows.get(person.id);
-    // A person with no answer is offered, with nothing claimed about their day.
-    if (!row) groups[person.id === input.ownerId ? "owner" : "free"].push(unknown(person));
-    else {
-      const placed = eventRow(person, row, when.window, ownBlock(person.id), input);
+    // A person with no answer is offered, and "Free then" over them is not left to claim it.
+    if (!row) {
+      if (person.id === input.ownerId) groups.owner.push(unknown(person));
+      else groups.free.push({ ...unknown(person), lines: [NOT_CHECKED_LINE] });
+    } else {
+      const placed = eventRow(person, row, when.window, ownBlock(person.id), input, shown);
       groups[placed.group].push(placed.row);
     }
   }

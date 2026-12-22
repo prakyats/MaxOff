@@ -148,16 +148,23 @@ function dayLabel(date: ISODate): string {
 
 /**
  * A booking as the picker and the calendar say it (v6.0): "Shoot 2:00 pm – 4:00 pm · booked by
- * Nikhil Rao"; "Shoot all day · booked by you"; "booked by Owner" for the Owner's.
+ * Nikhil Rao"; "Shoot all day · booked by you"; "booked by Owner" for the Owner's. `shown`: how a
+ * list names whoever booked it (the picker's first names); the full name without it.
  */
-export function bookingLine(block: EventBlock, viewerId: string, ownerId: string | null): string {
+export function bookingLine(
+  block: EventBlock,
+  viewerId: string,
+  ownerId: string | null,
+  shown: (name: string) => string = (name) => name,
+): string {
   const time = block.startAt ? bookingTime(block) : "all day";
   const by = bookedByWord(
     { id: block.bookedById ?? null, name: block.bookedByName ?? null },
     viewerId,
     ownerId,
   );
-  return `${block.typeName?.trim() || "Event"} ${time}${by ? ` · booked by ${by}` : ""}`;
+  const booker = by === null || by === "you" || by === "Owner" ? by : shown(by);
+  return `${block.typeName?.trim() || "Event"} ${time}${booker ? ` · booked by ${booker}` : ""}`;
 }
 
 const LEAVE_TEXT: Record<LeaveMark, string> = {
