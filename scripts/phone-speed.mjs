@@ -10,6 +10,7 @@ import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import {
+  isOlder,
   isVersion,
   newestVersions,
   sentryHost,
@@ -50,22 +51,30 @@ async function read(time, version) {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(30_000),
     });
-    if (answer.ok) return speedRows(await answer.json(), form);
-    refused.push(`${answer.status} ${(await answer.text()).slice(0, 300)}`);
+    const rows = answer.ok ? speedRows(await answer.json(), form) : null;
+    if (rows) return rows;
+    refused.push(
+      answer.ok
+        ? "200, but no row of it can be read"
+        : `${answer.status} ${(await answer.text()).slice(0, 300)}`,
+    );
     if (answer.status === 401 || answer.status === 403) break;
   }
-  throw new Error(`Sentry refused the query for "${time}": ${refused.join(" | ")}`);
+  throw new Error(`Sentry gave no times for "${time}": ${refused.join(" | ")}`);
 }
 
 try {
   const versions = newestVersions((await read("finished")).map(({ name }) => name));
   const now = versions[0];
+  if (against && now && !isOlder(against, now))
+    stop(`--against is a version before the newest the phones ran, which is ${now}.`);
   const before = against || versions[1];
   const title = `## Phone speed: ${now ?? "no version yet"}${before ? ` against ${before}` : ""} (production, last ${days} days, opened by ${how})`;
   const body = now
     ? speedReport({
         now,
         before,
+        how,
         answer: await read("answer", now),
         finished: await read("finished", now),
         was: before ? await read("finished", before) : [],

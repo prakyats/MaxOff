@@ -8,7 +8,12 @@ import { systemClock } from "@/core/time/clock";
 import { NAV_ARRIVED_EVENT, type NavArrival } from "@/core/ui/navigation/attributes";
 
 import { sentryOptions } from "./options";
-import { HELD_OPENS, type SpeedSdk, startScreenSpeed } from "./screen-speed-sdk";
+import {
+  HELD_OPENS,
+  REMEMBERED_ANSWERS,
+  type SpeedSdk,
+  startScreenSpeed,
+} from "./screen-speed-sdk";
 
 const TASK = "/tasks/3f1c2a9e-1b2c-4d3e-8f90-123456789abc";
 const NOW = Date.parse("2026-12-22T10:00:00.000Z");
@@ -48,6 +53,8 @@ function browser(at = "/today", { slept = 0, phone = true } = {}) {
   const openedAt = NOW - 60_000 - 2 * slept;
   const clock = () => epoch() - openedAt - slept;
   let record: (entries: object[]) => void = () => undefined;
+  /** The router's last request for a screen: a move that asked for nothing names it all the same. */
+  let last = { asked: "", askedAt: 0 };
   vi.stubGlobal("document", page);
   vi.stubGlobal("window", win);
   vi.stubGlobal("performance", { now: clock, getEntriesByType: () => [load] });
@@ -71,38 +78,52 @@ function browser(at = "/today", { slept = 0, phone = true } = {}) {
      * A tap on another screen's link, answered 170 ms later and on screen 400 ms after the tap,
      * asked for at the same address each time from the same screen, as Next often does. `n`: how
      * many requests that server had answered; `answer: "late"` holds the browser's record back,
-     * `"none"` is a move the phone answered from memory.
+     * `"none"` is a move the phone answered from memory; `between`: what else comes in after the
+     * record and before the screen is there.
      */
     open: (
       to: string,
       {
         n = 31,
         answer = "in",
+        between = () => undefined,
         ...over
-      }: Partial<NavArrival> & { n?: number; answer?: "in" | "late" | "none" } = {},
+      }: Partial<NavArrival> & {
+        n?: number;
+        answer?: "in" | "late" | "none";
+        between?: () => void;
+      } = {},
     ) => {
       const from = win.location.pathname;
       const tapped = clock() - 400;
-      const asked = `${APP}${to}?_rsc=${from.length}${to.length}`;
       const entry = {
-        name: asked,
+        name: `${APP}${to}?_rsc=${from.length}${to.length}`,
         startTime: tapped + 3,
         responseStart: tapped + 170,
         responseEnd: tapped + 390,
         serverTiming: isolate(n),
       };
+      if (answer !== "none") last = { asked: entry.name, askedAt: epoch() - 397 };
       win.location = { pathname: to, href: `${APP}${to}` };
       if (answer === "in") record([entry]);
-      const detail: NavArrival = {
-        from,
-        tappedAt: epoch() - 400,
-        asked,
-        askedAt: answer === "none" ? epoch() - 40_000 : epoch() - 397,
-        history: false,
-        ...over,
-      };
+      between();
+      const tappedAt = epoch() - 400;
+      const detail: NavArrival = { from, tappedAt, ...last, history: false, ...over };
       win.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
-      return { entry, record: () => record([entry]) };
+      return {
+        entry,
+        record: () => record([entry]),
+        /** Another request at that address, sent and answered this much earlier. */
+        recordEarlier: (ms: number) =>
+          record([
+            {
+              ...entry,
+              startTime: entry.startTime - ms,
+              responseStart: entry.responseStart - ms,
+              responseEnd: entry.responseEnd - ms,
+            },
+          ]),
+      };
     },
     /** A request the browser gave up on: a second tap's took its place, or there was no network. */
     gaveUp: (to: string) => {
@@ -232,6 +253,30 @@ describe("startScreenSpeed", () => {
     expect(sent.every(({ attributes }) => attributes.how === "launch")).toBe(true);
   });
 
+  it("times a screen tapped twice by the second answer, though the first came too", () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    // Two requests at one address, 250 ms apart: the router drew the second one's answer.
+    const twice = open("/tasks", { answer: "late", tappedAt: epoch() - 650 });
+    twice.recordEarlier(250);
+    expect(taps()).toEqual([]);
+    twice.record();
+    putAway();
+    expect(taps()).toEqual([["/tasks", 420, 650, "warm"]]);
+  });
+
+  it("knows an iPhone's own answer, though its request began a little after it was sent", () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    const late = open("/tasks", { answer: "late" });
+    late.entry.startTime += 60;
+    late.record();
+    putAway();
+    expect(taps()).toEqual([["/tasks", 170, 400, "warm"]]);
+  });
+
   it("leaves out a screen the phone had in its memory, though it was asked for before", () => {
     const { open, putAway } = browser();
     const { sdk, taps } = recorder();
@@ -288,7 +333,7 @@ describe("startScreenSpeed", () => {
     const { sdk, taps } = recorder();
     startScreenSpeed(sdk, "v1");
     open("/tasks", { from: "/tasks?view=mine" });
-    open("/calendar", { asked: "" });
+    open("/calendar", { asked: "", askedAt: 0 });
     open("/people", { asked: `${APP}/calendar?_rsc=1` });
     putAway();
     expect(taps()).toEqual([]);
@@ -371,6 +416,16 @@ describe("startScreenSpeed", () => {
     }
     // The launch and 39 taps make forty: sent without waiting.
     expect(taps()).toHaveLength(HELD_OPENS - 1);
+  });
+
+  it("remembers the last answers only, and enough of them", () => {
+    const { open, prefetches, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/tasks", { between: () => prefetches(REMEMBERED_ANSWERS - 1) });
+    open("/calendar", { between: () => prefetches(REMEMBERED_ANSWERS) });
+    putAway();
+    expect(taps()).toEqual([["/tasks", 170, 400, "warm"]]);
   });
 
   it("waits for the page to finish when an early error brought the SDK in first", () => {

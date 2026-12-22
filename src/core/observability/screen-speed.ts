@@ -105,10 +105,21 @@ export type AnswerRecord = { startTime: number; responseStart: number; responseE
 
 /** Two clocks' readings of one moment agree within this (a tap's time is whole milliseconds). */
 const SAME_MOMENT_MS = 20;
+/** A request may begin this long after it was asked for: an iPhone hands it to another process. */
+const LATE_START_MS = 100;
 
 /** Whether something happened after a tap, or with it, and not before. */
 export function sinceTap(at: number, tappedAt: number): boolean {
   return at >= tappedAt - SAME_MOMENT_MS;
+}
+
+/**
+ * Whether a record is of the request that was sent at `askedAt`. Its address does not say: a
+ * screen asked for twice from the same place (tapped twice, or visited again) often has one
+ * address for both, and the two answers can come in either order.
+ */
+export function isAnswerTo({ startTime }: AnswerRecord, askedAt: number): boolean {
+  return sinceTap(startTime, askedAt) && startTime <= askedAt + LATE_START_MS;
 }
 
 /**

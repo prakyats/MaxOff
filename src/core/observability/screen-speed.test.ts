@@ -7,6 +7,7 @@ import {
   scrubMetric,
   serverStart,
   SHARED_SCREENS,
+  isAnswerTo,
   sinceTap,
   speedMetrics,
   timedScreen,
@@ -78,6 +79,18 @@ describe("sinceTap", () => {
     expect(sinceTap(10_004.5, 10_000)).toBe(true);
     expect(sinceTap(9_999.2, 10_000)).toBe(true);
     expect(sinceTap(9_000, 10_000)).toBe(false);
+  });
+});
+
+describe("isAnswerTo", () => {
+  const record = (startTime: number) => ({ startTime, responseStart: 9_000, responseEnd: 9_100 });
+
+  it("knows a request by when it began, a phone's delay in sending it allowed for", () => {
+    expect(isAnswerTo(record(5_000.4), 5_001)).toBe(true);
+    expect(isAnswerTo(record(5_080), 5_000)).toBe(true);
+    // The same address asked for a quarter of a second before, and by a later visit.
+    expect(isAnswerTo(record(4_750), 5_000)).toBe(false);
+    expect(isAnswerTo(record(6_000), 5_000)).toBe(false);
   });
 });
 

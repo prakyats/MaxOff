@@ -11,8 +11,8 @@ of v7.0 (its unit 1, "real-user speed"), taken out as its own small release (adv
 
 ## What it is
 ARCHITECTURE §18.4 has the design; the runbook is `docs/runbooks/phone-speed.md`. In short: two times per shared screen a
-phone opens from the server (`screen.first_answer`, `screen.finished`), four labels (screen pattern, version, how,
-server), sent to Sentry in one request when the app is put away.
+phone opens from the server by a tap or by opening the app (`screen.first_answer`, `screen.finished`), four labels (screen
+pattern, version, how, server), sent to Sentry in one request when the app is put away.
 
 | Part | Files |
 |---|---|
@@ -32,12 +32,13 @@ server), sent to Sentry in one request when the app is put away.
   with the v7.0 re-fit.
 
 ## The independent review (22 Dec) and what it changed
-It read the first version cold and said "don't push yet". Every finding was checked on real pages first, then fixed:
+It read the first version cold and said "don't push yet", then read the fixes and named a few more. Every finding was checked
+on real pages first, then fixed. **First round:**
 
 | Found | Now |
 |---|---|
 | The end was the bar's, which goes at the outline on 34 of 52 screens | The end is the later of the bar and the answer's last byte: `screen.finished` |
-| A second visit to a screen was mostly dropped (an earlier visit's record answers to the same address) | The record that counts began after the tap |
+| A second visit to a screen was mostly dropped (an earlier visit's record answers to the same address) | Each visit has its own record (second round, below) |
 | Some names say who it was: 19 screens only the Owner opens | Only `SHARED_SCREENS`, held to the pages and their permissions by a test |
 | All the screens of one sitting shared a trace id, in order | A scope each, in no order |
 | Laptops were counted as phones | Phones only |
@@ -46,29 +47,48 @@ It read the first version cold and said "don't push yet". Every finding was chec
 | Retry or a second tap restarted the clock | Timed from the first tap |
 | Five guards could be removed with every test green | Each has a test that fails without it |
 
-Backs are no longer timed at all: the phone shows them from its memory in 20 to 60 ms. **My own fix of the first-tap rule
-was wrong at first** (every tap's time was 0) and the browser spec passed all the same; the live proof below caught it, and
-the spec now reads the tap's time against the test's own clock.
+**Second round:**
+
+| Found | Now |
+|---|---|
+| "Began after the tap" was too loose: of two answers at one address (a double tap, a screen visited again) the wrong one could be taken | The record that counts **began when the move's own request was sent**: up to 20 ms before by the two clocks, 100 ms after (Safari hands a request to another process first, from its source) |
+| A second tap, Retry or a tap on empty space while the outline is up made the opening look like "another view of the same screen", and it was dropped | The first tap's place and time are kept (`departure`); such a tap is not a new move; a back always is |
+| The job could compare a version with itself, read an empty median as 0, and hold a launch to the tap's cap | It refuses a version that is not older, reads numbers only (and says so when it can read no row), and keeps the cap for taps |
+| The job said nothing of a screen opened often before and never since | It names them |
+| Nobody said that a **back after an action** waits for the server and is not measured | ARCHITECTURE §18.4, the runbook and the release notes do |
+
+Backs are not timed at all: the phone shows them from its memory in 20 to 80 ms, except after an action. **My own fix of the
+first-tap rule was wrong at first** (every tap's time was 0) and the browser spec passed all the same; the live proof below
+caught it, and the spec now reads the tap's time against the test's own clock.
 
 ## Checks
-All on 22 Dec, on this machine, after the review's fixes:
-- `pnpm check`'s parts: types, lint, format, unit (346 files, 3,763 tests), build and budgets passed. pgTAP passed before the
-  fixes (171 files, 9,185 tests) and no SQL has changed since. First load against main: +0.4 KB (0.2 gzipped); no budget
-  raised.
-- **Against what the screen shows**, a production build on a phone at 300 ms a round trip, reporting to a local listener:
-  Tasks, Approvals, Calendar and Tasks again 31 s later report first answers of 304 to 308 ms and finished at 313 to 322 ms;
-  their content was on the screen at 341 to 386 ms. The launch is there too (cold, 399 and 966 ms), and the return to Today is
-  not (76 ms, from memory). One request when the app is put away; five trace ids for five openings; no person, address or IP
-  lookup in it. A laptop doing the same sends no times. An error is still captured, with the member id only and amounts and
-  emails removed.
+All on 22 Dec, on this machine, after the second round's fixes and with main 3fce092 merged in:
+- `pnpm check`'s parts, all green: types, lint, format, unit (346 files, 3,775 tests), pgTAP (171 files, 9,185 tests), build
+  and budgets. First load against main: +0.4 KB a route (0.2 gzipped); no budget raised.
+- **Each guard taken out in turn fails a test:** nine in the first round, sixteen in the second.
+- **The reviewer's fourteen awkward cases** (double taps answered in either order, Retry, a back in the middle, a tap on the
+  outline, the installed Home tab), the real `NavProgress` and the real measure in a made-up browser: every time recorded is
+  the true one, apart from the two limits in ARCHITECTURE §18.4 (a request that leaves over 600 ms after the tap).
+- **Against what the screen shows**, a production build on a phone at 300 ms a round trip, opened from its icon, reporting to
+  a local listener: Tasks, Approvals and Calendar report first answers of 304 to 311 ms and finished at 313 to 326 ms, with
+  their content on the screen at 336 to 378 ms; Tasks **tapped twice** 31 s later reports 305 and 316 ms from the first tap,
+  on the screen at 340. The launch is there too (cold, 681 and 1,252 ms), and the return to Today is not (77 ms, from memory).
+  One request when the app is put away; five trace ids for five openings; no person, address or IP lookup in it. A laptop
+  doing the same sends no times. An error is still captured, with the member id only and amounts and emails removed.
+- **The two clocks agree:** the browser's record of a request begins 0.2 to 1.3 ms after the app says it asked, and 0.3 to
+  5.1 ms on a phone six times slower (21 openings each). Safari's could not be measured here: its source says it begins once
+  another process has the request, hence the 100 ms.
+- **From the icon:** the browser's record of the page load is named after the screen it ended on (`/today`), straight from
+  `/?source=pwa` and through the slow launch's own screen alike.
 - Requests to Sentry for the app's opening and three taps: 3 instead of 14, none while a screen was opening.
-- `e2e/phone-speed.spec.ts`: 24 of 24 (four times, 1280 and 375 px).
-- The navigation specs that share the touched code (tap-feedback, refresh, pull-to-refresh, instant-skeleton, view-scroll,
-  phone-speed; 1280, 375 and 430 px): 126 passed, 53 not for that width, **1 failed**: `tap-feedback.spec.ts:257` [mobile],
-  the press seen in 132 ms, not under 100. **Not this branch's:** main fails it the same way here. The same press, turn about
-  on both builds: three browsers at once (the run's own load), main median 190 ms with 41 of 42 over the limit, this branch
-  179 ms with 42 of 42; one browser, main 73 ms with 1 of 16 over, this branch 76 ms with 1 of 16. Nothing this branch adds
-  runs on a press.
+- `e2e/phone-speed.spec.ts`: 40 of 40 (four times, 1280 and 375 px).
+- **The navigation specs that share the touched code**, at 1280, 375 and 430 px. `tap-feedback` with one browser, as CI runs
+  it: 42 of 42. The rest (refresh, pull-to-refresh, instant-skeleton, view-scroll, back-gesture, launch, freshness) with three
+  browsers at once: 251 passed, 103 not for that width, **5 failed**: `refresh.spec:60` [desktop], `pull-to-refresh.spec:146`
+  [mobile] and `:266` [mobile-lg], `instant-skeleton.spec:635` [mobile, mobile-lg]. **Not this branch's:** one browser at a
+  time all five pass, twice each (26 of 26), and main's build under the same three browsers fails `pull-to-refresh.spec:146`
+  (both phones) and `instant-skeleton.spec:635` too. Probably the load, and specs beside them that change what the Owner's open
+  screen shows (they count its re-reads); not traced further.
 
 ## Open
 - The day-after job's query is **not verified against Sentry** (no token here, and Sentry's docs don't show how a metric is

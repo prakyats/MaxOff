@@ -2,6 +2,7 @@ import { systemClock } from "@/core/time/clock";
 import { NAV_ARRIVED_EVENT, type NavArrival } from "@/core/ui/navigation/attributes";
 
 import {
+  isAnswerTo,
   type Move,
   openFromMove,
   openFromPageLoad,
@@ -29,7 +30,7 @@ export interface SpeedSdk<Scope = unknown> {
 /** Openings held before they are sent anyway (they normally go when the app is put away). */
 export const HELD_OPENS = 40;
 /** The router's answers remembered: a screen's own is among the last few, its prefetches too. */
-const REMEMBERED_ANSWERS = 120;
+export const REMEMBERED_ANSWERS = 120;
 /** Moves waiting for their answer's record: more than this and the oldest never came. */
 const WAITING_MOVES = 10;
 /**
@@ -39,8 +40,11 @@ const WAITING_MOVES = 10;
 const PHONE_QUERY = "(pointer: coarse) and (max-width: 767.98px)";
 
 type Opening = ScreenOpen & { screen: string; server: ServerStart };
-/** A move whose answer the browser has not recorded yet (it does once the answer is complete). */
-type Waiting = Move & { screen: string; asked: string };
+/**
+ * A move whose answer the browser has not recorded yet (it does once the answer is complete), with
+ * the request it waits for: its full address, and when it was sent, on the browser's clock.
+ */
+type Waiting = Move & { screen: string; asked: string; askedAt: number };
 
 /** Only the signed-in app on a phone: never the sign-in pages, nor the public upload page. */
 function measured(): boolean {
@@ -76,8 +80,8 @@ function shuffled<T>(items: T[]): T[] {
 export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): () => void {
   const held: Opening[] = [];
   let waiting: Waiting[] = [];
-  /** The router's latest answer at each full address, oldest first. */
-  const answers = new Map<string, PerformanceResourceTiming>();
+  /** The router's latest answers, oldest first. */
+  const answers: PerformanceResourceTiming[] = [];
   /** When the app was last put away, or null if it never was. */
   let hiddenAt = document.visibilityState === "hidden" ? performance.now() : null;
 
@@ -98,32 +102,32 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
     if (held.length >= HELD_OPENS) send();
   };
 
-  /**
-   * Times the moves whose answers are in; the others wait for theirs. A screen asked for again
-   * from the same place often has the same address: a record from before the tap is an earlier
-   * visit's, and this one's is still to come.
-   */
+  /** Times the moves whose answers are in; the others wait for theirs. */
   const settle = () => {
     waiting = waiting.filter((move) => {
-      const record = answers.get(move.asked);
-      if (!record || !sinceTap(record.startTime, move.tappedAt)) return true;
+      const record = answers.find(
+        (answer) => answer.name === move.asked && isAnswerTo(answer, move.askedAt),
+      );
+      if (!record) return true;
       hold(openFromMove(move, record), move.screen, serverStart(record.serverTiming));
       return false;
     });
   };
 
   const onArrived = (event: Event) => {
-    const { from, asked, askedAt, history, ...arrival } = (event as CustomEvent<NavArrival>).detail;
+    const { from, asked, history, ...arrival } = (event as CustomEvent<NavArrival>).detail;
     const { pathname, href } = window.location;
     const finishedAt = performance.now();
-    const tappedAt = finishedAt - (systemClock().getTime() - arrival.tappedAt);
+    const onItsClock = (epoch: number) => finishedAt - (systemClock().getTime() - epoch);
+    const [tappedAt, askedAt] = [onItsClock(arrival.tappedAt), onItsClock(arrival.askedAt)];
     const screen = timedScreen(pathname);
     // A back shows the phone's own copy; another view of the same screen; one that is not timed.
     if (history || screen === null || new URL(from, href).pathname === pathname) return;
     // Nothing was asked for it: it came from the phone's memory.
-    if (!sinceTap(askedAt, arrival.tappedAt) || new URL(asked, href).pathname !== pathname) return;
+    if (!sinceTap(askedAt, tappedAt) || new URL(asked, href).pathname !== pathname) return;
     if ((hiddenAt !== null && hiddenAt >= tappedAt) || !measured()) return;
-    waiting = [...waiting.slice(1 - WAITING_MOVES), { tappedAt, finishedAt, asked, screen }];
+    const move = { tappedAt, finishedAt, screen, asked, askedAt };
+    waiting = [...waiting.slice(1 - WAITING_MOVES), move];
     settle();
   };
 
@@ -145,15 +149,10 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
       // A request that got no answer (given up for a second tap's, no network) is no record.
-      if (!entry.name.includes("_rsc=") || entry.responseStart <= 0) continue;
-      answers.delete(entry.name);
-      answers.set(entry.name, entry);
+      if (entry.name.includes("_rsc=") && entry.responseStart > 0) answers.push(entry);
     }
     settle();
-    for (const name of answers.keys()) {
-      if (answers.size <= REMEMBERED_ANSWERS) break;
-      answers.delete(name);
-    }
+    answers.splice(0, answers.length - REMEMBERED_ANSWERS);
   });
   observer.observe({ type: "resource", buffered: true });
 

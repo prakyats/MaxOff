@@ -10,6 +10,7 @@ import { Button } from "@/core/ui/primitives/button";
 import {
   actionEmptiesCaches,
   actionLeavesScreen,
+  departure,
   isNavigationFetch,
   isRouterActionFetch,
   NAV_DONE_ATTRIBUTE,
@@ -17,6 +18,7 @@ import {
   NAV_READY_ATTRIBUTE,
   NAV_TARGET_ATTRIBUTE,
   NAV_TRACK_START,
+  type NavDeparture,
   navigationDone,
   navStage,
   type NavStage,
@@ -115,11 +117,6 @@ function fullLoadMove(link: HTMLElement | null, to: string): "push" | "replace" 
   return "push";
 }
 
-/** Whether two addresses, in full or from the root, are the same screen and view. */
-function sameAddress(a: string, b: string): boolean {
-  return new URL(a, location.href).href === new URL(b, location.href).href;
-}
-
 /** The page's address without its hash: a hash-only change is not a navigation. */
 function here(): string {
   return location.pathname + location.search;
@@ -181,10 +178,9 @@ export function NavProgress() {
     // The router's counted fetches and commits for the navigation under way (`NavTrack`): when
     // they end it is `navigationDone`'s rule.
     let track: NavTrack = NAV_TRACK_START;
-    // For `NavArrival`: the move's first tap, with where it goes once it has begun (a tap's own
-    // router fetch goes out before that), and the router's last request for a screen.
-    let tappedAt = 0;
-    let headedFor: string | null = null;
+    // For `NavArrival`: the move as the person made it, and the router's last request for a screen
+    // (a tap's own goes out before its move begins).
+    let leaving: NavDeparture | null = null;
     let asked = "";
     let askedAt = 0;
     let unloading = false;
@@ -206,18 +202,19 @@ export function NavProgress() {
       }
       html.removeAttribute(NAV_PENDING_ATTRIBUTE);
       destination.current = null;
-      headedFor = null;
+      leaving = null;
       setStage(null);
     };
 
     const finish = () => {
       if (!pending()) return;
+      const move = leaving;
       clear();
       html.setAttribute(NAV_DONE_ATTRIBUTE, "");
       window.clearTimeout(doneTimer);
       doneTimer = window.setTimeout(() => html.removeAttribute(NAV_DONE_ATTRIBUTE), DONE_MS);
-      const history = kind.current === "history";
-      const detail: NavArrival = { from, tappedAt, asked, askedAt, history };
+      if (!move) return;
+      const detail: NavArrival = { ...move, asked, askedAt };
       window.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
     };
 
@@ -263,11 +260,14 @@ export function NavProgress() {
       html.removeAttribute(NAV_DONE_ATTRIBUTE);
       if (!pending()) html.setAttribute(NAV_PENDING_ATTRIBUTE, String(now()));
       startedAt = Number(html.getAttribute(NAV_PENDING_ATTRIBUTE)) || now();
-      // Tapped again, or Retry, while on its way there: the wait began with the first tap. A back
-      // during another move is a move of its own, whose bar carries on.
-      const again = to !== null && headedFor !== null && sameAddress(to, headedFor);
-      if (!again) tappedAt = how === "history" ? now() : startedAt;
-      headedFor = to;
+      const history = how === "history";
+      leaving = departure(leaving, {
+        to: to === null ? null : new URL(to, location.href).href,
+        from: origin,
+        // A back during another move is a move of its own, though the bar carries on.
+        tappedAt: history ? now() : startedAt,
+        history,
+      });
       // A back or forward has already changed the address: it is measured from where it left.
       from = origin;
       kind.current = how;
@@ -366,8 +366,6 @@ export function NavProgress() {
       freshness.fetched(to, fetchedAt);
       // A refresh is not a navigation: no bar for it unless a tap already started one.
       if (refreshing) return reported(send());
-      asked = full;
-      askedAt = fetchedAt;
       if (!pending()) begin(to, "router");
       else if (!destination.current) destination.current = to;
       track = trackFetch(track, to, from);
@@ -375,6 +373,8 @@ export function NavProgress() {
         track = trackSettle(track, to, failed);
         settledAt = now();
       };
+      asked = full;
+      askedAt = now();
       return reported(
         send().then(
           (response) => {

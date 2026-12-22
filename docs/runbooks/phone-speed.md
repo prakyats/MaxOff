@@ -13,20 +13,25 @@ is never sent: ARCHITECTURE §18.4.
 | `screen.finished` | From the tap to the whole answer being in (the release rule's "finished page") | The release before: slower by over 100 ms, or by over 10 % and at least 50 ms |
 
 Each time carries four labels: **`screen`** (`/tasks/:id`: a pattern, never a record), **`version`** (`v4.10.0`),
-**`how`** (`tap`, or `launch`, the app being opened) and **`server`** (`warm`, or `cold` while the server was only just
-starting). Use the **median (p50)**: one phone in a lift moves an average, not a median.
+**`how`** (`tap`, or `launch`: the app being opened, or any other page load in full, such as the first tap after a
+release) and **`server`** (`warm`, or `cold` while the server was only just starting). Use the **median (p50)**: one phone
+in a lift moves an average, not a median. **The cap is for taps:** a launch also finds the server and connects to it.
 
-**Not in them:** laptops; a back (the phone shows its own copy at once), so an installed app's Home tab is seen mostly
-as launches; and the screens only the Owner opens (revenue and the other reports, most settings), whose name would say
-who it was. The release's own speed check covers those.
+**Not in them:**
+- **A back.** The phone shows its own copy at once, so an installed app's Home tab is seen mostly as launches. **But a back
+  after something was saved waits for the server, as a tap does: that wait is common, and nothing measures it yet.**
+- Laptops.
+- The screens only the Owner opens (revenue and the other reports, most settings), whose name would say who it was. The
+  release's own speed check covers those.
 
 ## The quick way: the job
 
 GitHub → **Actions → Phone speed → Run workflow**. It prints the newest version beside the one before it, or beside the
 version you give it as **against** (when two went out on one day, compare with the last one that ran for a while):
 first answer, finished, finished before, and "slower" or "over the cap". **Its first line says how many screens it could
-judge**; "few" means under 20 openings, not judged, and the day after a release that is common. It shows times and
-never how often a screen was opened, because this repository's logs are public.
+judge**; "few" means under 20 openings, not judged, and the day after a release that is common. It also names the screens
+opened often before and **not once since**: broken, moved, or just not opened yet, so open one yourself. It shows times
+and never how often a screen was opened, because this repository's logs are public.
 
 - It needs `SENTRY_AUTH_TOKEN` (GitHub `staging` environment) to have **`org:read`** (`docs/runbooks/secrets.md` says it
   has). A **403** means it does not: Sentry → Settings → Custom Integrations → a new internal integration with

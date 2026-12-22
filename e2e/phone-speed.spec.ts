@@ -1,5 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
+import { isAnswerTo, timedScreen } from "../src/core/observability/screen-speed";
 import { systemClock } from "../src/core/time";
 import { NAV_ARRIVED_EVENT, type NavArrival } from "../src/core/ui/navigation/attributes";
 import { expect, test } from "./fixtures";
@@ -37,8 +38,33 @@ const recordOf = (page: Page, asked: string) =>
     return {
       inOrder: 0 < startTime && startTime < responseStart && responseStart <= responseEnd,
       says,
+      /** On the clock the move's own times are on. */
+      onTheClock: {
+        startTime: performance.timeOrigin + startTime,
+        responseStart: performance.timeOrigin + responseStart,
+        responseEnd: performance.timeOrigin + responseEnd,
+      },
     };
   }, asked);
+
+/** The router asking for a screen itself, not getting its outline ready ahead of a tap. */
+const asksFor = (path: string) => (request: Request) =>
+  request.headers()["rsc"] === "1" &&
+  !request.headers()["next-router-prefetch"] &&
+  new URL(request.url()).pathname === path;
+
+/** Holds a screen's own request until it is let go, as on a connection that has stalled. */
+async function stall(page: Page, path: string): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**${path}?*`, async (route) => {
+    if (asksFor(path)(route.request())) await held;
+    await route.continue();
+  });
+  return release;
+}
 
 /** The screen's link in the app's own navigation: the phone's bar or the laptop's sidebar. */
 const tab = (page: Page, href: string) =>
@@ -67,6 +93,9 @@ test("a tap names its own request, which the browser timed; a back says it is on
   await expect
     .poll(() => recordOf(page, tapped!.asked))
     .toMatchObject({ inOrder: true, says: expect.arrayContaining(["isolate"]) });
+  // It is found among others at its address by when it began, which is when the move says.
+  const record = await recordOf(page, tapped!.asked);
+  expect(isAnswerTo(record!.onTheClock, tapped!.askedAt), "its own record").toBe(true);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/today$/);
@@ -123,17 +152,7 @@ test("tapped again while it is on its way, a screen is timed from the first tap"
   const moves = await arrivals(page);
   await page.goto("/today");
   await hydrated(page);
-  // The screen's own requests wait (never its prefetches), as on a connection that has stalled.
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/tasks?*", async (route) => {
-    const headers = route.request().headers();
-    if (headers["rsc"] === "1" && !headers["next-router-prefetch"]) await held;
-    await route.continue();
-  });
-  // No outline here either, so the bar waits for the answer: the phone has none before a prefetch.
+  const release = await stall(page, "/tasks");
   const link = tab(page, "/tasks");
   const before = systemClock().getTime();
   await link.click();
@@ -145,4 +164,50 @@ test("tapped again while it is on its way, a screen is timed from the first tap"
   const [tapped] = await moves();
   expect(tapped!.tappedAt).toBeGreaterThanOrEqual(before);
   expect(tapped!.tappedAt, "the first tap").toBeLessThanOrEqual(between);
+});
+
+test("opened from its icon, the app is timed as the screen it opens on", async ({ page }) => {
+  await page.goto("/?source=pwa");
+  await expect(page).toHaveURL(/\/today/);
+  const load = await page.evaluate(() => {
+    const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    const { name, responseStart, domInteractive } = entry!;
+    return {
+      path: new URL(name).pathname,
+      inOrder: 0 < responseStart && responseStart < domInteractive,
+    };
+  });
+  // The front address sends everyone on: the browser's record is of the page they came to.
+  expect(timedScreen(load.path)).toBe("/today");
+  expect(load.inOrder).toBe(true);
+});
+
+test.describe("on a screen whose outline the bar waits on", () => {
+  test.use({ storageState: storageStateFor("staff") });
+
+  test("a tap on the outline is not a new move: it was left from, and when, the first says", async ({
+    page,
+  }) => {
+    const moves = await arrivals(page);
+    const release = await stall(page, "/me");
+    await page.goto("/my-day");
+    await hydrated(page);
+    // The bar's screens get their outlines ready first: a tap before that waits for the server.
+    await page.waitForLoadState("networkidle");
+
+    await tab(page, "/me").click({ noWaitAfter: true });
+    const between = systemClock().getTime();
+    const skeleton = page.locator('main [data-slot="loading-state"]');
+    await expect(skeleton).toBeVisible();
+    await expect(page).toHaveURL(/\/me$/);
+    await page.waitForTimeout(400);
+    // Anywhere on it, and the same tab again: impatience, not a move.
+    await skeleton.click({ position: { x: 4, y: 4 }, noWaitAfter: true });
+    await tab(page, "/me").click({ noWaitAfter: true });
+    release();
+    await expect.poll(async () => (await moves()).length).toBe(1);
+    const [tapped] = await moves();
+    expect(tapped).toMatchObject({ from: "/my-day", to: "/me", history: false });
+    expect(tapped!.tappedAt, "the first tap").toBeLessThanOrEqual(between);
+  });
 });

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { SHARED_SCREENS, SPEED_METRICS } from "../src/core/observability/screen-speed";
 import { MEMBER_ROLES, type PermissionKey, ROLE_GRANTS } from "../src/core/permissions";
 import {
+  isOlder,
   isSlower,
   newestVersions,
   sentryHost,
@@ -115,17 +116,21 @@ describe("phone speed report", () => {
     expect(sentryHost(undefined)).toBe("https://sentry.io");
   });
 
+  const form = { label: "screen", median: "p50(value)", opens: "count(value)" };
+  const answered = (screen: unknown, median: unknown = 410.2, opens: unknown = 52) => ({
+    screen,
+    "p50(value)": median,
+    "count(value)": opens,
+  });
+
   it("reads only whole rows, and only the app's own names: anyone can send to a public address", () => {
-    const form = { label: "screen", median: "p50(value)", opens: "count(value)" };
-    const row = (screen: unknown, median: unknown = 410.2, opens: unknown = 52) => ({
-      screen,
-      "p50(value)": median,
-      "count(value)": opens,
-    });
+    const row = answered;
     const data = [
       row("/tasks/:id"),
       row(null),
       row("/today", null, "x"),
+      row("/calendar", null),
+      row("/people", "410.2"),
       row("[a link](https://evil.example)"),
       row("/tasks |\n::warning::made up"),
     ];
@@ -140,9 +145,16 @@ describe("phone speed report", () => {
     ).toHaveLength(1);
   });
 
+  it("does not take rows it cannot read for no times: Sentry meant something else by the query", () => {
+    expect(speedRows({ data: [answered("/today", null), answered("/tasks", null)] }, form)).toBe(
+      null,
+    );
+    expect(speedRows({ data: [{ transaction: "/tasks" }] }, form)).toBe(null);
+    expect(speedRows({ data: [] }, form)).toEqual([]);
+  });
+
   it("times every screen the app can send", () => {
-    const form = { label: "screen", median: "m", opens: "n" };
-    const data = SHARED_SCREENS.map((screen) => ({ screen, m: 1, n: 1 }));
+    const data = SHARED_SCREENS.map((screen) => answered(screen));
     expect(speedRows({ data }, form)).toHaveLength(SHARED_SCREENS.length);
   });
 
@@ -151,6 +163,12 @@ describe("phone speed report", () => {
       "v4.10.0",
       "v4.9.2",
     ]);
+  });
+
+  it("compares with an earlier version only: beside itself, a slow one is never slower", () => {
+    expect(isOlder("v4.9.2", "v4.10.0")).toBe(true);
+    expect(isOlder("v4.10.0", "v4.10.0")).toBe(false);
+    expect(isOlder("v4.11.0", "v4.10.0")).toBe(false);
   });
 
   it("calls slower what the release rule calls slower", () => {
@@ -167,6 +185,7 @@ describe("phone speed report", () => {
     const report = speedReport({
       now: "v4.11.0",
       before: "v4.10.0",
+      how: "tap",
       answer: [row("/tasks", 210), row("/calendar", 340), row("/clients/items", 900, 3)],
       finished: [row("/tasks", 640), row("/calendar", 500), row("/clients/items", 1500, 3)],
       was: [row("/tasks", 420), row("/calendar", 510)],
@@ -181,10 +200,42 @@ describe("phone speed report", () => {
     expect(report.text).not.toMatch(/77|900|1500/);
   });
 
+  it("names a screen opened often before and not once since", () => {
+    const { text, compared } = speedReport({
+      now: "v4.11.0",
+      before: "v4.10.0",
+      how: "tap",
+      answer: [row("/tasks", 210)],
+      finished: [row("/tasks", 430)],
+      was: [row("/tasks", 420), row("/my-day", 400), row("/people", 390, 4)],
+    });
+    expect(compared).toBe(1);
+    expect(text).toContain("Compared 1 of 1 screens with v4.10.0: none is slower.");
+    expect(text).toContain("No times in v4.11.0 yet, though opened often in v4.10.0: /my-day.");
+    expect(text).toContain("| /my-day | – | – | 400 | no times in v4.11.0 |");
+    // One that few opened before either says nothing.
+    expect(text).not.toContain("/people");
+  });
+
+  it("does not hold opening the app to the cap, which is for a tap", () => {
+    const { text, overCap } = speedReport({
+      now: "v4.11.0",
+      before: "v4.10.0",
+      how: "launch",
+      answer: [row("/today", 650)],
+      finished: [row("/today", 1_110)],
+      was: [row("/today", 1_100)],
+    });
+    expect(overCap).toEqual([]);
+    expect(text).toContain("Compared 1 of 1 screens with v4.10.0: none is slower.");
+    expect(text).not.toContain("cap");
+  });
+
   it("never says all is well when it judged nothing", () => {
     const few = {
       now: "v4.11.0",
       before: "v4.10.0",
+      how: "tap",
       answer: [row("/tasks", 210, 4)],
       finished: [row("/tasks", 640, 4)],
       was: [row("/tasks", 420)],
