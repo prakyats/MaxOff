@@ -6,8 +6,9 @@ import type { WaitingFor } from "./choices";
 
 export type FileState = "uploading" | "done" | "failed" | "left_out" | "missing_in_drive";
 
-function filesWord(count: number): string {
-  return count === 1 ? "1 file" : `${count} files`;
+/** "1 file", "1,240 files". */
+export function filesWord(count: number): string {
+  return count === 1 ? "1 file" : `${count.toLocaleString("en-IN")} files`;
 }
 
 /** What notifications and Approvals add after a version: "v2 · 14 files", or "" with none. */

@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { UploadChoices } from "@/modules/handin";
 
-import { emptyWords, heldWords, keepOpenWords, receivedWords, waysOf } from "./uploads-words";
+import {
+  countWays,
+  emptyWords,
+  heldWords,
+  keepOpenWords,
+  receivedWords,
+  waysOf,
+} from "./uploads-words";
 
 const none = { shown: false, reason: null } as const;
 const shown = { shown: true, reason: null } as const;
@@ -17,6 +24,16 @@ describe("the empty card names the choice, or lets the one button speak", () => 
   it.each([
     ["the Crew", choices({ files: shown }), "No files yet."],
     [
+      "the Crew, once Drive links are copied",
+      choices({ files: shown, drive: shown }),
+      "Upload your files, or paste a Drive link.",
+    ],
+    [
+      "the task's Admin, once Drive links are copied",
+      choices({ files: shown, link: shown, drive: shown }),
+      "Upload files, send someone a link, or paste a Drive link.",
+    ],
+    [
       "the task's Admin",
       choices({ files: shown, link: shown }),
       "Upload files, or send someone a link.",
@@ -24,6 +41,15 @@ describe("the empty card names the choice, or lets the one button speak", () => 
     ["the Owner, not on the task", choices({ link: shown }), "No files yet."],
   ])("%s", (_, given, words) => {
     expect(emptyWords(waysOf(given, "connected"))).toBe(words);
+  });
+
+  it("asks only when there is a choice", () => {
+    const ways = (more: Partial<UploadChoices>) => countWays(waysOf(choices(more), "connected"));
+    expect([ways({}), ways({ link: shown }), ways({ files: shown, drive: shown })]).toEqual([
+      0, 1, 2,
+    ]);
+    // Drive waits to be reconnected: none of them.
+    expect(countWays(waysOf(choices({ files: shown, drive: shown }), "needs_reconnect"))).toBe(0);
   });
 });
 
@@ -59,8 +85,8 @@ describe("one quiet line where the button would be", () => {
   it("says it to the Owner too where only the upload link is theirs, and offers no way meanwhile", () => {
     // The database takes a link while Drive waits to be reconnected; nobody could send with it.
     const given = choices({ link: shown });
-    expect(waysOf(given, "needs_reconnect")).toEqual({ files: false, link: false });
-    expect(waysOf(given, "connected")).toEqual({ files: false, link: true });
+    expect(waysOf(given, "needs_reconnect")).toEqual({ files: false, link: false, drive: false });
+    expect(waysOf(given, "connected")).toEqual({ files: false, link: true, drive: false });
     expect(
       heldWords({
         ...base,

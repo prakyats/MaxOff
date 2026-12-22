@@ -10,6 +10,7 @@ import {
   type HandinVersion,
   leftOutNote,
   type ListedFile,
+  type ListedLink,
 } from "@/modules/handin";
 import {
   LinkedText,
@@ -24,7 +25,7 @@ import {
 import type { CardRead } from "@/modules/uploads";
 
 import { type EarlierVersion, UploadsCard } from "./uploads-card";
-import { heldWords, waysOf } from "./uploads-words";
+import { countWays, heldWords, waysOf } from "./uploads-words";
 
 const FILE_URL = (id: string) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const FOLDER_URL = (id: string) =>
@@ -105,11 +106,12 @@ export async function UploadsSlot({
   const hasFiles = read.versions.some(
     (version) =>
       version.files.some((file) => read.taskOpen || file.state !== "left_out" || file.canRetry) ||
+      version.driveLinks.some((one) => one.state !== "left_out" || one.canRetry) ||
       (version.link?.files ?? 0) > 0,
   );
   const something =
     hasFiles || linkShows || read.received !== null || (hasHandin && before.length > 0);
-  if (!something && !ways.files && !ways.link && linkRead?.kind !== "failed") {
+  if (!something && countWays(ways) === 0 && linkRead?.kind !== "failed") {
     // A reviewer is told when there is nothing to look at; whoever did the work, how to add some.
     if (hasHandin && toDecide && handed.length > 0 && (read.reviewer || working))
       return (
@@ -150,6 +152,11 @@ export async function UploadsSlot({
             ? 'In "Earlier versions"'
             : 'Moving to "Earlier versions"…',
   });
+  const pasted = (version: HandinVersion | null): ListedLink[] =>
+    (version?.driveLinks ?? []).map((one) => ({
+      ...one,
+      by: one.mine ? "You" : short(one.onBehalfOf ?? one.pastedBy),
+    }));
   // What came by the upload link has a row a sender, not a row a file: only those that are to be done
   // again, or came too late for their version, are named.
   const added = (version: HandinVersion | null) =>
@@ -192,6 +199,7 @@ export async function UploadsSlot({
       ),
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       files: added(version),
+      pasted: pasted(version).filter((one) => one.state !== "left_out"),
       link: version.link,
       byLinkToSay: byLinkToSay(version),
     };
@@ -227,6 +235,8 @@ export async function UploadsSlot({
       held={held}
       version={before.length > 0 ? (inView?.version ?? read.openVersion) : null}
       files={added(inView)}
+      pasted={pasted(inView)}
+      connected={read.drive === "connected"}
       handedIn={inView?.handedIn ? handedInLine(inView, nameOf) : null}
       earlier={earlier}
       asked={

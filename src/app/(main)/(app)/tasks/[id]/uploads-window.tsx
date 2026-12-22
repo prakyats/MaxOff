@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon, LinkIcon, UploadIcon } from "lucide-react";
+import { ChevronRightIcon, FolderInputIcon, LinkIcon, UploadIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { ROLE_LABELS } from "@/core/lib/role-labels";
@@ -17,16 +17,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
+import { PasteStep } from "@/modules/handin/components/paste-link";
+import type { DriveLinks } from "@/modules/handin/components/use-drive-links";
 import { AddressToCopy } from "@/modules/uploads/components/link-details";
 import type { UploadLink } from "@/modules/uploads/components/use-upload-link";
 
-export type Step = "choice" | "link";
+import type { UploadWays } from "./uploads-words";
+
+export type Step = "choice" | "link" | "drive";
 
 type WindowProps = {
   /** Where it opens; null while it is closed. */
   at: Step | null;
   onClose: () => void;
+  ways: UploadWays;
   link: UploadLink;
+  /** The version's pasted links. */
+  drive: DriveLinks;
+  /** A link pasted before, which waits for "copy it": the window opens at it. */
+  pasted: string | null;
+  owner: boolean;
   /** Someone on the task can't open what is in Drive: said where the files are chosen. */
   cantOpen: boolean;
   /** The last version was sent back: a new link is for the corrected files only. */
@@ -40,7 +50,8 @@ type WindowProps = {
  * a way, only the ways the viewer has. Upload files opens the phone's or the computer's own picker at
  * once. The upload link is a step of its own, a layer over the question, so back returns to it, then
  * closes (ARCHITECTURE §14.2 a); a link the task already has is copied by the tap. Whoever has only the
- * link meets that step at once.
+ * link meets that step at once. Pasting a Google Drive link is a step too (`paste-link.tsx`), and a link that was
+ * pasted and waits for "copy it" opens the window right there.
  */
 export function UploadsWindow({ at, ...props }: WindowProps) {
   // Fresh at every opening; what it last showed stays while it closes.
@@ -67,7 +78,11 @@ function Steps({
   open,
   first,
   onClose,
+  ways,
   link,
+  drive,
+  pasted,
+  owner,
   cantOpen,
   corrected,
   onFiles,
@@ -88,6 +103,14 @@ function Steps({
           link={link}
           corrected={corrected}
           onBack={first === "link" ? null : () => setStep("choice")}
+          onClose={onClose}
+        />
+      ) : step === "drive" ? (
+        <PasteStep
+          links={drive}
+          at={first === "drive" ? pasted : null}
+          owner={owner}
+          onBack={first === "drive" ? null : () => setStep("choice")}
           onClose={onClose}
         />
       ) : (
@@ -131,22 +154,33 @@ function Steps({
                 </button>
               }
             />
-            <Choice
-              way="link"
-              onChoose={() => {
-                if (link.live) return copying.run();
-                setStep("link");
-                link.making.run();
-              }}
-              busy={copying.pending}
-              icon={<LinkIcon className="size-5" />}
-              title={link.live ? "Copy the upload link" : "Create an upload link"}
-              line={
-                link.live
-                  ? "With someone else. This task already has its link."
-                  : "With someone else. They can send them with no login."
-              }
-            />
+            {ways.link ? (
+              <Choice
+                way="link"
+                onChoose={() => {
+                  if (link.live) return copying.run();
+                  setStep("link");
+                  link.making.run();
+                }}
+                busy={copying.pending}
+                icon={<LinkIcon className="size-5" />}
+                title={link.live ? "Copy the upload link" : "Create an upload link"}
+                line={
+                  link.live
+                    ? "With someone else. This task already has its link."
+                    : "With someone else. They can send them with no login."
+                }
+              />
+            ) : null}
+            {ways.drive ? (
+              <Choice
+                way="drive"
+                onChoose={() => setStep("drive")}
+                icon={<FolderInputIcon className="size-5" />}
+                title="Paste a Drive link"
+                line="In someone's Google Drive. MaxOff copies them."
+              />
+            ) : null}
           </ul>
           <ActionStatus action={copying} />
         </>
@@ -166,7 +200,7 @@ function Choice({
   line,
   extra = null,
 }: {
-  way: "files" | "link";
+  way: "files" | "link" | "drive";
   onChoose: () => void;
   /** The tap closes the window itself (its history entry goes with it). */
   dismisses?: boolean;

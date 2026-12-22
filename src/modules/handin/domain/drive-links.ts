@@ -103,15 +103,6 @@ export type DriveLink = {
   driveId: string | null;
 };
 
-/**
- * Would Mark done be late now? With a pasted link in the version it is judged by when the version was all there
- * (`HandinRead.judgedAt`), never by how long Google took to copy it; otherwise by the clock.
- */
-export function lateNow(task: { dueAt: string; judgedAt: string | null }, now: Date): boolean {
-  const at = task.judgedAt ? Math.min(Date.parse(task.judgedAt), now.getTime()) : now.getTime();
-  return at > Date.parse(task.dueAt);
-}
-
 /** A file or folder behind a link that wasn't copied, and why. */
 export type NotCopied = {
   name: string;

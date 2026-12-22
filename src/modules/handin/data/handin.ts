@@ -142,7 +142,7 @@ export type HandinRead = {
   copying: string | null;
   /**
    * With a pasted link in the open version: when the version was all there. Mark done is late only when this
-   * is past the deadline (`lateNow`), however long Google takes. Null: judged at the tap.
+   * is past the deadline (`isLateNow`), however long Google takes. Null: judged at the tap.
    */
   judgedAt: string | null;
   versions: HandinVersion[];

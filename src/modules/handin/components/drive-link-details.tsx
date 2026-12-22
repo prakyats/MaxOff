@@ -1,0 +1,353 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { DetailRow, OpenElsewhere, RowTile, WholeName } from "@/core/ui/composites/quiet-row";
+import { StatusBadge } from "@/core/ui/composites/status-badge";
+import { Button } from "@/core/ui/primitives/button";
+import { shareOrCopy } from "@/core/ui/share-text";
+import { toastThrown } from "@/core/ui/toast";
+
+import { driveLinkNotCopied } from "../actions/drive-links";
+import type { DriveLink, NotCopied } from "../domain/drive-links";
+import {
+  askTheSender,
+  leftOutLinkNote,
+  type LinkAct,
+  linkFacts,
+  linkName,
+  linkNote,
+  type LinkWords,
+  linkWords,
+  type ListedLink,
+  NOT_COPIED,
+  notCopied,
+  notOpenWords,
+} from "../domain/drive-rows";
+import { typeLabel } from "../domain/files";
+
+import { copyHref, LeaveOutLink, LinkMark, linkTone } from "./drive-link-rows";
+import type { DriveLinks } from "./use-drive-links";
+
+const LINE = "border-border flex min-w-0 flex-col border-t first:border-t-0";
+/** Under the name, in line with it. */
+const UNDER = "pl-12";
+
+/**
+ * A task's pasted Google Drive links in the Uploads panel, one row each: how far, how much, whose it is, a bar
+ * while it is copied, and, when it waits or stopped, why and what the viewer can do about it.
+ */
+export function DriveLinkDetails({
+  links,
+  owner,
+  onCopy,
+  onLeave,
+}: {
+  links: DriveLinks;
+  owner: boolean;
+  onCopy: (link: ListedLink) => void;
+  onLeave: (link: ListedLink) => void;
+}) {
+  const viewer = { owner, connected: links.connected };
+  return links.rows.map((link) => (
+    <LinkDetail
+      key={link.id}
+      link={link}
+      words={linkWords(link, viewer)}
+      busy={links.busy.has(link.id)}
+      onCopy={() => onCopy(link)}
+      onRetry={() => void links.retry(link.id)}
+      onLeave={link.canLeaveOut ? () => onLeave(link) : null}
+    />
+  ));
+}
+
+/** The links of a version handed in before: as they are, nothing to do with them. */
+export function EarlierLinks({ links }: { links: readonly ListedLink[] }) {
+  return links.map((link) => (
+    <LinkDetail
+      key={link.id}
+      link={link}
+      words={{
+        ...linkWords(link, { owner: false, connected: true }),
+        yours: false,
+        acts: [],
+        why: null,
+      }}
+    />
+  ));
+}
+
+function LinkDetail({
+  link,
+  words,
+  busy = false,
+  onCopy,
+  onRetry,
+  onLeave = null,
+}: {
+  link: ListedLink;
+  words: LinkWords;
+  busy?: boolean;
+  onCopy?: () => void;
+  onRetry?: () => void;
+  onLeave?: (() => void) | null;
+}) {
+  const name = linkName(link);
+  const copied = copyHref(link);
+  const missed = notCopied(link);
+  const done = words.status === "partly" || words.status === "in";
+  return (
+    <li className={LINE} data-slot="uploads-drive-link-details" data-state={words.status}>
+      <DetailRow
+        mark={
+          <RowTile>
+            {link.kind === "file" && link.state !== "private" ? (
+              typeLabel(name)
+            ) : (
+              <LinkMark link={link} className="size-4" />
+            )}
+          </RowTile>
+        }
+        title={<WholeName name={name} />}
+        line={linkFacts(link, words)}
+        tone={linkTone(words)}
+        note={marksOf(link)}
+        bar={words.bar}
+        action={
+          <>
+            {onLeave ? <LeaveOutLink name={name} onClick={onLeave} /> : null}
+            {copied ? (
+              <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
+            ) : link.url && !done ? (
+              <OpenElsewhere href={link.url} label="Open the pasted link" className="-mr-3" />
+            ) : null}
+          </>
+        }
+      />
+      {words.why ? (
+        <p
+          className={`${UNDER} pb-2 text-sm text-pretty ${words.yours ? "text-attention" : "text-muted-foreground"}`}
+          data-slot="uploads-drive-why"
+        >
+          {words.why}
+        </p>
+      ) : null}
+      {missed > 0 && done ? <NotCopiedList link={link} className={`${UNDER} pb-2`} /> : null}
+      <LinkActs
+        link={link}
+        acts={words.acts}
+        busy={busy}
+        onCopy={onCopy}
+        onRetry={onRetry}
+        className={`${UNDER} pb-3`}
+      />
+    </li>
+  );
+}
+
+const ACT_WORDS: Record<Exclude<LinkAct, "reconnect">, string> = {
+  copy: "Copy the files",
+  ask: "Ask the sender",
+  check: "Check again",
+  again: "Try again",
+};
+
+/** What can be done about a link, as buttons: the same ones in the panel and where it was pasted. */
+export function LinkActs({
+  link,
+  acts,
+  busy,
+  onCopy,
+  onRetry,
+  className,
+}: {
+  link: DriveLink;
+  acts: readonly LinkAct[];
+  busy: boolean;
+  onCopy?: (() => void) | undefined;
+  onRetry?: (() => void) | undefined;
+  className?: string;
+}) {
+  if (acts.length === 0) return null;
+  return (
+    <div
+      className={`flex min-w-0 flex-wrap gap-2 ${className ?? ""}`}
+      data-slot="uploads-drive-acts"
+    >
+      {acts.map((act) =>
+        act === "reconnect" ? (
+          <Link
+            key={act}
+            href="/settings/drive"
+            data-slot="uploads-drive-reconnect"
+            className="pressable text-foreground inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4 md:min-h-8"
+          >
+            Reconnect
+          </Link>
+        ) : (
+          <Button
+            key={act}
+            type="button"
+            variant="secondary"
+            className="h-11 md:h-8"
+            data-slot={`uploads-drive-${act}`}
+            pending={busy && (act === "check" || act === "again")}
+            pendingLabel={act === "check" ? "Looking…" : "Trying again…"}
+            onClick={act === "copy" ? onCopy : act === "ask" ? () => void askSender(link) : onRetry}
+          >
+            {ACT_WORDS[act]}
+          </Button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** The phone's own share sheet with the words and the link; on a laptop they are copied, ready to send. */
+async function askSender(link: DriveLink): Promise<void> {
+  if (!link.url) return;
+  const done = await shareOrCopy(askTheSender(link, link.url));
+  if (done === "copied") toast.success("Message copied. Send it to whoever shared the link.");
+  if (done === "failed") toast.error("Couldn't copy the message. Ask them yourself for now.");
+}
+
+/**
+ * "3 not copied": which, and why, asked for by the tap. Closed ones are only counted: MaxOff is never told
+ * their names.
+ */
+export function NotCopiedList({ link, className }: { link: DriveLink; className?: string }) {
+  const [items, setItems] = useState<NotCopied[] | "loading" | "failed" | null>(null);
+  const mayRead = link.mine || link.canRetry || link.driveId !== null || link.url !== null;
+  if (link.filesRefused === 0 || !mayRead) {
+    const closed = notOpenWords(link.notOpen);
+    return closed ? (
+      <p className={`text-muted-foreground text-sm ${className ?? ""}`}>{closed}</p>
+    ) : null;
+  }
+  async function load() {
+    setItems("loading");
+    try {
+      const read = await driveLinkNotCopied({ linkId: link.id });
+      setItems(read.ok ? read.data : "failed");
+    } catch (error) {
+      setItems("failed");
+      toastThrown(error);
+    }
+  }
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 text-sm ${className ?? ""}`}>
+      {Array.isArray(items) ? (
+        <>
+          <ul
+            className="flex max-h-56 min-w-0 flex-col gap-2 overflow-y-auto"
+            aria-label="Not copied"
+            data-slot="uploads-not-copied"
+          >
+            {items.map((item, index) => (
+              <li key={index} className="flex min-w-0 flex-col">
+                <span className="[overflow-wrap:anywhere]">
+                  <WholeName name={item.name} />
+                </span>
+                <span className="text-muted-foreground text-xs [overflow-wrap:anywhere]">
+                  {[NOT_COPIED[item.reason], item.path].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {link.filesRefused > items.length ? (
+            <p className="text-muted-foreground text-xs">
+              {`and ${(link.filesRefused - items.length).toLocaleString("en-IN")} more`}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <button
+          type="button"
+          data-slot="uploads-see-not-copied"
+          disabled={items === "loading"}
+          onClick={() => void load()}
+          className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center self-start rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+        >
+          {items === "loading" ? "Loading…" : items === "failed" ? "Try again" : "See which"}
+        </button>
+      )}
+      {link.notOpen > 0 ? (
+        <p className="text-muted-foreground">{notOpenWords(link.notOpen)}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** What a reviewer should know about it, only when there is something. */
+function marksOf(link: DriveLink) {
+  const redo =
+    link.redoneIn !== null ? `Redone in v${link.redoneIn}` : link.redo ? "To redo" : null;
+  const note = linkNote(link);
+  if (!redo && !note) return null;
+  return (
+    <>
+      {note}
+      {redo ? (
+        <span className="mt-0.5 flex flex-wrap gap-1">
+          <StatusBadge
+            status="redo"
+            tone={link.redoneIn === null ? "info" : "neutral"}
+            label={redo}
+          />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The links left out of the version, with Put back until it is marked done. */
+export function LeftOutLinks({ links }: { links: DriveLinks }) {
+  return links.leftOut.map((link) => {
+    const name = linkName(link);
+    const busy = links.busy.has(link.id);
+    return (
+      <li key={link.id} className={LINE} data-slot="uploads-left-out-link">
+        <DetailRow
+          mark={
+            <RowTile>
+              <LinkMark link={link} className="size-4" />
+            </RowTile>
+          }
+          title={<WholeName name={name} />}
+          line={linkFacts(link, linkWords(link, { owner: false, connected: links.connected }))}
+          note={leftOutLinkNote(link)}
+          action={
+            link.canRetry ? (
+              <Button
+                variant="secondary"
+                className="h-11 md:h-8"
+                data-slot="uploads-finish-link-cleanup"
+                aria-label={`Try again: ${name}`}
+                pending={busy}
+                pendingLabel="Trying again…"
+                onClick={() => void links.retry(link.id)}
+              >
+                Try again
+              </Button>
+            ) : link.canPutBack ? (
+              <Button
+                variant="secondary"
+                className="h-11 md:h-8"
+                data-slot="uploads-put-back-link"
+                aria-label={`Put back ${name}`}
+                pending={busy}
+                pendingLabel="Putting back…"
+                onClick={() => void links.putBack(link.id, name)}
+              >
+                Put back
+              </Button>
+            ) : null
+          }
+        />
+      </li>
+    );
+  });
+}

@@ -128,7 +128,10 @@ export function OpenElsewhere({
   );
 }
 
-/** Two lines for whoever works on it: the name whole, its facts under it, and what can be done. */
+/**
+ * Two lines for whoever works on it: the name whole, its facts under it, and what can be done. With `onOpen`
+ * the name and its facts are a button to the rest of it, one tap in; what can be done stays beside it.
+ */
 export function WorkingRow({
   mark,
   name,
@@ -137,6 +140,8 @@ export function WorkingRow({
   action = null,
   slot = "working-row",
   data,
+  onOpen,
+  label,
 }: {
   mark: ReactNode;
   name: ReactNode;
@@ -145,25 +150,49 @@ export function WorkingRow({
   action?: ReactNode;
   slot?: string;
   data?: { [key: `data-${string}`]: string | undefined };
+  onOpen?: () => void;
+  /** The button's name for a screen reader, with `onOpen`. */
+  label?: string;
 }) {
+  const facts = (
+    <>
+      <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+      {line ? (
+        <span
+          data-slot="row-state"
+          className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}
+        >
+          {line}
+        </span>
+      ) : null}
+    </>
+  );
   return (
     <li {...data} data-slot={slot} className="flex min-w-0 items-center gap-3 py-2 pr-2 pl-4">
       <span aria-hidden className={cn(MARK, "self-start")}>
         {mark}
       </span>
       <span className={BESIDE}>
-        <span className={cn(FACTS, "gap-0.5")}>
-          <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
-          {line ? (
-            <span
-              data-slot="row-state"
-              className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", TONES[tone])}
-            >
-              {line}
-            </span>
-          ) : null}
-        </span>
-        {action ? <span className="ml-auto flex shrink-0 items-center">{action}</span> : null}
+        {onOpen ? (
+          <button
+            type="button"
+            aria-label={label}
+            onClick={onOpen}
+            // The whole height of the row is the target, and the row is no taller for it.
+            className={cn(FACTS, "pressable-row -my-2 gap-0.5 py-2 text-left", FOCUS)}
+          >
+            {facts}
+          </button>
+        ) : (
+          <span className={cn(FACTS, "gap-0.5")}>{facts}</span>
+        )}
+        {action ? (
+          <span className="ml-auto flex shrink-0 items-center">{action}</span>
+        ) : onOpen ? (
+          <span aria-hidden className="grid h-8 w-6 shrink-0 place-items-center md:w-8">
+            <ChevronRightIcon className="text-faint size-4" />
+          </span>
+        ) : null}
       </span>
     </li>
   );

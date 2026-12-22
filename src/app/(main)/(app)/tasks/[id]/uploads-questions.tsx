@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ConfirmDialogLazy } from "@/core/ui/composites/confirm-dialog-lazy";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { Label } from "@/core/ui/primitives/label";
+import type { ListedLink } from "@/modules/handin";
+import { linkName } from "@/modules/handin/components/drive-link-rows";
 
 /** What the card is asking before it does it; one at a time, over the card or its panel. */
 export type Asking =
@@ -15,6 +17,7 @@ export type Asking =
       /** Not in Drive yet: it stops, and there is nothing to put back. */
       coming: boolean;
     }
+  | { kind: "leave-link"; link: ListedLink }
   | { kind: "stop"; tell: string | null };
 
 /** ✕ on a file. */
@@ -44,6 +47,40 @@ export function LeaveQuestion({
       pendingLabel="Leaving it out…"
       cancelLabel="Keep it"
       onConfirm={() => (file ? onLeave(file.key) : undefined)}
+    />
+  );
+}
+
+/** ✕ on a pasted Google Drive link that has begun: its copy stops, and what is in goes with it. */
+export function LeaveLinkQuestion({
+  asking,
+  onClose,
+  onLeave,
+}: {
+  asking: Asking | null;
+  onClose: () => void;
+  onLeave: (link: ListedLink) => Promise<boolean>;
+}) {
+  const link = useLast(asking?.kind === "leave-link" ? asking : null)?.link ?? null;
+  const copying = link !== null && !["done", "partly", "failed", "private"].includes(link.state);
+  const some = (link?.filesCopied ?? 0) > 0;
+  return (
+    <ConfirmDialogLazy
+      open={asking?.kind === "leave-link"}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={`Leave out ${link ? linkName(link) : "this link"}?`}
+      description={[
+        copying ? "The copy stops." : null,
+        some ? "What was copied goes to Drive's trash." : null,
+        "You can put it back until the task is marked done.",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      destructive
+      confirmLabel="Leave it out"
+      pendingLabel="Leaving it out…"
+      cancelLabel="Keep it"
+      onConfirm={() => (link ? onLeave(link) : undefined)}
     />
   );
 }

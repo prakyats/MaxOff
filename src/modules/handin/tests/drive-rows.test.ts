@@ -1,0 +1,479 @@
+import { describe, expect, it } from "vitest";
+
+import type { DriveLink } from "../domain/drive-links";
+import {
+  askTheSender,
+  firstLinks,
+  foundWords,
+  handedInShort,
+  leftOutLinkNote,
+  linkFacts,
+  linkName,
+  linkNote,
+  linkWords,
+  notOpenWords,
+  readAgainIn,
+  restLinkWords,
+  startedWords,
+  startWords,
+  wasCopied,
+} from "../domain/drive-rows";
+
+const GB = 1024 ** 3;
+const LINK: DriveLink = {
+  id: "22222222-2222-4222-8222-222222222222",
+  name: "Marigold shoot day 1",
+  driveName: null,
+  kind: "folder",
+  state: "copying",
+  problem: null,
+  stateBefore: null,
+  pastedBy: "rohan",
+  onBehalfOf: null,
+  pastedAt: "2026-12-22T10:00:00Z",
+  mine: true,
+  started: true,
+  doneAt: null,
+  stuck: false,
+  resumesAt: null,
+  files: 118,
+  folders: 3,
+  bytes: 64.2 * GB,
+  filesCopied: 34,
+  bytesCopied: 18.2 * GB,
+  filesRefused: 0,
+  filesOwned: 0,
+  notOpen: 0,
+  filesLate: 0,
+  fits: null,
+  today: null,
+  leftOutAt: null,
+  leftOutBy: null,
+  trashedAt: null,
+  cleanup: null,
+  cleanupFailed: false,
+  gone: false,
+  moved: false,
+  missing: false,
+  redo: false,
+  redoneIn: null,
+  movedEarlier: false,
+  canStart: false,
+  canLeaveOut: true,
+  canPutBack: false,
+  canRetry: false,
+  url: "https://drive.google.com/drive/folders/x",
+  driveId: null,
+};
+const link = (patch: Partial<DriveLink>): DriveLink => ({ ...LINK, ...patch });
+const CREW = { owner: false, connected: true };
+const OWNER = { owner: true, connected: true };
+/** Somebody who only looks: the database lets them do nothing with it. */
+const LOOKS = { mine: false, canLeaveOut: false, canRetry: false, canStart: false, url: null };
+
+describe("a pasted link that is on its way", () => {
+  it("says what it does, and nobody has anything to do", () => {
+    expect(
+      linkWords(link({ state: "checking", name: null, kind: null, files: 0 }), CREW),
+    ).toMatchObject({ status: "looking", word: "Looking…", yours: false, acts: [], bar: null });
+    expect(linkWords(link({ state: "counting", files: 0 }), CREW).line).toBe("Counting the files…");
+    expect(linkWords(link({ state: "counting", files: 1240 }), CREW).line).toBe(
+      "1,240 files so far…",
+    );
+    expect(linkWords(LINK, CREW)).toMatchObject({
+      status: "copying",
+      word: "Copying",
+      line: "34 of 118 copied",
+      yours: false,
+      acts: [],
+      bar: { done: 18.2 * GB, total: 64.2 * GB },
+    });
+    expect(linkWords(link({ state: "verifying", filesCopied: 118 }), CREW).line).toBe(
+      "118 of 118 copied · Checking",
+    );
+  });
+
+  it("has no count and no bar for one file, whose copy Google makes at once", () => {
+    const file = link({
+      kind: "file",
+      name: "drone.mp4",
+      files: 1,
+      filesCopied: 0,
+      bytesCopied: 0,
+    });
+    expect(linkWords(file, CREW)).toMatchObject({ line: "Copying", bar: null });
+  });
+
+  it("carries on by itself when Google says not now", () => {
+    const limit = linkWords(link({ problem: "daily_limit" }), CREW);
+    expect(limit).toMatchObject({ status: "paused", word: "Paused", yours: false, acts: [] });
+    expect(limit.line).toBe("34 of 118 · Paused by Google's daily limit");
+    expect(limit.why).toContain("carries on by itself");
+    expect(linkWords(link({ problem: "busy" }), CREW).line).toBe("34 of 118 · Google is busy");
+    expect(linkWords(link({ problem: "arriving", filesCopied: 117 }), CREW).line).toBe(
+      "117 of 118 · One is still being added",
+    );
+  });
+
+  it("waits for the Owner while Drive isn't connected, and tells only the Owner to act", () => {
+    const off = { connected: false };
+    expect(linkWords(LINK, { owner: false, ...off })).toMatchObject({
+      status: "waits_for_owner",
+      line: "34 of 118 · Waiting for the Owner",
+      yours: false,
+      acts: [],
+    });
+    expect(linkWords(link(LOOKS), { owner: true, ...off })).toMatchObject({
+      word: "Reconnect Google Drive",
+      yours: true,
+      acts: ["reconnect"],
+    });
+  });
+
+  it("is stuck after half an hour, whatever it was doing", () => {
+    const stuck = { stuck: true, canRetry: true };
+    expect(linkWords(link(stuck), CREW)).toMatchObject({
+      status: "stuck",
+      line: "34 of 118 · Stuck",
+      yours: true,
+      acts: ["again"],
+    });
+    expect(linkWords(link({ ...stuck, state: "checking", filesCopied: 0 }), CREW).line).toBe(
+      "Stuck",
+    );
+  });
+});
+
+describe("a pasted link that waits for a person", () => {
+  const ready = { state: "ready", started: false, filesCopied: 0, canStart: true } as const;
+
+  it("isn't copied until somebody says the folder is complete", () => {
+    expect(linkWords(link(ready), CREW)).toMatchObject({
+      status: "not_started",
+      line: "118 files · 64.2 GB · Not copied yet",
+      yours: true,
+      acts: ["copy"],
+    });
+    // Whoever only looks reads the same, quietly.
+    expect(linkWords(link({ ...ready, ...LOOKS }), CREW)).toMatchObject({ yours: false, acts: [] });
+  });
+
+  it("has begun from the tap that starts it, before the first file is in", () => {
+    expect(linkWords(link({ ...ready, started: true }), CREW)).toMatchObject({
+      status: "copying",
+      line: "0 of 118 copied",
+    });
+  });
+
+  it("is private: whoever pasted it asks the sender or looks again; the rest just read it", () => {
+    const closed = { state: "private", name: null, kind: null, files: 0, filesCopied: 0 } as const;
+    const mine = linkWords(
+      link({ ...closed, started: false, canStart: true, canRetry: true }),
+      CREW,
+    );
+    expect(mine).toMatchObject({ word: "Private", yours: true, acts: ["ask", "check", "copy"] });
+    expect(linkWords(link({ ...closed, canRetry: true }), CREW).acts).toEqual(["ask", "check"]);
+    // The primary owner may look again; the address, and so asking for it, is not theirs.
+    expect(
+      linkWords(link({ ...closed, mine: false, canRetry: true, url: null }), CREW).acts,
+    ).toEqual(["check"]);
+    expect(linkWords(link({ ...closed, ...LOOKS }), CREW)).toMatchObject({
+      yours: false,
+      acts: [],
+    });
+    expect(linkName(link(closed))).toBe("Drive link");
+  });
+
+  it("closed half way says how far it got", () => {
+    expect(linkWords(link({ state: "private", canRetry: true, filesCopied: 80 }), CREW).line).toBe(
+      "80 of 118 copied · Private",
+    );
+  });
+});
+
+describe("a pasted link that can't be copied", () => {
+  const failed = (problem: DriveLink["problem"], patch: Partial<DriveLink> = {}) =>
+    link({ state: "failed", problem, filesCopied: 0, canRetry: true, ...patch });
+
+  it("says why in a few words, and offers only what helps", () => {
+    const said = (
+      [
+        "shortcut",
+        "copy_off",
+        "studio_owned",
+        "empty",
+        "too_many",
+        "too_big",
+        "still_private",
+        "account_changed",
+        "folder_removed",
+        "gave_up",
+      ] as const
+    ).map((problem) => {
+      const { word, line, acts, yours } = linkWords(failed(problem), CREW);
+      expect([word, yours]).toEqual(["Not copied", true]);
+      return [line, acts];
+    });
+    expect(said).toEqual([
+      ["A shortcut, not the folder", []],
+      ["Its owner turned copying off", ["ask", "check"]],
+      ["In the studio's Drive already", []],
+      ["No files in it", ["again"]],
+      ["More than 20,000 files", []],
+      ["Bigger than 750 GB", []],
+      ["Private for 7 days", ["ask", "again"]],
+      ["Stopped", ["again"]],
+      ["Stopped", ["again"]],
+      ["Couldn't be copied", ["again"]],
+    ]);
+  });
+
+  it("asks the Owner for room, and tells everyone else that he knows", () => {
+    expect(linkWords(failed("no_room"), CREW)).toMatchObject({
+      word: "No room",
+      line: "No room in the studio's Drive",
+      why: "The studio's Drive is nearly full. The Owner has been told.",
+      acts: ["again"],
+    });
+    expect(linkWords(failed("no_room"), OWNER).why).toContain("Free some space");
+  });
+});
+
+describe("a pasted link that is through", () => {
+  it("says nothing on the calm card once all of it is in", () => {
+    const done = link({ state: "done", filesCopied: 118, bytesCopied: 64.2 * GB });
+    expect(linkWords(done, CREW)).toMatchObject({
+      status: "in",
+      word: null,
+      line: "118 files · In Drive",
+      yours: false,
+    });
+    expect(linkFacts({ ...done, by: "Rohan" }, linkWords(done, CREW))).toBe(
+      "118 files · 64.2 GB · You",
+    );
+    expect(linkNote(done)).toBeNull();
+    expect(linkNote({ ...done, filesOwned: 1, filesLate: 3 })).toBe(
+      "3 files arrived after Mark done. 1 file was in the studio's Drive already.",
+    );
+  });
+
+  it("counts what isn't in: the refused, and those only some people can open", () => {
+    const partly = link({
+      state: "partly",
+      filesCopied: 115,
+      filesRefused: 3,
+      notOpen: 2,
+      canRetry: true,
+    });
+    expect(linkWords(partly, CREW)).toMatchObject({
+      word: "5 not copied",
+      line: "115 files in Drive · 5 not copied",
+      yours: true,
+      acts: ["again"],
+    });
+    expect(linkWords({ ...partly, ...LOOKS }, CREW).yours).toBe(false);
+    expect([0, 1, 2].map(notOpenWords)).toEqual([
+      null,
+      "1 more isn't open to anyone with the link.",
+      "2 more aren't open to anyone with the link.",
+    ]);
+  });
+
+  it("says so when Drive no longer has it", () => {
+    expect(linkWords(link({ state: "done", missing: true }), CREW).word).toBe("Removed in Drive");
+  });
+});
+
+describe("the panel's facts", () => {
+  it("show how far, how much, and whose it is", () => {
+    const theirs = { ...LINK, ...LOOKS, by: "Rohan" };
+    expect(linkFacts(theirs, linkWords(theirs, OWNER))).toBe(
+      "34 of 118 files · 18.2 of 64.2 GB · Rohan",
+    );
+  });
+});
+
+describe("reading again", () => {
+  const every = (...links: Partial<DriveLink>[]) =>
+    readAgainIn(
+      links.map((one) => link(one)),
+      { connected: true },
+    );
+  it("is quick while a link is looked at, slower while it is copied, and stops when nothing moves", () => {
+    expect(every({ state: "checking" }, {})).toBe(2_000);
+    expect(every({})).toBe(10_000);
+    expect(every({ state: "ready", started: true })).toBe(10_000);
+    expect(every({ problem: "daily_limit" })).toBe(60_000);
+    expect(every({ state: "left_out", cleanup: "trash" })).toBe(2_000);
+    expect(every()).toBeNull();
+    expect(
+      every(
+        { state: "done" },
+        { state: "private" },
+        { state: "ready", started: false },
+        { stuck: true },
+        { state: "left_out" },
+      ),
+    ).toBeNull();
+    expect(readAgainIn([LINK], { connected: false })).toBeNull();
+  });
+});
+
+describe("Mark done", () => {
+  it("says which links go in as they are, and none that it waits for or that are complete", () => {
+    expect(
+      handedInShort([
+        link({ state: "done" }),
+        link({}),
+        link({ state: "ready", started: false }),
+        link({ state: "left_out" }),
+      ]),
+    ).toEqual([]);
+    expect(
+      handedInShort([
+        link({ state: "private", name: null, filesCopied: 0 }),
+        link({ state: "private", filesCopied: 80 }),
+        link({ state: "partly", filesCopied: 117, filesRefused: 1 }),
+        link({ stuck: true }),
+      ]),
+    ).toEqual([
+      "Nothing of the Drive link is copied, so it isn't handed in.",
+      "Marigold shoot day 1: 80 of 118 files are copied. Only those are handed in.",
+      "1 file of Marigold shoot day 1 wasn't copied, so it isn't handed in.",
+      "Marigold shoot day 1: 34 of 118 files are copied. Only those are handed in.",
+    ]);
+  });
+});
+
+describe("a link that was left out", () => {
+  const out = (patch: Partial<DriveLink> = {}) =>
+    link({ state: "left_out", stateBefore: "copying", ...patch });
+  it("is listed only while something of it is, or was, in Drive", () => {
+    expect(wasCopied(out({ filesCopied: 0 }))).toBe(false);
+    expect(wasCopied(out())).toBe(true);
+    expect(wasCopied(out({ filesCopied: 0, cleanup: "trash" }))).toBe(true);
+  });
+  it("says where its copy is", () => {
+    expect(leftOutLinkNote(out({ trashedAt: "2026-12-22T10:00:00Z" }))).toBe(
+      "In Drive's trash, where it can be restored for 30 days.",
+    );
+    expect(leftOutLinkNote(out({ cleanup: "untrash" }))).toBe("Putting it back…");
+    expect(leftOutLinkNote(out({ cleanup: "trash", cleanupFailed: true }))).toBe(
+      "Drive didn't move it to the trash yet.",
+    );
+    expect(leftOutLinkNote(out({ moved: true, cleanupFailed: true }))).toContain("moved elsewhere");
+    expect(leftOutLinkNote(out({ gone: true, cleanupFailed: true }))).toContain(
+      "No longer in Drive",
+    );
+  });
+});
+
+describe("asking the sender", () => {
+  it("names what to change, with the link", () => {
+    const url = "https://drive.google.com/drive/folders/x";
+    expect(askTheSender({ problem: null }, url)).toContain('"Anyone with the link"');
+    expect(askTheSender({ problem: "copy_off" }, url)).toContain("download and copy");
+    expect(askTheSender({ problem: null }, url).endsWith(url)).toBe(true);
+  });
+});
+
+describe("the window a link is pasted in", () => {
+  const ready = { state: "ready", started: false, filesCopied: 0, canStart: true } as const;
+  const next = (patch: Partial<DriveLink>) => startWords(link(patch));
+  const found = (patch: Partial<DriveLink>) => {
+    const one = link(patch);
+    return foundWords(one, linkWords(one, CREW));
+  };
+
+  it("has one next step, and a folder asks for the tick first", () => {
+    expect(startWords(null)).toMatchObject({ words: "Copy the files", tick: false, wait: true });
+    expect(next({ state: "checking", started: false })).toMatchObject({ wait: true });
+    expect(next(ready)).toEqual({ does: "start", words: "Copy 118 files", tick: true });
+    expect(next({ ...ready, filesRefused: 3 }).words).toBe("Copy 115 files");
+    expect(next({ ...ready, kind: "file", files: 1 })).toEqual({
+      does: "start",
+      words: "Copy the file",
+      tick: false,
+    });
+    expect(next({ ...ready, state: "counting" })).toMatchObject({
+      words: "Copy the files",
+      tick: true,
+    });
+    expect(next({ ...ready, state: "private", kind: null })).toMatchObject({
+      words: "Copy when it opens",
+      tick: true,
+    });
+    expect(next({ ...ready, fits: false })).toMatchObject({ does: "retry", words: "Try again" });
+  });
+
+  it("offers another link where trying again wouldn't help", () => {
+    const failed = (problem: DriveLink["problem"], patch: Partial<DriveLink> = {}) =>
+      next({ state: "failed", problem, started: false, ...patch });
+    expect(failed("shortcut")).toMatchObject({ does: "another", words: "Paste another link" });
+    expect(failed("studio_owned").does).toBe("another");
+    expect(failed("no_room")).toMatchObject({ does: "retry", words: "Try again" });
+    expect(failed("copy_off", { canStart: true, kind: "file" })).toEqual({
+      does: "start",
+      words: "Copy when it's allowed",
+      tick: false,
+    });
+    expect(failed("copy_off")).toMatchObject({ does: "close", words: "Done" });
+  });
+
+  it("has nothing more to do once it is started", () => {
+    expect(next({})).toMatchObject({ does: "close", words: "Done" });
+    expect(next({ state: "private", started: true })).toMatchObject({ does: "close" });
+  });
+
+  it("shows what the link is, and what to know before it is copied", () => {
+    expect(found(ready)).toEqual({ title: null, line: "118 files · 64.2 GB", more: null });
+    expect(found({ ...ready, filesRefused: 3, today: false })).toEqual({
+      title: null,
+      line: "118 files · 64.2 GB",
+      more: "3 of them can't be copied. It may take until tomorrow.",
+    });
+    expect(found({ state: "private", name: null, kind: null, filesCopied: 0 })).toMatchObject({
+      title: "This link is private",
+    });
+    expect(found({ state: "failed", problem: "no_room", filesCopied: 0 })).toEqual({
+      title: null,
+      line: "No room in the studio's Drive",
+      more: "The studio's Drive is nearly full. The Owner has been told.",
+    });
+    // Refused before it had a name.
+    expect(found({ state: "failed", problem: "shortcut", name: null, filesCopied: 0 }).title).toBe(
+      "A shortcut, not the folder",
+    );
+  });
+
+  it("says that nothing of it needs this phone once it is started", () => {
+    expect(startedWords(link(ready))).toBe("Copying 118 files. You can close MaxOff.");
+    expect(startedWords(link({ ...ready, kind: "file", files: 1 }))).toContain("Copying the file.");
+    expect(startedWords(link({ ...ready, state: "counting" }))).toContain("once it's counted");
+    expect(startedWords(link({ ...ready, state: "private" }))).toContain("once it opens");
+  });
+});
+
+describe("a version with many links", () => {
+  const many = (count: number, patch: (index: number) => Partial<DriveLink> = () => ({})) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...link({ state: "done", ...patch(index) }),
+      id: String(index),
+      by: "Rohan",
+    }));
+  it("names the first few, and never hides one the viewer has to put right", () => {
+    expect(firstLinks(many(4), CREW).rest).toEqual([]);
+    const { shown, rest } = firstLinks(
+      many(7, (index) => (index === 6 ? { state: "private", canRetry: true } : {})),
+      CREW,
+    );
+    expect(shown.map((one) => one.id)).toEqual(["0", "1", "6"]);
+    expect(restLinkWords(rest, CREW)).toBeNull();
+    expect(
+      restLinkWords(
+        many(2, () => ({ state: "copying" })),
+        CREW,
+      ),
+    ).toBe("2 copying");
+  });
+});

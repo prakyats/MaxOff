@@ -54,6 +54,7 @@ const ACTION = "h-auto min-h-11 py-2 text-center whitespace-normal md:min-h-9 md
 export function TaskNextStep({
   taskId,
   dueAt,
+  judgedAt = null,
   next,
   done,
   review,
@@ -66,6 +67,8 @@ export function TaskNextStep({
 }: {
   taskId: string;
   dueAt: string;
+  /** v5.5: when the version was all there, with a pasted Drive link in it; null: judged at the tap. */
+  judgedAt?: string | null;
   next: NextStep | null;
   /** The viewer's Mark done, whether it is the step or waits under ⋯. */
   done: (ActingFor & { again: boolean; completes: boolean }) | null;
@@ -192,6 +195,7 @@ export function TaskNextStep({
           onOpenChange={(open) => setDialog(open ? "done" : null)}
           taskId={taskId}
           dueAt={dueAt}
+          judgedAt={judgedAt}
           onBehalfOf={done.onBehalfOf}
           forName={forName(done)}
           completes={done.completes}

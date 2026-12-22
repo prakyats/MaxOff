@@ -33,6 +33,16 @@ export function isTaskOverdue(
   );
 }
 
+/**
+ * **Late** (a task being marked done), as `task_submit_done` judges it: past the deadline by the clock, or, with a pasted
+ * Drive link in the version, by when the version was all there (v5.5, `judgedAt`), never by how long Google takes
+ * to copy it.
+ */
+export function isLateNow(task: { dueAt: string; judgedAt: string | null }, now: Date): boolean {
+  const at = task.judgedAt ? Math.min(Date.parse(task.judgedAt), now.getTime()) : now.getTime();
+  return at > Date.parse(task.dueAt);
+}
+
 export type DeliverableStatus = "done" | "overdue" | "on_track" | "on_hold";
 
 /**

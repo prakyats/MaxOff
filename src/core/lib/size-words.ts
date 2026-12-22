@@ -16,3 +16,11 @@ export function sizeWords(value: number): string {
   const rounded = size >= 100 ? Math.round(size) : Math.round(size * 10) / 10;
   return `${rounded} ${units[unit]}`;
 }
+
+/** "5.4 GB"; "3.1 of 5.4 GB" when both share a unit, else "640 MB of 1.2 GB". */
+export function sizeOfWords(done: number, total: number): string {
+  const a = sizeWords(done);
+  const b = sizeWords(total);
+  const [number, unit] = a.split(" ");
+  return unit === b.split(" ")[1] ? `${number} of ${b}` : `${a} of ${b}`;
+}

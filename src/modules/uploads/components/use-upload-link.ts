@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getInBackground } from "@/core/http/background";
 import { systemClock } from "@/core/time/clock";
 import { useAction } from "@/core/ui/action/use-action";
+import { useReadAgain } from "@/core/ui/use-read-again";
 import { describeError, toastResult, toastThrown } from "@/core/ui/toast";
 
 import {
@@ -96,7 +97,7 @@ export function useUploadLink({
     };
   }, [known, reread]);
 
-  useWhileMoving(root, card !== null && cardIsMoving(card), reread);
+  useReadAgain(root, card !== null && cardIsMoving(card) ? CARD_POLL_MS : null, reread);
 
   useEffect(
     () => () => {
@@ -231,40 +232,4 @@ async function writeWhenReady(
   } catch {
     return false;
   }
-}
-
-/** Reads again while `moving`, with the card on screen and the page visible (WORKFLOWS §5B.3). */
-function useWhileMoving(
-  root: RefObject<HTMLElement | null>,
-  moving: boolean,
-  reread: () => Promise<unknown>,
-) {
-  const [onScreen, setOnScreen] = useState(true);
-  useEffect(() => {
-    const element = root.current;
-    if (!moving || !element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) setOnScreen(entry.isIntersecting);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [root, moving]);
-
-  useEffect(() => {
-    if (!moving || !onScreen) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let stopped = false;
-    const next = () => {
-      timer = setTimeout(async () => {
-        if (stopped) return;
-        if (document.visibilityState === "visible") await reread();
-        if (!stopped) next();
-      }, CARD_POLL_MS);
-    };
-    next();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [moving, onScreen, reread]);
 }

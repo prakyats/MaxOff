@@ -4,7 +4,7 @@
  * same lines. Names are text only (plan D2): nothing here builds markup.
  */
 import { splitName } from "@/core/lib/name-parts";
-import { sizeWords } from "@/core/lib/size-words";
+import { sizeOfWords, sizeWords } from "@/core/lib/size-words";
 import { clockWords, dayClockWords, dayKeyWords } from "@/core/time/clock-words";
 import { spanWords } from "@/core/time/span";
 
@@ -19,15 +19,6 @@ import type {
 /** The tones a chip may take (DESIGN §4): never red for anything but a real problem. */
 export type ChipTone = "info" | "success" | "attention" | "danger" | "neutral";
 export type Chip = { label: string; tone: ChipTone };
-
-/** "5.4 GB"; "3.1 of 5.4 GB" when both share a unit, else "640 MB of 1.2 GB". */
-export function bytesOf(done: number, total: number): string {
-  const a = sizeWords(done);
-  const b = sizeWords(total);
-  const unitA = a.split(" ")[1];
-  const unitB = b.split(" ")[1];
-  return unitA === unitB ? `${a.split(" ")[0]} of ${b}` : `${a} of ${b}`;
-}
 
 /** "just now", "18 min ago", then the time today ("2:14 pm"), else "18 Nov, 2:14 pm". */
 export function activityWords(at: string, now: Date): string {
@@ -98,7 +89,7 @@ export function uploaderProgress(
     };
   }
   return {
-    line: bytesOf(u.bytesDone, u.bytesTotal),
+    line: sizeOfWords(u.bytesDone, u.bytesTotal),
     done: u.bytesDone,
     total: Math.max(u.bytesTotal, 1),
   };
@@ -318,7 +309,7 @@ export function fileLine(file: UploaderSheetFile, now: Date): string {
         : sizeWords(file.sizeBytes);
     case "uploading": {
       const sent = Math.max(file.bytesAtGoogle, file.bytesReported);
-      return bytesOf(sent, file.sizeBytes);
+      return sizeOfWords(sent, file.sizeBytes);
     }
     case "held":
       return `${sizeWords(file.sizeBytes)} · waiting for space in the studio's Drive`;

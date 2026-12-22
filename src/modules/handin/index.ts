@@ -20,7 +20,8 @@ export type {
   WaitingFor,
 } from "./domain/choices";
 export type { DriveLink, DriveLinkProblem, DriveLinkState, NotCopied } from "./domain/drive-links";
-export { lateNow } from "./domain/drive-links";
+export type { ListedLink } from "./domain/drive-rows";
+export { handedInShort, linkName } from "./domain/drive-rows";
 export type { FileState } from "./domain/summary";
 export { handInTag, leftOutNote, markDoneBlock } from "./domain/summary";
 export type { ListedFile } from "./domain/rows";

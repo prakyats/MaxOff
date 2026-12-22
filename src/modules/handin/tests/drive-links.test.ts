@@ -33,7 +33,7 @@ vi.stubEnv("GOOGLE_DRIVE_API_KEY", "a-key-of-some-length");
 const { decryptToken, encryptToken } = await import("@/core/drive/token-crypto");
 const actions = await import("../actions/drive-links");
 const { toDriveLink } = await import("../data/drive-links");
-const { lateNow } = await import("../domain/drive-links");
+const { isLateNow } = await import("@/core/lib/one-truth");
 
 const TASK = "11111111-1111-4111-8111-111111111111";
 const LINK = "22222222-2222-4222-8222-222222222222";
@@ -112,11 +112,11 @@ describe("late or on time", () => {
   const at = (time: string) => new Date(`2026-12-22T${time}:00.000Z`);
 
   it("is by when the version was all there, not by how long Google took", () => {
-    expect(lateNow({ dueAt: due, judgedAt: null }, at("12:29"))).toBe(false);
-    expect(lateNow({ dueAt: due, judgedAt: null }, at("15:30"))).toBe(true);
+    expect(isLateNow({ dueAt: due, judgedAt: null }, at("12:29"))).toBe(false);
+    expect(isLateNow({ dueAt: due, judgedAt: null }, at("15:30"))).toBe(true);
     // Pasted at 5:00 pm, due at 6:00 pm, copied at 9:00 pm.
-    expect(lateNow({ dueAt: due, judgedAt: "2026-12-22T11:30:00.000Z" }, at("15:30"))).toBe(false);
-    expect(lateNow({ dueAt: due, judgedAt: "2026-12-22T13:00:00.000Z" }, at("15:30"))).toBe(true);
+    expect(isLateNow({ dueAt: due, judgedAt: "2026-12-22T11:30:00.000Z" }, at("15:30"))).toBe(false);
+    expect(isLateNow({ dueAt: due, judgedAt: "2026-12-22T13:00:00.000Z" }, at("15:30"))).toBe(true);
   });
 });
 

@@ -6,8 +6,8 @@ import type { UploadChoice, UploadChoices } from "@/modules/handin";
  * `uploads/domain/card-view`).
  */
 
-/** The ways the viewer may add files now. Pasted Drive links join them in a later release. */
-export type UploadWays = { files: boolean; link: boolean };
+/** The ways the viewer may add files now. */
+export type UploadWays = { files: boolean; link: boolean; drive: boolean };
 
 export type DriveState = "connected" | "needs_reconnect" | "disconnected" | "never";
 
@@ -17,12 +17,25 @@ export type DriveState = "connected" | "needs_reconnect" | "disconnected" | "nev
  */
 export function waysOf(choices: UploadChoices, drive: DriveState): UploadWays {
   const on = drive === "connected";
-  return { files: on && choices.files.shown, link: on && choices.link.shown };
+  return {
+    files: on && choices.files.shown,
+    link: on && choices.link.shown,
+    drive: on && choices.drive.shown,
+  };
+}
+
+/** How many ways: with one there is no question, the button is named after it and starts it. */
+export function countWays(ways: UploadWays): number {
+  return Number(ways.files) + Number(ways.link) + Number(ways.drive);
 }
 
 /** The empty card's one line: the choice, or what is so when the one button says the rest. */
 export function emptyWords(ways: UploadWays): string {
-  return ways.files && ways.link ? "Upload files, or send someone a link." : "No files yet.";
+  if (ways.files && ways.link && ways.drive)
+    return "Upload files, send someone a link, or paste a Drive link.";
+  if (ways.files && ways.drive) return "Upload your files, or paste a Drive link.";
+  if (ways.files && ways.link) return "Upload files, or send someone a link.";
+  return "No files yet.";
 }
 
 export type Held = { words: string; href: string | null; link: string | null };
