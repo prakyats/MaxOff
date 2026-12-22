@@ -939,7 +939,10 @@ test.describe("the task's Admin", () => {
     await place(page).getByRole("button", { name: "Uploads" }).click();
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
-    await linkStep(page).getByRole("button", { name: "Back" }).click();
+    const back = linkStep(page).getByRole("button", { name: "Back" });
+    // A step back, beside the button it steps back from: outlined, never quiet text as a sheet's Cancel is.
+    await expect(back).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await back.click();
     await expect(asked(page)).toHaveAttribute("data-step", "choice");
     await expectBackStack(page, [
       { closes: asked(page), url: new RegExp(`/tasks/${taskId}$`) },

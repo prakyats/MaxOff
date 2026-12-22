@@ -7,7 +7,7 @@ import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
-import { useOverlayHistory } from "@/core/ui/overlay/overlay-history";
+import { noteDismiss, useOverlayHistory } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import {
   Dialog,
@@ -295,13 +295,16 @@ function LinkStep({
       <ActionStatus action={ready ? copying : making} />
       <DialogFooter className={onBack ? "max-md:grid max-md:grid-cols-2" : undefined}>
         {onBack ? (
-          // Its own way out of the step: the step's history entry goes with it (ARCHITECTURE §14.2 a).
+          // Its own way out of the step: the step's history entry goes with it (ARCHITECTURE §14.2 a). Not
+          // marked `data-dismiss`, which on a phone also makes a button quiet text, as Cancel is.
           <Button
             type="button"
             variant="secondary"
             data-slot="uploads-back"
-            data-dismiss=""
-            onClick={onBack}
+            onClick={(event) => {
+              noteDismiss(event.nativeEvent);
+              onBack();
+            }}
           >
             Back
           </Button>
