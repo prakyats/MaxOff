@@ -103,11 +103,14 @@ Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce t
 - As the Admin's Approve window closed, its words changed to the Owner's ("This is the final approval"). A reviewer's window now keeps what it was asked about until it is gone.
 - With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes by itself a few seconds later (`e2e/stale-chunk.spec.ts`).
 
+- An independent read of the page's code (22 Dec) found, and it now holds: a task left open in a background tab marks no message read (what came meanwhile is under "New" on return); an old "Late:" reason isn't shown under a version handed in on time; a Mark done or Resume window never opens by itself after a hold; the chat opens in its place on a reload; whoever coordinates a freelancer isn't told of them as somebody else.
+
 **For whoever merges**
 - What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
 - `task-standing` is the one slot of the line on where the task stands, wherever it sits. `task-needed` is gone.
 - Any test that opens a task on a laptop: Chat is already open there. `taskView(page, "work" | "chat" | "details")` in the helpers goes to a view at any width.
-- The page's first load is 821 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out.
+- The page's first load is 822 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out. **Splitting the card for whoever can't upload was looked at and left:** what only they need is about 9 KB of it, and this device's own files and the server's list are one row each on purpose (no row goes away under a tap), so the Owner would need a second card kept in step with the first.
+- What comes after the page weighs too: a part there takes its numbers from `domain/limits.ts`, never from `schemas.ts` (`light-parts.test.ts`), and nothing measures the page as it comes alive unless the answer is used (ARCHITECTURE §19).
 - **The walk:** `e2e/walks/uploads-one-place.walk.ts`, on the preview, six runs in this order: admin, staff, admin, staff, admin, owner. One task goes all the way round and ends cancelled. The Owner's own is `uploads-one-place-owner-walk-script.md`.
 
 **Tests:** `e2e/task-page.spec.ts`, `e2e/task-layout-back-gesture.spec.ts`, `e2e/task-walk-fixes.spec.ts`, `e2e/loading-screens.spec.ts` (the outline at every size), and the specs that open a task (`tasks`, `view-scroll`, `back-link`, `notifications`, `push-cron`). Unit tests for every line of words in `modules/tasks/tests`.
