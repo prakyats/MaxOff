@@ -30,6 +30,13 @@ import { AppError } from "@/core/errors";
 import { resolveAppOrigin } from "@/core/lib/app-url";
 import { systemClock, todayIST } from "@/core/time";
 
+import {
+  NO_CHOICE,
+  type ReceivedByLink,
+  type UploadChoice,
+  type UploadChoices,
+  type WaitingFor,
+} from "../domain/choices";
 import { handinFolderPath } from "../domain/files";
 import type { FileState } from "../domain/summary";
 
@@ -48,7 +55,8 @@ export type HandinFile = {
   state: FileState;
   failedReason: string | null;
   bytes: number;
-  addedBy: string;
+  /** Null for a file that came by the upload link: `link` says who sent it. */
+  addedBy: string | null;
   onBehalfOf: string | null;
   mine: boolean;
   doneAt: string | null;
@@ -73,6 +81,24 @@ export type HandinFile = {
   redo: boolean;
   redoneIn: number | null;
   movedEarlier: boolean;
+  /**
+   * Came by the upload link (v5.5): who sent it, by the name they gave; `relativePath` then starts with
+   * their folder. In the read of the Owner and the task's Admins only, never in the Crew's.
+   */
+  link: { sender: string } | null;
+  /** Uploading, and nothing has moved for 15 minutes: Mark done no longer waits for it. */
+  stuck: boolean;
+  /** What the viewer may do with it now; the database refuses anything else. */
+  canLeaveOut: boolean;
+  canPutBack: boolean;
+  canRetry: boolean;
+};
+
+/** What came by the upload link for one version, and from whom. */
+export type LinkFiles = {
+  files: number;
+  bytes: number;
+  senders: { id: string; name: string; files: number; bytes: number }[];
 };
 
 export type HandinVersion = {
@@ -83,7 +109,13 @@ export type HandinVersion = {
   submittedBy: string | null;
   onBehalfOf: string | null;
   folderId: string | null;
+  /**
+   * Files added on the task and, for the Owner and the task's Admins, those that came by the upload
+   * link (at most the first 200 of those: `link` has their whole count).
+   */
   files: HandinFile[];
+  /** The upload link's share of it; null for the Crew, and when nothing came by link. */
+  link: LinkFiles | null;
 };
 
 export type HandinRead = {
@@ -91,7 +123,16 @@ export type HandinRead = {
   taskOpen: boolean;
   canAdd: boolean;
   drive: "connected" | "needs_reconnect" | "disconnected" | "never";
+  /** The Owner or one of the task's Admins: Open in Drive, and the upload link's own card. */
   reviewer: boolean;
+  /** The ways the viewer may add files to this task now (v5.5). */
+  choices: UploadChoices;
+  /** For everyone but the Owner and the task's Admins; null when nothing came by link. */
+  received: ReceivedByLink | null;
+  /** For the Owner and the task's Admins: how many people outside are sending right now; else null. */
+  linkSending: number | null;
+  /** Whose uploads Mark done waits for. */
+  waiting: WaitingFor[];
   versions: HandinVersion[];
 };
 
@@ -103,7 +144,7 @@ type RawFile = {
   state: FileState;
   failed_reason: string | null;
   bytes: number;
-  added_by: string;
+  added_by: string | null;
   on_behalf_of: string | null;
   mine: boolean;
   done_at: string | null;
@@ -120,6 +161,11 @@ type RawFile = {
   redo?: boolean;
   redone_in?: number | null;
   moved_earlier?: boolean;
+  sender?: string | null;
+  stuck?: boolean;
+  can_leave_out?: boolean;
+  can_put_back?: boolean;
+  can_retry?: boolean;
 };
 
 type RawVersion = {
@@ -131,6 +177,7 @@ type RawVersion = {
   on_behalf_of: string | null;
   folder_id: string | null;
   files: RawFile[];
+  link?: (LinkFiles & { rows: RawFile[] }) | null;
 };
 
 type RawRead = {
@@ -139,6 +186,10 @@ type RawRead = {
   can_add: boolean;
   drive: HandinRead["drive"];
   reviewer: boolean;
+  choices?: Partial<Record<keyof UploadChoices, UploadChoice>>;
+  received?: ReceivedByLink | null;
+  link_sending?: number | null;
+  waiting?: { member_id: string; name: string; files: number; mine: boolean }[];
   versions: RawVersion[];
 };
 
@@ -171,6 +222,11 @@ function toFile(raw: RawFile): HandinFile {
     redo: raw.redo ?? false,
     redoneIn: raw.redone_in ?? null,
     movedEarlier: raw.moved_earlier ?? false,
+    link: raw.sender ? { sender: raw.sender } : null,
+    stuck: raw.stuck ?? false,
+    canLeaveOut: raw.can_leave_out ?? false,
+    canPutBack: raw.can_put_back ?? false,
+    canRetry: raw.can_retry ?? false,
   };
 }
 
@@ -185,6 +241,19 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
     canAdd: raw.can_add,
     drive: raw.drive,
     reviewer: raw.reviewer,
+    choices: {
+      files: raw.choices?.files ?? NO_CHOICE,
+      link: raw.choices?.link ?? NO_CHOICE,
+      drive: raw.choices?.drive ?? NO_CHOICE,
+    },
+    received: raw.received ?? null,
+    linkSending: raw.link_sending ?? null,
+    waiting: (raw.waiting ?? []).map((w) => ({
+      memberId: w.member_id,
+      name: w.name,
+      files: w.files,
+      mine: w.mine,
+    })),
     versions: raw.versions.map((v) => ({
       version: v.version,
       handedIn: v.handed_in,
@@ -193,7 +262,10 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
       submittedBy: v.submitted_by,
       onBehalfOf: v.on_behalf_of,
       folderId: v.folder_id,
-      files: v.files.map(toFile),
+      files: [...v.files, ...(v.link?.rows ?? [])].map(toFile),
+      link: v.link
+        ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
+        : null,
     })),
   };
 }
