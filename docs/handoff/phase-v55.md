@@ -63,6 +63,24 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 - The guide has "Paste a Drive link" for the Owner, Admins and Crew.
 - `e2e/paste-link.spec.ts`: 12 stories against the real copier and the pretend Google, at 1280, 375 and 430. It sets the organisation's one Drive connection, so it runs among `WORKING_HOURS_SPECS` (about two minutes more on each of those three shards).
 
+**The Owner's walk of this part** (on the preview, while `drive-copier` runs; the test Drive connected through the new app)
+
+Ready before it, in another Google account: a folder of about 20 photos and videos shared as "Anyone with the link", a private folder, and a folder with one file whose copying is turned off. A Crew member's task "Shoot day" with nothing in it.
+
+| | Do this | You should see |
+|---|---|---|
+| 1 | Phone, as the Crew member: open the task, tap **Uploads**, then **Paste a Drive link**, and paste the first folder's link | Its name, how many files and how big, a second or two after the paste |
+| 2 | Tick "All files are in this folder", tap **Copy 20 files** | The window closes, the row counts along ("6 of 20 copied") |
+| 3 | Close MaxOff, wait two minutes, open the task again | It went on without the phone |
+| 4 | **Add more**, paste the private folder's link | "This link is private". **Ask the sender** opens the phone's own share sheet with a ready message |
+| 5 | Share that folder in Google as "Anyone with the link", then tap **Check again** | Its name and its files |
+| 6 | Go back with the phone's gesture | The window closes, the task stays; its row says "Not copied yet" with **Copy** |
+| 7 | Tap **Mark done** | It says what isn't copied yet, and doesn't let the task go |
+| 8 | ✕ on that row; then paste the third folder's link and copy it | ✕ asks nothing, as nothing was copied. The third says how many can't be copied and copies the rest; its row then says "1 not copied", and **See which** names it |
+| 9 | When the rows say "In Drive": ✕ on the first, **Leave it out**, then **Put back** on the message | It asks first; the copy goes to Drive's trash and comes back |
+| 10 | **Mark done**. Then as an Admin of the task: open it, tap a pasted folder | The files are counted; ↗ opens the copy in the studio's Drive, in the task's folder, named "v1 - …" |
+| 11 | As yourself, on a task you aren't on | The links are listed; there is no way to paste one |
+
 **On a preview** nothing copies by itself (no timer): Preview → `drive-copier`, "also" = how many minutes. It has to run during every walk.
 
 **On staging, before the owner's walk**
