@@ -31,7 +31,7 @@ Each step: **do this → you should see this.**
 
 ## As you, the Owner (about 3 minutes)
 12. **On the laptop: Approvals → the task** → on one screen: the state, the files, the note, the stages in one row, the chat, and at the top right **Request changes** and **Approve**. **Tap Stages** → it opens and says who ticked. **Approve → Approve task** → "Completed" at once, and nothing left to tap.
-13. **Make the window half as wide** → one column: Work and Chat take turns, Details under the work.
+13. **Make the window narrower, about two thirds of the screen** → one column: the buttons on top of the work, Work and Chat take turns, Details under the work.
 14. **On the phone, the same task** → Work · Chat · Details. The files say v2, and "Version 1 · Sent back" under them.
 15. **Open any other open task with no files, one you aren't on** → Uploads has one button only: **Create an upload link**.
 
