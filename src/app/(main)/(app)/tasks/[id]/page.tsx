@@ -341,8 +341,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       hasHandin={hasHandin}
       names={names}
       viewerId={viewer.id}
-      viewerMarksDone={actions.done !== null || task.primaryOwnerId === viewer.id}
-      onBehalfOf={actions.done?.onBehalfOf ?? null}
+      viewerMarksDone={actions.handin.marksDone}
+      onBehalfOf={actions.handin.onBehalfOf}
       primaryName={name(task.primaryOwnerId)}
       notes={Object.fromEntries(
         data.submissions.flatMap((submission) =>
