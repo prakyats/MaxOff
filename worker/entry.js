@@ -30,6 +30,21 @@ const CRON_ROUTES = {
   "35 3 * * *": ["/api/cron/drive-space-check"],
 };
 
+/** The jobs' own requests: a service binding routes by binding, not by name, so any address does. */
+const JOB_ORIGIN = "https://maxoff.internal";
+
+/**
+ * OpenNext notes an isolate's first request's address, and Next uses it when it passes a tap on to
+ * another of its pages, or fetches the page an action redirects to. When that first request was a
+ * job's, the address is a placeholder nobody answers at: the next person's request puts theirs there.
+ *
+ * @param {string} requestUrl
+ */
+function noteAddress(requestUrl) {
+  const { origin } = new URL(requestUrl);
+  if (process.env.__NEXT_PRIVATE_ORIGIN === JOB_ORIGIN) process.env.__NEXT_PRIVATE_ORIGIN = origin;
+}
+
 /**
  * The Worker's two handlers around OpenNext's own, which `worker/index.js` passes in (a test passes
  * a stand-in: `tests/worker-entry.test.ts`).
@@ -73,6 +88,7 @@ export const createEntry = (openNext) => ({
         headers: { ...REDIRECT_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
       });
     }
+    noteAddress(request.url);
     return openNext.fetch(bounded, env, ctx);
   },
 
@@ -96,7 +112,7 @@ export const createEntry = (openNext) => ({
     for (const route of routes) {
       // Workers Logs records the request itself; only a refusal or a failure is worth a line.
       const run = self
-        .fetch(`https://maxoff.internal${route}`, {
+        .fetch(`${JOB_ORIGIN}${route}`, {
           method: "POST",
           headers: { authorization: `Bearer ${secret}`, "x-cron": controller.cron },
         })
