@@ -8,6 +8,7 @@ import {
   eventWindow,
   warningsPayload,
   warningsToRecord,
+  widestWarnings,
 } from "../domain/warnings";
 
 const DAY = "2026-10-03";
@@ -284,6 +285,36 @@ describe("assignment warnings (WORKFLOWS §3.1, kickoff 4 decisions 11–13)", (
       kind: "workload",
       member_id: "asha",
       details: { date: DAY, open_tasks: 3, threshold: 1 },
+    });
+  });
+
+  it("the room the form keeps is as long as anything the check can say about a person", () => {
+    const days = { dueDate: DAY, eventDate: DAY };
+    const words = { typeNames: ["Shoot", "Shoot / Site Visit"], names: ["Nikhil Rao", "Asha"] };
+    const { lines, clash } = widestWarnings({ ...days, ...words });
+    const room = new Map([...lines, clash!].map((line) => [line.kind, line.text.length]));
+    const longest = {
+      ...SHOOT,
+      startAt: "2026-10-03T05:00:00.000Z",
+      endAt: "2026-10-03T07:15:00.000Z",
+      typeName: "Shoot / Site Visit",
+    };
+    const said = (["leave", "half_day", "comp_leave", "requested"] as const).flatMap((leave) =>
+      assignmentWarnings({
+        ...days,
+        memberIds: ["asha"],
+        eventWindow: null,
+        threshold: 4,
+        availability: [row({ leave, openTasksDue: 12, eventBlocks: [longest] })],
+      }),
+    );
+    expect(new Set(said.map((warning) => warning.kind))).toEqual(new Set(room.keys()));
+    for (const { kind, text } of said) expect(text.length).toBeLessThanOrEqual(room.get(kind)!);
+    // No event, no clash; no day, nothing to keep.
+    expect(widestWarnings({ dueDate: DAY, eventDate: null, ...words }).clash).toBeNull();
+    expect(widestWarnings({ dueDate: null, eventDate: null, ...words })).toEqual({
+      lines: [],
+      clash: null,
     });
   });
 

@@ -11,6 +11,8 @@ Branch `calm-tasks`, on top of `calm-today` (it needs that branch's rows). **The
 - **New task's people list** (`tasks/domain/people-picker.ts`, `components/people-picker.tsx`): Free is the heading's word (`FREE_LINE`, "Nothing that day", "earlier:" and "later:" are gone); first names (`PickerRow.shown`), the full name on hover, read out and searched; rows 44 px. Someone the read did not answer for says "Their day could not be checked".
 - **Loading** (`loading.tsx`): the outline of each role's page. The Crew's has no week column: most weeks have none, and the list keeps its place and width either way.
 
+- **New task and Edit stay still** while someone's day is checked: `task-form-still` (c1ad56d8), merged here once the Owner had said yes to its picture (22 Dec). What it does and why: `docs/handoff/task-form-still.md`.
+
 ## Shared parts added (all additive; Today draws the same)
 `ListRow` / `TaskRow` `whole`, `ListRowSkeleton` / `TaskRowsSkeleton` `wrapped`; in `modules/dashboards`: `FactRow` `marker` and `data`, `FactRowsSkeleton`, `AgendaDay`, `AgendaTask`, `AgendaSkeleton`, `WhenAndName`; `dueFact` exported.
 
@@ -22,6 +24,12 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 - Edited: `task-lists`, `type-first-tasks`, `tasks`, `dashboards` (the Owner's row), `loading-screens` (the Owner's outline; My tasks' week column left it).
 - Unit: `by-day`, `lists`, `people-picker`, `list-row`, `compact-line`.
 - The builder's walk: `e2e/walks/calm-tasks.walk.ts` (Preview → `walk`, `also=calm-tasks`, one run per role; read-only).
+
+## Checked (22 Dec 2026, on the local build with made-up data)
+- The whole `pnpm check`, and `tasks-calm` and `today-calm` after the merge of `calm-today` (each width on its own database).
+- The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps; the branch preview's own walk comes after the push.
+- Beside the approved pictures (1280, 1440, 375, 430, dark): the same, except an Admin's phone, whose names are whole as asked. Light read too.
+- An Admin's shoot that is late or not noted is under Needs you and under Upcoming shoots and visits: v6.5's rule (S2), left as it is.
 
 ## Not touched, on purpose
 Approvals, Calendar, the task page (their own passes). All tasks and Suggested tasks keep their rows.
