@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
 import { toastResult, toastThrown } from "@/core/ui/toast";
+import { anySending } from "@/core/upload/sending";
 
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
@@ -16,20 +17,21 @@ import { isSending, type ListedFile, sentSoFar, uploadRows } from "../domain/row
 import {
   addFiles,
   addingFor,
-  carryOn,
   dropUnknown,
+  leaveOutHere,
   type Picked,
   readyEngine,
   sendAgain,
   setLeaving,
   settleLeaving,
-  stopSending,
   useAdding,
   type Whose,
 } from "./adding";
 
 /** How long after a file's end the page is read again, so a folder's many ends make one read. */
 const SETTLE_MS = 1500;
+/** The same while more files are on their way: at most this often. */
+const SETTLE_SENDING_MS = 30_000;
 
 /**
  * A version's files as the card and its panel show them, and what can be done with them: the server's
@@ -69,13 +71,31 @@ export function useFiles({
     if (mayAdd) readyEngine();
   }, [mayAdd]);
 
-  // A file's end reads the page again: its name in Drive and Mark done's line are the server's.
+  // A file's end reads the page again: its name in Drive and Mark done's line are the server's. Seldom
+  // while others are on their way, and never without a connection: a read that fails loads the whole
+  // page, and every file still being sent would stop with it.
   useEffect(() => {
     const adding = addingFor(whose);
     let timer: number | null = null;
-    const settle = () => {
+    let already: string[] = [];
+    const within = (ms: number) => {
       if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(() => router.refresh(), SETTLE_MS);
+      timer = window.setTimeout(reread, ms);
+    };
+    const reread = () => {
+      timer = null;
+      if (!navigator.onLine) return within(SETTLE_MS);
+      already = [];
+      router.refresh();
+    };
+    const settle = (name?: string) => {
+      if (name !== undefined) {
+        // Someone else's got there first: this one's row goes, so it is said, in one line for them all.
+        already = [...already, name];
+        toast(pickedWords({ already, hidden: 0 }), { id: `already-in-${whose.taskId}` });
+      }
+      if (!anySending()) within(SETTLE_MS);
+      else if (timer === null) within(SETTLE_SENDING_MS);
     };
     adding.settled.add(settle);
     return () => {
@@ -89,21 +109,13 @@ export function useFiles({
     settleLeaving(addingFor(whose), out);
   }, [whose, listed]);
 
-  // Closing MaxOff would stop it: the browser asks first.
-  useEffect(() => {
-    if (!sending) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [sending]);
-
   function add(chosen: readonly File[]) {
     const known = listed.filter((file) => file.state === "done" && !leaving.has(file.id));
     const picked = addFiles(addingFor(whose), chosen, {
       inDrive: new Set(known.map((file) => sameFileKey(file))),
       out: new Set(
         listed
-          .filter((file) => file.state === "left_out" || file.state === "missing_in_drive")
+          .filter((file) => ["left_out", "missing_in_drive", "failed"].includes(file.state))
           .map((file) => file.id),
       ),
     });
@@ -111,33 +123,28 @@ export function useFiles({
     if (said) toast(said);
   }
 
-  /** ✕, once its question is answered (or at once, while the server doesn't know the file yet). */
-  async function leaveOut(key: string): Promise<void> {
+  /**
+   * ✕, once its question is answered (or at once, while the server doesn't know the file yet). False: it
+   * didn't happen, for a reason that may pass, so the question stays.
+   */
+  async function leaveOut(key: string): Promise<boolean> {
     const adding = addingFor(whose);
     const row = rows.find((one) => one.key === key);
     // The id may have come in since the row was drawn.
     const id = row?.id ?? adding.files.get(key)?.id ?? null;
-    if (id === null) return dropUnknown(adding, key);
-    const before = adding.files.get(key)?.send ?? null;
-    // Stopped before MaxOff is asked: once Google's session is gone the engine would open another.
-    setLeaving(adding, id, true);
-    stopSending(adding, key);
-    let result: Result<CleanupOutcome>;
-    try {
-      result = await leaveOutFile({ fileId: id, onBehalfOf });
-    } catch (error) {
-      // It never reached MaxOff: the question says so, and until it is answered the file goes on.
-      setLeaving(adding, id, false);
-      if (before) carryOn(adding, key, before);
-      throw error;
+    if (id === null) {
+      dropUnknown(adding, key);
+      return true;
     }
-    // Refused: somebody else left it out, or handed the version in. The page's next read has it.
-    if (!result.ok) {
-      setLeaving(adding, id, false);
-      router.refresh();
-    }
+    // A call that never got there is said in the question itself, which stays too (it throws).
+    const result = await leaveOutHere(adding, { key, id }, () =>
+      leaveOutFile({ fileId: id, onBehalfOf }),
+    );
+    if (!result.ok && result.error.code === "INTERNAL") return toastResult(result);
+    if (!result.ok) router.refresh();
     const name = row?.driveName ?? row?.name ?? "The file";
     sayOutcome(name, result, () => void putBack(id, name));
+    return true;
   }
 
   const putBack = (id: string, name: string) =>

@@ -97,7 +97,6 @@ export type UploadRow = {
 
 /** What the server refused a file for, in words. */
 const REFUSED: Record<string, string> = {
-  limit: "Too many at once. Try again in a moment.",
   no_space: "The studio's Drive is nearly full. The Owner has been told.",
   stopped: "Files can't be added to this task now.",
   empty: "This file is empty.",
@@ -106,7 +105,7 @@ const REFUSED: Record<string, string> = {
   type_not_allowed: "This kind of file isn't accepted.",
 };
 /** These pass: the same file may be taken a moment later. */
-const REFUSED_FOR_NOW: ReadonlySet<string> = new Set(["limit", "no_space", "stopped"]);
+const REFUSED_FOR_NOW: ReadonlySet<string> = new Set(["no_space", "stopped"]);
 
 function percentOf(send: { sent: number; total: number; inFlight?: number }): number {
   // Never 100 before Google has said so.

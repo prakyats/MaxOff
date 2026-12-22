@@ -291,7 +291,9 @@ async function expectRowsApart(rows: Locator): Promise<void> {
           continue;
         const range = document.createRange();
         range.selectNodeContents(node);
-        for (const rect of range.getClientRects()) {
+        // One piece a line: a text cut with "…" has two boxes on it, the whole and what shows of it.
+        const lines = new Map([...range.getClientRects()].map((rect) => [rect.top, rect]));
+        for (const rect of lines.values()) {
           pieces.push({
             text,
             left: Math.max(rect.left, clip.left),
@@ -586,6 +588,46 @@ test.describe("the task's Admin", () => {
     // Whoever sent with the first one stays (review 1, S13).
     await expect(wordOf(page, "Sam")).toHaveText("1 not sent");
     expect((await linksOf(taskId)).map((one) => one.stop_reason)).toEqual(["stopped", null]);
+  });
+
+  test("somebody else stopped the link meanwhile: Copy and Stop say so, and it is gone from the card", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "stopped elsewhere");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    const stopElsewhere = (linkId: string) =>
+      rpcAs(owner.email, owner.password, "upload_link_stop", { p_link_id: linkId });
+    const first = await linkOn(taskId);
+    await openTask(page, taskId);
+    await stopElsewhere(first);
+    await linkRow(page).locator('[data-slot="uploads-copy-row"]').click();
+    await expect(toastSaying(page, "This link was stopped and no longer works.")).toBeVisible();
+    await expect(linkRow(page)).toHaveCount(0);
+
+    // Stopped while the question is open, and the card already knows: the tap still has an answer.
+    const second = await linkOn(taskId);
+    await openTask(page, taskId);
+    await linkRow(page).getByRole("button", { name: "Upload link" }).click();
+    await expect(panel(page)).toBeVisible();
+    await panel(page).locator('[data-slot="uploads-stop-link"]').click();
+    await expect(stopQuestion(page)).toBeVisible();
+    await stopElsewhere(second);
+    // Coming back to MaxOff reads the card again, once it is a few seconds old.
+    const read = page.waitForResponse("**/api/uploads/card?**").then(() => true);
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+          return Promise.race([read, page.waitForTimeout(250).then(() => false)]);
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+    await stopQuestion(page).getByRole("button", { name: "Stop link", exact: true }).click();
+    await expect(toastSaying(page, "This link is already stopped.")).toBeVisible();
+    await expect(stopQuestion(page)).toBeHidden();
+    await expect(linkRow(page)).toHaveCount(0);
   });
 
   test("everyone has finished: the card's one solid button ends the link and tells whoever marks it done", async ({
