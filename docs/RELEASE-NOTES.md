@@ -16,9 +16,6 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   device, and the "Turn on notifications" band. The page stays as it is.
 - **In a tab left open over an update,** a small part that can no longer load, such as the sidebar's names on a laptop,
   now brings up that same card instead of doing nothing. The card never reloads by itself.
-- **Making a task:** while MaxOff checks the people's day, "Checking their day…" and what it finds ("On leave on
-  13 Jan") stand in the place of "The primary owner marks it done.". The fields below no longer jump a line when the
-  answer comes.
 - **Me → Your devices:** after you turn notifications on there, this phone says "This device" straight away. It used to
   offer "Remove" until the next visit.
 - **Hand-in:** a left-out file is matched with Drive before it is put away.

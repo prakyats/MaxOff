@@ -39,19 +39,17 @@ permission or money changed, no screen redesigned. Nothing reaches GitHub withou
    - **In Sentry:** a bell, pull to refresh, `PushSync` or band whose file didn't load is no longer an error event, as
      `AfterPage`'s parts never were; a file that is really missing shows as a 404 in Cloudflare's logs. A part that breaks as
      it loads is still reported, now for `AfterPage`'s parts too, and both error screens report what they catch.
-4. **The task form's day check.** "Checking their day…", the warnings and the failure message stand in the place of
-   "The primary owner marks it done.", and a chip keeps the room of its word meanwhile. Nothing under it moves when the
-   answer comes, and no blank line is left (the hint is 16 px from More options, as on main, in New task and Edit task).
-   This was the flake of `tasks.spec` "sets the task's own reminders from the collapsed line".
-5. **Merged:** `handin-finish-check` a5858987, a left-out hand-in file is matched with Drive before it is put away.
+4. **Merged:** `handin-finish-check` a5858987, a left-out hand-in file is matched with Drive before it is put away.
+
+**Taken out on 22 Dec (advisor):** the task form's day check. Its spec was red on CI at two sizes (run 51075648945, shards 4 and
+8): the room it kept fitted the builder's letters, not CI's slightly wider ones. The form is main's again; the work goes on in
+`task-form-still` for v4.10.2, from commit 2885bba0 (IDEAS, 22 Dec).
 
 ## What the reviews changed (22 Dec: the advisor's, an independent one and my own)
 | In the saved branch | Now |
 |---|---|
 | Six Sentry integrations dropped as idle: errors nobody awaited stopped reaching Sentry (workerd does fire `unhandledRejection`) | the trim is out of this release: `core/observability` is main's |
 | An offline laptop was told "MaxOff was updated" | the server is asked first |
-| With a warning the form moved 28 px down; with none, a blank 28 px line stayed | 0 px, no blank line, at 100 % and 200 % text |
-| The form spec held a POST, but the check is a GET | it holds `/api/tasks/availability` |
 | "The page stays" was not true in the first stale-chunk spec (`PushSync` replaced the app) | it stays, and the spec asserts the shell |
 
 `playwright.config.ts` gives a local e2e build an id (`GITHUB_SHA`, as CI has): "local" is never compared, so a deploy could
@@ -59,7 +57,7 @@ not be played.
 
 **Left as it is, in IDEAS (22 Dec):** the card's check on return to the tab never fires and Next reloads an old tab by itself;
 a form opened by a tap still shows the full-page "MaxOff was updated" on a dropped connection, and so does the Owner's Today
-when one of its approvals preview's eight files is lost; four small things in the task form.
+when one of its approvals preview's eight files is lost.
 
 ## Checked locally
 - `pnpm check` green on this tree in a clean checkout: typecheck, lint, format, unit, pgTAP, build, budgets.
@@ -67,11 +65,12 @@ when one of its approvals preview's eight files is lost; four small things in th
   widths), the lost-part ones again four times over (40 of 40); sign-in, tasks, type-first tasks, sidebar rail and pull to
   refresh; tap-feedback with one worker 42, hand-in 29, push cron 8. *(The second group ran one build earlier, whose only
   difference is where `LostPartBoundary` reports from; its band test was red there and found that.)*
-- `e2e/walks/v4101.walk.ts`, the scripted part of the phone check below, on the local final build: Owner, Admin and Crew, 22
-  passed.
+- The browser suites and the Worker's checks below ran on 2885bba0; since then only the task form went back to main's
+  version and the walks changed.
+- `e2e/walks/v4101.walk.ts` and `smoke.walk.ts`, the scripted part of the phone check below, on the local build as Owner,
+  Admin and Crew, with and without a started day.
 - **Red where they should be:** the new lost-part specs fail on main (10 of 10) and on the saved branch (9 of 10; it had the
-  tooltips), and 8 fail when `AfterPage`'s report and the band's guard are taken out; the form spec fails on main and on the
-  saved branch 10 of 10 each.
+  tooltips), and 8 fail when `AfterPage`'s report and the band's guard are taken out.
 - **WebKit** (WebKitGTK 2.52, nothing intercepted, a slow local server): the page left while its parts load, 3 full loads and
   3 reloads: no card, 8 parts lost each time. The saved branch and main show it within 0.4 s. After a new version it comes.
 - **A deploy played for real** (two builds behind one address, no mocks): the first hover asks for a file that is gone (404),
@@ -84,19 +83,17 @@ when one of its approvals preview's eight files is lost; four small things in th
 - The Worker's source map still leads to `src/`, so Sentry's traces stay readable.
 - This container's `graphify-out/` (git-excluded) trips `prettier --check .`; run the check in a clean checkout.
 
-## The owner's phone check (five steps, on the branch preview)
+## The owner's phone check (four steps, on the branch preview)
 1. Close MaxOff completely and open it again: it opens as it always does.
-2. Tasks → New task. Pick a type and a person, then a deadline: "Checking their day…" shows for a moment in the line that said
-   "The primary owner marks it done.", and nothing below it jumps. For someone on leave that day, the warning is in that line.
-3. Me → Notifications: turn them on for this phone. Under Your devices it says "This device", not "Remove".
-4. On Today, turn aeroplane mode on, wait ten seconds, turn it off: "You're offline" comes and goes, and no card says "MaxOff
-   was updated". *(Stay on Today: a form never opened before, tapped with no signal, still shows the full-page "MaxOff was
-   updated", as on main; IDEAS, 22 Dec.)*
-5. A task's hand-in: leave out a file that is in Drive, then Put back.
+2. Me → Notifications: turn them on for this phone. Under Your devices it says "This device", not "Remove".
+3. On Today, once everything is there, turn aeroplane mode on, wait ten seconds, turn it off: "You're offline" comes and goes,
+   and nothing says "MaxOff was updated". *(A form never opened before, tapped with no signal, still shows the full-page
+   "MaxOff was updated", as on main, and so does the Owner's Today if the signal goes while it loads; IDEAS, 22 Dec.)*
+4. A task's hand-in: leave out a file that is in Drive, then Put back.
 
 ## What's left
 Push (the advisor's approval) → PR (its `pull_request` run is the one full run) → the PR body gets the preview upload's Total
-Upload and Worker Startup Time → Preview workflow `job=walk also=smoke` per role with
+Upload and Worker Startup Time → Preview workflow `job=walk also=smoke` and `also=v4101` per role with
 `base_url=https://fix-startup-crash-maxoff-staging.pixoraclips.workers.dev` (a 1101 there is a known preview-only problem:
 re-dispatch that role once and say so) → the advisor's walk decision → merge → tag. The day after the release: Cloudflare's
 start-up percentiles, and the page errors in Sentry.
