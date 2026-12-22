@@ -150,6 +150,7 @@ export {
   type TaskHistoryLine,
 } from "./domain/activity";
 export {
+  briefFolds,
   chatLabel,
   earlierHandInLabel,
   handInFirst,
@@ -158,7 +159,6 @@ export {
   type HandInReopen,
   HISTORY_ARRIVAL,
   moreSteps,
-  neededLine,
   newestCommentAt,
   nextStep,
   parseTaskView,
@@ -168,10 +168,12 @@ export {
   unreadCount,
   unreadLabel,
   viewQuery,
+  whenAndWhere,
   type MoreStep,
   type NextStep,
   type RelativeDeadline,
   type TaskView,
+  type WhenAndWhere,
 } from "./domain/page";
 export {
   CHAT_PAGE,
@@ -196,15 +198,18 @@ export {
   isOverdue,
   lateLabel,
   latestChangeRequest,
+  notNotedLine,
   pairName,
   remindAgainAt,
   remindAgainLabel,
   remindWho,
   reviewerName,
   routeLine,
+  standingLine,
   stateLabel,
-  statusLine,
   taskActions,
+  taskAfter,
+  type AnsweredStep,
   type TaskActions,
   type TaskViewer,
 } from "./domain/task";

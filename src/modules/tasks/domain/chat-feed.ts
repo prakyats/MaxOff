@@ -76,12 +76,15 @@ export function chatMessages(
 
 /**
  * The task's small events, as Chat's quiet lines (the approved sample): someone noted the task,
- * the deadline moved, a reminder went out (B6: a reminder is a notification, never a chat
- * message; the line only says it was sent). Everything else stays in History only.
+ * started it or handed it in (the final task page, owner 22 Dec 2026), the deadline moved, a
+ * reminder went out (B6: a reminder is a notification, never a chat message; the line only says it
+ * was sent). Everything else stays in History only. `hasHandin`: the task's type takes a hand-in,
+ * so its Done is a hand-in; any other type's is just done.
  */
 export function chatEvents(
   activity: readonly TaskActivityEntry[],
   people: Omit<ChatPeople, "faces">,
+  { hasHandin = true }: { hasHandin?: boolean } = {},
 ): ChatEvent[] {
   const actor = (entry: TaskActivityEntry) => {
     if (entry.actorId && entry.actorId === people.viewerId) {
@@ -94,8 +97,15 @@ export function chatEvents(
   };
   const events: ChatEvent[] = [];
   for (const entry of activity) {
-    const text = eventText(entry, actor(entry), people.names);
-    if (text) events.push({ ...moment(entry.at, people.today), id: String(entry.id), text });
+    const text = eventText(entry, actor(entry), people.names, hasHandin);
+    if (text) {
+      events.push({
+        ...moment(entry.at, people.today),
+        id: String(entry.id),
+        text,
+        handIn: entry.entity === "tasks" && entry.action === "submitted",
+      });
+    }
   }
   return events.sort((a, b) => a.atMs - b.atMs);
 }
@@ -104,11 +114,22 @@ function eventText(
   entry: TaskActivityEntry,
   actor: string,
   names: Readonly<Record<string, string>>,
+  hasHandin: boolean,
 ): string | null {
   if (entry.entity === "task_assignees" && entry.action === "acknowledged") {
     return `${actor} noted the task · ${formatTime(entry.at)}`;
   }
   if (entry.entity !== "tasks") return null;
+  if (entry.action === "started") return `${actor} started · ${formatTime(entry.at)}`;
+  if (entry.action === "submitted") {
+    const version = typeof entry.meta.version === "number" ? entry.meta.version : 1;
+    const did = !hasHandin
+      ? "marked it done"
+      : version > 1
+        ? `handed in v${version}`
+        : "handed it in";
+    return `${actor} ${did}${entry.meta.late === true ? " late" : ""} · ${formatTime(entry.at)}`;
+  }
   if (entry.action === "reminder_sent") {
     const ids = Array.isArray(entry.meta.recipients) ? entry.meta.recipients : [];
     const who = joinNames(

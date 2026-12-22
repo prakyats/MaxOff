@@ -21,6 +21,7 @@ import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 
 import { barStuck } from "../domain/chat-space";
 import { chatLabel, parseTaskView, shownView, type TaskView, viewQuery } from "../domain/page";
+import type { AnsweredStep } from "../domain/task";
 
 /** The dialogs of the task's work, opened from the next-step bar or from ⋯. */
 export type StepDialog = "done" | "approve" | "reject" | "takeOver" | "resume";
@@ -44,6 +45,28 @@ type TaskViewState = {
   stuck: boolean;
   /** The views' bar registers its band here, so the stuck state is the page's. */
   setBand: (node: HTMLDivElement | null) => void;
+  /**
+   * The work and the right side stand beside each other (the final task page, owner 22 Dec 2026):
+   * the page's content is 50rem wide or more, the container query's own line. What is drawn is
+   * CSS alone, so the first paint is right; this only answers what a script has to know (is the chat
+   * in front of the reader, whose button takes the focus back).
+   */
+  wide: boolean;
+  /** The page's frame, the container that line is asked of (`TaskPageFrame`). */
+  setFrame: (node: HTMLDivElement | null) => void;
+  /** The right side's ⤢, which takes the focus back when the large chat closes. */
+  enlargeRef: RefObject<HTMLButtonElement | null>;
+  /** Where the page was when the large chat opened (`setEnlarged`). */
+  openedAtRef: RefObject<number>;
+  /**
+   * A step just answered (handed in, approved, sent back), until the refreshed page is in: the
+   * status and the step's own place follow it at once (the owner's walk, 18 Dec 2026: the old
+   * status and its live buttons stayed 3 to 5 seconds). Only ever set by the server's own yes, so
+   * it stands however long the page takes; while the request is on its way the button's spinner
+   * says so.
+   */
+  answered: AnsweredStep | null;
+  answer: (step: AnsweredStep) => void;
   /** Chat, whichever way this screen has it: the view on a desktop, the sheet on a phone. */
   openChat: () => void;
   /** Whether the viewer has Chat in front of them now (the view, the enlarged panel, the sheet). */
@@ -70,15 +93,20 @@ export function useTaskView(): TaskViewState {
  * back leaves the task whatever was chosen; ARCHITECTURE §14.2 d), and nothing ever switches it
  * but the viewer's tap: a refresh, an action's answer or a new comment leaves it where it is.
  * A task lands on Work (the list links carry no `tab`); a refresh or a shared link keeps the view.
- * A phone has no Chat view (Chat is a full-height sheet, a layer) and a desktop no Details view
- * (Details is the right panel): either falls back to Work there (`shownView`). A phone that
- * arrives on `?tab=chat` (a link to the conversation) opens the sheet once, over Work.
+ * A phone has no Chat view (Chat is a full-height sheet, a layer) and one column on a laptop no
+ * Details view (Details is under the work): either falls back to Work there (`shownView`). Where the
+ * right side stands beside the work, Work is always in view and `?tab=details` is what the right
+ * side shows (`TaskSideHead`). A phone that arrives on `?tab=chat` (a link to the conversation)
+ * opens the sheet once, over Work.
  */
 export function TaskViewProvider({
   unread,
   newestAt,
+  stateKey,
   children,
 }: {
+  /** The steps the task has taken as this page read them: an answered one stands until they move. */
+  stateKey: string;
   unread: number;
   /** The newest comment's time: once Chat has been open up to it, nothing is unread. */
   newestAt: string | null;
@@ -92,6 +120,15 @@ export function TaskViewProvider({
   const [enlarged, setEnlargedState] = useState(false);
   const [band, setBand] = useState<HTMLDivElement | null>(null);
   const stuck = useStuckBar(band, desktop === true);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
+  const wide = useWide(frame);
+  const enlargeRef = useRef<HTMLButtonElement>(null);
+  const openedAtRef = useRef(0);
+  // An answered step belongs to the page it was answered on: the refreshed one ends it.
+  const [answeredIn, setAnsweredIn] = useState<{ step: AnsweredStep; stateKey: string } | null>(
+    null,
+  );
+  const answered = answeredIn?.stateKey === stateKey ? answeredIn.step : null;
   // The enlarged chat returns the reader to where they were on the page (task chat height).
   const scrollAt = useRef<number | null>(null);
   useEffect(() => {
@@ -130,61 +167,129 @@ export function TaskViewProvider({
       setChatOpen,
       enlarged,
       setEnlarged: (open: boolean) => {
+        if (open) openedAtRef.current = window.scrollY;
         if (open && scrollAt.current === null) scrollAt.current = window.scrollY;
         setEnlargedState(open);
       },
       stuck,
       setBand,
+      wide,
+      setFrame,
+      enlargeRef,
+      openedAtRef,
       openChat: () => {
         if (window.matchMedia("(min-width: 768px)").matches) choose("chat");
         else setChatOpen(true);
       },
-      chatVisible: desktop === true ? view === "chat" || enlarged : desktop === false && chatOpen,
+      chatVisible:
+        desktop === true
+          ? (wide && view !== "details") || view === "chat" || enlarged
+          : desktop === false && chatOpen,
       unread: seen ? 0 : unread,
       markSeen: setSeenUpTo,
       dialog,
       setDialog,
+      answered,
+      answer: (step: AnsweredStep) => setAnsweredIn({ step, stateKey }),
     };
-  }, [view, desktop, chatOpen, enlarged, stuck, seenUpTo, newestAt, unread, dialog, pathname]);
+  }, [
+    view,
+    desktop,
+    chatOpen,
+    enlarged,
+    stuck,
+    wide,
+    seenUpTo,
+    newestAt,
+    unread,
+    dialog,
+    answered,
+    stateKey,
+    pathname,
+  ]);
 
   return <TaskViewContext.Provider value={value}>{children}</TaskViewContext.Provider>;
 }
 
 /**
  * Which views show which panel, in CSS, so the first paint is right before any JavaScript runs:
- * Work shows for Work, for Chat on a phone (the sheet is over it) and for Details on a desktop
- * (the panel is beside it); Chat's panel only on a desktop; Details always on a desktop (the right
- * panel) and for Details on a phone.
+ * Work shows for Work, for Chat on a phone (the sheet is over it), for Details on a desktop and
+ * always where the right side stands beside it; Chat's panel only on a desktop, where the right side
+ * is its place (there Details takes its turn: `TaskSideDetails`, the third panel).
  */
-const PANEL: Record<TaskView, string> = {
-  work: "hidden data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex",
-  chat: "hidden md:data-[view=chat]:flex",
-  details: "max-md:hidden max-md:data-[view=details]:flex md:flex",
-};
+const PANEL = {
+  work: "hidden data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex @min-[50rem]:flex",
+  chat: "hidden md:data-[view=chat]:flex @min-[50rem]:flex",
+} as const;
 
-/** One view's panel. `aside` for Details, which is the desktop's right panel. */
+/** The page's frame: the container the two columns are asked of. */
+export function TaskPageFrame({ children }: { children: ReactNode }) {
+  const { setFrame } = useTaskView();
+  return (
+    <div ref={setFrame} className="@container min-w-0">
+      {children}
+    </div>
+  );
+}
+
+/** The two columns' own line (`@min-[50rem]`), read from the same box: 50 times the root text size. */
+function useWide(node: HTMLDivElement | null): boolean {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    if (!node) return;
+    const read = () => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setWide(node.clientWidth >= 50 * rem);
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return wide;
+}
+
+/**
+ * The status chip: the page's own, or the one an answered step leaves, until its page is in. Drawn
+ * on the server either way (`after` holds only the steps the viewer has).
+ */
+export function TaskStatus({
+  children,
+  after,
+}: {
+  children: ReactNode;
+  after: Partial<Record<AnsweredStep, ReactNode>>;
+}) {
+  const { answered } = useTaskView();
+  const chip = answered ? after[answered] : undefined;
+  return (
+    <span data-slot="task-status" data-answered={chip ? answered : undefined}>
+      {chip ?? children}
+    </span>
+  );
+}
+
+/** One view's panel. */
 export function TaskViewPanel({
   name,
   children,
   className,
 }: {
-  name: TaskView;
+  name: keyof typeof PANEL;
   children: ReactNode;
   className?: string;
 }) {
   const { view } = useTaskView();
-  const Element = name === "details" ? "aside" : "section";
   return (
-    <Element
+    <section
       id={`task-panel-${name}`}
-      aria-label={name === "details" ? "Details" : undefined}
-      aria-labelledby={name === "details" ? undefined : `task-tab-${name}`}
+      aria-labelledby={`task-tab-${name}`}
       data-slot={`task-panel-${name}`}
       data-view={view}
       className={cn("min-w-0 flex-col gap-6", PANEL[name], className)}
     >
       {children}
-    </Element>
+    </section>
   );
 }
 
@@ -206,7 +311,8 @@ export type TaskTabsContext = {
 
 /**
  * The views' bar (decisions 27, 32): **Work · Chat · Details** on a phone, sticky under
- * the title bar, **Work · Chat** on a desktop (Details is the right panel). Each is a
+ * the title bar, **Work · Chat** on a laptop in one column (Details is under the work). Beside the
+ * right side there is no bar at all: `TaskSideHead` switches Details and Chat there. Each is a
  * 44px target; the bar scrolls sideways at large text instead of squeezing its labels (§14.2 i),
  * and nothing swipes between views (a sideways swipe is the phone's back gesture). Chat carries
  * the unread count ("Chat · 2 new"); on a phone it opens the sheet.
@@ -218,7 +324,14 @@ export type TaskTabsContext = {
  * is the chat panel's own, at its head's right end (issue #89), so Work never shows it. Nothing
  * switches by itself. A phone's bar is unchanged: no name, its own sticky place under the title bar.
  */
-export function TaskTabs({ context }: { context: TaskTabsContext }) {
+export function TaskTabs({
+  context,
+  quiet = false,
+}: {
+  context: TaskTabsContext;
+  /** A finished task nags about nothing: no "2 new" (the owner's v5.0 walk, 18 Dec 2026). */
+  quiet?: boolean;
+}) {
   const { view, choose, desktop, openChat, unread, stuck, setBand } = useTaskView();
   const bar = useRef<HTMLDivElement>(null);
   const shown = shownView(view, desktop === true);
@@ -240,7 +353,7 @@ export function TaskTabs({ context }: { context: TaskTabsContext }) {
 
   const tabs: { name: TaskView; label: string; className?: string }[] = [
     { name: "work", label: "Work" },
-    { name: "chat", label: chatLabel(unread) },
+    { name: "chat", label: chatLabel(quiet ? 0 : unread) },
     { name: "details", label: "Details", className: "md:hidden" },
   ];
 
@@ -251,7 +364,7 @@ export function TaskTabs({ context }: { context: TaskTabsContext }) {
       data-stuck={stuck ? "true" : "false"}
       // A laptop's bar sticks under the top bar with the same left edge; once stuck, a hairline
       // under it (transparent until then, so nothing moves when it sticks).
-      className="bg-background md:data-[stuck=true]:border-border sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2"
+      className="bg-background md:data-[stuck=true]:border-border sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:hidden"
     >
       <div
         ref={(element) => {

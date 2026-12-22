@@ -23,12 +23,13 @@ import {
  * The Owner's final v5.0 walk (18 Dec 2026), its fixes held in place:
  * - B2: in a narrow window (one column) the sticky Work · Chat bar stays above the action box
  *   once scrolled; Approve and Request changes never draw over it.
- * - N1: on a laptop the right column sticks below the top bar, never under it.
+ * - N1: on a laptop the right side sticks below the top bar, never under it, and never slips as the
+ *   page scrolls (the final task page, owner 22 Dec 2026).
  * - B3: a sent message shows at once as "Sending…" and the field clears, before the server answers.
  * - B4: a task whose type has no hand-in loads with nothing moving: the skeleton stops at the
  *   first block's head, and the Brief takes that slot.
- * - N2: "Edit stages" closes when the task moves on, so "Add stage" never shows under the locked
- *   note without a tap.
+ * - N2: "Edit stages" closes when the task moves on, so "Add stage" never shows on a task that is
+ *   with its reviewers without a tap.
  */
 
 const PASSWORD = "task-local-password";
@@ -138,15 +139,17 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     expect(y).toBeLessThan(barNow.y + barNow.height);
     expect(await onTopIsBar(page, now.x + now.width / 2, y), "the bar is drawn on top").toBe(true);
 
-    // N1: two columns, scrolled: the right column's first line stays below the top bar.
+    // N1: both sides, scrolled: the right one stays below the top bar, exactly where it was.
     await page.setViewportSize({ width: 1280, height: 640 });
     const side = page.locator('[data-slot="task-side"]');
     await expect(side).toHaveCSS("position", "sticky");
-    const expected = await page.evaluate(() => {
-      const root = getComputedStyle(document.documentElement);
-      return (parseFloat(root.getPropertyValue("--app-top-bar-h")) + 1) * parseFloat(root.fontSize);
-    });
-    await expect(side).toHaveCSS("top", `${expected}px`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const atTop = await box(side);
+    expect(atTop.y).toBeGreaterThan(topBarPx);
+    await page.locator('[data-slot="task-stages"] summary').click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await box(side)).toEqual(atTop);
   });
 
   test("B3: a sent message shows at once as Sending…, the field cleared, before the server answers", async ({
@@ -187,7 +190,7 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     await expect(sending).toHaveCount(0);
   });
 
-  test("N2: Edit stages closes when the task is handed in; Add stage never shows under the locked note", async ({
+  test("N2: Edit stages closes when the task is handed in; Add stage never shows on it without a tap", async ({
     page,
   }, info) => {
     const prefix = `Walk fix stages ${info.project.name} `;
@@ -198,20 +201,17 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
 
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    const fold = page.locator('[data-slot="task-stages"] summary');
+    await fold.click();
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.getByRole("button", { name: "Add stage" })).toBeVisible();
     await rpcAs(staffOf(info), PASSWORD, "task_submit_done", { task_id: taskId, note: "Done" });
-    // The page follows live (or on the next look); the locked note comes, Add stage goes.
-    await expect(async () => {
-      await page.reload();
-      await hydrated(page);
-      await expect(page.locator('[data-slot="task-stages-locked"]')).toBeVisible();
-    }).toPass();
+    // The page follows live (the hand-in tells the Owner): one row of stages again, closed.
+    await expect(page.locator('[data-slot="task-status"]')).toContainText("Needs you");
+    await expect(fold).toHaveText(/Stages\s*0 of 2 done/);
     await expect(page.getByRole("button", { name: "Add stage" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Edit stages" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    await expect(page.getByRole("button", { name: "Edit stages" })).toBeHidden();
   });
 });
 

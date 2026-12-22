@@ -1,7 +1,8 @@
 import { formatIST, formatTime, overdueWords, spanWords, toISTDate } from "@/core/time";
 
-import { isFinal, isLocked, statusLine, type ActingFor, type TaskActions } from "./task";
-import type { Task, TaskAssignee, TaskReview, TaskState, TaskSubmission } from "./types";
+import { isFinal, isLocked, type ActingFor, type TaskActions } from "./task";
+import type { Task, TaskReview, TaskState, TaskSubmission } from "./types";
+import { eventWhen } from "./upcoming";
 import { parseTaskView, TASK_VIEWS, type TaskView } from "./views";
 
 export { parseTaskView, TASK_VIEWS, type TaskView };
@@ -118,56 +119,71 @@ export function moreSteps(
   return more;
 }
 
+/** What the page's first line says of time and place (the final task page, owner 22 Dec 2026). */
+export type WhenAndWhere = {
+  /** A shoot, visit or meeting: its day and time, "Today · 10 am – 1 pm". */
+  event: string | null;
+  place: string | null;
+  /** The deadline; left out when the event ends at that very moment and nothing is late. */
+  deadline: { text: string; overdue: boolean } | null;
+  /** A completed task's day, "22 Dec", in place of a date to meet. */
+  completedOn: string | null;
+};
+
 /**
- * "What's needed from you" (decision 26): the next step in a sentence, or, when nothing waits for
- * the viewer, where the task stands. `nameOf` answers "you" for the viewer; `forName` names the
- * freelancer a coordinator acts for.
+ * The first line in the viewer's day (IST). The distance ("in 5 h", "overdue 2 h") is said only
+ * where it helps, on the day itself and once it is late: "Due tomorrow 6 pm · in 1 day" says it
+ * twice.
  */
-export function neededLine(input: {
-  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId" | "completedAt">;
-  assignees: readonly TaskAssignee[];
-  next: NextStep | null;
-  nameOf: (memberId: string) => string;
-}): string {
-  const { task, next, nameOf } = input;
-  const forName = (acting: ActingFor) => (acting.onBehalfOf ? nameOf(acting.onBehalfOf) : null);
-  if (next) {
-    switch (next.kind) {
-      case "note": {
-        const who = forName(next.acting);
-        return who
-          ? `Note it for ${who} when ${who} has seen it.`
-          : "Tap Task Noted to say you've seen it.";
-      }
-      case "start": {
-        const who = forName(next.acting);
-        return who ? `Start work for ${who} when ${who} begins.` : "Start work when you begin.";
-      }
-      case "done": {
-        const who = forName(next.acting);
-        // 6b.2: the Owner's own task completes on Done (nobody is above the Owner).
-        if (next.completes) {
-          return next.again
-            ? "Changes were asked for. Fix them, then mark it done again: that completes it."
-            : "Mark it done when the work is finished: that completes it.";
-        }
-        if (next.again) {
-          return who
-            ? `Changes were asked for. Mark it done again for ${who} once they're fixed.`
-            : "Changes were asked for. Fix them, then mark it done again.";
-        }
-        return who
-          ? `Mark it done for ${who} when the work is finished.`
-          : "Mark it done when the work is finished.";
-      }
-      case "review":
-        return next.step === "admin"
-          ? "Check the hand-in, then approve it or ask for changes."
-          : "Approve it to complete the task, or ask for changes.";
-    }
-  }
-  const status = statusLine(task, input.assignees, nameOf);
-  return isFinal(task.state) ? status : `Nothing needed from you now. ${status}`;
+export function whenAndWhere(
+  task: Pick<
+    Task,
+    "state" | "dueAt" | "eventDate" | "eventStartAt" | "eventEndAt" | "location" | "completedAt"
+  > & { heldAt?: string | null },
+  now: Date,
+): WhenAndWhere {
+  const today = toISTDate(now);
+  const event = task.eventDate
+    ? eventWhen(
+        {
+          eventDate: task.eventDate,
+          eventStartAt: task.eventStartAt,
+          eventEndAt: task.eventEndAt,
+        },
+        today,
+      )
+    : null;
+  const { label, relative, overdue } = relativeDeadline(task, now);
+  const said =
+    task.state === "completed" ||
+    (event !== null &&
+      !overdue &&
+      task.eventEndAt !== null &&
+      Date.parse(task.eventEndAt) === Date.parse(task.dueAt));
+  const near = overdue || toISTDate(task.dueAt) === today;
+  return {
+    event,
+    place: event === null ? null : (task.location?.trim() ?? null) || null,
+    deadline: said ? null : { text: relative && near ? `${label} · ${relative}` : label, overdue },
+    completedOn:
+      task.state === "completed" && task.completedAt ? formatIST(task.completedAt, "d MMM") : null,
+  };
+}
+
+/** A long brief folds to this many lines for whoever wrote it or only checks it (`TaskBriefText`). */
+const BRIEF_LINES = 4;
+
+/**
+ * Whether a brief is long enough to fold where a line holds about `perLine` characters. Two answers
+ * are asked of it, a phone's and a laptop's, before the page is drawn, so nothing moves once it is
+ * in. One line more than the fold is shown whole: "Show all" takes as much room.
+ */
+export function briefFolds(text: string, perLine: number): boolean {
+  const lines = text
+    .trim()
+    .split("\n")
+    .reduce((count, line) => count + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  return lines > BRIEF_LINES + 1;
 }
 
 // The views (27, 32) ------------------------------------------------------------------------------

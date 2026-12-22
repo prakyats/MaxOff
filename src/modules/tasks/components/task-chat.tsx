@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { getInBackground, postInBackground } from "@/core/http/background";
+import { cn } from "@/core/lib/utils";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -30,7 +31,7 @@ import { type ChatEvent, type ChatFace, type ChatMessage, mergeMessages } from "
 import { chatSpace, enlargedTitle, notedLine } from "../domain/chat-space";
 import { WRITING_AS_SELF } from "../domain/page";
 
-import { ChatFeed } from "./task-chat-feed";
+import { ChatFeed, type ChatPlace } from "./task-chat-feed";
 import { ChatComposerSkeleton } from "./task-chat-skeleton";
 import { taskReads } from "./task-reads";
 import { TaskViewPanel, useTaskView } from "./task-view";
@@ -64,14 +65,16 @@ export type ChatPerson = {
 
 /**
  * A task's Chat as a conversation (Kickoff 4 decisions 27, 28, 32; v1.8 V5b E, the approved
- * sample `docs/design/v18-task-chat-sample.html`). **Laptop** (and the task chat height sample,
- * `docs/design/v18-task-chat-height-sample.html`, owner 23 Oct): a dedicated panel under the
- * views' bar that fills the screen to its foot and scrolls inside itself, with the composer
- * pinned at its foot; as the page scrolls the header goes, the bar sticks and the panel grows to
- * fill the screen under it (`useChatSpace`); ⤢ at its head's right end enlarges it over the dimmed page (an
- * overlay layer: back, Esc and ✕ close it, the page is where it was). **Phone:** a full-height view
- * (a layer: back returns to the task, ARCHITECTURE §14.2 a) with the composer above the on-screen
- * keyboard (`visualViewport`). The feed (`ChatFeed`) is drawn in one place at a time.
+ * sample `docs/design/v18-task-chat-sample.html`). **On a laptop, beside the work** (the final task
+ * page, owner 22 Dec 2026): from 50rem of content it is the right side's, under its Details | Chat
+ * switch (`TaskSideHead`), as tall as the screen in CSS alone; before the first message it is only
+ * the box to write in. **In one column** (task chat height, owner 23 Oct): a panel under the views'
+ * bar that fills the screen to its foot; as the page scrolls the header goes, the bar sticks and the
+ * panel grows to fill the screen under it (`useChatSpace`). Either way it scrolls inside itself, the
+ * composer pinned at its foot, and ⤢ enlarges it over the dimmed page (an overlay layer: back, Esc
+ * and ✕ close it, and the page and the reader's place in the chat are where they were). **Phone:** a
+ * full-height view (a layer: back returns to the task, ARCHITECTURE §14.2 a) with the composer above
+ * the on-screen keyboard (`visualViewport`). The feed (`ChatFeed`) is drawn in one place at a time.
  *
  * **Fast (V5b E item 7):** the page holds the latest 50 messages; "Load earlier" reads the page
  * before the oldest held (`/api/tasks/comments`, keyset). Every page held is kept, so a refresh
@@ -131,6 +134,10 @@ export function TaskChat({
     chatVisible,
     unread,
     markSeen,
+    wide,
+    view,
+    enlargeRef,
+    openedAtRef,
   } = useTaskView();
   const keyboard = useKeyboard();
   // The draft lives here, outside the sheet and the lazy composer: a back keeps what was typed.
@@ -210,10 +217,15 @@ export function TaskChat({
 
   const phone = desktop === false;
   // The laptop's ⤢: the feed and the composer move into the large panel while it is open (the
-  // feed is drawn in one place at a time).
+  // feed is drawn in one place at a time), and the reader's place moves with them.
   const big = desktop === true && enlarged;
+  const placeRef = useRef<ChatPlace | null>(null);
+  // Nobody has written yet: beside the work only the box to write in, never a tall empty panel
+  // (the large chat and a phone say it is empty).
+  const bare = held.length === 0 && sending.length === 0;
   const feed = (
     <ChatFeed
+      placeRef={placeRef}
       messages={held}
       events={events}
       more={more}
@@ -223,6 +235,7 @@ export function TaskChat({
       earlierError={earlierError}
       onLoadEarlier={loadEarlier}
       sending={sending}
+      className={cn(bare && !big && "@min-[50rem]:hidden")}
     />
   );
   const composer = (
@@ -238,32 +251,41 @@ export function TaskChat({
       onSending={showSending}
     />
   );
-  // The large chat has no Radix trigger, so focus is handed back to ⤢ by hand on closing.
-  const enlargeRef = useRef<HTMLButtonElement>(null);
-  const openedAt = useRef(0);
+  // The large chat has no Radix trigger, so focus is handed back to ⤢ by hand on closing: the
+  // right side's own, or this panel's head in one column.
+  const headEnlargeRef = useRef<HTMLButtonElement>(null);
   const typing = isKeyboardOpen(keyboard);
-  const [spaceRef, panelRef] = useChatSpace(desktop === true && chatVisible && !big);
+  // Beside the work the panel's height is the right side's (CSS); in one column it is measured.
+  const [spaceRef, panelRef] = useChatSpace(desktop === true && !wide && chatVisible && !big);
 
   return (
     <>
-      <TaskViewPanel name="chat" className="gap-0 @max-[56rem]:order-2">
+      <TaskViewPanel
+        name="chat"
+        className={cn(
+          "gap-0 @max-[50rem]:order-2 @min-[50rem]:min-h-0 @min-[50rem]:flex-1",
+          view === "details" && "@min-[50rem]:hidden",
+        )}
+      >
         {/* The room the page keeps for the panel once the bar is stuck (`useChatSpace`). */}
-        <div ref={spaceRef} data-slot="task-chat-space" className="flex min-w-0 flex-col">
+        <div
+          ref={spaceRef}
+          data-slot="task-chat-space"
+          className="flex min-w-0 flex-col @min-[50rem]:min-h-0 @min-[50rem]:flex-1"
+        >
           <div
             ref={panelRef}
             data-slot="task-chat-panel"
-            className="bg-card border-border shadow-raised rounded-sheet flex h-[max(20rem,calc(100dvh-22rem))] min-h-0 min-w-0 flex-col overflow-hidden border"
+            data-bare={bare ? "true" : "false"}
+            className="bg-card border-border shadow-raised rounded-sheet flex h-[max(20rem,calc(100dvh-22rem))] min-h-0 min-w-0 flex-col overflow-hidden border @min-[50rem]:h-auto @min-[50rem]:flex-1 @min-[50rem]:rounded-none @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:shadow-none"
           >
             {phone ? null : (
               <>
                 <ChatHead
                   people={people}
                   stuck={stuck}
-                  enlargeRef={enlargeRef}
-                  onEnlarge={() => {
-                    openedAt.current = window.scrollY;
-                    setEnlarged(true);
-                  }}
+                  enlargeRef={headEnlargeRef}
+                  onEnlarge={() => setEnlarged(true)}
                 />
                 {big ? (
                   <div className="min-h-0 flex-1" />
@@ -272,7 +294,10 @@ export function TaskChat({
                     {feed}
                     <div
                       data-slot="task-chat-composer-row"
-                      className="bg-card border-t px-3 pt-2.5 pb-2"
+                      className={cn(
+                        "bg-card border-t px-3 pt-2.5 pb-2 @min-[50rem]:pb-2.5",
+                        bare && "@min-[50rem]:border-t-0",
+                      )}
                     >
                       {composer}
                     </div>
@@ -294,11 +319,11 @@ export function TaskChat({
           data-slot="task-chat-enlarged"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            enlargeRef.current?.focus({ preventScroll: true });
+            (wide ? enlargeRef : headEnlargeRef).current?.focus({ preventScroll: true });
             // Closed where the page was, however it closed (back, Esc, ✕): the inline chat sizes
             // itself again as the feed moves back, and for a frame the page can be too short to
             // keep the place (v5.0 layout's shorter main column).
-            const top = openedAt.current;
+            const top = openedAtRef.current;
             requestAnimationFrame(() =>
               requestAnimationFrame(() => window.scrollTo({ top, behavior: "instant" })),
             );
@@ -393,11 +418,11 @@ function ChatFaces({ people }: { people: ChatPerson[] }) {
 }
 
 /**
- * The laptop panel's head (the sample): the people's photos, their names, who sees the chat, and
- * at its right end ⤢ (44 px, neutral), which enlarges the chat over the dimmed page; it lives here,
- * not on the Work | Chat bar, so it shows only while Chat is open (issue #89). The large chat
- * returns focus to it on closing. Once the bar is stuck and the People card has scrolled away with
- * the header, the names carry its key line ("Asha · Noted"; task chat height).
+ * The panel's head on a laptop in one column (the sample): the people's photos, their names, who
+ * sees the chat, and at its right end ⤢ (44 px, neutral), which enlarges the chat over the dimmed
+ * page; it lives here, not on the Work | Chat bar, so it shows only while Chat is open (issue #89).
+ * The large chat returns focus to it on closing. Once the bar is stuck and the header has scrolled
+ * away, the names carry who has noted it ("Asha · Noted"; task chat height).
  */
 function ChatHead({
   people,
@@ -415,7 +440,8 @@ function ChatHead({
     <div
       data-slot="task-chat-head"
       // The 44 px ⤢ sets the head's height (56 px, as the two lines with their padding did).
-      className="border-border flex min-w-0 items-center gap-2.5 border-b py-1.5 pr-1.5 pl-4"
+      // Beside the work the right side has its own head (`TaskSideHead`).
+      className="border-border flex min-w-0 items-center gap-2.5 border-b py-1.5 pr-1.5 pl-4 @min-[50rem]:hidden"
     >
       <ChatFaces people={people} />
       <div className="flex min-w-0 flex-1 flex-col">
