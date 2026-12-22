@@ -109,7 +109,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button.',
+                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent · Thu 8”, or a task and its deadline (“Due today, 6 pm”). When one tap can decide it, Approve is at the end of the line; › means you decide after opening it. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last.',
                 shot: "owner/today",
               },
               'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
@@ -140,13 +140,13 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“Present · started 10:12 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
+              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“31 min late · started 10:31 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
-              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant. Someone with several days waiting is one line, with Review.",
+              "Tap Approve to decide at once. Extra work, an expense and someone with several days waiting have › instead: tap the line and decide there.",
               'Routine days come together as one line, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
-              "Tap anywhere else on a line to open the full review; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
+              "Tap anywhere else on a line to see everything about it, with the same Approve; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),
             next(
               "After Approve, a 6-second Undo appears, for one line or for the routine days together.",
@@ -224,15 +224,15 @@ export const OWNER_GUIDE: Guide = {
           summary: "Only you decide attendance. Approve it, or correct it.",
           blocks: [
             text(
-              `Attendance days sit under "Attendance" on Approvals. With two or more waiting, "Approve all" is the green button. A single day's Approve is green only when nothing else waits on Approvals; beside other groups it is plain, so there is never more than one green button.`,
+              'Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent · Thu 8”, “31 min late · Fri 9”, “Day off worked · Sun 11”).',
             ),
             steps(
               "Open Approvals.",
               {
-                text: "Tap Approve (highlighted) on a day, or Review to see it first.",
+                text: "Tap Approve (highlighted) on a day, or tap its line to see it first.",
                 shot: "owner/approvals",
               },
-              'The review shows the person\'s week (this day marked), their comp leave and any note, ready as it opens. Tap Approve there, or "Correct…" if the day was something else.',
+              'It opens with when they started, their week (this day marked), their comp leave and any note, and says "Absent (proposed)" when MaxOff proposed it because nobody signed in. Tap Approve there, or "Correct…" if the day was something else.',
             ),
             next(
               "Original records are never overwritten: a correction is kept beside the original.",
@@ -253,12 +253,12 @@ export const OWNER_GUIDE: Guide = {
             steps(
               "Open Approvals.",
               {
-                text: 'Read the row under "Leaving early" (highlighted): "Sample Admin · leave at 4:30 pm", the reason and how long it has waited.',
+                text: 'Read the row under "Leaving early" (highlighted): "Kiran · 4:30 pm · waiting 12 min", with the reason under it.',
                 shot: "owner/early-leave",
               },
               'Tap "Approve": their day ends at the time they asked. Or tap "Stay": they carry on until their end time and are reminded then.',
               {
-                text: 'With no answer after 30 minutes they may end their day. It then waits under "Left early, not answered" (highlighted; "Sample Member · ended 4:05 pm"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.',
+                text: 'With no answer after 30 minutes they may end their day. It then waits under "Left early, not answered" (highlighted; "Kiran · Ended 4:05 pm"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.',
                 shot: "owner/left-early-unanswered",
               },
             ),
@@ -295,16 +295,22 @@ export const OWNER_GUIDE: Guide = {
           title: "Decide a leave request",
           summary: "Approve it, or reject it with a reason.",
           blocks: [
-            text('Leave requests sit under "Leave" on Approvals. Only you decide them.'),
-            steps("Open Approvals and find the request under Leave.", "Tap Approve to accept it.", {
-              text: 'To refuse, tap Review, then "Reject…" (highlighted).',
-              shot: "owner/leave-review",
-            }),
+            text(
+              'Leave requests sit under "Leave" on Approvals: the name and the dates (“Mon 12 – Wed 14”, “Morning off · Thu 15”). Only you decide them.',
+            ),
+            steps(
+              "Open Approvals and find the request under Leave.",
+              "Tap Approve to accept it, or tap its line to read the full dates and the reason first. Approve is there too.",
+              {
+                text: 'To refuse, tap the line, then "Reject…" (highlighted).',
+                shot: "owner/leave-review",
+              },
+            ),
             next(
-              "Approve gives a 6-second Undo. The review also links to the person's leave page.",
+              "Approve gives a 6-second Undo. The opened request also links to the person's leave page.",
             ),
             text(
-              'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off, such as "Half day · comp · afternoon off".',
+              'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off; one that uses comp leave says so too, such as "Half day · comp (afternoon off)".',
             ),
             note("A reason is required to reject a request."),
           ],
@@ -314,20 +320,20 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-extra-work",
           title: "Turn extra work into comp leave",
-          summary: "Review the note, then grant a day, half a day, or none.",
+          summary: "Read the note, then grant a day, half a day, or none.",
           blocks: [
             text(
               'When someone works on a day off they leave an extra-work note. It appears under "Extra work" on Approvals.',
             ),
             steps(
-              "Open Approvals and tap Review on the note.",
-              'Choose "Grant 1 day of comp leave", "Grant ½ day of comp leave" or "No comp leave".',
+              "Open Approvals and tap the note's line (“Overtime 2 h · Sun 11”) to read it.",
+              'Tap "Decide…", then choose "Grant 1 day of comp leave", "Grant ½ day of comp leave" or "No comp leave".',
               'Tap "Grant comp leave", or "Mark reviewed" if you chose none.',
             ),
             next(
               'Granting adds comp leave for the person. "Mark reviewed" closes the note with none.',
             ),
-            note("The note has no Approve button, because you choose what it earns."),
+            note("Its line ends in › instead of Approve, because you choose what it earns."),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
           keywords: ["extra work", "comp leave", "overtime", "day off"],
@@ -341,9 +347,9 @@ export const OWNER_GUIDE: Guide = {
               'Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".',
             ),
             steps(
-              "Open Approvals and find the claim under Expenses.",
-              "Tap Approve, or Review to look first.",
-              'To refuse, tap Review, then "Reject…". A reason is required.',
+              "Open Approvals and tap the claim under Expenses (“₹385 · Food”): its day, the note and the receipt photo open.",
+              "Tap Approve.",
+              'To refuse, tap "Reject…". A reason is required.',
             ),
             next("Approve gives a 6-second Undo."),
             text(
@@ -579,7 +585,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files").',
+              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. A task waiting for you lists its files by name on Approvals and Today too: tap its line, then a file to open it in Drive.',
             },
             {
               kind: "steps",
@@ -814,7 +820,10 @@ export const OWNER_GUIDE: Guide = {
           summary: "One grouped list of everything waiting for you.",
           blocks: [
             text(
-              `There are no tabs. Everything waiting for your decision is on one screen, oldest first, in groups: Attendance, Leave, Extra work, Expenses and ${CREW} tasks. When nothing waits, it says "Nothing waiting. You're clear."`,
+              `There are no tabs. Everything waiting for your decision is on one screen, oldest first, in groups: Leaving early, Attendance, Leave, Extra work, Expenses and ${CREW} tasks, each with how many wait. On a laptop the people are on the left, expenses and ${CREW} tasks on the right. When nothing waits, it says "Nothing waiting. You're clear."`,
+            ),
+            text(
+              'Each line is a name and the one fact that decides it: a day, the dates, the hours, the amount, a deadline. Tap the line for the rest. A group of five or more shows its oldest three; "Show all 14" opens the others in place.',
             ),
             note("Client deliverables are not decided here. Mark them done on the project itself."),
           ],
@@ -823,11 +832,11 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-review-approve",
-          title: "Review or approve a row",
+          title: "Approve a row, or open it first",
           summary: "Approve in one tap, with a 6-second Undo.",
           blocks: [
             text(
-              'Each row has Review and Approve (quiet outlines; the group\'s one green button is "Approve all N", or the row\'s own Approve when it is the only one waiting). Colours mean one thing everywhere: green approves or marks done, red ends or cancels something for good, and the plain solid button saves or creates. Under the name it says what is waiting, the person\'s note for an attendance day, and how long it has waited ("Waiting 2 days": an amber dot from a day, red from three), as on Today. The state is a chip on the right.',
+              'Approve at the end of a line decides it at once. Extra work and expenses have › instead: you decide them after opening. How long something has waited shows only from a day ("Waiting 2 days": an amber dot, red from three), as on Today. Colours mean one thing everywhere: green approves or marks done, red ends or cancels something for good, and the plain solid button saves or creates.',
             ),
             steps(
               "Open Approvals.",
@@ -835,11 +844,14 @@ export const OWNER_GUIDE: Guide = {
                 text: "Tap Approve (highlighted) to decide at once.",
                 shot: "owner/approvals",
               },
-              "Tap Review to see the details first. The sheet offers the extra actions for that kind of item.",
+              "Or tap the line to see everything about it. Its panel has the green Approve and the other choices for that kind of item. Back returns you to the same place.",
             ),
             next("A toast appears with Undo. You have 6 seconds to take it back."),
             note(
-              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and, for tasks, "Open the task", "Request changes…" and a green Approve, which closes the sheet with the same Undo.',
+              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists its files by name (tap one to open it in Drive), with "Open the task" and "Request changes…". Approve closes the panel with the same 6-second Undo.',
+            ),
+            note(
+              'If a task\'s panel says "Couldn\'t load the files.", the signal dropped: tap "Try again". You can still decide.',
             ),
           ],
           keywords: ["approve", "undo", "review", "reject"],
@@ -847,22 +859,22 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-approve-all",
           title: "Approve a whole group",
-          summary: "Approve all N at once. There is no undo.",
+          summary: "Approve a whole group at once. There is no undo.",
           blocks: [
             steps(
               "Open Approvals and find a group with more than one row.",
               {
-                text: 'Tap the green "Approve all N".',
+                text: 'Tap "Approve all…" beside its heading. The group opens, so you can see every row.',
                 shot: "owner/approve-all",
               },
-              "Confirm when asked.",
+              "Confirm when asked: the button says how many.",
             ),
             next('The confirmation says: "There is no undo for approving all at once."'),
             note(
               "Use it only when you have looked at the group. For anything you are unsure of, approve rows one at a time so you keep the Undo.",
             ),
             note(
-              'Attendance is different, as on Today: its button is "Approve all N on-time days…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve N days", and you can Undo for 6 seconds. A proposed absence, a late start, a half day or any other day stays its own row with Approve and Review. With fewer than two on-time days there is no Approve all.',
+              'Attendance is different, as on Today: its button is "Approve 5 on time…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve 5 days", and you can Undo for 6 seconds. An absence, a late start, a half day or any other day is approved on its own line. With fewer than two on-time days the button isn\'t there.',
             ),
           ],
           keywords: ["bulk", "approve all", "undo", "on time", "attendance"],

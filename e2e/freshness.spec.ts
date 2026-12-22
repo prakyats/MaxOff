@@ -12,6 +12,7 @@ import {
   serviceSelect,
   storageStateFor,
   taskTypeId,
+  unfoldApprovals,
   USERS,
 } from "./helpers";
 import { promptSnoozeKey } from "../src/modules/attendance/domain/prompt";
@@ -208,6 +209,8 @@ test.describe("another person's change", () => {
     await rpcAs(USERS.staff.email, USERS.staff.password, "task_submit_done", { task_id: taskId });
 
     await page.reload();
+    await hydrated(page);
+    await unfoldApprovals(page);
     await expect(shown(page, title)).toBeVisible();
     await drillIn(page, `/tasks/${taskId}`);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();

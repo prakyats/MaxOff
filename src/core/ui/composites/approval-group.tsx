@@ -1,12 +1,13 @@
 "use client";
 
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
 import type { Result } from "@/core/errors/result";
-import type { StatusTone } from "@/core/lib/status-tones";
 import { cn } from "@/core/lib/utils";
 import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
@@ -16,50 +17,34 @@ import { describeError } from "@/core/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
 import {
+  APPROVAL_LIST,
+  APPROVAL_LIST_ACTION,
+  APPROVAL_LIST_HEADING,
   APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
   APPROVAL_ROW_WORDS,
   APPROVAL_ROW_WRAP,
+  APPROVAL_SHOW_ALL,
   CARD_ROW_TRAILING,
   LIST_ROW_MIN_H,
 } from "./row-metrics";
 import { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
 import { StatusBadge } from "./status-badge";
 
-/**
- * How many groups on the screen have something waiting (Approvals sets it; no provider is one).
- * The colour rule is one solid commit per layer (ARCHITECTURE §14.1): a group's one waiting row
- * carries the solid Approve only when it is the screen's only group with rows, so two one-row
- * groups, or one beside another group's "Approve all", never show two solids side by side.
- */
-const ApprovalGroupsShown = createContext(1);
-
-export function ApprovalScreen({ groups, children }: { groups: number; children: ReactNode }) {
-  return <ApprovalGroupsShown value={groups}>{children}</ApprovalGroupsShown>;
-}
-
-/**
- * How many groups on the screen have rows (`ApprovalScreen`), for a group drawn outside
- * `ApprovalGroup` (v1.9 W4's early leave): its one row's Approve is solid only when it is alone.
- */
-export function useApprovalGroupsShown(): number {
-  return use(ApprovalGroupsShown);
-}
+/** The Owner's Approvals shows a long group's oldest three, then "Show all n" (owner 22 Dec 2026). */
+const LIST_ROWS = 3;
 
 /** One row waiting for a decision: what it is, whose, and where it stands. */
 export type ApprovalRow = {
   id: string;
   title: string;
   /**
-   * The second line. In `layout="rows"` the row's one fact, what and when ("Absent (proposed) · Thu
-   * 8 Oct"): short by design.
+   * The second line. In the Owner's rows (`list`, `rows`) the row's one fact, what and when ("Absent ·
+   * Thu 8 Oct"): short by design.
    */
   subtitle: string;
-  /** The dot's status key and the word beside it (a dot plus a word, never colour alone). */
-  status: string;
-  statusLabel: string;
-  /** Overrides the status key's tone, e.g. an on-time Present waiting for the Owner (v4.7.2). */
-  statusTone?: StatusTone | undefined;
+  /** An Admin's row (`group`): where it stands, a dot's status key and its word. */
+  chip?: { status: string; label: string };
   /** The Undo toast's text, e.g. "Approved Asha's present". */
   approvedLabel: string;
   /** A marker beside the status, e.g. a task's unread comments (Kickoff 4 decision 28). */
@@ -80,13 +65,22 @@ export type ApprovalRow = {
 export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
 
 /**
- * One group of the Approvals screen (PRODUCT "Approvals", WORKFLOWS §1 "Settled in 2.4"). Two
- * actions per row, never more, both quiet outlines: **Approve** and **Review** (everything that
- * needs thought opens the module's sheet). The header carries **Approve all N**, the screen's one
- * solid button (C2, ADR-0015: one solid per layer, never one repeated down a list). A group whose
- * decisions all need thought (Extra work, 3b.2: grant ½ or 1 day, or none) passes no `approve`
- * and offers Review alone, with no Approve all.
+ * One group of the Approvals screen (PRODUCT "Approvals", WORKFLOWS §1 "Settled in 2.4"), in the three
+ * places something waits for a decision:
  *
+ * - **`layout="list"`, the Owner's Approvals** (owner 22 Dec 2026, the calm rows): the heading with its
+ *   count, then **one line a row**, a name and its one fact (`CompactLine`). A tap on the line opens the
+ *   review, where the rest is; the one outlined button is **Approve**. A group whose decisions all need
+ *   thought (Extra work, Expenses) passes no `approve`, and its rows end in ›. More than four rows show
+ *   the oldest three, then **Show all n**, in place. "Approve all…" is a quiet button beside the
+ *   heading: nothing on the page is solid, the one solid Approve is in the panel.
+ * - **`layout="rows"`, the Owner's Today** (owner 2026-10-09): the same rows as `<li>`s for a list the
+ *   caller draws, so every group's rows share one list with no headings. No Approve all.
+ * - **`layout="group"`, an Admin's Approvals**: every detail in the row and two actions, **Review** and
+ *   **Approve** ("admins are supposed to approve only the tasks", owner 22 Dec 2026). The heading's
+ *   **Approve all n** is the screen's one solid button (C2, ADR-0015); a single waiting row carries it.
+ *
+ * In all three:
  * - A single Approve fades the row in place and shows a 6-second Undo: the send is delayed
  *   (`DelayedSends`), and flushed at once when the page is hidden, left or unmounted. A send
  *   that fails puts the row back with its message.
@@ -95,13 +89,6 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  *
  * Rows stay where they are until the server's refreshed list arrives, so nothing reshuffles
  * under the thumb; the waiting count is announced politely.
- *
- * **`layout="rows"`** (the Owner's Today, owner 2026-10-09; calmer since 22 Dec 2026): the same rows
- * and the same Approve (the 6-second Undo, the delayed send) as compact list items for a list the
- * caller draws, so every group's rows share one list with no headings: a name and its one fact
- * (`CompactLine`), and **one** outlined button: Approve, or Review when the group has no Approve
- * (its decision needs the review). A tap on the row opens the review, where the rest is. No Approve
- * all.
  */
 export function ApprovalGroup<T>({
   id,
@@ -112,8 +99,8 @@ export function ApprovalGroup<T>({
   approveAll,
   onApproved,
   onReview,
-  layout = "group",
-  kind,
+  layout,
+  kind = "",
   byPerson = true,
   approveHandle,
   onIntent,
@@ -137,11 +124,11 @@ export function ApprovalGroup<T>({
   /** Runs when a single approval has been recorded (e.g. to show kept dates). */
   onApproved?: (id: string, data: T) => void;
   onReview: (id: string) => void;
-  /** `rows`: only the rows, as `<li>`s for the caller's list (the Owner's Today). */
-  layout?: "group" | "rows";
-  /** The rows' kind label in `layout="rows"`: "Leave", "Expense"; "" for none. */
+  /** The Owner's Approvals, the Owner's Today (only the rows, for the caller's list), an Admin's. */
+  layout: "list" | "rows" | "group";
+  /** The rows' kind label in `layout="rows"`, with no heading over them: "Leave", "Expense". */
   kind?: string;
-  /** Titled by a person's name (`layout="rows"`; false for tasks, titled by the work). */
+  /** The Owner's rows are titled by a person's name (false for tasks, titled by the work). */
   byPerson?: boolean;
   /**
    * Filled with "approve this row" while the group is on screen, so a Review sheet's Approve
@@ -154,8 +141,8 @@ export function ApprovalGroup<T>({
    */
   onIntent?: (id: string) => void;
   /**
-   * In place of "Approve all n": the group's own batch control (Approvals → Attendance, v4.7.2:
-   * "Approve all n on-time days…", the Owner's Today rule). It decides itself when it shows.
+   * In place of "Approve all…": the group's own batch control (Approvals → Attendance, v4.7.2:
+   * "Approve 5 on time…", the Owner's Today rule). It decides itself when it shows.
    */
   headerAction?: ReactNode;
   /** Rows a batch outside the group holds (approved, waiting out its Undo): shown faded. */
@@ -168,6 +155,10 @@ export function ApprovalGroup<T>({
     : heldHere;
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [confirmAll, setConfirmAll] = useState(false);
+  // `list`: a long group opens folded. One shown in full stays so while the screen is open: a request
+  // that arrives meanwhile never folds rows away under the thumb.
+  const [unfolded, setUnfolded] = useState(rows.length <= LIST_ROWS + 1);
+  const listRef = useRef<HTMLUListElement>(null);
   const router = useRouter();
 
   // The latest callbacks, for sends that fire after a re-render or while unmounting.
@@ -275,29 +266,95 @@ export function ApprovalGroup<T>({
   }
 
   if (rows.length === 0) return null;
-  if (layout === "rows") {
-    return (
-      <>
-        {rows.map((row) => (
-          <CompactRow
-            key={row.id}
-            row={row}
-            group={id}
-            kind={kind ?? heading}
-            byPerson={byPerson}
-            held={held.has(row.id)}
-            error={errors[row.id]}
-            onReview={() => onReview(row.id)}
-            onApprove={approve ? () => approveOne(row) : null}
-            onIntent={onIntent ? () => onIntent(row.id) : undefined}
-          />
-        ))}
-      </>
-    );
-  }
+  const compactRow = (row: ApprovalRow) => (
+    <CompactRow
+      key={row.id}
+      row={row}
+      group={id}
+      // Under its own heading a row never repeats the kind.
+      kind={layout === "rows" ? kind : ""}
+      byPerson={byPerson}
+      held={held.has(row.id)}
+      error={errors[row.id]}
+      onReview={() => onReview(row.id)}
+      onApprove={approve ? () => approveOne(row) : null}
+      onIntent={onIntent ? () => onIntent(row.id) : undefined}
+    />
+  );
+  if (layout === "rows") return <>{rows.map(compactRow)}</>;
+
   const headingId = `approvals-${id}-heading`;
   const count = waiting.length;
-  const groupsShown = use(ApprovalGroupsShown);
+  // Never one row alone behind "Show all n".
+  const folds = !unfolded && rows.length > LIST_ROWS + 1;
+
+  /** The rest of the rows, in place; the first of them takes the focus its button leaves. */
+  function showAll() {
+    flushSync(() => setUnfolded(true));
+    listRef.current
+      ?.querySelectorAll<HTMLButtonElement>('[data-slot="approval-row-open"]')
+      [LIST_ROWS]?.focus({ preventScroll: true });
+  }
+
+  const confirm = (
+    <ConfirmDialog
+      open={confirmAll}
+      onOpenChange={setConfirmAll}
+      title={`Approve all ${count} ${count === 1 ? noun.one : noun.other}?`}
+      description="Each is approved as it was sent. There is no undo for approving all at once."
+      confirmLabel={`Approve ${count}`}
+      approve
+      onConfirm={approveEveryone}
+    />
+  );
+
+  if (layout === "list") {
+    return (
+      <section aria-labelledby={headingId} data-slot="approval-group" data-group={id}>
+        <ApprovalListHeading id={headingId} heading={heading} count={count}>
+          {count > 1 && approve && approveAll ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              commits
+              opens
+              className={APPROVAL_LIST_ACTION}
+              onClick={() => {
+                // What is approved is on screen, and so is any row that could not be.
+                setUnfolded(true);
+                setConfirmAll(true);
+              }}
+            >
+              Approve all…
+            </Button>
+          ) : (
+            // Its own rule for when it shows (it may hold rows of its own while its Undo runs).
+            headerAction
+          )}
+        </ApprovalListHeading>
+        <ul ref={listRef} className={APPROVAL_LIST}>
+          {(folds ? rows.slice(0, LIST_ROWS) : rows).map(compactRow)}
+          {folds ? (
+            <li>
+              <button
+                type="button"
+                data-slot="approval-show-all"
+                onClick={showAll}
+                className={cn(
+                  "pressable-row focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+                  APPROVAL_SHOW_ALL,
+                )}
+              >
+                Show all {count}
+                <ChevronDownIcon aria-hidden className="text-faint size-4 shrink-0" />
+              </button>
+            </li>
+          ) : null}
+        </ul>
+        {confirm}
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby={headingId} data-slot="approval-group" data-group={id}>
@@ -322,7 +379,6 @@ export function ApprovalGroup<T>({
             Approve all {count}
           </Button>
         ) : (
-          // Its own rule for when it shows (it may hold rows of its own while its Undo runs).
           (headerAction ?? null)
         )}
       </div>
@@ -374,25 +430,21 @@ export function ApprovalGroup<T>({
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2 *:flex-1 md:*:flex-none">
-                <StatusBadge
-                  status={isHeld ? "approved" : row.status}
-                  label={isHeld ? "Approved" : row.statusLabel}
-                  {...(!isHeld && row.statusTone ? { tone: row.statusTone } : {})}
-                  className="max-w-full flex-none! self-center"
-                />
+                {row.chip ? (
+                  <StatusBadge
+                    status={isHeld ? "approved" : row.chip.status}
+                    label={isHeld ? "Approved" : row.chip.label}
+                    className="max-w-full flex-none! self-center"
+                  />
+                ) : null}
                 <Button variant="secondary" onClick={() => onReview(row.id)} disabled={isHeld}>
                   Review
                 </Button>
                 {approve ? (
-                  // PP-approvals-1: a group's one waiting row carries its solid Forest Approve;
-                  // with two or more, "Approve all n" above is the solid one. Only when it is
-                  // the screen's one group with rows (`ApprovalScreen`): one solid per layer.
+                  // PP-approvals-1: the one waiting row carries its solid Forest Approve; with two
+                  // or more, "Approve all n" above is the solid one (one solid per layer).
                   <Button
-                    variant={
-                      count === 1 && rows.length === 1 && groupsShown === 1
-                        ? "approve"
-                        : "secondary"
-                    }
+                    variant={count === 1 && rows.length === 1 ? "approve" : "secondary"}
                     commits
                     onClick={() => approveOne(row)}
                     disabled={isHeld}
@@ -405,27 +457,55 @@ export function ApprovalGroup<T>({
           );
         })}
       </ul>
-      <ConfirmDialog
-        open={confirmAll}
-        onOpenChange={setConfirmAll}
-        title={`Approve all ${count} ${count === 1 ? noun.one : noun.other}?`}
-        description="Each is approved as it was sent. There is no undo for approving all at once."
-        confirmLabel={`Approve ${count}`}
-        approve
-        onConfirm={approveEveryone}
-      />
+      {confirm}
     </section>
   );
 }
 
 /**
- * One waiting item as a compact row (`layout="rows"`): the row itself opens the review; the one
- * button beside it approves (with Undo), or is Review when the decision needs it. The words are
- * `CompactLine`'s: the name or title, its one fact ("Absent (proposed) · Thu 8 Oct"), and from a day
- * how long it has waited ("Waiting 1 day" amber, red from three). The button is the neutral outline
- * in every row, Approve and Review alike (§14.1: no solid button repeated down a list). At the
- * default text size the row is `APPROVAL_ROW_MIN_H` tall, so the loading screen traces it
- * (`ApprovalRowsSkeleton`).
+ * A group's heading on the Owner's Approvals: "Attendance · 14" and its quiet batch button. Under
+ * large system text the button drops below the heading (§14.2 i).
+ */
+export function ApprovalListHeading({
+  id,
+  heading,
+  count,
+  children,
+}: {
+  id: string;
+  heading: string;
+  count: number;
+  /** "Approve all…", when the group has one. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className={APPROVAL_LIST_HEADING}>
+      <h2 id={id} className="text-sm font-medium">
+        {heading}
+        <span aria-hidden className="text-muted-foreground font-normal">
+          {" · "}
+        </span>
+        <span
+          className="text-muted-foreground font-normal tabular-nums"
+          aria-live="polite"
+          data-slot="approval-count"
+        >
+          {count}
+        </span>
+        <span className="sr-only"> waiting</span>
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * One waiting item as the Owner's row (`list`, `rows`): the row itself opens the review; the one button
+ * beside it approves (with Undo). When the decision needs the review there is no button and the row
+ * ends in ›. The words are `CompactLine`'s: the name or title, its one fact ("Absent · Thu 8 Oct"), and
+ * from a day how long it has waited ("Waiting 1 day" amber, red from three). Approve is the neutral
+ * outline in every row (§14.1: no solid button repeated down a list). At the default text size the row
+ * is `APPROVAL_ROW_MIN_H` tall, so the loading screen traces it (`ApprovalRowsSkeleton`).
  */
 function CompactRow({
   row,
@@ -453,10 +533,12 @@ function CompactRow({
     <li
       data-slot="approval-row"
       data-group={group}
+      data-member={row.avatar?.id}
       data-state={held ? "approved" : "waiting"}
       {...intentHandlers(onIntent)}
       className={cn(
-        "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
+        "flex min-w-0 items-center gap-x-3 transition-opacity duration-300",
+        onApprove && "pr-4",
         APPROVAL_ROW_MIN_H,
         APPROVAL_ROW_WRAP,
         held && "opacity-50",
@@ -470,6 +552,7 @@ function CompactRow({
         className={cn(
           "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_WORDS,
+          !onApprove && "pr-4",
         )}
       >
         <CompactLine
@@ -482,9 +565,8 @@ function CompactRow({
           waiting={waiting}
           person={byPerson}
         />
+        {onApprove ? null : <ChevronRightIcon aria-hidden className="text-faint size-4 shrink-0" />}
       </button>
-      {/* Approve keeps `commits` (it waits for a connection) but looks like Review: one outlined
-          neutral button per row. */}
       {onApprove ? (
         <Button
           variant="secondary"
@@ -495,16 +577,7 @@ function CompactRow({
         >
           Approve
         </Button>
-      ) : (
-        <Button
-          variant="secondary"
-          onClick={onReview}
-          disabled={held}
-          className={APPROVAL_ROW_BUTTON}
-        >
-          Review
-        </Button>
-      )}
+      ) : null}
     </li>
   );
 }

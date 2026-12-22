@@ -9,6 +9,8 @@ import {
   holdNextRefresh,
   hydrated,
   memberIdOf,
+  openApprovals,
+  openReview,
   pageHeader,
   removeClientFixture,
   removeTasksTitled,
@@ -689,21 +691,21 @@ test.describe("the Owner's Today (6.2)", () => {
       for (const row of measured) {
         // The kind's words. v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"),
         // first. An attendance day, extra work and a task have none: their own words say it ("Absent
-        // (proposed) · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
+        // · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
         expect(["Leaving early", "Left early", "", "Leave", "Expense"]).toContain(row.kind);
-        // One button: Approve, or Review where the decision needs the review (as on Approvals).
-        // Outlined and neutral in every row, Approve and Review alike: no solid button repeated
-        // down the list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
-        expect(row.buttons).toHaveLength(1);
+        // One button, Approve, outlined and neutral in every row: no solid button repeated down the
+        // list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone. Where the
+        // decision needs the review there is none: the row opens it, and ends in › (owner 22 Dec 2026).
         const [button] = row.buttons;
-        expect(button?.label).toBe(
-          row.group === "extra-work" || row.group === "expenses" ? "Review" : "Approve",
-        );
-        expect(button?.variant).toBe("secondary");
-        if (isPhone(info)) {
-          expect(button?.height ?? 0, `${button?.label} is a 44px target`).toBeGreaterThanOrEqual(
-            44,
-          );
+        if (row.group === "extra-work" || row.group === "expenses") {
+          expect(row.buttons).toEqual([]);
+        } else {
+          expect(row.buttons).toHaveLength(1);
+          expect(button?.label).toBe("Approve");
+          expect(button?.variant).toBe("secondary");
+          if (isPhone(info)) {
+            expect(button?.height ?? 0, "Approve is a 44px target").toBeGreaterThanOrEqual(44);
+          }
         }
         // The name and its one fact: side by side where the row is wide, the fact under the name on
         // a phone (owner 22 Dec 2026); the button beside both.
@@ -716,10 +718,12 @@ test.describe("the Owner's Today (6.2)", () => {
         } else {
           expect(drop, "the fact on the line under the name").toBeGreaterThanOrEqual(12);
         }
-        expect(
-          Math.abs((button?.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
-          "the button beside the words",
-        ).toBeLessThanOrEqual(24);
+        if (button) {
+          expect(
+            Math.abs((button.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
+            "the button beside the words",
+          ).toBeLessThanOrEqual(24);
+        }
         // How long it has waited: only from a day, amber from one, red from three, in words that
         // say it is a wait (a leave row's "1 day" read as its length).
         if (row.waited) {
@@ -839,7 +843,9 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(folded.locator('[data-slot="approval-detail"]')).toHaveText(
         `${days.length} days proposed absent`,
       );
-      await expect(folded).toContainText("Review");
+      // It opens Approvals, and says so with › as every row with nothing to approve on it.
+      await expect(folded.getByRole("link")).toHaveAttribute("href", "/approvals");
+      await expect(folded.locator("svg")).toHaveCount(1);
       // No single row for those days remains.
       await expect(
         needs.locator('[data-slot="approval-row"]', { hasText: crewName(info) }),
@@ -968,16 +974,16 @@ test.describe("the Owner's Today (6.2)", () => {
     await rpcAs(crew(info), PASSWORD, "task_submit_done", { task_id: id });
     await rpcAs(admin(info), PASSWORD, "task_review", { task_id: id, decision: "approved" });
     try {
-      // The task's page and the Approvals row say what it asks of the Owner.
+      // The task's page and its panel on Approvals say what it asks of the Owner.
       await page.goto(`/tasks/${id}`);
       const glance = page.locator('[data-slot="task-glance"]');
       await expect(glance).toContainText("Admin approved · needs you");
       await expect(glance).not.toContainText("Checked");
-      await page.goto("/approvals");
+      await openApprovals(page);
       const row = page
         .locator('[data-slot="approval-group"][data-group="tasks"] [data-slot="approval-row"]')
         .filter({ hasText: `${prefix}checked` });
-      await expect(row).toContainText("Admin approved · needs you");
+      await expect(await openReview(row)).toContainText("Admin approved · needs you");
       // The full list says the same.
       await page.goto("/tasks/all?state=review");
       const listed = page

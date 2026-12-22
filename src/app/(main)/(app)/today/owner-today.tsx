@@ -22,6 +22,7 @@ import {
   TodayAttendanceRow,
 } from "@/modules/attendance";
 import { buildCalendar, parseCalendarQuery } from "@/modules/calendar";
+import { countHandinFiles } from "@/modules/handin";
 import { TodayRevenueLine } from "@/modules/revenue";
 import {
   ApprovalPersonRow,
@@ -54,7 +55,6 @@ import {
 } from "@/modules/dashboards";
 import {
   activeAssignees,
-  approvalFact,
   isOverdue,
   listUnreadCounts,
   ownTaskFact,
@@ -62,7 +62,7 @@ import {
   type TaskListRow,
 } from "@/modules/tasks";
 
-import { firstInGroupOrder, taskItem } from "../approvals/items";
+import { firstInGroupOrder, ownerTaskItem } from "../approvals/items";
 import { readDirectory, readOpenTasks, readTaskTypes } from "../tasks/reads";
 
 import { approvalWords, missingWords } from "./approval-words";
@@ -252,11 +252,16 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     rows: ownDue.rows.slice(0, Math.max(0, OWNER_APPROVALS_SHOWN - approvalRowsShown)),
     total: ownDue.total,
   };
-  // The task rows' unread comments (Kickoff 4 decision 28), for the rows shown only (A-S4).
-  const unread = await listUnreadCounts(shown.toDecide.map((item) => item.row.id));
+  // The task rows' unread comments (Kickoff 4 decision 28) and, for their panel, each hand-in's files
+  // (as on Approvals), for the rows shown only (A-S4): no task waiting, no read.
+  const [unread, files] = await Promise.all([
+    listUnreadCounts(shown.toDecide.map((item) => item.row.id)),
+    countHandinFiles(
+      shown.toDecide.flatMap((item) => (item.submission ? [item.submission.id] : [])),
+    ),
+  ]);
   const tasks = shown.toDecide.map((item) => ({
-    ...taskItem(item, nameRecord, true, faces),
-    subtitle: approvalFact({ dueAt: item.row.dueAt, lateReason: item.lateReason }, today),
+    ...ownerTaskItem(item, { names: nameRecord, faces, files }, shortNames, today),
     unread: unread[item.row.id] ?? 0,
   }));
   // How long each has waited for the Owner (shown only from a day: `CompactLine`).
@@ -454,7 +459,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                           tasks={tasks}
                           heading="Tasks"
                           waiting={waiting.tasks}
-                          preview
+                          layout="rows"
                         />
                       </Suspense>
                     ) : null}

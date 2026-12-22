@@ -11,11 +11,11 @@ import { CompactLine, RowMark } from "@/core/ui/composites/compact-line";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import {
+  APPROVAL_LIST_ACTION,
   APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
   APPROVAL_ROW_WORDS,
   APPROVAL_ROW_WRAP,
-  CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
@@ -220,10 +220,10 @@ function RoutineDaysList({ days }: { days: readonly PendingDay[] }) {
 }
 
 /**
- * Approvals → Attendance (owner 19 Dec 2026): "Approve all" as on the Owner's Today. It covers
- * only the routine days (`routineSelection`: chose Present, started on time), opens the same
- * sheet listing each person and their start time, and sends after the same 6-second Undo, by the
- * same batch (each day its own approve call). Every other day stays its own row. The group shows
+ * Approvals → Attendance (owner 19 Dec 2026): "Approve 5 on time…", as "Approve all…" on the Owner's
+ * Today. It covers only the routine days (`routineSelection`: chose Present, started on time), opens
+ * the same sheet listing each person and their start time, and sends after the same 6-second Undo, by
+ * the same batch (each day its own approve call). Every other day stays its own row. The group shows
  * it with two or more routine days. `onHeld` fades the rows the batch holds.
  */
 export function RoutineApproveAll({
@@ -258,15 +258,15 @@ export function RoutineApproveAll({
   return (
     <>
       <Button
-        variant="approve"
+        variant="ghost"
         size="sm"
         opens
         onClick={() => setOpen(true)}
         disabled={held}
         data-slot="routine-approve-all"
-        className={CARD_ROW_TRAILING}
+        className={APPROVAL_LIST_ACTION}
       >
-        Approve all {count} on-time days…
+        Approve {count} on time…
       </Button>
       <ConfirmDialog
         open={open}

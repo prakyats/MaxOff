@@ -18,10 +18,9 @@ import {
   approvedLabel,
   pendingDetail,
   pendingLabel,
-  pendingNeedsNoLook,
   pendingOutcome,
+  pendingShort,
   pendingStart,
-  pendingSubtitle,
   type PendingDay,
 } from "../domain/review";
 
@@ -37,13 +36,13 @@ const CONTEXT_URL = "/api/attendance/review-context";
 const PREFETCHED = 6;
 
 /**
- * The Attendance group of Approvals (task 2.4): every day waiting for the Owner, oldest first.
- * Approve is instant with Undo; Review opens the day in a sheet with the context to decide on
- * (B4, UX review 2026-10-21: the person's week, their comp leave, their note) and both decisions:
- * Approve, the sheet's one solid action, which takes the row's own path (the same send with its
- * Undo), and Correct (status + a reason the member will read). The dialog is held here, beside
- * the sheet, so the sheet stays open under it and back closes them one at a time (ARCHITECTURE
- * §14.2 a).
+ * The Attendance group of Approvals (task 2.4): every day waiting for the Owner, oldest first, a name
+ * and what the day is ("Kiran · Absent · Fri 18", owner 22 Dec 2026). Approve is instant with Undo; the
+ * row opens the day in a sheet with the context to decide on (B4, UX review 2026-10-21: when they
+ * started, their note, the person's week, their comp leave) and both decisions: Approve, the sheet's
+ * one solid action, which takes the row's own path (the same send with its Undo), and Correct (status +
+ * a reason the member will read). The dialog is held here, beside the sheet, so the sheet stays open
+ * under it and back closes them one at a time (ARCHITECTURE §14.2 a).
  */
 export function PendingDaysGroup({
   days,
@@ -57,18 +56,15 @@ export function PendingDaysGroup({
   today: string;
   /**
    * The routine days among `days` (`routineSelection`, the Owner's Today rule): Approvals' one
-   * "Approve all n on-time days…" covers exactly these (owner 19 Dec 2026). None: no Approve all.
+   * "Approve 5 on time…" covers exactly these (owner 19 Dec 2026). None: no such button.
    */
   routine?: readonly PendingDay[];
-  /**
-   * The Owner's Today: compact rows for its one list (kind, name, detail, how long it waited,
-   * Approve with Undo; a tap opens Review), no heading and no Approve all (owner 2026-10-09).
-   */
+  /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
   preview?: boolean;
-  /** Each day's waiting words on the Owner's Today, worked out on the server. */
-  waiting?: Readonly<Record<string, ApprovalWaiting>>;
-  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
-  names?: Readonly<Record<string, string>>;
+  /** Each day's waiting words, worked out on the server. */
+  waiting: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a row names them: the first name (`core/lib/short-name`). */
+  names: Readonly<Record<string, string>>;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [correct, setCorrect] = useState<CorrectTarget | null>(null);
@@ -122,25 +118,15 @@ export function PendingDaysGroup({
         noun={{ one: "day", other: "days" }}
         rows={days.map((day) => ({
           id: day.id,
-          title: names?.[day.memberId] ?? day.memberName,
+          title: names[day.memberId] ?? day.memberName,
           avatar: {
             id: day.memberId,
             name: day.memberName,
             avatarFileId: day.memberAvatarFileId ?? null,
           },
-          // A compact row's first meta line: what was chosen and when, never cut short.
-          // Approvals' row carries the panel's context too (B4, V3): the person's note.
-          subtitle: preview
-            ? pendingDetail(day, today)
-            : day.note
-              ? `${pendingSubtitle(day, today)} · “${day.note}”`
-              : pendingSubtitle(day, today),
-          status: "pending_review",
-          statusLabel: pendingLabel(day),
-          // An on-time Present reads neutral: nothing about it needs a look (v4.7.2).
-          statusTone: pendingNeedsNoLook(day) ? "neutral" : undefined,
+          subtitle: preview ? pendingDetail(day, today) : pendingShort(day, today),
           approvedLabel: approvedLabel(day),
-          waiting: waiting?.[day.id],
+          waiting: waiting[day.id],
         }))}
         approve={(dayId) => postKeepalive<null>(APPROVE_URL, { kind: "day", id: dayId })}
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
@@ -150,9 +136,8 @@ export function PendingDaysGroup({
         }
         heldOutside={batchHeld}
         onReview={openReview}
-        layout={preview ? "rows" : "group"}
-        // Today's rows (preview) say the state and day first, with no kind before them (v3.4).
-        kind={preview ? "" : "Attendance"}
+        // Today's rows say the state and day first, with no kind before them (v3.4).
+        layout={preview ? "rows" : "list"}
         approveHandle={approveHandle}
         onIntent={prefetch}
       />

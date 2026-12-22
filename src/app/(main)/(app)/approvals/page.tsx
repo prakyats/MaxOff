@@ -5,12 +5,12 @@ import Link from "next/link";
 import { withSessionUserId } from "@/core/auth/server";
 import { getSessionBundle } from "@/core/auth/session-bundle";
 import { ROLE_LABELS } from "@/core/lib/role-labels";
+import { nameShortener } from "@/core/lib/short-name";
 import { startEarly } from "@/core/lib/start-early";
 import { whenWaiting } from "@/core/lib/when-waiting";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
-import { ApprovalScreen } from "@/core/ui/composites/approval-group";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Button } from "@/core/ui/primitives/button";
@@ -40,7 +40,9 @@ import { TasksFreshOnReturn } from "@/modules/tasks/components/tasks-fresh-on-re
 import { listDirectory } from "@/modules/team";
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
 
-import { taskItem } from "./items";
+import { ApprovalColumns } from "./columns";
+import { adminTaskItem, ownerTaskItem } from "./items";
+import { OwnerTasks } from "./owner-tasks";
 
 export const metadata: Metadata = { title: "Approvals" };
 
@@ -53,6 +55,12 @@ const DESCRIPTION = "Everything waiting for your decision, oldest first.";
  * tasks** (4.5) at the step the viewer decides: the Owner's final approvals, an Admin's checks
  * (kickoff 3b decision 29's order). No client items: since amendment D3 (owner 2026-10-09) an item
  * marked done is approved in the same step, so nothing of client work waits here.
+ *
+ * **The Owner's is calm** (owner 22 Dec 2026, version A of the approved sample): one line a row, a name
+ * and its one fact, the rest in the panel a tap opens; a long group shows its oldest three; on a laptop
+ * the people are on the left, their money and work beside them, so every kind that waits is in the
+ * first view. **An Admin's** is one group, the tasks they check, with every detail in the row ("admins
+ * are supposed to approve only the tasks").
  */
 export default async function ApprovalsPage() {
   // The lists start with the session read (§19); RLS decides what each returns, and the ones an
@@ -131,8 +139,18 @@ export default async function ApprovalsPage() {
       { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId },
     ]),
   );
+  const today = todayIST();
+  // First names, with the last initial only when two of the team share one (owner 20 Dec 2026).
+  const shortName = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
+  const short = Object.fromEntries(
+    directory.map((member) => [member.id, shortName(member.fullName)]),
+  );
+  const isOwner = viewer.role === "owner";
+  const read = { names, faces, files };
   const tasks = toDecide.map((item) => ({
-    ...taskItem(item, names, viewer.role === "owner", faces, files),
+    ...(isOwner ? ownerTaskItem(item, read, short, today) : adminTaskItem(item, read)),
     unread: unread[item.row.id] ?? 0,
   }));
   const claims = decidesExpenses ? pendingClaims : [];
@@ -156,30 +174,19 @@ export default async function ApprovalsPage() {
         waited(reachedAt(item.submission?.at ?? item.row.submittedAt, item.adminApprovedAt)),
     ),
   };
-  // The groups with something waiting: a one-row group's Approve is solid only when it is alone.
-  const groupsShown = [
-    own.early.filter((request) => request.state === "waiting"),
-    own.early.filter((request) => request.state === "left_unanswered"),
-    own.days,
-    own.requests,
-    own.notes,
-    decidesExpenses ? claims : [],
-    tasks,
-  ].filter((rows) => rows.length > 0).length;
-  const nothing =
-    own.early.length === 0 &&
-    own.days.length === 0 &&
-    own.requests.length === 0 &&
-    own.notes.length === 0 &&
-    claims.length === 0 &&
-    tasks.length === 0;
+  const people = own.early.length + own.days.length + own.requests.length + own.notes.length;
+  const work = claims.length + tasks.length;
 
   return (
     <>
       <TaskTapSkeletonLazy manages={can(viewer.role, "tasks.create")} />
       <TasksFreshOnReturn renderId={crypto.randomUUID()} />
-      <PageHeader title="Approvals" description={DESCRIPTION} help={DESCRIPTION} />
-      {nothing ? (
+      <PageHeader
+        title="Approvals"
+        description={isOwner ? undefined : DESCRIPTION}
+        help={DESCRIPTION}
+      />
+      {people + work === 0 ? (
         <EmptyState
           icon={CheckCheckIcon}
           title="Nothing waiting. You're clear."
@@ -201,33 +208,61 @@ export default async function ApprovalsPage() {
             )
           }
         />
-      ) : (
-        <ApprovalScreen groups={groupsShown}>
-          <div className="flex flex-col gap-6">
-            {decidesAttendance ? (
+      ) : isOwner ? (
+        <ApprovalColumns
+          people={
+            people > 0 ? (
               <>
                 {/* v1.9 W4: time-sensitive, so first (the working-hours sample §3). */}
-                <EarlyLeaveGroup requests={own.early} today={todayIST()} now={now.toISOString()} />
+                <EarlyLeaveGroup
+                  requests={own.early}
+                  today={today}
+                  now={now.toISOString()}
+                  names={short}
+                />
                 <PendingDaysGroup
                   days={own.days}
-                  today={todayIST()}
+                  today={today}
                   waiting={waiting.days}
+                  names={short}
                   routine={routine}
                 />
-                <PendingLeaveGroup requests={own.requests} waiting={waiting.requests} />
-                <PendingNotesGroup notes={own.notes} waiting={waiting.notes} />
+                <PendingLeaveGroup
+                  requests={own.requests}
+                  today={today}
+                  waiting={waiting.requests}
+                  names={short}
+                />
+                <PendingNotesGroup
+                  notes={own.notes}
+                  today={today}
+                  waiting={waiting.notes}
+                  names={short}
+                />
               </>
-            ) : null}
-            {decidesExpenses ? (
-              <PendingClaimsGroup claims={claims} waiting={waiting.claims} />
-            ) : null}
-            <TaskApprovalGroup
-              tasks={tasks}
-              waiting={waiting.tasks}
-              heading={viewer.role === "owner" ? `${ROLE_LABELS.staff} tasks` : "Tasks to check"}
-            />
-          </div>
-        </ApprovalScreen>
+            ) : null
+          }
+          work={
+            work > 0 ? (
+              <>
+                <PendingClaimsGroup claims={claims} waiting={waiting.claims} names={short} />
+                <OwnerTasks
+                  tasks={tasks}
+                  waiting={waiting.tasks}
+                  heading={`${ROLE_LABELS.staff} tasks`}
+                  layout="list"
+                />
+              </>
+            ) : null
+          }
+        />
+      ) : (
+        <TaskApprovalGroup
+          tasks={tasks}
+          waiting={waiting.tasks}
+          heading="Tasks to check"
+          layout="group"
+        />
       )}
     </>
   );

@@ -5,8 +5,8 @@ import {
   boardHoursDetail,
   canSetStayUntil,
   earlyLeavePreviewDetail,
-  earlyLeaveSubtitle,
-  earlyLeaveTitle,
+  earlyLeaveFact,
+  earlyLeaveReason,
   type EarlyLeaveRequest,
   hoursStrip,
   lateToday,
@@ -220,19 +220,17 @@ describe("the Owner's words (sample §3)", () => {
     dayId: "d",
   };
 
-  it("names a waiting request and a day left without an answer", () => {
-    expect(earlyLeaveTitle(request)).toBe("PShetty · leave at 4:30 pm");
-    expect(earlyLeaveSubtitle(request, at("16:42"), "2026-11-02", (d) => d)).toBe(
-      "Doctor's appointment at 5 · waiting 12 min",
+  it("says when, and why under it, on the Owner's Approvals rows (22 Dec 2026)", () => {
+    const day = () => "Mon 2";
+    expect(earlyLeaveFact(request, at("16:42"), "2026-11-02", day)).toBe(
+      "4:30 pm · waiting 12 min",
     );
+    expect(earlyLeaveReason(request)).toBe("Doctor's appointment at 5");
+    // Nobody answered: when they went, the day only for an earlier one, and when they asked.
     const left = { ...request, state: "left_unanswered" as const, leftAt: iso("17:05") };
-    expect(earlyLeaveTitle(left)).toBe("PShetty · ended 5:05 pm");
-    expect(earlyLeaveSubtitle(left, at("18:00"), "2026-11-02", (d) => d)).toBe(
-      "Asked at 4:30 pm · “Doctor's appointment at 5”",
-    );
-    expect(earlyLeaveSubtitle(left, at("18:00"), "2026-11-03", () => "Mon 2 Nov")).toBe(
-      "Mon 2 Nov · Asked at 4:30 pm · “Doctor's appointment at 5”",
-    );
+    expect(earlyLeaveFact(left, at("18:00"), "2026-11-02", day)).toBe("Ended 5:05 pm");
+    expect(earlyLeaveFact(left, at("18:00"), "2026-11-03", day)).toBe("Ended Mon 2, 5:05 pm");
+    expect(earlyLeaveReason(left)).toBe("Asked at 4:30 pm · “Doctor's appointment at 5”");
   });
 
   it("says when on the Owner's Today rows, the day only for an earlier one (22 Dec 2026)", () => {

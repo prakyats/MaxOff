@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ApprovalGroup, type ApprovalWaiting } from "@/core/ui/composites/approval-group";
@@ -20,10 +20,9 @@ import {
   changeOfGoneLeave,
   keptDatesNote,
   pendingLeaveDetail,
+  pendingLeaveShort,
   type PendingLeave,
   pendingPairHalves,
-  pendingLeaveStatus,
-  pendingLeaveSubtitle,
   pendingLeaveTitle,
 } from "../domain/review";
 
@@ -31,11 +30,11 @@ import {
 const APPROVE_URL = "/api/approvals/approve";
 
 /**
- * The Leave group of Approvals (task 2.4): requests waiting for the Owner, oldest first. Approve
- * is instant with Undo, and the days that keep an earlier decision are named once the approval
- * is recorded. Review opens the request in a sheet whose one action is Reject (a reason the
- * member will read); the dialog is held here, beside the sheet, so back closes it first
- * (ARCHITECTURE §14.2 a). A clash with leave already approved comes back on the row with the
+ * The Leave group of Approvals (task 2.4): requests waiting for the Owner, oldest first, a name and the
+ * dates (owner 22 Dec 2026). Approve is instant with Undo, and the days that keep an earlier decision
+ * are named once the approval is recorded. The row opens the request in a sheet with Approve, which
+ * takes the row's own path, and Reject (a reason the member will read); the dialog is held here, beside
+ * the sheet, so back closes it first (ARCHITECTURE §14.2 a). A clash with leave already approved comes back on the row with the
  * message naming it; the sheet links to the person's leave, where the Owner cancels or edits it.
  * v2.0.1: a waiting split day ("Full day · ½ comp (morning) + ½ leave") is one row
  * (`listPendingRequests` merges its halves): its one Approve or Reject decides both halves.
@@ -48,20 +47,18 @@ export function PendingLeaveGroup({
   today,
 }: {
   requests: PendingLeave[];
-  /**
-   * The Owner's Today: compact rows for its one list (kind, name, detail, how long it waited,
-   * Approve with Undo; a tap opens Review), no heading and no Approve all (owner 2026-10-09).
-   */
+  /** The Owner's Today: the same rows for its one list, "Leave" before the dates (2026-10-09). */
   preview?: boolean;
-  /** Each request's waiting words on the Owner's Today, worked out on the server. */
-  waiting?: Readonly<Record<string, ApprovalWaiting>>;
-  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
-  names?: Readonly<Record<string, string>>;
-  /** Today's IST date: this month's name is left out of a Today row's dates. */
-  today?: string;
+  /** Each request's waiting words, worked out on the server. */
+  waiting: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a row names them: the first name (`core/lib/short-name`). */
+  names: Readonly<Record<string, string>>;
+  /** Today's IST date: this month's name is left out of a row's dates. */
+  today: string;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
+  const approveHandle = useRef<((id: string) => void) | null>(null);
   const review = requests.find((request) => request.id === reviewId) ?? null;
   const rejecting = requests.find((request) => request.id === rejectId) ?? null;
 
@@ -71,37 +68,20 @@ export function PendingLeaveGroup({
         id="leave"
         heading="Leave"
         noun={{ one: "request", other: "requests" }}
-        rows={requests.map((request) =>
-          preview
-            ? {
-                // A compact row leads with the person: what they ask for and when is the detail.
-                id: request.id,
-                title: names?.[request.memberId] ?? request.memberName,
-                avatar: {
-                  id: request.memberId,
-                  name: request.memberName,
-                  avatarFileId: request.memberAvatarFileId ?? null,
-                },
-                subtitle: pendingLeaveDetail(request, today),
-                status: "submitted",
-                statusLabel: pendingLeaveStatus(request),
-                approvedLabel: approvedLeaveLabel(request, displayName(request.memberName)),
-                waiting: waiting?.[request.id],
-              }
-            : {
-                id: request.id,
-                title: pendingLeaveTitle(request),
-                avatar: {
-                  id: request.memberId,
-                  name: request.memberName,
-                  avatarFileId: request.memberAvatarFileId ?? null,
-                },
-                subtitle: pendingLeaveSubtitle(request),
-                status: "submitted",
-                statusLabel: pendingLeaveStatus(request),
-                approvedLabel: approvedLeaveLabel(request, displayName(request.memberName)),
-              },
-        )}
+        rows={requests.map((request) => ({
+          id: request.id,
+          title: names[request.memberId] ?? request.memberName,
+          avatar: {
+            id: request.memberId,
+            name: request.memberName,
+            avatarFileId: request.memberAvatarFileId ?? null,
+          },
+          subtitle: preview
+            ? pendingLeaveDetail(request, today)
+            : pendingLeaveShort(request, today),
+          approvedLabel: approvedLeaveLabel(request, displayName(request.memberName)),
+          waiting: waiting[request.id],
+        }))}
         approve={(requestId) =>
           postKeepalive<{ keptDates: string[] }>(APPROVE_URL, { kind: "leave", id: requestId })
         }
@@ -111,8 +91,9 @@ export function PendingLeaveGroup({
           if (note) toast.info(note);
         }}
         onReview={setReviewId}
-        layout={preview ? "rows" : "group"}
+        layout={preview ? "rows" : "list"}
         kind="Leave"
+        approveHandle={approveHandle}
       />
       <ReviewSheet
         open={review !== null}
@@ -122,13 +103,26 @@ export function PendingLeaveGroup({
         actions={
           review ? (
             <>
-              <Button variant="ghost" asChild>
+              {/* On a laptop its words line up with the panel's, so the three stay on one line. */}
+              <Button variant="ghost" asChild className="md:-ms-2.5 md:me-auto">
                 <OverlayLink href={`/people/${review.memberId}/leave`}>
-                  {displayName(review.memberName)}&apos;s leave
+                  {names[review.memberId] ?? displayName(review.memberName)}&apos;s leave
                 </OverlayLink>
               </Button>
               <Button variant="destructive" onClick={() => setRejectId(review.id)}>
                 Reject…
+              </Button>
+              <Button
+                variant="approve"
+                commits
+                data-slot="review-approve"
+                onClick={() => {
+                  const id = review.id;
+                  setReviewId(null);
+                  approveHandle.current?.(id);
+                }}
+              >
+                Approve
               </Button>
             </>
           ) : null

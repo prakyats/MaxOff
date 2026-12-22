@@ -1,0 +1,393 @@
+import type { Locator, Page, TestInfo } from "@playwright/test";
+
+import {
+  approvalRow,
+  at,
+  calmTeam,
+  clearApprovals,
+  emailOf,
+  handedIn,
+  ids,
+  isPhone,
+  makeTask,
+  openToday,
+  owner,
+  PASSWORD,
+  PEOPLE,
+  reviewSheet,
+  tapAndBack,
+  today,
+} from "./calm-day";
+import { expect, test } from "./fixtures";
+import {
+  approvalRowOf,
+  expectNoHorizontalScroll,
+  openReview,
+  rpcAs,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  storageStateFor,
+} from "./helpers";
+import { addISTDays, formatShortDay, systemClock } from "../src/core/time";
+import { dayHours, hhmm } from "./working-hours-day";
+
+/**
+ * The Owner's calm Approvals (owner 22 Dec 2026, version A of the approved sample): one line a row, a
+ * first name and one fact, the kinds in their own groups, a long group folded to its oldest three, and
+ * two columns on a laptop. **Whatever a row no longer says is in the panel its line opens, and Back
+ * returns to the same place**: every such tap is made here at 1280, 375 and 430 px (installed on the
+ * phones). An Admin's Approvals is as it was: `task-lists.spec.ts`.
+ *
+ * In the working-hours projects (playwright.config.ts), with the calm Today's people (`calm-day.ts`):
+ * alone, so the groups hold only what a test puts there.
+ */
+
+calmTeam();
+test.use({ storageState: storageStateFor("owner") });
+
+const group = (page: Page, id: string) =>
+  page.locator(`[data-slot="approval-group"][data-group="${id}"]`);
+const rowsOf = (page: Page, id: string) => group(page, id).locator('[data-slot="approval-row"]');
+/** A row as read: the name, then its one fact. */
+async function words(row: Locator): Promise<string> {
+  const parts = row.locator('[data-slot="approval-title"], [data-slot="approval-detail"]');
+  return (await parts.allTextContents()).join(" · ").replace(/\s/g, " ");
+}
+const openApprovals = (page: Page, info: TestInfo) => openToday(page, info, "/approvals");
+
+/** Files the handed-in version holds in Drive, as a finished upload leaves them. */
+async function files(taskId: string, who: string, names: readonly string[]): Promise<void> {
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const [submission] = await serviceSelect<{ id: string }>(
+    `task_submissions?task_id=eq.${taskId}&select=id`,
+  );
+  for (const name of names) {
+    await serviceInsert("handin_files", {
+      org_id: org?.id,
+      task_id: taskId,
+      version: 1,
+      submission_id: submission?.id,
+      added_by: who,
+      name,
+      relative_path: "",
+      size_bytes: 1_000_000,
+      state: "done",
+      account_sub: "e2e-account",
+      drive_file_id: `e2e-${name}`,
+      done_at: systemClock().toISOString(),
+      check_kind: "size_only",
+    });
+  }
+}
+
+test("one line a row: a first name and one fact; the rest is in its panel, and Back returns", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const day = (n: number) => formatShortDay(addISTDays(today, n), today);
+  await serviceInsert("attendance_days", {
+    member_id: ids.bhavin,
+    work_date: addISTDays(today, -3),
+    state: "pending_review",
+    final_status: "absent",
+    proposed_by_system: true,
+  });
+  await serviceInsert("attendance_days", {
+    member_id: ids.anika,
+    work_date: addISTDays(today, -2),
+    state: "pending_review",
+    submitted_choice: "present",
+    submitted_at: at(-2, "10:31"),
+    started_at: at(-2, "10:31"),
+    late_minutes: 31,
+    late_reason: "Rain, no autos",
+  });
+  await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: addISTDays(today, 40),
+    end_date: addISTDays(today, 40),
+    reason: "A family function out of town",
+  });
+  await serviceInsert("extra_work_notes", {
+    member_id: ids.bhavin,
+    work_date: addISTDays(today, -1),
+    kind: "overtime",
+    duration_minutes: 120,
+    note: "The hotel night shoot ran late",
+    state: "submitted",
+  });
+  const [category] = await serviceSelect<{ id: string; name: string }>(
+    "list_items?list_key=eq.expense_category&archived_at=is.null&select=id,name&order=position&limit=1",
+  );
+  await rpcAs(emailOf(info, "anika"), PASSWORD, "expense_claim_submit", {
+    expense_date: addISTDays(today, -1),
+    amount: 385,
+    category_id: category!.id,
+    note: "Cab to the venue and back",
+  });
+
+  await openApprovals(page, info);
+  // Each kind once, in its heading with its count, never again in its rows; nothing on the page is a
+  // solid button (one solid Approve a panel).
+  for (const [id, heading] of [
+    ["attendance", "Attendance · 2 waiting"],
+    ["leave", "Leave · 1 waiting"],
+    ["extra-work", "Extra work · 1 waiting"],
+    ["expenses", "Expenses · 1 waiting"],
+  ] as const) {
+    await expect(group(page, id).locator("h2")).toHaveText(heading);
+  }
+  await expect(page.locator('main [data-variant="approve"]')).toHaveCount(0);
+  await expect(page.locator("main").getByRole("button", { name: "Review" })).toHaveCount(0);
+
+  const absent = approvalRowOf(page, "attendance", ids.bhavin);
+  const late = approvalRowOf(page, "attendance", ids.anika);
+  const leave = approvalRowOf(page, "leave", ids.chitra);
+  const note = approvalRowOf(page, "extra-work", ids.bhavin);
+  const claim = approvalRowOf(page, "expenses", ids.anika);
+  expect(await words(absent)).toBe(`Bhavin · Absent · ${day(-3)}`);
+  expect(await words(late)).toBe(`Anika · 31 min late · ${day(-2)}`);
+  expect(await words(leave)).toBe(`Chitra · ${day(40)}`);
+  expect(await words(note)).toBe(`Bhavin · Overtime 2 h · ${day(-1)}`);
+  expect(await words(claim)).toBe(`Anika · ₹385 · ${category!.name}`);
+  // Extra work and a claim are decided in their panel: no button to press by mistake.
+  for (const row of [note, claim]) await expect(row.locator("[data-variant]")).toHaveCount(0);
+
+  const inPanel: [Locator, (string | RegExp)[]][] = [
+    [absent, [PEOPLE.bhavin, "Absent (proposed)", "This week", "Correct…"]],
+    [late, [PEOPLE.anika, /Started\s*10:31 am/, "Approve"]],
+    [
+      leave,
+      [PEOPLE.chitra, "Leave · 1 day", "A family function out of town", "Reject…", "Approve"],
+    ],
+    [note, [PEOPLE.bhavin, "The hotel night shoot ran late", "Decide…"]],
+    [claim, [PEOPLE.anika, "Cab to the venue and back", "No receipt photo.", "Approve"]],
+  ];
+  for (const [row, says] of inPanel) {
+    await tapAndBack(page, row.locator('[data-slot="approval-row-open"]'), {
+      sheet: reviewSheet(page),
+      shows: async () => {
+        for (const text of says) await expect(reviewSheet(page)).toContainText(text);
+      },
+    });
+  }
+  await expectNoHorizontalScroll(page);
+  await clearApprovals();
+});
+
+test("a long group shows its oldest three; Show all n opens it in place, and Approve all… opens it first", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const who = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[];
+  for (let n = 0; n < 6; n += 1) {
+    await rpcAs(emailOf(info, who[n % 3]!), PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: addISTDays(today, 40 + n * 3),
+      end_date: addISTDays(today, 40 + n * 3),
+    });
+  }
+  await openApprovals(page, info);
+  const rows = rowsOf(page, "leave");
+  await expect(group(page, "leave").locator('[data-slot="approval-count"]')).toHaveText("6");
+  await expect(rows).toHaveCount(3);
+  const before = await page.evaluate(() => history.length);
+  const all = group(page, "leave").getByRole("button", { name: "Show all 6" });
+  await all.click();
+  await expect(rows).toHaveCount(6);
+  await expect(all).toHaveCount(0);
+  // A view control: no history. The first row it brought takes the focus the button left.
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  await expect(rows.nth(3).locator('[data-slot="approval-row-open"]')).toBeFocused();
+
+  // What "Approve all…" would approve is on screen behind its question; Cancel approves nothing.
+  await openApprovals(page, info);
+  await expect(rows).toHaveCount(3);
+  await group(page, "leave").getByRole("button", { name: "Approve all…" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Approve all 6 requests?" });
+  await expect(confirm).toBeVisible();
+  await expect(rows).toHaveCount(6);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toBeHidden();
+  const waiting = await serviceSelect<{ id: string }>(
+    "leave_requests?state=eq.submitted&select=id",
+  );
+  expect(waiting).toHaveLength(6);
+
+  // The seventh, while the group is open in full: it stays open, on the next refresh too.
+  await rpcAs(emailOf(info, "anika"), PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: addISTDays(today, 70),
+    end_date: addISTDays(today, 70),
+  });
+  const row = rows.first();
+  const sheet = await openReview(row);
+  // The panel's own Approve takes the row's path: at once, with its Undo.
+  await sheet.locator('[data-slot="review-approve"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toHaveAttribute("data-state", "approved");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  // One approved and gone, one arrived: still all six in view, nothing folded away.
+  await expect(group(page, "leave").locator('[data-slot="approval-count"]')).toHaveText("6");
+  await expect(rows).toHaveCount(6);
+  await expect(rows.filter({ has: page.locator('[data-state="approved"]') })).toHaveCount(0);
+  await clearApprovals();
+});
+
+test("a leave is approved in its panel too, and Undo puts it back", async ({ page }, info) => {
+  await clearApprovals();
+  await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
+    type: "half_day",
+    half: "morning",
+    start_date: addISTDays(today, 40),
+    end_date: addISTDays(today, 40),
+  });
+  await openApprovals(page, info);
+  const row = approvalRowOf(page, "leave", ids.chitra);
+  expect(await words(row)).toBe(
+    `Chitra · Morning off · ${formatShortDay(addISTDays(today, 40), today)}`,
+  );
+  const sheet = await openReview(row);
+  await expect(sheet.getByRole("link", { name: "Chitra's leave" })).toBeVisible();
+  await sheet.locator('[data-slot="review-approve"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toHaveAttribute("data-state", "approved");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toHaveAttribute("data-state", "waiting");
+  await clearApprovals();
+});
+
+test("a task's panel lists the hand-in's files by name, on Approvals and from Today; a lost read says so", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
+  await handedIn(info, task, "anika", "Every portrait, in two crops.");
+  await files(task, ids.anika, ["Portraits_01.zip", "Contact sheet.pdf"]);
+
+  const shows = async () => {
+    const sheet = reviewSheet(page);
+    await expect(sheet).toContainText(/Handed in\s*Anika, /);
+    await expect(sheet).toContainText("Files · 2");
+    const file = sheet.getByRole("link", { name: "Portraits_01.zip" });
+    await expect(file).toHaveAttribute(
+      "href",
+      "https://drive.google.com/file/d/e2e-Portraits_01.zip/view",
+    );
+    await expect(file).toHaveAttribute("target", "_blank");
+    await expect(sheet.getByRole("link", { name: "Contact sheet.pdf" })).toBeVisible();
+    await expect(sheet).toContainText("Every portrait, in two crops.");
+  };
+  const open = (row: Locator) => row.locator('[data-slot="approval-row-open"]');
+  const row = () => rowsOf(page, "tasks").filter({ hasText: "portraits at the library" });
+
+  await openApprovals(page, info);
+  await expect(row()).not.toContainText("files");
+  await tapAndBack(page, open(row()), { sheet: reviewSheet(page), shows });
+  await openToday(page, info);
+  await tapAndBack(page, open(approvalRow(page, "portraits at the library")), {
+    sheet: reviewSheet(page),
+    shows,
+  });
+
+  // No signal for the files alone: the panel says so, the decision still works, Try again reads them.
+  await page.route("**/api/handin/versions**", (route) => route.abort("connectionreset"));
+  await openApprovals(page, info);
+  await open(row()).click();
+  const lost = reviewSheet(page).getByRole("alert");
+  await expect(lost).toHaveText("Couldn't load the files.");
+  await expect(reviewSheet(page).locator('[data-slot="review-approve"]')).toBeEnabled();
+  await page.unroute("**/api/handin/versions**");
+  await reviewSheet(page).getByRole("button", { name: "Try again" }).click();
+  await shows();
+  await expect(lost).toHaveCount(0);
+  await clearApprovals();
+});
+
+test("the people beside the money and the work on a laptop, one column on a phone or with one kind", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await serviceInsert("attendance_days", {
+    member_id: ids.bhavin,
+    work_date: addISTDays(today, -4),
+    state: "pending_review",
+    final_status: "absent",
+    proposed_by_system: true,
+  });
+  await openApprovals(page, info);
+  const box = async (id: string) => (await group(page, id).boundingBox())!;
+  const alone = await box("attendance");
+  // One readable column, never a line stretched across the page.
+  expect(alone.width).toBeLessThanOrEqual(688);
+
+  const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
+  await handedIn(info, task, "anika", "Every portrait.");
+  await openApprovals(page, info);
+  const people = await box("attendance");
+  const work = await box("tasks");
+  if (isPhone(info)) {
+    expect(work.x).toBe(people.x);
+    expect(work.y).toBeGreaterThan(people.y + people.height);
+  } else {
+    expect(work.x).toBeGreaterThan(people.x + people.width);
+    expect(Math.abs(work.y - people.y)).toBeLessThanOrEqual(1);
+  }
+  await expectNoHorizontalScroll(page);
+  await clearApprovals();
+});
+
+test("leaving early: when, why in full, and both decisions on the row, at very large text too", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const now = new Date(systemClock().getTime() + 330 * 60_000);
+  const hours = dayHours(now.getUTCHours() * 60 + now.getUTCMinutes(), 5, 120);
+  await serviceUpdate("org_settings?org_id=not.is.null", {
+    working_hours_on: true,
+    work_start_time: hhmm(hours.start),
+    work_end_time: hhmm(hours.end),
+    late_grace_minutes: hours.grace,
+  });
+  const reason =
+    "Picking up my parents from the station, their train was moved forward by two hours";
+  await rpcAs(emailOf(info, "anika"), PASSWORD, "attendance_start_day", {});
+  await rpcAs(emailOf(info, "anika"), PASSWORD, "attendance_ask_leave_early", { reason });
+
+  await openApprovals(page, info);
+  const row = approvalRowOf(page, "early-leave", ids.anika);
+  expect(await words(row)).toMatch(/^Anika · \d{1,2}(:\d{2})? (am|pm) · waiting \d+ min$/);
+  await expect(row.locator('[data-slot="early-leave-reason"]')).toHaveText(reason);
+  await expect(row.getByRole("button", { name: "Stay" })).toBeEnabled();
+  await expect(row.getByRole("button", { name: "Approve" })).toBeEnabled();
+  if (isPhone(info)) {
+    // The buttons go under the words: beside them the reason would be a word a line.
+    const reasonBox = (await row.locator('[data-slot="early-leave-reason"]').boundingBox())!;
+    const stay = (await row.getByRole("button", { name: "Stay" }).boundingBox())!;
+    expect(stay.y).toBeGreaterThanOrEqual(reasonBox.y + reasonBox.height);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await expectNoHorizontalScroll(page);
+    const outside = await row.evaluate((li) => {
+      const card = li.closest("ul")!.getBoundingClientRect();
+      return [...li.querySelectorAll("button, p, [data-slot='approval-title']")]
+        .filter((el) => el.getBoundingClientRect().right > card.right + 0.5)
+        .map((el) => el.textContent);
+    });
+    expect(outside).toEqual([]);
+  }
+  await rpcAs(owner.email, owner.password, "early_leave_decide", {
+    request_id: (
+      await serviceSelect<{ id: string }>(
+        `early_leave_requests?member_id=eq.${ids.anika}&state=eq.waiting&select=id`,
+      )
+    )[0]!.id,
+    decision: "stay",
+  });
+  await clearApprovals();
+});

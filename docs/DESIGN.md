@@ -204,6 +204,8 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
 | The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
 | Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); a long name ends in “…” after one line there and after two on a phone, a long fact after two (whole one tap in); at very large text nothing is cut. The Owner's approvals, the Owner's own tasks and Attention (`FactRow`) use it, and `ApprovalRowSkeletons` traces it. A row says a name and the fact that decides it; the rest is one tap in |
+| A group on the Owner's Approvals (the calm Approvals, owner 22 Dec 2026) | `ApprovalGroup` with `layout="list"`: `ApprovalListHeading` ("Attendance · 14" and a quiet "Approve all…"), then the one-fact rows; from five rows the oldest three and "Show all n" in place (its button hands its focus to the fourth row). A row that is only decided in its panel has no button and ends in ›. `ApprovalListSkeleton` traces it; the numbers are in `row-metrics.ts` (`APPROVAL_LIST*`, `APPROVAL_SHOW_ALL`). `layout="rows"` is Today, `layout="group"` an Admin's |
+| The Owner's Approvals' columns (22 Dec 2026) | `ApprovalColumns` (`app/…/approvals/columns.tsx`): people beside money and work, `3fr 2fr` from a 56rem content width, as `DayColumns`; one readable column (`43rem`) with only one side |
 | A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
@@ -356,8 +358,10 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
 
 - **One solid button per layer.** A layer is the screen, each dialog, each sheet and each floating
   sticky bar. At most one `primary`, `approve` or `danger` commit per layer, and never beside a
-  solid trigger (`strong`, or an `approve` marked `opens`). Approvals: each group's "Approve all"
-  is the green trigger, its rows' Approve quiet outlines.
+  solid trigger (`strong`, or an `approve` marked `opens`). An Admin's Approvals: the group's "Approve
+  all" is the green trigger, its rows' Approve quiet outlines. The Owner's (22 Dec 2026) has no solid
+  button at all: "Approve all…" is `ghost`, a row's Approve an outline, and the one solid Approve is in
+  the panel.
 - **Dismiss buttons say what they keep** ("Keep it", "Keep project", "Keep task"), never a bare
   "Cancel" beside a red "Cancel …".
 - **The Add pattern for Settings lists (C4, decided in V2).** Every list on a Settings screen

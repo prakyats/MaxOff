@@ -1,7 +1,8 @@
 import { attendanceIsIn } from "@/core/lib/one-truth";
 import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./choices";
 import { STATUS_LABELS } from "./choices";
-import { clockTime, historyDate } from "./history";
+import { clockTime } from "./history";
+import { minutesWords } from "./hours";
 import { displayName } from "@/core/lib/display-name";
 import { formatShortDay, formatTime } from "@/core/time";
 
@@ -127,42 +128,30 @@ export function pendingLabel(day: PendingDay): string {
 }
 
 /**
- * An on-time Present waiting for the Owner reads neutral, not amber (owner 19 Dec 2026, v4.7.2):
- * the person chose Present, started and wasn't late (no late minutes), and nothing about the day is odd
- * (not proposed, not a day off, not on leave). A proposed absence, a late start, a half day and a
- * leave choice keep the waiting amber. Only the pending row's chip; Present stays green elsewhere.
+ * What a waiting day is, in the Owner's rows (owner 22 Dec 2026): "Absent", "31 min late", "Day off
+ * worked", "Half day", "Present". Whether they chose it or MaxOff proposed it is in the review panel.
  */
-export function pendingNeedsNoLook(day: PendingDay): boolean {
-  return (
-    day.submittedChoice === "present" &&
-    !day.proposedBySystem &&
-    day.startedAt !== null &&
-    (day.lateMinutes ?? null) === null &&
-    !day.isDayOff &&
-    !day.onApprovedLeave
-  );
+function pendingWhat(day: PendingDay): string {
+  if (day.submittedChoice === null) return STATUS_LABELS.absent;
+  if (day.submittedChoice !== "present" || day.onApprovedLeave) return pendingLabel(day);
+  if (day.lateMinutes) return `${minutesWords(day.lateMinutes)} late`;
+  return day.isDayOff ? "Day off worked" : STATUS_LABELS.present;
 }
 
-/** The row's second line: the date, and when they started. */
-export function pendingSubtitle(day: PendingDay, today: string): string {
-  const date = day.workDate === today ? "Today" : historyDate(day.workDate);
-  return day.startedAt ? `${date} · started ${clockTime(day.startedAt)}` : date;
+/** An Approvals row's one fact: "Absent · Fri 18", "31 min late · Sat 19", "Present · Today". */
+export function pendingShort(day: PendingDay, today: string): string {
+  const when = day.workDate === today ? "Today" : formatShortDay(day.workDate, today);
+  return `${pendingWhat(day)} · ${when}`;
 }
 
 /**
- * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
- * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
- * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
- * An earlier day's start is in the review panel, one tap in.
+ * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): the same, but the
+ * page is today's, so a day of today says when they started ("Present · started 10:12 am").
  */
 export function pendingDetail(day: PendingDay, today: string): string {
-  const when =
-    day.workDate !== today
-      ? formatShortDay(day.workDate, today)
-      : day.startedAt
-        ? `started ${formatTime(day.startedAt)}`
-        : "today";
-  return `${pendingLabel(day)} · ${when}`;
+  return day.workDate === today && day.startedAt
+    ? `${pendingWhat(day)} · started ${formatTime(day.startedAt)}`
+    : pendingShort(day, today);
 }
 
 /** "Approved Asha's present", for the Undo toast. */

@@ -86,16 +86,12 @@ export function claimDate(date: string): string {
 }
 
 /**
- * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): how much and what
- * for, then "No receipt" when there is none ("₹385 · Food · No receipt"). The day it was spent is in
- * the claim's own panel, one tap in.
+ * A claim's one fact in the Owner's rows, on Today and Approvals (owner 22 Dec 2026): how much and what
+ * for ("₹385 · Food"). The day and the receipt (or "No receipt photo.") are in its panel, where it is
+ * approved.
  */
-export function claimDetail(
-  claim: Pick<ExpenseClaim, "amount" | "categoryName" | "receiptFileId">,
-): string {
-  const parts = [formatRupees(claim.amount), claim.categoryName];
-  if (!claim.receiptFileId) parts.push("No receipt");
-  return parts.join(" · ");
+export function claimDetail(claim: Pick<ExpenseClaim, "amount" | "categoryName">): string {
+  return `${formatRupees(claim.amount)} · ${claim.categoryName}`;
 }
 
 /** "3 Oct 2026". */

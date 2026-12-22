@@ -266,13 +266,6 @@ export type EarlyLeaveRequest = {
   dayId: string;
 };
 
-/** "PShetty · leave at 4:30 pm", "Prakyat · ended 4:05 pm" (sample §3). */
-export function earlyLeaveTitle(request: EarlyLeaveRequest): string {
-  return request.state === "waiting"
-    ? `${request.memberName} · leave at ${timeOf(request.requestedAt)}`
-    : `${request.memberName} · ended ${timeOf(request.leftAt ?? request.requestedAt)}`;
-}
-
 /**
  * The Owner's Today row's one fact beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec
  * 2026): when ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). Their reason is one
@@ -289,19 +282,28 @@ export function earlyLeavePreviewDetail(
   return request.workDate === today ? at : `${dateLabel(request.workDate)}, ${at}`;
 }
 
-/** "Doctor's appointment at 5 · waiting 12 min", "Asked at 3:30 pm · "Family function"". */
-export function earlyLeaveSubtitle(
+/**
+ * An Approvals row's one fact, under its heading (owner 22 Dec 2026, the calm rows): when they want to
+ * go and how long they have waited ("4:30 pm · waiting 12 min": it is decided within the hour), or when
+ * they went ("Ended 4:40 pm", "Ended Mon 2, 4:40 pm").
+ */
+export function earlyLeaveFact(
   request: EarlyLeaveRequest,
   now: Date,
   today: string,
   dateLabel: (date: string) => string,
 ): string {
-  if (request.state === "waiting") {
-    const waited = (now.getTime() - new Date(request.requestedAt).getTime()) / MINUTE;
-    return `${request.reason} · waiting ${minutesWords(waited)}`;
-  }
-  const day = request.workDate === today ? "" : `${dateLabel(request.workDate)} · `;
-  return `${day}Asked at ${timeOf(request.requestedAt)} · “${request.reason}”`;
+  const at = earlyLeavePreviewDetail(request, today, dateLabel);
+  if (request.state !== "waiting") return `Ended ${at}`;
+  const waited = (now.getTime() - new Date(request.requestedAt).getTime()) / MINUTE;
+  return `${at} · waiting ${minutesWords(waited)}`;
+}
+
+/** The line under it: why, in their words, and when they asked if nobody answered. */
+export function earlyLeaveReason(request: EarlyLeaveRequest): string {
+  return request.state === "waiting"
+    ? request.reason
+    : `Asked at ${timeOf(request.requestedAt)} · “${request.reason}”`;
 }
 
 /** One person's working hours today, for the Owner (`attendance_hours_today()`). */

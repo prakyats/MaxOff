@@ -42,7 +42,7 @@ The first release that is approved and green takes the next slot; the advisor ha
 | v7.0, first release: weak signal | `phase-v70b` (local) | re-fit on today's main, in its checks | its slot → a short walk | on the branch |
 | Unstable tests | `fix-flaky-specs` | tests only: the "Flaky on main" list in `docs/IDEAS.md` | starts after #243 | none yet |
 | One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
-| The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
+| The calm Approvals | `calm-approvals` (local, on top of `calm-today`) | built and compared with the approved pictures (version A, 22 Dec), for the Owner; an Admin's Approvals is as it was; no migration | after the calm Today: push (advisor approval) → PR run → builder's walk → the Owner's walk | `docs/handoff/calm-approvals.md` (on the branch) |
 | The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |
 | The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |

@@ -3,17 +3,20 @@ import { expect, test } from "./fixtures";
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
 
 import {
+  approvalRowOf,
+  openApprovals,
   removeTasksTitled,
   resetAttendanceAndLeave,
   rpcAs,
   serviceInsert,
   serviceSelect,
   storageStateFor,
+  unfoldApprovals,
   USERS,
 } from "./helpers";
 
 /**
- * "Approve all N" (task 2.4, WORKFLOWS §1 "Settled in 2.4"): a confirmation with the count, no
+ * "Approve all…" (task 2.4, WORKFLOWS §1 "Settled in 2.4"): a confirmation with the count, no
  * Undo, only the ids on screen, one call per row, and a clash reported on its own row, which
  * stays; the Staff tasks group's too (4.5, the Owner's final approvals, approve only). Approve all acts on **every** row of a group, other specs' rows included, so this file
  * runs in its own project (`owner-bulk`) after `desktop`, `mobile` and `mobile-lg` have finished.
@@ -69,19 +72,14 @@ test("Attendance has no plain Approve all: each day is decided on its own row (v
 }) => {
   // Only on-time days go together, by Today's rule (today-routine.spec); with the hours off here
   // none is on time, so the group has no Approve all and each row keeps its own Approve.
-  await page.goto("/approvals");
+  await openApprovals(page);
   const days = page.locator('[data-slot="approval-group"][data-group="attendance"]');
   await expect(days.locator('[data-slot="approval-row"]').first()).toBeVisible();
-  await expect(days.getByRole("button", { name: /^Approve all \d+/ })).toHaveCount(0);
+  await expect(days.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
   await expect(days.locator('[data-slot="routine-approve-all"]')).toHaveCount(0);
 
   for (const person of [A, B]) {
-    const [member] = await serviceSelect<{ full_name: string }>(
-      `members?id=eq.${person.id}&select=full_name`,
-    );
-    await days
-      .locator('[data-slot="approval-row"]')
-      .filter({ hasText: member?.full_name ?? "" })
+    await approvalRowOf(page, "attendance", person.id)
       .getByRole("button", { name: "Approve", exact: true })
       .click();
   }
@@ -107,16 +105,17 @@ test("Attendance has no plain Approve all: each day is decided on its own row (v
 test("Approve all requests: a clash stays on its row with the reason", async ({ page }) => {
   await page.goto("/approvals");
   const leave = page.locator('[data-slot="approval-group"][data-group="leave"]');
-  await leave.getByRole("button", { name: /^Approve all \d+$/ }).click();
+  await leave.getByRole("button", { name: "Approve all…" }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: /^Approve \d+$/ })
     .click();
   await expect(page.getByText(/^\d+ approved · \d+ needs? review$/)).toBeVisible();
 
-  const stays = leave
-    .locator('[data-slot="approval-row"]')
-    .filter({ hasText: "Test Review Bulk B" });
+  // On screen though the list was long: "Approve all…" opens it first, so no refusal is folded away.
+  const stays = approvalRowOf(page, "leave", B.id).filter({
+    has: page.locator('[data-slot="approval-error"]'),
+  });
   await expect(stays).toHaveAttribute("data-state", "waiting");
   await expect(stays.locator('[data-slot="approval-error"]')).toContainText(
     "already covers these dates",
@@ -156,8 +155,9 @@ test("Approve all tasks: the Owner's final approvals, approve only, every one co
   }
   await page.goto("/approvals");
   const group = page.locator('[data-slot="approval-group"][data-group="tasks"]');
+  await unfoldApprovals(page);
   await expect(group).toContainText("Bulk task 1");
-  await group.getByRole("button", { name: /^Approve all \d+$/ }).click();
+  await group.getByRole("button", { name: "Approve all…" }).click();
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText(/Approve all \d+ tasks\?/);
   await confirm.getByRole("button", { name: /^Approve \d+$/ }).click();

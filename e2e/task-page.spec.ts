@@ -14,6 +14,7 @@ import {
   hydrated,
   insertAs,
   memberIdOf,
+  openApprovals,
   openKeyboard,
   removeTasksTitled,
   rpcAs,
@@ -706,7 +707,7 @@ test.describe("Chat and the unread comments (decision 28)", () => {
 
     await page.context().clearCookies();
     await signIn(page, USERS.owner.email, USERS.owner.password);
-    await page.goto("/approvals");
+    await openApprovals(page);
     const approval = page.locator('[data-slot="approval-row"]', { hasText: `${prefix}banner` });
     await expect(approval.locator('[data-slot="task-unread"]')).toContainText("1 new comment");
 

@@ -4,6 +4,29 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## The calm Approvals (`calm-approvals`; its number is given when its turn comes, after v4.11.0)
+
+**Not released yet.** Built on top of the calm Today. The Owner tags it after the phone walk
+(`docs/handoff/calm-approvals-owner-walk-script.md`).
+
+**What ships (the Owner's approved sample, version A, 22 Dec 2026):** the Owner's Approvals in the calm Today's rows. An
+Admin's Approvals is exactly as it was.
+- **One line a row:** a name and the one fact that decides it ("Meera · Absent · Fri 18", "Kiran · ₹385 · Food"), under each
+  kind's heading with its count. Tap the line for everything else; Back returns to the same place.
+- **A long group shows its oldest three, then "Show all 14",** so every kind that waits is near the top.
+- **On a laptop, two columns:** people on the left, expenses and the Crew's tasks on the right.
+- **A task's panel lists the files handed in, by name;** tap one to open it in Drive. Before, the task had to be opened first.
+- **A leave can be approved in its panel too,** as attendance, expenses and tasks already could.
+- **Approve all is quieter:** "Approve all…" beside the heading. It opens the whole group before it asks, so nothing is
+  approved unseen. On-time days are still "Approve 5 on time…", with Undo.
+- **Today's Needs you says the same words:** "Absent" (that MaxOff proposed it is in the panel), a late start as "31 min
+  late · started 10:31 am", and an expense without "No receipt" (it is in the panel too, before Approve). Extra work,
+  expenses and someone with several days end in ›.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** nothing runs. No migration.
+
 ## v4.11.0: The calm Today (`calm-today`)
 
 **Not released yet.** Release candidate: `calm-today` at the head named in the READY FOR OWNER post. The Owner tags it after

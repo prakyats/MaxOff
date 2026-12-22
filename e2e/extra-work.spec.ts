@@ -6,9 +6,12 @@ import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
 import { compDateLabel } from "../src/modules/leave/domain/credits";
 
 import {
+  approvalRowOf,
   expectBackStack,
   hydrated,
   memberIdOf,
+  openApprovals,
+  openReview,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
@@ -33,7 +36,6 @@ import {
 
 const PASSWORD = "extra-local-password";
 const person = (info: TestInfo) => `extra-${info.project.name}@maxoff.local`;
-const personName = (info: TestInfo) => `Test Extra Work (${info.project.name})`;
 const isPhone = (info: TestInfo) => info.project.name.startsWith("mobile");
 
 /** The last day of this IST month, as "use by d MMM" shows it. */
@@ -90,13 +92,11 @@ test("a note, and the Owner grants a day of comp leave from Approvals", async ({
 
   // The Owner grants a day from Approvals → Extra work (review-only: no Approve button).
   await signInOwner(page);
-  await page.goto("/approvals");
-  const group = page.locator('[data-slot="approval-group"][data-group="extra-work"]');
-  const row = group.locator('[data-slot="approval-row"]').filter({ hasText: personName(info) });
+  await openApprovals(page);
+  const row = approvalRowOf(page, "extra-work", await memberIdOf(email));
   await expect(row).toContainText("Overtime");
   await expect(row.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  await row.getByRole("button", { name: "Review" }).click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+  const sheet = await openReview(row);
   await expect(sheet).toContainText("Colour grade for the Sharma wedding");
   await sheet.getByRole("button", { name: "Decide…" }).click();
   const decide = page.locator('[data-slot="decide-note-dialog"]');
@@ -163,14 +163,12 @@ test("the Owner rejects the request, revokes the credit and grants half a day on
 
   // The Owner rejects: the credit comes back. Then revokes it with a reason.
   await signInOwner(page);
-  await page.goto("/approvals");
-  const leaveGroup = page.locator('[data-slot="approval-group"][data-group="leave"]');
-  const leaveRow = leaveGroup
-    .locator('[data-slot="approval-row"]')
-    .filter({ hasText: personName(info) });
-  await expect(leaveRow).toContainText("Comp leave · 1 day");
-  await leaveRow.getByRole("button", { name: "Review" }).click();
-  await page.locator('[data-slot="review-sheet"]').getByRole("button", { name: "Reject…" }).click();
+  await openApprovals(page);
+  const leaveRow = approvalRowOf(page, "leave", memberId);
+  await expect(leaveRow).toContainText("Comp leave · ");
+  const sheet = await openReview(leaveRow);
+  await expect(sheet).toContainText("Comp leave · 1 day");
+  await sheet.getByRole("button", { name: "Reject…" }).click();
   await page.getByLabel("Reason").fill("A shoot that day");
   await page.getByRole("button", { name: "Reject request" }).click();
   await expect(leaveRow).toHaveCount(0);
@@ -244,13 +242,10 @@ test("a day off worked: the note, and the Owner counts the day as worked", async
 
   // The Owner reviews it: no comp leave, and the day counts as worked (never ticked for them).
   await signInOwner(page);
-  await page.goto("/approvals");
-  const row = page
-    .locator('[data-slot="approval-group"][data-group="extra-work"] [data-slot="approval-row"]')
-    .filter({ hasText: personName(info) });
-  await expect(row).toContainText("Day off worked");
-  await row.getByRole("button", { name: "Review" }).click();
-  await page.locator('[data-slot="review-sheet"]').getByRole("button", { name: "Decide…" }).click();
+  await openApprovals(page);
+  const row = approvalRowOf(page, "extra-work", memberId);
+  await expect(row).toContainText("Worked on a day off");
+  await (await openReview(row)).getByRole("button", { name: "Decide…" }).click();
   const decide = page.locator('[data-slot="decide-note-dialog"]');
   const worked = decide.getByRole("checkbox");
   await expect(worked).not.toBeChecked();
@@ -329,12 +324,10 @@ test.describe("installed: the back order of the note dialog and the Owner's deci
     await page.context().clearCookies();
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto("/today");
-    await page.goto("/approvals");
-    const row = page
-      .locator('[data-slot="approval-group"][data-group="extra-work"] [data-slot="approval-row"]')
-      .filter({ hasText: personName(info) });
-    await row.getByRole("button", { name: "Review" }).click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
+    await openApprovals(page);
+    const sheet = await openReview(
+      approvalRowOf(page, "extra-work", await memberIdOf(person(info))),
+    );
     await sheet.getByRole("button", { name: "Decide…" }).click();
     const decide = page.locator('[data-slot="decide-note-dialog"]');
     await expect(decide).toBeVisible();

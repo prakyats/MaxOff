@@ -9,7 +9,7 @@ import {
   ownerLeaveActions,
   type PendingLeave,
   pendingLeaveDetail,
-  pendingLeaveStatus,
+  pendingLeaveShort,
   pendingLeaveTitle,
   shortDates,
   sortPendingLeave,
@@ -64,7 +64,6 @@ describe("ownerLeaveActions mirrors leave_owner_edit / leave_owner_cancel", () =
 describe("the Leave group's rows", () => {
   it("says what kind of decision it is", () => {
     expect(pendingLeaveTitle(request({}))).toBe("Leave · 3 days");
-    expect(pendingLeaveStatus(request({}))).toBe("Waiting");
     const original = {
       type: "leave" as const,
       startDate: "2026-10-12",
@@ -73,9 +72,6 @@ describe("the Leave group's rows", () => {
     };
     expect(pendingLeaveTitle(request({ original, requestsCancellation: true }))).toBe(
       "Cancel leave · 3 days",
-    );
-    expect(pendingLeaveStatus(request({ original, requestsCancellation: true }))).toBe(
-      "Cancellation",
     );
     expect(
       pendingLeaveTitle(
@@ -120,6 +116,28 @@ describe("the Leave group's rows", () => {
       ),
     ).toBe("Change to half day · Mon 12 Oct");
     expect(shortDates("2026-10-30", "2026-11-02")).toBe("Fri 30 Oct – Mon 2 Nov");
+  });
+
+  it("says only the dates under Approvals' heading, unless it is more than a leave (22 Dec 2026)", () => {
+    const today = "2026-10-09";
+    const row = (over: Parameters<typeof request>[0]) => pendingLeaveShort(request(over), today);
+    const friday = { startDate: "2026-10-23", endDate: "2026-10-23" };
+    expect(row({})).toBe("Mon 12 – Wed 14");
+    expect(row({ type: "half_day", half: "morning", ...friday })).toBe("Morning off · Fri 23");
+    // Its half not recorded: the kind says it.
+    expect(row({ type: "half_day", ...friday })).toBe("Half day · Fri 23");
+    expect(row({ type: "half_day", half: "morning", creditDays: 0.5, ...friday })).toBe(
+      "Half day · comp (morning off) · Fri 23",
+    );
+    expect(row({ type: "comp_leave", ...friday })).toBe("Comp leave · Fri 23");
+    const original = {
+      type: "leave" as const,
+      startDate: "2026-10-12",
+      endDate: "2026-10-14",
+      state: "approved" as const,
+    };
+    expect(row({ original, requestsCancellation: true })).toBe("Cancel leave · Mon 12 – Wed 14");
+    expect(row({ original })).toBe("Change to leave · Mon 12 – Wed 14");
   });
 
   it("leaves the month out on the Owner's Today when it is this one (22 Dec 2026)", () => {

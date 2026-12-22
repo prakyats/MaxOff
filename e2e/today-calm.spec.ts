@@ -1,30 +1,47 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
-  acceptFixtureInvite,
+  admin,
+  approvalRow,
+  at,
+  away,
+  calmTeam,
+  clearApprovals,
+  clientName,
+  emailOf,
+  expectSteady,
+  fact,
+  handedIn,
+  hoursAgo,
+  ids,
+  isPhone,
+  late,
+  makeTask,
+  openToday,
+  owner,
+  PASSWORD,
+  PEOPLE,
+  type Person,
+  PREFIX,
+  reviewSheet,
+  tapAndBack,
+  today,
+} from "./calm-day";
+import {
   expectNoHorizontalScroll,
   hydrated,
-  inviteFixturePerson,
   memberIdOf,
-  removeClientFixture,
-  removeFixturePerson,
-  removeTasksTitled,
   rpcAs,
   runInstalled,
-  scrollByHand,
-  scrollPlace,
   serviceDelete,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
   signIn,
   storageStateFor,
-  streamedHeights,
-  taskTypeId,
-  USERS,
 } from "./helpers";
-import { addISTDays, formatShortDay, istInstant, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, formatShortDay, systemClock } from "../src/core/time";
 import { dayHours, hhmm } from "./working-hours-day";
 
 /**
@@ -40,211 +57,7 @@ import { dayHours, hhmm } from "./working-hours-day";
  * on. Each project adds three people and a client of its own and removes them again.
  */
 
-const PASSWORD = "today-calm-local-password";
-const PEOPLE = {
-  // First names nobody else on the seeded team has, so each row shows the first name alone.
-  anika: "Anika Raghavan",
-  bhavin: "Bhavin Mehrotra",
-  chitra: "Chitra Lakshminarayanan",
-} as const;
-type Person = keyof typeof PEOPLE;
-
-const isPhone = (info: TestInfo) => /-(375|430)$/.test(info.project.name);
-const emailOf = (info: TestInfo, who: Person) => `calm-${who}-${info.project.name}@maxoff.local`;
-const clientName = (info: TestInfo) => `Calm Lantern House (${info.project.name})`;
-const PREFIX = "Calm ";
-const today = todayIST();
-const owner = USERS.owner;
-const admin = USERS.admin;
-const at = (days: number, clock: string) => istInstant(addISTDays(today, days), clock as "18:00");
-const hoursAgo = (hours: number) =>
-  new Date(systemClock().getTime() - hours * 3_600_000).toISOString();
-
-const ids = {} as Record<Person | "admin" | "client", string>;
-
-/** Everything waiting for the Owner, decided, so a test's own rows are all that Needs you holds. */
-async function clearApprovals(): Promise<void> {
-  const decide = (name: string, args: Record<string, unknown>) =>
-    rpcAs(owner.email, owner.password, name, args);
-  const waiting = (path: string) => serviceSelect<{ id: string }>(`${path}&select=id`);
-  for (const { id } of await waiting("early_leave_requests?state=in.(waiting,left_unanswered)")) {
-    await decide("early_leave_decide", { request_id: id, decision: "approve" });
-  }
-  for (const { id } of await waiting("attendance_days?state=eq.pending_review")) {
-    await decide("attendance_decide", { day_id: id, decision: "approve" });
-  }
-  for (const { id } of await waiting("leave_requests?state=eq.submitted")) {
-    await decide("leave_decide", { request_id: id, decision: "reject", reason: "Cleared" });
-  }
-  for (const { id } of await waiting("extra_work_notes?state=eq.submitted")) {
-    await decide("extra_work_note_decide", { note_id: id, decision: "no_comp_leave" });
-  }
-  for (const { id } of await waiting("expense_claims?state=eq.submitted")) {
-    await decide("expense_claim_decide", { claim_id: id, decision: "reject", reason: "Cleared" });
-  }
-  for (const { id } of await waiting("tasks?state=eq.admin_approved")) {
-    await decide("task_review", { task_id: id, decision: "approved" });
-  }
-}
-
-/** A task made by `by`, its people having noted it unless `noted` is false. */
-async function makeTask(
-  title: string,
-  who: string[],
-  due: string,
-  more: Record<string, unknown> & { noted?: boolean; by?: "owner" | "admin" } = {},
-): Promise<string> {
-  const { noted = true, by = "admin", ...rest } = more;
-  const maker = by === "owner" ? owner : admin;
-  const id = await rpcAs<string>(maker.email, maker.password, "task_create", {
-    title: `${PREFIX}${title}`,
-    description: null,
-    task_type_id: await taskTypeId(rest.event_date ? "Shoot / Site Visit" : "Normal"),
-    client_id: null,
-    priority: "medium",
-    due_at: due,
-    assignee_ids: who,
-    primary_owner_id: who[0],
-    approving_admin_id: null,
-    ...rest,
-  });
-  for (const member of noted ? who : []) {
-    await serviceUpdate(`task_assignees?task_id=eq.${id}&member_id=eq.${member}`, {
-      acknowledged_at: systemClock().toISOString(),
-      acknowledged_by: member,
-    });
-  }
-  return id;
-}
-
-/** Into the past, as time passing would (creating a task already late is refused). */
-async function late(id: string, days: number, clock = "18:00"): Promise<void> {
-  await rpcAs(admin.email, admin.password, "task_update_assignment", {
-    task_id: id,
-    changes: { due_at: at(-days, clock) },
-  });
-}
-
-/** One of the three on approved leave, or a half day, on `date`; taken off again after each test. */
-async function away(who: Person, date: string, type: "leave" | "half_day" = "leave") {
-  await serviceInsert("leave_requests", {
-    member_id: ids[who],
-    type,
-    state: "approved",
-    start_date: date,
-    end_date: date,
-    source: "form",
-    decided_at: systemClock().toISOString(),
-    decided_by: await memberIdOf(owner.email),
-  });
-}
-
-/** Hands a task in as its person, then checks it as the Admin: it now waits for the Owner. */
-async function handedIn(info: TestInfo, id: string, who: Person, note: string): Promise<void> {
-  await rpcAs(emailOf(info, who), PASSWORD, "task_submit_done", { task_id: id, note });
-  await rpcAs(admin.email, admin.password, "task_review", { task_id: id, decision: "approved" });
-}
-
-/**
- * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
- * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
- * Today; without it the tap goes to a page (`opens`).
- */
-async function tapAndBack(
-  page: Page,
-  target: Locator,
-  { opens, sheet, shows }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void> },
-): Promise<void> {
-  const home = new URL(page.url()).pathname;
-  await expect(target).toHaveCount(1);
-  const tapped = await scrollByHand(page, target);
-  await target.click();
-  if (sheet) await expect(sheet).toBeVisible();
-  if (opens) await expect(page).toHaveURL(opens);
-  await shows();
-  await page.goBack();
-  if (sheet) await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
-  await hydrated(page);
-  await expect(target).toBeVisible();
-  await expect
-    .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
-      message: "Back returns to the same place on the screen",
-    })
-    .toBeLessThanOrEqual(2);
-}
-
-/** Today (My Day for the Crew), installed on a phone, with its rows' own code in. */
-async function openToday(page: Page, info: TestInfo, path = "/today"): Promise<void> {
-  if (isPhone(info)) await runInstalled(page);
-  await page.goto(path);
-  await hydrated(page);
-  await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
-}
-
-/**
- * A list has the same height in the server's first flush as with its rows in (X5): the loading rows
- * hold the rows' own words, so a name or a fact that wraps on a phone moves nothing when they arrive.
- */
-async function expectSteady(page: Page, slot: string): Promise<void> {
-  const { firstFlush, allIn } = await streamedHeights(page, "/today", slot);
-  expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
-}
-
-/** An approval row by its name (`CompactLine`'s title). */
-const approvalRow = (page: Page, title: string) =>
-  page
-    .locator('[data-slot="today-approval-rows"] > li')
-    .filter({ has: page.locator('[data-slot="approval-title"]', { hasText: title }) });
-const factOf = (row: Locator) =>
-  row.locator('[data-slot="approval-kind"], [data-slot="approval-detail"]');
-/** A row's one fact as read: the kind and the detail joined, spaces plain. */
-async function fact(row: Locator): Promise<string> {
-  const parts = await factOf(row).allTextContents();
-  return parts.join(" · ").replace(/\s/g, " ");
-}
-const reviewSheet = (page: Page) => page.locator('[data-slot="review-sheet"]');
-
-test.describe.configure({ mode: "serial" });
-
-test.beforeAll(async ({}, info) => {
-  await removeTasksTitled(PREFIX);
-  await removeClientFixture(clientName(info));
-  for (const who of Object.keys(PEOPLE) as Person[]) {
-    const person = await inviteFixturePerson(emailOf(info, who), PEOPLE[who]);
-    await acceptFixtureInvite(person.id, emailOf(info, who), PASSWORD);
-    // On the team for a month: a first day has no attendance and no set hours.
-    await serviceUpdate(`members?id=eq.${person.id}`, { joined_at: at(-30, "10:00") });
-    ids[who] = person.id;
-  }
-  ids.admin = await memberIdOf(admin.email);
-  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-  const client = await serviceInsert<{ id: string }>("clients", {
-    org_id: org?.id,
-    name: clientName(info),
-    admin_id: ids.admin,
-  });
-  await rpcAs(owner.email, owner.password, "client_activate", { client_id: client.id });
-  ids.client = client.id;
-});
-
-test.afterEach(async () => {
-  await removeTasksTitled(PREFIX);
-  for (const who of Object.keys(PEOPLE) as Person[]) {
-    await serviceDelete(`leave_requests?member_id=eq.${ids[who]}&state=eq.approved`);
-  }
-  await serviceUpdate("org_settings?org_id=not.is.null", {
-    working_hours_on: false,
-    work_start_time: "10:00",
-    work_end_time: "18:00",
-    late_grace_minutes: 15,
-  });
-});
-
-test.afterAll(async ({}, info) => {
-  await removeClientFixture(clientName(info));
-  for (const who of Object.keys(PEOPLE) as Person[]) await removeFixturePerson(emailOf(info, who));
-});
+calmTeam();
 
 test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
@@ -309,18 +122,18 @@ test.describe("the Owner", () => {
       },
     });
 
-    // Anika's late start: the time. The rest of the day is in its panel.
+    // Anika's late start: by how much, and when. The rest of the day is in its panel.
     const day = rows.filter({ hasText: "started" });
     await expect(day.locator('[data-slot="approval-title"]')).toHaveText("Anika");
     const started = await fact(day);
-    expect(started).toMatch(/^Present · started \d{1,2}(:\d{2})? (am|pm)$/);
+    expect(started).toMatch(/^\d+ min late · started \d{1,2}(:\d{2})? (am|pm)$/);
     await tapAndBack(page, day.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
         // The whole name and day: what was chosen, when it started, the comp leave.
         for (const [label, value] of [
           [`${PEOPLE.anika} chose`, "Present"],
-          ["Started", started.replace("Present · started ", "")],
+          ["Started", started.replace(/^.* · started /, "")],
           ["Comp leave", "None"],
         ] as const) {
           const line = reviewSheet(page)
@@ -332,14 +145,13 @@ test.describe("the Owner", () => {
     });
 
     // A proposed absence: which day. Whole name, week and Correct are in its panel.
-    const absent = rows.filter({ hasText: "Absent (proposed)" });
-    expect(await fact(absent)).toBe(
-      `Absent (proposed) · ${formatShortDay(addISTDays(today, -2), today)}`,
-    );
+    const absent = rows.filter({ hasText: "Absent" });
+    expect(await fact(absent)).toBe(`Absent · ${formatShortDay(addISTDays(today, -2), today)}`);
     await tapAndBack(page, absent.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText(PEOPLE.bhavin);
+        await expect(reviewSheet(page)).toContainText("Absent (proposed)");
         await expect(reviewSheet(page).getByRole("button", { name: "Correct…" })).toBeVisible();
       },
     });
@@ -408,7 +220,7 @@ test.describe("the Owner", () => {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText("Admin approved · needs you");
-        await expect(reviewSheet(page)).toContainText(`Done by ${PEOPLE.anika}`);
+        await expect(reviewSheet(page)).toContainText(/Handed in\s*Anika, /);
         await expect(reviewSheet(page)).toContainText("Every portrait, in two crops.");
       },
     });
@@ -717,8 +529,8 @@ test.describe("the Owner", () => {
     await more.getByRole("link").click();
     await expect(page).toHaveURL(/\/approvals$/);
     await expect(
-      page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]'),
-    ).toHaveCount(7);
+      page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-count"]'),
+    ).toHaveText("7");
     await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);

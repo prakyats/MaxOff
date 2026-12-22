@@ -48,29 +48,26 @@ export type PendingNote = ExtraWorkNote & {
 /**
  * The Extra work group of Approvals (PRODUCT §4.3a, 3b.2; kickoff 3b decision 29: after Leave):
  * every note waiting for the Owner, oldest first. Every decision needs thought, so the group is
- * review-only: Review opens the note in a sheet whose one action is **Decide…** (grant ½ or 1 day
+ * review-only: the row opens the note in a sheet whose one action is **Decide…** (grant ½ or 1 day
  * of comp leave, or no comp leave; for a day off, whether the day counts as worked). The dialog is
  * held here, beside the sheet, so back closes it first (ARCHITECTURE §14.2 a).
  */
 export function PendingNotesGroup({
   notes,
+  today,
   preview = false,
-  today = "",
   waiting,
   names,
 }: {
   notes: PendingNote[];
-  /**
-   * The Owner's Today: compact rows for its one list (kind, name, detail, how long it waited),
-   * each with Review alone, as here: every decision needs the review (owner 2026-10-09).
-   */
+  /** Today's IST date: a day of this month is said without it. */
+  today: string;
+  /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
   preview?: boolean;
-  /** Today's IST date, with `preview`: a day of this month is said without it. */
-  today?: string;
-  /** Each note's waiting words on the Owner's Today, worked out on the server. */
-  waiting?: Readonly<Record<string, ApprovalWaiting>>;
-  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
-  names?: Readonly<Record<string, string>>;
+  /** Each note's waiting words, worked out on the server. */
+  waiting: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a row names them: the first name (`core/lib/short-name`). */
+  names: Readonly<Record<string, string>>;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [decideId, setDecideId] = useState<string | null>(null);
@@ -85,23 +82,19 @@ export function PendingNotesGroup({
         noun={{ one: "note", other: "notes" }}
         rows={notes.map((note) => ({
           id: note.id,
-          title: names?.[note.memberId] ?? note.memberName,
+          title: names[note.memberId] ?? note.memberName,
           avatar: {
             id: note.memberId,
             name: note.memberName,
             avatarFileId: note.memberAvatarFileId ?? null,
           },
-          // A compact row's one fact, in its short form.
-          subtitle: preview ? noteDetail(note, today) : noteTitle(note),
-          status: "submitted",
-          statusLabel: note.kind === "day_off" ? "Day off worked" : "Overtime",
+          subtitle: noteDetail(note, today),
           approvedLabel: "",
-          waiting: waiting?.[note.id],
+          waiting: waiting[note.id],
         }))}
         onReview={setReviewId}
-        layout={preview ? "rows" : "group"}
-        // Today's rows say what the work was themselves ("Overtime 2 h").
-        kind={preview ? "" : "Extra work"}
+        // Today's rows say what the work was themselves ("Overtime 2 h"), with no kind before it.
+        layout={preview ? "rows" : "list"}
       />
       <ReviewSheet
         open={review !== null}

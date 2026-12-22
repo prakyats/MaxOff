@@ -39,10 +39,11 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * organisation (`drive_account`), which its spec sets and clears; v5.0's hand-in spec sets it too.
  */
 // v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts). The calm Today
-// (today-calm.spec.ts, owner 22 Dec 2026) taps every row the three roles have, so it needs the shared
+// (today-calm.spec.ts, owner 22 Dec 2026) taps every row the three roles have, and the calm Approvals
+// (approvals-calm.spec.ts) every row the Owner decides on, so they need the shared
 // Owner's Today to itself, and the hours on for a late start.
 const WORKING_HOURS_SPECS =
-  /(working-hours|today-routine|today-calm|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
+  /(working-hours|today-routine|today-calm|approvals-calm|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
