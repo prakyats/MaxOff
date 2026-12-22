@@ -12,10 +12,9 @@ import {
   xhrSendChunk,
 } from "@/core/upload";
 
-import { leaveOutFile } from "../actions/handin";
 import type { StartAnswer } from "../data/handin";
 
-import { type Adding, publish, setId, setSend } from "./adding";
+import { type Adding, publish, setId, setLeaving, setSend } from "./adding";
 import { createHold, type HoldReason } from "./hold";
 
 /**
@@ -77,8 +76,13 @@ export function startEngine(adding: Adding): UploadEngine {
         if (adding.leftOut.has(item.key)) {
           // Left out while its session was opening (the owner's re-walk, 19 Dec 2026): the server
           // leaves it out too, so it never holds Mark done; nothing is sent.
-          adding.leaving.add(answer.fileId);
-          void leaveOutFile({ fileId: answer.fileId, onBehalfOf }).then(settle, settle);
+          const { fileId } = answer;
+          setLeaving(adding, fileId, true);
+          void postInBackground("/api/handin/leave-out", { fileId, onBehalfOf }).then((left) => {
+            // Not left out after all: its row comes back with the page's next read.
+            if (!left.ok) setLeaving(adding, fileId, false);
+            settle();
+          });
           return { refused: "left_out" };
         }
         setId(adding, item.key, answer.fileId);

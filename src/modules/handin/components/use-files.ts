@@ -16,39 +16,49 @@ import { isSending, type ListedFile, sentSoFar, uploadRows } from "../domain/row
 import {
   addFiles,
   addingFor,
+  carryOn,
   dropUnknown,
   type Picked,
   readyEngine,
   sendAgain,
   setLeaving,
+  settleLeaving,
   stopSending,
   useAdding,
+  type Whose,
 } from "./adding";
 
 /** How long after a file's end the page is read again, so a folder's many ends make one read. */
 const SETTLE_MS = 1500;
 
 /**
- * A task's files as the card and its panel show them, and what can be done with them: the server's list
- * and this device's own in one (`uploadRows`), kept live while MaxOff stays open.
+ * A version's files as the card and its panel show them, and what can be done with them: the server's
+ * list and this device's own in one (`uploadRows`), kept live while MaxOff stays open.
  */
 export function useFiles({
   taskId,
+  version,
+  viewerId,
   onBehalfOf,
   listed,
+  open,
   mayAdd,
-}: {
-  taskId: string;
-  onBehalfOf: string | null;
+}: Whose & {
   /** The version in view, as the server has it; its left-out files too. */
   listed: readonly ListedFile[];
+  /** The task takes work: the version isn't handed in yet. */
+  open: boolean;
   mayAdd: boolean;
 }) {
   const router = useRouter();
-  const { files, leaving, hold } = useAdding(taskId, onBehalfOf);
+  const whose = useMemo<Whose>(
+    () => ({ taskId, version, viewerId, onBehalfOf }),
+    [taskId, version, viewerId, onBehalfOf],
+  );
+  const { files, leaving, hold } = useAdding(whose);
   const rows = useMemo(
-    () => uploadRows({ listed, sending: files.values(), leaving }),
-    [listed, files, leaving],
+    () => uploadRows({ listed, sending: files.values(), leaving, open }),
+    [listed, files, leaving, open],
   );
   const sending = isSending(files.values());
   /** Files whose Put back or Try again is on its way. */
@@ -61,7 +71,7 @@ export function useFiles({
 
   // A file's end reads the page again: its name in Drive and Mark done's line are the server's.
   useEffect(() => {
-    const adding = addingFor(taskId, onBehalfOf);
+    const adding = addingFor(whose);
     let timer: number | null = null;
     const settle = () => {
       if (timer !== null) window.clearTimeout(timer);
@@ -72,7 +82,12 @@ export function useFiles({
       adding.settled.delete(settle);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [taskId, onBehalfOf, router]);
+  }, [whose, router]);
+
+  useEffect(() => {
+    const out = listed.filter((file) => file.state === "left_out").map((file) => file.id);
+    settleLeaving(addingFor(whose), out);
+  }, [whose, listed]);
 
   // Closing MaxOff would stop it: the browser asks first.
   useEffect(() => {
@@ -84,7 +99,7 @@ export function useFiles({
 
   function add(chosen: readonly File[]) {
     const known = listed.filter((file) => file.state === "done" && !leaving.has(file.id));
-    const picked = addFiles(addingFor(taskId, onBehalfOf), chosen, {
+    const picked = addFiles(addingFor(whose), chosen, {
       inDrive: new Set(known.map((file) => sameFileKey(file))),
       out: new Set(
         listed
@@ -98,22 +113,29 @@ export function useFiles({
 
   /** ✕, once its question is answered (or at once, while the server doesn't know the file yet). */
   async function leaveOut(key: string): Promise<void> {
-    const adding = addingFor(taskId, onBehalfOf);
+    const adding = addingFor(whose);
     const row = rows.find((one) => one.key === key);
     // The id may have come in since the row was drawn.
-    const id = adding.files.get(key)?.id ?? row?.id ?? null;
+    const id = row?.id ?? adding.files.get(key)?.id ?? null;
     if (id === null) return dropUnknown(adding, key);
+    const before = adding.files.get(key)?.send ?? null;
+    // Stopped before MaxOff is asked: once Google's session is gone the engine would open another.
     setLeaving(adding, id, true);
     stopSending(adding, key);
     let result: Result<CleanupOutcome>;
     try {
       result = await leaveOutFile({ fileId: id, onBehalfOf });
     } catch (error) {
-      // It never reached MaxOff: the file is still there, and its question says so.
+      // It never reached MaxOff: the question says so, and until it is answered the file goes on.
       setLeaving(adding, id, false);
+      if (before) carryOn(adding, key, before);
       throw error;
     }
-    if (!result.ok) setLeaving(adding, id, false);
+    // Refused: somebody else left it out, or handed the version in. The page's next read has it.
+    if (!result.ok) {
+      setLeaving(adding, id, false);
+      router.refresh();
+    }
     const name = row?.driveName ?? row?.name ?? "The file";
     sayOutcome(name, result, () => void putBack(id, name));
   }
@@ -129,7 +151,7 @@ export function useFiles({
     try {
       const result = await run();
       if (result.ok && result.data.step === "untrash" && result.data.ok) {
-        setLeaving(addingFor(taskId, onBehalfOf), id, false);
+        setLeaving(addingFor(whose), id, false);
       }
       sayOutcome(name, result);
     } catch (error) {
@@ -165,7 +187,7 @@ export function useFiles({
     sending,
     soFar: sentSoFar(files.values()),
     add,
-    again: (keys: readonly string[]) => sendAgain(addingFor(taskId, onBehalfOf), keys),
+    again: (keys: readonly string[]) => sendAgain(addingFor(whose), keys),
     leaveOut,
     putBack,
     finishCleanup,

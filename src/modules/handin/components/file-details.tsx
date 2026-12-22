@@ -58,7 +58,7 @@ export function FileDetails({
 export function EarlierFiles({ files }: { files: readonly ListedFile[] }) {
   return (
     <FileDetails
-      rows={uploadRows({ listed: files, sending: [], leaving: NONE }).map((row) => ({
+      rows={uploadRows({ listed: files, sending: [], leaving: NONE, open: false }).map((row) => ({
         ...row,
         canLeaveOut: false,
       }))}

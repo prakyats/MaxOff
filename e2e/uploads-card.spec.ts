@@ -611,6 +611,36 @@ test.describe("the task's Admin", () => {
     expect(await toldReceived(taskId)).toHaveLength(1);
   });
 
+  test("everyone has finished, on a page with a next step of its own: the end of the link is quiet", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "one solid");
+    await removeTasksTitled(title);
+    const [staffId, adminId] = await Promise.all([
+      memberIdOf(staff.email),
+      memberIdOf(admin.email),
+    ]);
+    // The Admin is on it too and has not noted it yet: that is the page's one solid button.
+    const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
+      title,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+      assignee_ids: [staffId, adminId],
+      primary_owner_id: staffId,
+      approving_admin_id: null,
+      stages: ["Shoot"],
+    });
+    await seedFinishedSenders(taskId, await linkOn(taskId));
+    await openTask(page, taskId);
+    await expect(page.getByRole("button", { name: "Task Noted" }).first()).toBeVisible();
+    await expect(
+      place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button"),
+    ).toHaveAttribute("data-variant", "secondary");
+  });
+
   test("sent back: what came by link and is to be redone is named, and a new link is for the corrected files only", async ({
     page,
   }, info) => {
@@ -650,6 +680,74 @@ test.describe("the task's Admin", () => {
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
     await expect(linkStep(page)).toContainText("Ask for the corrected files only.");
+  });
+
+  test("a link nobody used, and a version handed in with no files: said in one line, with nothing to tap", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "unused");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await linkOn(taskId);
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await page.goto(`/tasks/${taskId}`);
+    await expect(place(page)).toHaveText("Handed in without files.");
+    await expect(place(page).getByRole("button")).toHaveCount(0);
+    // Completed: nothing left to say at all.
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "approved",
+    });
+    await rpcAs(owner.email, owner.password, "task_review", {
+      task_id: taskId,
+      decision: "approved",
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
+    await expect(place(page)).toHaveCount(0);
+  });
+
+  test("version 2 handed in without the link: whoever sent for version 1 is not part of it", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "v2 alone");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await seedFinishedSenders(taskId, await linkOn(taskId));
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "changes_requested",
+      reason: "Cut it shorter",
+    });
+    const folder = `v2-${taskId.slice(0, 8)}`;
+    await serviceInsert("handin_files", {
+      org_id: await orgId(),
+      task_id: taskId,
+      version: 2,
+      added_by: await memberIdOf(staff.email),
+      name: "shorter.mp4",
+      relative_path: "",
+      size_bytes: 9_000_000,
+      state: "done",
+      account_sub: ACCOUNT,
+      drive_parent_id: folder,
+      drive_file_id: `${folder}-file`,
+      drive_name: "v2 - shorter.mp4",
+      drive_checked_at: systemClock().toISOString(),
+      done_at: minutesAgo(2),
+      check_kind: "md5",
+    });
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await openTask(page, taskId);
+    await expect(place(page).getByRole("heading")).toHaveText("Uploads v2");
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(1);
+    await expect(place(page).locator('[data-slot="uploads-sender"]')).toHaveCount(0);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    await expect(page.getByRole("dialog", { name: "Uploads" })).toContainText("1 file · 8.6 MB");
+    await expect(panel(page).locator('[data-slot="uploads-earlier"]')).toContainText(
+      "2 files received by link",
+    );
   });
 
   test("text at 130 % and 200 %: the card, the question, the panel and Stop's question all fit", async ({
@@ -746,6 +844,37 @@ test.describe("the task's Admin", () => {
     await expectBackStack(page, [
       { closes: linkStep(page), url: here },
       { closes: asked(page), url: here },
+      { url: /\/tasks$/ },
+    ]);
+
+    // The step's own Back takes its place in the history with it: no press of the phone's back is lost.
+    await openTask(page, taskId);
+    await place(page).getByRole("button", { name: "Add more" }).click();
+    await asked(page).locator('[data-way="link"]').click();
+    await expect(asked(page)).toBeHidden();
+    await linkRow(page).getByRole("button").first().click();
+    await expect(panel(page)).toBeVisible();
+    await expectBackStack(page, [{ closes: panel(page), url: here }, { url: /\/tasks$/ }]);
+  });
+
+  test("installed: the link step's own Back button leaves no dead press behind", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the installed back gesture is a phone's (375 and 430 px)");
+    const title = titleOf(info, "back button");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await runInstalled(page);
+    await page.goto("/tasks");
+    await openTask(page, taskId);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toHaveAttribute("data-ready", "");
+    await linkStep(page).getByRole("button", { name: "Back" }).click();
+    await expect(asked(page)).toHaveAttribute("data-step", "choice");
+    await expectBackStack(page, [
+      { closes: asked(page), url: new RegExp(`/tasks/${taskId}$`) },
       { url: /\/tasks$/ },
     ]);
   });
@@ -847,6 +976,25 @@ test.describe("the Owner", () => {
     await expect(linkRow(page).locator('[data-slot="uploads-copy-row"]')).toBeVisible();
     await expect(linkRow(page)).not.toContainText("No files yet");
     await expectNoHorizontalScroll(page);
+  });
+
+  test("Drive needs reconnecting: one line that takes them there, on a task they aren't on too", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "reconnect");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await serviceUpdate("drive_account?org_id=not.is.null", {
+      state: "needs_reconnect",
+      last_error: "Token has been expired or revoked.",
+    });
+    await openTask(page, taskId);
+    await expect(place(page)).toHaveText("Google Drive needs reconnecting. Reconnect");
+    await expect(place(page).getByRole("button")).toHaveCount(0);
+    await expect(place(page).getByRole("link", { name: "Reconnect" })).toHaveAttribute(
+      "href",
+      "/settings/drive",
+    );
   });
 
   test("on their own task: every way, and Stop link only stops the link", async ({

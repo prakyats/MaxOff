@@ -52,6 +52,7 @@ export async function UploadsSlot({
   submissions,
   reviews,
   activity,
+  solid,
 }: {
   task: Pick<Task, "id" | "state" | "primaryOwnerId">;
   viewer: { id: string; role: MemberRole };
@@ -68,6 +69,8 @@ export async function UploadsSlot({
   submissions: readonly TaskSubmission[];
   reviews: readonly TaskReview[];
   activity: Parameters<typeof reopenAfterHandIn>[1];
+  /** The page has no next step of its own, so the end of the upload link may be its solid button. */
+  solid: boolean;
 }) {
   const [read, linkRead] = await Promise.all([reading, linking]);
   const now = systemClock();
@@ -78,7 +81,7 @@ export async function UploadsSlot({
   const working =
     handin.onBehalfOf !== null || assignees.some((assignee) => assignee.memberId === viewer.id);
   const toDecide = task.state === "submitted" || task.state === "admin_approved";
-  const ways = waysOf(read.choices);
+  const ways = waysOf(read.choices, read.drive);
   const held = heldWords({
     choices: read.choices,
     managesDrive: can(viewer.role, "drive.manage"),
@@ -94,11 +97,18 @@ export async function UploadsSlot({
   const before = handed.filter((version) => version !== inView);
 
   const card = linkRead?.kind === "card" && linkRead.card.state !== "none" ? linkRead.card : null;
+  // A link nobody used is nothing to show once it has stopped, nor is what was left out once the version
+  // is handed in (unless Drive still owes a step of it).
+  const linkShows =
+    card !== null &&
+    (card.state === "active" || card.state === "looks_finished" || card.uploaders.length > 0);
   const hasFiles = read.versions.some(
-    (version) => version.files.length > 0 || (version.link?.files ?? 0) > 0,
+    (version) =>
+      version.files.some((file) => read.taskOpen || file.state !== "left_out" || file.canRetry) ||
+      (version.link?.files ?? 0) > 0,
   );
   const something =
-    hasFiles || card !== null || read.received !== null || (hasHandin && before.length > 0);
+    hasFiles || linkShows || read.received !== null || (hasHandin && before.length > 0);
   if (!something && !ways.files && !ways.link && linkRead?.kind !== "failed") {
     // A reviewer is told when there is nothing to look at; whoever did the work, how to add some.
     if (hasHandin && toDecide && handed.length > 0 && (read.reviewer || working))
@@ -140,8 +150,8 @@ export async function UploadsSlot({
             ? 'In "Earlier versions"'
             : 'Moving to "Earlier versions"…',
   });
-  // What came by the upload link has a row a sender, not a row a file: only those of a version handed in
-  // before that are to be done again, or came too late for it, are named.
+  // What came by the upload link has a row a sender, not a row a file: only those that are to be done
+  // again, or came too late for their version, are named.
   const added = (version: HandinVersion | null) =>
     (version?.files ?? []).filter((file) => file.link === null).map(listed);
   const byLinkToSay = (version: HandinVersion) =>
@@ -195,11 +205,10 @@ export async function UploadsSlot({
       : null;
 
   // The link's senders of this version: those on the link that works, and those the read names. A link
-  // stopped before the last Mark done belongs to the version that Mark done handed in.
+  // that stopped by the hand-in before this version belongs to that one (Mark done itself stops it).
   const stoppedAt = card?.link?.stoppedAt ? Date.parse(card.link.stoppedAt) : null;
-  const handedAt = latest?.submittedAt ? Date.parse(latest.submittedAt) : null;
-  const linkInView =
-    !read.taskOpen || stoppedAt === null || handedAt === null || stoppedAt > handedAt;
+  const beforeAt = before[0]?.submittedAt ? Date.parse(before[0].submittedAt) : null;
+  const linkInView = stoppedAt === null || beforeAt === null || stoppedAt > beforeAt;
 
   // The end of the link tells whoever marks the task done: a freelancer's coordinator for them.
   const primary = people[task.primaryOwnerId];
@@ -209,6 +218,8 @@ export async function UploadsSlot({
   return (
     <UploadsCard
       taskId={task.id}
+      viewerId={viewer.id}
+      inView={inView?.version ?? read.openVersion}
       role={viewer.role}
       full={working || viewer.role === "staff"}
       open={read.taskOpen}
@@ -236,9 +247,12 @@ export async function UploadsSlot({
               readAt: now.getTime(),
               inView: linkInView,
               senders: inView?.link?.senders.map((sender) => sender.id) ?? null,
+              handedIn: read.taskOpen ? null : (inView?.link ?? NO_LINK_FILES),
+              toSay: inView ? byLinkToSay(inView) : [],
             }
           : null
       }
+      solid={solid}
       tell={told && told !== viewer.id ? short(told) : null}
       viewerName={people[viewer.id]?.name ?? null}
       onBehalfOf={handin.onBehalfOf}
@@ -256,6 +270,8 @@ export async function UploadsSlot({
     />
   );
 }
+
+const NO_LINK_FILES = { files: 0, bytes: 0 };
 
 /** The place when there is nothing in it but a line. */
 function QuietPlace({ children }: { children: ReactNode }) {
