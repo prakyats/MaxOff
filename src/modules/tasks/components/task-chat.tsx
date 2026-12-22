@@ -32,38 +32,50 @@ import { useKeyboard } from "@/core/ui/viewport/use-keyboard";
 
 import { type ChatEvent, type ChatFace, type ChatMessage, mergeMessages } from "../domain/chat";
 import { chatSpace, enlargedTitle, notedLine } from "../domain/chat-space";
-import { WRITING_AS_SELF } from "../domain/page";
+import { WRITING_AS_SELF, writingAs } from "../domain/page";
 
 import type { ChatComposer } from "./task-chat-composer";
 import { ChatFeed, type ChatPlace } from "./task-chat-feed";
-import { ChatComposerSkeleton } from "./task-chat-skeleton";
+import { ChatComposerSkeleton, ChatFeedSkeleton } from "./task-chat-skeleton";
 import { taskReads } from "./task-reads";
 import { TaskViewPanel, useTaskView } from "./task-view";
 
 type ComposerProps = ComponentProps<typeof ChatComposer>;
 /** Kept for the next box (the large chat, the next task opened), which has it from its first paint. */
 let loadedComposer: ComponentType<ComposerProps> | null = null;
+/** A file lost on the way is asked for again, each time later; after that with the connection. */
+const ASK_AGAIN_MS = [4_000, 15_000, 60_000] as const;
 
 /**
  * The composer (a form with a select and the post action) loads after the page, not in its
  * first-load JavaScript (ARCHITECTURE §19); its skeleton traces it meanwhile (decision 31). Held in
  * state, never thrown: beside the work it comes with every task opened on a laptop, so a file lost
- * on the way leaves the outline and the page stays. It is asked for again with the connection.
+ * on the way leaves the outline, the page stays and the box comes as soon as the file does.
  */
 function ChatComposerLazy(props: ComposerProps) {
   const [Composer, setComposer] = useState(() => loadedComposer);
   const online = useOnline();
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     if (Composer || !online) return;
     let left = false;
-    void import("./task-chat-composer").then((module) => {
-      loadedComposer = module.ChatComposer;
-      if (!left) setComposer(() => module.ChatComposer);
-    }, reportLazyFailure);
+    let timer = 0;
+    void import("./task-chat-composer").then(
+      (module) => {
+        loadedComposer = module.ChatComposer;
+        if (!left) setComposer(() => module.ChatComposer);
+      },
+      (error: unknown) => {
+        reportLazyFailure(error);
+        const wait = ASK_AGAIN_MS[asked];
+        if (!left && wait) timer = window.setTimeout(() => setAsked(asked + 1), wait);
+      },
+    );
     return () => {
       left = true;
+      window.clearTimeout(timer);
     };
-  }, [Composer, online]);
+  }, [Composer, online, asked]);
   return Composer ? <Composer {...props} /> : <ChatComposerSkeleton />;
 }
 
@@ -103,10 +115,11 @@ export type ChatPerson = {
  * (the page's existing refresh path: a new message's notification, or one's own send) only adds
  * the new ones.
  *
- * **Read tracking:** having Chat in front of you (the view, or the open sheet) marks it read up
- * to the newest comment shown (`task_mark_read`, the viewer's own row), whenever something is
- * unread; the count on the tab goes at once. The red "New" line stays where it was while Chat is
- * open and goes once it has been left. Comments stay open in every state, locked or not
+ * **Read tracking:** having Chat in front of you (beside the work, the view, or the open sheet)
+ * marks it read up to the newest comment shown (`task_mark_read`, the viewer's own row), whenever
+ * something is unread; the count on the tab goes at once. A task left open in a background tab marks
+ * nothing: what came meanwhile is under the red "New" line on return. That line stays where it was
+ * while Chat is open and goes once it has been left. Comments stay open in every state, locked or not
  * (WORKFLOWS §3.1); a freelancer's coordinator writes as themselves or for them (ADR-0013).
  */
 export function TaskChat({
@@ -154,6 +167,7 @@ export function TaskChat({
     enlarged,
     setEnlarged,
     stuck,
+    chatShown,
     chatVisible,
     unread,
     markSeen,
@@ -166,7 +180,8 @@ export function TaskChat({
   const keyboard = useKeyboard();
   // The draft lives here, outside the sheet and the lazy composer: a back keeps what was typed.
   const [body, setBody] = useState("");
-  const [writingFor, setWritingFor] = useState<string>(defaultFor ?? WRITING_AS_SELF);
+  const [chosenFor, setChosenFor] = useState<string>(defaultFor ?? WRITING_AS_SELF);
+  const writingFor = writingAs(chosenFor, forOptions);
   const marked = useRef<string | null>(null);
 
   useEffect(() => {
@@ -247,28 +262,33 @@ export function TaskChat({
   // Nobody has written yet: beside the work only the box to write in, never a tall empty panel
   // (the large chat and a phone say it is empty).
   const bare = held.length === 0 && sending.length === 0;
-  const feed = (
-    <ChatFeed
-      placeRef={placeRef}
-      messages={held}
-      events={events}
-      more={more}
-      newFrom={newFrom}
-      visible={chatVisible}
-      loadingEarlier={loadingEarlier}
-      earlierError={earlierError}
-      onLoadEarlier={loadEarlier}
-      sending={sending}
-      className={cn(bare && !big && "@min-[50rem]:hidden")}
-    />
-  );
+  // A reload draws the page before it knows the screen: its outline stands until the feed can open at
+  // its place, so nobody sees the oldest message first and then a jump.
+  const feed =
+    desktop === null && !bare ? (
+      <ChatFeedSkeleton />
+    ) : (
+      <ChatFeed
+        placeRef={placeRef}
+        messages={held}
+        events={events}
+        more={more}
+        newFrom={newFrom}
+        visible={chatVisible}
+        loadingEarlier={loadingEarlier}
+        earlierError={earlierError}
+        onLoadEarlier={loadEarlier}
+        sending={sending}
+        className={cn(bare && !big && "@min-[50rem]:hidden")}
+      />
+    );
   const composer = (
     <ChatComposerLazy
       taskId={taskId}
       body={body}
       onBodyChange={setBody}
       writingFor={writingFor}
-      onWritingForChange={setWritingFor}
+      onWritingForChange={setChosenFor}
       forOptions={forOptions}
       solid={phone || big || (solidSend && !solidTaken)}
       onSending={showSending}
@@ -279,7 +299,7 @@ export function TaskChat({
   const headEnlargeRef = useRef<HTMLButtonElement>(null);
   const typing = isKeyboardOpen(keyboard);
   // Beside the work the panel's height is the right side's (CSS); in one column it is measured.
-  const [spaceRef, panelRef] = useChatSpace(desktop === true && !wide && chatVisible && !big);
+  const [spaceRef, panelRef] = useChatSpace(desktop === true && !wide && chatShown && !big);
 
   return (
     <>
