@@ -272,8 +272,9 @@ function Found({
   allIn: boolean;
   onAllIn: (next: boolean) => void;
 }) {
-  const words = link ? linkWords(link, { owner, connected: links.connected }) : null;
-  const found = foundWords(link, words);
+  const viewer = { owner, connected: links.connected };
+  const words = link ? linkWords(link, viewer) : null;
+  const found = foundWords(link, words, viewer);
   const name = link ? linkName(link) : null;
   const waits = link === null || words?.status === "looking";
   const missed = link ? notCopied(link) : 0;

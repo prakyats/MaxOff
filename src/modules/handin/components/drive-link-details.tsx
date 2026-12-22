@@ -121,7 +121,7 @@ function LinkDetail({
             {onLeave ? <LeaveOutLink name={name} onClick={onLeave} /> : null}
             {done && copied ? (
               <OpenElsewhere href={copied} label={`Open ${name} in Drive`} className="-mr-3" />
-            ) : link.url && ["partly", "private", "failed"].includes(words.status) ? (
+            ) : link.url && (words.status === "partly" || words.acts.includes("ask")) ? (
               // To look at it oneself, or to fetch by hand what couldn't be copied.
               <OpenElsewhere href={link.url} label="Open the pasted link" className="-mr-3" />
             ) : null}
@@ -130,7 +130,8 @@ function LinkDetail({
       />
       {words.why ? (
         <p
-          className={`${UNDER} pb-2 text-sm text-pretty ${words.yours ? "text-attention" : "text-muted-foreground"}`}
+          // The line above has the colour, once.
+          className={`${UNDER} text-muted-foreground pb-2 text-sm text-pretty`}
           data-slot="uploads-drive-why"
         >
           {words.why}

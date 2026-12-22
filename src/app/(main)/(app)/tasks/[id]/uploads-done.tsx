@@ -48,7 +48,8 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
           Someone is still sending files by the upload link. Marking it done stops the link.
         </p>
       ) : null}
-      {files > 0 || byLink > 0 ? (
+      {/* While it waits, only that. */}
+      {waits.length === 0 && (files > 0 || byLink > 0) ? (
         <p className="border-border flex min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
           <span className="font-medium">
             {files === 0

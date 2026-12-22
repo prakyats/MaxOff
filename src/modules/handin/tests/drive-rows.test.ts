@@ -69,6 +69,8 @@ const LINK: DriveLink = {
 const link = (patch: Partial<DriveLink>): DriveLink => ({ ...LINK, ...patch });
 const CREW = { owner: false, connected: true };
 const OWNER = { owner: true, connected: true };
+/** The Owner or an Admin of the task, who neither pasted it nor marks the task done: they may try again. */
+const REVIEWS = { mine: false, canLeaveOut: false, canStart: false, canRetry: true } as const;
 /** Somebody who only looks: the database lets them do nothing with it. */
 const LOOKS = { mine: false, canLeaveOut: false, canRetry: false, canStart: false, url: null };
 
@@ -116,17 +118,18 @@ describe("a pasted link that is on its way", () => {
     );
   });
 
-  it("waits for the Owner while Drive isn't connected, and tells only the Owner to act", () => {
+  it("is paused while Drive isn't connected, and only the Owner has the way to connect it", () => {
     const off = { connected: false };
     expect(linkWords(LINK, { owner: false, ...off })).toMatchObject({
       status: "waits_for_owner",
-      line: "34 of 118 · Waiting for the Owner",
+      word: "Paused",
+      line: "34 of 118 · Paused",
       yours: false,
       acts: [],
     });
     expect(linkWords(link(LOOKS), { owner: true, ...off })).toMatchObject({
-      word: "Reconnect Google Drive",
-      yours: true,
+      word: "Paused",
+      yours: false,
       acts: ["reconnect"],
     });
   });
@@ -232,7 +235,7 @@ describe("a pasted link that can't be copied", () => {
   it("asks the Owner for room, and tells everyone else that he knows", () => {
     expect(linkWords(failed("no_room"), CREW)).toMatchObject({
       word: "No room",
-      line: "No room in the studio's Drive",
+      line: "118 files · No room",
       why: "The studio's Drive is nearly full. The Owner has been told.",
       acts: ["again"],
     });
@@ -241,6 +244,36 @@ describe("a pasted link that can't be copied", () => {
     expect(linkWords(failed("no_room", { filesCopied: 34 }), CREW).line).toBe(
       "34 of 118 · No room",
     );
+  });
+});
+
+describe("who it is for", () => {
+  it("lets the Owner and the task's Admins try again, without calling it theirs", () => {
+    const stuck = linkWords(link({ ...REVIEWS, stuck: true }), CREW);
+    expect(stuck).toMatchObject({ acts: ["again"], yours: false });
+    const partly = link({ ...REVIEWS, state: "partly", filesCopied: 115, filesRefused: 3 });
+    expect(linkWords(partly, OWNER)).toMatchObject({ acts: ["again"], yours: false });
+    // They have the address, so they may ask the sender too.
+    const closed = link({ ...REVIEWS, state: "private", name: null, kind: null, filesCopied: 0 });
+    expect(linkWords(closed, OWNER)).toMatchObject({ acts: ["ask", "check"], yours: false });
+  });
+
+  it("calls the Owner where only the Owner can help: room in Drive", () => {
+    const full = link({ ...REVIEWS, state: "failed", problem: "no_room" });
+    expect(linkWords(full, OWNER)).toMatchObject({ acts: ["again"], yours: true });
+    // An Admin sees the same, quietly.
+    expect(linkWords(full, CREW)).toMatchObject({ acts: ["again"], yours: false });
+  });
+
+  it("asks nobody for anything once the version is handed in", () => {
+    const handed = link({
+      ...LOOKS,
+      state: "partly",
+      filesCopied: 115,
+      filesRefused: 3,
+      url: "https://x",
+    });
+    expect(linkWords(handed, OWNER)).toMatchObject({ acts: [], yours: false });
   });
 });
 
@@ -388,7 +421,7 @@ describe("the window a link is pasted in", () => {
   const next = (patch: Partial<DriveLink>) => startWords(link(patch));
   const found = (patch: Partial<DriveLink>) => {
     const one = link(patch);
-    return foundWords(one, linkWords(one, CREW));
+    return foundWords(one, linkWords(one, CREW), CREW);
   };
 
   it("has one next step, and a folder asks for the tick first", () => {
@@ -445,8 +478,15 @@ describe("the window a link is pasted in", () => {
     });
     expect(found({ state: "failed", problem: "no_room", filesCopied: 0 })).toEqual({
       title: null,
-      line: "No room in the studio's Drive",
-      more: "The studio's Drive is nearly full. The Owner has been told.",
+      line: "118 files · 64.2 GB",
+      more: "No room in the studio's Drive. The Owner has been told.",
+    });
+    const full = link({ state: "failed", problem: "no_room", filesCopied: 0 });
+    expect(foundWords(full, linkWords(full, OWNER), OWNER).more).toContain("Free some space");
+    expect(found({ state: "failed", problem: "copy_off", filesCopied: 0 })).toEqual({
+      title: null,
+      line: "Its owner turned copying off",
+      more: null,
     });
     // Refused before it had a name.
     expect(found({ state: "failed", problem: "shortcut", name: null, filesCopied: 0 }).title).toBe(

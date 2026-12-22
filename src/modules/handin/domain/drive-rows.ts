@@ -51,7 +51,7 @@ export type LinkWords = {
   word: string | null;
   /** Under the name for whoever does the work. */
   line: string;
-  /** The viewer can put it right: the word is amber, for them only. */
+  /** The viewer is the one to put it right: the word is amber, for them only. */
   yours: boolean;
   /** In the panel: why, and what happens next. */
   why: string | null;
@@ -99,7 +99,7 @@ const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ")
 
 /** Why a link failed: the short reason on the row, the sentence in the panel, and what helps. */
 const FAILED: Record<
-  Exclude<NonNullable<DriveLink["problem"]>, "busy" | "daily_limit" | "arriving">,
+  Exclude<NonNullable<DriveLink["problem"]>, "busy" | "daily_limit" | "arriving" | "no_room">,
   { short: string; why: string; acts: LinkAct[] }
 > = {
   shortcut: {
@@ -132,11 +132,6 @@ const FAILED: Record<
     why: "Google copies no file bigger than that. Ask for it in parts.",
     acts: [],
   },
-  no_room: {
-    short: "No room in the studio's Drive",
-    why: "The studio's Drive is nearly full. The Owner has been told.",
-    acts: ["again"],
-  },
   still_private: {
     short: "Private for 7 days",
     why: "MaxOff has stopped looking. Once the sender opens it, try again.",
@@ -158,6 +153,26 @@ const FAILED: Record<
     acts: ["again"],
   },
 };
+
+type Say = (
+  status: LinkStatus,
+  word: string | null,
+  line: string,
+  more?: Partial<LinkWords>,
+) => LinkWords;
+
+/** Refused in one plain line (the owner's answer 6): the Owner is told, and makes room. */
+function noRoom(link: DriveLink, viewer: LinkViewer, say: Say): LinkWords {
+  return say("failed", "No room", join(link.filesCopied > 0 ? part(link) : size(link), "No room"), {
+    yours: true,
+    why: `The studio's Drive is nearly full. ${roomWords(viewer)}`,
+    acts: ["again"],
+  });
+}
+
+function roomWords(viewer: LinkViewer): string {
+  return viewer.owner ? "Free some space, then try again." : "The Owner has been told.";
+}
 
 /** What the copy waits for while it carries on by itself, or null: it is just copying. */
 const WAITS = {
@@ -197,17 +212,24 @@ export function linkWords(link: DriveLink, viewer: LinkViewer): LinkWords {
     if (act === "reconnect") return viewer.owner;
     return link.canRetry;
   });
-  return { ...words, acts, yours: words.yours && (acts.length > 0 || link.canLeaveOut) };
+  // The Owner and the task's Admins may always try again (the owner, 22 Dec 2026), but it isn't theirs to do:
+  // amber is for whoever pasted it or marks the task done, and for the Owner where only he can help.
+  const theirs = link.canLeaveOut || (viewer.owner && link.problem === "no_room");
+  return { ...words, acts, yours: words.yours && theirs };
 }
 
 function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
   const some = link.filesCopied > 0 ? part(link) : null;
-  const say = (
-    status: LinkStatus,
-    word: string | null,
-    line: string,
-    more: Partial<LinkWords> = {},
-  ): LinkWords => ({ status, word, line, yours: false, why: null, acts: [], bar: null, ...more });
+  const say: Say = (status, word, line, more = {}) => ({
+    status,
+    word,
+    line,
+    yours: false,
+    why: null,
+    acts: [],
+    bar: null,
+    ...more,
+  });
   const bar = link.kind === "folder" ? { done: link.bytesCopied, total: link.bytes } : null;
 
   if (link.missing) return say("removed", "Removed in Drive", "Removed in Drive");
@@ -227,26 +249,16 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
         acts: link.started || !link.canStart ? ["ask", "check"] : ["ask", "check", "copy"],
       });
     case "failed": {
-      const problem = link.problem;
+      const { problem } = link;
+      if (problem === "no_room") return noRoom(link, viewer, say);
       const known =
         problem !== null && problem in FAILED ? FAILED[problem as keyof typeof FAILED] : null;
       const { short, why, acts } = known ?? FAILED.gave_up;
-      return say(
-        "failed",
-        problem === "no_room" ? "No room" : "Not copied",
-        // Beside "34 of 118 copied" a phone has room for two words.
-        some && problem === "no_room"
-          ? join(some, "No room")
-          : join(some && `${some} copied`, short),
-        {
-          yours: true,
-          why:
-            problem === "no_room" && viewer.owner
-              ? "The studio's Drive is nearly full. Free some space, then it can be tried again."
-              : why,
-          acts,
-        },
-      );
+      return say("failed", "Not copied", join(some && `${some} copied`, short), {
+        yours: true,
+        why,
+        acts,
+      });
     }
     case "partly": {
       const missed = notCopied(link);
@@ -262,20 +274,15 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
   }
 
   // On its way: looked at, counted, copied, checked.
+  // Its row only says that it waits: the card itself says that Drive isn't connected, with the Owner's way there.
   if (!viewer.connected)
-    return say(
-      "waits_for_owner",
-      viewer.owner ? "Reconnect Google Drive" : "Waiting for the Owner",
-      join(some, viewer.owner ? "Reconnect Google Drive" : "Waiting for the Owner"),
-      {
-        yours: viewer.owner,
-        why: viewer.owner
-          ? "MaxOff can't reach the studio's Drive. The copy carries on once you reconnect it."
-          : "The Owner has to reconnect Google Drive. The copy then carries on by itself.",
-        acts: ["reconnect"],
-        bar: some ? bar : null,
-      },
-    );
+    return say("waits_for_owner", "Paused", join(some, "Paused"), {
+      why: viewer.owner
+        ? "MaxOff can't reach the studio's Drive. The copy carries on once you reconnect it."
+        : "The Owner has to reconnect Google Drive. The copy then carries on by itself.",
+      acts: ["reconnect"],
+      bar: some ? bar : null,
+    });
   if (link.stuck)
     return say("stuck", "Stuck", join(some, "Stuck"), {
       yours: true,
@@ -291,12 +298,7 @@ function standing(link: DriveLink, viewer: LinkViewer): LinkWords {
       link.files > 0 ? `${filesWord(link.files)} so far…` : "Counting the files…",
     );
   if (link.state === "ready" && !link.started) {
-    if (link.fits === false)
-      return say("failed", "No room", join(whole(link), FAILED.no_room.short), {
-        yours: true,
-        why: "The studio's Drive is nearly full.",
-        acts: ["check"],
-      });
+    if (link.fits === false) return noRoom(link, viewer, say);
     return say("not_started", "Not copied yet", join(size(link), "Not copied yet"), {
       yours: true,
       acts: ["copy"],
@@ -473,25 +475,33 @@ export function restLinkWords(rest: readonly DriveLink[], viewer: LinkViewer): s
   return coming > 0 ? `${count(coming)} copying` : null;
 }
 
-/** The found link's own lines in the window it was pasted in. */
+/** The found link's own lines in the window it was pasted in; its next step says the rest. */
 export function foundWords(
   link: DriveLink | null,
   words: LinkWords | null,
+  viewer: LinkViewer,
 ): { title: string | null; line: string | null; more: string | null } {
   if (!link || !words || words.status === "looking")
     return { title: "Looking…", line: null, more: null };
   if (words.status === "private")
     return { title: "This link is private", line: "It needs “Anyone with the link”.", more: null };
-  // Its name first; a link nobody could name is called by what is wrong with it.
-  const title = link.name === null && words.status === "failed" ? words.line : null;
+  if (words.word === "No room")
+    return {
+      title: null,
+      line: whole(link),
+      more: `No room in the studio's Drive. ${roomWords(viewer)}`,
+    };
   if (words.status === "failed") {
-    const short =
-      link.problem === "no_room" || link.fits === false ? FAILED.no_room.short : words.line;
-    return { title, line: title ? null : short, more: words.why };
+    // "Copy when it's allowed" says that MaxOff waits for it.
+    const more = link.problem === "copy_off" ? null : words.why;
+    // A link nobody could name is called by what is wrong with it.
+    return link.name === null
+      ? { title: words.line, line: null, more }
+      : { title: null, line: words.line, more };
   }
-  if (words.status !== "not_started") return { title, line: words.line, more: words.why };
+  if (words.status !== "not_started") return { title: null, line: words.line, more: words.why };
   return {
-    title,
+    title: null,
     line: whole(link),
     more: link.today === false ? "It may take until tomorrow." : null,
   };
@@ -529,7 +539,8 @@ export function startWords(link: DriveLink | null): NextStart {
       if (link.problem === "copy_off" && link.canStart)
         return start("Copy when it's allowed", folder);
       if (link.problem === "copy_off") return { does: "close", words: "Done", tick: false };
-      return FAILED[(link.problem ?? "gave_up") as keyof typeof FAILED]?.acts.includes("again")
+      return link.problem === "no_room" ||
+        FAILED[(link.problem ?? "gave_up") as keyof typeof FAILED]?.acts.includes("again")
         ? { does: "retry", words: "Try again", tick: false }
         : { does: "another", words: "Paste another link", tick: false };
     default:
