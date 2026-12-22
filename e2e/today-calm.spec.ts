@@ -382,6 +382,65 @@ test.describe("the Owner", () => {
     await clearApprovals();
   });
 
+  test("a leave's day always shows beside its Approve, however long its words, on a 360 px phone too", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "a phone's width");
+    await clearApprovals();
+    const day = addISTDays(today, 40);
+    const half = (who: Person, more: Record<string, unknown>) =>
+      serviceInsert<{ id: string }>("leave_requests", {
+        member_id: ids[who],
+        type: "half_day",
+        state: "submitted",
+        start_date: day,
+        end_date: day,
+        source: "form",
+        ...more,
+      });
+    // The longest words a leave row has: a split day, a comp half day, and a change to one.
+    const pair = crypto.randomUUID();
+    await half("anika", { half: "afternoon", credit_days: 0.5, pair_id: pair });
+    await half("anika", { half: "morning", pair_id: pair });
+    await half("bhavin", { half: "afternoon", credit_days: 0.5 });
+    const original = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: ids.chitra,
+      type: "leave",
+      state: "approved",
+      start_date: day,
+      end_date: day,
+      source: "form",
+      decided_at: systemClock().toISOString(),
+      decided_by: await memberIdOf(owner.email),
+    });
+    await half("chitra", { half: "afternoon", credit_days: 0.5, supersedes_id: original.id });
+    try {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openToday(page, info);
+      for (const [name, what] of [
+        ["Anika", "½ comp + ½ leave"],
+        ["Bhavin", "Half day · comp (afternoon off)"],
+        ["Chitra", "Change to half day · comp (afternoon off)"],
+      ] as const) {
+        const row = approvalRow(page, name);
+        expect(await fact(row)).toBe(`Leave · ${what} · ${formatShortDay(day, today)}`);
+        // Every line of it on screen: nothing behind an ellipsis.
+        expect(
+          await row
+            .locator('[data-slot="approval-detail"]')
+            .evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight),
+          `${name}'s words are whole`,
+        ).toBeLessThanOrEqual(1);
+        await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+      }
+      await expectNoHorizontalScroll(page);
+    } finally {
+      await serviceDelete(
+        `leave_requests?member_id=in.(${ids.anika},${ids.bhavin},${ids.chitra})&state=eq.submitted`,
+      );
+    }
+  });
+
   test("tasks: the name and the deadline; who handed it in, their note and the place are in the panel and the task", async ({
     page,
   }, info) => {

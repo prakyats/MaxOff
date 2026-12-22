@@ -284,7 +284,8 @@ describe("Approvals: a waiting split day is one row", () => {
     if (!row) throw new Error("no row");
     expect(pendingLeaveTitle(row)).toBe("Full day · ½ comp (morning) + ½ leave");
     expect(pendingLeaveSubtitle(row)).toBe("Asha Rao · Fri, 27 Nov 2026");
-    expect(pendingLeaveDetail(row)).toBe("Full day · ½ comp (morning) + ½ leave · Fri 27 Nov");
+    // The Owner's row is short, so its date always shows; which half is comp is in the panel.
+    expect(pendingLeaveDetail(row)).toBe("½ comp + ½ leave · Fri 27 Nov");
     expect(approvedLeaveLabel(row, "Asha")).toBe("Approved Asha's full day");
     expect(pendingPairHalves("morning")).toBe(
       "Morning is comp leave (½ credit), the afternoon ordinary leave",
