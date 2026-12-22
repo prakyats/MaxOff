@@ -97,15 +97,16 @@ export function TaskStages({
   // never stay open under "Locked while it's with the reviewers" (walk 18 Dec, N2).
   const stateKey = `${lockedNote ?? ""}|${held ? 1 : 0}|${completed ? 1 : 0}`;
   const [editedIn, setEditedIn] = useState(stateKey);
-  if (editedIn !== stateKey) {
-    setEditedIn(stateKey);
-    setEditing(false);
-  }
   // The one row and the list to edit are two views of the same stages: the button that changes them
-  // keeps the focus, and the row is as open after editing as it was before.
+  // keeps the focus, and the row is as open after "Done editing" as it was before.
   const editRef = useRef<HTMLButtonElement>(null);
   const editTapped = useRef(false);
   const [unfolded, setUnfolded] = useState(false);
+  if (editedIn !== stateKey) {
+    setEditedIn(stateKey);
+    setEditing(false);
+    setUnfolded(false);
+  }
   const setEdit = (on: boolean) => {
     editTapped.current = true;
     setUnfolded(true);

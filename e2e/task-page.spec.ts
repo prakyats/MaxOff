@@ -1685,13 +1685,13 @@ test.describe("the first screen, drawn for whoever reads it", () => {
     await more.click();
     await expect(more).toHaveText("Show less");
     await more.evaluate((node) => node.scrollIntoView({ block: "center" }));
-    await expect(page.getByRole("heading", { name: "Brief" })).not.toBeInViewport();
+    await expect(page.getByRole("heading", { name: "Brief", exact: true })).not.toBeInViewport();
     await more.click();
     await expect(more).toHaveText("Show all");
     await expect(text).toBeInViewport({ ratio: 1 });
 
     // Its one link is on the last line: reached by the keyboard, the brief opens to it.
-    await page.getByRole("heading", { name: "Brief" }).click();
+    await page.getByRole("heading", { name: "Brief", exact: true }).click();
     await page.keyboard.press("Tab");
     await expect(text.getByRole("link")).toBeFocused();
     await expect(more).toHaveText("Show less");
@@ -2460,7 +2460,8 @@ test.describe("the laptop's chat", () => {
     expect(bigBox.height).toBeGreaterThan(viewport.height - 64);
     expect(bigBox.width).toBeGreaterThan(viewport.width * 0.7);
     await expect(enlarged.getByRole("heading")).toHaveText(
-      `${prefix}edit · chat with ${person("staff", info).name.split(" ")[0]}`,
+      // Whole, because the test people share a first name and its next letter (`nameShortener`).
+      `${prefix}edit · chat with ${person("staff", info).name}`,
     );
     // The large chat opens where the reader was, never back at the latest.
     const bigThread = enlarged.locator('[data-slot="task-chat-thread"]');
