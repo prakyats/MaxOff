@@ -3,6 +3,7 @@ import type { TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   expectBackStack,
+  expectSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -232,11 +233,16 @@ test.describe("Reports → End of day, as the Owner", () => {
   }) => {
     await page.goto(`/reports/end-of-day/${todayIST()}`);
     await hydrated(page);
-    const strip = page.locator('[data-slot="eod-strip"]');
+    // The report streams in after the shell is live, and React parks it in a hidden copy outside
+    // `main` before it takes the loading screen's place: until then the strip's words are found
+    // and none of its rows are (CI: 3, 19 and 22 Dec 2026).
+    await expectSettled(page);
+    const strip = page.locator('main [data-slot="eod-strip"]');
     if ((await strip.count()) === 0) {
-      await expect(page.locator('[data-slot="eod-quiet"]')).toBeVisible();
+      await expect(page.locator('main [data-slot="eod-quiet"]')).toBeVisible();
       return;
     }
+    await expect(strip).toBeVisible();
     for (const label of [
       "Deliverables done",
       "Overdue now",
@@ -270,7 +276,7 @@ test.describe("Reports → End of day, as the Owner", () => {
     await hydrated(page);
     await page.locator(`[data-slot="eod-list-row"][data-date="${todayIST()}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/reports/end-of-day/${todayIST()}$`));
-    await hydrated(page);
+    await expectSettled(page);
     // Owner, 10 Dec 2026: a row opens a sheet; back closes only the sheet, then leaves the day.
     const row = page.locator('[data-slot="eod-report"] button[data-slot]').first();
     if ((await row.count()) > 0) {
@@ -379,7 +385,7 @@ test.describe("v3.13 End of day: the month calendar", () => {
     await hydrated(page);
     await page.locator('[data-slot="report-link"]').filter({ hasText: "End of day" }).click();
     await expect(page).toHaveURL(/\/reports\/end-of-day$/);
-    await hydrated(page);
+    await expectSettled(page);
     const previous = page.getByRole("link", { name: "Previous month" });
     if ((await previous.count()) === 0) {
       // No saved month before this one on this stack: the arrow is disabled, nothing to page.
