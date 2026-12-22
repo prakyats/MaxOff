@@ -40,7 +40,7 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  */
 // v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts).
 const WORKING_HOURS_SPECS =
-  /(working-hours|today-routine|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
+  /(working-hours|today-routine|drive-settings|uploads-card|upload-page|upload-flows|handin|paste-link)\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
