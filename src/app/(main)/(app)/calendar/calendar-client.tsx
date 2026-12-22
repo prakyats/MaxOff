@@ -46,8 +46,9 @@ export function CalendarClient({
   const open = (date: ISODate) => date >= screen.today && canStartTaskOnDate(date, systemClock());
   // "Fri 30 Oct": the day as its action names it (the approved v1.9 sample, W5).
   const words = (date: ISODate) => formatIST(istDayStart(date), "EEE d MMM");
-  // `look`: the pinned row (`true`), the phone day's bar or the laptop Day's Crew card (v6.0);
-  // `icon`: the laptop month's "+" in a day's box (PP-calendar-13).
+  // `look`: the pinned row (`true`), the phone day's bar or the laptop Day's Crew card (v6.0), where
+  // the day is on the screen already, so the button only says "New task" (the calm Calendar, owner 22
+  // Dec 2026); `icon`: the laptop month's "+" in a day's box (PP-calendar-13).
   const newTask = (date: ISODate, look?: DayActionLook, icon?: boolean) =>
     create && open(date) ? (
       <NewTaskOnDayButton
@@ -55,7 +56,7 @@ export function CalendarClient({
         date={date}
         icon={icon}
         row={look}
-        label={`New task on ${words(date)}`}
+        label={look === "bar" || look === "card" ? "New task" : `New task on ${words(date)}`}
       />
     ) : null;
   const dayAction = create

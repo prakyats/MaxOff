@@ -1,22 +1,23 @@
 "use client";
 
-import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
-import { type CalendarDay, dueNames } from "../domain/calendar";
-import { awaySummary, type CrewDay, freeSummary, shortDayName, weekEvents } from "../domain/crew";
+import { type CalendarDay, type CalendarScope, dueNames } from "../domain/calendar";
+import { type CrewDay, dayLines, shortDayName, weekEvents } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
+import { LeaveWaiting } from "./leave-waiting";
 
 /**
- * The laptop's **Week** for the Owner and Admins (v6.0 "Admin calendar"; the approved sample
- * `LaptopWeek`), in place of the seven-column timeline: a table, one row a day. **Day** ("Sat 14",
- * "Today" under today's, whose row is tinted); **Events · due** (the titles of the events the
- * viewer can see, then how many are due; a weekly off or a holiday says so); **Crew busy** (one
- * line a booking: the person, the type, the time and who booked it; "Nobody busy"); **On leave**;
- * **Free** ("Everyone", up to two names, or how many). A click anywhere on a row, or Enter on its
- * day, opens that day's Day view (view state: replace, never history, ARCHITECTURE §14.2 d).
+ * The laptop's **Week** for the Owner and Admins (v6.0 "Admin calendar"; calmer since the owner's
+ * approval of 22 Dec 2026, version A): a table, one row a day, each booking said **once**. **Day**
+ * ("Sat 14", "Today" under today's, whose row is tinted); **What's on** (a line each, in time
+ * order: when, the event, the people on it; an Admin reads someone else's as the time, the people
+ * and "booked by Vikram"), then what is due by name, or the day off it is; **On leave** (one line a
+ * person: who is away, then who has asked, with the month's amber hourglass); **Free**, how many. People go
+ * by their first name. A click anywhere on a row, or Enter on its day, opens that day's Day view
+ * (view state: replace, never history, ARCHITECTURE §14.2 d).
  */
 
 const HEAD = "px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
@@ -32,6 +33,9 @@ export function WeekTable({
   today,
   label,
   crewOf,
+  nameOf,
+  person,
+  scope,
   onDay,
 }: {
   days: readonly CalendarDay[];
@@ -39,8 +43,18 @@ export function WeekTable({
   /** "9 – 15 Nov 2026": the table's name. */
   label: string;
   crewOf: (date: ISODate) => CrewDay;
+  /** A person as the table names them: the first name (`crewNames`). */
+  nameOf: (name: string) => string;
+  /** The people filter's one person, or null. */
+  person: string | null;
+  scope: CalendarScope;
   onDay: (date: ISODate) => void;
 }) {
+  const owner = scope === "owner";
+  // The Owner's lines say when each starts; an Admin plans around others, so theirs say until when.
+  const when = owner
+    ? "grid-cols-[4rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]"
+    : "grid-cols-[7.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]";
   return (
     <div data-slot="calendar-week-view" className="flex min-w-0 flex-col gap-3">
       <div className="border-border overflow-hidden rounded-xl border">
@@ -50,12 +64,11 @@ export function WeekTable({
           className="w-full table-fixed text-sm"
         >
           <colgroup>
-            {/* Events the widest after Busy, On leave narrower (owner's walk, 19 Dec 2026). */}
-            <col className="w-24" />
-            <col className="w-[32%]" />
+            {/* What's on takes the room; On leave holds a first name and "Half day" on one line. */}
+            <col className="w-20" />
             <col />
-            <col className="w-[13%]" />
-            <col className="w-[13%]" />
+            <col className="w-36" />
+            <col className="w-16" />
           </colgroup>
           <thead className="bg-muted/50 text-muted-foreground">
             <tr>
@@ -63,10 +76,7 @@ export function WeekTable({
                 Day
               </th>
               <th scope="col" className={HEAD}>
-                Events · due
-              </th>
-              <th scope="col" className={HEAD}>
-                {ROLE_LABELS.staff} busy
+                What&apos;s on
               </th>
               <th scope="col" className={HEAD}>
                 On leave
@@ -86,7 +96,7 @@ export function WeekTable({
                 crew.busy.length === 0 &&
                 crew.onLeave.length === 0 &&
                 crew.requested.length === 0;
-              const what = [cell.off, cell.titles].filter(Boolean).join(" · ");
+              const lines = dayLines(day, crew, { spans: !owner, others: true, nameOf, person });
               return (
                 <tr
                   key={day.date}
@@ -120,74 +130,95 @@ export function WeekTable({
                     </button>
                   </th>
                   <td data-slot="calendar-week-events" className={CELL}>
-                    {/* One event a line, cut with "…" and whole on hover (owner's walk, 19 Dec 2026:
-                        titles joined by commas ran into each other). */}
                     {cell.off ? <span className="block truncate">{cell.off}</span> : null}
-                    {day.events.map((event) => (
-                      <span
-                        key={event.id}
-                        data-slot="calendar-week-event"
-                        title={event.title}
-                        className="block truncate"
-                      >
-                        {event.title}
-                      </span>
-                    ))}
+                    {lines.length > 0 ? (
+                      <ul className="flex flex-col gap-1">
+                        {lines.map((line) => (
+                          <li
+                            key={line.key}
+                            data-slot={line.event ? "calendar-week-event" : "calendar-booking"}
+                            className={cn("grid items-baseline gap-x-3", when)}
+                          >
+                            <span className="text-muted-foreground whitespace-nowrap tabular-nums">
+                              {line.when}
+                            </span>
+                            <span
+                              title={line.what}
+                              className={cn(
+                                "truncate",
+                                line.event ? "font-medium" : "text-muted-foreground",
+                              )}
+                            >
+                              {line.what}
+                            </span>
+                            <span
+                              title={line.who}
+                              className={cn("truncate", line.event && "text-muted-foreground")}
+                            >
+                              {line.who}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                     {cell.due ? (
-                      <span className="text-muted-foreground block truncate" title={cell.due}>
-                        {cell.due}
+                      <span
+                        className={cn(
+                          "text-muted-foreground grid items-baseline gap-x-3 not-first:mt-1",
+                          when,
+                        )}
+                      >
+                        <span>Due</span>
+                        <span className="col-span-2 truncate" title={cell.due}>
+                          {cell.due}
+                        </span>
                       </span>
                     ) : null}
-                    {!what && !cell.due ? NONE : null}
+                    {!cell.off && !cell.due && lines.length === 0 ? NONE : null}
                   </td>
-                  <td data-slot="calendar-week-busy" className={CELL}>
-                    {quiet ? (
+                  <td data-slot="calendar-week-leave" className={CELL}>
+                    {crew.onLeave.length + crew.requested.length === 0 ? (
                       NONE
-                    ) : crew.busy.length === 0 ? (
-                      // A dash in a table cell, never words (owner, 19 Dec 2026); heard in full.
-                      <>
-                        <span aria-hidden className="text-muted-foreground">
-                          —
-                        </span>
-                        <span className="sr-only">Nobody busy</span>
-                      </>
                     ) : (
                       <ul className="flex flex-col gap-1">
-                        {crew.busy.map((row, index) => (
-                          <li key={`${row.memberId}-${index}`} data-slot="calendar-booking">
-                            {/* Name · time, no more (owner's walk, 19 Dec 2026): the type and who
-                                booked it are in the day. The name with its suffix and the "·" never
-                                break ("free (freelancer)" stays whole, owner's recheck 20 Dec), nor
-                                the time; the one break is after the "·", so a line never starts
-                                with it. */}
+                        {crew.onLeave.map((person) => (
+                          <li key={person.memberId} data-slot="calendar-week-away">
                             <span className="whitespace-nowrap">
-                              <span className="text-foreground font-medium">{row.name}</span>
-                              <span className="text-muted-foreground">{"\u00a0·"}</span>
-                            </span>{" "}
-                            <span className="text-muted-foreground whitespace-nowrap tabular-nums">
-                              {row.when}
+                              {nameOf(person.name)}
+                              {person.kind === "full" ? null : (
+                                <span className="text-muted-foreground">{"\u00a0·"}</span>
+                              )}
                             </span>
+                            {person.kind === "full" ? null : (
+                              <span className="text-muted-foreground whitespace-nowrap">
+                                {person.kind === "half" ? " Half day" : " Comp leave"}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                        {crew.requested.map((person) => (
+                          <li
+                            key={person.memberId}
+                            data-slot="calendar-week-requested"
+                            className="whitespace-nowrap"
+                          >
+                            {nameOf(person.name)}
+                            <LeaveWaiting />
                           </li>
                         ))}
                       </ul>
                     )}
                   </td>
-                  <td data-slot="calendar-week-leave" className={CELL}>
-                    {awaySummary(crew).length > 0 ? awaySummary(crew).join(", ") : NONE}
-                  </td>
-                  <td data-slot="calendar-week-free" className={CELL}>
+                  <td data-slot="calendar-week-free" className={cn(CELL, "tabular-nums")}>
                     {quiet || crew.people === 0 ? (
                       NONE
-                    ) : crew.free.length === 0 ? (
-                      // Nobody free: a dash in a table cell, never words (owner, 19 Dec 2026).
-                      <>
-                        <span aria-hidden className="text-muted-foreground">
-                          —
-                        </span>
-                        <span className="sr-only">Nobody free</span>
-                      </>
+                    ) : crew.free.length === crew.people ? (
+                      "All"
                     ) : (
-                      freeSummary(crew)
+                      <>
+                        {crew.free.length}
+                        <span className="sr-only"> free</span>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -196,10 +227,6 @@ export function WeekTable({
           </tbody>
         </table>
       </div>
-      <p data-slot="calendar-week-help" className="text-muted-foreground text-sm">
-        Click a day to open it with every detail. Busy shows the type, the time and who booked it,
-        nothing else.
-      </p>
     </div>
   );
 }

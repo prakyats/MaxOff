@@ -1,0 +1,121 @@
+import {
+  bookedLines,
+  type CrewDay,
+  type CrewLeaveKind,
+  EVERYONE_AVAILABLE,
+  everyoneAvailable,
+  hasCrew,
+} from "../domain/crew";
+import { LeaveWaiting } from "./leave-waiting";
+
+/**
+ * The Crew on a day, for the Owner and Admins, in the laptop's Day and the phone's day (the calm
+ * Calendar, owner 22 Dec 2026; PERMISSIONS §2 "Availability of others"), by first name, each group
+ * only when it has someone:
+ * - **Booked**: who booked whom, with the time, a plain line a booking in time order ("Ravi K · 11 am –
+ *   1 pm · by Asha"; someone booked twice has two), never a task type, a title or a client;
+ * - **On leave**: who is away, then who has asked, with the amber hourglass (`LeaveWaiting`);
+ * - **Free**.
+ * "Everyone is available" stands alone, and only when nobody is booked, away or waiting. The month's
+ * popup and the phone's day sheet keep their own look (`CrewSections`). Plain markup, no state.
+ */
+
+const LEAVE_KIND: Record<CrewLeaveKind, string | null> = {
+  full: null,
+  half: "Half day",
+  comp: "Comp leave",
+};
+
+const GROUP = "flex min-w-0 flex-col gap-1.5";
+const TERM = "text-muted-foreground";
+
+export function CrewLists({
+  crew,
+  nameOf,
+  dayOff = null,
+  dayOffSaidAbove = false,
+}: {
+  crew: CrewDay;
+  /** First names (`crewNames`). */
+  nameOf: (name: string) => string;
+  /** The day is off for everyone ("Weekly off", or the holiday): said instead of "Everyone is available". */
+  dayOff?: string | null;
+  /** The day's chips already say the day off: it is not said twice (owner's recheck, 20 Dec). */
+  dayOffSaidAbove?: boolean;
+}) {
+  if (!hasCrew(crew)) return null;
+  if (everyoneAvailable(crew)) {
+    if (dayOff && dayOffSaidAbove) return null;
+    return (
+      <p data-slot="calendar-everyone-available" className="text-muted-foreground text-sm">
+        {dayOff ?? EVERYONE_AVAILABLE}
+      </p>
+    );
+  }
+  return (
+    <dl data-slot="calendar-away-free" className="flex flex-col gap-4 text-sm">
+      {crew.busy.length > 0 ? (
+        <div className={GROUP}>
+          <dt className={TERM}>Booked</dt>
+          <dd data-slot="calendar-bookings" className="min-w-0">
+            {/* Three columns as wide as their words; a long time gives way first, at its dash, and
+                a name never breaks. */}
+            <ul className="grid grid-cols-[max-content_minmax(min-content,max-content)_minmax(max-content,1fr)] gap-x-3.5 gap-y-1.5">
+              {bookedLines(crew, nameOf).map((line) => (
+                <li
+                  key={line.key}
+                  data-slot="calendar-booking"
+                  data-member={line.memberId}
+                  className="col-span-3 grid grid-cols-subgrid items-baseline"
+                >
+                  <span className="whitespace-nowrap">{line.who}</span>
+                  <span className="tabular-nums">{line.when.replace(/ (am|pm)/g, "\u00a0$1")}</span>
+                  <span className="whitespace-nowrap">{line.by ? `by ${line.by}` : null}</span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ) : null}
+      {crew.onLeave.length + crew.requested.length > 0 ? (
+        <div className={GROUP}>
+          <dt className={TERM}>On leave</dt>
+          <dd data-slot="calendar-on-leave" className="min-w-0">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1">
+              {crew.onLeave.map((person) => (
+                <li key={person.memberId} className="min-w-0 break-words">
+                  {nameOf(person.name)}
+                  {LEAVE_KIND[person.kind] ? (
+                    <span className="text-muted-foreground"> · {LEAVE_KIND[person.kind]}</span>
+                  ) : null}
+                </li>
+              ))}
+              {crew.requested.map((person) => (
+                <li
+                  key={person.memberId}
+                  data-slot="calendar-leave-requested"
+                  className="whitespace-nowrap"
+                >
+                  {nameOf(person.name)}
+                  <LeaveWaiting />
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ) : null}
+      {crew.free.length > 0 ? (
+        <div className={GROUP}>
+          <dt className={TERM}>Free</dt>
+          <dd data-slot="calendar-free" className="min-w-0 break-words">
+            {crew.free
+              .map((person) => nameOf(person.name))
+              // The reader first.
+              .sort((a, b) => Number(b === "You") - Number(a === "You"))
+              .join(", ")}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}

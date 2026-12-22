@@ -1,5 +1,4 @@
 import { ROLE_LABELS } from "@/core/lib/role-labels";
-import { cn } from "@/core/lib/utils";
 
 import {
   type CrewBusyRow,
@@ -12,16 +11,17 @@ import {
 import { TypeDot } from "./calendar-chip";
 
 /**
- * The Crew on a day, for the Owner and Admins (v6.0 "Admin calendar"; the approved samples; PERMISSIONS
- * §2 "Availability of others"): who is **Busy** (the person, the task's type with its colour's
+ * The Crew on a day opened from the month, for the Owner and Admins (v6.0 "Admin calendar"; the
+ * approved samples, which stay until the Soft look: owner, 22 Dec 2026; the Day's own lists are
+ * `CrewLists`; PERMISSIONS §2 "Availability of others"): who is **Busy** (the person, the task's type
+ * with its colour's
  * dot, the time and who booked it, never a title, a client or a location: the data holds none),
  * who is **On leave**, who has a **Leave requested** and who is **Free**. "Everyone is available"
- * stands alone, and only when nobody is busy, on leave or waiting on a request. Three looks:
+ * stands alone, and only when nobody is busy, on leave or waiting on a request. Two looks:
  * - `table`: the laptop's day popup, a bordered table of one-line rows (name · type · time · booked
  *   by); the popup is as wide as the table needs, up to 720 px, and a cell wraps only past that;
- * - `card`: the laptop Day's side card, each booking on two lines, the names inline;
- * - `phone`: the phone's day, "Crew busy · n" as a card of the same two-line rows, then
- *   "On leave · names", "Leave requested · names" and "Free · names".
+ * - `phone`: the phone's day sheet, "Crew busy · n" as a card of two-line rows, then "On leave ·
+ *   names" and "Free · names".
  * Plain markup, no state: it renders on the server with the day it belongs to.
  */
 
@@ -80,7 +80,7 @@ export function CrewSections({
   dayOffSaidAbove = false,
 }: {
   crew: CrewDay;
-  look: "table" | "card" | "phone";
+  look: "table" | "phone";
   headingId: string;
   /** The day is off for everyone ("Weekly off", or the holiday): said instead of "Everyone is available". */
   dayOff?: string | null;
@@ -100,14 +100,7 @@ export function CrewSections({
   }
   const count = crew.busy.length;
   const heading = (
-    <h3
-      id={headingId}
-      data-slot="calendar-bookings-title"
-      className={cn(
-        "font-semibold",
-        look === "card" ? "text-muted-foreground text-xs tracking-wide uppercase" : "text-sm",
-      )}
-    >
+    <h3 id={headingId} data-slot="calendar-bookings-title" className="text-sm font-semibold">
       {look === "phone" ? `${ROLE_LABELS.staff} busy` : "Busy"}{" "}
       <span className="text-muted-foreground font-medium">· {count}</span>
     </h3>
@@ -161,14 +154,7 @@ export function CrewSections({
             </table>
           </div>
         ) : (
-          <ul
-            className={cn(
-              "divide-border divide-y",
-              look === "phone"
-                ? "border-border bg-card shadow-raised overflow-hidden rounded-lg border"
-                : "border-border -mx-4 border-b",
-            )}
-          >
+          <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
             {crew.busy.map((row, index) => (
               <BusyRow key={`${row.memberId}-${index}`} row={row} />
             ))}

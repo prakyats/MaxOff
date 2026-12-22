@@ -1,0 +1,253 @@
+import { describe, expect, it } from "vitest";
+
+import { istInstant } from "@/core/time";
+
+import type { AvailabilitySource, EventItem, EventSource } from "../domain/calendar";
+import { bookedLines, buildCrew, crewNames, crewOn, dayLines } from "../domain/crew";
+
+/**
+ * The calm Calendar (owner, 22 Dec 2026): a day is lines of when, what and who, first names, each
+ * booking said once; and who booked whom, with the time, is on every view of a day.
+ */
+const DAY = "2026-11-14";
+const people = [
+  { id: "n", name: "Nikhil Rao" },
+  { id: "k", name: "Ravi Kumar" },
+  { id: "s", name: "Ravi Shetty" },
+  { id: "m", name: "Meera Nair" },
+];
+
+const event = (id: string, over: Partial<EventItem> = {}): EventItem => ({
+  kind: "event",
+  id,
+  title: `Event ${id}`,
+  date: DAY,
+  startAt: istInstant(DAY, "11:00"),
+  endAt: istInstant(DAY, "13:00"),
+  location: null,
+  clientName: null,
+  typeName: "Shoot",
+  color: "#f5a524",
+  rank: 0,
+  completed: false,
+  people: ["Ravi Kumar"],
+  ...over,
+});
+
+const read = (over: Partial<EventSource> = {}): EventSource => ({
+  id: "read",
+  title: "Range shoot",
+  state: "todo",
+  eventDate: DAY,
+  eventStartAt: istInstant(DAY, "11:00"),
+  eventEndAt: istInstant(DAY, "13:00"),
+  location: null,
+  clientId: null,
+  taskTypeId: "shoot",
+  primaryOwnerId: "k",
+  createdById: "n",
+  assigneeIds: ["k"],
+  ...over,
+});
+
+const block = (start: string | null, end: string | null, name: string, by = "x") => ({
+  startAt: start ? istInstant(DAY, start) : null,
+  endAt: end ? istInstant(DAY, end) : null,
+  typeId: "shoot",
+  typeName: "Shoot",
+  bookedById: by,
+  bookedByName: name,
+});
+
+/** Nikhil, an Admin: the bookings they read are events of theirs, the rest only bookings. */
+function admins(availability: AvailabilitySource[], events: EventSource[] = []) {
+  const crew = buildCrew({
+    scope: "admin",
+    viewerId: "n",
+    owner: { id: "o", name: "Prakash Menon" },
+    people,
+    types: [{ id: "shoot", name: "Shoot", color: "#f5a524" }],
+    nameOf: () => null,
+    fallbackColor: "#2563eb",
+    events,
+    leave: [],
+    availability,
+  });
+  if (!crew) throw new Error("an Admin has a Crew");
+  return { crew, nameOf: crewNames(crew), day: crewOn(crew, DAY) };
+}
+
+describe("a day's lines", () => {
+  const { nameOf } = admins([]);
+
+  it("go in time order, all day first, each with when, what and who, by first name", () => {
+    const lines = dayLines(
+      {
+        events: [
+          event("late", { startAt: istInstant(DAY, "15:00"), endAt: istInstant(DAY, "17:00") }),
+          event("early", { people: ["Ravi Kumar", "Meera Nair"] }),
+          event("all", { startAt: null, endAt: null, people: ["Nikhil Rao"] }),
+        ],
+      },
+      null,
+      { spans: true, others: false, nameOf },
+    );
+    expect(lines.map((line) => [line.when, line.what, line.who])).toEqual([
+      ["All day", "Event all", "You"],
+      ["11 am – 1 pm", "Event early", "Ravi K, Meera"],
+      ["3 – 5 pm", "Event late", "Ravi K"],
+    ]);
+  });
+
+  it("say only when each starts where the whole time is not asked for (the Owner's Week)", () => {
+    const [line] = dayLines({ events: [event("a")] }, null, {
+      spans: false,
+      others: false,
+      nameOf,
+    });
+    expect(line?.when).toBe("11 am");
+  });
+
+  it("hold the client and the place for the quiet line under the title", () => {
+    const lines = dayLines(
+      {
+        events: [
+          event("both", { clientName: "Riverside Cafe", location: "Temple Road" }),
+          event("place", { location: "Temple Road" }),
+          event("neither"),
+        ],
+      },
+      null,
+      { spans: true, others: false, nameOf },
+    );
+    expect(lines.map((line) => line.place)).toEqual([
+      "Riverside Cafe · Temple Road",
+      "Temple Road",
+      "",
+    ]);
+  });
+
+  it("an Admin's Week says a booking they may not read once: when, who and by whom, never its type", () => {
+    const { day, nameOf: names } = admins([
+      {
+        memberId: "s",
+        day: DAY,
+        leave: null,
+        blocks: [block("14:00", "16:00", "Vikram Deshpande")],
+      },
+      {
+        memberId: "m",
+        day: DAY,
+        leave: null,
+        blocks: [block("14:00", "16:00", "Vikram Deshpande")],
+      },
+      {
+        memberId: "k",
+        day: DAY,
+        leave: null,
+        blocks: [block("09:00", "10:00", "Prakash Menon", "o")],
+      },
+    ]);
+    const lines = dayLines({ events: [event("mine")] }, day, {
+      spans: true,
+      others: true,
+      nameOf: names,
+    });
+    expect(lines.map((line) => [line.when, line.what, line.who, line.event !== null])).toEqual([
+      ["9 – 10 am", "booked by Owner", "Ravi K", false],
+      ["11 am – 1 pm", "Event mine", "Ravi K", true],
+      ["2 – 4 pm", "booked by Vikram", "Meera, Ravi S", false],
+    ]);
+    expect(JSON.stringify(lines.filter((line) => !line.event))).not.toContain("Shoot");
+    // The Day has a list of bookings beside it, so its own lines leave these out.
+    expect(
+      dayLines({ events: [event("mine")] }, day, { spans: true, others: false, nameOf: names }),
+    ).toHaveLength(1);
+  });
+
+  it("a booking of an event they read is the event's own line, never a second one", () => {
+    const { day, nameOf: names } = admins(
+      [
+        {
+          memberId: "k",
+          day: DAY,
+          leave: null,
+          blocks: [block("11:00", "13:00", "Nikhil Rao", "n")],
+        },
+      ],
+      [read()],
+    );
+    expect(day.busy.map((row) => row.hidden)).toEqual([undefined]);
+    const lines = dayLines({ events: [event("read")] }, day, {
+      spans: true,
+      others: true,
+      nameOf: names,
+    });
+    expect(lines.map((line) => line.key)).toEqual(["read"]);
+  });
+
+  it("with the people filter on, only that person's bookings are said", () => {
+    const { day, nameOf: names } = admins([
+      { memberId: "s", day: DAY, leave: null, blocks: [block("14:00", "16:00", "Asha Rao")] },
+      { memberId: "m", day: DAY, leave: null, blocks: [block("16:00", "17:00", "Asha Rao")] },
+    ]);
+    const lines = dayLines({ events: [] }, day, {
+      spans: true,
+      others: true,
+      nameOf: names,
+      person: "m",
+    });
+    expect(lines.map((line) => line.who)).toEqual(["Meera"]);
+  });
+});
+
+describe("who booked whom", () => {
+  it("a line a booking, in time order; someone booked twice has two", () => {
+    const { day, nameOf } = admins([
+      {
+        memberId: "m",
+        day: DAY,
+        leave: null,
+        blocks: [
+          block("15:00", "17:00", "Nikhil Rao", "n"),
+          block("11:00", "13:00", "Vikram Deshpande"),
+        ],
+      },
+      { memberId: "n", day: DAY, leave: null, blocks: [block(null, null, "Prakash Menon", "o")] },
+    ]);
+    expect(bookedLines(day, nameOf).map((line) => [line.who, line.when, line.by])).toEqual([
+      ["You", "All day", "Owner"],
+      ["Meera", "11 am – 1 pm", "Vikram"],
+      ["Meera", "3 – 5 pm", "you"],
+    ]);
+  });
+
+  it("nothing is claimed of a booking whose booker is unknown", () => {
+    const { day, nameOf } = admins([
+      {
+        memberId: "m",
+        day: DAY,
+        leave: null,
+        blocks: [{ startAt: null, endAt: null, typeId: "shoot", typeName: "Shoot" }],
+      },
+    ]);
+    expect(bookedLines(day, nameOf)[0]?.by).toBe("");
+    expect(dayLines({ events: [] }, day, { spans: true, others: true, nameOf })[0]?.what).toBe(
+      "booked",
+    );
+  });
+});
+
+describe("the names", () => {
+  it("first names, the last initial only on a clash, the reader as You, a freelancer still marked", () => {
+    const { crew } = admins([]);
+    const nameOf = crewNames(crew, [
+      { events: [{ people: ["Imran Sheikh (freelancer)", "Meera Nair"] }] },
+    ]);
+    expect(
+      ["Ravi Kumar", "Ravi Shetty", "Meera Nair", "Nikhil Rao", "Imran Sheikh (freelancer)"].map(
+        nameOf,
+      ),
+    ).toEqual(["Ravi K", "Ravi S", "Meera", "You", "Imran (freelancer)"]);
+  });
+});

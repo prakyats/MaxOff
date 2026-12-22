@@ -677,6 +677,8 @@ export function CalendarScreen({
             today={today}
             scope={scope}
             crew={crew}
+            person={query.person}
+            filtered={count > 0 || show !== "all"}
             action={action(selected, "bar")}
             onDay={go}
           />
@@ -796,6 +798,7 @@ export function CalendarScreen({
             today={today}
             selected={null}
             density="laptop"
+            waitingMark={scope !== "staff"}
             add={quickAdd}
             onDay={(date) => {
               if (monthOf(date) !== grid.month) go(date);
@@ -810,6 +813,8 @@ export function CalendarScreen({
             today={today}
             scope={scope}
             crew={crew}
+            person={query.person}
+            filtered={count > 0 || show !== "all"}
             action={view === "day" ? action(selected, "card") : null}
             onDay={view === "day" ? go : (date) => switchView("day", date)}
           />

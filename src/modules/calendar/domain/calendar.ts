@@ -657,6 +657,10 @@ export function buildCalendar(input: CalendarInput): CalendarDay[] {
 
 export const EMPTY_DAY = "Nothing on this day.";
 
+/** An Admin's day beside other people's bookings, and a day a filter emptied (the calm Calendar). */
+export const NOTHING_OF_YOURS = "Nothing of yours on this day.";
+export const NO_MATCH = "Nothing matches your filters.";
+
 /** "Today", "Tomorrow", "Yesterday" or "Tue 7 Oct". */
 export function dayWord(date: ISODate, today: ISODate): string {
   if (date === today) return "Today";

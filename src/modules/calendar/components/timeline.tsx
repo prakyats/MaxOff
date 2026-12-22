@@ -35,7 +35,8 @@ import { DoneTick, TypeDot, typeTint } from "./calendar-chip";
  * laptop's Day) or seven (the laptop's Week). The all-day row on top holds what has no time (the
  * holiday, leave, all-day events, each task due by name); under it the hours, opening at the
  * working day's start (08:00 when none is given) with the rest a scroll away, scrolled to now on
- * today, where a "now" line crosses the day. An event is a block
+ * today, where a "now" line crosses the day, behind the words of the booking it crosses, never over
+ * them (22 Dec 2026: it covered a booking's name for its first minutes). An event is a block
  * at its time (an hour when it has no end) in its type's colour, opening its task; an Admin's
  * others are grey dotted "Busy" blocks. An hour is `--hour` tall: 2.75rem on a phone (a block of
  * an hour is a 44px target), 3rem from `md` up.
@@ -72,6 +73,24 @@ const BlockDetails = dynamic(
   () => import("./block-details").then((module) => module.BlockDetails),
   { ssr: false },
 );
+
+/**
+ * Whether the now line crosses a block as it is drawn: a short one is drawn at least an hour tall on
+ * a phone (a 44 px target).
+ */
+function nowCrosses(block: { start: number; end: number }, now: number | null): boolean {
+  return now !== null && now >= block.start && now <= Math.max(block.end, block.start + 60);
+}
+
+/**
+ * A line of words in a block the now line crosses: its own ground (the block's tint on the page's
+ * colour, a sheet's where one says so), as wide as the words, so the line passes behind them.
+ */
+function wordsGround(color: string): CSSProperties {
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 15%, var(--timeline-ground, var(--background)))`,
+  };
+}
 
 /** The IST minute of now, read after hydration (the server's now is not the phone's). */
 function useNowMinute(today: ISODate): number | null {
@@ -278,7 +297,8 @@ export function Timeline({
                 key={day.date}
                 data-slot="calendar-hours-day"
                 data-date={day.date}
-                className="border-border relative min-w-0 border-l"
+                // Its own layers: the now line, the booking it crosses, the line's dot.
+                className="border-border relative isolate min-w-0 border-l"
               >
                 {hours.map((hour) => (
                   <span
@@ -312,10 +332,13 @@ export function Timeline({
                   const event = block.item;
                   const client =
                     laptop && blockShowsClient(block.end - block.start, event.clientName);
+                  const crossed = day.date === today && nowCrosses(block, now);
+                  const words = cn("block truncate", crossed && "w-fit max-w-full");
+                  const ground = crossed ? wordsGround(event.color) : undefined;
                   return (
                     <div
                       key={event.id}
-                      className="absolute p-px"
+                      className={cn("absolute p-px", crossed && "z-20")}
                       style={style}
                       {...(laptop ? look(event) : {})}
                     >
@@ -323,7 +346,11 @@ export function Timeline({
                         event,
                         <>
                           {/* One line each, ellipsised (SCOPE §6): the task, opened, shows it in full. */}
-                          <span className="block truncate font-medium">
+                          <span
+                            data-slot="calendar-event-title"
+                            className={cn(words, "font-medium")}
+                            style={ground}
+                          >
                             {event.completed ? (
                               <DoneTick className="mr-0.5" />
                             ) : (
@@ -332,11 +359,15 @@ export function Timeline({
                             {event.title}
                           </span>
                           {client ? (
-                            <span data-slot="calendar-event-client" className="block truncate">
+                            <span
+                              data-slot="calendar-event-client"
+                              className={words}
+                              style={ground}
+                            >
                               {event.clientName}
                             </span>
                           ) : null}
-                          <span className="text-foreground/80 block truncate">
+                          <span className={cn(words, "text-foreground/80")} style={ground}>
                             {[
                               timeWords(event.startAt, event.endAt),
                               event.location,
@@ -356,14 +387,19 @@ export function Timeline({
                   );
                 })}
                 {day.date === today && now !== null && now >= range.from && now <= range.to ? (
-                  <span
-                    data-slot="calendar-now"
-                    aria-label={`Now, ${formatTime(systemClock())}`}
-                    className="bg-foreground pointer-events-none absolute inset-x-0 z-10 h-0.5"
-                    style={{ top: at(now - range.from) }}
-                  >
-                    <span className="bg-foreground absolute -top-1 -left-1 size-2.5 rounded-full" />
-                  </span>
+                  <>
+                    <span
+                      data-slot="calendar-now"
+                      aria-label={`Now, ${formatTime(systemClock())}`}
+                      className="bg-foreground pointer-events-none absolute inset-x-0 z-10 h-0.5"
+                      style={{ top: at(now - range.from) }}
+                    />
+                    <span
+                      aria-hidden
+                      className="bg-foreground pointer-events-none absolute -left-1 z-30 -mt-1 size-2.5 rounded-full"
+                      style={{ top: at(now - range.from) }}
+                    />
+                  </>
                 ) : null}
               </div>
             ))}

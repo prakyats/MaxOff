@@ -1,9 +1,11 @@
 import { bookedByWord, bookingTime } from "@/core/lib/booking-words";
-import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
+import { nameShortener } from "@/core/lib/short-name";
+import { addISTDays, formatIST, formatTime, type ISODate, istDayStart } from "@/core/time";
 
 import {
   type AvailabilitySource,
   type CalendarScope,
+  type EventItem,
   type EventSource,
   joinHalves,
   type LeaveSource,
@@ -52,12 +54,16 @@ export type CrewBooking = {
   color: string;
   /** "you", "Owner" or the creator's full name; null when unknown. */
   by: string | null;
+  /** An Admin's: a booking they may not open, said as when, who and who booked it only. */
+  hidden?: true;
 };
 
 export type CrewSource = {
   people: readonly CrewPerson[];
   /** Named only when busy (the Owner). */
   busyOnly: readonly CrewPerson[];
+  /** The reader: the lists call them "You". */
+  viewerId?: string;
   /**
    * Only the days with a booking, leave or a leave request. `leave` is `[memberId, kind]`;
    * `requested` the people with a request still waiting (absent when none).
@@ -87,11 +93,14 @@ export type CrewBusyRow = {
   avatarFileId?: string | null;
   /** "2:00 pm – 4:00 pm" or "All day". */
   when: string;
+  /** When it starts (null: all day), so the Week can set it among the day's events. */
+  startAt: string | null;
   allDay: boolean;
   typeName: string;
   color: string;
   /** "booked by you", "booked by Owner", "booked by Nikhil Rao"; "" when unknown. */
   bookedBy: string;
+  hidden?: true;
 };
 
 export type CrewDay = {
@@ -171,6 +180,16 @@ export function buildCrew(input: {
       else if (row.leave === "requested") setRequested(row.day, row.memberId);
       for (const block of row.blocks) {
         const type = block.typeId ? typeOf.get(block.typeId) : undefined;
+        // One of the tasks this Admin reads is an event of theirs; anything else is only a booking.
+        const read = input.events.some(
+          (event) =>
+            event.eventDate === row.day &&
+            event.assigneeIds.includes(row.memberId) &&
+            (event.eventStartAt === null
+              ? block.startAt === null
+              : block.startAt !== null &&
+                new Date(event.eventStartAt).getTime() === new Date(block.startAt).getTime()),
+        );
         dayOf(row.day).busy.push({
           memberId: row.memberId,
           startAt: block.startAt,
@@ -182,6 +201,7 @@ export function buildCrew(input: {
             input.viewerId,
             ownerId,
           ),
+          ...(read ? {} : { hidden: true as const }),
         });
       }
     }
@@ -221,6 +241,7 @@ export function buildCrew(input: {
   return {
     people: input.people,
     busyOnly: input.owner ? [input.owner] : [],
+    viewerId: input.viewerId,
     days,
   };
 }
@@ -247,10 +268,12 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
         name: person.name,
         ...(person.avatarFileId ? { avatarFileId: person.avatarFileId } : {}),
         when: bookingTime(booking),
+        startAt: booking.startAt,
         allDay: booking.startAt === null,
         typeName: booking.typeName ?? BOOKING_FALLBACK_TYPE,
         color: booking.color,
         bookedBy: booking.by ? `booked by ${booking.by}` : "",
+        ...(booking.hidden ? { hidden: true as const } : {}),
       },
     });
   }
@@ -288,14 +311,6 @@ export function everyoneAvailable(crew: CrewDay): boolean {
     crew.requested.length === 0 &&
     crew.free.length > 0
   );
-}
-
-/** The Week's On leave cell: who is away, then who has asked ("Arjun Rao · Leave requested"). */
-export function awaySummary(crew: CrewDay): string[] {
-  return [
-    ...crew.onLeave.map(leaveName),
-    ...crew.requested.map((person) => `${person.name} · Leave requested`),
-  ];
 }
 
 export const EVERYONE_AVAILABLE = "Everyone is available";
@@ -359,30 +374,130 @@ export function shortDayName(date: ISODate): string {
 }
 
 /**
- * The Week table's "Events · due" cell: the titles of the events the viewer can see, what is due
- * by name ("Due: Edit reel, Shetty · Reel 1"; owner's audit, 19 Dec 2026, never only a count),
- * and the day off it is ("Weekly off", or the holiday's name).
+ * What a Week row says besides its lines: what is due by name ("Edit reel, Shetty · Reel 1"; owner's
+ * audit, 19 Dec 2026, never only a count) and the day off it is ("Weekly off", or the holiday's name).
  */
 export function weekEvents(day: {
   holiday: string | null;
   weeklyOff: boolean;
-  events: readonly { title: string }[];
   due: readonly string[];
-}): { titles: string; due: string; off: string | null } {
+}): { due: string; off: string | null } {
   return {
-    titles: day.events.map((event) => event.title).join(", "),
-    due: day.due.length > 0 ? `Due: ${day.due.join(", ")}` : "",
+    due: day.due.join(", "),
     off: day.holiday ?? (day.weeklyOff ? "Weekly off" : null),
   };
 }
 
 /**
- * The Week table's Free cell: "Everyone" when all are, "Nobody" when none, up to two names, else
- * "5 people" (the approved sample).
+ * People as the calendar's lists name them (owner 20 Dec 2026): the first name, the last initial
+ * only when two share one, a freelancer still "Imran (freelancer)"; the reader is "You".
  */
-export function freeSummary(crew: CrewDay): string {
-  if (crew.free.length === 0) return "Nobody";
-  if (crew.free.length === crew.people) return "Everyone";
-  if (crew.free.length <= 2) return crew.free.map((person) => person.name).join(", ");
-  return `${crew.free.length} people`;
+export function crewNames(
+  crew: CrewSource,
+  days: readonly { events: readonly { people: readonly string[] }[] }[] = [],
+): (name: string) => string {
+  const plain = (name: string) => name.replace(FREELANCER, "");
+  const everyone = [...crew.people, ...crew.busyOnly];
+  const you = everyone.find((person) => person.id === crew.viewerId)?.name;
+  const on = days.flatMap((day) => day.events.flatMap((event) => event.people));
+  const short = nameShortener([...everyone.map((person) => person.name), ...on].map(plain));
+  return (name) =>
+    name === you ? "You" : `${short(plain(name))}${FREELANCER.exec(name)?.[0] ?? ""}`;
+}
+
+/** The mark on a freelancer's name, which a short name keeps too (ADR-0013). */
+const FREELANCER = / \(freelancer\)$/;
+
+/** One line of a day: when, what and who (owner 22 Dec 2026). The Week, the Day and the phone's day. */
+export type DayLine = {
+  key: string;
+  when: string;
+  /** The event's title; for a booking the viewer may not read, who made it: "booked by Asha". */
+  what: string;
+  who: string;
+  /** The event it opens; null for a booking the viewer may not read (when, who, by whom only). */
+  event: EventItem | null;
+  /** Quietly, under the title: "Riverside Cafe · Temple Road". */
+  place: string;
+};
+
+/**
+ * A day as lines in time order: the events the viewer reads with the people on them and, with
+ * `others` (the Week, which has no list of bookings beside it), an Admin's unreadable ones as the
+ * time, the people and who booked them, never a title and never the task type (PERMISSIONS §2; owner
+ * 22 Dec 2026). `spans`: the whole time ("11 am – 1 pm"); else the start ("11 am"). `person`: the
+ * filter's one person, whose bookings alone are said.
+ */
+export function dayLines(
+  day: { events: readonly EventItem[] },
+  crew: CrewDay | null,
+  options: {
+    spans: boolean;
+    others: boolean;
+    nameOf: (name: string) => string;
+    person?: string | null;
+  },
+): DayLine[] {
+  const { spans, others, nameOf, person = null } = options;
+  const at = (startAt: string | null) => (startAt ? new Date(startAt).getTime() : -1);
+  const when = (booking: { startAt: string | null; endAt: string | null }) =>
+    spans ? bookingTime(booking) : booking.startAt ? formatTime(booking.startAt) : "All day";
+  const lines: { at: number; line: DayLine }[] = day.events.map((event) => ({
+    at: at(event.startAt),
+    line: {
+      key: event.id,
+      when: when(event),
+      what: event.title,
+      who: event.people.map(nameOf).join(", "),
+      event,
+      place: [event.clientName, event.location].filter(Boolean).join(" · "),
+    },
+  }));
+  const hidden = new Map<string, { row: CrewBusyRow; names: string[] }>();
+  for (const row of others ? (crew?.busy ?? []) : []) {
+    if (!row.hidden || (person !== null && row.memberId !== person)) continue;
+    const key = `${row.when}|${row.typeName}|${row.bookedBy}`;
+    const group = hidden.get(key) ?? { row, names: [] };
+    // Booked twice at that hour by the same person: named once.
+    const name = nameOf(row.name);
+    if (!group.names.includes(name)) group.names.push(name);
+    hidden.set(key, group);
+  }
+  for (const { row, names } of hidden.values()) {
+    lines.push({
+      at: at(row.startAt),
+      line: {
+        key: `booking-${lines.length}`,
+        when: spans || !row.startAt ? row.when : formatTime(row.startAt),
+        what: row.bookedBy ? `booked by ${bookerName(row.bookedBy, nameOf)}` : "booked",
+        who: names.join(", "),
+        event: null,
+        place: "",
+      },
+    });
+  }
+  return lines.sort((a, b) => a.at - b.at).map((entry) => entry.line);
+}
+
+/**
+ * Who booked whom on a day, with the time (owner 22 Dec 2026: "the main reason why we designed the
+ * day and the week page"): a line a booking, in time order, so someone booked twice has two.
+ */
+export function bookedLines(
+  crew: CrewDay,
+  nameOf: (name: string) => string,
+): { key: string; memberId: string; who: string; when: string; by: string }[] {
+  return crew.busy.map((row, index) => ({
+    key: `${row.memberId}-${index}`,
+    memberId: row.memberId,
+    who: nameOf(row.name),
+    when: row.when,
+    by: bookerName(row.bookedBy, nameOf),
+  }));
+}
+
+/** "booked by Asha Rao" → "Asha"; "you" and "Owner" stay. */
+function bookerName(bookedBy: string, nameOf: (name: string) => string): string {
+  const by = bookedBy.replace(/^booked by /, "");
+  return by === "" || by === "you" || by === "Owner" ? by : nameOf(by);
 }
