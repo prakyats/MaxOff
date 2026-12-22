@@ -26,7 +26,7 @@ Make a **Shoot / Site Visit** for the test Crew member **today**, with a place, 
 12. **This week** → what else is coming; the shoot is not repeated there.
 
 ## On a laptop, as Owner (1 minute)
-13. **Open Today** → one line each, Team today and This week on the right.
+13. **Open Today** → one line each, Team today and This week on the right, and the date alone under the title (the greeting is gone, as in the picture).
 14. **Help → "Read your Today screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
 
 ## Differences from the pictures you approved
@@ -36,5 +36,7 @@ Make a **Shoot / Site Visit** for the test Crew member **today**, with a place, 
 - Everyone today starts with who didn't end yesterday.
 - A deliverable's panel names its project first, since the line no longer does.
 - By Admin, Revenue, Thresholds and Notifications go back to Today when you opened them from there.
+- Someone on leave or a half day who is still booked says both in Team today ("2 – 4 pm · on leave today"); the pictures had nobody like that.
+- A deliverable sent back to an Admin names its client, as Client work's lines do.
 
 **Everything above as described? Yes / No** (and what differed).

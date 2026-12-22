@@ -357,7 +357,8 @@ export async function AdminToday({
                       slot="today-sent-back-row"
                       icon={<Undo2Icon className="size-4" aria-hidden />}
                       title={row.title}
-                      detail={`Sent back by ${nameOrYou(row.reviewerId)}: ${row.reason ?? ""}`}
+                      // The client too, as on Client work's rows: two clients can each have a "Reel 1".
+                      detail={`${row.clientName} · Sent back by ${nameOrYou(row.reviewerId)}${row.reason ? `: ${row.reason}` : ""}`}
                     />
                   ))}
                   {needs.map((item) => {
@@ -371,7 +372,7 @@ export async function AdminToday({
                         title={item.row.title}
                         meta={
                           waiting
-                            ? notNotedMeta(item.row, item.waitingOn, nameOrYou, lead)
+                            ? notNotedMeta(item.row, item.waitingOn, context, lead)
                             : rowMeta(item.row, context, lead)
                         }
                         flag={

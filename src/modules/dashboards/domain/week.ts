@@ -58,7 +58,7 @@ export function leaveAfterToday(leave: readonly LeaveDay[], today: ISODate): Lea
 
 /**
  * The days without the tasks the page already says (owner 22 Dec 2026: nothing twice): the Owner's
- * late work is Attention's, his own task today is in Needs you, the Crew's list stands beside their
+ * late work is Attention's, an own task today is in Needs you, the Crew's list stands beside their
  * week. The caller knows what its page shows.
  */
 export function withoutSaid<T extends Pick<WeekDay, "due" | "events">>(

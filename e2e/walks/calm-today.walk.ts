@@ -128,7 +128,7 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   }
 
   if (ROLE === "admin") {
-    // The strip is his own day; it is read here, never started.
+    // The strip is the Admin's own day; it is read here, never started.
     await expect(main.locator('[data-slot="attendance-strip"]')).toBeVisible();
     for (const [slot, name] of [
       ["today-needs-you", "Needs you"],

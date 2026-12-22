@@ -8,7 +8,7 @@ import type { Risk } from "../domain/today";
 /** The Owner's Attention: one card, a name and what is wrong with it (owner 22 Dec 2026). */
 const TODAY = "2026-12-22";
 const NOW = new Date("2026-12-22T05:50:00.000Z"); // 11:20 IST
-const names: Record<string, string> = { vikram: "Vikram", arjun: "Arjun", kiran: "Kiran" };
+const names: Record<string, string> = { asha: "Asha", arjun: "Arjun", kiran: "Kiran" };
 const nameOf = (id: string) => names[id] ?? "Someone";
 const faceOf = (id: string) =>
   names[id] ? { id, name: `${names[id]} Fullname`, avatarFileId: null } : undefined;
@@ -44,11 +44,11 @@ const words = (html: string) =>
 describe("AttentionRows", () => {
   it("puts the Admins behind first, then late work, then the emails held back", () => {
     const html = rows({
-      behind: [{ adminId: "vikram", overdue: 2 }],
+      behind: [{ adminId: "asha", overdue: 2 }],
       risks: [late("a", "2026-12-21T12:30:00.000Z")],
       held: { orgCap: 3, memberCap: 0 },
     });
-    const order = ["Vikram&#x27;s clients", "Task a", "risk-emails-held"].map((part) =>
+    const order = ["Asha&#x27;s clients", "Task a", "risk-emails-held"].map((part) =>
       html.indexOf(part),
     );
     expect(order.every((at) => at > -1)).toBe(true);
@@ -65,13 +65,13 @@ describe("AttentionRows", () => {
     expect(html).toContain('<span class="sr-only">, Arjun Fullname</span>');
     expect(html).toContain('title="Arjun Fullname"');
     // Whoever is the row's own title is not said again.
-    const person = rows({ behind: [{ adminId: "vikram", overdue: 1 }] });
+    const person = rows({ behind: [{ adminId: "asha", overdue: 1 }] });
     expect(person).not.toContain("sr-only");
   });
 
   it("opens the task, By Admin or the settings each row is about", () => {
     const html = rows({
-      behind: [{ adminId: "vikram", overdue: 2 }],
+      behind: [{ adminId: "asha", overdue: 2 }],
       risks: [late("a", "2026-12-21T12:30:00.000Z")],
       held: { orgCap: 3, memberCap: 0 },
     });

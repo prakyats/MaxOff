@@ -3,7 +3,7 @@ import { TodayRevenueShow } from "./today-revenue-show";
 
 /**
  * The month's revenue on the Owner's Today (v2.5 "Revenue every day", kickoff 9 R5): **one line** in
- * his list with Attendance (owner 22 Dec 2026, the calm Today): "December revenue" and "₹ ••• of
+ * the same card as Attendance (owner 22 Dec 2026, the calm Today): "December revenue" and "₹ ••• of
  * ₹ •••" (the link to Revenue), with a real "Show" button beside it.
  *
  * **The figures load on tap** (owner answer, v2.5 review): this server part is drawn from today's

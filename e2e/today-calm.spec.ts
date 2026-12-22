@@ -10,7 +10,6 @@ import {
   removeClientFixture,
   removeFixturePerson,
   removeTasksTitled,
-  resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
   scrollByHand,
@@ -119,10 +118,24 @@ async function makeTask(
 }
 
 /** Into the past, as time passing would (creating a task already late is refused). */
-async function late(id: string, days: number): Promise<void> {
+async function late(id: string, days: number, clock = "18:00"): Promise<void> {
   await rpcAs(admin.email, admin.password, "task_update_assignment", {
     task_id: id,
-    changes: { due_at: at(-days, "18:00") },
+    changes: { due_at: at(-days, clock) },
+  });
+}
+
+/** One of the three on approved leave, or a half day, on `date`; taken off again after each test. */
+async function away(who: Person, date: string, type: "leave" | "half_day" = "leave") {
+  await serviceInsert("leave_requests", {
+    member_id: ids[who],
+    type,
+    state: "approved",
+    start_date: date,
+    end_date: date,
+    source: "form",
+    decided_at: systemClock().toISOString(),
+    decided_by: await memberIdOf(owner.email),
   });
 }
 
@@ -217,6 +230,9 @@ test.beforeAll(async ({}, info) => {
 
 test.afterEach(async () => {
   await removeTasksTitled(PREFIX);
+  for (const who of Object.keys(PEOPLE) as Person[]) {
+    await serviceDelete(`leave_requests?member_id=eq.${ids[who]}&state=eq.approved`);
+  }
   await serviceUpdate("org_settings?org_id=not.is.null", {
     working_hours_on: false,
     work_start_time: "10:00",
@@ -250,7 +266,7 @@ test.describe("the Owner", () => {
     await rpcAs(anika, PASSWORD, "attendance_start_day", {});
     await rpcAs(anika, PASSWORD, "attendance_late_reason", { reason: "Flat tyre on the bridge" });
     await rpcAs(anika, PASSWORD, "attendance_ask_leave_early", {
-      reason: "Picking up my parents from the station",
+      reason: "Taking my brother to the airport",
     });
     await serviceInsert("attendance_days", {
       member_id: ids.bhavin,
@@ -263,7 +279,7 @@ test.describe("the Owner", () => {
       type: "leave",
       start_date: addISTDays(today, 20),
       end_date: addISTDays(today, 22),
-      reason: "Cousin's wedding in Hubli",
+      reason: "A family function out of town",
     });
     const [category] = await serviceSelect<{ id: string; name: string }>(
       "list_items?list_key=eq.expense_category&archived_at=is.null&select=id,name&order=position&limit=1",
@@ -272,7 +288,7 @@ test.describe("the Owner", () => {
       expense_date: addISTDays(today, -1),
       amount: 385,
       category_id: category!.id,
-      note: "Cab to the hotel and back",
+      note: "Cab to the venue and back",
     });
 
     await openToday(page, info);
@@ -289,19 +305,29 @@ test.describe("the Owner", () => {
     await tapAndBack(page, early.locator('[data-slot="approval-row-open"]'), {
       opens: /\/approvals#early-leave$/,
       shows: async () => {
-        await expect(page.locator("main")).toContainText("Picking up my parents from the station");
+        await expect(page.locator("main")).toContainText("Taking my brother to the airport");
       },
     });
 
-    // Her late start: the time. The rest of her day is in its panel.
+    // Anika's late start: the time. The rest of the day is in its panel.
     const day = rows.filter({ hasText: "started" });
     await expect(day.locator('[data-slot="approval-title"]')).toHaveText("Anika");
-    expect(await fact(day)).toMatch(/^Present · started \d{1,2}(:\d{2})? (am|pm)$/);
+    const started = await fact(day);
+    expect(started).toMatch(/^Present · started \d{1,2}(:\d{2})? (am|pm)$/);
     await tapAndBack(page, day.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
-        await expect(reviewSheet(page)).toContainText(PEOPLE.anika);
-        await expect(reviewSheet(page)).toContainText("Comp leave");
+        // The whole name and day: what was chosen, when it started, the comp leave.
+        for (const [label, value] of [
+          [`${PEOPLE.anika} chose`, "Present"],
+          ["Started", started.replace("Present · started ", "")],
+          ["Comp leave", "None"],
+        ] as const) {
+          const line = reviewSheet(page)
+            .locator("dt", { hasText: label })
+            .locator("xpath=following-sibling::dd[1]");
+          await expect(line, label).toHaveText(value);
+        }
       },
     });
 
@@ -322,11 +348,11 @@ test.describe("the Owner", () => {
     const leave = approvalRow(page, "Chitra");
     await expect(leave.locator('[data-slot="approval-title"]')).toHaveText("Chitra");
     expect(await fact(leave)).toMatch(/^Leave · [A-Z][a-z]{2} \d/);
-    await expect(leave).not.toContainText("wedding");
+    await expect(leave).not.toContainText("family function");
     await tapAndBack(page, leave.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
-        await expect(reviewSheet(page)).toContainText("Cousin's wedding in Hubli");
+        await expect(reviewSheet(page)).toContainText("A family function out of town");
         await expect(reviewSheet(page)).toContainText(PEOPLE.chitra);
       },
     });
@@ -338,7 +364,7 @@ test.describe("the Owner", () => {
     await tapAndBack(page, claim.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
-        await expect(reviewSheet(page)).toContainText("Cab to the hotel and back");
+        await expect(reviewSheet(page)).toContainText("Cab to the venue and back");
         await expect(reviewSheet(page)).toContainText("Spent on");
       },
     });
@@ -360,37 +386,37 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
-    const headshots = await makeTask("headshots at the clinic", [ids.anika], at(3, "18:00"), {
+    const headshots = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"), {
       client_id: ids.client,
       event_date: addISTDays(today, 3),
       event_start_at: at(3, "15:00"),
       event_end_at: at(3, "17:00"),
-      location: "Lake Road, second floor",
+      location: "Garden Lane, first floor",
     });
-    await handedIn(info, headshots, "anika", "All 14 portraits, two looks each.");
+    await handedIn(info, headshots, "anika", "Every portrait, in two crops.");
     await makeTask("plan the January shoots", [await memberIdOf(owner.email)], at(0, "23:59"), {
       by: "owner",
       description: "Which clients first, and who edits.",
     });
 
     await openToday(page, info);
-    const task = approvalRow(page, `${PREFIX}headshots at the clinic`);
+    const task = approvalRow(page, `${PREFIX}portraits at the library`);
     expect(await fact(task)).toMatch(/^Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-    await expect(task).not.toContainText(/Admin|Lake Road|Calm Lantern/);
+    await expect(task).not.toContainText(/Admin|Garden Lane|Calm Lantern/);
     await expectSteady(page, "today-approval-rows");
     await tapAndBack(page, task.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText("Admin approved · needs you");
         await expect(reviewSheet(page)).toContainText(`Done by ${PEOPLE.anika}`);
-        await expect(reviewSheet(page)).toContainText("All 14 portraits, two looks each.");
+        await expect(reviewSheet(page)).toContainText("Every portrait, in two crops.");
       },
     });
     // The place and the client, on the task itself, from the panel; Back returns to Today.
     await task.locator('[data-slot="approval-row-open"]').click();
     await reviewSheet(page).getByRole("link", { name: "Open the task" }).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${headshots}$`));
-    await expect(page.locator("main")).toContainText("Lake Road, second floor");
+    await expect(page.locator("main")).toContainText("Garden Lane, first floor");
     await expect(page.locator("main")).toContainText(clientName(info));
     await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
@@ -398,7 +424,7 @@ test.describe("the Owner", () => {
     if (await reviewSheet(page).isVisible()) await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
 
-    // His own task: its name and when; the brief is on its page.
+    // The Owner's own task: its name and when; the brief is on its page.
     const own = page.locator('[data-slot="today-my-task-row"]').filter({ hasText: "plan the" });
     await expect(own.locator('[data-slot="approval-detail"]')).toHaveText("Due today, 11:59 pm");
     await tapAndBack(page, own.getByRole("link"), {
@@ -414,7 +440,7 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
-    const grade = await makeTask("colour grade the teaser", [ids.bhavin], at(3, "18:00"), {
+    const grade = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
     await late(grade, 1);
@@ -426,17 +452,8 @@ test.describe("the Owner", () => {
     const quiet = await makeTask("label the drives", [ids.anika], at(4, "18:00"), { noted: false });
     await serviceUpdate(`task_assignees?task_id=eq.${quiet}`, { assigned_at: long });
     await serviceUpdate(`task_reminder_arms?task_id=eq.${quiet}`, { armed_at: long });
-    // On leave on the day a task of theirs is due, and nobody can reach her.
-    await serviceInsert("leave_requests", {
-      member_id: ids.chitra,
-      type: "leave",
-      start_date: addISTDays(today, 1),
-      end_date: addISTDays(today, 1),
-      source: "form",
-      state: "approved",
-      decided_by: await memberIdOf(owner.email),
-      decided_at: systemClock().toISOString(),
-    });
+    // On leave on the day a task of theirs is due; and someone nobody can reach.
+    await away("chitra", addISTDays(today, 1));
     const clash = await makeTask("thumbnails for the reels", [ids.chitra], at(1, "18:00"));
     const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
     await serviceDelete(`member_reachability?member_id=eq.${ids.anika}`);
@@ -487,7 +504,7 @@ test.describe("the Owner", () => {
       const risk = (title: string) =>
         attention.locator('[data-slot="risk-row"]').filter({ hasText: title });
 
-      const overdue = risk("colour grade the teaser");
+      const overdue = risk("colour grade the intro");
       await expect(overdue.locator('[data-slot="approval-waiting"]')).toHaveText(/ late$/);
       await expect(overdue.getByRole("link")).not.toContainText("Calm Lantern");
       await tapAndBack(page, overdue.getByRole("link"), {
@@ -545,16 +562,21 @@ test.describe("the Owner", () => {
 
       const emails = attention.locator('[data-slot="risk-emails-held"]');
       await see(emails);
+      // What held it back: the limit itself, which can be changed there.
+      const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
+        "org_settings?select=email_daily_cap_per_member",
+      );
       await tapAndBack(page, emails.getByRole("link"), {
         opens: /\/settings\/thresholds$/,
         shows: async () => {
-          await expect(page.locator("main")).toContainText("Notifications");
+          await expect(page.locator("main")).toContainText(
+            `up to ${limit!.email_daily_cap_per_member} emails a day`,
+          );
         },
       });
     } finally {
       await serviceDelete(`notification_deliveries?notification_id=eq.${notice.id}`);
       await serviceDelete(`notifications?id=eq.${notice.id}`);
-      await serviceDelete(`leave_requests?member_id=eq.${ids.chitra}`);
       await serviceDelete(`member_reachability?member_id=eq.${ids.anika}`);
     }
   });
@@ -563,35 +585,41 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
-    const shoot = await makeTask("winter menu shoot", [ids.anika, ids.bhavin], at(0, "23:59"), {
+    const shoot = await makeTask("new range shoot", [ids.anika, ids.bhavin], at(0, "23:59"), {
       client_id: ids.client,
       event_date: today,
       event_start_at: at(0, "23:00"),
       event_end_at: at(0, "23:45"),
-      location: "Church Street",
+      location: "Temple Road",
     });
+    // Bhavin is on it too, on a half day.
+    await away("bhavin", today, "half_day");
     await openToday(page, info);
     const team = page.locator('[data-slot^="team-today"]:visible').first();
-    const line = team.locator(`[data-slot="team-today-line"][data-member="${ids.anika}"]`);
-    await expect(line.locator('[data-slot="team-today-words"]')).toContainText("11 – 11:45 pm");
-    await expect(line).not.toContainText(/booked by|Church Street/);
+    const wordsOf = (who: Person) =>
+      team
+        .locator(`[data-slot="team-today-line"][data-member="${ids[who]}"]`)
+        .locator('[data-slot="team-today-words"]');
+    await expect(wordsOf("anika")).toHaveText("Shoot / Site Visit 11 – 11:45 pm");
+    // Away and still booked: the line says both.
+    await expect(wordsOf("bhavin")).toHaveText("Shoot / Site Visit 11 – 11:45 pm · half day today");
     await tapAndBack(page, team.locator('[data-slot="team-today-calendar"]'), {
       opens: new RegExp(`/calendar\\?view=day&date=${today}$`),
       shows: async () => {
         const main = page.locator("main");
-        await expect(main).toContainText("Church Street");
+        await expect(main).toContainText("Temple Road");
         await expect(main).toContainText(/booked by/);
       },
     });
 
     const week = page.locator('[data-slot="today-events"]:visible');
-    const event = week.locator('[data-slot="week-row"]').filter({ hasText: "winter menu shoot" });
+    const event = week.locator('[data-slot="week-row"]').filter({ hasText: "new range shoot" });
     await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("11 pm");
-    await expect(event).not.toContainText("Church Street");
+    await expect(event).not.toContainText("Temple Road");
     await tapAndBack(page, event.getByRole("link"), {
       opens: new RegExp(`/tasks/${shoot}$`),
       shows: async () => {
-        await expect(page.locator("main")).toContainText("Church Street");
+        await expect(page.locator("main")).toContainText("Temple Road");
         await expect(page.locator("main")).toContainText(clientName(info));
       },
     });
@@ -622,9 +650,10 @@ test.describe("the Owner", () => {
     for (const title of ["sign the lease", "call the lawyer"]) {
       await makeTask(title, [self], at(0, "23:59"), { by: "owner" });
     }
-    // Seven late tasks: more than Attention's five.
+    // Seven late tasks, more than Attention's five: one since early today, the rest from days before.
     for (let n = 0; n < 7; n += 1) {
-      await late(await makeTask(`late work ${n}`, [ids.anika], at(3, "18:00")), 1 + n);
+      const id = await makeTask(`late work ${n}`, [ids.anika], at(3, "18:00"));
+      await late(id, n, n === 0 ? "00:01" : "18:00");
     }
     // Nine deadlines in the week ahead: more than its six rows.
     for (let n = 0; n < 9; n += 1) {
@@ -664,7 +693,9 @@ test.describe("the Owner", () => {
     await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     expect(await page.evaluate(() => history.length)).toBe(before);
 
-    // The week: six rows, then See the week; what is late is said once, in Attention.
+    // The week: six rows, then See the week; what is late is said once, in Attention, also when it was
+    // due today, the week's own first day.
+    await expect(attention).toContainText(`${PREFIX}late work 0`);
     const week = page.locator('[data-slot="today-events"]:visible');
     await expect(week.locator('[data-slot="week-row"]')).toHaveCount(6);
     await expect(week).not.toContainText("late work");
@@ -737,13 +768,13 @@ test.describe("an Admin", () => {
   test("name, when and who; the client, the place, the project and its stages are one tap in", async ({
     page,
   }, info) => {
-    const overdue = await makeTask("colour grade the teaser", [ids.bhavin], at(3, "18:00"), {
+    const overdue = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
     await late(overdue, 1);
     // Three people, none has noted it: past the Admin's escalation time.
     const shoot = await makeTask(
-      "winter menu shoot",
+      "new range shoot",
       [ids.anika, ids.bhavin, ids.chitra],
       at(1, "18:00"),
       {
@@ -752,13 +783,13 @@ test.describe("an Admin", () => {
         event_date: addISTDays(today, 1),
         event_start_at: at(1, "11:00"),
         event_end_at: at(1, "13:00"),
-        location: "Church Street",
+        location: "Temple Road",
       },
     );
     await serviceUpdate(`task_assignees?task_id=eq.${shoot}`, { assigned_at: hoursAgo(30) });
-    const mine = await makeTask("monthly plan review", [ids.admin], at(0, "23:59"), {
+    const mine = await makeTask("monthly planning", [ids.admin], at(0, "23:59"), {
       by: "owner",
-      description: "Bring the shoot dates for each client.",
+      description: "Keep the list of dates ready.",
     });
     const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
       client_id: ids.client,
@@ -784,7 +815,7 @@ test.describe("an Admin", () => {
       scope.locator('[data-slot="task-row"]').filter({ hasText: `${PREFIX}${title}` });
 
     // Late: when it was due, and whose. The client is on the task.
-    const lateRow = row(needs, "colour grade the teaser");
+    const lateRow = row(needs, "colour grade the intro");
     await expect(lateRow.locator('[data-slot="task-row-meta"]')).toHaveText(
       /^Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, 6 pm · Bhavin$/,
     );
@@ -797,7 +828,7 @@ test.describe("an Admin", () => {
     });
 
     // Not noted: when it is, who still has to note it, and for how long. The place is on the task.
-    const unnoted = row(needs, "winter menu shoot");
+    const unnoted = row(needs, "new range shoot");
     await expect(unnoted.locator('[data-slot="task-row-meta"]')).toHaveText(
       /^Tomorrow · 11 am – 1 pm · \w+, \w+ \+1$/,
     );
@@ -805,20 +836,20 @@ test.describe("an Admin", () => {
     await tapAndBack(page, unnoted.getByRole("link"), {
       opens: new RegExp(`/tasks/${shoot}$`),
       shows: async () => {
-        await expect(page.locator("main")).toContainText("Church Street");
+        await expect(page.locator("main")).toContainText("Temple Road");
         for (const who of Object.values(PEOPLE)) {
           await expect(page.locator("main")).toContainText(who);
         }
       },
     });
 
-    // His own: when, with no state chip (it is on the task).
-    const own = row(page.locator('[data-slot="today-my-tasks"]:visible'), "monthly plan review");
+    // The Admin's own: when, with no state chip (it is on the task).
+    const own = row(page.locator('[data-slot="today-my-tasks"]:visible'), "monthly planning");
     await expect(own.locator('[data-slot="badge"]')).toHaveCount(0);
     await tapAndBack(page, own.getByRole("link"), {
       opens: new RegExp(`/tasks/${mine}$`),
       shows: async () => {
-        await expect(page.locator("main")).toContainText("Bring the shoot dates for each client.");
+        await expect(page.locator("main")).toContainText("Keep the list of dates ready.");
       },
     });
 
@@ -872,15 +903,14 @@ test.describe("an Admin", () => {
     // The week, and the Calendar from Team today.
     const event = page
       .locator('[data-slot="today-events"]:visible [data-slot="week-row"]')
-      .filter({ hasText: "winter menu shoot" });
-    if ((await event.count()) > 0) {
-      await tapAndBack(page, event.getByRole("link"), {
-        opens: new RegExp(`/tasks/${shoot}$`),
-        shows: async () => {
-          await expect(page.locator("main")).toContainText("Church Street");
-        },
-      });
-    }
+      .filter({ hasText: "new range shoot" });
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("11 am");
+    await tapAndBack(page, event.getByRole("link"), {
+      opens: new RegExp(`/tasks/${shoot}$`),
+      shows: async () => {
+        await expect(page.locator("main")).toContainText("Temple Road");
+      },
+    });
     // Never money on an Admin's Today, and never another's attendance.
     await expect(page.locator("main")).not.toContainText(/₹|Revenue/);
     await expect(page.locator('[data-slot="today-attendance-row"]')).toHaveCount(0);
@@ -894,9 +924,9 @@ test.describe("the Crew", () => {
     page,
   }, info) => {
     const brief =
-      "Two cameras, one on the gimbal.\nCover the speech in full, the family photo and the cake, then six vertical clips of fifteen seconds for the stories. Bring the lapel mics and the spare batteries. Ask before you film anyone at the clinic, and send the first cut tonight. The files go in the usual folder, named by scene.";
+      "Two cameras, one on a slider.\nFilm the opening talk from start to end, the group picture and the awards, then five short upright clips to post the same day. Carry the clip-on mics and a second charger. Check with the office before you film any staff, and send a rough cut tonight. The files go in the usual folder, named by scene.";
     const film = await makeTask(
-      "annual day film",
+      "founders day film",
       [ids.bhavin, ids.anika, ids.chitra],
       at(0, "23:59"),
       {
@@ -905,10 +935,10 @@ test.describe("the Crew", () => {
         event_date: today,
         event_start_at: at(0, "23:00"),
         event_end_at: at(0, "23:45"),
-        location: "Lake Road, second floor",
+        location: "Garden Lane, first floor",
       },
     );
-    const visit = await makeTask("showroom visit", [ids.anika], at(2, "18:00"), {
+    const visit = await makeTask("workshop visit", [ids.anika], at(2, "18:00"), {
       client_id: ids.client,
       event_date: addISTDays(today, 2),
       event_start_at: at(2, "16:00"),
@@ -918,7 +948,7 @@ test.describe("the Crew", () => {
     const held = await makeTask("drone permit", [ids.anika], at(4, "18:00"));
     await rpcAs(admin.email, admin.password, "task_hold", {
       task_id: held,
-      reason: "Waiting for the hotel",
+      reason: "Waiting for the permit office",
     });
 
     // A new joiner's first sign-in lands on the welcome screen; My Day is one tap from there.
@@ -926,13 +956,13 @@ test.describe("the Crew", () => {
     await openToday(page, info, "/my-day");
     const row = page
       .locator('[data-slot="my-day-group-due_today"]:visible [data-slot="task-row"]')
-      .filter({ hasText: "annual day film" });
-    // When, where and for whom, then who is with her and what to hand in.
+      .filter({ hasText: "founders day film" });
+    // When, where and for whom, then who is on it too and what to hand in.
     await expect(row.locator('[data-slot="task-row-meta"]')).toHaveText(
-      `Today · 11 – 11:45 pm · Lake Road, second floor · ${clientName(info)}`,
+      `Today · 11 – 11:45 pm · Garden Lane, first floor · ${clientName(info)}`,
     );
     const note = row.locator('[data-slot="task-row-note"]');
-    await expect(note).toContainText("With Bhavin, Chitra · Two cameras, one on the gimbal. Cover");
+    await expect(note).toContainText("With Bhavin, Chitra · Two cameras, one on a slider. Film");
     // At most two lines, none of it cut in the middle of a word by us.
     expect(
       await note.evaluate((el) =>
@@ -949,8 +979,8 @@ test.describe("the Crew", () => {
 
     // The week says until when, where and for whom, and nothing the list beside it says.
     const week = page.locator('[data-slot="my-day-events"]:visible');
-    await expect(week).not.toContainText("annual day film");
-    const event = week.locator('[data-slot="week-row"]').filter({ hasText: "showroom visit" });
+    await expect(week).not.toContainText("founders day film");
+    const event = week.locator('[data-slot="week-row"]').filter({ hasText: "workshop visit" });
     await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
       `until 5 pm · MG Road · ${clientName(info)}`,
     );
@@ -969,7 +999,7 @@ test.describe("the Crew", () => {
     await tapAndBack(page, week.locator('[data-slot="open-calendar"]'), {
       opens: /\/calendar/,
       shows: async () => {
-        const todays = page.locator("main").getByText("annual day film").locator("visible=true");
+        const todays = page.locator("main").getByText("founders day film").locator("visible=true");
         await expect(todays.first()).toBeVisible();
       },
     });
@@ -979,6 +1009,15 @@ test.describe("the Crew", () => {
         await expect(page.locator('[data-slot="page-header"]').first()).toBeVisible();
       },
     });
+    // Marked Done, it leaves the list and does not come back in the week as one still to come.
+    await rpcAs(emailOf(info, "bhavin"), PASSWORD, "task_submit_done", {
+      task_id: film,
+      note: "All in the folder.",
+    });
+    await openToday(page, info, "/my-day");
+    await expect(week.locator('[data-slot="week-row"]')).toHaveCount(1);
+    await expect(event).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("founders day film");
     // Never the team, another's work or money.
     await expect(page.locator('[data-slot^="team-today"]')).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("₹");
@@ -995,28 +1034,18 @@ test.describe("very large text on a phone", () => {
       }, info) => {
         test.skip(!isPhone(info), "a phone's large text");
         await makeTask(
-          "winter menu shoot at the lakeside hotel",
+          "new range shoot at the riverside studio",
           [ids.anika, ids.chitra],
           at(0, "23:59"),
           {
             event_date: today,
             event_start_at: at(0, "23:00"),
             event_end_at: at(0, "23:45"),
-            location: "Church Street",
+            location: "Temple Road",
           },
         );
         // Someone on it is away that day: Attention's line, an Admin's issue with its whole reason.
-        await resetAttendanceAndLeave(ids.chitra);
-        await serviceInsert("leave_requests", {
-          member_id: ids.chitra,
-          type: "leave",
-          state: "approved",
-          start_date: today,
-          end_date: today,
-          source: "form",
-          decided_at: systemClock().toISOString(),
-          decided_by: await memberIdOf(owner.email),
-        });
+        await away("chitra", today);
         await openToday(page, info);
         await expect(
           page.locator('[data-slot="risk-row"]:visible').filter({ hasText: "on leave" }),

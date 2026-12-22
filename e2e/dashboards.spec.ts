@@ -191,7 +191,7 @@ test.describe("Crew: My Day (6.1)", () => {
       assignees: [crewId, await memberIdOf(admin(info))],
       due: later,
       more: {
-        description: "12 dish photos.\nLike this https://example.com/very/long/address one.",
+        description: "10 product photos.\nLike this https://example.com/very/long/address one.",
       },
     });
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: withAdmin });
@@ -220,7 +220,7 @@ test.describe("Crew: My Day (6.1)", () => {
       .locator('[data-slot="task-row"]')
       .filter({ hasText: `${prefix}due today` });
     await expect(dueToday.locator('[data-slot="task-row-note"]')).toHaveText(
-      `With Test Day Admin (${info.project.name}) · 12 dish photos. Like this (link) one.`,
+      `With Test Day Admin (${info.project.name}) · 10 product photos. Like this (link) one.`,
     );
     // Upcoming is never exception rows (decision 1): since V5b (major change 1, FINAL 8) it is
     // named in This week, by its day and time, opening the task.
@@ -417,7 +417,8 @@ test.describe("the Owner's Today (6.2)", () => {
       due: istInstant(workingDay(5), "18:00"),
     });
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: late });
-    await moveDue(info, late, istInstant(addISTDays(todayIST(), -1), "18:00"));
+    // Late since early today: a deadline of the week's own first day, which the week must leave out.
+    await moveDue(info, late, istInstant(todayIST(), "00:01"));
     // A task due today: a deadline row in This week.
     const dueToday = await adminCreates(info, {
       title: `${prefix}due today`,
@@ -1088,7 +1089,7 @@ test.describe("the Owner's Today (6.2)", () => {
       await expect(fact).toBeVisible();
       await expect(fact).toHaveAttribute("data-tone", "danger");
       await expect(fact).toHaveText(/^[1-9]\d* didn't end yesterday$/);
-      // One tap in: who, first on the board, under the words he tapped (owner 22 Dec 2026).
+      // One tap in: who, first on the board, under the words tapped (owner 22 Dec 2026).
       await page.locator('[data-slot="today-attendance-row"] a').click();
       await expect(page).toHaveURL(/\/today\/people$/);
       const first = page.locator('[data-slot="people-board"] section').first();

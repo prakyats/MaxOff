@@ -63,7 +63,7 @@ export const metadata: Metadata = { title: "My Day" };
  * it updates live through the bell's Realtime connection (`LiveUpdates`, decision 8). An event
  * task's row leads with its day, time and place instead of "Due …" (v6.5, the approved sample S2).
  * **The Crew see everything they need to turn up and deliver** (the owner's direction, 22 Dec 2026):
- * a row's third line says who is with them and what to hand in ("With Meera · 12 dish photos …", two
+ * a row's third line says who is with them and what to hand in ("With Meera · 10 product photos …", two
  * lines at most, the whole brief on the task's page), and This week leaves out what the list says.
  */
 export default async function MyDayPage() {

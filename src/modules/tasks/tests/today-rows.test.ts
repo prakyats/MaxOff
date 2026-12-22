@@ -52,7 +52,7 @@ describe("the Owner's one fact: when a task is due", () => {
     );
   });
 
-  it("says when his own meeting starts, not when it ends", () => {
+  it("says when the Owner's own meeting starts, not when it ends", () => {
     const dueAt = istInstant(TODAY, "17:30");
     const event = {
       date: TODAY,
@@ -75,12 +75,16 @@ describe("the Owner's one fact: when a task is due", () => {
 describe("an Admin's row nobody has noted: when, then who", () => {
   const row = { dueAt: istInstant("2026-12-25", "18:00") };
   const who = (...ids: string[]) => ids.map((memberId) => ({ memberId }));
-  const named = (id: string) => names[id] ?? "Someone";
+  const named = {
+    nameOf: (id: string) => names[id] ?? "Someone",
+    engagementOf: (id: string) => (id === "sana" ? ("freelance" as const) : undefined),
+  };
 
   it("names whoever has to note it, two at most, after the deadline or the event's time", () => {
     expect(notNotedMeta(row, who("kiran"), named, undefined)).toBe("Due Fri 25 Dec, 6 pm · Kiran");
+    // A freelancer is marked, as on every other row (ADR-0013): someone notes it for them.
     expect(notNotedMeta(row, who("kiran", "sana", "meera"), named, undefined)).toBe(
-      "Due Fri 25 Dec, 6 pm · Kiran, Sana +1",
+      "Due Fri 25 Dec, 6 pm · Kiran, Sana (freelancer) +1",
     );
     expect(notNotedMeta(row, who("meera"), named, "Today · 11 am – 1 pm")).toBe(
       "Today · 11 am – 1 pm · Meera",
@@ -120,8 +124,8 @@ describe("the Crew's row: who is with them", () => {
 
 describe("the Crew's row: what to hand in", () => {
   it("is the brief as one run of words, nothing for an empty one", () => {
-    expect(rowBrief("12 dish photos,\n\n  2 overheads\tand one reel.  ")).toBe(
-      "12 dish photos, 2 overheads and one reel.",
+    expect(rowBrief("10 product photos,\n\n  3 close-ups\tand one clip.  ")).toBe(
+      "10 product photos, 3 close-ups and one clip.",
     );
     expect(rowBrief("   \n ")).toBeNull();
     expect(rowBrief(null)).toBeNull();
@@ -134,6 +138,10 @@ describe("the Crew's row: what to hand in", () => {
     expect(rowBrief("Match this: HTTP://example.com/a\nand https://example.com/b")).toBe(
       "Match this: (link) and (link)",
     );
+    // The words' own brackets and full stops stay: only the address goes.
+    expect(
+      rowBrief("Files are here (https://example.com/a). Then cut https://example.com/b."),
+    ).toBe("Files are here (link). Then cut (link).");
   });
 
   it("cuts a long one at a whole word, inside its limit, with no loose comma", () => {
