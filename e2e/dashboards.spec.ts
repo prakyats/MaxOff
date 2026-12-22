@@ -1630,7 +1630,7 @@ test.describe("the Owner's Today: a leave clash in Attention (owner amendment 1 
 test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("due today: a Needs-you row with Open; overdue: under Attention only, never both; none not due yet; gone once done", async ({
+  test("due today: a Needs-you row with its deadline; overdue: under Attention only, never both; none not due yet; gone once done", async ({
     page,
   }, info) => {
     const prefix = `${prefixOf(info)}mine `;
@@ -1663,20 +1663,24 @@ test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)"
       hasText: `${prefix}due`,
     });
     // One budget of five rows for the block, approvals first (M3): on a run whose Owner has five
-    // or more decisions waiting, the own tasks are behind "+n more · My tasks" instead.
+    // or more decisions waiting, the own tasks are behind "+n more of your own tasks" instead, one
+    // of the card's last rows (owner 22 Dec 2026).
     await expect(needs.locator('[data-slot="today-approval-rows"]')).toBeVisible();
-    const rows = await needs.locator('[data-slot="today-approval-rows"] > li').count();
+    const rows = await needs
+      .locator('[data-slot="today-approval-rows"] > li:not([data-slot^="today-see-all"])')
+      .count();
     expect(rows).toBeLessThanOrEqual(5);
     if ((await dueRow.count()) === 0) {
       expect(rows, "the own task is cut only when the five rows are full").toBe(5);
-      await expect(needs.locator('[data-slot="today-see-all-my-tasks"]')).toContainText(
-        /^\+\d+ more · My tasks/,
+      await expect(needs.locator('[data-slot="today-see-all-my-tasks"]')).toHaveText(
+        /^\+\d+ more of your own tasks$/,
       );
     } else {
       await expect(dueRow).toHaveCount(1);
       await expect(dueRow).toContainText("Due today, 11:59 pm");
       await expect(dueRow.getByRole("link")).toHaveAttribute("href", `/tasks/${due}`);
-      await expect(dueRow.getByRole("link")).toContainText("Open");
+      // Open, not decide: no button on it.
+      await expect(dueRow.getByRole("button")).toHaveCount(0);
     }
     // The overdue one is red, so it is in Attention, once, and not in Needs you.
     const attention = page.locator('[data-slot="today-attention"]:visible');

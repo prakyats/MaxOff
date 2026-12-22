@@ -18,6 +18,7 @@ import {
   serviceUpdate,
   signIn,
   storageStateFor,
+  streamedHeights,
   taskTypeId,
   USERS,
 } from "./helpers";
@@ -202,6 +203,15 @@ async function openToday(page: Page, info: TestInfo, path = "/today"): Promise<v
   await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
 }
 
+/**
+ * A list has the same height in the server's first flush as with its rows in (X5): the loading rows
+ * hold the rows' own words, so a name or a fact that wraps on a phone moves nothing when they arrive.
+ */
+async function expectSteady(page: Page, slot: string): Promise<void> {
+  const { firstFlush, allIn } = await streamedHeights(page, "/today", slot);
+  expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
+}
+
 /** An approval row by its name (`CompactLine`'s title). */
 const approvalRow = (page: Page, title: string) =>
   page
@@ -302,6 +312,7 @@ test.describe("the Owner", () => {
     await openToday(page, info);
     const rows = page.locator('[data-slot="today-approval-rows"] > li');
     await expect(rows).toHaveCount(5);
+    await expectSteady(page, "today-approval-rows");
 
     // Leaving early: when. The reason is on Approvals' own row.
     const early = rows.filter({
@@ -400,6 +411,7 @@ test.describe("the Owner", () => {
     const task = approvalRow(page, `${PREFIX}headshots at the clinic`);
     expect(await fact(task)).toMatch(/^Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
     await expect(task).not.toContainText(/Admin|Lake Road|Calm Lantern/);
+    await expectSteady(page, "today-approval-rows");
     await tapAndBack(page, task.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
@@ -855,6 +867,7 @@ test.describe("an Admin", () => {
       .first();
     await expect(reel).toContainText(clientName(info));
     await expect(reel).not.toContainText("Calm December reels");
+    await expectSteady(page, "today-client-work");
     await tapAndBack(page, reel.getByRole("button").first(), {
       sheet: reviewSheet(page),
       shows: async () => {

@@ -82,6 +82,7 @@ export {
   itemRowView,
   itemView,
   orderDeliverables,
+  rowAction,
   type ItemRowView,
   type ItemStageView,
   type ItemView,
@@ -246,4 +247,5 @@ export {
 } from "./actions/background";
 /** The project page's deliverable columns (6b.11 (6)), for its skeleton to trace. */
 export { DELIVERABLE_COLUMNS, PROGRESS_GRID } from "./components/deliverable-columns";
+export { TodayItemWords } from "./components/today-item-words";
 export { readProjectPage } from "./data/project-page";

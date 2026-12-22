@@ -142,26 +142,31 @@ async function openCard(page: Page) {
 }
 
 const ROW_PASSWORD = "team-today-local-password";
-const rowEmail = (info: TestInfo, n: number) => `team-today-${n}-${info.project.name}@maxoff.local`;
+/** Each test's own seven, so two of them can run side by side. */
+type Crowd = "browser" | "installed";
+const SEVEN = [1, 2, 3, 4, 5, 6, 7] as const;
+const rowEmail = (info: TestInfo, of: Crowd, n: number) =>
+  `team-today-${of}-${n}-${info.project.name}@maxoff.local`;
+/** Not under `prefixOf`, whose tasks another test here removes as it starts. */
+const crowdTitle = (info: TestInfo, of: Crowd) => `Crowd v65 ${info.project.name} ${of}`;
 
 /**
- * Seven people of this project's own, booked together around now: more lines than the card shows, so
+ * Seven people of this test's own, booked together around now: more lines than the card shows, so
  * "Show all" is there whoever else is on the team. Removed again by `removeCrowd`.
  */
-async function crowd(info: TestInfo): Promise<string[]> {
-  const ids: string[] = [];
-  for (let n = 1; n <= 7; n += 1) {
-    const person = await inviteFixturePerson(
-      rowEmail(info, n),
-      `Test Row ${n} (${info.project.name})`,
-    );
-    await acceptFixtureInvite(person.id, rowEmail(info, n), ROW_PASSWORD);
-    ids.push(person.id);
-  }
+async function crowd(info: TestInfo, of: Crowd): Promise<string[]> {
+  const ids = await Promise.all(
+    SEVEN.map(async (n) => {
+      const email = rowEmail(info, of, n);
+      const { id } = await inviteFixturePerson(email, `Test Row ${n} ${of} (${info.project.name})`);
+      await acceptFixtureInvite(id, email, ROW_PASSWORD);
+      return id;
+    }),
+  );
   const today = todayIST();
   const { from, to } = aroundNow(today);
   await rpcAs(USERS.owner.email, USERS.owner.password, "task_create", {
-    title: `${prefixOf(info)}crowd`,
+    title: crowdTitle(info, of),
     description: null,
     task_type_id: await taskTypeId(SHOOT),
     client_id: null,
@@ -179,9 +184,9 @@ async function crowd(info: TestInfo): Promise<string[]> {
   return ids;
 }
 
-async function removeCrowd(info: TestInfo) {
-  await removeTasksTitled(`${prefixOf(info)}crowd`);
-  for (let n = 1; n <= 7; n += 1) await removeFixturePerson(rowEmail(info, n));
+async function removeCrowd(info: TestInfo, of: Crowd) {
+  await removeTasksTitled(crowdTitle(info, of));
+  await Promise.all(SEVEN.map((n) => removeFixturePerson(rowEmail(info, of, n))));
 }
 
 test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
@@ -253,7 +258,7 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
     page,
   }, info) => {
     try {
-      const ids = await crowd(info);
+      const ids = await crowd(info, "browser");
       await signIn(page, USERS.owner.email, USERS.owner.password);
       await page.goto("/today");
       const card = page.locator('[data-slot^="team-today"]:visible').first();
@@ -274,7 +279,7 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
       await more.click();
       await expect(shown).toHaveCount(5);
     } finally {
-      await removeCrowd(info);
+      await removeCrowd(info, "browser");
     }
   });
 
@@ -292,7 +297,7 @@ test.describe("Team today, installed (§14.2)", () => {
     page,
   }, info) => {
     try {
-      await crowd(info);
+      await crowd(info, "installed");
       await runInstalled(page);
       await signIn(page, USERS.admin.email, USERS.admin.password);
       await expect(page).toHaveURL(/\/today$/);
@@ -307,7 +312,7 @@ test.describe("Team today, installed (§14.2)", () => {
       await expect(page).toHaveURL(/\/calendar\?view=day&date=/);
       await expectBackStack(page, [{ url: /\/today$/ }]);
     } finally {
-      await removeCrowd(info);
+      await removeCrowd(info, "installed");
     }
   });
 });

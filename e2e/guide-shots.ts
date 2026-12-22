@@ -1516,11 +1516,11 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/today-revenue",
     path: "/today",
-    // The main column's last row (above This week on a phone): masked, before the tap.
+    // The line under Attendance: masked, before the tap.
     prepare: (page) => slot(page, "today-revenue").scrollIntoViewIfNeeded(),
     highlight: (page) => slot(page, "today-revenue-toggle"),
     crop: (page) => slot(page, "today-revenue"),
-    alt: "The last row of Today's main list: this month's achieved and potential amounts hidden as dots over Revenue achieved, with the Show button highlighted.",
+    alt: "Today's line for this month's revenue: its two amounts hidden as dots, with the Show button highlighted.",
   },
   // v2.1 (9.2): Reports → Revenue, the month in rupees. The Owner's alone.
   {

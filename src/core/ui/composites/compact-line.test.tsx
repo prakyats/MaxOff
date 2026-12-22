@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ApprovalRowSkeletons } from "./approval-group-skeleton";
 import { CompactLine, RowMark } from "./compact-line";
 
 /** The Owner's Today row: a name and the one fact that decides it (owner 22 Dec 2026). */
@@ -66,5 +67,32 @@ describe("CompactLine", () => {
     const out = html({ title: "5 days, all on time", lead: <RowMark>x</RowMark> });
     expect(out.indexOf('data-slot="row-mark"')).toBeLessThan(out.indexOf("5 days"));
     expect(out).toContain('aria-hidden="true"');
+  });
+});
+
+/** A loading row takes the row's own lines where the page knows its words (X5; 22 Dec 2026). */
+describe("ApprovalRowSkeletons", () => {
+  const html = (props: Parameters<typeof ApprovalRowSkeletons>[0]) =>
+    renderToStaticMarkup(<>{ApprovalRowSkeletons(props)}</>);
+
+  it("draws a number of rows for a loading screen, with no words", () => {
+    const out = html({ rows: 2, avatars: true });
+    expect(out.split('data-slot="loading-approval-row"')).toHaveLength(3);
+    expect(out.replace(/<[^>]+>/g, "")).toBe("");
+  });
+
+  it("holds each row's own words and its button's, hidden from everyone", () => {
+    const words = {
+      title: "A reel with a name so long that it wraps on a phone",
+      detail: "Due today, 6 pm",
+      waiting: { label: "Waiting 1 day", tone: "attention" as const },
+    };
+    const out = html({ rows: [{ ...words, button: "Approve" }], avatars: true });
+    // The very same line the row will draw, so it wraps in the same places.
+    const line = renderToStaticMarkup(<CompactLine {...words} />);
+    expect(out).toContain(line.slice(line.indexOf('data-slot="approval-title"')));
+    expect(out).toContain(">Approve</span>");
+    expect(out).toContain("**:text-transparent!");
+    expect(out.startsWith('<li aria-hidden="true"')).toBe(true);
   });
 });

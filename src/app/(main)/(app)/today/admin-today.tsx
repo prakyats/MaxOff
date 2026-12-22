@@ -401,7 +401,7 @@ export async function AdminToday({
                 <Suspense
                   fallback={
                     <ClientWorkRowsSkeleton
-                      rows={clientWork.length}
+                      rows={clientWork}
                       more={due.length > CLIENT_WORK_SHOWN}
                     />
                   }

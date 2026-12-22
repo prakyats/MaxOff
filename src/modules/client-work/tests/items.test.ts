@@ -34,7 +34,7 @@ import {
 import { movedNames, nameRows } from "../domain/positions";
 import { activityPageSchema, createProjectSchema, updateBlueprintSchema } from "../domain/schemas";
 import type { Item, ItemStage, ItemState, Project } from "../domain/types";
-import { itemRowView, itemView } from "../domain/views";
+import { itemRowView, itemView, rowAction } from "../domain/views";
 
 const TODAY = "2026-10-08"; // a Thursday
 
@@ -499,6 +499,16 @@ describe("an item's view (Q5 (b), decisions 7, 12, amendment D)", () => {
     expect(view.carriedFrom).toBe("Carried from September");
     expect(view.planned?.overdue).toBe(true);
     expect(view.rules).toMatchObject({ ticks: true, markDone: true, reopen: false, editAll: true });
+  });
+
+  it("offers one quick action: the next stage, Mark done once none is left, nothing when closed", () => {
+    expect(rowAction(itemView(item(), context))).toMatchObject({ id: "s2", name: "Edit" });
+    const ticked = itemView(item(), context);
+    expect(
+      rowAction({ ...ticked, stages: ticked.stages.map((stage) => ({ ...stage, done: true })) }),
+    ).toBe("done");
+    expect(rowAction({ ...ticked, stages: [] })).toBe("done");
+    expect(rowAction({ ...ticked, rules: { ...ticked.rules, ticks: false } })).toBeNull();
   });
 
   it("reads an Admin's reopen as Reopened", () => {

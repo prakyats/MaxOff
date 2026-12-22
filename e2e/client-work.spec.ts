@@ -34,6 +34,7 @@ import {
   watchReads,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
+import { nameShortener } from "../src/core/lib/short-name";
 import { NETWORK_ERROR_CREATE_MESSAGE } from "../src/core/ui/action/network-error";
 
 /**
@@ -577,14 +578,17 @@ test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.
   const context = await browser.newContext({ storageState: storageStateFor("owner") });
   const page = await context.newPage();
   await page.goto("/today");
-  const [named] = await serviceSelect<{ full_name: string }>(
-    `members?email=eq.${encodeURIComponent(admin.email)}&select=full_name`,
+  const team = await serviceSelect<{ email: string; full_name: string }>(
+    "members?status=eq.active&select=email,full_name",
   );
+  const fullName = team.find((member) => member.email === admin.email)!.full_name;
+  // The first name, as in every list on Today (owner 22 Dec 2026).
+  const shortName = nameShortener(team.map((member) => member.full_name))(fullName);
   // v3.2 (one truth spec §A): Attention names each Admin behind on deliverables, in red, by v3.1's
   // one By Admin rule ("Ravi's clients · 2 overdue"), opening the By Admin view.
   const line = page
     .locator('[data-slot="today-attention"]:visible [data-slot="today-behind-row"]')
-    .filter({ hasText: `${named?.full_name ?? "admin"}'s clients` });
+    .filter({ hasText: `${shortName}'s clients` });
   await expect(line).toHaveCount(1);
   // One line (owner 22 Dec 2026): the name, then the count with its red dot.
   await expect(line.locator('[data-slot="approval-waiting"][data-tone="danger"]')).toHaveText(
@@ -593,7 +597,7 @@ test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.
   await expect(line.getByRole("link")).toHaveAttribute("href", "/reports/client-work?view=admin");
   await line.getByRole("link").click();
   await expect(page).toHaveURL(/\/reports\/client-work\?view=admin$/);
-  await expect(page.locator("main")).toContainText(named?.full_name ?? "admin");
+  await expect(page.locator("main")).toContainText(fullName);
   // Opened from Today, its own back says Today and returns there (owner 22 Dec 2026).
   await hydrated(page);
   const back = page.locator('[data-slot="page-back"]:visible');
@@ -712,8 +716,10 @@ test("the deliverable sheet from Today: the footer fits inside the sheet at ever
     });
     await expect(sheet).toBeVisible();
 
+    // The project first: Today's row names the client only (owner 22 Dec 2026).
+    await expect(sheet.locator("dl > div").first()).toHaveText("ProjectFit reels");
     // (2) The label says Planned; the value is the date alone.
-    await expect(sheet.locator("dl > div").first()).toHaveText("PlannedToday");
+    await expect(sheet.locator("dl > div").nth(1)).toHaveText("PlannedToday");
 
     // (3) Edit stages on the Stages heading row, beside the count; a 44 px target on a phone
     // (a laptop's pointer keeps the system's button height, as before).

@@ -24,6 +24,7 @@ export {
 export {
   boardHoursDetail,
   canSetStayUntil,
+  earlyLeavePreviewDetail,
   type EarlyLeaveRequest,
   type LateRule,
   lateToday,
@@ -49,13 +50,14 @@ export {
 /** Extra work notes (3b.2): the member's list and note days, the Owner's group and its count. */
 export { countPendingNotes, getNoteDays, listOwnNotes, listPendingNotes } from "./data/notes";
 export { ExtraWorkNotesList } from "./components/extra-work-notes-list";
-export type { NoteDay } from "./domain/notes";
+export { type NoteDay, noteDetail } from "./domain/notes";
 export {
   pendingDayRows,
   isRoutineDay,
   mayHaveRoutineDays,
   routineSelection,
   setHoursMembers,
+  pendingDetail,
   routineDaysLabel,
   type PendingDay,
   type PendingDayRow,

@@ -113,7 +113,8 @@ a Dark/Light toggle).
 ### The nine major changes, all approved (comments 6331638458, 6331819942, 6331870421)
 1. **Today and My Day:** the date line under the title; empty sections collapsed to one quiet line;
    larger attendance figures with the tiles keeping their current width (bigger numbers only, not
-   a wider bar); risk chips; a laptop **"This week"** column of **at most 25–30% of the content
+   a wider bar; since the calm Today, owner 22 Dec 2026, the Owner's Attendance is one line, "6 in ·
+   5 not started · 1 late", with no tiles); risk chips; a laptop **"This week"** column of **at most 25–30% of the content
    width** (`minmax(260px, 30%)`), two columns **from a content width of 896 px** (owner 23 Oct, #89 comment 6370526089: a 1280 px laptop shows it; its content is about 960 px wide; was 1200 px);
    below that "This week" moves **under** "Overdue and risks" as a full-width section, never a
    squeezed third column and never hidden.
@@ -195,6 +196,7 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 |---|---|
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
 | The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
+| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); nothing is cut, a long name or fact wraps. The Owner's approvals, his own tasks and Attention (`FactRow`) use it, and `ApprovalRowSkeletons` traces it. A row says a name and the fact that decides it; the rest is one tap in |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |
@@ -382,8 +384,8 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
   "Remove Chrome on Android"); a remove with no confirmation (a stage in an unsaved form) is never
   red.
 - **Red elsewhere, only where it means "act now":** error text, always with an icon (`ErrorText`);
-  the navigation count badges; the Owner's Today problem lines ("2 are absent today ›") and a risk
-  row's "overdue by …" line, each with a dot and words; an approval waiting three days or more;
+  the navigation count badges; the Owner's Today problem facts ("2 absent" on the Attendance line) and a risk
+  row's "2 days late", each with a dot and words; an approval waiting three days or more;
   **a view that hides work** (ADR-0015 amendment 2026-10-23, v1.9 W9): the calendar's `All ▾` on
   Tasks or Client work and its Filters with real filters on ("Filters · 2"; the phone's icon "·2")
   take a thin red outline (`border-destructive`), the text neutral, never filled; All and no

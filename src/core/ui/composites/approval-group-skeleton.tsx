@@ -1,6 +1,10 @@
+import type { ComponentProps } from "react";
+
 import { cn } from "@/core/lib/utils";
+import { buttonVariants } from "@/core/ui/primitives/button-variants";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { CompactLine } from "./compact-line";
 import {
   APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
@@ -34,20 +38,37 @@ export function ApprovalRowsSkeleton({
   );
 }
 
+/** What a row will say and its button, where the page already knows them. */
+export type ApprovalRowWords = Pick<
+  ComponentProps<typeof CompactLine>,
+  "kind" | "title" | "detail" | "waiting" | "person"
+> & { button: string };
+
+/** `CompactLine`'s words as the skeleton's bars: hidden, each keeping its own place and lines. */
+const WORDS_AS_BARS = cn(
+  "motion-safe:animate-pulse **:text-transparent! **:aria-hidden:bg-transparent!",
+  "**:data-[slot=approval-title]:skeleton-words **:data-[slot=approval-waiting]:skeleton-words",
+  "**:data-[slot=approval-detail]:skeleton-words **:data-[slot=approval-detail]:box-decoration-clone",
+);
+
 /**
  * The rows alone, for a list that is already drawn: Today's Needs you, where each group's rows
- * come in their own chunk (X5, `owner-today.tsx`). The server knows how many each group draws, so
- * its boundary's fallback is that many rows: the card has its final height from the first paint,
- * and the rows replace these in place.
+ * come in their own chunk (X5, `owner-today.tsx`). The server knows what each group's rows will say,
+ * so its boundary's fallback is those rows' own words as bars: a name or a fact that wraps on a phone
+ * keeps its lines (22 Dec 2026), the card has its final height from the first paint, and the rows
+ * replace these in place. A loading screen, which knows no words, asks for a number of rows.
  */
 export function ApprovalRowSkeletons({
   rows,
   avatars = false,
 }: {
-  rows: number;
+  rows: number | readonly ApprovalRowWords[];
   avatars?: boolean;
 }) {
-  return Array.from({ length: rows }, (_, i) => (
+  const each: readonly (ApprovalRowWords | null)[] =
+    typeof rows === "number" ? Array.from({ length: rows }, () => null) : rows;
+  const photo = avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null;
+  return each.map((words, i) => (
     <li
       key={i}
       aria-hidden
@@ -58,20 +79,51 @@ export function ApprovalRowSkeletons({
         APPROVAL_ROW_WRAP,
       )}
     >
-      <div className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
-        <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
-          {avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null}
-          <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
-            <span className="flex h-5 min-w-0 items-center">
-              <Skeleton className="h-3.5 w-20 max-w-full" />
-            </span>
-            <span className="flex h-5 min-w-0 items-center">
-              <Skeleton className="h-3.5 w-36 max-w-full" />
+      <div
+        className={cn(
+          "flex items-center gap-2 py-2 pl-4",
+          APPROVAL_ROW_WORDS,
+          words && WORDS_AS_BARS,
+        )}
+      >
+        {words ? (
+          <CompactLine
+            lead={photo}
+            kind={words.kind}
+            title={words.title}
+            detail={words.detail}
+            waiting={words.waiting}
+            person={words.person ?? false}
+          />
+        ) : (
+          <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+            {photo}
+            <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
+              <span className="flex h-5 min-w-0 items-center">
+                <Skeleton className="h-3.5 w-20 max-w-full" />
+              </span>
+              <span className="flex h-5 min-w-0 items-center">
+                <Skeleton className="h-3.5 w-36 max-w-full" />
+              </span>
             </span>
           </span>
-        </span>
+        )}
       </div>
-      <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
+      {words ? (
+        // The button's own width, so the words beside it wrap where they will.
+        <span
+          className={cn(
+            buttonVariants(),
+            "bg-muted text-transparent motion-safe:animate-pulse",
+            "h-11 border-transparent md:h-8",
+            APPROVAL_ROW_BUTTON,
+          )}
+        >
+          {words.button}
+        </span>
+      ) : (
+        <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
+      )}
     </li>
   ));
 }

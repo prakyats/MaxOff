@@ -6,13 +6,12 @@ import { cn } from "@/core/lib/utils";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 
-import { readyToMarkDone } from "../domain/deliverable";
-import type { ItemView } from "../domain/views";
+import { type ItemView, rowAction } from "../domain/views";
 
 import { ItemSheet, type ItemPermissions } from "./item-sheet";
 import { tickWithUndo } from "./tick-with-undo";
+import { TodayItemWords } from "./today-item-words";
 import { MARK_DONE_URL, useUndoSends } from "./use-undo-sends";
-import { PlannedWords } from "./planned-words";
 
 /** Nothing to subscribe to: the value only changes from the server's HTML to the client's. */
 const noChanges = () => () => {};
@@ -95,18 +94,7 @@ export function TodayClientWork({
                 onClick={() => setOpenId(item.view.id)}
                 className="pressable-row flex min-h-11 min-w-0 flex-[1_1_8rem] flex-col justify-center gap-0.5 text-left"
               >
-                <span className="text-sm font-medium break-words">{item.view.title}</span>
-                <span className="text-muted-foreground text-xs break-words">
-                  {item.where}
-                  {item.view.planned ? (
-                    <>
-                      {" · "}
-                      <span data-slot="today-item-planned">
-                        <PlannedWords planned={item.view.planned} />
-                      </span>
-                    </>
-                  ) : null}
-                </span>
+                <TodayItemWords view={item.view} where={item.where} />
               </button>
               {permissions.tick ? (
                 <RowAction
@@ -156,8 +144,8 @@ export function RowAction({
   onTick: (stage: ItemView["stages"][number]) => void;
   onMarkDone: () => void;
 }) {
-  const next = view.stages.find((stage) => stage.id === view.nextStageId);
-  if (view.stages.length === 0 || readyToMarkDone(view)) {
+  const next = rowAction(view);
+  if (next === "done") {
     return (
       <Button
         variant="secondary"
@@ -171,7 +159,7 @@ export function RowAction({
       </Button>
     );
   }
-  if (!next || !view.rules.ticks) return null;
+  if (!next) return null;
   return (
     <Button
       variant="secondary"

@@ -17,6 +17,7 @@ import {
   routineSelection,
   setHoursMembers,
   pendingDayRows,
+  routineDaysLabel,
   summariseToday,
   TodayAttendanceRow,
 } from "@/modules/attendance";
@@ -64,6 +65,7 @@ import {
 import { firstInGroupOrder, taskItem } from "../approvals/items";
 import { readDirectory, readOpenTasks, readTaskTypes } from "../tasks/reads";
 
+import { approvalWords } from "./approval-words";
 import {
   PreviewClaims,
   PreviewEarly,
@@ -279,6 +281,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
         waited(reachedAt(item.submission?.at ?? item.row.submittedAt, item.adminApprovedAt)),
     ),
   };
+  const words = approvalWords({ ...shown, tasks }, waiting, nameOf, today);
 
   // 2. Attention: only what is red (amber for not noted). Overdue by the one definition.
   const riskTasks = open.map(toRiskTask);
@@ -356,11 +359,9 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
                   >
                     {/* Each group's rows come in their own chunk, in their own boundary whose
-                        fallback traces them (X5, `approvals-preview.tsx`). */}
+                        fallback traces them, line for line (X5, `approvals-preview.tsx`). */}
                     {shown.early.length > 0 ? (
-                      <Suspense
-                        fallback={<ApprovalRowSkeletons rows={shown.early.length} avatars />}
-                      >
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.early} avatars />}>
                         <PreviewEarly
                           requests={shown.early}
                           today={today}
@@ -370,7 +371,16 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {routine.length > 0 ? (
-                      <Suspense fallback={<ApprovalRowSkeletons rows={1} avatars />}>
+                      <Suspense
+                        fallback={
+                          <ApprovalRowSkeletons
+                            rows={[
+                              { title: routineDaysLabel(routine.length), button: "Approve all…" },
+                            ]}
+                            avatars
+                          />
+                        }
+                      >
                         <PreviewRoutineDays days={routine} />
                       </Suspense>
                     ) : null}
@@ -389,9 +399,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       />
                     ))}
                     {shown.days.length > 0 ? (
-                      <Suspense
-                        fallback={<ApprovalRowSkeletons rows={shown.days.length} avatars />}
-                      >
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.days} avatars />}>
                         <PreviewDays
                           days={shown.days}
                           today={today}
@@ -402,9 +410,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {shown.requests.length > 0 ? (
-                      <Suspense
-                        fallback={<ApprovalRowSkeletons rows={shown.requests.length} avatars />}
-                      >
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.requests} avatars />}>
                         <PreviewLeave
                           requests={shown.requests}
                           waiting={waiting.requests}
@@ -415,9 +421,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {shown.notes.length > 0 ? (
-                      <Suspense
-                        fallback={<ApprovalRowSkeletons rows={shown.notes.length} avatars />}
-                      >
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.notes} avatars />}>
                         <PreviewNotes
                           notes={shown.notes}
                           today={today}
@@ -428,9 +432,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {shown.claims.length > 0 ? (
-                      <Suspense
-                        fallback={<ApprovalRowSkeletons rows={shown.claims.length} avatars />}
-                      >
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.claims} avatars />}>
                         <PreviewClaims
                           claims={shown.claims}
                           waiting={waiting.claims}
@@ -440,7 +442,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                       </Suspense>
                     ) : null}
                     {tasks.length > 0 ? (
-                      <Suspense fallback={<ApprovalRowSkeletons rows={tasks.length} avatars />}>
+                      <Suspense fallback={<ApprovalRowSkeletons rows={words.tasks} avatars />}>
                         <PreviewTasks
                           tasks={tasks}
                           heading="Tasks"
