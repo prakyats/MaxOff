@@ -323,6 +323,39 @@ describe("the upload API: the request itself (plan C7, J)", () => {
     expect(svc.rateHit).not.toHaveBeenCalledWith("bad_link", expect.anything(), expect.anything());
   });
 
+  it("half of a character is the file's own refusal, or the typed name's, before the database (v7.5)", async () => {
+    const svc = fakeService();
+    const half = "🎬".slice(0, 1);
+    for (const file of [
+      { name: `clip${half}.mov`, relativePath: "" },
+      { name: "clip.mov", relativePath: `Day 1${half}` },
+    ]) {
+      const response = await handleUploadApi(
+        "start",
+        call("start", { deviceKey: DEVICE_KEY, sizeBytes: 10, ...file }),
+        deps(svc),
+      );
+      // An answer, not an error: the page's queue goes on with the next file.
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { kind: "refused", refused: "bad_name" },
+      });
+    }
+    const named = await handleUploadApi(
+      "register",
+      call("register", { deviceKey: DEVICE_KEY, name: `Sam${half}` }),
+      deps(svc),
+    );
+    expect(named.status).toBe(400);
+    expect(await named.json()).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", message: NUL_MESSAGE },
+    });
+    expect(svc.register).not.toHaveBeenCalled();
+    expect(svc.fileStart).not.toHaveBeenCalled();
+  });
+
   it("a malformed device key is VALIDATION, before the database", async () => {
     const svc = fakeService();
     const response = await handleUploadApi(
