@@ -2,7 +2,7 @@ import { type Locator, type Page, type Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { hydrated, pageHeader, runInstalled, storageStateFor } from "./helpers";
+import { expectSettled, hydrated, pageHeader, runInstalled, storageStateFor } from "./helpers";
 
 /**
  * Taps before hydration (ARCHITECTURE §14.2 l, task 2.8). Until React hydrates, the back
@@ -219,6 +219,10 @@ test.describe("a tap before hydration is held for the app, installed at phone wi
       );
     });
     await open(fresh, path);
+    // The page's own control, not its loading picture's: React shows the streamed page in the picture's
+    // place a moment after it has arrived (an inline script, so the held ones do not matter), and a size
+    // read from the picture's control just then is none.
+    await expectSettled(fresh);
     const link = control(fresh);
     await expect(link).toBeVisible();
     await expect(link, "the tap lands before hydration").not.toHaveAttribute("data-live");
