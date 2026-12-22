@@ -4,65 +4,66 @@ import {
   LONGEST_OPEN_MS,
   openFromMove,
   openFromPageLoad,
-  screenPattern,
   scrubMetric,
   serverStart,
+  SHARED_SCREENS,
+  sinceTap,
   speedMetrics,
+  timedScreen,
 } from "./screen-speed";
 
 const ID = "3f1c2a9e-1b2c-4d3e-8f90-123456789abc";
 const OTHER = "0F1C2A9E-1B2C-4D3E-8F90-123456789ABC";
 
-describe("screenPattern", () => {
-  it("names the screen, never the record", () => {
-    expect(screenPattern(`/tasks/${ID}`)).toBe("/tasks/:id");
-    expect(screenPattern(`/clients/${ID}/projects/${OTHER}`)).toBe("/clients/:id/projects/:id");
-    expect(screenPattern(`/people/${ID}/month`)).toBe("/people/:id/month");
-    expect(screenPattern("/reports/end-of-day/2026-12-21")).toBe("/reports/end-of-day/:date");
-    expect(screenPattern("/reports/close/2026-11")).toBe("/reports/close/:month");
-    expect(screenPattern("/today")).toBe("/today");
-    expect(screenPattern("/")).toBe("/");
+describe("timedScreen", () => {
+  it("names the screen, never the record, nor what was searched or opened on it", () => {
+    expect(timedScreen(`/tasks/${ID}`)).toBe("/tasks/:id");
+    expect(timedScreen(`/clients/${ID}/projects/${OTHER}`)).toBe("/clients/:id/projects/:id");
+    expect(timedScreen("/today")).toBe("/today");
+    expect(timedScreen(`/tasks?q=Asha%20Rao&client=${ID}#top`)).toBe("/tasks");
   });
 
-  it("drops what was searched, filtered or opened on the screen", () => {
-    expect(screenPattern(`/tasks?q=Asha%20Rao&client=${ID}#top`)).toBe("/tasks");
+  it("times no screen that only the Owner opens: its name would say who it was", () => {
+    for (const path of [
+      "/reports/revenue",
+      "/reports/end-of-day/2026-12-21",
+      `/people/${ID}/month`,
+      "/settings/company",
+      "/today/people",
+    ]) {
+      expect(timedScreen(path), path).toBeNull();
+    }
+    // `tests/phone-speed.test.ts` holds the list to the pages and their permissions.
+    expect(SHARED_SCREENS).toContain("/reports");
   });
 
-  it("hides every part that is not a route's own word", () => {
-    expect(screenPattern("/clients/Aurora%20Dental")).toBe("/clients/:x");
-    expect(screenPattern("/x/asha.rao@example.com")).toBe("/x/:x");
-    expect(screenPattern("/tasks/42")).toBe("/tasks/:x");
-    expect(screenPattern("/auth/confirm/AbC_123")).toBe("/auth/confirm/:x");
+  it("times nothing it does not know, so no typed or shared text can be named", () => {
+    for (const path of ["/clients/Aurora%20Dental", "/tasks/42", "/login", "/", "/upload/AbC"]) {
+      expect(timedScreen(path), path).toBeNull();
+    }
   });
 });
 
 describe("openFromMove", () => {
-  const move = { history: false, tappedAt: 10_000, finishedAt: 10_420 };
+  // The bar went once the content was in: a screen whose loading screen it knows.
+  const move = { tappedAt: 10_000, finishedAt: 10_420 };
   const record = { startTime: 10_004.5, responseStart: 10_180, responseEnd: 10_390 };
 
-  it("times a tap from the tap to the first byte and to the content", () => {
-    expect(openFromMove(move, record)).toEqual({ how: "tap", answer: 180, ready: 420 });
-    expect(openFromMove({ ...move, history: true }, record)?.how).toBe("back");
+  it("times a tap to the first byte, and to the later of the last byte and the bar", () => {
+    expect(openFromMove(move, record)).toEqual({ how: "tap", answer: 180, finished: 420 });
   });
 
-  it("allows for a tap's time being whole milliseconds and the record's not", () => {
-    expect(openFromMove(move, { ...record, startTime: 9_999.2 })).not.toBeNull();
-  });
-
-  it("leaves out a screen that came from the phone's memory", () => {
-    // The last request was an earlier move's: nothing was asked this time.
-    const earlier = { startTime: 4_000, responseStart: 4_150, responseEnd: 4_300 };
-    expect(openFromMove(move, earlier)).toBeNull();
-    // A back that showed the screen at once and re-read it after.
-    expect(openFromMove({ ...move, history: true, finishedAt: 10_030 }, record)).toBeNull();
-  });
-
-  it("times a tap called finished before its answer to the end of the answer, not to that call", () => {
-    expect(openFromMove({ ...move, finishedAt: 10_050 }, record)).toEqual({
-      how: "tap",
-      answer: 180,
-      ready: 390,
-    });
+  it("times the whole answer when the bar went at the outline, before the answer or during it", () => {
+    const streamed = { ...record, responseEnd: 11_500 };
+    // The outline was on the phone already, and it came with the answer's first part: the person
+    // waited the same, so the time is the same.
+    for (const finishedAt of [10_060, 10_210]) {
+      expect(openFromMove({ ...move, finishedAt }, streamed)).toEqual({
+        how: "tap",
+        answer: 180,
+        finished: 1_500,
+      });
+    }
   });
 
   it("leaves out a record that is not whole, and a time no screen takes", () => {
@@ -72,18 +73,26 @@ describe("openFromMove", () => {
   });
 });
 
+describe("sinceTap", () => {
+  it("allows for a tap's time being whole milliseconds and the record's not", () => {
+    expect(sinceTap(10_004.5, 10_000)).toBe(true);
+    expect(sinceTap(9_999.2, 10_000)).toBe(true);
+    expect(sinceTap(9_000, 10_000)).toBe(false);
+  });
+});
+
 describe("openFromPageLoad", () => {
   it("times the app's own opening to the first byte and to the whole page", () => {
     expect(openFromPageLoad({ responseStart: 240, domInteractive: 700 }, false)).toEqual({
       how: "launch",
       answer: 240,
-      ready: 700,
+      finished: 700,
     });
   });
 
   it("counts a page prepared ahead from when it was shown", () => {
     const load = { responseStart: 240, domInteractive: 700, activationStart: 200 };
-    expect(openFromPageLoad(load, false)).toEqual({ how: "launch", answer: 40, ready: 500 });
+    expect(openFromPageLoad(load, false)).toEqual({ how: "launch", answer: 40, finished: 500 });
   });
 
   it("is not one when the app was in the background, or the record is not complete", () => {
@@ -99,10 +108,15 @@ describe("serverStart", () => {
     { name: "isolate", description },
   ];
 
-  it("tells the request that started the server from every later one", () => {
+  it("tells a server that was only just starting from one that was up", () => {
     expect(serverStart(isolate("n=1 age=3"))).toBe("cold");
-    expect(serverStart(isolate("n=2 age=40"))).toBe("warm");
+    // The app opened: `/` was the first, and the home screen after it waits for the start-up.
+    expect(serverStart(isolate("n=2 age=180"))).toBe("cold");
+    expect(serverStart(isolate("n=9 age=4999"))).toBe("cold");
+    expect(serverStart(isolate("n=2 age=60000"))).toBe("warm");
     expect(serverStart(isolate("n=118 age=90210"))).toBe("warm");
+    // Up for a while without a request: the first one still finds the rest asleep.
+    expect(serverStart(isolate("n=1 age=60000"))).toBe("cold");
   });
 
   it("says so when the answer does not tell", () => {
@@ -116,9 +130,9 @@ describe("speedMetrics", () => {
   it("makes the two times of one opening, in whole milliseconds", () => {
     const labels = { screen: "/tasks", server: "warm", version: "v4.10.0" } as const;
     const attributes = { ...labels, how: "tap" };
-    expect(speedMetrics({ how: "tap", answer: 180.4, ready: 419.6 }, labels)).toEqual([
+    expect(speedMetrics({ how: "tap", answer: 180.4, finished: 419.6 }, labels)).toEqual([
       { name: "screen.first_answer", value: 180, attributes },
-      { name: "screen.ready", value: 420, attributes },
+      { name: "screen.finished", value: 420, attributes },
     ]);
   });
 });
@@ -128,7 +142,7 @@ describe("scrubMetric", () => {
 
   it("keeps the four labels and the SDK's own, and drops who it was", () => {
     const scrubbed = scrubMetric({
-      name: "screen.ready",
+      name: "screen.finished",
       attributes: {
         ...attributes,
         "user.id": ID,
@@ -145,29 +159,12 @@ describe("scrubMetric", () => {
     expect(scrubMetric({ name: "http.client.duration", attributes })).toBeNull();
   });
 
-  it("sends nothing for a screen that is not a pattern", () => {
-    for (const screen of [
-      `/tasks/${ID}`,
-      "/tasks?q=asha",
-      "/clients/Aurora Dental",
-      "/tasks/",
-      "tasks",
-      "",
-      undefined,
-    ]) {
-      expect(
-        scrubMetric({ name: "screen.ready", attributes: { ...attributes, screen } }),
-      ).toBeNull();
+  it("sends nothing for a screen that is not one of the shared ones", () => {
+    const sends = (screen: unknown) =>
+      scrubMetric({ name: "screen.finished", attributes: { ...attributes, screen } }) !== null;
+    for (const screen of [`/tasks/${ID}`, "/tasks?q=asha", "/reports/revenue", "/", undefined]) {
+      expect(sends(screen), String(screen)).toBe(false);
     }
-    for (const screen of [
-      "/",
-      "/today",
-      "/reports/end-of-day/:date",
-      "/clients/:id/projects/:id",
-    ]) {
-      expect(
-        scrubMetric({ name: "screen.ready", attributes: { ...attributes, screen } }),
-      ).not.toBeNull();
-    }
+    for (const screen of SHARED_SCREENS) expect(sends(screen), screen).toBe(true);
   });
 });

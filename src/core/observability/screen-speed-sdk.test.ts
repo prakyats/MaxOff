@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,14 +13,15 @@ import { HELD_OPENS, type SpeedSdk, startScreenSpeed } from "./screen-speed-sdk"
 const TASK = "/tasks/3f1c2a9e-1b2c-4d3e-8f90-123456789abc";
 const NOW = Date.parse("2026-12-22T10:00:00.000Z");
 const APP = "https://app.example";
-const isolate = (n: number) => [{ name: "isolate", description: `n=${n} age=9` }];
+/** The proxy's word on a server that has answered `n` requests, a second apart. */
+const isolate = (n: number) => [{ name: "isolate", description: `n=${n} age=${n * 1000}` }];
 const epoch = () => systemClock().getTime();
 
 /**
  * A window, a document and the browser's own records, as much of them as the measure reads.
  * `slept`: how far the browser's clock has fallen behind the wall clock's (a phone that slept).
  */
-function browser(at = "/today", { slept = 0 } = {}) {
+function browser(at = "/today", { slept = 0, phone = true } = {}) {
   const page = new EventTarget() as EventTarget & {
     visibilityState: string;
     readyState: string;
@@ -27,14 +31,18 @@ function browser(at = "/today", { slept = 0 } = {}) {
   page.readyState = "complete";
   let shell = true;
   page.querySelector = (selector) => (shell && selector.includes("app-shell") ? {} : null);
-  const win = new EventTarget() as EventTarget & { location: { pathname: string; href: string } };
+  const win = new EventTarget() as EventTarget & {
+    location: { pathname: string; href: string };
+    matchMedia: (query: string) => { matches: boolean };
+  };
   win.location = { pathname: at, href: `${APP}${at}` };
+  win.matchMedia = (query) => ({ matches: phone && query.includes("pointer: coarse") });
   const load = {
     name: `${APP}/today?from=push`,
     responseStart: 210,
     domInteractive: 640,
     activationStart: 0,
-    serverTiming: isolate(4),
+    serverTiming: isolate(40),
   };
   // Opened a minute ago and twice as long again as it slept: its own clock counts the time awake.
   const openedAt = NOW - 60_000 - 2 * slept;
@@ -53,7 +61,6 @@ function browser(at = "/today", { slept = 0 } = {}) {
       disconnect() {}
     },
   );
-  let hash = 0;
   const show = (state: "hidden" | "visible") => {
     page.visibilityState = state;
     page.dispatchEvent(new Event("visibilitychange"));
@@ -61,8 +68,10 @@ function browser(at = "/today", { slept = 0 } = {}) {
   return {
     signOut: () => (shell = false),
     /**
-     * A tap on another screen's link, answered 170 ms later and on screen 400 ms after the tap.
-     * `n`: how many requests that server had answered; `answer: "late"` holds the record back.
+     * A tap on another screen's link, answered 170 ms later and on screen 400 ms after the tap,
+     * asked for at the same address each time from the same screen, as Next often does. `n`: how
+     * many requests that server had answered; `answer: "late"` holds the browser's record back,
+     * `"none"` is a move the phone answered from memory.
      */
     open: (
       to: string,
@@ -70,11 +79,11 @@ function browser(at = "/today", { slept = 0 } = {}) {
         n = 31,
         answer = "in",
         ...over
-      }: Partial<NavArrival> & { n?: number; answer?: string } = {},
+      }: Partial<NavArrival> & { n?: number; answer?: "in" | "late" | "none" } = {},
     ) => {
       const from = win.location.pathname;
       const tapped = clock() - 400;
-      const asked = `${APP}${to}?_rsc=${hash++}`;
+      const asked = `${APP}${to}?_rsc=${from.length}${to.length}`;
       const entry = {
         name: asked,
         startTime: tapped + 3,
@@ -84,15 +93,28 @@ function browser(at = "/today", { slept = 0 } = {}) {
       };
       win.location = { pathname: to, href: `${APP}${to}` };
       if (answer === "in") record([entry]);
-      const detail = { from, startedAt: epoch() - 400, asked, history: false, ...over };
+      const detail: NavArrival = {
+        from,
+        tappedAt: epoch() - 400,
+        asked,
+        askedAt: answer === "none" ? epoch() - 40_000 : epoch() - 397,
+        history: false,
+        ...over,
+      };
       win.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
       return { entry, record: () => record([entry]) };
+    },
+    /** A request the browser gave up on: a second tap's took its place, or there was no network. */
+    gaveUp: (to: string) => {
+      const from = win.location.pathname;
+      const name = `${APP}${to}?_rsc=${from.length}${to.length}`;
+      record([{ name, startTime: clock() - 200, responseStart: 0, responseEnd: clock() - 100 }]);
     },
     /** The bar's own prefetches: the same kind of request, for screens nobody opened. */
     prefetches: (count: number) =>
       record(
         Array.from({ length: count }, (_, i) => ({
-          name: `${APP}/calendar?_rsc=p${hash}${i}`,
+          name: `${APP}/calendar?_rsc=p${clock()}${i}`,
           startTime: clock(),
           responseStart: clock() + 5,
           responseEnd: clock() + 6,
@@ -117,7 +139,7 @@ function recorder() {
     Scope: class {},
     flush,
   };
-  /** What was sent for screens opened by a tap: `[screen, first answer, ready, server]`. */
+  /** What was sent for screens opened by a tap: `[screen, first answer, finished, server]`. */
   const taps = () => {
     const tapped = sent.filter(({ attributes }) => attributes.how === "tap");
     return tapped
@@ -125,7 +147,7 @@ function recorder() {
       .map(({ value, attributes }, i) => [
         attributes.screen,
         value,
-        tapped.filter(({ name }) => name === "screen.ready")[i]?.value,
+        tapped.filter(({ name }) => name === "screen.finished")[i]?.value,
         attributes.server,
       ]);
   };
@@ -134,9 +156,13 @@ function recorder() {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
+  // The order things leave in is shuffled: here, the order they were opened in.
+  let turn = 0;
+  vi.spyOn(Math, "random").mockImplementation(() => (turn += 0.001));
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -154,7 +180,7 @@ describe("startScreenSpeed", () => {
     const labels = { screen: "/today", how: "launch", server: "warm", version: "v4.10.0" };
     expect(sent.slice(0, 2)).toMatchObject([
       { name: "screen.first_answer", value: 210, attributes: labels },
-      { name: "screen.ready", value: 640, attributes: labels },
+      { name: "screen.finished", value: 640, attributes: labels },
     ]);
     expect(taps()).toEqual([
       ["/tasks", 170, 400, "warm"],
@@ -175,6 +201,77 @@ describe("startScreenSpeed", () => {
     late.record();
     putAway();
     expect(taps()).toEqual([["/tasks", 970, 1290, "warm"]]);
+  });
+
+  it("times every visit to a screen, each by its own answer, though asked at one address", () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/tasks");
+    vi.advanceTimersByTime(60_000);
+    open("/today", { answer: "none", history: true });
+    // The second visit's record comes after its bar has gone, with the first visit's still here.
+    const second = open("/tasks", { answer: "late" });
+    second.entry.responseStart += 500;
+    second.entry.responseEnd += 500;
+    second.record();
+    putAway();
+    expect(taps()).toEqual([
+      ["/tasks", 170, 400, "warm"],
+      ["/tasks", 670, 890, "warm"],
+    ]);
+  });
+
+  it("times no back: the phone shows its own copy, and re-reads it after", () => {
+    const { open, putAway } = browser("/tasks");
+    const { sdk, taps, sent } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/today", { history: true });
+    putAway();
+    expect(taps()).toEqual([]);
+    expect(sent.every(({ attributes }) => attributes.how === "launch")).toBe(true);
+  });
+
+  it("leaves out a screen the phone had in its memory, though it was asked for before", () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/tasks");
+    vi.advanceTimersByTime(10_000);
+    open("/tasks", { from: "/today", answer: "none" });
+    putAway();
+    expect(taps()).toEqual([["/tasks", 170, 400, "warm"]]);
+  });
+
+  it("times a second tap by the answer that came, not by the request given up for it", () => {
+    const { open, gaveUp, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    const second = open("/tasks", { answer: "late", tappedAt: epoch() - 9_000 });
+    gaveUp("/tasks");
+    second.record();
+    putAway();
+    // From the first tap, 8.6 s before the second.
+    expect(taps()).toEqual([["/tasks", 8_770, 9_000, "warm"]]);
+  });
+
+  it("times the phones only: a laptop's screens open on other terms", () => {
+    const { open, putAway } = browser("/today", { phone: false });
+    const { sdk, sent } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/tasks");
+    putAway();
+    expect(sent).toEqual([]);
+  });
+
+  it("times no screen that is the Owner's alone", () => {
+    const { open, putAway } = browser();
+    const { sdk, taps } = recorder();
+    startScreenSpeed(sdk, "v1");
+    open("/reports/revenue");
+    open("/reports");
+    putAway();
+    expect(taps()).toEqual([["/reports", 170, 400, "warm"]]);
   });
 
   it("is right on a phone whose own clock fell hours behind while it slept", () => {
@@ -204,7 +301,11 @@ describe("startScreenSpeed", () => {
     putAway();
     bringBack();
     open("/tasks");
-    const never = open("/calendar", { answer: "late", startedAt: epoch() + 10 });
+    expect(taps()).toEqual([]);
+
+    // Open again for a while: a screen whose answer comes only after the app was put away.
+    vi.advanceTimersByTime(60_000);
+    const never = open("/calendar", { answer: "late" });
     putAway();
     bringBack();
     never.record();
@@ -212,17 +313,29 @@ describe("startScreenSpeed", () => {
     expect(taps()).toEqual([]);
   });
 
-  it("sends each batch under a scope of its own, never the page's shared one", () => {
-    const { open, putAway, bringBack } = browser();
-    const { sdk, sent } = recorder();
+  it("sends them when the page goes without being hidden first", () => {
+    const { open } = browser();
+    const { sdk, taps } = recorder();
     startScreenSpeed(sdk, "v1");
-    putAway();
-    bringBack();
-    vi.advanceTimersByTime(5_000);
     open("/tasks");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(taps()).toHaveLength(1);
+  });
+
+  it("sends each opening under a scope of its own, in no order", () => {
+    const { open, putAway } = browser();
+    const { sdk, sent } = recorder();
+    // The last opened draws the lowest number, so it goes first.
+    let turn = 1;
+    vi.spyOn(Math, "random").mockImplementation(() => (turn -= 0.1));
+    startScreenSpeed(sdk, "v1");
+    open("/tasks");
+    open("/calendar");
     putAway();
-    expect(sent).toHaveLength(4);
-    expect(new Set(sent.map(({ scope }) => scope)).size).toBe(2);
+    expect(sent.map(({ attributes }) => attributes.screen)).toEqual(
+      ["/calendar", "/tasks", "/today"].flatMap((screen) => [screen, screen]),
+    );
+    expect(new Set(sent.map(({ scope }) => scope)).size).toBe(3);
   });
 
   it("sends nothing twice, and nothing when nothing was opened", () => {
@@ -253,6 +366,7 @@ describe("startScreenSpeed", () => {
     startScreenSpeed(sdk, "v1");
     for (let i = 1; i < HELD_OPENS; i++) {
       prefetches(30);
+      vi.advanceTimersByTime(1_000);
       open(i % 2 ? "/tasks" : "/calendar");
     }
     // The launch and 39 taps make forty: sent without waiting.
@@ -284,6 +398,10 @@ describe("startScreenSpeed", () => {
  * label after the scrubber, or shares a trace with the error reports, fails here.
  */
 describe("what the SDK sends", () => {
+  // The SDK writes some of it only in a browser, which it takes this for (its Electron check).
+  beforeEach(() => void Object.assign(process, { type: "renderer" }));
+  afterEach(() => void Reflect.deleteProperty(process, "type"));
+
   it("is the two times and their labels, with nothing that names a person", async () => {
     vi.useRealTimers();
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
@@ -307,6 +425,7 @@ describe("what the SDK sends", () => {
     const { open, putAway } = browser();
     startScreenSpeed(Sentry, "v4.10.0");
     open(TASK);
+    open("/reports/revenue");
     putAway();
     await Sentry.flush(1_000);
 
@@ -323,16 +442,34 @@ describe("what the SDK sends", () => {
       const labels = Object.keys(attributes).filter((key) => !key.startsWith("sentry."));
       expect(labels.sort()).toEqual(["how", "screen", "server", "version"]);
     }
-    expect(items.at(-1)!.attributes.screen!.value).toBe("/tasks/:id");
-    for (const secret of [member, "Asha", "asha.rao", TASK, "from=push", APP]) {
+    expect(items.map(({ attributes }) => attributes.screen!.value)).toEqual([
+      "/today",
+      "/today",
+      "/tasks/:id",
+      "/tasks/:id",
+    ]);
+    for (const secret of [member, "Asha", "asha.rao", TASK, "revenue", "from=push", APP]) {
       expect(metrics[0]).not.toContain(secret);
     }
-    // The error names the member (by id): no trace id joins the two.
+    // Sentry is told not to work out the phone's address or what it is, either.
+    expect(metrics[0]).toContain('"infer_ip":"never","infer_user_agent":"never"');
+    // The error names the member (by id): no trace id joins the two, nor one screen to another.
     expect(errors[0]).toContain(member);
     for (const { trace_id } of items) {
       expect(trace_id).toMatch(/^[0-9a-f]{32}$/);
       expect(errors[0]).not.toContain(trace_id);
     }
+    expect(new Set(items.map(({ trace_id }) => trace_id)).size).toBe(2);
     await Sentry.close(1_000);
+  });
+
+  it("carries no label from a Sentry scope: added after the scrubber, it would pass", () => {
+    const folder = join(process.cwd(), "src/core/observability");
+    const code = readdirSync(folder)
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+      .map((name) => readFileSync(join(folder, name), "utf8"))
+      .join("\n");
+    expect(code).toContain("setUser(");
+    expect(code).not.toMatch(/\.setAttributes?\(/);
   });
 });

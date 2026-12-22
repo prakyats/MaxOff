@@ -6,10 +6,11 @@ import {
   openFromMove,
   openFromPageLoad,
   type ScreenOpen,
-  screenPattern,
   serverStart,
   type ServerStart,
+  sinceTap,
   speedMetrics,
+  timedScreen,
 } from "./screen-speed";
 
 /** The part of the Sentry SDK the phone speed uses. */
@@ -29,14 +30,32 @@ export interface SpeedSdk<Scope = unknown> {
 export const HELD_OPENS = 40;
 /** The router's answers remembered: a screen's own is among the last few, its prefetches too. */
 const REMEMBERED_ANSWERS = 120;
+/** Moves waiting for their answer's record: more than this and the oldest never came. */
+const WAITING_MOVES = 10;
+/**
+ * A phone held upright: touch, at the phone's layout (under Tailwind's `md`). A laptop on the
+ * office's Wi-Fi opens screens on other terms, and a day with more of them would read as faster.
+ */
+const PHONE_QUERY = "(pointer: coarse) and (max-width: 767.98px)";
 
 type Opening = ScreenOpen & { screen: string; server: ServerStart };
 /** A move whose answer the browser has not recorded yet (it does once the answer is complete). */
 type Waiting = Move & { screen: string; asked: string };
 
-/** Only the signed-in app: never the sign-in pages, nor the public upload page's visitors. */
-function signedIn(): boolean {
-  return document.querySelector('[data-slot="app-shell"]') !== null;
+/** Only the signed-in app on a phone: never the sign-in pages, nor the public upload page. */
+function measured(): boolean {
+  return (
+    window.matchMedia(PHONE_QUERY).matches &&
+    document.querySelector('[data-slot="app-shell"]') !== null
+  );
+}
+
+/** In no order: a list in the order the screens were opened is a trail to follow. */
+function shuffled<T>(items: T[]): T[] {
+  return items
+    .map((item) => ({ item, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
 }
 
 /**
@@ -47,24 +66,25 @@ function signedIn(): boolean {
  * clock (`performance.now()`), never against the wall clock's: the two part while a phone sleeps.
  *
  * The times are held and sent **together when the app is put away** (or at `HELD_OPENS`), so
- * they never share a weak connection with a screen that is opening. Each batch goes out under a
- * **scope of its own**: the SDK's shared one carries the page's trace id, which an error report
- * from the same page carries beside the member id, and the two could then be put together.
+ * they never share a weak connection with a screen that is opening. Each opening goes out under a
+ * **scope of its own** and in no order: the SDK's shared scope carries the page's trace id, which
+ * an error report from the same page carries beside the member id, and one scope for them all
+ * would tie the screens of one sitting together.
  *
  * Returns a stop, for the tests.
  */
 export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): () => void {
   const held: Opening[] = [];
   let waiting: Waiting[] = [];
-  /** The router's answers by their full address, oldest first. */
+  /** The router's latest answer at each full address, oldest first. */
   const answers = new Map<string, PerformanceResourceTiming>();
   /** When the app was last put away, or null if it never was. */
   let hiddenAt = document.visibilityState === "hidden" ? performance.now() : null;
 
   const send = () => {
     if (held.length === 0) return;
-    const scope = new sdk.Scope();
-    for (const { screen, server, ...open } of held.splice(0)) {
+    for (const { screen, server, ...open } of shuffled(held.splice(0))) {
+      const scope = new sdk.Scope();
       for (const { name, value, attributes } of speedMetrics(open, { screen, server, version })) {
         sdk.metrics.distribution(name, value, { unit: "millisecond", attributes, scope });
       }
@@ -78,33 +98,39 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
     if (held.length >= HELD_OPENS) send();
   };
 
-  /** Times the moves whose answers are in; the others wait for theirs. */
+  /**
+   * Times the moves whose answers are in; the others wait for theirs. A screen asked for again
+   * from the same place often has the same address: a record from before the tap is an earlier
+   * visit's, and this one's is still to come.
+   */
   const settle = () => {
     waiting = waiting.filter((move) => {
       const record = answers.get(move.asked);
-      if (!record) return true;
+      if (!record || !sinceTap(record.startTime, move.tappedAt)) return true;
       hold(openFromMove(move, record), move.screen, serverStart(record.serverTiming));
       return false;
     });
   };
 
   const onArrived = (event: Event) => {
-    const { from, startedAt, asked, history } = (event as CustomEvent<NavArrival>).detail;
+    const { from, asked, askedAt, history, ...arrival } = (event as CustomEvent<NavArrival>).detail;
     const { pathname, href } = window.location;
     const finishedAt = performance.now();
-    const tappedAt = finishedAt - (systemClock().getTime() - startedAt);
-    // Another view of the same screen, or nothing was ever asked for this one.
-    if (new URL(from, href).pathname === pathname) return;
-    if (asked === "" || new URL(asked).pathname !== pathname) return;
-    if ((hiddenAt !== null && hiddenAt >= tappedAt) || !signedIn()) return;
-    waiting.push({ history, tappedAt, finishedAt, asked, screen: screenPattern(pathname) });
+    const tappedAt = finishedAt - (systemClock().getTime() - arrival.tappedAt);
+    const screen = timedScreen(pathname);
+    // A back shows the phone's own copy; another view of the same screen; one that is not timed.
+    if (history || screen === null || new URL(from, href).pathname === pathname) return;
+    // Nothing was asked for it: it came from the phone's memory.
+    if (!sinceTap(askedAt, arrival.tappedAt) || new URL(asked, href).pathname !== pathname) return;
+    if ((hiddenAt !== null && hiddenAt >= tappedAt) || !measured()) return;
+    waiting = [...waiting.slice(1 - WAITING_MOVES), { tappedAt, finishedAt, asked, screen }];
     settle();
   };
 
   const onLoaded = () => {
     const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
-    if (!load || !signedIn()) return;
-    const screen = screenPattern(new URL(load.name).pathname);
+    const screen = load ? timedScreen(new URL(load.name).pathname) : null;
+    if (!load || screen === null || !measured()) return;
     hold(openFromPageLoad(load, hiddenAt !== null), screen, serverStart(load.serverTiming));
   };
 
@@ -118,7 +144,8 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
 
   const observer = new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
-      if (!entry.name.includes("_rsc=")) continue;
+      // A request that got no answer (given up for a second tap's, no network) is no record.
+      if (!entry.name.includes("_rsc=") || entry.responseStart <= 0) continue;
       answers.delete(entry.name);
       answers.set(entry.name, entry);
     }

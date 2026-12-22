@@ -1,8 +1,8 @@
 /**
  * The day-after look at phone speed (`docs/runbooks/phone-speed.md`): the pure half of
  * `scripts/phone-speed.mjs`, unit-tested in `tests/phone-speed.test.ts`. It reads what
- * `src/core/observability/screen-speed.ts` sends to Sentry and compares the newest version the
- * phones ran with the one before.
+ * `src/core/observability/screen-speed.ts` sends to Sentry and compares one version the phones ran
+ * with an earlier one.
  *
  * **It prints times, never how often a screen was opened:** this repository is public, and so are
  * its workflow logs. A screen with too few openings says "few" and is not judged.
@@ -13,7 +13,13 @@ export const ANSWER_CAP_MS = 300;
 /** Under this many openings a median is noise. */
 export const ENOUGH_OPENS = 20;
 
-const METRICS = { answer: "screen.first_answer", ready: "screen.ready" };
+const METRICS = { answer: "screen.first_answer", finished: "screen.finished" };
+
+/** A released version, and a screen's pattern: the only names the report prints. */
+const VERSION = /^v\d+\.\d+\.\d+$/;
+const SCREEN = /^(?:\/(?:[a-z][a-z-]{0,30}|:id))+$/;
+
+export const isVersion = (name) => VERSION.test(name);
 
 /** The Sentry host for this account's region, from the public DSN's ingest host. */
 export function sentryHost(dsn = "") {
@@ -22,14 +28,15 @@ export function sentryHost(dsn = "") {
 }
 
 /**
- * The query for one of the two times, in each form Sentry may take. Its docs name the dataset
- * (`tracemetrics`), the scope it needs (`org:read`) and that a selected label groups the rows,
- * but not how a metric is named inside a median (read 22 Dec 2026), so the caller tries the
- * forms in order and reports Sentry's own words when none is taken.
- * @param {"answer" | "ready"} time
- * @param {{ org: string, days: number, how: string }} scope
+ * The query for one of the two times, in each form Sentry may take: a row a screen for one
+ * version, or a row a version (`version` left out). Its docs name the dataset (`tracemetrics`),
+ * the scope it needs (`org:read`) and that a selected label groups the rows, but not how a metric
+ * is named inside a median (read 22 Dec 2026), so the caller tries the forms in order and reports
+ * Sentry's own words when none is taken.
+ * @param {"answer" | "finished"} time
+ * @param {{ org: string, days: number, how: string, version?: string | undefined }} scope
  */
-export function speedQueries(time, { org, days, how }) {
+export function speedQueries(time, { org, days, how, version }) {
   const name = METRICS[time];
   const forms = [
     {
@@ -39,6 +46,7 @@ export function speedQueries(time, { org, days, how }) {
     },
     { median: "p50(value)", opens: "count(value)", filter: `metric.name:${name} ` },
   ];
+  const label = version === undefined ? "version" : "screen";
   return forms.map(({ median, opens, filter }) => {
     const params = new URLSearchParams({
       dataset: "tracemetrics",
@@ -46,12 +54,13 @@ export function speedQueries(time, { org, days, how }) {
       environment: "production",
       project: "-1",
       per_page: "100",
-      query: `${filter}how:${how} server:warm`,
+      query: `${filter}how:${how} server:warm${version === undefined ? "" : ` version:${version}`}`,
       sort: `-${opens}`,
     });
-    for (const field of ["screen", "version", median, opens]) params.append("field", field);
+    for (const field of [label, median, opens]) params.append("field", field);
     return {
       path: `/api/0/organizations/${encodeURIComponent(org)}/events/?${params}`,
+      label,
       median,
       opens,
     };
@@ -59,29 +68,29 @@ export function speedQueries(time, { org, days, how }) {
 }
 
 /**
- * @typedef {{ screen: string, version: string, median: number, opens: number }} SpeedRow
+ * The rows Sentry answered, whole ones only, and none whose name is not a version or a screen of
+ * the app's: the address the times are sent to is public, so anyone could send a made-up name.
+ * @typedef {{ name: string, median: number, opens: number }} SpeedRow
  * @param {{ data?: Record<string, unknown>[] }} answer
- * @param {{ median: string, opens: string }} form
+ * @param {{ label: string, median: string, opens: string }} form
  * @returns {SpeedRow[]}
  */
-export function speedRows(answer, { median, opens }) {
+export function speedRows(answer, { label, median, opens }) {
   return (answer.data ?? []).flatMap((row) => {
-    const read = { median: Number(row[median]), opens: Number(row[opens]) };
-    const named = typeof row.screen === "string" && typeof row.version === "string";
-    if (!named || !Number.isFinite(read.median) || !Number.isFinite(read.opens)) return [];
-    return [{ screen: String(row.screen), version: String(row.version), ...read }];
+    const name = String(row[label] ?? "");
+    const read = { name, median: Number(row[median]), opens: Number(row[opens]) };
+    const named = label === "version" ? VERSION.test(name) : SCREEN.test(name);
+    return named && Number.isFinite(read.median) && Number.isFinite(read.opens) ? [read] : [];
   });
 }
 
 /** `v4.10.0` after `v4.9.2`: release tags in order, newest first; anything else is left out. */
 export function newestVersions(versions) {
   const parts = (version) => version.slice(1).split(".").map(Number);
-  return [...new Set(versions)]
-    .filter((version) => /^v\d+\.\d+\.\d+$/.test(version))
-    .sort((a, b) => {
-      const [x, y] = [parts(a), parts(b)];
-      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
-    });
+  return [...new Set(versions)].filter(isVersion).sort((a, b) => {
+    const [x, y] = [parts(a), parts(b)];
+    return y[0] - x[0] || y[1] - x[1] || y[2] - x[2];
+  });
 }
 
 /** The release rule (CLAUDE.md): over 100 ms, or over 10 % and at least 50 ms, is slower. */
@@ -91,46 +100,61 @@ export function isSlower(now, before) {
 }
 
 /**
- * The two newest versions side by side, a line a screen, the slowest to be ready first.
- * @param {{ answer: SpeedRow[], ready: SpeedRow[] }} rows
- * @returns {{ text: string, slower: string[], overCap: string[] }}
+ * One version beside another, a line a screen, the slowest to finish first, under a verdict that
+ * claims no more than it judged.
+ * @param {{ now: string, before?: string | undefined, answer: SpeedRow[], finished: SpeedRow[], was: SpeedRow[] }} times
  */
-export function speedReport({ answer, ready }) {
-  const [now, before] = newestVersions([...answer, ...ready].map(({ version }) => version));
-  if (!now) return { text: "No times from a released version yet.", slower: [], overCap: [] };
-  const pick = (rows, version, screen) =>
-    rows.find((row) => row.version === version && row.screen === screen);
+export function speedReport({ now, before, answer, finished, was }) {
   const enough = (row) => row !== undefined && row.opens >= ENOUGH_OPENS;
   const say = (row) =>
     row === undefined ? "–" : enough(row) ? `${Math.round(row.median)}` : "few";
+  const of = (rows, name) => rows.find((row) => row.name === name);
 
   const slower = [];
   const overCap = [];
-  const lines = ready
-    .filter(({ version }) => version === now)
+  let compared = 0;
+  let timed = 0;
+  const lines = [...finished]
     .sort((a, b) => Number(enough(b)) - Number(enough(a)) || b.median - a.median)
     .map((row) => {
-      const { screen } = row;
-      const first = pick(answer, now, screen);
-      const was = pick(ready, before, screen);
+      const [first, earlier] = [of(answer, row.name), of(was, row.name)];
       const notes = [];
-      if (enough(first) && first.median > ANSWER_CAP_MS) {
-        overCap.push(screen);
-        notes.push(`over the ${ANSWER_CAP_MS} ms cap`);
+      if (enough(first)) {
+        timed += 1;
+        if (first.median > ANSWER_CAP_MS) {
+          overCap.push(row.name);
+          notes.push(`over the ${ANSWER_CAP_MS} ms cap`);
+        }
       }
-      if (enough(row) && enough(was) && isSlower(row.median, was.median)) {
-        slower.push(screen);
-        notes.push(`slower than ${before}`);
+      if (enough(row) && enough(earlier)) {
+        compared += 1;
+        if (isSlower(row.median, earlier.median)) {
+          slower.push(row.name);
+          notes.push(`slower than ${before}`);
+        }
       }
-      return `| ${screen} | ${say(first)} | ${say(row)} | ${say(was)} | ${notes.join(", ")} |`;
+      return `| ${row.name} | ${say(first)} | ${say(row)} | ${say(earlier)} | ${notes.join(", ")} |`;
     });
+
+  const all = lines.length;
+  const verdict = [
+    before === undefined
+      ? `No version before ${now} to compare with.`
+      : compared === 0
+        ? `Nothing to compare yet: no screen has ${ENOUGH_OPENS} openings in both versions.`
+        : `Compared ${compared} of ${all} screens with ${before}: ${slower.length ? `slower: ${slower.join(", ")}` : "none is slower"}.`,
+    timed === 0
+      ? `Nothing to hold to the ${ANSWER_CAP_MS} ms cap yet.`
+      : `Held ${timed} of ${all} to the ${ANSWER_CAP_MS} ms cap: ${overCap.length ? `over it: ${overCap.join(", ")}` : "none is over it"}.`,
+  ].join(" ");
   const text = [
-    `Typical times (median, ms) on the team's phones, warm server, ${now}${before ? ` against ${before}` : ""}.`,
-    `"few": under ${ENOUGH_OPENS} openings, not judged.`,
+    verdict,
     "",
-    `| Screen | First answer | Ready | Ready in ${before ?? "–"} | |`,
+    `Typical times (median, ms) on the team's phones, a warm server. "few": under ${ENOUGH_OPENS} openings, not judged.`,
+    "",
+    `| Screen | First answer | Finished | Finished in ${before ?? "–"} | |`,
     "|---|---|---|---|---|",
     ...lines,
   ].join("\n");
-  return { text, slower, overCap };
+  return { text, compared, timed, slower, overCap };
 }

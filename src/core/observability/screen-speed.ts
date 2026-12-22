@@ -3,100 +3,127 @@
  * 30 days, so each release can be compared with the one before on the team's own phones;
  * ARCHITECTURE §18.4, the runbook `docs/runbooks/phone-speed.md`).
  *
- * Every signed-in screen opened **from the server** sends two times to Sentry as metrics:
+ * Every shared screen a phone opened **from the server**, by a tap or by opening the app, sends two
+ * times to Sentry as metrics:
  *
  * - `screen.first_answer`: from the tap to the server's first byte (what the 300 ms cap is about);
- * - `screen.ready`: from the tap to the screen's content being there (no loading outline left).
+ * - `screen.finished`: from the tap to the whole answer being in and the bar gone (the release
+ *   rule's "finished page").
  *
  * **Nothing personal is sent.** A screen is a pattern (`/tasks/:id`, never the id or the search
- * words), and `scrubMetric` lets through the four labels named here and the SDK's own `sentry.*`
- * ones: no member id, no name, no role (there is one Owner, so a role would name a person).
+ * words) and one of `SHARED_SCREENS`: with one Owner, the name of a screen only the Owner opens
+ * would say who opened it, so those are not timed. `scrubMetric` lets through the four labels
+ * named here and the SDK's own `sentry.*` ones: no member id, no name, no role.
  *
  * Pure functions, unit-tested; the browser half is `screen-speed-sdk.ts`, loaded with the SDK.
  */
-export const SPEED_METRICS = ["screen.first_answer", "screen.ready"] as const;
+export const SPEED_METRICS = ["screen.first_answer", "screen.finished"] as const;
 export type SpeedMetricName = (typeof SPEED_METRICS)[number];
 
-/** How the screen was opened: a tap (or the app's own move), a back or forward, or the app itself. */
-export type OpenedBy = "tap" | "back" | "launch";
-/** Whether the request started the server up (`isolate.ts`): the cap is for a warm one. */
+/**
+ * How the screen was opened: a tap (or the app's own move), or the app being opened. A back or
+ * forward is not timed: the phone shows it from its memory, and re-reads it after.
+ */
+export type OpenedBy = "tap" | "launch";
+/** Whether the server was only just starting (`isolate.ts`): the cap is for a warm one. */
 export type ServerStart = "warm" | "cold" | "unknown";
 
 export type ScreenOpen = {
   how: OpenedBy;
   /** Tap → the server's first byte, ms. */
   answer: number;
-  /** Tap → the content is there, ms. */
-  ready: number;
+  /** Tap → the whole answer in and the bar gone, ms. */
+  finished: number;
 };
+
+/**
+ * The screens more than one person can open, and the only ones timed. `tests/phone-speed.test.ts`
+ * holds the list to the pages and their permissions, so a new page fails there until it is put
+ * here or found to be the Owner's alone.
+ */
+export const SHARED_SCREENS: readonly string[] = [
+  "/approvals",
+  "/calendar",
+  "/clients",
+  "/clients/:id",
+  "/clients/:id/brand",
+  "/clients/:id/contacts/:id",
+  "/clients/:id/projects",
+  "/clients/:id/projects/:id",
+  "/clients/items",
+  "/clients/items/decide",
+  "/leave",
+  "/leave/attendance",
+  "/leave/expenses",
+  "/leave/extra-work",
+  "/me",
+  "/me/guide",
+  "/my-day",
+  "/notifications",
+  "/people",
+  "/people/:id",
+  "/reports",
+  "/settings",
+  "/settings/custom-fields",
+  "/settings/job-titles",
+  "/settings/notifications",
+  "/settings/templates",
+  "/tasks",
+  "/tasks/:id",
+  "/tasks/all",
+  "/tasks/requests",
+  "/today",
+];
 
 /** Past this a time is a clock that moved or a phone that slept, never a screen opening. */
 export const LONGEST_OPEN_MS = 120_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ISO_MONTH = /^\d{4}-\d{2}$/;
-/** A part of a route's own name ("end-of-day"): what the app's folders are called. */
-const ROUTE_WORD = /^[a-z][a-z-]{0,30}$/;
-const SCREEN = /^\/(?:(?:[a-z][a-z-]{0,30}|:id|:date|:month|:x)(?:\/(?!$)|$))*$/;
 
-/**
- * The screen an address shows, as its pattern: ids, dates and months become `:id`, `:date` and
- * `:month`, and anything that is not a plain route word becomes `:x`, so no record and no typed
- * text can be named. The query string and the fragment are dropped.
- */
-export function screenPattern(address: string): string {
+/** The screen an address shows, as its pattern; null when it is not one that is timed. */
+export function timedScreen(address: string): string | null {
   const path = address.split(/[?#]/)[0] ?? "";
-  const parts = path
-    .split("/")
-    .filter(Boolean)
-    .map((part) => {
-      if (UUID.test(part)) return ":id";
-      if (ISO_DATE.test(part)) return ":date";
-      if (ISO_MONTH.test(part)) return ":month";
-      return ROUTE_WORD.test(part) ? part : ":x";
-    });
-  return `/${parts.join("/")}`;
+  const parts = path.split("/").filter(Boolean);
+  const pattern = `/${parts.map((part) => (UUID.test(part) ? ":id" : part)).join("/")}`;
+  return SHARED_SCREENS.includes(pattern) ? pattern : null;
 }
 
-function sane({ how, answer, ready }: ScreenOpen): ScreenOpen | null {
-  const possible = answer >= 0 && ready >= answer && ready <= LONGEST_OPEN_MS;
-  return possible ? { how, answer, ready } : null;
+function sane({ how, answer, finished }: ScreenOpen): ScreenOpen | null {
+  const possible = answer >= 0 && finished >= answer && finished <= LONGEST_OPEN_MS;
+  return possible ? { how, answer, finished } : null;
 }
 
 /** A move that has ended, on the browser's own clock (`performance.now()`), as its records are. */
 export type Move = {
-  history: boolean;
   tappedAt: number;
-  /** When the app called it finished: the new address, and no loading outline left. */
+  /** When the bar went: the new address, and no loading screen it knows. */
   finishedAt: number;
 };
 
 /** The part of the browser's record of a request this reads (`PerformanceResourceTiming`). */
 export type AnswerRecord = { startTime: number; responseStart: number; responseEnd: number };
 
-/** The tap's time is whole milliseconds, the record's is not: they agree within this. */
+/** Two clocks' readings of one moment agree within this (a tap's time is whole milliseconds). */
 const SAME_MOMENT_MS = 20;
 
+/** Whether something happened after a tap, or with it, and not before. */
+export function sinceTap(at: number, tappedAt: number): boolean {
+  return at >= tappedAt - SAME_MOMENT_MS;
+}
+
 /**
- * A move as a timed opening, with the browser's record of the screen's own request, or null when
- * the screen came from the phone's memory: the request is an earlier move's, or a back showed
- * the screen first and re-read it after. Counted, those would make every release look faster.
- *
- * A tap made before the screen's outline was fetched can be called finished while the answer is
- * still out (the address moves first, IDEAS "`NavProgress` can end a move"). Its content is there
- * once the answer is, so the record's end is taken: skipped, the slowest openings would be the
- * ones never counted.
+ * A tap as a timed opening, with the browser's record of the screen's own request, or null when
+ * that record is not whole. **The end is the later of the two:** on most screens the bar goes at
+ * the outline, long before the content (it knows only the shared loading screen, and can go before
+ * even that, IDEAS "`NavProgress` can end a move"); on the others it goes after the last byte.
  */
 export function openFromMove(move: Move, record: AnswerRecord): ScreenOpen | null {
-  const { history, tappedAt, finishedAt } = move;
-  if (record.startTime < tappedAt - SAME_MOMENT_MS || record.responseStart <= 0) return null;
-  const early = finishedAt < record.responseStart;
-  if (early && history) return null;
+  const { tappedAt, finishedAt } = move;
+  if (record.responseStart <= 0) return null;
   return sane({
-    how: history ? "back" : "tap",
+    how: "tap",
     answer: Math.max(0, record.responseStart - tappedAt),
-    ready: (early ? record.responseEnd : finishedAt) - tappedAt,
+    finished: Math.max(finishedAt, record.responseEnd) - tappedAt,
   });
 }
 
@@ -116,21 +143,26 @@ export function openFromPageLoad(load: PageLoad, wasHidden: boolean): ScreenOpen
   return sane({
     how: "launch",
     answer: load.responseStart - from,
-    ready: load.domInteractive - from,
+    finished: load.domInteractive - from,
   });
 }
 
+/** A server this young may still be starting (one to four seconds on staging, `isolate.ts`). */
+const STARTING_MS = 5_000;
+
 /**
- * Whether an answer's request started the server up, from the `Server-Timing` header the proxy
- * puts on every answer (`isolate;desc="n=1 age=3"`: the isolate's first request).
+ * Whether an answer's request met a server that was only just starting, from the `Server-Timing`
+ * header the proxy puts on every answer (`isolate;desc="n=1 age=3"`). Its first request is not
+ * enough: opening the app asks for `/`, which the proxy answers by itself (n=1), and the home
+ * screen after it (n=2) is the one that waits for the rest of the server to start.
  */
 export function serverStart(
   timings: readonly { name: string; description: string }[] | undefined,
 ): ServerStart {
-  const isolate = timings?.find((timing) => timing.name === "isolate");
-  const count = isolate ? /(?:^|\s)n=(\d+)/.exec(isolate.description)?.[1] : undefined;
-  if (count === undefined) return "unknown";
-  return count === "1" ? "cold" : "warm";
+  const isolate = timings?.find((timing) => timing.name === "isolate")?.description ?? "";
+  const [, count, age] = /(?:^|\s)n=(\d+) age=(\d+)/.exec(isolate) ?? [];
+  if (count === undefined || age === undefined) return "unknown";
+  return count === "1" || Number(age) < STARTING_MS ? "cold" : "warm";
 }
 
 /** The four labels a time carries, and the only ones. */
@@ -149,7 +181,7 @@ export function speedMetrics(open: ScreenOpen, labels: Omit<SpeedLabels, "how">)
   const attributes: SpeedLabels = { ...labels, how: open.how };
   return [
     { name: "screen.first_answer", value: Math.round(open.answer), attributes },
-    { name: "screen.ready", value: Math.round(open.ready), attributes },
+    { name: "screen.finished", value: Math.round(open.finished), attributes },
   ];
 }
 
@@ -161,10 +193,12 @@ const LABELS: readonly string[] = [
 ] satisfies (keyof SpeedLabels)[];
 
 /**
- * `beforeSendMetric`, the last word before a metric leaves the browser. Only the two speed
- * metrics pass, with their four labels and the SDK's own `sentry.*` ones (release, environment,
- * version of the SDK). The SDK adds the member id the error reports carry (`user.id`); it is
- * dropped here. A screen that is not a pattern is not sent at all.
+ * `beforeSendMetric`: only the two speed metrics pass, for a shared screen, with their four labels
+ * and the SDK's own `sentry.*` ones (release, environment, version of the SDK). The SDK adds the
+ * member id the error reports carry (`user.id`) before it; it is dropped here.
+ *
+ * It is not the last word: an attribute set on a Sentry **scope** is added after it. Nothing sets
+ * one (`screen-speed-sdk.test.ts` checks).
  */
 export function scrubMetric<
   M extends { name: string; attributes?: Record<string, unknown> | undefined },
@@ -175,6 +209,6 @@ export function scrubMetric<
       ([key]) => LABELS.includes(key) || key.startsWith("sentry."),
     ),
   );
-  if (typeof attributes.screen !== "string" || !SCREEN.test(attributes.screen)) return null;
+  if (!SHARED_SCREENS.some((screen) => screen === attributes.screen)) return null;
   return { ...metric, attributes };
 }

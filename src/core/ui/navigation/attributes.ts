@@ -43,13 +43,19 @@ export const NAV_ARRIVED_EVENT = "maxoff:nav-arrived";
 export type NavArrival = {
   /** The address (path and search) the move left. */
   from: string;
-  /** When the tap was made, ms since the epoch. */
-  startedAt: number;
+  /**
+   * When the tap was made, ms since the epoch. The **first** one, when the same link was tapped
+   * again or Retry was: the person has been waiting since then.
+   */
+  tappedAt: number;
   /**
    * The router's last request for a screen, in full, or "" before any: the name of the browser's
-   * own record of it, which says when the server answered. It may be an earlier move's.
+   * own record of it, which says when the server answered. A screen asked for again from the same
+   * place often has the same address, so a record found by it can be an earlier visit's.
    */
   asked: string;
+  /** When that request went out, ms since the epoch. Before the tap: this move asked for nothing. */
+  askedAt: number;
   /** A back or forward, not a tap or the app's own move. */
   history: boolean;
 };
