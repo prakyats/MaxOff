@@ -1,0 +1,62 @@
+# month-close-saves-reports: a closed month keeps every report (owner, 22 Dec 2026)
+
+From main c4de3b8f. One expand-only migration (`20261222163307_month_close_saves_reports`), pgTAP 220, no new screen, no new permission.
+**It must be live before 6 January 2027**, when the first priced month (December) can be closed. The rules: WORKFLOWS §7.1 "As built (every report)";
+the document: DATA-MODEL §9a; who sees it: PERMISSIONS "Month close". The approved pictures are in the private repo (`2026-12-22-month-close-sample`).
+
+## What it does
+- **Close and Correct save Month, Tasks by person and Client work** beside the revenue, as they stand at that moment, without the next month's work.
+- **The three pages show those figures** for a closed month, with "Closed 2 Dec · saved figures" by the month's name (after a correction
+  "Corrected 8 Dec · saved figures"). A tap opens Month close; Back returns to the page. Open months, weeks and custom ranges are as before.
+- **Month close says who moved** in the three, before the revenue lines: "Tasks by person: Arjun, Kiran". Names only.
+- **Revenue, Last 6 months:** a closed month shows its saved figure (it showed today's beside "Closed 2 Dec · v1").
+
+Kept as the advisor ruled: a month closed before this release says "live figures" until it is corrected (there is none in production); the
+latest version's day is the line's day; who moved is the Owner's alone. A month before the first priced month has no line.
+
+## Differences from the approved pictures
+None on the six page pictures: the build matches them pixel for pixel (1280 and 375), and so do the close screen and the Correct sheet. Not in the pictures:
+- **The next month's work is left out** (the review's finding; the advisor's ruling, 22 Dec 23:38). An ended month's live page also counts what is
+  open, overdue, stuck or due soon from after it, so January's late tasks would have stood in December for good. In a closed month Tasks by person's
+  Open, Overdue and late list are the tasks due by its end; Client work's Overdue and Stuck are its own deliverables or older ones (every one: the live lists stop at the 200 longest waits); a By Admin card
+  is never "At risk" and has no next action and no open escalations; a person or a client who came later is not listed. **At the tap on Close,
+  Open and Overdue on Tasks by person can drop**, so the Close sheet has one new line: "Work due after 31 Dec stays in January." (closed later than the next month: "in its own month").
+- The close's confirmation says what is saved: "Revenue, Month, Tasks by person and Client work".
+- Days undecided at the close: "2½ days not decided at close" with who, in place of the way to Approvals.
+- At 200% text the line wraps under the month's name (the sample's was cut at 360 to 390 px).
+- The header's one line lost two words on **every** month, since the loading screen shares it: "live" on Month, "now" on Client work.
+
+## Stays live on a closed month
+Expenses to pay and Month's "To pay"; a person's own month (People → person → Month), which a row of Month opens; a client's page; Where work is
+stuck; and the next month's "4 fewer than Dec". The guide says so under "Close a month".
+
+## Checked
+See the READY post for the last run's figures. pgTAP 220: who may read (five kinds of people, three reports and two wrong asks, before and after the
+close), what is stored equals the live reads row for row without the next month's work, no amount, no other organization, what is and is not a
+change, a correction, a month closed before. It passes as if run on 55 other days (every day of five weeks, the turns of other months), and fails
+for each of 99 broken copies of the functions. Eleven months of the measure seed match a hand count, client by client and person by person. Playwright `month-close.spec`: close → the three pages (Client work both ways) keep the whole row while a day, two tasks and a deliverable
+move → who moved → Correct → today's figures, at 1280, 375 and 430, with the back gesture; and a month before the first price. The same test fails
+on every one of the four views in a build made to recount.
+Cost on the measure seed (154 people, 7,200 deliverables): close 0.22 s, the close screen's read 0.26 to 0.33 s, a saved report 2 to 4 ms.
+
+## The walk (the Owner, on the preview; about 5 minutes)
+The builder prepares staging first, with the walk job as the Owner: `month-close-items` (October and November can be closed), `month-close` (closes
+October by taps and checks the three pages, the line, Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October
+changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for him.
+1. Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."** Close it.
+2. Reports → Tasks by person → Month → November: **"Closed ‹today› · saved figures"** by its name. Open and Overdue are November's tasks only.
+3. Reports → Month, and Client work (By client, then By Admin), at November: the same line.
+4. On the phone, tap the month's name on any of them: Month close opens. Back: the page you came from.
+5. Month at October: one person's days are as they were at the close, though a day was changed since (their own Month page has the new figure).
+6. October's line, "Changed since close": Month, Tasks by person and Client work with who moved, then the revenue lines.
+7. "Correct October", a note, "Save version 2": the three pages say "Corrected ‹today› · saved figures" and show today's figures.
+8. Reports → Revenue, Last 6 months: October and November have the figures their own pages show.
+9. This month, a week and a custom range: no line, as before.
+10. An Admin and a Crew member: /reports/month, /reports/people and /reports/client-work say "not allowed", as before.
+11. Help → "Close a month" and "Correct a closed month": the text says all this.
+
+## Release note (the Owner)
+**A closed month stays as you closed it.** Closing a month now keeps Month, Tasks by person and Client work too, not only Revenue. The three pages
+say "Closed 2 Jan · saved figures" by the month's name; tap it to see what has moved since and who, and Correct saves today's figures as a new
+version. What is due after that month is not in it, so Open and Overdue on Tasks by person can drop when you close: those tasks are on this month.
+Admins and the Crew see nothing new.

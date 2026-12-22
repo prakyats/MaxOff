@@ -32,6 +32,8 @@ export { MoneyCloseRow, MoneyCloseRowSkeleton } from "./components/money-close-r
 // `MonthCloseSkeleton` are server components; `readMonthSnapshots` is the Revenue page's light read
 // for its month header's "Close month" / "Closed 3 Oct · v1" and a closed month's figures (U5);
 // `readClosedMonths` is the project page's, for the money sheets' "September is closed." line (U5).
+// `readSavedReport` is a closed month's Month, Tasks by person or Client work as it was saved
+// (22 Dec 2026), for those three pages: never an amount.
 export { MonthCloseScreen } from "./components/month-close-screen";
 export { MonthCloseSkeleton } from "./components/month-close-skeleton";
 export {
@@ -40,8 +42,14 @@ export {
   readMonthCloseStates,
   readMonthCloseLine,
   readMonthSnapshots,
+  readSavedReport,
 } from "./data/month-close";
-export { closeHref, parseCloseMonth, revenueMonthHref } from "./domain/month-close-view";
+export {
+  closeHref,
+  parseCloseMonth,
+  revenueMonthHref,
+  savedReportLine,
+} from "./domain/month-close-view";
 // The reminder (v3.5 U6): the Reports line's words; `readMonthCloseLine` above is its read.
 export { monthClosedLine, monthReminderAction, monthReminderLine } from "./domain/month-reminder";
 export type { MonthCloseLine, MonthReminder } from "./domain/month-reminder";
@@ -50,6 +58,7 @@ export type {
   ChangedSinceClose,
   LineChange,
   MonthCloseRead,
+  SavedReport,
   SnapshotData,
   SnapshotVersion,
   TotalChange,

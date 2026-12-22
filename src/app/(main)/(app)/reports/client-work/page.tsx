@@ -38,13 +38,16 @@ import {
   ClientWorkViewSwitch,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
+  savedClientWork,
 } from "@/modules/reports";
 
 import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
+import { readSavedReport } from "@/modules/revenue";
 import { getSettings, listHolidays } from "@/modules/settings";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
+import { ClosedMonthLink, savedOr } from "../closed-month";
 import { CLIENT_WORK_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
 import { ClientWorkSkeleton } from "./client-work-skeleton";
@@ -59,6 +62,9 @@ const BASE = "/reports/client-work";
  * most in need first, from one read (`report_client_board_v3`), streamed behind its skeleton. By
  * Admin is v3.4's. Counts only: money stays Owner-only in `modules/revenue` (invariant 2), never in
  * this page's reads.
+ *
+ * **A closed month stays as it was closed** (owner 22 Dec 2026): both views are the clients it saved,
+ * and the line with its name says so. A week and a custom range are always live.
  */
 export default async function ClientWorkReportPage({
   searchParams,
@@ -72,15 +78,21 @@ export default async function ClientWorkReportPage({
   // month before and the By Admin clock counts working days, so the business calendar (weekly off
   // and holidays: two small reads) is read beside the permission check, never after it.
   const running = today >= period.from && today <= period.to;
-  const [me, calendar] = await checkThenRead(
+  const [me, [calendar, closed]] = await checkThenRead(
     requirePermission("reports.all"),
-    running
-      ? Promise.all([getSettings(), listHolidays()]).then(([settings, holidays]) => ({
-          weeklyOffDays: settings.weeklyOffDays,
-          holidays: holidays.map((holiday) => holiday.date),
-        }))
-      : Promise.resolve(null),
+    Promise.all([
+      running
+        ? Promise.all([getSettings(), listHolidays()]).then(([settings, holidays]) => ({
+            weeklyOffDays: settings.weeklyOffDays,
+            holidays: holidays.map((holiday) => holiday.date),
+          }))
+        : null,
+      period.kind === "month" && period.to < today
+        ? readSavedReport(period.from, "client_work")
+        : null,
+    ]),
   );
+  const saved = closed && closed.report !== null ? savedClientWork(closed.report) : null;
   // By client (the default) or By Admin (owner 29 Nov 2026): a view control, the period kept.
   const view = clientWorkView(params.view);
   const query = clientWorkQuery(view);
@@ -92,12 +104,17 @@ export default async function ClientWorkReportPage({
   const comparedLine = comparedWords(period, today, compared.workingDay);
   // By client (v3.9): one read, report_client_board_v3 (the rows, their stuck and nothing planned).
   const facts =
-    view === "client" ? listClientRows(period.from, period.to, before.from, before.to) : null;
+    view === "client"
+      ? savedOr(saved?.rows, () => listClientRows(period.from, period.to, before.from, before.to))
+      : null;
   const board =
-    view === "admin" ? listClientBoard(period.from, period.to, before.from, before.to) : null;
+    view === "admin"
+      ? savedOr(saved?.board, () => listClientBoard(period.from, period.to, before.from, before.to))
+      : null;
   const directory = view === "admin" ? readDirectory() : null;
   // The cards' facts row (owner 1 Dec 2026): its own read, side by side with the board's.
-  const adminFacts = view === "admin" ? listAdminFacts(period.from, period.to) : null;
+  const adminFacts =
+    view === "admin" ? savedOr(saved?.facts, () => listAdminFacts(period.from, period.to)) : null;
   startEarly(...[facts, board, directory, adminFacts].filter((read) => read !== null));
   return (
     <>
@@ -108,7 +125,13 @@ export default async function ClientWorkReportPage({
         help={CLIENT_WORK_DESCRIPTION}
       />
       <ClientWorkViewSwitch view={view} period={period} base={BASE} />
-      <PeriodControls period={period} today={today} base={BASE} query={query} />
+      <PeriodControls
+        period={period}
+        today={today}
+        base={BASE}
+        query={query}
+        line={closed ? <ClosedMonthLink month={period.from} saved={closed} /> : null}
+      />
       {period.kind === "custom" ? (
         <div className="mb-4">
           <CustomRange
@@ -136,6 +159,7 @@ export default async function ClientWorkReportPage({
           <ByAdminSection
             rows={board}
             directory={directory}
+            adminNames={saved?.adminNames}
             adminFacts={adminFacts}
             ownerId={me.id}
             period={period}
@@ -190,6 +214,7 @@ async function ClientWorkSection({
 async function ByAdminSection({
   rows,
   directory,
+  adminNames,
   adminFacts,
   ownerId,
   period,
@@ -199,6 +224,8 @@ async function ByAdminSection({
 }: {
   rows: Promise<BoardClient[]>;
   directory: Promise<TeamMember[]>;
+  /** A closed month's Admins by the names they had then; without them, today's directory. */
+  adminNames?: ReadonlyMap<string, string> | undefined;
   adminFacts: Promise<AdminFacts[]>;
   /** The Owner (the viewer: `reports.all`): a client he runs joins "Yours". */
   ownerId: string;
@@ -210,7 +237,8 @@ async function ByAdminSection({
 }) {
   const [clients, members, factRows] = await Promise.all([rows, directory, adminFacts]);
   const people = new Map(members.map((member) => [member.id, member]));
-  const groups = boardByAdmin(clients, (id) => people.get(id)?.fullName ?? "An Admin", ownerId);
+  const nameOf = (id: string) => adminNames?.get(id) ?? people.get(id)?.fullName ?? "An Admin";
+  const groups = boardByAdmin(clients, nameOf, ownerId);
   const factsOf = new Map(factRows.map((row) => [row.adminId, row]));
   const prior = previousWords(period, today);
   const daysAgo = (at: string) =>

@@ -342,7 +342,8 @@ select ok((select s.version = 1 and s.month = pg_temp.mo('m1') and s.closed_by =
   'version 1 of the month''s 1st, closed by the Owner now, correcting nothing');
 select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data -> 'schema', '1'::jsonb, 'data.schema is 1');
 select is(pg_temp.keys((pg_temp.snap(pg_temp.fx('org'), 'm1')).data),
-  array['expenses', 'month', 'month_summary', 'revenue', 'schema'], 'the document''s keys (no people or client work yet)');
+  array['client_work', 'expenses', 'month', 'month_summary', 'people', 'revenue', 'schema', 'team'],
+  'the document''s keys (the three reports since 22 Dec 2026)');
 select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data ->> 'month', pg_temp.mo('m1')::text, 'data.month is the 1st');
 select is(pg_temp.keys((pg_temp.snap(pg_temp.fx('org'), 'm1')).data -> 'revenue'),
   array['advances', 'cycles', 'projects', 'remaining_basis', 'totals'], 'revenue: cycles, projects, advances, totals, remaining_basis');
@@ -406,8 +407,9 @@ select ok((select bool_or(s ->> 'id' = pg_temp.fx('staff')::text) and not bool_o
            from jsonb_array_elements((pg_temp.snap(pg_temp.fx('org'), 'm1')).data -> 'month_summary') s),
   'month_summary() per person (Crew in, a freelancer out, as month_summary)');
 select pg_temp.as_owner_inside('owner');
-select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data, app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')),
-  'the stored document is exactly a fresh build of the same data (deterministic)');
+select is((pg_temp.snap(pg_temp.fx('org'), 'm1')).data,
+  app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')) || app.month_snapshot_reports(pg_temp.fx('org'), pg_temp.mo('m1')),
+  'the stored document is exactly a fresh build of the same data, with the three reports (deterministic)');
 
 -- ===========================================================================================================
 -- 4. The history and notifications

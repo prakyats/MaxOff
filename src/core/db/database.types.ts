@@ -7485,6 +7485,10 @@ export type Database = {
       month_close_reminder: { Args: never; Returns: Json };
       month_close_states: { Args: { last_month?: string }; Returns: Json };
       month_correct: { Args: { month: string; note: string }; Returns: number };
+      month_saved_report: {
+        Args: { month: string; report: string };
+        Returns: Json;
+      };
       month_snapshots_read: { Args: { month: string }; Returns: Json };
       month_summary: {
         Args: { member_id?: string; month: string };

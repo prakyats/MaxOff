@@ -81,6 +81,13 @@ const MONEY_NAMES = [
   "month_close_reminder_line",
   // the Revenue page's light read of an ended month (v3.5; migration v35_revenue_read_after_v25)
   "month_snapshots_read",
+  // the six month rows' close states, which carry a closed month's saved Potential and Achieved, and a
+  // closed month's other saved reports (no amount in them, but read from the snapshot) with their
+  // internal helpers (22 Dec 2026; migration month_close_saves_reports)
+  "month_close_states",
+  "month_saved_report",
+  "month_snapshot_reports",
+  "month_report_changes",
 ];
 const MONEY_RELATIONS = MONEY_NAMES.join("|");
 

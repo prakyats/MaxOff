@@ -242,11 +242,14 @@ describe("the routes", () => {
     }
   });
 
-  it("include one task, client, project and person, and last month's Revenue and close screen", () => {
+  it("include one task, client, project and person, and last month's reports and close screen", () => {
     const named = MEMBER_ROUTES.filter((r) => r.needs).map((r) => r.name);
     expect(named).toEqual([
       "/reports/revenue (last month)",
       "/reports/close (last month)",
+      "/reports/month (last month)",
+      "/reports/people (last month)",
+      "/reports/client-work (last month)",
       "a task",
       "a client",
       "a project",
@@ -254,7 +257,7 @@ describe("the routes", () => {
     ]);
   });
 
-  it("open last month's Revenue and close screen for the Owner alone (v3.5)", () => {
+  it("open last month's reports and close screen for the Owner alone (v3.5, 22 Dec 2026)", () => {
     const ids = { endedMonth: "2026-10" };
     const owner = planMemberRoutes("owner", ids);
     expect(owner.find((r) => r.name === "/reports/revenue (last month)")).toEqual({
@@ -272,8 +275,14 @@ describe("the routes", () => {
         "month-close-versions",
       ],
     });
+    const path = (name: string) => owner.find((r) => r.name === `${name} (last month)`)?.path;
+    expect(path("/reports/month")).toBe("/reports/month?month=2026-10");
+    expect(path("/reports/people")).toBe("/reports/people?period=month&at=2026-10-01");
+    expect(path("/reports/client-work")).toBe("/reports/client-work?period=month&at=2026-10-01");
     for (const role of ["admin", "staff"] as const) {
-      for (const name of ["/reports/revenue (last month)", "/reports/close (last month)"]) {
+      for (const name of ["revenue", "close", "month", "people", "client-work"].map(
+        (report) => `/reports/${report} (last month)`,
+      )) {
         expect(
           planMemberRoutes(role, ids).find((r) => r.name === name)?.path,
           name,

@@ -4,6 +4,27 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## A closed month stays as you closed it (`month-close-saves-reports`, its number comes with its slot)
+
+**Not released yet.** Ships on its own tag before 6 January 2027, after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/month-close-saves-reports.md`). One migration, which adds only.
+
+### What the Owner will notice
+- **Closing a month keeps every report of it.** Month, Tasks by person and Client work stay as they were at the close, as
+  Revenue does. By the month's name they say "Closed 2 Jan · saved figures".
+- **Tap that line to see what has moved since:** Month close lists who, report by report, before the amounts. Correct saves
+  today's figures as a new version, and the pages then say "Corrected 8 Jan · saved figures".
+- **A closed month holds its own work only.** Open and Overdue on Tasks by person can drop at the tap on Close: a task due
+  after that month is on this month. The sheet says so.
+- **Revenue, Last 6 months:** a closed month shows its saved figure, as its page does.
+- **Always today's figures:** Expenses to pay and "To pay", a person's own month, a client's page, Where work is stuck.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- Nothing. A month is closed only when the Owner closes it, from the first month that has an amount.
+
 ## v4.10.1: Steadier when part of a page doesn't load (`fix-startup-crash`)
 
 **Merged 22 Dec 2026** (PR #244, main `086fa78e`; the tag `v4.10.1` goes on that commit). No screen is redesigned, no migration.

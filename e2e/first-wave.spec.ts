@@ -60,6 +60,13 @@ const ROUTES: { path: string; roles: readonly Role[] }[] = [
     path: `/reports/revenue?month=${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
     roles: ["owner"],
   },
+  // 22 Dec 2026: an ended month's Month, Tasks by person and Client work ask for the report the
+  // close saved beside the permission check; a month not closed is then read live.
+  ...["month?month=", "people?period=month&at=", "client-work?period=month&at="].map((report) => {
+    const last = addISTDays(`${todayIST().slice(0, 8)}01`, -1);
+    const at = report.startsWith("month") ? last.slice(0, 7) : `${last.slice(0, 8)}01`;
+    return { path: `/reports/${report}${at}`, roles: ["owner"] as const };
+  }),
   // v3.5 U4: an ended month's close screen; its one read starts after the permission check.
   {
     path: `/reports/close/${addISTDays(`${todayIST().slice(0, 8)}01`, -1).slice(0, 7)}`,
