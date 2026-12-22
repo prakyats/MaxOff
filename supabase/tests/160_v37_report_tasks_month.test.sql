@@ -157,7 +157,9 @@ select pg_temp.as_member('owner');
 select is((select due from public.report_tasks_month('2025-03-15')), 3, 'another organization''s task is never due here');
 -- The same point last month: two tasks of person one completed last month, on its first working day
 -- (always inside the cut) and on its last day (inside only when today is this month's last working
--- day or later in the count); worked out here, as the system, from the calendar.
+-- day or later in the count); worked out here, as the system, from this organization's calendar (with
+-- the second organization above, app.is_working_day no longer knows whose: every Sunday counted, and the
+-- last day of a month shorter in working days than the one before it, 31 Jan 2027, went red).
 select pg_temp.as_system();
 create temporary table cut_fx as
   with cal as (
@@ -166,12 +168,12 @@ create temporary table cut_fx as
   ),
   point as (
     select count(*) as n from cal, generate_series(cal.this_from, app.today_ist(), interval '1 day') g(d)
-    where app.is_working_day(g.d::date) is not false
+    where app.org_is_working_day(pg_temp.fx('org'), g.d::date) is not false
   ),
   prev_days as (
     select g.d::date as d, row_number() over (order by g.d) as k
     from cal, generate_series(cal.prev_from, cal.this_from - 1, interval '1 day') g(d)
-    where app.is_working_day(g.d::date) is not false
+    where app.org_is_working_day(pg_temp.fx('org'), g.d::date) is not false
   )
   select (select min(d) from prev_days) as first_day,
          (select this_from - 1 from cal) as last_day,

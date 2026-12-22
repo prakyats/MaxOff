@@ -312,6 +312,10 @@ for (const { role, home, labels } of ROLES) {
     }) => {
       await page.goto(home);
       await hydrated(page);
+      // The move is what is measured, not the page's start: the parts that load after the page took
+      // its frames on a slow machine (22 Dec 2026, CPU ×4: 2 to 11 of them left; once they are in, 10
+      // to 12).
+      await page.waitForLoadState("networkidle");
       const nav = sidebar(page);
       // Every frame of one move: the width, the labels' opacity, any label taller than a line.
       const record = (direction: "rail" | "full") =>

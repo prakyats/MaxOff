@@ -18,6 +18,7 @@ import {
   setTrashed,
   shareWithLink,
 } from "./google";
+import { openUnlessDailyLimit } from "./refusals";
 import { markChecked, recentlyChecked, repairIfGone } from "./repair";
 
 export { forgetChecks as forgetFolderChecks } from "./repair";
@@ -39,6 +40,7 @@ import {
   type FileSeen,
   filesSeen,
   isRecordedFile,
+  isStillThatFile,
   openResumableSession,
   type RecordedFile,
   sessionStatus,
@@ -194,17 +196,19 @@ export async function openUploadSession(input: {
         sub = await chainOf(base.driveFolderId);
       }
       const open = (folderId: string) =>
-        openResumableSession(input.fetchImpl, connection.accessToken, {
-          target: {
-            folderId,
-            name: input.file.name,
-            size: input.file.size,
-            mimeType: input.file.mimeType,
-            ...(input.file.description ? { description: input.file.description } : {}),
-          },
-          policy: input.policy,
-          origin: input.origin,
-        });
+        openUnlessDailyLimit(() =>
+          openResumableSession(input.fetchImpl, connection.accessToken, {
+            target: {
+              folderId,
+              name: input.file.name,
+              size: input.file.size,
+              mimeType: input.file.mimeType,
+              ...(input.file.description ? { description: input.file.description } : {}),
+            },
+            policy: input.policy,
+            origin: input.origin,
+          }),
+        );
       // The task folder opens with its link for the task's Admins (owner, 10 Dec 2026). Never
       // blocks an upload: a failure is reported and asked again on the next file. A task folder
       // made again (R3) is shared again.
@@ -343,25 +347,33 @@ export async function driveFilesSeen(input: {
   return seen ?? new Map();
 }
 
-/** What Drive holds under the id is not the file the row records (or nothing): it was left alone. */
+/**
+ * What Drive holds under the id is not the file the row records: it was left alone. `gone`: the
+ * account that held it has nothing there any more (deleted, or its 30 days in the trash are over).
+ */
 export class NotTheRecordedFileError extends Error {
-  constructor() {
-    super("The file in Drive is not the one recorded here.");
+  constructor(readonly gone: boolean) {
+    super(
+      gone ? "The file is no longer in Drive." : "The file in Drive is not the one recorded here.",
+    );
     this.name = "NotTheRecordedFileError";
   }
 }
 
 /**
  * v5.0 Leave out and Put back (owner 18 Dec 2026): a file MaxOff made goes to Drive's trash, or out
- * of it, on the organisation's connected account. Only the file the row records is moved: Google is
- * asked first (`isRecordedFile`), and anything else throws `NotTheRecordedFileError`. Throws when
- * there is no usable connection or Drive refuses, so the caller keeps the step for a retry.
+ * of it, on the organisation's connected account. Google is asked first: into the trash goes only the
+ * file exactly as the row records it (`isRecordedFile`), out of it also one renamed or moved by hand
+ * (`isStillThatFile`); anything else throws `NotTheRecordedFileError`. Throws when there is no usable
+ * connection or Drive refuses, so the caller keeps the step for a retry.
  */
 export async function driveSetTrashed(input: {
   service: ServiceSupabase;
   orgId: string;
   driveFileId: string;
   recorded: RecordedFile;
+  /** The Google account the file was made on: only that one's "not found" means gone. */
+  accountId: string;
   trashed: boolean;
   fetchImpl: Fetch;
   now: Date;
@@ -371,7 +383,12 @@ export async function driveSetTrashed(input: {
     { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
     async (connection) => {
       const facts = await fileFacts(input.fetchImpl, connection.accessToken, input.driveFileId);
-      if (!isRecordedFile(facts, input.recorded)) throw new NotTheRecordedFileError();
+      const isIt = input.trashed ? isRecordedFile : isStillThatFile;
+      if (!isIt(facts, input.recorded)) {
+        throw new NotTheRecordedFileError(
+          facts === null && connection.accountId === input.accountId,
+        );
+      }
       await setTrashed(input.fetchImpl, connection.accessToken, {
         fileId: input.driveFileId,
         trashed: input.trashed,

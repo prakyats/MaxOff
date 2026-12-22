@@ -730,7 +730,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 "Open the task.",
                 'In the Hand-in panel, tap "Add photos and videos" on a phone, or "Choose files" or "Choose a folder" on a laptop (you can also drop files or folders there). A laptop keeps your folders as they are.',
-                'Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself.',
+                'Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself. If Google\'s daily limit is reached, the files say "Waiting" and carry on by themselves while MaxOff stays open.',
                 'When everything is in, the primary owner taps "Mark done". The sheet says what is handed in ("Hand-in v1 · 12 files").',
               ],
             },
@@ -740,7 +740,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
+              text: 'Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive\'s trash instead); one already in Drive moves to Drive\'s trash, where it can be restored for 30 days, and "Put back" brings it back until you mark the task done. If Drive no longer has it (the 30 days are over, or somebody emptied the trash), the row says so, it stays left out, and the task can be marked done without it. Your files are named in Drive with their version ("v1 - photo1.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.',
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
