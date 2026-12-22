@@ -315,7 +315,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The status word on the row updates.",
+              text: "The status word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
             },
             {
               kind: "note",

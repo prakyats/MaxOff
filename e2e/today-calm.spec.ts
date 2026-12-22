@@ -36,6 +36,7 @@ import {
   runInstalled,
   serviceDelete,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   signIn,
@@ -194,6 +195,65 @@ test.describe("the Owner", () => {
     await clearApprovals();
   });
 
+  test("a leave's day always shows beside its Approve, however long its words, on a 360 px phone too", async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info), "a phone's width");
+    await clearApprovals();
+    const day = addISTDays(today, 40);
+    const half = (who: Person, more: Record<string, unknown>) =>
+      serviceInsert<{ id: string }>("leave_requests", {
+        member_id: ids[who],
+        type: "half_day",
+        state: "submitted",
+        start_date: day,
+        end_date: day,
+        source: "form",
+        ...more,
+      });
+    // The longest words a leave row has: a split day, a comp half day, and a change to one.
+    const pair = crypto.randomUUID();
+    await half("anika", { half: "afternoon", credit_days: 0.5, pair_id: pair });
+    await half("anika", { half: "morning", pair_id: pair });
+    await half("bhavin", { half: "afternoon", credit_days: 0.5 });
+    const original = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: ids.chitra,
+      type: "leave",
+      state: "approved",
+      start_date: day,
+      end_date: day,
+      source: "form",
+      decided_at: systemClock().toISOString(),
+      decided_by: await memberIdOf(owner.email),
+    });
+    await half("chitra", { half: "afternoon", credit_days: 0.5, supersedes_id: original.id });
+    try {
+      await page.setViewportSize({ width: 360, height: 740 });
+      await openToday(page, info);
+      for (const [name, what] of [
+        ["Anika", "½ comp + ½ leave"],
+        ["Bhavin", "Half day · comp (afternoon off)"],
+        ["Chitra", "Change to half day · comp (afternoon off)"],
+      ] as const) {
+        const row = approvalRow(page, name);
+        expect(await fact(row)).toBe(`Leave · ${what} · ${formatShortDay(day, today)}`);
+        // Every line of it on screen: nothing behind an ellipsis.
+        expect(
+          await row
+            .locator('[data-slot="approval-detail"]')
+            .evaluate((el) => el.parentElement!.scrollHeight - el.parentElement!.clientHeight),
+          `${name}'s words are whole`,
+        ).toBeLessThanOrEqual(1);
+        await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+      }
+      await expectNoHorizontalScroll(page);
+    } finally {
+      await serviceDelete(
+        `leave_requests?member_id=in.(${ids.anika},${ids.bhavin},${ids.chitra})&state=eq.submitted`,
+      );
+    }
+  });
+
   test("tasks: the name and the deadline; who handed it in, their note and the place are in the panel and the task", async ({
     page,
   }, info) => {
@@ -252,6 +312,9 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
+    // The hourly job marks everyone it can't reach, at whatever minute this runs: marked now, the list is
+    // as long at the end as at the start (and long enough for "See all").
+    await serviceRest("rpc/reachability_check", { method: "POST", body: "{}" });
     const grade = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
@@ -308,7 +371,8 @@ test.describe("the Owner", () => {
       const attention = page.locator('[data-slot="today-risk-rows"]:visible');
       const all = attention.locator("summary");
       const see = async (row: Locator) => {
-        // Behind "See all" when more than five are wrong; opened in place, no history.
+        // Behind "See all" when more than five are wrong; opened in place, no history, and open still
+        // when Back returns from a row in it.
         await expect(row).toHaveCount(1);
         if (!(await row.isVisible())) await all.click();
         await expect(row).toBeVisible();
@@ -401,7 +465,8 @@ test.describe("the Owner", () => {
       client_id: ids.client,
       event_date: today,
       event_start_at: at(0, "23:00"),
-      event_end_at: at(0, "23:45"),
+      // To the day's last minute: booked, not yet free again, at whatever hour the test runs.
+      event_end_at: at(0, "23:59"),
       location: "Temple Road",
     });
     // Bhavin is on it too, on a half day.
@@ -413,7 +478,7 @@ test.describe("the Owner", () => {
         .locator(`[data-slot="team-today-line"][data-member="${ids[who]}"]`)
         .locator('[data-slot="team-today-words"]');
     // When, and who booked them (the Admin made it); the type is for a screen reader and on hover.
-    const booked = "Shoot / Site Visit 11 – 11:45 pm · booked by Local A";
+    const booked = "Shoot / Site Visit 11 – 11:59 pm · booked by Local A";
     await expect(wordsOf("anika")).toHaveText(booked);
     // Away and still booked: the line says both.
     await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);
@@ -524,16 +589,22 @@ test.describe("the Owner", () => {
       await expect(page.locator("main")).toContainText(`${PREFIX}${title}`);
     }
     await page.goBack();
-    await expect(page).toHaveURL(/\/today$/);
+    // Attention is open still: its place is in the address.
+    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
     await hydrated(page);
+    await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     await more.getByRole("link").click();
     await expect(page).toHaveURL(/\/approvals$/);
     await expect(
       page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-count"]'),
     ).toHaveText("7");
     await page.goBack();
-    await expect(page).toHaveURL(/\/today$/);
+    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
     await hydrated(page);
+    // Folded again, the address is the page's own.
+    await summary.click();
+    await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
+    await expect(page).toHaveURL(/\/today$/);
     await week.locator('[data-slot="today-see-the-week"] a').click();
     await expect(page).toHaveURL(/\/calendar\?view=week$/);
     await clearApprovals();

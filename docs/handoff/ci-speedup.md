@@ -49,5 +49,19 @@ This container has no Docker, so none could be reproduced or proved; each needs 
 
 Red before any test: Playwright's TypeScript loader compiles `scripts/lib/staging-signin.mjs` to CommonJS for the walk's global setup, and its `createRequire(import.meta.url)` failed ("Cannot use 'import.meta' outside a module"). Fixed on `ci-speedup-docs`: static imports of `@supabase/ssr` and `@supabase/supabase-js`, no `import.meta`. Reproduced locally before the fix (the same SyntaxError) and after it the setup reaches its own refusal ("Staging Supabase env is missing"); `staging-shots.mjs` still loads under plain Node (it reaches the network). The walk needs one dispatch after this merges to prove the sign-in on staging.
 
+## 7. For later: with 40 jobs at once (measured in ci-balance, 22 Dec 2026)
+
+**Not built: the owner stays on the free plan (22 Dec 2026).** Limits are per account, all repositories together: Free 20, Pro 40, Team 60. Average minutes for the whole run, simulated from the 8 runs with the measured runner noise:
+
+| Regular shards | working hours on 3 shards, as now | on 6 (`upload-flows` apart, each its own database) |
+|---|---|---|
+| 12 | 13.0 | – |
+| 16 | 10.7 | 10.5 |
+| 20 | 10.4 | 9.2 |
+| 22 | 10.3 | 8.6 (33 jobs) |
+| 28 | 10.4 | 7.8 (39 jobs) |
+
+Past 16 the working hours (≈390–440 s of tests a width, `upload-flows` ≈265 of it) are the longest jobs; past 22 + 6 the speed A/B (≈8 min) is. To build it: set `REGULAR_SHARDS` (top of `ci.yml`), and split the working hours in the `changes` job's matrix after an order check. GitHub Pro's price is not on its public pages; the account's billing page shows it.
+
 ## State
 Shard split merged (#235). The walk's sign-in fix is on `ci-speedup-docs` (advisor push approval, then its PR run); then one walk dispatch (`also=smoke`) proves it. See the PROGRESS row.

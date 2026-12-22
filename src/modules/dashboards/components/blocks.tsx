@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { type ApprovalWaiting, CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { KeptDetails } from "@/core/ui/composites/kept-details";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
   APPROVAL_ROW_MIN_H,
@@ -15,10 +16,10 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 /**
  * The dashboards' building blocks (6A: My Day, the Owner's and the Admin's Today). **Server
- * components only**: these screens hold a first-load budget (6.0), so nothing here hydrates; a
- * row is a link (`DrillLink` for a drill-down, a plain `Link` for another tab) and "See all" is a
- * native `<details>` (a view control with no history and no script). Each block has a skeleton of
- * the same rows, heights and columns (ARCHITECTURE §14.1).
+ * components**: these screens hold a first-load budget (6.0), so no row here hydrates; a row is a link
+ * (`DrillLink` for a drill-down, a plain `Link` for another tab) and "See all" is a native `<details>`
+ * whose few lines of script only keep it open for Back (`KeptDetails`; no history). Each block has a
+ * skeleton of the same rows, heights and columns (ARCHITECTURE §14.1).
  */
 
 /** A section: its heading ("Needs you · 3") and its rows. */
@@ -347,9 +348,9 @@ export function QuietTextSkeleton({ width = "w-48" }: { width?: string }) {
 
 /**
  * One card: the first `shown` rows, then the rest behind a native "See all N", the card's last row
- * (decision 6: "5, then See all"; one card since 22 Dec 2026): a view control that opens in place,
- * adds no history and needs no script. It takes a row's height itself, so it comes only when it
- * hides two or more.
+ * (decision 6: "5, then See all"; one card since 22 Dec 2026): a view control that opens in place, adds
+ * no history and is open still when Back returns from one of its rows. It takes a row's height itself, so
+ * it comes only when it hides two or more.
  */
 export function ShowFirst({
   rows,
@@ -374,7 +375,7 @@ export function ShowFirst({
         {first}
       </ul>
       {rest.length > 0 ? (
-        <details className="group border-border border-t" data-slot={`${slot}-more`}>
+        <KeptDetails part={slot} slot={`${slot}-more`} className="group border-border border-t">
           <summary
             className={cn(
               MORE_ROW,
@@ -394,7 +395,7 @@ export function ShowFirst({
           >
             {rest}
           </ul>
-        </details>
+        </KeptDetails>
       ) : null}
     </div>
   );

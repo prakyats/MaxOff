@@ -160,7 +160,8 @@ export async function tapAndBack(
   await shows();
   await page.goBack();
   if (sheet) await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
+  // The same screen; what was open in full on it stands in its address.
+  await expect(page).toHaveURL(new RegExp(`${home}(\\?all=[\\w,-]+)?$`));
   await hydrated(page);
   await expect(target).toBeVisible();
   await expect

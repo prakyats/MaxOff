@@ -45,7 +45,9 @@ a line leaves off is one tap in, with Back to the same place.
 - **First names in these lists** (the last initial only when two people share one); full names one tap in.
 - **The date stands alone under Today's title** on a laptop, as on a phone: "Hello, ‹name›" is gone. My Day keeps it.
 - **Fixed on the way:** on a phone the day's line cut "waiting for approval"; By Admin, Revenue, Thresholds and
-  Notifications opened from Today now go back to Today.
+  Notifications opened from Today now go back to Today; "See all" under Attention stays open when you come back.
+- **A request to change an approved leave says so.** The Owner sees "Change to half day" and which leave it changes; the
+  person sees "Change of leave on 1 Feb – 3 Feb 2027" on the new request. It used to look like one more new request.
 - **When a weak signal or an update loses part of Today,** only that part says so ("Couldn't load 2 leave requests." with
   Try again) and the rest stays. For the Owner's approvals and an Admin's client work the whole screen used to become
   "MaxOff was updated".
@@ -53,7 +55,8 @@ a line leaves off is one tap in, with Back to the same place.
   the column used to be empty. A phone leaves it out, as before.
 
 **What the Crew will notice:** My Day tells them more on each task: who else is on it and the start of the brief. This week
-there no longer repeats the list, and a task they finish leaves it.
+there no longer repeats the list, and a task they finish leaves it. A change they ask for to approved leave says so on
+its own line in Leave.
 
 **After the release, on its own:** nothing runs. No migration.
 

@@ -94,11 +94,12 @@ const HALF_WORDS = { morning: "morning off", afternoon: "afternoon off" } as con
 /**
  * The Owner's Today compact row's first meta line, what and when (owner 2026-10-09): "Leave · Mon
  * 19 – Tue 20 Oct", "Half day · Fri 23 Oct", "Cancel leave · Mon 12 Oct", "Change to half day ·
- * Mon 12 Oct". The dates say how many days, so no count; short enough never to be cut short.
+ * Mon 12 Oct". The dates say how many days, so no count. They come last and are never cut short
+ * (`CompactLine`), so a split day is "½ comp + ½ leave · Thu 31": which half is comp is in the panel.
  */
 export function pendingLeaveDetail(request: PendingLeave, today?: string): string {
   if (request.pair) {
-    return `${pendingPairTitle(request.pair.compHalf)} · ${shortDates(request.startDate, request.endDate, today)}`;
+    return `½ comp + ½ leave · ${shortDates(request.startDate, request.endDate, today)}`;
   }
   const kind =
     request.type === "half_day" && request.creditDays

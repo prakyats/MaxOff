@@ -61,6 +61,16 @@ describe("CompactLine", () => {
     expect(out.split("line-clamp-2")).toHaveLength(2);
   });
 
+  it("lets a person's fact take the lines its day needs, a task's two", () => {
+    const fact = (person: boolean) =>
+      html({ title: "x", detail: "Half day · comp (afternoon off) · Wed 30 Dec", person })
+        .split('data-slot="approval-detail"')[0]!
+        .split("<span")
+        .at(-2);
+    expect(fact(true)).toContain("line-clamp-4");
+    expect(fact(false)).toContain("line-clamp-2");
+  });
+
   it("keeps a date span whole when the fact wraps", () => {
     expect(html({ title: "Meera", detail: "Leave · Thu 24 – Sat 26" })).toContain(
       '<span class="whitespace-nowrap">Thu 24</span>',

@@ -61,7 +61,8 @@ function withoutKind(kind: string | undefined, detail: ReactNode): ReactNode {
  * the name comes first, in full up to two lines, then the fact. The fact is the kind and what
  * ("Leave · Thu 24 – Sat 26"), a deadline ("Due Mon 21 Dec"), and a dot with words ("Waiting 1 day"
  * amber, "17 h late" red). Everything else is one tap in. At very large text (a line under 10 rem)
- * nothing is cut: the words wrap as far as they need.
+ * nothing is cut: the words wrap as far as they need. A person's fact ends in its day, which decides
+ * it, so it is not cut either ("Change to half day · comp (afternoon off) · Wed 30 Dec").
  */
 export function CompactLine({
   kind,
@@ -116,8 +117,10 @@ export function CompactLine({
           <span
             className={cn(
               "text-muted-foreground min-w-0 text-sm break-words @min-[26rem]/line:shrink-0 @min-[26rem]/line:text-right",
-              // Two lines before an ellipsis (owner, v3.4); a refusal is always read in full.
-              !detailError && "line-clamp-2 @max-[10rem]/line:line-clamp-none",
+              // Two lines before an ellipsis (owner, v3.4). A person's name is short and their fact ends
+              // in its day: four lines hold the longest on a 320 px phone. A refusal is read in full.
+              !detailError &&
+                cn(person ? "line-clamp-4" : "line-clamp-2", "@max-[10rem]/line:line-clamp-none"),
               person &&
                 "order-last basis-full @min-[26rem]/line:order-none @min-[26rem]/line:basis-auto",
               // The title keeps its share of the line beside a long fact (a first name needs less).
