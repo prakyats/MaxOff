@@ -202,6 +202,16 @@ describe("request wording", () => {
         request({ original: { type: "half_day", startDate: "2026-10-12", endDate: "2026-10-12" } }),
       ),
     ).toBe("Change of half day on Mon, 12 Oct 2026");
+    // Leave the Owner edited replaces an earlier one as well: the member asked for nothing.
+    expect(
+      leaveKind(
+        request({
+          source: "owner",
+          state: "approved",
+          original: { type: "leave", startDate: "2026-10-12", endDate: "2026-10-14" },
+        }),
+      ),
+    ).toBe("Set by the Owner");
   });
 
   it("shows the Owner's reason on a decision against the member, never on an approval", () => {

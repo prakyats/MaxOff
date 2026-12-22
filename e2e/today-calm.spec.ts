@@ -25,6 +25,7 @@ import {
   type Person,
   PREFIX,
   reviewSheet,
+  tab,
   tapAndBack,
   today,
 } from "./calm-day";
@@ -461,7 +462,8 @@ test.describe("the Owner", () => {
     page,
   }, info) => {
     await clearApprovals();
-    const shoot = await makeTask("new range shoot", [ids.anika, ids.bhavin], at(0, "23:59"), {
+    const crew = [ids.anika, ids.bhavin, ids.chitra];
+    const shoot = await makeTask("new range shoot", crew, at(0, "23:59"), {
       client_id: ids.client,
       event_date: today,
       event_start_at: at(0, "23:00"),
@@ -469,8 +471,15 @@ test.describe("the Owner", () => {
       event_end_at: at(0, "23:59"),
       location: "Temple Road",
     });
-    // Bhavin is on it too, on a half day.
+    // Bhavin is on it too, on a half day; Anika is away from today to the day after tomorrow; Chitra has
+    // asked for today off.
     await away("bhavin", today, "half_day");
+    await away("anika", today, "leave", addISTDays(today, 2));
+    await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: today,
+      end_date: today,
+    });
     await openToday(page, info);
     const team = page.locator('[data-slot^="team-today"]:visible').first();
     const wordsOf = (who: Person) =>
@@ -479,9 +488,17 @@ test.describe("the Owner", () => {
         .locator('[data-slot="team-today-words"]');
     // When, and who booked them (the Admin made it); the type is for a screen reader and on hover.
     const booked = "Shoot / Site Visit 11 – 11:59 pm · booked by Local A";
-    await expect(wordsOf("anika")).toHaveText(booked);
-    // Away and still booked: the line says both.
+    await expect(wordsOf("chitra")).toHaveText(booked);
+    // Away and still booked: the line says both. A request still waiting is the sign beside the name.
     await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);
+    await expect(wordsOf("anika")).toHaveText(`${booked} · on leave`);
+    const asked = team.locator('[data-slot="team-today-line"] [data-slot="leave-waiting"]');
+    await expect(asked).toHaveCount(1);
+    await expect(
+      team
+        .locator(`[data-slot="team-today-line"][data-member="${ids.chitra}"]`)
+        .locator('[data-slot="leave-waiting"]'),
+    ).toBeVisible();
     await expect(team).not.toContainText("Temple Road");
     await tapAndBack(page, team.locator('[data-slot="team-today-calendar"]'), {
       opens: new RegExp(`/calendar\\?view=day&date=${today}$`),
@@ -496,6 +513,12 @@ test.describe("the Owner", () => {
     const event = week.locator('[data-slot="week-row"]').filter({ hasText: "new range shoot" });
     await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("11 pm");
     await expect(event).not.toContainText("Temple Road");
+    // Away for days: today is Team today's, and the week has her from tomorrow, until when.
+    const gone = week
+      .locator(`[data-slot="week-day"][data-date="${addISTDays(today, 1)}"]`)
+      .locator('[data-slot="week-row"][data-kind="leave"]')
+      .filter({ hasText: /^On leave\s*Anika until [A-Z][a-z]{2} \d{1,2}$/ });
+    await expect(gone).toHaveCount(1);
     await tapAndBack(page, event.getByRole("link"), {
       opens: new RegExp(`/tasks/${shoot}$`),
       shows: async () => {
@@ -601,6 +624,14 @@ test.describe("the Owner", () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
     await hydrated(page);
+    // Today tapped again in the bar is the page's own address: the list folds with it, and Back brings
+    // both. The list and the address never say two things.
+    await tab(page, "Today").click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today\?all=today-risk-rows$/);
+    await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     // Folded again, the address is the page's own.
     await summary.click();
     await expect(summary.locator("span:visible")).toHaveText(`See all ${total}`);
@@ -662,7 +693,8 @@ test.describe("an Admin", () => {
     const shoot = await makeTask(
       "new range shoot",
       [ids.anika, ids.bhavin, ids.chitra],
-      at(1, "18:00"),
+      // The shoot's end, as New task sets it: its time says the deadline too.
+      at(1, "13:00"),
       {
         noted: false,
         client_id: ids.client,
@@ -845,9 +877,10 @@ test.describe("the Crew", () => {
     const row = page
       .locator('[data-slot="my-day-group-due_today"]:visible [data-slot="task-row"]')
       .filter({ hasText: "founders day film" });
-    // When, where and for whom, then who is on it too and what to hand in.
+    // When, where and for whom, then who is on it too and what to hand in; a deadline that is not the
+    // shoot's end is said beside its time.
     await expect(row.locator('[data-slot="task-row-meta"]')).toHaveText(
-      `Today · 11 – 11:45 pm · Garden Lane, first floor · ${clientName(info)}`,
+      `Today · 11 – 11:45 pm · due 11:59 pm · Garden Lane, first floor · ${clientName(info)}`,
     );
     const note = row.locator('[data-slot="task-row-note"]');
     await expect(note).toContainText("With Bhavin, Chitra · Two cameras, one on a slider. Film");
@@ -1029,6 +1062,16 @@ test.describe("a block of Today's whose file does not load", () => {
         await expect(approvalRow(page, who).getByRole("button", { name: "Approve" })).toBeEnabled();
       }
       await expect(lost).toHaveCount(0);
+      // Another screen and back, twice over: what Try again brought is kept, nothing to try again.
+      for (const comesBack of [() => page.goBack(), () => tab(page, "Today").click()]) {
+        await tab(page, "Tasks").click();
+        await expect(page).toHaveURL(/\/tasks(\?|$)/);
+        await hydrated(page);
+        await comesBack();
+        await expect(page).toHaveURL(/\/today$/);
+        await expect(approvalRow(page, "Chitra")).toBeVisible();
+        await expect(lost).toHaveCount(0);
+      }
 
       await announcesANewVersion(page, file);
       await clearApprovals();

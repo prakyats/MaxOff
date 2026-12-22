@@ -17,7 +17,7 @@ import {
   APPROVAL_ROW_WORDS,
   APPROVAL_ROW_WRAP,
 } from "@/core/ui/composites/row-metrics";
-import { UNDO_MS } from "@/core/ui/delayed-sends";
+import { onLeaving, UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
@@ -51,12 +51,7 @@ const batch = new RoutineBatch(async (ids) => {
   }
   return { ok: true };
 });
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => batch.flush());
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") batch.flush();
-  });
-}
+if (typeof window !== "undefined") onLeaving(() => batch.flush());
 
 /**
  * The Owner's Today, Needs you (v3.2, one truth spec §A): the routine attendance days (each person

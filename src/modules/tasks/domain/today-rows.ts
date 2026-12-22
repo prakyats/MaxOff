@@ -3,7 +3,7 @@ import { addISTDays, formatIST, formatTime, type ISODate, toISTDate } from "@/co
 import { linkSegments } from "./links";
 import { namedPerson, type PersonNames, type TaskListRow } from "./lists";
 import { activeAssignees, deadlineLabel } from "./task";
-import { namedPeople } from "./upcoming";
+import { dueBesideEvent, namedPeople } from "./upcoming";
 
 /**
  * A task's words on Today (owner 22 Dec 2026, the calm Today). **The Owner's**: its one fact, when it
@@ -31,12 +31,14 @@ export function approvalFact(
 }
 
 /**
- * The Owner's own task due today: a meeting or a shoot says when it starts ("Today, 4:30 pm"; its
- * deadline is when it ends), any other task its deadline ("Due today, 6 pm").
+ * The Owner's own task due today: a meeting or a shoot today says when it starts ("Today, 4:30 pm"),
+ * and its deadline when that is not when it ends ("Today, 10 am · due 6 pm": the notes to send); any
+ * other task its deadline ("Due today, 6 pm").
  */
 export function ownTaskFact(row: Pick<TaskListRow, "dueAt" | "event">, today: ISODate): string {
   const start = row.event?.date === today ? row.event.startAt : null;
-  return start ? `Today, ${formatTime(start)}` : dueFact(row.dueAt, today);
+  if (!start) return dueFact(row.dueAt, today);
+  return [`Today, ${formatTime(start)}`, dueBesideEvent(row, today)].filter(Boolean).join(" · ");
 }
 
 /**

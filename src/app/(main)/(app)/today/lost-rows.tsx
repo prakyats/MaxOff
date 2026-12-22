@@ -90,19 +90,26 @@ export function LostRows<P extends object>({
 /**
  * `Rows` (a `next/dynamic` part the server draws) that keeps the page when its file does not load, on
  * a weak signal or after a deploy (22 Dec 2026): `LostRows` stands in its place, and everything else
- * on Today stays. `load` imports the same component again.
+ * on Today stays. `load` imports the same component again, and what it brought is **kept for the next
+ * visit**: `next/dynamic` remembers its first failure for as long as the app is open, so without it
+ * every return to Today said "Couldn't load" again.
  */
 export function keepsThePage<P extends object>(
   Rows: ComponentType<P>,
   load: () => Promise<ComponentType<P>>,
   { card = false }: { card?: boolean } = {},
 ) {
+  const kept: { Rows: ComponentType<P> } = { Rows };
+  const again = async () => {
+    kept.Rows = await load();
+    return kept.Rows;
+  };
   return function KeptRows(props: P & { missing: string }) {
     return (
       <LostPartBoundary
-        instead={<LostRows missing={props.missing} load={load} props={props} card={card} />}
+        instead={<LostRows missing={props.missing} load={again} props={props} card={card} />}
       >
-        <Rows {...props} />
+        <kept.Rows {...props} />
       </LostPartBoundary>
     );
   };

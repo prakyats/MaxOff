@@ -17,9 +17,13 @@ test("the role's home opens, and the Tasks tab opens Tasks", async ({ page }, in
   await expect(page).toHaveURL(new RegExp(`${HOME}$`));
   await justLooking(page);
 
-  const tasks = page.getByRole("link", { name: "Tasks", exact: true }).filter({ visible: true });
-  if (info.project.name.startsWith("phone")) await tasks.first().tap();
-  else await tasks.first().click();
+  // By the word in it: a count is part of its name, before or after ("1 Tasks 1 waiting").
+  const tasks = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link")
+    .filter({ hasText: "Tasks", visible: true });
+  if (info.project.name.startsWith("phone")) await tasks.tap();
+  else await tasks.click();
   await expect(page).toHaveURL(/\/tasks/);
   await hydrated(page);
   expect(errors, "no script on the page threw").toEqual([]);

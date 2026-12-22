@@ -9,12 +9,13 @@ import { toast } from "sonner";
 import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
 import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
-import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
+import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
 import { openParts, withPart } from "@/core/ui/navigation/open-parts";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
+import { useDelayedSends } from "@/core/ui/use-delayed-sends";
 
 import { ConfirmDialog } from "./confirm-dialog";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
@@ -179,46 +180,29 @@ export function ApprovalGroup<T>({
   });
   useEffect(() => latest.current.onHeld?.(heldHere), [heldHere]);
 
-  // The waiting sends live for as long as the group is on screen. Never lose one: the app going
-  // to the background, being closed, or this screen being left sends it at once.
-  const sends = useRef<DelayedSends | null>(null);
-  useEffect(() => {
-    const current = new DelayedSends((rowId) => {
-      // Sent: Undo can no longer take it back, so its toast goes (a hidden page pauses the
-      // toast's own timer, and it would otherwise offer an Undo that does nothing).
-      toast.dismiss(toastId(rowId));
-      const failed = (message: string) => {
-        setErrors((errors) => ({ ...errors, [rowId]: message }));
-        setHeld((held) => without(held, rowId));
-      };
-      latest.current.approve?.(rowId).then(
-        (result) => {
-          if (!result.ok) {
-            const { title, description } = describeError(result.error);
-            failed(description ?? title);
-            return;
-          }
-          latest.current.onApproved?.(rowId, result.data);
-          latest.current.router.refresh();
-        },
-        // The network, or a page that went away mid-request: never a silent approval.
-        () => failed(`${NETWORK_ERROR_MESSAGE} It was not approved.`),
-      );
-    }, UNDO_MS);
-    sends.current = current;
-    const onHidden = () => {
-      if (document.visibilityState === "hidden") current.flush();
+  // The waiting sends live for as long as the group is on screen, and none is ever lost.
+  const sends = useDelayedSends((rowId) => {
+    // Sent: Undo can no longer take it back, so its toast goes (a hidden page pauses the
+    // toast's own timer, and it would otherwise offer an Undo that does nothing).
+    toast.dismiss(toastId(rowId));
+    const failed = (message: string) => {
+      setErrors((errors) => ({ ...errors, [rowId]: message }));
+      setHeld((held) => without(held, rowId));
     };
-    const onPageHide = () => current.flush();
-    document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("pagehide", onPageHide);
-      current.flush();
-      sends.current = null;
-    };
-  }, []);
+    latest.current.approve?.(rowId).then(
+      (result) => {
+        if (!result.ok) {
+          const { title, description } = describeError(result.error);
+          failed(description ?? title);
+          return;
+        }
+        latest.current.onApproved?.(rowId, result.data);
+        latest.current.router.refresh();
+      },
+      // The network, or a page that went away mid-request: never a silent approval.
+      () => failed(`${NETWORK_ERROR_MESSAGE} It was not approved.`),
+    );
+  });
 
   const waiting = rows.filter((row) => !held.has(row.id));
 
@@ -236,14 +220,14 @@ export function ApprovalGroup<T>({
   function approveOne(row: ApprovalRow) {
     setErrors((current) => omit(current, row.id));
     setHeld((current) => new Set(current).add(row.id));
-    sends.current?.schedule(row.id);
+    sends.schedule(row.id);
     toast(row.approvedLabel, {
       id: toastId(row.id),
       duration: UNDO_MS,
       action: {
         label: "Undo",
         onClick: () => {
-          if (sends.current?.undo(row.id)) {
+          if (sends.undo(row.id)) {
             setHeld((current) => without(current, row.id));
           } else {
             toast("Already sent", { description: "Undo came too late: it was approved." });

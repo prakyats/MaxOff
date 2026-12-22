@@ -240,6 +240,11 @@ export type TaskActions = {
   done: (ActingFor & { again: boolean; completes: boolean }) | null;
   /** Stage ticks, while the task is with its assignees. */
   tick: ActingFor | null;
+  /**
+   * Whose part of the hand-in the viewer handles, in any state, on hold too: files are added, left
+   * out and put back for them. `marksDone` when that is the primary owner's.
+   */
+  handin: ActingFor & { marksDone: boolean };
   /** The review step the viewer decides, if any. */
   review: "admin" | "owner" | null;
   /** The Owner past a waiting Admin step: remove the approver, then decide (4A mechanics 5). */
@@ -290,6 +295,13 @@ export function taskActions(
       ? { onBehalfOf: coordinated[0].memberId }
       : null;
 
+  // The primary owner's coordinator hands in for them even when on the task too, as for Done below.
+  const handinFor = coordinated.some((a) => a.memberId === task.primaryOwnerId)
+    ? task.primaryOwnerId
+    : own
+      ? null
+      : (coordinated[0]?.memberId ?? null);
+
   const note: ActingFor[] = [];
   if (!final) {
     if (own && own.acknowledgedAt === null) note.push({ onBehalfOf: null });
@@ -332,6 +344,10 @@ export function taskActions(
     start: task.state === "todo" && !held ? worker : null,
     done,
     tick: locked ? null : worker,
+    handin: {
+      onBehalfOf: handinFor,
+      marksDone: (handinFor ?? viewer.id) === task.primaryOwnerId,
+    },
     review,
     takeOver:
       viewer.role === "owner" && task.state === "submitted" && task.approvingAdminId !== null,

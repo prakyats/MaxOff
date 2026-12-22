@@ -116,14 +116,19 @@ export async function late(id: string, days: number, clock = "18:00"): Promise<v
   });
 }
 
-/** One of the three on approved leave, or a half day, on `date`; taken off again after each test. */
-export async function away(who: Person, date: string, type: "leave" | "half_day" = "leave") {
+/** One of the three on approved leave, or a half day, from `date`; taken off again after each test. */
+export async function away(
+  who: Person,
+  date: string,
+  type: "leave" | "half_day" = "leave",
+  until: string = date,
+) {
   await serviceInsert("leave_requests", {
     member_id: ids[who],
     type,
     state: "approved",
     start_date: date,
-    end_date: date,
+    end_date: until,
     source: "form",
     decided_at: systemClock().toISOString(),
     decided_by: await memberIdOf(owner.email),
@@ -187,6 +192,10 @@ export async function expectSteady(page: Page, slot: string): Promise<void> {
   const { firstFlush, allIn } = await streamedHeights(page, "/today", slot);
   expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
 }
+
+/** A tab in the bar (the sidebar on a laptop). */
+export const tab = (page: Page, name: string) =>
+  page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
 
 /** An approval row by its name (`CompactLine`'s title). */
 export const approvalRow = (page: Page, title: string) =>

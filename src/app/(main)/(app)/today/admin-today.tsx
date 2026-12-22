@@ -278,7 +278,8 @@ export async function AdminToday({
       events,
       due: ownDue,
     }),
-    leave: ownLeaveDays(viewer.id, ownLeave, { from: today, to: last }),
+    // One day past the week, so leave that goes on after it says so (`weekBlocks`).
+    leave: ownLeaveDays(viewer.id, ownLeave, { from: today, to: addISTDays(last, 1) }),
     nameOf: () => "You",
     today,
     selfId: viewer.id,

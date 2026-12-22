@@ -33,13 +33,17 @@ export const REVENUE_GLANCE_FIGURES = "grid min-w-0 flex-1 basis-48 grid-cols-1 
 export const REVENUE_SECTION = "flex min-w-0 flex-col gap-2";
 /**
  * The locked design's bar row (`.hb`, v3.12): on a phone the name and the figure on one line and
- * the bar under them; on a laptop name · bar · figure in one line (260 px · the rest · 110 px).
+ * the bar under them; from `xl` name · bar · figure in one line (260 px · the rest · the figure).
  * By category's rows and each By client card's head.
+ * The figure's column holds "₹99,99,999 of ₹99,99,999" and grows with a longer one, so an amount is
+ * never cut: at the drawn 110 px the card's edge took its last digits from ₹1 lakh on (22 Dec 2026).
+ * Between `lg` and `xl` the page has two columns and this card no room for three cells (the bar was
+ * 12 px at 1024), so the row stays as on a phone there.
  */
 export const REVENUE_HB =
-  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_110px] lg:gap-x-4 lg:px-5";
-/** The bar's place in `REVENUE_HB`: its own line on a phone, the middle column on a laptop. */
-export const REVENUE_HB_BAR = "col-span-full lg:col-span-1 lg:col-start-2 lg:row-start-1";
+  "grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2.5 xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(10rem,max-content)] xl:gap-x-4 xl:px-5";
+/** The bar's place in `REVENUE_HB`: its own line below `xl`, the middle column from there. */
+export const REVENUE_HB_BAR = "col-span-full xl:col-span-1 xl:col-start-2 xl:row-start-1";
 /** The thin achieved bar (8 px track, the potential mark 2 × 14 px). */
 export const REVENUE_BAR = "bg-neutral-soft relative block h-2 w-full rounded-full";
 /** The page under the filter (v3.12, `.two13`): one column on a phone, 1.5 : 1 on a laptop. */
