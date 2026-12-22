@@ -26,8 +26,14 @@ export type Hold<T> = {
 };
 
 export function createHold<T>(options: {
-  /** The wait is over: these start again. */
+  /** The wait is over: these start again, in this order. */
   release: (items: readonly T[]) => void;
+  /**
+   * The server has this file already: it asked before the hold began. Those start again first. The
+   * server counts them as on their way and takes six at a time from one person, so a file it has not
+   * seen, asked for before them, is refused for good (22 Dec 2026: 20 photos, 14 "Not added").
+   */
+  known?: (key: string) => boolean;
   /** The reason came or went (the band above the files). */
   onChange: () => void;
   now?: () => number;
@@ -40,7 +46,11 @@ export function createHold<T>(options: {
 
   function end(): void {
     held = null;
-    const back = [...items.values()];
+    const known = options.known ?? (() => false);
+    const all = [...items];
+    const back = [...all.filter(([key]) => known(key)), ...all.filter(([key]) => !known(key))].map(
+      ([, item]) => item,
+    );
     items.clear();
     options.onChange();
     if (back.length > 0) options.release(back);

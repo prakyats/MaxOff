@@ -155,6 +155,7 @@ function storeFor(taskId: string, onBehalfOf: string | null): Store {
         for (const item of items) markHeld(taskId, item.key, false);
         store.engine.add(items);
       },
+      known: (key) => store.fileOf.has(key),
       // The band above the files is drawn from the rows' own store.
       onChange: () => {
         store.rows = new Map(store.rows);

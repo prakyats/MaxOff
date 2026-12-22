@@ -48,6 +48,19 @@ describe("a hand-in Google refuses for now", () => {
     }
   });
 
+  it("starts the files the server already has first, each group in its own order", () => {
+    const released: string[][] = [];
+    const held = createHold<string>({
+      release: (items) => released.push([...items]),
+      onChange: () => undefined,
+      known: (key) => ["1", "2", "3"].includes(key),
+    });
+    // The first answer began the hold; 4 and 5 joined it before 2 and 3 had theirs.
+    for (const key of ["1", "4", "5", "2", "3"]) held.add(key, key, "daily_limit");
+    vi.advanceTimersByTime(15 * MINUTE);
+    expect(released).toEqual([["1", "2", "3", "4", "5"]]);
+  });
+
   it("starts from the short wait again once Google has taken a file", () => {
     const { it: held, released } = hold();
     held.add("a", "a", "daily_limit");
