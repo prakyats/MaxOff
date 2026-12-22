@@ -15,6 +15,7 @@ import type { LinkFiles, ListedFile, ReceivedByLink } from "@/modules/handin";
 import { FileRows } from "@/modules/handin/components/file-rows";
 import { type Files, useDriveCheck, useFiles } from "@/modules/handin/components/use-files";
 import type { UploadCard } from "@/modules/uploads";
+import { useTakesSolid } from "@/modules/tasks/components/task-view";
 import { LinkRow, SenderRows } from "@/modules/uploads/components/link-rows";
 import { useUploadLink } from "@/modules/uploads/components/use-upload-link";
 
@@ -46,6 +47,9 @@ export type EarlierVersion = {
 
 export type UploadsCardProps = {
   taskId: string;
+  viewerId: string;
+  /** The version in view: the one being worked on, or the last one handed in. */
+  inView: number;
   role: MemberRole;
   /** Every file in full: whoever does the task's work, and the Crew. The others see names. */
   full: boolean;
@@ -72,7 +76,13 @@ export type UploadsCardProps = {
     inView: boolean;
     /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
     senders: string[] | null;
+    /** What of it was handed in with that version; null while the version is still open. */
+    handedIn: { files: number; bytes: number } | null;
+    /** Those of the version in view that came too late for it, or are to be done again. */
+    toSay: ListedFile[];
   } | null;
+  /** The end of the upload link may be the page's one solid button (ADR-0015). */
+  solid: boolean;
   /** Whom the end of the upload link tells, short; null when that is the viewer. */
   tell: string | null;
   viewerName: string | null;
@@ -109,12 +119,16 @@ export function UploadsCard(props: UploadsCardProps) {
   const folderInput = useRef<HTMLInputElement>(null);
   const files = useFiles({
     taskId,
+    version: props.inView,
+    viewerId: props.viewerId,
     onBehalfOf: props.onBehalfOf,
     listed: props.files,
+    open,
     mayAdd: ways.files,
   });
   const link = useUploadLink({
     taskId,
+    mine: props.link !== null,
     initial: props.link?.card ?? null,
     readAt: props.link?.readAt ?? 0,
     inView: props.link?.inView ?? false,
@@ -128,15 +142,24 @@ export function UploadsCard(props: UploadsCardProps) {
   useDriveCheck(taskId, props.checks);
 
   const live = open && link.live !== null;
+  // Every sender has finished, so the end of the link can be done: the page's one solid button while
+  // the viewer has no step of their own (the chat's Send gives way beside it).
+  const ending = live && link.allSent && tell !== null;
+  useTakesSolid(ending && props.solid);
   const linkFailed = props.link !== null && link.card === null;
   /** Only the upload link: it has its own row, and no Add more. */
   const linkOnly = ways.link && !ways.files;
   const leftOut = props.files.filter((file) => file.state === "left_out");
-  const inDrive = files.rows.filter((row) => row.status === "in");
-  const count = inDrive.length + link.senders.reduce((sum, one) => sum + one.filesDone, 0);
-  const bytes =
-    inDrive.reduce((sum, row) => sum + row.size, 0) +
-    link.senders.reduce((sum, one) => sum + one.bytesDone, 0);
+  /** Of the left out, those the card itself still speaks of. */
+  const outRow = open || leftOut.some((file) => file.canRetry) ? leftOut.length : 0;
+  // A file that came after the hand-in is listed, not counted.
+  const inDrive = files.rows.filter((row) => row.status === "in" && !row.afterHandin);
+  const byLink = props.link?.handedIn ?? {
+    files: link.senders.reduce((sum, one) => sum + one.filesDone, 0),
+    bytes: link.senders.reduce((sum, one) => sum + one.bytesDone, 0),
+  };
+  const count = inDrive.length + byLink.files;
+  const bytes = inDrive.reduce((sum, row) => sum + row.size, 0) + byLink.bytes;
 
   const openPanel = () => setPanel(true);
   const pickFiles = () => filesInput.current?.click();
@@ -161,7 +184,7 @@ export function UploadsCard(props: UploadsCardProps) {
 
   const empty =
     files.rows.length === 0 &&
-    leftOut.length === 0 &&
+    outRow === 0 &&
     link.senders.length === 0 &&
     !live &&
     !linkFailed &&
@@ -191,7 +214,7 @@ export function UploadsCard(props: UploadsCardProps) {
           <span className="text-sm" data-slot={held ? "uploads-held" : undefined}>
             {held ? <HeldLine held={held} /> : emptyWords(ways)}
           </span>
-          {held ? null : (
+          {held || !(ways.files || ways.link) ? null : (
             <span className="flex min-w-0 items-center gap-4 max-md:contents">
               {ways.files && !ways.link ? <PickFolder onClick={pickFolder} /> : null}
               <Button
@@ -267,12 +290,12 @@ export function UploadsCard(props: UploadsCardProps) {
                 line={received.more ? "More are coming" : null}
               />
             ) : null}
-            {open && leftOut.length > 0 ? (
+            {outRow > 0 ? (
               <QuietRow
                 slot="uploads-left-out"
                 mark={<XIcon className="size-4" />}
-                name={<span className="text-muted-foreground">{leftOut.length} left out</span>}
-                label={`${leftOut.length} left out`}
+                name={<span className="text-muted-foreground">{outRow} left out</span>}
+                label={`${outRow} left out`}
                 onOpen={openPanel}
               />
             ) : null}
@@ -299,10 +322,15 @@ export function UploadsCard(props: UploadsCardProps) {
               <HeldLine held={held} />
             </Foot>
           ) : null}
-          {/* The one thing to do, only once it can be done: every sender has finished. */}
-          {live && link.allSent && tell ? (
+          {/* The one thing to do, only once it can be done. */}
+          {ending ? (
             <div className="border-border border-t px-4 py-3" data-slot="uploads-all-sent">
-              <Button variant="strong" opens className="h-11 max-md:w-full md:h-8" onClick={stop}>
+              <Button
+                variant={props.solid ? "strong" : "secondary"}
+                opens={props.solid}
+                className="h-11 max-md:w-full md:h-8"
+                onClick={stop}
+              >
                 Stop link, tell {tell}
               </Button>
             </div>
@@ -347,6 +375,7 @@ export function UploadsCard(props: UploadsCardProps) {
             earlier,
             received,
             link,
+            byLinkToSay: props.link?.toSay ?? [],
             owner,
             network: props.network,
             viewerName: props.viewerName,
@@ -382,7 +411,7 @@ function Head({
           <span className="text-muted-foreground ml-0.5 font-normal">v{version}</span>
         ) : null}
       </h2>
-      <span className="ml-auto flex items-center gap-4">
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4">
         {folder ? (
           <a
             href={folder}

@@ -23,7 +23,7 @@ describe("the empty card names the choice, or lets the one button speak", () => 
     ],
     ["the Owner, not on the task", choices({ link: shown }), "No files yet."],
   ])("%s", (_, given, words) => {
-    expect(emptyWords(waysOf(given))).toBe(words);
+    expect(emptyWords(waysOf(given, "connected"))).toBe(words);
   });
 });
 
@@ -54,6 +54,22 @@ describe("one quiet line where the button would be", () => {
     expect(heldWords({ ...base, managesDrive: true, choices: given, drive: "never" })?.link).toBe(
       "Connect",
     );
+  });
+
+  it("says it to the Owner too where only the upload link is theirs, and offers no way meanwhile", () => {
+    // The database takes a link while Drive waits to be reconnected; nobody could send with it.
+    const given = choices({ link: shown });
+    expect(waysOf(given, "needs_reconnect")).toEqual({ files: false, link: false });
+    expect(waysOf(given, "connected")).toEqual({ files: false, link: true });
+    expect(
+      heldWords({
+        ...base,
+        managesDrive: true,
+        working: false,
+        choices: given,
+        drive: "needs_reconnect",
+      })?.link,
+    ).toBe("Reconnect");
   });
 
   it("tells whoever did the work how to add more after Mark done, and nobody else", () => {

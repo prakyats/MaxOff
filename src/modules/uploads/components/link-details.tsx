@@ -10,7 +10,7 @@ import { Button } from "@/core/ui/primitives/button";
 import type { UploadCardUploader } from "../domain/card";
 import { senderFacts, senderWord, stoppedLine, uploaderProgress } from "../domain/card-view";
 
-import { senderTone } from "./link-rows";
+import { copyWord, senderTone } from "./link-rows";
 import type { UploadLink } from "./use-upload-link";
 
 /**
@@ -66,7 +66,7 @@ export function LinkDetails({
               onClick={() => void link.copy()}
             >
               <CopyIcon aria-hidden />
-              {link.copied ? "Copied" : "Copy link"}
+              {copyWord(link)}
             </Button>
           ) : null
         }

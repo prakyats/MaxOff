@@ -29,14 +29,21 @@ export type AddingView = {
   hold: HoldReason | null;
 };
 
-export type Adding = {
+/**
+ * Whose files, and for what: a version's stay with it, so the next one starts empty, and so does the next
+ * person to sign in on this device.
+ */
+export type Whose = {
   taskId: string;
+  version: number;
+  viewerId: string;
   /** The freelancer the files are added for, when the viewer hands in for them. */
   onBehalfOf: string | null;
+};
+
+export type Adding = Whose & {
   files: Map<string, SendingFile>;
   items: Map<string, UploadItem>;
-  /** The server's id of a file, to its key. */
-  keyOf: Map<string, string>;
   /** Keys left out before the server knew them: left out there as soon as it does. */
   leftOut: Set<string>;
   leaving: Set<string>;
@@ -50,20 +57,19 @@ export type Adding = {
 };
 
 const NOTHING: AddingView = { files: new Map(), leaving: new Set(), hold: null };
-/** One per task, and per freelancer added for. */
-const tasks = new Map<string, Adding>();
-const idOf = (taskId: string, onBehalfOf: string | null) => `${taskId}:${onBehalfOf ?? ""}`;
+const all = new Map<string, Adding>();
+const idOf = ({ taskId, version, viewerId, onBehalfOf }: Whose) =>
+  [taskId, version, viewerId, onBehalfOf ?? ""].join(":");
 
-export function addingFor(taskId: string, onBehalfOf: string | null): Adding {
-  const id = idOf(taskId, onBehalfOf);
-  const existing = tasks.get(id);
+export function addingFor(whose: Whose): Adding {
+  const id = idOf(whose);
+  const existing = all.get(id);
   if (existing) return existing;
+  forgetFinished();
   const adding: Adding = {
-    taskId,
-    onBehalfOf,
+    ...whose,
     files: new Map(),
     items: new Map(),
-    keyOf: new Map(),
     leftOut: new Set(),
     leaving: new Set(),
     hold: null,
@@ -73,22 +79,30 @@ export function addingFor(taskId: string, onBehalfOf: string | null): Adding {
     listeners: new Set(),
     settled: new Set(),
   };
-  tasks.set(id, adding);
+  all.set(id, adding);
   return adding;
 }
 
-export function useAdding(taskId: string, onBehalfOf: string | null): AddingView {
+/** Nobody is looking at it and every file of it is in Drive: the page's own list has them. */
+function forgetFinished(): void {
+  for (const [id, adding] of all) {
+    const over = [...adding.files.values()].every((file) => file.send.state === "done");
+    if (over && adding.listeners.size === 0 && adding.leaving.size === 0) all.delete(id);
+  }
+}
+
+export function useAdding(whose: Whose): AddingView {
   const subscribe = useCallback(
     (onChange: () => void) => {
-      const adding = addingFor(taskId, onBehalfOf);
+      const adding = addingFor(whose);
       adding.listeners.add(onChange);
       return () => adding.listeners.delete(onChange);
     },
-    [taskId, onBehalfOf],
+    [whose],
   );
   return useSyncExternalStore(
     subscribe,
-    () => tasks.get(idOf(taskId, onBehalfOf))?.view ?? NOTHING,
+    () => all.get(idOf(whose))?.view ?? NOTHING,
     () => NOTHING,
   );
 }
@@ -122,7 +136,6 @@ export function setSend(adding: Adding, key: string, send: SendState): void {
 export function setId(adding: Adding, key: string, id: string): void {
   const file = adding.files.get(key);
   if (!file || file.id === id) return;
-  adding.keyOf.set(id, key);
   adding.files.set(key, { ...file, id });
   publish(adding);
 }
@@ -195,7 +208,6 @@ export function addFiles(
     }
     // Picked again after it ended: nothing of its last try is carried over.
     adding.leftOut.delete(key);
-    if (before?.id) adding.keyOf.delete(before.id);
     const item: UploadItem = { key, file, relativePath };
     adding.items.set(key, item);
     adding.files.set(key, {
@@ -244,6 +256,13 @@ export function stopSending(adding: Adding, key: string): void {
   setSend(adding, key, { state: "refused", refused: "left_out" });
 }
 
+/** It wasn't left out after all (MaxOff couldn't be reached): it goes on from where it was. */
+export function carryOn(adding: Adding, key: string, before: SendState): void {
+  const wasComing = ["waiting", "uploading", "paused"].includes(before.state);
+  if (wasComing && adding.items.has(key)) sendAgain(adding, [key]);
+  else setSend(adding, key, before);
+}
+
 /** A file the server has not answered for yet: nothing was sent, so it just goes. */
 export function dropUnknown(adding: Adding, key: string): void {
   adding.leftOut.add(key);
@@ -255,4 +274,14 @@ export function setLeaving(adding: Adding, id: string, on: boolean): void {
   if (on) adding.leaving.add(id);
   else adding.leaving.delete(id);
   publish(adding);
+}
+
+/**
+ * The page's own list has them as left out now, so this device forgets that it did it: put back from
+ * another device, they show here again.
+ */
+export function settleLeaving(adding: Adding, leftOut: Iterable<string>): void {
+  let any = false;
+  for (const id of leftOut) any = adding.leaving.delete(id) || any;
+  if (any) publish(adding);
 }

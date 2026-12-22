@@ -43,6 +43,8 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - **`uploads-window.tsx`**: the button's question, "Where are the files now?", and the link's own step. One way left: no question, the button is that way and starts at once.
 - **`uploads-panel.tsx`**: everything the card leaves out, one tap in. **`uploads-questions.tsx`**: ✕'s question, and Stop link's with its tick.
 - **One row, one ✕ from the pick to Drive** (`modules/handin/domain/rows.ts`): this device's list and the server's are joined by the file, never one swapped for the other. `e2e/handin.spec.ts` holds a finger on ✕ while a notice re-reads the page.
+- **What this device is sending belongs to one version and one person** (`modules/handin/components/adding.ts`): the next version starts empty, and so does the next person to sign in on the same device.
+- **One solid button per page:** the page says whether the card may have it (`solid`, true while the page has no next step of its own).
 - The two old cards are gone (`handin-card`, `handin-adder`, `uploads-card` in their modules, and what only they used).
 - **Settings → Task types: "Takes files"** ("Has hand-in" before), "no files" on the row. The column stays `has_handin`.
 
@@ -53,8 +55,11 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - Two people asking for the link at once: the second finds the task's one link.
 - **On a task whose link's end would tell the person themselves, Stop link only stops the link** (before, "Received, mark Done" did both). Mark done is beside it, and stops the link too.
 - "Make a new link" for a working link is gone from the screen: Stop link, then Create an upload link. The database's `upload_link_renew` stays, used for a link made with an older key.
+- A ✕ whose call never reached MaxOff says so in its question, and the file goes on meanwhile (before: it was left hanging).
+- A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
+- A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
 
-**Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs` and `e2e/guide-shots.ts` use the new card.
+**Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
 
 **For c2** (a pasted Drive link): one more row in the window, one more kind of row on the card and in the panel. `UploadWays` and `heldWords` already take a third way.
 

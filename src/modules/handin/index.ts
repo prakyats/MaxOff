@@ -8,10 +8,7 @@
 export {
   cleanFileName,
   cleanRelativePath,
-  isRiskyName,
   openVersion,
-  sameFileKey,
-  typeLabel,
   handinFolderPath,
   versionFolderName,
 } from "./domain/files";
@@ -29,6 +26,7 @@ export {
   checkHandinInDrive,
   failHandinFile,
   finishHandinFile,
+  leaveOutHandinFile,
   readHandinVersions,
   reportHandinProgress,
   startHandinFile,

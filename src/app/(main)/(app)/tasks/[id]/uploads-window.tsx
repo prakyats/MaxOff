@@ -110,7 +110,9 @@ function Steps({
                 <>
                   On this <span className="md:hidden">phone</span>
                   <span className="hidden md:inline">computer</span>.
-                  {cantOpen ? ` The ${ROLE_LABELS.staff} can't open them.` : null}
+                  {cantOpen ? (
+                    <span className="block">{`The ${ROLE_LABELS.staff} can't open them.`}</span>
+                  ) : null}
                 </>
               }
               // At the row's far end, so a tap on "Upload files" never opens a folder.
@@ -256,7 +258,14 @@ function LinkStep({
       <ActionStatus action={ready ? copying : making} />
       <DialogFooter className={onBack ? "max-md:grid max-md:grid-cols-2" : undefined}>
         {onBack ? (
-          <Button type="button" variant="secondary" data-slot="uploads-back" onClick={onBack}>
+          // Its own way out of the step: the step's history entry goes with it (ARCHITECTURE §14.2 a).
+          <Button
+            type="button"
+            variant="secondary"
+            data-slot="uploads-back"
+            data-dismiss=""
+            onClick={onBack}
+          >
             Back
           </Button>
         ) : null}
