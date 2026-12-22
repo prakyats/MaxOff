@@ -15,7 +15,7 @@
  *   stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `add/:json` (a file or folder already there), `remove/:id` (and `unremove/:id`),
+ * twice), `add/:json` (a file or folder already there), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
@@ -205,7 +205,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|remove|unremove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -216,7 +216,6 @@ const server = createServer(async (req, res) => {
       files.set(file.id, { ...file, md5: "", trashed: false });
     }
     if (what === "remove") removed.add(arg!);
-    if (what === "unremove") removed.delete(arg!);
     if (what === "trash") {
       const file = files.get(arg!);
       if (file) file.trashed = true;

@@ -343,10 +343,15 @@ export async function driveFilesSeen(input: {
   return seen ?? new Map();
 }
 
-/** What Drive holds under the id is not the file the row records (or nothing): it was left alone. */
+/**
+ * What Drive holds under the id is not the file the row records: it was left alone. `gone`: the
+ * account that held it has nothing there any more (deleted, or its 30 days in the trash are over).
+ */
 export class NotTheRecordedFileError extends Error {
-  constructor() {
-    super("The file in Drive is not the one recorded here.");
+  constructor(readonly gone: boolean) {
+    super(
+      gone ? "The file is no longer in Drive." : "The file in Drive is not the one recorded here.",
+    );
     this.name = "NotTheRecordedFileError";
   }
 }
@@ -362,6 +367,8 @@ export async function driveSetTrashed(input: {
   orgId: string;
   driveFileId: string;
   recorded: RecordedFile;
+  /** The Google account the file was made on: only that one's "not found" means gone. */
+  accountId: string;
   trashed: boolean;
   fetchImpl: Fetch;
   now: Date;
@@ -371,7 +378,11 @@ export async function driveSetTrashed(input: {
     { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
     async (connection) => {
       const facts = await fileFacts(input.fetchImpl, connection.accessToken, input.driveFileId);
-      if (!isRecordedFile(facts, input.recorded)) throw new NotTheRecordedFileError();
+      if (!isRecordedFile(facts, input.recorded)) {
+        throw new NotTheRecordedFileError(
+          facts === null && connection.accountId === input.accountId,
+        );
+      }
       await setTrashed(input.fetchImpl, connection.accessToken, {
         fileId: input.driveFileId,
         trashed: input.trashed,
