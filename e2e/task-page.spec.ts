@@ -901,8 +901,8 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     const own = chat.locator('[data-slot="task-comment"][data-own="true"]');
     const hint = chat.locator('[data-slot="composer-hint"]');
     await expect(box).toBeVisible();
-    // The design gate (23 Oct): "Message <first name>…" on one line, in the sample's raised bar.
-    await expect(box).toHaveAttribute("placeholder", /^Message [^\s…]+…$/);
+    // Whom it reaches (22 Dec 2026), on one line, in the sample's raised bar.
+    await expect(box).toHaveAttribute("placeholder", "Message everyone on this task…");
     expect((await box.boundingBox())?.height ?? 0, "one line").toBeLessThanOrEqual(48);
     const surfaces = await chat
       .locator('[data-slot="task-chat-composer-row"]')
@@ -913,6 +913,15 @@ test.describe("Chat and the unread comments (decision 28)", () => {
     expect(surfaces[0], "the bar is raised above the field").not.toBe(surfaces[1]);
 
     if (phone(page)) {
+      // Large text leaves no room for all of it on one line: the short words, and back.
+      const text = (size: string) =>
+        page.evaluate((to) => {
+          document.documentElement.style.fontSize = to;
+        }, size);
+      await text("150%");
+      await expect(box).toHaveAttribute("placeholder", "Message the task…");
+      await text("");
+      await expect(box).toHaveAttribute("placeholder", "Message everyone on this task…");
       // Touch: Enter is a new line and never sends; Send sends. No hint.
       expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
       await box.click();
