@@ -101,7 +101,7 @@ Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce t
 
 **Found on the walk and on today's `main`, and fixed**
 - As the Admin's Approve window closed, its words changed to the Owner's ("This is the final approval"). A reviewer's window now keeps what it was asked about until it is gone.
-- With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes with the connection (`e2e/stale-chunk.spec.ts`).
+- With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes by itself a few seconds later (`e2e/stale-chunk.spec.ts`).
 
 **For whoever merges**
 - What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
