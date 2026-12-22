@@ -142,9 +142,9 @@ begin
     continue when l.id is null;
     v_count := v_count + 1;
     if app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
-      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id) || app.org_owner_id(l.org_id),
-        'drive_link_stuck', 'A copy has stopped: ' || v_title,
-        'Files from a pasted Drive link have not moved for 30 minutes. Tap Try again on the link; the task can be marked done without them.');
+      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
+        'drive_link_stuck', 'Copying has stopped: ' || v_title,
+        'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');
     end if;
   end loop;
   return v_count;
@@ -550,14 +550,17 @@ as $$
     'mine', l.pasted_by = p_viewer, 'started', l.started_at is not null, 'done_at', l.done_at, 'stuck', l.stuck_at is not null,
     -- When it carries on by itself: Google's limit, an original still changing, a closed link looked at again.
     'resumes_at', case when l.problem in ('busy', 'daily_limit', 'arriving', 'copy_off') or l.state = 'private' then l.next_at end,
-    'files', l.files_total, 'folders', l.folders_total, 'bytes', l.bytes_total,
+    -- While it is being counted: how many were found so far.
+    'files', case when l.state = 'counting' then (select count(*) from public.drive_link_items i where i.link_id = l.id and i.kind <> 'folder')
+                  else l.files_total end,
+    'folders', l.folders_total, 'bytes', l.bytes_total,
     'files_copied', l.files_copied, 'bytes_copied', l.bytes_copied,
     'files_refused', l.files_refused, 'files_owned', l.files_owned, 'not_open', l.not_open,
     -- After the hand-in: counted apart, "Arrived after hand-in".
     'files_late', case when l.submission_id is not null then l.files_copied - coalesce(l.files_handed_in, 0)
                        when not p_open then l.files_copied else 0 end,
-    'fits', case when l.state = 'ready' then coalesce(l.bytes_total <= app.drive_room(l.org_id), true) end,
-    'today', case when l.state = 'ready' then l.bytes_total <= app.drive_copy_left(l.org_id) end,
+    'fits', case when l.state = 'ready' then coalesce(c.to_copy <= app.drive_room(l.org_id), true) end,
+    'today', case when l.state = 'ready' then c.to_copy <= app.drive_copy_left(l.org_id) end,
     'left_out_at', l.left_out_at, 'left_out_by', l.left_out_by, 'trashed_at', l.trashed_at, 'cleanup', l.cleanup,
     'cleanup_failed', l.cleanup_failed_at is not null,
     -- Not in Drive any more, or moved out of the task's folder by hand: MaxOff leaves it where it is.
@@ -566,20 +569,27 @@ as $$
     'redo', exists (select 1 from public.handin_redo r where r.drive_link_id = l.id),
     'redone_in', (select max(r.redone_in) from public.handin_redo r where r.drive_link_id = l.id),
     'moved_earlier', exists (select 1 from public.handin_redo r where r.drive_link_id = l.id and r.moved_at is not null),
-    'can_start', c.may and l.started_at is null and l.state in ('checking', 'counting', 'ready', 'private'),
+    -- Also ahead of time: while a stranger can't open it or its owner has copying off, it starts once it is allowed.
+    'can_start', c.may and l.started_at is null and (l.state in ('checking', 'counting', 'ready', 'private')
+                                                     or (l.state = 'failed' and l.problem = 'copy_off' and l.next_at is not null)),
     'can_leave_out', c.may and l.state <> 'left_out',
     'can_put_back', c.may and l.state = 'left_out' and l.cleanup is null and (l.drive_id is null or l.trashed_at is not null)
       and not exists (select 1 from public.drive_links o where o.task_id = l.task_id and o.version = l.version and o.source_id = l.source_id
                       and o.state <> 'left_out'),
-    'can_retry', c.may and (l.state in ('private', 'failed', 'partly') or l.stuck_at is not null
-                            or (l.state = 'left_out' and l.cleanup is not null and l.cleanup_failed_at is not null)),
+    'can_retry', (c.may and (l.state in ('private', 'failed', 'partly') or l.stuck_at is not null
+                             or (l.state = 'left_out' and l.cleanup is not null and l.cleanup_failed_at is not null)))
+      -- No room: the Owner was told, so it is his too.
+      or (p_open and l.submission_id is null and l.state = 'failed' and l.problem = 'no_room' and p_viewer = app.org_owner_id(l.org_id)),
     -- The pasted address goes to whoever pasted it, the Owner and the task's Admins; the copy's id to the last two.
     'source_id', case when p_reviewer or l.pasted_by = p_viewer then l.source_id end,
     'source_key', case when p_reviewer or l.pasted_by = p_viewer then l.source_key_sealed end,
     'drive_id', case when p_reviewer and l.state <> 'left_out' then l.drive_id end)
     order by l.pasted_at, l.id), '[]'::jsonb)
   from public.drive_links l
-  cross join lateral (select p_open and p_part and l.submission_id is null and (l.pasted_by = p_viewer or p_marks_done) as may) c
+  cross join lateral (select p_open and p_part and l.submission_id is null and (l.pasted_by = p_viewer or p_marks_done) as may,
+                             -- What there is to copy, without what can't be: as app.drive_link_next asks for room.
+                             case when l.state = 'ready' then (select coalesce(sum(i.size_bytes), 0) from public.drive_link_items i
+                                                               where i.link_id = l.id and i.kind <> 'folder' and i.state = 'waiting') end as to_copy) c
   where l.task_id = p_task_id and l.version = p_version;
 $$;
 revoke all on function app.drive_links_read(uuid, integer, uuid, boolean, boolean, boolean, boolean) from public, anon, authenticated;

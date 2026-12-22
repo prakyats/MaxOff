@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(93);
+select plan(102);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -488,13 +488,29 @@ select pg_temp.pastes('mixed', 'crew2', 'half');
 select pg_temp.holds('mixed');
 select pg_temp.reports('mixed', 'looked', $q$'{"kind": "folder", "name": "Mixed"}'$q$);
 select pg_temp.lists('mixed', 'mixed', array['ok.mp4:file:10', 'locked.mp4:file:20', 'link:shortcut'], '{"locked.mp4": {"can_copy": false}}', 4);
+select is((select row(x ->> 'state', x ->> 'files')::text from pg_temp.row('crew2', 'half', 'mixed') x), row('counting', '3')::text, 'while it is counted: how many so far');
 select pg_temp.next('mixed');
 select is((select row(x ->> 'state', x ->> 'files', x ->> 'files_refused', x ->> 'not_open', x ->> 'fits', x ->> 'today', x ->> 'can_start')::text from pg_temp.row('crew2', 'half', 'mixed') x),
   row('ready', '3', '2', '4', 'true', 'true', 'true')::text, 'before the start: how many, what can''t be copied, whether it fits');
 savepoint no_room;
-update public.drive_account set quota_used_bytes = 1799999999990 where org_id = pg_temp.fx('org');
+-- 10 bytes to copy; the 20 of the locked one ask for no room.
+update public.drive_account set quota_used_bytes = 1799999999995 where org_id = pg_temp.fx('org');
 select is(pg_temp.row('crew2', 'half', 'mixed') ->> 'fits', 'false', 'too full: said before anything starts');
+select pg_temp.next('mixed');
+select is((select row(x ->> 'state', x ->> 'problem')::text from pg_temp.row('crew2', 'half', 'mixed') x), row('failed', 'no_room')::text, 'and refused');
+select is((select string_agg(who || ':' || (pg_temp.row(who, 'half', 'mixed') ->> 'can_retry'), ' ' order by who) from unnest(array['adm_c', 'crew', 'crew2', 'owner']) who),
+  'adm_c:false crew:true crew2:true owner:true', 'Try again: whoever pasted it, the primary owner, and the Owner, who can make room');
+select is(pg_temp.differences(w.who, 'half'), null, w.who || ': offered what the database allows') from (values ('owner'), ('adm_c'), ('crew2')) w(who);
 rollback to savepoint no_room;
+savepoint copying_off;
+select pg_temp.pastes('noncopy', 'crew2', 'half');
+select pg_temp.holds('noncopy');
+select pg_temp.reports('noncopy', 'looked', $q$'{"kind": "file", "name": "Locked.mov", "size": 10, "md5": "0", "can_copy": false}'$q$);
+select is((select row(x ->> 'state', x ->> 'problem', x ->> 'can_start')::text from pg_temp.row('crew2', 'half', 'noncopy') x), row('failed', 'copy_off', 'true')::text,
+  'its owner has copying off: "copy it" can be said ahead');
+select is(pg_temp.does('crew2', 'start', 'noncopy'), 'yes', 'said');
+select is((select row(x ->> 'started', x ->> 'can_start')::text from pg_temp.row('crew2', 'half', 'noncopy') x), row('true', 'false')::text, 'and kept');
+rollback to savepoint copying_off;
 select pg_temp.act_as('crew2');
 select is((select array_agg(name || ': ' || reason) from public.drive_link_not_copied(pg_temp.fx('mixed'))), array['link: shortcut', 'locked.mp4: copy_off'], 'whoever pasted it reads which, and why');
 select pg_temp.act_as('system');

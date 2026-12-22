@@ -74,13 +74,15 @@ const MOST = 20_001;
 const PAGE = 1_000;
 /** Google's own count of the space is read again when the last one is older. */
 const QUOTA_MS = 10 * 60_000;
+/** The every-minute job is down when it last ran longer ago: Mark done stops waiting for copies then, too. */
+const DOWN_MS = 15 * 60_000;
 
 export type CopierDeps = {
   store: LinkStore;
   /** A Drive call on the organisation's connected account; null: there is no usable connection. */
   drive: (orgId: string) => Promise<DriveAsk | null>;
-  /** Has Google's own count of the space read again when the last one is old. */
-  freshSpace: (orgId: string) => Promise<void>;
+  /** Has Google's own count of the space read again when the last one is old; `now`: whatever its age. */
+  freshSpace: (orgId: string, now?: boolean) => Promise<void>;
   /** The task's folder on that account, there and usable. */
   place: (
     orgId: string,
@@ -116,7 +118,8 @@ export async function runCopier(deps: CopierDeps): Promise<CopierReport> {
     const links = await deps.store.claim(null, AT_ONCE);
     if (links.length === 0) break;
     report.links += links.length;
-    await Promise.all([...new Set(links.map((link) => link.orgId))].map(deps.freshSpace));
+    const orgs = new Set(links.map((link) => link.orgId));
+    await Promise.all([...orgs].map((orgId) => deps.freshSpace(orgId)));
     const slots = links.map((_, i) => Math.floor((AT_ONCE + links.length - 1 - i) / links.length));
     const runs = await Promise.all(links.map((link, i) => runHeld(deps, link, slots[i]!, stopAt)));
     for (const run of runs) {
@@ -189,6 +192,7 @@ class LinkRun {
   private halted = false;
   /** What broke a copy in the background: the run ends with it, once the others are in. */
   private failure: unknown = null;
+  private lastStep: Step["do"] | null = null;
 
   constructor(
     private readonly deps: CopierDeps,
@@ -245,10 +249,16 @@ class LinkRun {
   private timeIsUp = (more = 0) => this.deps.clock().getTime() + more >= this.stopAt;
 
   private async step(step: Exclude<Step, { do: "copy" | "nothing" }>): Promise<void> {
+    const before = this.lastStep;
+    this.lastStep = step.do;
     switch (step.do) {
       case "ids":
         this.ids.push(...(await this.ask((token) => newFileIds(this.deps.fetchImpl, token, IDS))));
         return;
+      case "space":
+        // Asked for twice running: what Google answered couldn't be kept. Tried again later, never round and round.
+        if (before === "space") throw new Error("The studio Drive's space could not be read again");
+        return this.deps.freshSpace(this.link.orgId, true);
       case "look":
         return this.look(await this.keyed(step.source_id, step.source_key));
       case "list":
@@ -570,16 +580,20 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
     store: linkStore(service),
     async drive(orgId) {
       const row = await connectedAccount(service, orgId);
-      return row ? driveCalls({ service, row, fetchImpl, clock: systemClock }) : null;
+      if (!row) return null;
+      if (jobIsDown(row.copier_ran_at, systemClock())) captureException(new CopierDownError());
+      return driveCalls({ service, row, fetchImpl, clock: systemClock });
     },
-    async freshSpace(orgId) {
+    async freshSpace(orgId, now = false) {
       try {
-        const now = systemClock();
+        const at = systemClock();
         const row = await connectedAccount(service, orgId);
         const read = row?.quota_checked_at ? Date.parse(row.quota_checked_at) : 0;
-        if (now.getTime() - read < QUOTA_MS) return;
-        await refreshDriveQuota({ service, orgId, fetchImpl, now });
+        if (!now && at.getTime() - read < QUOTA_MS) return;
+        if (now && !row) throw new DriveUnavailableError();
+        await refreshDriveQuota({ service, orgId, fetchImpl, now: at });
       } catch (error) {
+        if (now) throw error;
         // Copying goes by the last count; the daily check says when Drive can't be read at all.
         if (!isGoogle(error)) captureException(error);
       }
@@ -593,6 +607,22 @@ function copierDeps(service: ServiceSupabase, whole: AbortSignal | null): Copier
     // Not all at the same moment again: Google was busy because of too many at once.
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms * (0.75 + Math.random() / 2))),
   };
+}
+
+/**
+ * A timer that no longer fires reports nothing by itself. So a person's tap on a link finds it out for us: one issue
+ * in Sentry, however many taps. It is ours to put right, so it is never said to people.
+ */
+export class CopierDownError extends Error {
+  constructor() {
+    super("drive_copy has not run for 15 minutes: pasted Drive links are not being copied");
+    this.name = "CopierDownError";
+  }
+}
+
+/** It has run before, and not for 15 minutes (each run stamps `drive_account.copier_ran_at` first). */
+export function jobIsDown(ranAt: string | null, now: Date): boolean {
+  return ranAt !== null && now.getTime() - Date.parse(ranAt) > DOWN_MS;
 }
 
 /** `drive_copy` (WORKFLOWS §8): every minute, behind `/api/cron/drive-copy`. */

@@ -60,7 +60,7 @@ export type DriveLink = {
   stuck: boolean;
   /** When it carries on by itself. */
   resumesAt: string | null;
-  /** What is behind it, files the studio owns already not counted; how much of that is in. */
+  /** What is behind it, files the studio owns already not counted; how much of that is in. While counting: found so far. */
   files: number;
   folders: number;
   bytes: number;
@@ -74,7 +74,7 @@ export type DriveLink = {
   notOpen: number;
   /** Copied after the version was handed in. */
   filesLate: number;
-  /** Before the start: does it fit in the studio's Drive, and may Google copy it all today? Else null. */
+  /** While `ready`: does what will be copied fit in the studio's Drive, and may Google copy it all today? Else null. */
   fits: boolean | null;
   today: boolean | null;
   leftOutAt: string | null;
@@ -93,9 +93,11 @@ export type DriveLink = {
   redo: boolean;
   redoneIn: number | null;
   movedEarlier: boolean;
+  /** Also while it is still counted, still private or its owner has copying off: it then starts by itself once it can. */
   canStart: boolean;
   canLeaveOut: boolean;
   canPutBack: boolean;
+  /** Also the Owner's, on any task, when there was no room for it. */
   canRetry: boolean;
   /** The pasted link again, for whoever pasted it, the Owner and the task's Admins; null for others. */
   url: string | null;

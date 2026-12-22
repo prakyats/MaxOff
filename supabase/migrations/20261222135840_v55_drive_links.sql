@@ -153,7 +153,7 @@ create table public.drive_link_alerts (
 alter table public.drive_link_alerts enable row level security;
 revoke all on table public.drive_link_alerts from public, anon, authenticated;
 grant all on table public.drive_link_alerts to service_role;
-comment on table public.drive_link_alerts is 'v5.5: each notice about a pasted link goes once (answers: the day, or the round, it is about).';
+comment on table public.drive_link_alerts is 'v5.5: each notice about a pasted link goes once (answers: the day, the round or the number of files it is about).';
 
 insert into public.notification_kinds (kind, actionable, always_email, description) values
   ('drive_link_needs_you', true, false, 'A pasted Drive link can''t be copied until somebody does something'),
@@ -294,7 +294,8 @@ comment on function app.drive_link_history(public.drive_links, uuid, text, jsonb
   'Internal (v5.5): one line in the task''s history about a pasted link: its name and counts, never its address or a Drive id.';
 
 -- Who may start, leave out, put back or try again: whoever pasted it, or whoever marks the task done.
-create function app.drive_link_for_change(p_link_id uuid, p_on_behalf_of uuid, out link public.drive_links, out actor uuid)
+create function app.drive_link_for_change(p_link_id uuid, p_on_behalf_of uuid, p_retry boolean default false,
+                                          out link public.drive_links, out actor uuid)
 language plpgsql
 security definer
 set search_path = ''
@@ -305,6 +306,7 @@ declare
   v_task public.tasks;
   v_subject uuid;
   v_org uuid;
+  v_owner boolean;
 begin
   select m.* into v_me from app.current_member() m;
   if v_me.id is null then
@@ -314,10 +316,19 @@ begin
   if v_task_id is null or not app.task_visible(v_task_id) then
     perform app.fail('NOT_FOUND', 'This link does not exist.');
   end if;
-  select a.actor_id, a.subject_id, a.org_id into actor, v_subject, v_org from app.handin_actor(v_task_id, p_on_behalf_of) a;
+  -- A link that doesn't fit is told to the Owner alone, who can make room: Try again is his then, on any task.
+  v_owner := p_retry and v_me.role = 'owner' and p_on_behalf_of is null
+    and exists (select 1 from public.drive_links l where l.id = p_link_id and l.state = 'failed' and l.problem = 'no_room');
+  if v_owner then
+    actor := v_me.id;
+    v_subject := v_me.id;
+    v_org := v_me.org_id;
+  else
+    select a.actor_id, a.subject_id, a.org_id into actor, v_subject, v_org from app.handin_actor(v_task_id, p_on_behalf_of) a;
+  end if;
   v_task := app.task_lock(v_task_id, v_org);
   select l.* into link from public.drive_links l where l.id = p_link_id for update;
-  if link.pasted_by <> actor and v_subject <> v_task.primary_owner_id then
+  if link.pasted_by <> actor and v_subject <> v_task.primary_owner_id and not (v_owner and link.state = 'failed') then
     perform app.fail('FORBIDDEN', 'Only the person who pasted this link, or the primary owner, can change it.');
   end if;
   if v_task.state not in ('todo', 'in_progress', 'changes_requested') or v_task.archived_at is not null
@@ -326,11 +337,12 @@ begin
   end if;
 end;
 $$;
-revoke all on function app.drive_link_for_change(uuid, uuid) from public, anon, authenticated;
-grant execute on function app.drive_link_for_change(uuid, uuid) to service_role;
-comment on function app.drive_link_for_change(uuid, uuid) is
+revoke all on function app.drive_link_for_change(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function app.drive_link_for_change(uuid, uuid, boolean) to service_role;
+comment on function app.drive_link_for_change(uuid, uuid, boolean) is
   'Internal (v5.5): the same people as Leave out of a file (app.handin_file_for_change): whoever pasted the link, the '
-  'primary owner, or a freelancer''s coordinator for them, until the version is handed in. Locks the task, then the link.';
+  'primary owner, or a freelancer''s coordinator for them, until the version is handed in. Try again (p_retry) is also the '
+  'Owner''s when there was no room. Locks the task, then the link.';
 
 create function public.drive_link_paste(
   p_task_id uuid, p_source_id text, p_source_key_sealed text default null, p_on_behalf_of uuid default null)
@@ -433,7 +445,7 @@ declare
   r record;
   v public.drive_links;
 begin
-  select * into r from app.drive_link_for_change(p_link_id, p_on_behalf_of);
+  select * into r from app.drive_link_for_change(p_link_id, p_on_behalf_of, true);
   v := r.link;
   if v.state = 'left_out' and v.cleanup is not null and v.cleanup_failed_at is not null then
     update public.drive_links set cleanup_failed_at = null, cleanup_error = null, next_at = now() where id = v.id;
@@ -448,7 +460,7 @@ begin
   where link_id = v.id and state = 'refused' and reason in ('no_access', 'refused', 'changing', 'gave_up', 'copy_off', 'cannot_list');
   update public.drive_links
   set state = case when v.problem = 'account_changed' or v.rounds_done = 0 then 'checking'
-                   when v.started_at is null then 'ready' else 'copying' end,
+                   when v.started_at is null then 'counting' else 'copying' end,
       problem = null, stuck_at = null, waiting_since = null, moved_at = now(), next_at = now(),
       -- Another Google account is connected now: it starts from the beginning there.
       account_sub = case when v.problem = 'account_changed' then null else account_sub end,
@@ -462,7 +474,7 @@ revoke all on function public.drive_link_retry(uuid, uuid) from public, anon;
 grant execute on function public.drive_link_retry(uuid, uuid) to authenticated, service_role;
 comment on function public.drive_link_retry(uuid, uuid) is
   'v5.5: Try again on a link that is private, failed, copied in part or stuck, or on a left-out one whose step in Drive '
-  'failed. It is looked at again from its source; nothing already copied is copied twice.';
+  'failed; for the Owner too when it didn''t fit. It is looked at again from its source; nothing already copied is copied twice.';
 
 create function public.drive_link_left_out(p_link_id uuid, p_on_behalf_of uuid default null)
 returns void
@@ -659,14 +671,15 @@ begin
       next_at = case when p_problem in ('private', 'copy_off') then now() + interval '1 day' end,
       stuck_at = null, moved_at = now()
   where id = v.id;
+  perform app.drive_link_late(v.id); -- What came in before it stopped.
   select t.title into v_title from public.tasks t where t.id = v.task_id;
   if p_problem = 'no_room' then
     if not exists (select 1 from public.notifications n
                    where n.kind = 'drive_link_no_room' and n.recipient_id = app.org_owner_id(v.org_id)
                      and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
       perform app.drive_link_notice(v, array[app.org_owner_id(v.org_id)], 'drive_link_no_room',
-        'Studio Drive too full for a pasted link',
-        format('The files on %s don''t fit. Free up space in the studio''s Google Drive, then tap Try again there.', v_title));
+        'Studio Drive is too full: ' || v_title,
+        'The files from the pasted Drive link don''t fit. Free up space in the studio''s Google Drive, then tap Try again on the link.');
     end if;
     return;
   end if;
@@ -694,6 +707,36 @@ revoke all on function app.drive_link_fails(uuid, text) from public, anon, authe
 grant execute on function app.drive_link_fails(uuid, text) to service_role;
 comment on function app.drive_link_fails(uuid, text) is
   'Internal (v5.5): the link stops, with the reason, and whoever can do something about it is told once.';
+
+-- Files that came in after the hand-in: the task's Admins hear of it once the link is through, with how many, and again
+-- only when more came later.
+create function app.drive_link_late(p_link_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  l public.drive_links;
+  v_task public.tasks;
+  v_late integer;
+begin
+  select x.* into l from public.drive_links x where x.id = p_link_id;
+  select t.* into v_task from public.tasks t where t.id = l.task_id;
+  if v_task.state in ('todo', 'in_progress', 'changes_requested', 'cancelled') then
+    return;
+  end if;
+  v_late := l.files_copied - case when l.submission_id is null then 0 else coalesce(l.files_handed_in, 0) end;
+  if v_late > 0 and app.drive_link_told(l, 'drive_link_late', v_late::text) then
+    perform app.drive_link_notice(l, app.upload_recipients(l.task_id), 'drive_link_late', 'Arrived after hand-in: ' || v_task.title,
+      case v_late when 1 then '1 file' else to_char(v_late, 'FM999,999') || ' files' end || ' came in after the task was marked done.');
+  end if;
+end;
+$$;
+revoke all on function app.drive_link_late(uuid) from public, anon, authenticated;
+grant execute on function app.drive_link_late(uuid) to service_role;
+comment on function app.drive_link_late(uuid) is
+  'Internal (v5.5): tells the task''s Admins how many files of a link came in after the task was marked done.';
 
 -- How much more Google may copy today, and how much fits in the Drive.
 create function app.drive_copy_left(p_org uuid)
@@ -820,6 +863,7 @@ begin
     perform app.drive_link_history(v, null, 'drive_link_copied',
       jsonb_build_object('files', v.files_copied, 'of', v.files_total, 'bytes', v.bytes_copied, 'not_copied', v.files_refused + v.not_open));
   end if;
+  perform app.drive_link_late(v.id);
 end;
 $$;
 revoke all on function app.drive_link_finished(uuid) from public, anon, authenticated;
@@ -936,7 +980,6 @@ declare
   v_used integer := 0;
   v_items jsonb := '[]'::jsonb;
   v_left bigint;
-  v_room bigint;
   v_need bigint;
   v_short boolean := false;
   v_over boolean := false;
@@ -993,6 +1036,15 @@ begin
       continue;
     end if;
     if l.state in ('ready', 'counting') then
+      -- It doesn't fit: refused, and the Owner told, as soon as that is known, not when somebody says "copy it".
+      select sum(coalesce(i.size_bytes, 0)) into v_need from public.drive_link_items i
+      where i.link_id = l.id and i.kind <> 'folder' and i.state = 'waiting';
+      if v_need > app.drive_room(l.org_id) then
+        if a.quota_checked_at < l.moved_at then
+          return '{"do": "space"}'::jsonb; -- Never on an old number: somebody may have made room since.
+        end if;
+        perform app.drive_link_fails(l.id, 'no_room');
+      end if;
       return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.
     end if;
     if p_slots = 0 then
@@ -1061,8 +1113,10 @@ begin
         update public.drive_links set problem = a.copy_pause_reason where id = l.id;
         return app.drive_link_idle(l.id, a.copy_paused_until);
       end if;
-      v_room := app.drive_room(l.org_id);
-      if v_need > v_room then
+      if v_need > app.drive_room(l.org_id) then
+        if a.quota_checked_at < l.moved_at then
+          return '{"do": "space"}'::jsonb;
+        end if;
         perform app.drive_link_fails(l.id, 'no_room');
         return app.drive_link_idle(l.id, null);
       end if;
@@ -1143,7 +1197,8 @@ grant execute on function public.drive_link_next(uuid, uuid, text[], integer) to
 comment on function public.drive_link_next(uuid, uuid, text[], integer) is
   'v5.5, service_role only: what the run holding this link does now: look (at the pasted item as a stranger), list (one '
   'folder of the source), place (the task''s folder), make (folders), copy, find (copies asked for earlier), aside (rename '
-  'an older copy), trash, untrash, ids (it needs more ids from Google) or nothing. p_ids: ids Google handed out for new '
+  'an older copy), trash, untrash, ids (it needs more ids from Google), space (Google''s own count of the studio''s Drive, before '
+  'a link is refused for want of room) or nothing. p_ids: ids Google handed out for new '
   'files; the ones given to an item are stored on it before Google is asked, "used" says how many. p_slots: how many copies '
   'may start now; 0: this run only looks and lists.';
 
@@ -1468,10 +1523,6 @@ begin
   where id = l.id returning * into l;
   update public.drive_account set copy_refused_since = null, copy_paused_until = null, copy_pause_reason = null
   where org_id = l.org_id and (copy_refused_since is not null or copy_paused_until is not null);
-  if v_late and app.drive_link_told(l, 'drive_link_late', app.today_ist()::text) then
-    perform app.drive_link_notice(l, app.upload_recipients(l.task_id), 'drive_link_late', 'Arrived after hand-in: ' || v_task.title,
-      'Files from a pasted Drive link came in after the task was marked done. They are in its folder, marked "Arrived after hand-in".');
-  end if;
   return 'checked';
 end;
 $$;
@@ -1551,7 +1602,7 @@ begin
     select t.title into v_title from public.tasks t where t.id = l.task_id;
     perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id), 'drive_link_paused',
       'Copying carries on tomorrow: ' || v_title,
-      'Google copies only so much in a day. The files from the Drive link carry on by themselves; nothing needs doing.');
+      'Google allows only so much copying in a day. The rest of the files carry on by themselves. You don''t need to do anything.');
   end if;
 end;
 $$;
@@ -1730,9 +1781,9 @@ begin
     v_count := v_count + 1;
     if app.drive_link_told(l, 'drive_link_stuck', to_char(l.moved_at, 'YYYYMMDDHH24MI')) then
       select t.title into v_title from public.tasks t where t.id = l.task_id;
-      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id) || app.org_owner_id(l.org_id),
-        'drive_link_stuck', 'A copy has stopped: ' || v_title,
-        'Files from a pasted Drive link have not moved for 30 minutes. Tap Try again on the link; the task can be marked done without them.');
+      perform app.drive_link_notice(l, array[app.drive_link_person(l)] || app.upload_recipients(l.task_id),
+        'drive_link_stuck', 'Copying has stopped: ' || v_title,
+        'Files from the pasted Drive link have not moved for 30 minutes. Tap Try again on the link. The task can be marked done without them.');
     end if;
   end loop;
   return v_count;
@@ -1742,7 +1793,8 @@ revoke all on function app.drive_links_watch(timestamptz) from public, anon, aut
 grant execute on function app.drive_links_watch(timestamptz) to service_role;
 comment on function app.drive_links_watch(timestamptz) is
   'v5.5, every 5 minutes (pg_cron): a link being looked at or copied that has not moved for 30 minutes without a known reason is '
-  'stuck. It no longer holds Mark done, and whoever pasted it, the task''s Admins and the Owner are told once.';
+  'stuck. It no longer holds Mark done, and whoever pasted it and the task''s Admins are told once (the Owner by the upload '
+  'link''s rule: he made the task, or nobody approves it).';
 do $$
 begin
   perform cron.schedule('drive_links_watch', '*/5 * * * *', 'select app.drive_links_watch(now())');

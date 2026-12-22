@@ -509,7 +509,7 @@ test("Google's daily limit: everyone is told once, an hour of it counts as the d
   expect(account).toEqual({ copy_paused_until: null, copy_refused_since: null });
 });
 
-test("no room in the studio's Drive: refused before a file is copied, the Owner is told, Try again looks again", async ({
+test("no room in the studio's Drive: refused as soon as it is counted, the Owner is told, makes room and tries again", async ({
   request,
 }, info) => {
   const taskId = await task(info, "room");
@@ -519,17 +519,18 @@ test("no room in the studio's Drive: refused before a file is copied, the Owner 
   await serviceUpdate("drive_account?org_id=not.is.null", {
     quota_checked_at: "2026-01-01T00:00:00Z",
   });
-  await tap("start", id);
+  // Nobody has said "copy it" yet.
   await minute(request);
   expect(await link(id)).toMatchObject({ state: "failed", problem: "no_room" });
   expect(await told(owner.email, "drive_link_no_room", taskId)).toHaveLength(1);
-  expect((await google()).copied).toEqual([]);
 
+  // The Owner makes room and tries again a moment later: the count from before isn't believed.
   await fakeGoogle("used/1000000000000");
-  await serviceUpdate("drive_account?org_id=not.is.null", {
-    quota_checked_at: "2026-01-01T00:00:00Z",
-  });
-  await tap("retry", id);
+  await rpcAs(owner.email, owner.password, "drive_link_retry", { p_link_id: id });
+  await minute(request);
+  expect(await link(id)).toMatchObject({ state: "ready", problem: null });
+  expect((await google()).copied).toEqual([]);
+  await tap("start", id);
   await minute(request);
   expect(await link(id)).toMatchObject({ state: "done" });
 });

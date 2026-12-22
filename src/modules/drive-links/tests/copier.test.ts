@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { patientFetch, SHORTCUT_MIME } from "@/core/drive/copy";
+import { DriveNoAnswerError, patientFetch, SHORTCUT_MIME } from "@/core/drive/copy";
 import { FakeDrive, type FakeCall, type FakeItem } from "@/core/drive/fake-drive.test-util";
 import { decryptToken, encryptToken } from "@/core/drive/token-crypto";
 
@@ -20,7 +20,8 @@ vi.mock("@/core/observability/capture", () => ({
   captureException: (...args: unknown[]) => captureException(...args) as unknown,
 }));
 
-const { lookAtLink, RUN_MS, runCopier } = await import("../actions/copier");
+const { CopierDownError, jobIsDown, lookAtLink, RUN_MS, runCopier } =
+  await import("../actions/copier");
 
 const LINK: HeldLink = { linkId: "link-1", lease: "lease-1", orgId: "org-1" };
 const DOC = "application/vnd.google-apps.document";
@@ -70,7 +71,7 @@ function bench(steps: Next[], links: HeldLink[] = [LINK]) {
         accessToken: google.token,
         rootFolderId: null,
       }),
-    freshSpace: async () => undefined,
+    freshSpace: vi.fn<CopierDeps["freshSpace"]>(async () => undefined),
     place: async () => ({ folderId: target.id, accountId: "studio-account" }),
     fetchImpl: patientFetch(google.fetch, 5_000),
     apiKey: google.apiKey,
@@ -547,6 +548,32 @@ describe("copying", () => {
     expect(b.store.copied).not.toHaveBeenCalled();
   });
 
+  it("before a link is refused for want of room, Google's own count is read again, whatever its age", async () => {
+    const b = bench([{ do: "space" }]);
+    await runCopier(b.deps);
+    // Once as every run begins (an old count only), once because the database asked.
+    expect(vi.mocked(b.deps.freshSpace).mock.calls).toEqual([["org-1"], ["org-1", true]]);
+    expect(b.store.next).toHaveBeenCalledTimes(2);
+    expect(b.store.release).toHaveBeenCalledExactlyOnceWith(LINK, false);
+  });
+
+  it("a count that can't be read, or can't be kept, is tried again later: never refused on the old one, never round and round", async () => {
+    const silent = bench([{ do: "space" }]);
+    vi.mocked(silent.deps.freshSpace).mockImplementation(async (_, now) => {
+      if (now) throw new DriveNoAnswerError(false);
+    });
+    await runCopier(silent.deps);
+    expect(silent.store.waits).toHaveBeenCalledExactlyOnceWith(LINK, false);
+
+    const unkept = bench([{ do: "space" }, { do: "space" }, { do: "space" }]);
+    const report = await runCopier(unkept.deps);
+    expect(unkept.store.next).toHaveBeenCalledTimes(2);
+    expect(unkept.store.waits).toHaveBeenCalledExactlyOnceWith(LINK, false);
+    expect(captureException).toHaveBeenCalledOnce();
+    expect(report.held).toBe(1);
+    expect(unkept.store.fails).not.toHaveBeenCalled();
+  });
+
   it("a copy that differs: the original is read again before it is called wrong", async () => {
     const b = bench([]);
     const file = b.google.add({ name: "clip.mov", size: 10, md5: "a".repeat(32) });
@@ -712,5 +739,24 @@ describe("how a run ends", () => {
     const two = bench([], links.slice(0, 2));
     await runCopier(two.deps);
     expect(two.store.next.mock.calls.map(([, , slots]) => slots)).toEqual([2, 1]);
+  });
+});
+
+describe("the every-minute job has stopped: a person's tap says so to us", () => {
+  const now = new Date("2026-12-22T09:00:00Z");
+  const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+
+  it("after fifteen minutes, as Mark done sees it; not before its first run", () => {
+    expect(jobIsDown(minutesAgo(1), now)).toBe(false);
+    expect(jobIsDown(minutesAgo(15), now)).toBe(false);
+    expect(jobIsDown(minutesAgo(16), now)).toBe(true);
+    // A release's first minute: the job hasn't run yet, and nothing is wrong.
+    expect(jobIsDown(null, now)).toBe(false);
+  });
+
+  it("always in the same words, so Sentry keeps one issue, with nothing about the link", () => {
+    expect(new CopierDownError().message).toBe(
+      "drive_copy has not run for 15 minutes: pasted Drive links are not being copied",
+    );
   });
 });

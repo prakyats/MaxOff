@@ -186,6 +186,7 @@
 | Signed out (`anon`) | no EXECUTE | — | — | no EXECUTE | no EXECUTE |
 
 - **MaxOff copies only what a stranger could open.** An item only the studio's account can see is counted and never named, to anybody, the Owner included.
+- **Try again when the studio's Drive had no room** is the Owner's too, on any task and with no part in it: the Owner alone is told, and alone can make room.
 - The three tables (`drive_links`, `drive_link_items`, `drive_link_alerts`) have no API access at all; the copier's functions are the service role's alone.
 
 | Who | See the uploads (`handin_versions`: names, sizes, states) | Files that came by the upload link | Open in Drive (`drive_file_id`, `folder_id`) | Leave out, Put back | Mark done (hands the version in) |
