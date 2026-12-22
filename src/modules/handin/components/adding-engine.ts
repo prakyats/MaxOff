@@ -109,7 +109,8 @@ export function startEngine(adding: Adding): UploadEngine {
     },
     onChange: (key, state) => {
       // For the engine a held file is refused; for the person it waits, and starts by itself.
-      if (state.state === "refused" && hold.has(key)) return setSend(adding, key, { state: "waiting" });
+      if (state.state === "refused" && hold.has(key))
+        return setSend(adding, key, { state: "waiting" });
       if (state.state === "done") adding.items.delete(key);
       setSend(adding, key, state);
     },

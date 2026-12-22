@@ -13,10 +13,9 @@ export function waysOf(choices: UploadChoices): UploadWays {
   return { files: choices.files.shown, link: choices.link.shown };
 }
 
-/** The empty card's one line: only the ways the viewer has. */
+/** The empty card's one line: the choice, or what is so when the one button says the rest. */
 export function emptyWords(ways: UploadWays): string {
-  if (ways.files && ways.link) return "Upload files, or send someone a link.";
-  return ways.files ? "Upload your files." : "No files yet.";
+  return ways.files && ways.link ? "Upload files, or send someone a link." : "No files yet.";
 }
 
 export type Held = { words: string; href: string | null; link: string | null };

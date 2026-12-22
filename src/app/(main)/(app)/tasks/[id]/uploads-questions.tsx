@@ -35,7 +35,7 @@ export function LeaveQuestion({
       title={`Leave out ${file?.name ?? "this file"}?`}
       description={
         file?.coming
-          ? "It stops uploading and isn't handed in."
+          ? "It won't be handed in. You can add it again."
           : "It goes to Drive's trash. You can put it back until the task is marked done."
       }
       destructive

@@ -67,7 +67,6 @@ export type {
   UploaderSheet,
   UploaderSheetFile,
 } from "./domain/card";
-export { canMakeLink, cardShown } from "./domain/card-view";
 export {
   type CardRead,
   readUploadCard,

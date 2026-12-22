@@ -212,13 +212,7 @@ describe("firstRows: a card names a few files, and never hides what the viewer m
 
   it("shows the first five of many, and says how many more", () => {
     const { shown, rest } = firstRows(rowsOf(many(40)), new Set());
-    expect(names(shown)).toEqual([
-      "IMG_1.jpg",
-      "IMG_2.jpg",
-      "IMG_3.jpg",
-      "IMG_4.jpg",
-      "IMG_5.jpg",
-    ]);
+    expect(names(shown)).toEqual(["IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg", "IMG_4.jpg", "IMG_5.jpg"]);
     expect(rest).toHaveLength(35);
     expect(restWords(rest)).toBeNull();
   });

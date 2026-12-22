@@ -8,12 +8,7 @@ import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 
 import { isRiskyName, typeLabel } from "../domain/files";
-import {
-  type ListedFile,
-  rowWords,
-  type UploadRow,
-  uploadRows,
-} from "../domain/rows";
+import { type ListedFile, rowWords, type UploadRow, uploadRows } from "../domain/rows";
 
 import { RowActions, toneOf } from "./file-rows";
 import type { Files } from "./use-files";
@@ -88,8 +83,7 @@ function facts(row: UploadRow): string {
 
 /** What a reviewer should know about a file, only when there is something. */
 function marksOf(row: UploadRow): ReactNode {
-  const redo =
-    row.redoneIn !== null ? `Redone in v${row.redoneIn}` : row.redo ? "To redo" : null;
+  const redo = row.redoneIn !== null ? `Redone in v${row.redoneIn}` : row.redo ? "To redo" : null;
   const risky = isRiskyName(row.name);
   if (!redo && !risky && !row.afterHandin) return null;
   return (

@@ -225,7 +225,11 @@ function LinkStep({
   const ready = link.live !== null;
   const waiting = !ready && refused === null && !making.failed;
   return (
-    <div data-slot="uploads-link-ready" data-ready={ready ? "" : undefined} className="flex min-w-0 flex-col gap-4">
+    <div
+      data-slot="uploads-link-ready"
+      data-ready={ready ? "" : undefined}
+      className="flex min-w-0 flex-col gap-4"
+    >
       <DialogHeader>
         <DialogTitle>Upload link</DialogTitle>
       </DialogHeader>

@@ -7,11 +7,7 @@ import { sizeWords } from "@/core/lib/size-words";
 import { DetailRow, RowTile } from "@/core/ui/composites/quiet-row";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import type { ListedFile, ReceivedByLink } from "@/modules/handin";
-import {
-  EarlierFiles,
-  FileDetails,
-  LeftOutFiles,
-} from "@/modules/handin/components/file-details";
+import { EarlierFiles, FileDetails, LeftOutFiles } from "@/modules/handin/components/file-details";
 import type { Files } from "@/modules/handin/components/use-files";
 import { LinkDetails } from "@/modules/uploads/components/link-details";
 import { UploaderSheetView } from "@/modules/uploads/components/uploader-sheet";
@@ -101,15 +97,11 @@ export function UploadsPanel({
             </Part>
           ) : null}
           {earlier.map((version) => (
-            <Part
-              key={version.version}
-              title={`Version ${version.version}`}
-              slot="uploads-earlier"
-            >
+            <Part key={version.version} title={`Version ${version.version}`} slot="uploads-earlier">
               <div className="text-muted-foreground flex min-w-0 flex-col gap-1 text-sm empty:hidden">
                 {version.line ? <p>{version.line}</p> : null}
-                {version.why}
                 {version.note}
+                {version.why}
               </div>
               <ul className="flex min-w-0 flex-col" aria-label={`Version ${version.version}`}>
                 <EarlierFiles files={version.files} />
@@ -118,9 +110,7 @@ export function UploadsPanel({
                     title={receivedWords(version.link.files)}
                     line={[
                       sizeWords(version.link.bytes),
-                      ...version.link.senders.map(
-                        (one) => `${one.name}, ${filesWords(one.files)}`,
-                      ),
+                      ...version.link.senders.map((one) => `${one.name}, ${filesWords(one.files)}`),
                     ].join(" · ")}
                   />
                 ) : null}

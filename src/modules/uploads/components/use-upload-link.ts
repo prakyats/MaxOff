@@ -15,7 +15,7 @@ import {
   renewUploadLink,
   stopUploadLink,
 } from "../actions/links";
-import type { UploadCard, UploadCardUploader } from "../domain/card";
+import type { UploadCard, UploadCardLink, UploadCardUploader } from "../domain/card";
 import { CARD_POLL_MS, cardIsMoving, everyoneSent } from "../domain/card-view";
 
 /** How long a tapped Copy link says "Copied". */
@@ -62,13 +62,12 @@ export function useUploadLink({
     setAt(readAt);
   }
 
-  const reread = useCallback(async (): Promise<boolean> => {
+  const reread = useCallback(async (): Promise<UploadCard | null> => {
     const read = await getInBackground<UploadCard>("/api/uploads/card", { task: taskId });
-    if (read.ok) {
-      setCard(read.data);
-      setAt(systemClock().getTime());
-    }
-    return read.ok;
+    if (!read.ok) return null;
+    setCard(read.data);
+    setAt(systemClock().getTime());
+    return read.data;
   }, [taskId]);
 
   const mine = card !== null;
@@ -99,9 +98,7 @@ export function useUploadLink({
     [],
   );
 
-  const open = card !== null && (card.state === "active" || card.state === "looks_finished");
-  /** The link that works. One made with an older key works for nobody, so it doesn't count. */
-  const live = open && card.link?.sealed ? card.link : null;
+  const live = workingLink(card);
 
   /** Whoever sent files for the version in view, and whoever is sending on the link that works. */
   const senders: UploadCardUploader[] = (card?.uploaders ?? []).filter(
@@ -111,13 +108,14 @@ export function useUploadLink({
   const [refused, setRefused] = useState<string | null>(null);
   const making = useAction(async () => {
     setRefused(null);
-    // A link that no longer works (an older key) is replaced; a task has one at a time.
-    const result = open ? await renewUploadLink({ taskId }) : await getUploadLink({ taskId });
-    if (result.ok) {
-      setAddress(null);
-      await reread();
-      return;
-    }
+    // A link made with an older key works for nobody: it is replaced. A task has one at a time.
+    const result = isOpen(card)
+      ? await renewUploadLink({ taskId })
+      : await getUploadLink({ taskId });
+    const now = await reread();
+    setAddress(null);
+    // Somebody else made it a moment ago: it is there to copy all the same.
+    if (result.ok || workingLink(now)) return;
     const { title, description } = describeError(result.error);
     setRefused(description ?? title);
   });
@@ -178,6 +176,15 @@ export function useUploadLink({
 
 export type UploadLink = ReturnType<typeof useUploadLink>;
 
+function isOpen(card: UploadCard | null): boolean {
+  return card?.state === "active" || card?.state === "looks_finished";
+}
+
+/** The link that works. One made with an older key works for nobody, so it doesn't count. */
+function workingLink(card: UploadCard | null): UploadCardLink | null {
+  return isOpen(card) && card?.link?.sealed ? card.link : null;
+}
+
 /**
  * Writes the address to the clipboard while the tap still counts as the person's (Safari refuses a write
  * after an `await`): a `ClipboardItem` holding the answer's promise where the browser has one, else a
@@ -208,7 +215,7 @@ async function writeWhenReady(
 function useWhileMoving(
   root: RefObject<HTMLElement | null>,
   moving: boolean,
-  reread: () => Promise<boolean>,
+  reread: () => Promise<unknown>,
 ) {
   const [onScreen, setOnScreen] = useState(true);
   useEffect(() => {

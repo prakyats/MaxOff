@@ -72,7 +72,10 @@ export function SenderRows({
         key={sender.id}
         slot="uploads-sender"
         mark={
-          <PersonAvatar person={{ id: sender.id, name: sender.name, avatarFileId: null }} size={20} />
+          <PersonAvatar
+            person={{ id: sender.id, name: sender.name, avatarFileId: null }}
+            size={20}
+          />
         }
         name={<span className="truncate font-medium">{sender.name}</span>}
         label={sender.name}

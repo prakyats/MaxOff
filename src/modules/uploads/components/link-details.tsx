@@ -36,9 +36,14 @@ export function LinkDetails({
   const { card, live, senders } = link;
   if (!card || (!live && senders.length === 0)) return null;
   const bytes = senders.reduce((sum, sender) => sum + sender.bytesDone, 0);
-  const paused = live?.pausedUntil ? "Google's daily limit is reached. It carries on by itself." : null;
+  const paused = live?.pausedUntil
+    ? "Google's daily limit is reached. It carries on by itself."
+    : null;
   return (
-    <li className="border-border flex min-w-0 flex-col border-t first:border-t-0" data-slot="uploads-link-details">
+    <li
+      className="border-border flex min-w-0 flex-col border-t first:border-t-0"
+      data-slot="uploads-link-details"
+    >
       <DetailRow
         mark={
           <RowTile>
