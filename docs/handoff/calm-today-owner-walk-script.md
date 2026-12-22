@@ -37,6 +37,7 @@ Make a **Shoot / Site Visit** for the test Crew member **today**, with a place, 
 - A deliverable's panel names its project first, since the line no longer does.
 - By Admin, Revenue, Thresholds and Notifications go back to Today when you opened them from there.
 - Someone on leave or a half day who is still booked says both in Team today ("2 – 4 pm · on leave today"); the pictures had nobody like that.
+- A leave request still waiting is the amber hourglass beside the name in Team today, as you asked for every screen; it said "Leave requested".
 - A deliverable sent back to an Admin names its client, as Client work's lines do.
 
 **Everything above as described? Yes / No** (and what differed).

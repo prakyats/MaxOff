@@ -10,6 +10,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
   DEFAULT_EVENT_COLOR,
+  LeaveWaiting,
   TEAM_FIRST_LINES,
   teamRows,
   teamToday,
@@ -224,23 +225,25 @@ function Line({
             style={{ backgroundColor: line.color }}
           />
         ) : null}
-        <span className="min-w-0 break-words">{short(line.name)}</span>
+        <span className="min-w-0 break-words">
+          {short(line.name)}
+          {line.kind === "requested" ? <LeaveWaiting /> : null}
+        </span>
       </span>
-      <span
-        data-slot="team-today-words"
-        title={`${line.name} · ${said}`}
-        className={cn(
-          "min-w-0 text-xs",
-          line.kind === "free"
-            ? "text-success"
-            : line.kind === "requested"
-              ? "text-attention"
-              : "text-muted-foreground",
-        )}
-      >
-        {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
-        <KeepTogether text={words} />
-      </span>
+      {/* A request still waiting is its sign alone (owner 22 Dec 2026, on every screen). */}
+      {line.kind === "requested" ? null : (
+        <span
+          data-slot="team-today-words"
+          title={`${line.name} · ${said}`}
+          className={cn(
+            "min-w-0 text-xs",
+            line.kind === "free" ? "text-success" : "text-muted-foreground",
+          )}
+        >
+          {line.typeName ? <span className="sr-only">{line.typeName} </span> : null}
+          <KeepTogether text={words} />
+        </span>
+      )}
     </li>
   );
 }

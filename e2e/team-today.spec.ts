@@ -109,7 +109,7 @@ async function fixture(info: TestInfo) {
     });
   await book(`${prefix}shoot`, crewId as string);
   await book(`${prefix}freelancer shoot`, freelancerId as string);
-  // A leave request still waiting, today: its own "Leave requested" line, counted in no tile.
+  // A leave request still waiting, today: a line of its own, with the hourglass.
   await serviceInsert("leave_requests", {
     member_id: askerId,
     type: "leave",
@@ -211,8 +211,14 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
       "title",
       new RegExp(`Shoot / Site Visit ${escapeRegExp(fx.time)} · booked by Owner$`),
     );
+    // A request still waiting is the amber hourglass beside the name (owner 22 Dec 2026): the words
+    // are on hover and for a screen reader, never on the line.
     await expect(line(fx.askerId)).toHaveAttribute("data-kind", "requested");
-    await expect(line(fx.askerId)).toContainText("Leave requested");
+    const waiting = line(fx.askerId).locator('[data-slot="leave-waiting"]');
+    await expect(waiting.locator("svg")).toBeVisible();
+    await expect(waiting).toHaveAttribute("title", "Leave requested");
+    await expect(waiting.locator(".sr-only")).toHaveText("Leave requested");
+    await expect(line(fx.askerId).locator('[data-slot="team-today-words"]')).toHaveCount(0);
     await expect(line(fx.freelancerId)).toHaveCount(0);
     // Everyone free all day shares one line, each named (the seeded Admin, booked for nothing).
     const free = card.locator('[data-slot="team-today-line"][data-kind="free"]:not([data-member])');

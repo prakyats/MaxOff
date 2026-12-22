@@ -159,7 +159,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time: “Ravi · 2 – 4 pm”, with a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · on leave today”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or “Leave requested” in amber. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time: “Ravi · 2 – 4 pm”, with a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · on leave today”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
             },
             {
               kind: "steps",
