@@ -15,6 +15,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **A click held while the page arrives still counts.** With a mouse, a back arrow pressed on the loading screen and let
   go on the page did nothing.
 - **A row in More answers at once.** The tap shows first, then the sheet closes.
+- **Chat keeps what you are typing.** Words typed while the message before them was still being sent disappeared.
 - **A claim or an extra-work note you are typing stays open** when the list behind it updates. It used to disappear with
   everything you had typed, when it was your first one.
 - **Large text on a phone:** This week, the risks on Today, the End of day chips, the line about hidden clients, "Sign
