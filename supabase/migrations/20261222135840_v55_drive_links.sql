@@ -344,7 +344,8 @@ begin
   if v_task_id is null or not app.task_visible(v_task_id) then
     perform app.fail('NOT_FOUND', 'This link does not exist.');
   end if;
-  v_runs_it := p_retry and p_on_behalf_of is null and app.upload_manager(v_task_id);
+  -- Whomever they also act for: an Admin of the task may be a helping freelancer's coordinator too.
+  v_runs_it := p_retry and app.upload_manager(v_task_id);
   if v_runs_it then
     actor := v_me.id;
     v_subject := v_me.id;
@@ -509,7 +510,7 @@ comment on function public.drive_link_retry(uuid, uuid) is
   'v5.5: Try again on a link that is private, failed, copied in part, stuck or stopped with its task, or on a left-out one '
   'whose step in Drive failed. It is looked at again from its source; nothing already copied is copied twice.';
 
-create function public.drive_link_left_out(p_link_id uuid, p_on_behalf_of uuid default null)
+create function public.drive_link_left_out(p_link_id uuid, p_on_behalf_of uuid default null, p_unstarted boolean default false)
 returns void
 language plpgsql
 security definer
@@ -524,6 +525,10 @@ begin
   if v.state = 'left_out' then
     perform app.fail('INVALID_STATE', 'This link is already left out.');
   end if;
+  -- The person saw a link nobody had asked to copy, so nothing was asked of them. Somebody has since: it is asked first.
+  if p_unstarted and v.started_at is not null then
+    perform app.fail('CONFLICT', 'Somebody has started copying this link.');
+  end if;
   update public.drive_links
   set state = 'left_out', state_before = v.state, left_out_at = now(), left_out_by = r.actor, stuck_at = null,
       cleanup = case when v.drive_id is not null then 'trash' end, cleanup_by = r.actor, cleanup_for = p_on_behalf_of,
@@ -535,11 +540,12 @@ begin
     jsonb_build_object('was', v.state, 'files', v.files_copied), p_on_behalf_of);
 end;
 $$;
-revoke all on function public.drive_link_left_out(uuid, uuid) from public, anon;
-grant execute on function public.drive_link_left_out(uuid, uuid) to authenticated, service_role;
-comment on function public.drive_link_left_out(uuid, uuid) is
+revoke all on function public.drive_link_left_out(uuid, uuid, boolean) from public, anon;
+grant execute on function public.drive_link_left_out(uuid, uuid, boolean) to authenticated, service_role;
+comment on function public.drive_link_left_out(uuid, uuid, boolean) is
   'v5.5: Leave out of a pasted link before Mark done: the copy stops, and its one top item goes to Drive''s trash (the '
-  'Worker does it and reports with drive_link_cleaned). The source is never touched.';
+  'Worker does it and reports with drive_link_cleaned). The source is never touched. p_unstarted: the person saw a link nobody '
+  'had asked to copy; CONFLICT once somebody has.';
 
 create function public.drive_link_put_back(p_link_id uuid, p_on_behalf_of uuid default null)
 returns void
@@ -944,8 +950,8 @@ begin
     -- Nothing in it can be copied: what somebody can do about it is said first.
     perform app.drive_link_fails(v.id, case
       when v.files_owned > 0 and v.files_refused = 0 and v.not_open = 0 then 'studio_owned'
-      when v_reasons && array['copy_off', 'cannot_list'] then 'copy_off'
-      when v.not_open > 0 then 'private'
+      when 'copy_off' = any (v_reasons) then 'copy_off'
+      when v.not_open > 0 or 'cannot_list' = any (v_reasons) then 'private'
       when 'too_big' = any (v_reasons) then 'too_big'
       when v_reasons && array['no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up'] then 'gave_up'
       else 'empty' end);
@@ -1195,6 +1201,10 @@ begin
         end if;
         perform app.drive_link_fails(l.id, 'no_room');
         return '{"do": "nothing"}'::jsonb;
+      end if;
+      if l.started_at is not null then
+        update public.drive_links set state = 'copying', moved_at = now() where id = l.id; -- Said while the room was asked for.
+        continue;
       end if;
       update public.drive_links set state = 'ready' where id = l.id and state = 'counting';
       return app.drive_link_idle(l.id, null); -- "The upload is finished, copy it" is somebody's to say.

@@ -808,7 +808,7 @@ test.describe("the Crew", () => {
         )
       )[0]!;
     // On another phone. A page with nothing on its way doesn't read itself again.
-    await rpcAs(crew.email, crew.password, "drive_link_start", { link_id: (await link()).id });
+    await rpcAs(crew.email, crew.password, "drive_link_start", { p_link_id: (await link()).id });
     await row(page).getByRole("button", { name: "Leave out Shoot day 8" }).click();
     const question = page.getByRole("alertdialog", { name: "Leave out Shoot day 8?" });
     await expect(question).toContainText("The copy stops.");
