@@ -26,7 +26,6 @@ import { getClaimSetup } from "@/modules/expenses";
 import { EndDayClaims } from "@/modules/expenses/components/end-day-claims";
 import {
   eventLead,
-  forLabel,
   heldOpen,
   listOpenTaskRowsWithBriefs,
   listUnreadCounts,
@@ -37,7 +36,6 @@ import {
   stateLabel,
   TaskRow,
   TaskRowList,
-  withPeople,
 } from "@/modules/tasks";
 import { SuggestTaskButton } from "@/modules/tasks/components/suggest-task-button";
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
@@ -45,7 +43,7 @@ import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleto
 import { ownWeek, readOwnWeek, readOwnWeekFreelancers } from "../tasks/own-week";
 import { readClientLabels, readDirectory } from "../tasks/reads";
 
-import { rowFlag } from "./words";
+import { rowFlag, rowNote } from "./words";
 
 export const metadata: Metadata = { title: "My Day" };
 
@@ -175,38 +173,26 @@ export default async function MyDayPage() {
                     count={groups[group].length}
                   >
                     <TaskRowList label={MY_GROUP_TITLES[group]}>
-                      {groups[group].map(({ row, part }) => {
-                        const forWhom = forNote(
-                          group === "not_noted"
-                            ? part.notNoted
-                            : [...(part.self ? [viewer.id] : []), ...part.forIds],
-                          viewer.id,
-                          context.nameOf,
-                        );
-                        // Who is with them on it: their own task only, never a freelancer's.
-                        const withWhom = part.self
-                          ? withPeople(
-                              row,
-                              new Set([viewer.id, ...(forWhom ? part.forIds : [])]),
-                              withName,
-                            )
-                          : null;
-                        const note = [forWhom, withWhom, briefs.get(row.id)].filter(Boolean);
+                      {groups[group].map((item) => {
+                        const { row } = item;
+                        const { note, peopleSaid } = rowNote(item, {
+                          notNoted: group === "not_noted",
+                          viewerId: viewer.id,
+                          nameOf: context.nameOf,
+                          withName,
+                          brief: briefs.get(row.id),
+                        });
                         return (
                           <TaskRow
                             key={row.id}
                             id={row.id}
                             title={row.title}
-                            meta={rowMeta(
-                              row,
-                              { ...context, peopleSaid: withWhom !== null },
-                              eventLead(row, today),
-                            )}
+                            meta={rowMeta(row, { ...context, peopleSaid }, eventLead(row, today))}
                             whole
                             status={row.state}
                             statusLabel={stateLabel(row)}
                             flag={rowFlag(row, now)}
-                            note={note.length > 0 ? note.join(" · ") : null}
+                            note={note}
                             unread={unread[row.id] ?? 0}
                           />
                         );
@@ -239,20 +225,4 @@ export default async function MyDayPage() {
       />
     </>
   );
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Whose work a row is, when it is not only the viewer's (ADR-0013): "For Asha", "You, and for Asha". */
-function forNote(
-  ids: readonly string[],
-  viewerId: string,
-  nameOf: (id: string) => string,
-): string | null {
-  const others = ids.filter((id) => id !== viewerId);
-  if (others.length === 0) return null;
-  const forWho = forLabel(others, nameOf);
-  return ids.includes(viewerId) ? `You, and ${forWho}` : capitalise(forWho);
 }
