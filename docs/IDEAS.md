@@ -214,7 +214,6 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 - **v3.1 one truth, client-work spots still not held-aware (2026-11-30, v3.1 builder):** `modules/client-work/domain/progress.ts` `behind` / `meterPace` ("N behind plan") and `projects.ts` `dueByClient` (the Clients list's Due column) count an open deliverable of a held project as late; `items.ts` `matchesFilter` has no caller (dead code). Move them onto `deliverableStatus` (`src/core/lib/one-truth.ts`) in the version that next touches those screens. v3.0's `report_client_work` / `owner-reports.ts` (unmerged at the time) should also call `app.deliverable_status` / `deliverableStatus` once both are on `main`.
 
-
 - **v3.0 walk fixes, later (26 Nov 2026):** the People report's loading screen draws its cards for the month (with the attendance lines) even when the address asks for a week or a range; the period switch above them is right (step 9). A custom range's loading screen has no space for the From/To form. A `DrillLink` to the page you are on (same path, new query) leaves its "open at the top" mark until the next arrival.
 - **v3.0 reports, later (25 Nov 2026):**
   - (1) **The Owner's RLS floor on tasks, for v7.5's database tuning (advisor, 25 Nov):** `app.task_visible()` costs about 80 µs a row even for the Owner. Every task list pays it, not just the reports, and any task read over a year costs seconds. A fast path for `app.is_owner()` before the row lookup is the candidate. It touches RLS, so plan it with the advisor first.

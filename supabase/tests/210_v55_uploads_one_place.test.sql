@@ -566,7 +566,7 @@ select pg_temp.act_as('system');
 update public.handin_files set state = 'failed', failed_reason = 'gave_up' where id in (pg_temp.fx('w3'), pg_temp.fx('w4'));
 select is(pg_temp.done_says('crew', 't'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.', 'only a colleague''s: named alone');
 -- Nothing has moved it for 15 minutes.
-update public.handin_files set created_at = now() - interval '20 minutes', last_moved_at = now() - interval '14 minutes 59 seconds'
+update public.handin_files set updated_at = now() - interval '20 minutes', last_moved_at = now() - interval '14 minutes 59 seconds'
 where id = pg_temp.fx('w2');
 select is(pg_temp.done_says('crew', 't'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.', 'just under 15 minutes: it still waits');
 select is((pg_temp.row('crew', 't', 'w2') ->> 'stuck')::boolean, false, 'and the row is not stuck');
@@ -585,12 +585,12 @@ rollback to savepoint waits;
 select pg_temp.start('s' || i, 'crew', 'six', 10) from generate_series(1, 6) i;
 select is(pg_temp.start('s7', 'crew', 'six', 10), 'wait', 'six at once');
 select is(pg_temp.start('s8', 'crew2', 'six', 10), 'start', 'for each person');
-update public.handin_files set created_at = now() - interval '20 minutes' where id = pg_temp.fx('s1');
+update public.handin_files set updated_at = now() - interval '20 minutes' where id = pg_temp.fx('s1');
 select is(pg_temp.start('s7', 'crew', 'six', 10), 'start', 'one that stopped moving takes no place');
 update public.drive_account set quota_total_bytes = 20::bigint * 1024 * 1024 * 1024, quota_used_bytes = 0 where org_id = pg_temp.fx('org');
 update public.handin_files set size_bytes = 8::bigint * 1024 * 1024 * 1024 where id = pg_temp.fx('s8');
 select is(pg_temp.start('big', 'crew2', 'six', 3::bigint * 1024 * 1024 * 1024), 'space_full', 'what is on its way counts in the space');
-update public.handin_files set created_at = now() - interval '20 minutes' where id = pg_temp.fx('s8');
+update public.handin_files set updated_at = now() - interval '20 minutes' where id = pg_temp.fx('s8');
 select is(pg_temp.start('big', 'crew2', 'six', 3::bigint * 1024 * 1024 * 1024), 'start', 'what stopped moving does not');
 update public.drive_account set quota_total_bytes = 2199023255552, quota_used_bytes = 1099511627776 where org_id = pg_temp.fx('org');
 
@@ -598,7 +598,7 @@ update public.drive_account set quota_total_bytes = 2199023255552, quota_used_by
 -- 7. Mark done hands both kinds in; what comes after belongs to it and is not counted
 -- ===========================================================================================================
 select pg_temp.start('late', 'crew2', 't', 10);
-update public.handin_files set created_at = now() - interval '20 minutes' where id = pg_temp.fx('late');
+update public.handin_files set updated_at = now() - interval '20 minutes' where id = pg_temp.fx('late');
 select pg_temp.act_as('crew');
 select is(public.task_submit_done(pg_temp.fx('t'), 'First cut'), 'submitted'::public.task_state, 'the task is marked done');
 select pg_temp.act_as('system');

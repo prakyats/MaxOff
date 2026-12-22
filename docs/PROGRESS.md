@@ -41,7 +41,7 @@ The first release that is approved and green takes the next slot; the advisor ha
 | **v4.11.0** the calm Today | `calm-today` (local) | version A approved 22 Dec; being built | build compared with the sample → push → walk | on the branch |
 | v7.0, first release: weak signal | `phase-v70b` (local) | re-fit on today's main, in its checks | its slot → a short walk | on the branch |
 | Unstable tests | `fix-flaky-specs` | tests only: the "Flaky on main" list in `docs/IDEAS.md` | starts after #243 | none yet |
-| One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; being built | the server side, then the screens → one walk | on the branch |
+| One Uploads place, with the task page's final layout | `uploads-one-place` (local) | both approved 22 Dec; the server side is built (migration 20261222131802, pgTAP 210); the card and the page in their last tests | take both, whole check, builder's walk → push (advisor approval) → PR run → one walk | `docs/handoff/uploads-one-place.md` (comes with the branch) |
 | The calm Approvals | `calm-approvals` (not started) | version A approved 22 Dec, for the Owner; the Admin's Approvals stays as it is | built after the calm Today → walk | none yet |
 | The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |
 | The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
