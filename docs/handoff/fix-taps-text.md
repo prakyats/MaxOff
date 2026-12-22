@@ -14,8 +14,9 @@ back). Nothing reaches GitHub without the advisor's "push approved fix-taps-text
 | **A mouse press held while the page arrives did nothing** | The loading screen's back control is a new element once the page is in; the head script clicks its replacement once (`press-replay.ts`) | lost | `held-press.spec`, three widths |
 | **Mark done on a deliverable shown, never sent** | The Undo's sender was made in an effect; a tap can come before it. It exists from the first render (`useDelayedSends`) | 4 of 4 lost | 40 of 40 sent |
 | **Approve, Approve all or Mark done lost on a reload** within the 6 seconds | Sent as the page goes, it came back from the service worker to a page that was gone. Sent at `beforeunload` (`onLeaving`) | marks: at least 12 of 30 lost; Approve all: 3 of 8 | 0 of 60; 0 of 6 |
-| **Large text on a phone** cut This week, risks, End of day's chips; a chip's dot sat on its first letter; the Clients line pushed the page wide | Wrapping by container size in rem, never at normal size | `mobile.spec` 6 of 6 red | 30 of 30 |
+| **Large text on a phone** cut This week, risks, End of day's chips; a chip's dot sat on its first letter; the Clients line pushed the page wide; two long button labels ran out of their buttons | Wrapping by container size in rem, never at normal size | `mobile.spec`: long words 6 of 6 red, buttons 5 red | 30 of 30; 110 of 110 |
 | **Chat lost the start of the next message** | The box was emptied again when the answer came (the v7.0 builder's patch and check) | red | green |
+| **A claim or note being typed disappeared** when the first one came in behind it | The form belonged to the empty list's button; it is the tab's now (the v7.0 builder's patch and check) | red at every width | green |
 | **Hand-in** | `handin-put-back` (the Uploads backend builder): a Put back always ends; Google's daily limit waits; a freelancer's coordinator. On top, at the advisor's word: Put back also brings back a file renamed or moved in Drive | | their check, and the full CI run |
 
 **The reload loss, without any MaxOff code** (a page and a service worker of my own, 20 reloads each): Chrome delivered 4 of 20

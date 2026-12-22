@@ -17,8 +17,11 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **A click held while the page arrives still counts.** With a mouse, a back arrow pressed on the loading screen and let
   go on the page did nothing.
 - **Chat keeps what you are typing.** Words typed while the message before them was still being sent disappeared.
-- **Large text on a phone:** This week, the risks on Today, the End of day chips and the line about hidden clients wrap
-  instead of being cut or running off the screen. At normal text size nothing changes.
+- **A claim or an extra-work note you are typing stays open** when the list behind it updates. It used to disappear with
+  everything you had typed, when it was your first one.
+- **Large text on a phone:** This week, the risks on Today, the End of day chips, the line about hidden clients, "Sign
+  out of this device" and "Export everything" wrap instead of being cut or running off the screen. At normal text size
+  nothing changes.
 
 ### What the Owner and Admins will notice
 - **A decision you see on the screen is always saved.** Two rare cases lost one without a word: Mark done on a
