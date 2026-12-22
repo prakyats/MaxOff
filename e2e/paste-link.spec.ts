@@ -62,6 +62,8 @@ async function connectDrive(): Promise<void> {
   await serviceDelete("drive_folders?id=not.is.null");
   await serviceDelete("drive_folder_claims?account_sub=not.is.null");
   await serviceDelete("drive_account?org_id=not.is.null");
+  // The Owner hears of a full Drive once a day, whichever link it was: each story is a new day.
+  await serviceDelete("notifications?kind=like.drive_link_*");
   const now = systemClock().toISOString();
   await serviceInsert("drive_account", {
     org_id: await orgId(),
@@ -191,6 +193,15 @@ async function linkRow(
       reason: item.reason,
     });
   return id;
+}
+
+/** Who was told that the studio's Drive is too full. */
+async function toldOfRoom(): Promise<string[]> {
+  const told = await serviceSelect<{ recipient_id: string }>(
+    "notifications?kind=eq.drive_link_no_room&select=recipient_id",
+  );
+  const ownerId = await memberIdOf(owner.email);
+  return told.map((one) => (one.recipient_id === ownerId ? owner.email : one.recipient_id));
 }
 
 /** The every-minute job, once, as the Worker's timer calls it. */
@@ -419,7 +430,6 @@ test.describe("the Crew", () => {
     const mixed = await shoot("Mixed day", 5, 2);
     const stock = await theirs("stock.mov", { canCopy: false, size: 3_000_000 });
     const big = await theirs("archive.zip", { size: 20 * GB });
-    const since = systemClock().toISOString();
     await openTask(page, await crewTask(info, "cannot"));
     await openPaste(page);
 
@@ -445,10 +455,7 @@ test.describe("the Crew", () => {
       "No room in the studio's Drive. The Owner has been told.",
     );
     await expect(startButton(page)).toHaveCount(0);
-    const told = await serviceSelect<{ title: string }>(
-      `notifications?kind=eq.drive_link_no_room&recipient_id=eq.${await memberIdOf(owner.email)}&created_at=gte.${since}&select=title`,
-    );
-    expect(told).toHaveLength(1);
+    expect(await toldOfRoom()).toEqual([owner.email]);
     // Room was made.
     await driveUsed(1_000_000_000_000);
     await paste(page).getByRole("button", { name: "Try again" }).click();
@@ -654,7 +661,6 @@ test.describe("the Crew", () => {
     request,
   }, info) => {
     test.skip(!wide(page), "once, at 1280: no width changes it");
-    const since = systemClock().toISOString();
     const big = await theirs("Big day", { mimeType: FOLDER, size: 0 });
     for (const name of ["a.mov", "b.mov"]) await theirs(name, { parents: [big], size: 20 * GB });
     const taskId = await crewTask(info, "room goes");
@@ -672,10 +678,7 @@ test.describe("the Crew", () => {
     await expect(asked(page)).toBeHidden();
     await minute(request);
     await expect(wordOf(page)).toContainText("No room", READ_AGAIN);
-    const told = await serviceSelect<{ title: string }>(
-      `notifications?kind=eq.drive_link_no_room&recipient_id=eq.${await memberIdOf(owner.email)}&created_at=gte.${since}&select=title`,
-    );
-    expect(told).toHaveLength(1);
+    expect(await toldOfRoom()).toEqual([owner.email]);
   });
 
   test("on a slow line: one ✕ takes one link, and a window opened again stays open", async ({
@@ -922,7 +925,7 @@ test.describe("the others", () => {
     await maker.context().close();
   });
 
-  test("a copy somebody removed in Drive: a reviewer who opens the task is told", async ({
+  test("handed in, and somebody removes the copy in Drive: a reviewer who opens the task is told", async ({
     browser,
   }, info) => {
     test.skip(info.project.name !== "working-hours", "once, at 1280: no width changes it");
@@ -934,6 +937,7 @@ test.describe("the others", () => {
       bytes_copied: Math.round(64.2 * GB),
       done_at: systemClock().toISOString(),
     });
+    await rpcAs(crew.email, crew.password, "task_submit_done", { task_id: taskId });
     const boss = await as(browser, "admin");
     await openTask(boss, taskId);
     await expect(wordOf(boss)).toHaveText("Removed in Drive", READ_AGAIN);

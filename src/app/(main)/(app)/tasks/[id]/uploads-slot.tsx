@@ -271,9 +271,10 @@ export async function UploadsSlot({
         read.reviewer &&
         read.versions.some(
           (version) =>
-            (version.handedIn && version.files.length > 0) ||
-            (version.link?.files ?? 0) > 0 ||
-            version.driveLinks.some((one) => one.driveId !== null),
+            (version.handedIn &&
+              (version.files.length > 0 ||
+                version.driveLinks.some((one) => one.driveId !== null))) ||
+            (version.link?.files ?? 0) > 0,
         )
       }
       network={can(viewer.role, "uploads.network")}
