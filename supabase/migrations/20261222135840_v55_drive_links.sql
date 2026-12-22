@@ -121,6 +121,7 @@ create table public.drive_link_items (
   reason text null check (reason in
     ('copy_off', 'too_big', 'shortcut', 'cannot_list', 'no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up')),
   drive_id text null unique,
+  kept_id text null,
   aside_id text null,
   listed_round integer not null default 0,
   not_open integer not null default 0,
@@ -142,7 +143,28 @@ revoke all on table public.drive_link_items from public, anon, authenticated;
 grant all on table public.drive_link_items to service_role;
 comment on table public.drive_link_items is
   'v5.5: every file and folder behind a pasted link, the pasted one included (parent_id null). drive_id is chosen and '
-  'stored before Google is asked for the copy, so asking again never makes a second one. No API access.';
+  'stored before Google is asked for the copy, so asking again never makes a second one. kept_id: the copy that is in, '
+  'while a newer one is made of a file that was replaced at its source. No API access.';
+
+-- The newer one can't be made: the copy that is in stays the file's copy.
+create function app.drive_item_keeps()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.state := 'checked';
+  new.reason := null;
+  new.drive_id := new.kept_id;
+  new.kept_id := null;
+  new.next_try_at := null;
+  return new;
+end;
+$$;
+revoke all on function app.drive_item_keeps() from public, anon, authenticated;
+grant execute on function app.drive_item_keeps() to service_role;
+create trigger drive_item_keeps before update on public.drive_link_items
+  for each row when (new.state = 'refused' and new.kept_id is not null) execute function app.drive_item_keeps();
 
 create table public.drive_link_alerts (
   id uuid primary key default gen_random_uuid(),
@@ -678,7 +700,8 @@ security definer
 set search_path = ''
 as $$
   update public.drive_link_items
-  set state = 'waiting', drive_id = null, aside_id = null, copied_at = null, next_try_at = null, tries = 0, again = 0, failing_since = null
+  set state = 'waiting', drive_id = null, kept_id = null, aside_id = null, copied_at = null, next_try_at = null, tries = 0, again = 0,
+      failing_since = null
   where link_id = p_link_id and state in ('waiting', 'copying', 'copied', 'checked');
   update public.drive_links
   set files_copied = 0, bytes_copied = 0, drive_id = null, drive_name = null, parent_drive_id = null, account_sub = null, placed_at = null,
@@ -906,8 +929,8 @@ begin
                count(*) filter (where i.state = 'refused') as refused,
                count(*) filter (where i.state = 'owned') as owned,
                coalesce(sum(i.not_open), 0) as closed,
-               count(*) filter (where i.kind <> 'folder' and i.state = 'checked') as copied,
-               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and i.state = 'checked'), 0) as copied_bytes
+               count(*) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)) as copied,
+               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)), 0) as copied_bytes
         from public.drive_link_items i where i.link_id = p_link_id) c
   where l.id = p_link_id
   returning l.* into v;
@@ -958,8 +981,8 @@ begin
                        else ((app.today_ist() + case when now() at time zone 'Asia/Kolkata' < app.today_ist() + interval '9 hours' then 0 else 1 end)::timestamp
                              + interval '9 hours') at time zone 'Asia/Kolkata' end
   from (select count(*) filter (where i.state = 'refused') as refused,
-               count(*) filter (where i.kind <> 'folder' and i.state = 'checked') as copied,
-               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and i.state = 'checked'), 0) as copied_bytes
+               count(*) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)) as copied,
+               coalesce(sum(i.size_bytes) filter (where i.kind <> 'folder' and (i.state = 'checked' or i.kept_id is not null)), 0) as copied_bytes
         from public.drive_link_items i where i.link_id = p_link_id) c
   where l.id = p_link_id
   returning l.* into v;
@@ -1134,7 +1157,9 @@ begin
     if l.state = 'private' or l.state = 'failed' and l.problem = 'copy_off' then
       return '{"do": "nothing"}'::jsonb; -- Looked at: again tomorrow.
     end if;
-    if l.state in ('failed', 'stopped') then
+    -- A cancelled task's link that was in stays as it is, also in the middle of being listed again.
+    if l.state in ('failed', 'stopped')
+       or l.state in ('done', 'partly') and exists (select 1 from public.tasks t where t.id = l.task_id and t.state = 'cancelled') then
       return app.drive_link_idle(l.id, null);
     end if;
     if l.account_sub is not null and l.account_sub <> a.google_sub then
@@ -1463,8 +1488,8 @@ begin
       state = case when drive_link_items.state = 'refused' and excluded.state = 'waiting' then 'waiting'
                    when drive_link_items.state = 'checked' then 'waiting' else drive_link_items.state end,
       reason = case when drive_link_items.state = 'refused' and excluded.state <> 'waiting' then drive_link_items.reason end,
-      -- A file replaced at its source since it was copied is copied again, and the older copy keeps a name that says so.
-      aside_id = case when drive_link_items.state = 'checked' then drive_link_items.drive_id else drive_link_items.aside_id end,
+      -- A file replaced at its source since it was copied is copied again. The copy that is in stays the file's until then.
+      kept_id = case when drive_link_items.state = 'checked' then drive_link_items.drive_id else drive_link_items.kept_id end,
       drive_id = case when drive_link_items.state = 'checked' then null else drive_link_items.drive_id end,
       again = case when drive_link_items.state = 'checked' then drive_link_items.again + 1 else drive_link_items.again end,
       next_try_at = case when drive_link_items.state = 'checked' then null else drive_link_items.next_try_at end
@@ -1683,13 +1708,16 @@ begin
   end if;
 
   update public.drive_link_items
-  set state = 'checked', drive_id = v_id, copied_at = coalesce(copied_at, now()), next_try_at = null, failing_since = null
+  set state = 'checked', drive_id = v_id, copied_at = coalesce(copied_at, now()), next_try_at = null, failing_since = null,
+      -- The older copy of a replaced file keeps a name that says so.
+      aside_id = coalesce(kept_id, aside_id), kept_id = null
   where id = i.id;
   -- Its version: the one open when its first file arrives, or the last one handed in when that is closed.
   select t.* into v_task from public.tasks t where t.id = l.task_id;
   v_late := v_task.state in ('submitted', 'admin_approved', 'completed');
   update public.drive_links
-  set files_copied = files_copied + 1, bytes_copied = bytes_copied + coalesce(i.size_bytes, 0), moved_at = now(), stuck_at = null,
+  set files_copied = files_copied + case when i.kept_id is null then 1 else 0 end,
+      bytes_copied = bytes_copied + case when i.kept_id is null then coalesce(i.size_bytes, 0) else 0 end, moved_at = now(), stuck_at = null,
       problem = case when problem in ('busy', 'daily_limit') then null else problem end,
       drive_id = case when i.parent_id is null then v_id else drive_id end,
       version = case when files_copied = 0 and submission_id is null and state <> 'left_out' and v_task.state <> 'cancelled'
@@ -1743,7 +1771,8 @@ begin
         select x.id from public.drive_link_items x where x.parent_id = i.id
         union all
         select x.id from public.drive_link_items x join inside on x.parent_id = inside.id)
-      update public.drive_link_items x set state = 'refused', reason = p_reason, next_try_at = null
+      update public.drive_link_items x
+      set state = 'refused', reason = p_reason, next_try_at = null, kept_id = case when p_reason <> 'gone' then x.kept_id end
       from inside where x.id = inside.id and (x.state in ('waiting', 'copying', 'copied') or (p_reason = 'gone' and x.state = 'checked'));
     end if;
   elsif p_reason = 'source_busy' then
@@ -1960,7 +1989,9 @@ begin
     -- Copying stops and what was copied stays (owner, 22 Dec 2026).
     update public.drive_links set state = 'stopped', problem = null, next_at = null, stuck_at = null, relist_at = null
     where task_id = new.id and state in ('checking', 'counting', 'ready', 'copying', 'verifying', 'private', 'failed');
-    update public.drive_links set next_at = null, relist_at = null where task_id = new.id and state in ('done', 'partly');
+    -- A second listing it was cut off in is made again, should the task be opened again.
+    update public.drive_links set next_at = null, relist_at = null, round = rounds_done, relists = relists - case when round > rounds_done then 1 else 0 end
+    where task_id = new.id and state in ('done', 'partly');
   elsif new.state in ('todo', 'in_progress', 'changes_requested') and old.state not in ('todo', 'in_progress', 'changes_requested') then
     -- Back with its people: a link of the last version nothing was copied from yet belongs to the one that opens now.
     v_open := app.handin_open_version(new.id);
@@ -1977,9 +2008,10 @@ begin
     update public.drive_link_items i set state = 'waiting', drive_id = null, copied_at = null
     from public.drive_links l
     where l.id = i.link_id and l.task_id = new.id and l.version = v_open and l.drive_name is null and i.kind = 'folder' and i.state in ('checked', 'waiting');
-    -- One that stopped with its task carries on with it; one that was in is still listed again, for what came later.
+    -- One that stopped with its task carries on with it, handed in or not; one that was in is still listed again, for what
+    -- came later.
     update public.drive_links set state = 'checking', moved_at = now(), next_at = now()
-    where task_id = new.id and state = 'stopped' and version = v_open and submission_id is null;
+    where task_id = new.id and state = 'stopped' and (version = v_open or submission_id is not null);
     update public.drive_links set relist_at = now(), next_at = now()
     where old.state = 'cancelled' and task_id = new.id and state in ('done', 'partly') and kind = 'folder' and relists < 2 and relist_at is null;
   end if;

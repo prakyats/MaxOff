@@ -50,6 +50,7 @@ export type RawDriveLink = {
   gone: boolean;
   moved: boolean;
   missing: boolean;
+  handed_in: boolean;
   redo: boolean;
   redone_in: number | null;
   moved_earlier: boolean;
@@ -98,6 +99,7 @@ export async function toDriveLink(raw: RawDriveLink): Promise<DriveLink> {
     gone: raw.gone,
     moved: raw.moved,
     missing: raw.missing,
+    handedIn: raw.handed_in,
     redo: raw.redo,
     redoneIn: raw.redone_in,
     movedEarlier: raw.moved_earlier,

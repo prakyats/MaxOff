@@ -9,7 +9,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On main `3fce092f` plus `handin-finish-check` and `handin-put-back`** (v4.10.1 and v4.10.2). If they are on `main` by the time this is pushed, the merge is empty for them.
 
 **Built**
-- Migration `20261222131802_uploads_one_place`, pgTAP **210** (186 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261222131802_uploads_one_place`, pgTAP **210** (214 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
 - Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
@@ -21,23 +21,109 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 
 **The read** (`readHandin`, also `/api/handin/versions`): the fields are described in `modules/handin/domain/choices.ts` and on `HandinRead`. For the Crew: `received` (a number, and whether more are coming) and nothing else about the link. pgTAP 210 pins the exact keys they get and searches their whole answer for names.
 
-**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (four new internal helpers, 177 in all).
+**Changed on purpose in older tests** (each because of the owner's table): 182 (who the task's Admins are: an Admin on the task, a freelancer's coordinator), 186 (the task's Admin may add; the Owner not on it still may not), 00 (six new internal helpers, 179 in all).
 
 **Proven apart from the suites**
 - The one-time placing of files received before: 13 cases on a database as it is live, then the migration.
 - The read's time, 300 files added and 300 by link, three versions: the Crew's as today (14 to 16 ms in Postgres); the Owner's and Admins' 35 ms, from 15. The page read that share separately before.
 
+**Settled last in the backend, 22 Dec** (each with a test)
+- A new Google session starts from nothing, so a file sent again from the start isn't "Stuck" while it goes.
+- The damaged copy of a file that is added again goes to Drive's trash before the new one is sent.
+- Google says the Drive is full, or our count of its space is old: the right words, the Owner told, and the file holds nothing up. A start that Google refused for any other reason holds nothing up either.
+- A file of the upload link and Mark done at the same moment go through together (`app.task_lock`).
+- A Leave out whose step in Drive was cut off offers Try again.
+- "Files received" tells the Crew how many, and nothing else.
+- The page names the file it carries on with at every start, so one left out from elsewhere stays out while it waits for Google too.
+- A file removed in Drive before the hand-in and brought back after it: not counted, no "Arrived after Mark done", no tick.
+- Only what was handed in is offered to tick to redo; the first 200 files that came by link, as written in WORKFLOWS §5C.1.
+- 300 files added and 300 by link: the read takes 25 ms for the Crew and 57 ms for the Owner on a studio with 6,500 ticks; Approvals' count of 40 hand-ins 10 ms.
+- **Not changed:** a file that never got there stays on the version handed in as "Not handed in", with nothing to tap: from Mark done on nobody changes a version. v7.5's nightly job fails it after 8 days.
+
 **For whoever merges**
-- v7.5 owns the list of who may run each function. New here, `service_role` only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`. For members too: `app.upload_moving` (pure arithmetic on times). Functions it tightened are re-created here without rights lines, so its rights stay.
-- `phase-v55` (the two Google apps) adds one internal helper of its own: `00_core_base` counts 178 once both are in.
+- **With v7.5 on `main`:** this migration comes after its newest. `handin_file_start` and `upload_files_received` here hold v7.5's changes as well; check them against its last version. pgTAP 201 expects "2 files · 1 GB" for the Crew: here it is "2 files received by link".
+- v7.5 owns the list of who may run each function. New here, `service_role` only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`, `app.handin_space_held`, `app.upload_was_gone`, `public.handin_file_no_room`. For members too: `app.upload_moving` (pure arithmetic on times). Functions it tightened are re-created here without rights lines, so its rights stay.
+- `phase-v55` (the two Google apps) adds one internal helper of its own: `00_core_base` counts 180 once both are in.
 - `removeTasksTitled` in `e2e/helpers.ts` now removes a task's upload links, senders and files too, in the right order.
 
 **Tell the owner on release day:** switch "Has hand-in" off for Meeting and on for Shoot (advisor's plan, release 8).
 
 ## 2. The Uploads card
 
-(The screens builder.)
+Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on the card). The pictures and the tap-through page are in `maxoff_data`; the rules are WORKFLOWS §5C.1, §5B.1, §5B.3, §5B.5 and DESIGN "A calm list inside one record".
+
+**Built** (c1: files and the upload link; a pasted Drive link is c2)
+- **One slot, `tasks/[id]/uploads-slot.tsx`**: a server component the page places in one line. It fills the width it is given and is nothing at all when there is nothing to show or add, so the page can move it without touching it.
+- **`uploads-card.tsx`**, different for each role: whoever does the work reads every file in full; the Owner and the task's Admins read names, a word only while something isn't in. Five names, then "n more files", "n more people".
+- **`uploads-window.tsx`**: the button's question, "Where are the files now?", and the link's own step. One way left: no question, the button is that way and starts at once.
+- **`uploads-panel.tsx`**: everything the card leaves out, one tap in. **`uploads-questions.tsx`**: ✕'s question, and Stop link's with its tick.
+- **One row, one ✕ from the pick to Drive** (`modules/handin/domain/rows.ts`): this device's list and the server's are joined by the file, never one swapped for the other. `e2e/handin.spec.ts` holds a finger on ✕ while a notice re-reads the page.
+- **What this device is sending belongs to one version and one person** (`modules/handin/components/adding.ts`): the next version starts empty, and so does the next person to sign in on the same device.
+- **One solid button per page:** the page says whether the card may have it (`solid`, true while the page has no next step of its own).
+- The two old cards are gone (`handin-card`, `handin-adder`, `uploads-card` in their modules, and what only they used).
+- **Settings → Task types: "Takes files"** ("Has hand-in" before), "no files" on the row. The column stays `has_handin`.
+
+**Changed on the way, each for a reason**
+- A start call that got no answer is no refusal: the file waits and is asked for again by itself (before: "Files can't be added to this task now").
+- A file's end that never reached MaxOff is sent again (before: it stayed "Uploading" for the others).
+- A dropped folder is opened, its hidden files skipped (before: one row that failed).
+- Two people asking for the link at once: the second finds the task's one link.
+- **On a task whose link's end would tell the person themselves, Stop link only stops the link** (before, "Received, mark Done" did both). Mark done is beside it, and stops the link too.
+- "Make a new link" for a working link is gone from the screen: Stop link, then Create an upload link. The database's `upload_link_renew` stays, used for a link made with an older key.
+- A ✕ whose call never reached MaxOff says so in its question, and the file goes on meanwhile (before: it was left hanging).
+- A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
+- A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
+
+**From the second review, a hunt for bugs on the real store and engine** (each has a test that fails without its fix; the live card has most of them too)
+- **The app's own re-reads no longer end an upload.** Next answers a re-read that fails, or one from a server updated since, by loading the whole page, and every file on its way stopped with it: MaxOff opened again without a signal, a notice in a weak spot, a deploy during a long upload. While this device sends files, `rereadPage()` (`core/upload/sending.ts`) asks MaxOff for its version first, for a return, a notice, a pull and a file's end. Next has a flag of its own for this (`experimental.useOffline`), in IDEAS.
+- **The browser asks before MaxOff is closed on every screen** while files are on their way (before: only on the task's page).
+- **A seventh file at once waits and starts by itself** (before: red, "Too many at once", after almost every ✕ on a file being sent). The order after Google's pause is the small-fixes branch's `createHold({ known })`, line for line.
+- **A failed file sent again is on its way in MaxOff too** (`askAgain` in `core/upload`), so Mark done waits for it. The sender's page of the upload link doesn't ask for it, and works as before.
+- **A damaged file can be added again** (with the backend's `handin_file_done`, bundle 04).
+- A colleague's file left out while their phone sends it stops there, and no longer comes back as a new one (`fileId` in `/api/handin/start`).
+- One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
+- A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
+- Removed at the very moment MaxOff says "wait" (six at once, or Google busy), a file no longer comes back by itself.
+
+**Shared pieces this part changes:** `core/upload/engine.ts` (`askAgain`; a cancelled session, 499, is a gone one; a start with no answer waits behind the others), `core/upload/sending.ts` (new), the app's own re-reads (`refresh-on-return`, `live-updates`, `pull-to-refresh`), `alert-dialog.tsx` (a long title wraps), `modal-surface.ts` (a phone question's buttons take two lines when large text leaves no room; at the normal size nothing changes).
+
+**Tests:** `e2e/handin.spec.ts` (files), `e2e/uploads-card.spec.ts` (the link and each role), `e2e/upload-flows.spec.ts` and `e2e/upload-page.spec.ts` (the sender's side, now through `uploadLinkBy` in the helpers), unit tests in both modules and `uploads-words.test.ts`. `scripts/upload-pentest.mjs`, `scripts/upload-roundtrip.mjs` and `e2e/guide-shots.ts` use the new card. The fake Google now keeps a chunk's bytes at their own place, as the real one does: before, the last of a cut-off chunk could be counted twice beside the next.
+
+**For c2** (a pasted Drive link): one more row in the window, one more kind of row on the card and in the panel. `UploadWays` and `heldWords` already take a third way.
 
 ## 3. The task page
 
-(The page builder.)
+Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce the width of the right column". The pictures are in `maxoff_data`, `2026-12-22-task-page-final/`; the rules are WORKFLOWS §3.1 "The task page as it reads", DESIGN §6 "The task page's two sides", ARCHITECTURE §14.1, and the decision block in `docs/decisions/kickoff-decisions.md`.
+
+**Built**
+- **A laptop has two sides** (from 800 px of content): the work on the left; on the right the reader's one step, then one card where **Details and Chat take turns, Chat first**. The right side is 38 % of the content, 320 to 420 px (392 at 1280), as tall as the screen, and never scrolls away. Below that, and on a phone, one column with the views' bar as before.
+- **The first line** says where and when: the state, a shoot's day, time and place, the deadline (red once it has passed), and the client for the Crew.
+- **Drawn for whoever reads it:** the Crew's stages are to tick; an Admin's are a short list; the Owner's are one row that opens. A long brief folds for whoever isn't doing the work.
+- **One line on where the task stands** ("Rohan marks it done", "Waiting for the Owner's approval") only while nothing waits for the reader. Beside a step: who else hasn't noted the task.
+- **The status follows the answer at once** after Mark done, Approve and Request changes (his walk of 18 Dec), before the page is read again.
+- **First names in passing**, full names in Details and History.
+- **The words that came with the work** are under the files they came with ("Rohan: …", "Late: …"). On a task that takes no files they lead the work, and fold under "Handed in before · reopened 16 Oct" once it is back with its people.
+- **The three small gaps of 18 Dec** are in: ⋯ has "Add a stage" while a task has none, a task nobody has written on shows only the box to write in, and a finished task counts nothing as new.
+- The guide says it all for the three roles.
+
+**Where things are**
+- `tasks/[id]/page.tsx` puts it together; `<UploadsSlot>` is its one line for the files.
+- `modules/tasks/components/`: `task-view.tsx` (the views, the answer that comes before the page), `task-side.tsx` (the switch and Details), `task-chat.tsx` with `task-chat-feed.tsx` and `task-chat-composer.tsx`, `task-next-step.tsx`, `task-stages.tsx` (`look`: tick, read or fold), `task-brief-text.tsx`, `task-remind.tsx`, `task-page-skeleton.tsx`.
+- `modules/tasks/domain/`: `whenAndWhere`, `briefFolds` (`page.ts`), `standingLine`, `notNotedLine`, `taskAfter` (`task.ts`), `chat-feed.ts`.
+
+**One solid button a screen:** the reader's step, or Resume; without either, the end of the upload link once everyone has sent; else the chat's Send. The page decides (`free` in `page.tsx`); the card says when it has it (`useTakesSolid` in `task-view.tsx`), and the page knows it for the first paint (`everyoneSent`).
+
+**Found on the walk and on today's `main`, and fixed**
+- As the Admin's Approve window closed, its words changed to the Owner's ("This is the final approval"). A reviewer's window now keeps what it was asked about until it is gone.
+- With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes with the connection (`e2e/stale-chunk.spec.ts`).
+
+**For whoever merges**
+- What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
+- `task-standing` is the one slot of the line on where the task stands, wherever it sits. `task-needed` is gone.
+- Any test that opens a task on a laptop: Chat is already open there. `taskView(page, "work" | "chat" | "details")` in the helpers goes to a view at any width.
+- The page's first load is 821 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out.
+- **The walk:** `e2e/walks/uploads-one-place.walk.ts`, on the preview, six runs in this order: admin, staff, admin, staff, admin, owner. One task goes all the way round and ends cancelled. The Owner's own is `uploads-one-place-owner-walk-script.md`.
+
+**Tests:** `e2e/task-page.spec.ts`, `e2e/task-layout-back-gesture.spec.ts`, `e2e/task-walk-fixes.spec.ts`, `e2e/loading-screens.spec.ts` (the outline at every size), and the specs that open a task (`tasks`, `view-scroll`, `back-link`, `notifications`, `push-cron`). Unit tests for every line of words in `modules/tasks/tests`.
+
+**What the team will notice:** on a laptop the chat is beside the work and stays there; the next step is at the top right; a shoot says its place without a tap; the status changes the moment they tap. On a phone the page is where it was, with less on it.

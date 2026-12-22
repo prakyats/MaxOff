@@ -16,11 +16,13 @@ import type { HeldLink, LinkStore, ListedItem, Step } from "../data/service";
  */
 vi.mock("server-only", () => ({}));
 const captureException = vi.fn();
+const flushCaptured = vi.fn(async () => undefined);
 vi.mock("@/core/observability/capture", () => ({
   captureException: (...args: unknown[]) => captureException(...args) as unknown,
+  flushCaptured: () => flushCaptured(),
 }));
 
-const { CopierDownError, jobIsDown, lookAtLink, RUN_MS, runCopier } =
+const { CopierDownError, jobIsDown, lookAtLink, lookNow, RUN_MS, runCopier } =
   await import("../actions/copier");
 
 const LINK: HeldLink = { linkId: "link-1", lease: "lease-1", orgId: "org-1" };
@@ -778,6 +780,15 @@ describe("how a run ends", () => {
     const two = bench([], links.slice(0, 2));
     await runCopier(two.deps);
     expect(two.store.next.mock.calls.map(([, , slots]) => slots)).toEqual([2, 1]);
+  });
+});
+
+describe("the look a tap starts, after its answer", () => {
+  it("sends what it reported before the Worker sleeps, and never throws", async () => {
+    flushCaptured.mockClear();
+    // Nothing is set up here, so there is nothing to look with.
+    await expect(lookNow("11111111-1111-4111-8111-111111111112")).resolves.toBeUndefined();
+    expect(flushCaptured).toHaveBeenCalledOnce();
   });
 });
 

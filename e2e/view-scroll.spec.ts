@@ -17,6 +17,7 @@ import {
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  taskView,
   taskTypeId,
   USERS,
 } from "./helpers";
@@ -55,8 +56,7 @@ function workingDay(offset: number): string {
   return day;
 }
 
-const tab = (page: Page, view: string) =>
-  page.locator(`[data-slot="task-tab"][data-view-tab="${view}"]`);
+const tab = taskView;
 const panel = (page: Page, view: string) => page.locator(`[data-slot="task-panel-${view}"]`);
 
 /** A task long enough to scroll: many stages and a 30-message chat, all read by the Owner. */
@@ -162,7 +162,7 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },
   ]) {
-    test(`laptop ${size.width}: after Work → Chat, scrolled down, a notification refreshes the screen in place`, async ({
+    test(`laptop ${size.width}: after Chat → Details, scrolled down, a notification refreshes the screen in place`, async ({
       page,
     }, info) => {
       test.skip(!laptop(info), "the laptop sizes run in the desktop project");
@@ -174,10 +174,11 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
       await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
       await expect(page.locator("html")).toHaveAttribute("data-live", "on");
 
-      await tab(page, "chat").click();
-      await expect(panel(page, "chat")).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=chat$`));
-      await page.mouse.move(size.width - 40, 200);
+      await tab(page, "details").click();
+      await expect(panel(page, "details")).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+      // The Owner's checklist, opened, makes the work longer than the screen.
+      await page.locator('[data-slot="task-stages"] summary').click();
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
       const scrolled = await page.evaluate(() => window.scrollY);
@@ -187,8 +188,8 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
       try {
         await refreshSettled(page, fetches, 0);
         expect(await page.evaluate(() => window.scrollY), fetches.sent.join(", ")).toBe(scrolled);
-        await expect(panel(page, "chat")).toBeVisible();
-        await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=chat$`));
+        await expect(panel(page, "details")).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
       } finally {
         await serviceDelete(`notifications?id=eq.${id}`);
       }
@@ -209,6 +210,8 @@ test.describe("a message arrives while scrolled: the page stays where it is", ()
     await tab(page, "work").click();
     await expect(panel(page, "work")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    // The Owner's checklist, opened, makes the work longer than the screen.
+    await page.locator('[data-slot="task-stages"] summary').click();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     const scrolled = await page.evaluate(() => window.scrollY);
@@ -280,8 +283,8 @@ test("a view switch, then a live refresh while a layer closes: the page stays, o
  * tree made two mismatches in a row and a full load. With the patch's option A2 (owner, 1 Dec)
  * the dropped retry is let go: the newer refresh stands in for it. Each refresh is read by the
  * server when it goes out and handed back when the test says, the first before the Crew member
- * notes the task, the second after: in either order the screen ends on the newer data ("All
- * noted"), never the stale one.
+ * notes the task, the second after: in either order the screen ends on the newer data (noted, no
+ * "Not noted" dot), never the stale one.
  */
 for (const order of ["first", "second"] as const) {
   test(`a view switch, then two live refreshes that overlap (the ${order} answers first): the page stays, on its view, with the newer data`, async ({
@@ -298,7 +301,7 @@ for (const order of ["first", "second"] as const) {
     await tab(page, "details").click();
     await expect(panel(page, "details")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-    await expect(panel(page, "details")).toContainText("0 of 1 noted");
+    await expect(panel(page, "details")).toContainText("Not noted");
 
     const fetches = watchScreenFetches(page);
     const refreshes = await holdRefreshes(page, `/tasks/${taskId}`, 2);
@@ -316,8 +319,8 @@ for (const order of ["first", "second"] as const) {
       await refreshSettled(page, fetches, 0);
       await expect(panel(page, "details")).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-      await expect(panel(page, "details")).toContainText("All noted");
-      await expect(panel(page, "details")).not.toContainText("0 of 1 noted");
+      await expect(panel(page, "details")).toContainText(/Primary owner · Noted \d/);
+      await expect(panel(page, "details")).not.toContainText("Not noted");
     } finally {
       refreshes.releaseAll();
       for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
@@ -411,7 +414,7 @@ test.describe("a view switch fetches nothing and works offline", () => {
   test("the task page's views", async ({ page, context }, info) => {
     const title = `Offline views ${info.project.name}`;
     const taskId = await longTask(info, title, 55);
-    const [first, second] = laptop(info) ? ["work", "chat"] : ["work", "details"];
+    const [first, second] = ["work", "details"] as const;
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
     await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
@@ -441,7 +444,7 @@ test.describe("a view switch fetches nothing and works offline", () => {
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=${second}$`));
       expect(fetches.sent, "no screen fetch on a view switch, offline").toEqual([]);
       expect(loads.count, "no page load").toBe(0);
-      await expect(page.locator('[data-slot="task-tabs"]')).toBeVisible();
+      await expect(tab(page, second)).toHaveAttribute("aria-current", "true");
     } finally {
       await context.setOffline(false);
     }

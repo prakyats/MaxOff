@@ -1,13 +1,18 @@
 import type { Page, Response } from "@playwright/test";
 
+import { addISTDays, istInstant, todayIST } from "../src/core/time";
+
 import { expect, test } from "./fixtures";
 
 import {
   animationsSettled,
   hydrated,
   memberIdOf,
+  removeTasksTitled,
+  rpcAs,
   serviceDelete,
   storageStateFor,
+  taskTypeId,
   USERS,
 } from "./helpers";
 
@@ -222,4 +227,47 @@ test("the push band's own file is lost: no band, the page stays, and only a new 
   await page.goto("/today");
   await expect(notice(page)).toBeVisible();
   await pageStays(page);
+});
+
+/**
+ * Beside the work on a laptop (the final task page, 22 Dec 2026) the box to write in loads by itself
+ * with every task opened, so losing it must not take the task with it.
+ */
+test("a task's message box is lost to the connection: the task stays, and the box comes with the connection", async ({
+  page,
+  context,
+}) => {
+  const title = `Lost box ${test.info().project.name}`;
+  await removeTasksTitled(title);
+  const taskId = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "task_create", {
+    title,
+    description: "The reel for the shop window.",
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 40), "18:00"),
+    assignee_ids: [await memberIdOf(USERS.staff.email)],
+    primary_owner_id: await memberIdOf(USERS.staff.email),
+    approving_admin_id: null,
+  });
+  const lost = await lostParts(page);
+  await loseLazyChunks(page, "dropped");
+  await page.goto(`/tasks/${taskId}`);
+  await hydrated(page);
+  await expect.poll(lost, "the task's late parts were lost").toBeGreaterThan(0);
+  await animationsSettled(page);
+  await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="task-brief"]')).toContainText("shop window");
+  const field = page.getByRole("textbox", { name: "Message" });
+  await expect(field).toHaveCount(0);
+  await expect(notice(page)).toHaveCount(0);
+
+  await page.unrouteAll({ behavior: "wait" });
+  await context.setOffline(true);
+  await expect(page.locator('[data-slot="offline-banner"]')).toBeVisible();
+  await context.setOffline(false);
+  // A phone's box is in its chat, a tap away.
+  const chat = page.locator('[data-slot="task-tab"][data-view-tab="chat"]:visible');
+  if ((await chat.count()) > 0) await chat.click();
+  await expect(field.filter({ visible: true })).toBeVisible();
 });

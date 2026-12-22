@@ -1,0 +1,113 @@
+import type { UploadChoice, UploadChoices } from "@/modules/handin";
+
+/**
+ * The words of a task's Uploads card that depend on who looks and what they may do (the owner's table,
+ * 22 Dec 2026). Pure. The rest of the card's words are its modules' own (`handin/domain/rows`,
+ * `uploads/domain/card-view`).
+ */
+
+/** The ways the viewer may add files now. Pasted Drive links join them in a later release. */
+export type UploadWays = { files: boolean; link: boolean };
+
+export type DriveState = "connected" | "needs_reconnect" | "disconnected" | "never";
+
+/**
+ * None while Google Drive isn't connected: a line says so in the button's place (the owner's table). A link
+ * could be made while it only waits to be reconnected, but nobody could send with it.
+ */
+export function waysOf(choices: UploadChoices, drive: DriveState): UploadWays {
+  const on = drive === "connected";
+  return { files: on && choices.files.shown, link: on && choices.link.shown };
+}
+
+/** The empty card's one line: the choice, or what is so when the one button says the rest. */
+export function emptyWords(ways: UploadWays): string {
+  return ways.files && ways.link ? "Upload files, or send someone a link." : "No files yet.";
+}
+
+export type Held = { words: string; href: string | null; link: string | null };
+
+/**
+ * One quiet line where the button would be, when the viewer's ways are theirs but not now. Never a
+ * greyed button (the owner's table).
+ */
+export function heldWords({
+  choices,
+  managesDrive,
+  working,
+  toDecide,
+  drive,
+}: {
+  choices: UploadChoices;
+  /** The viewer connects Google Drive (the Owner). */
+  managesDrive: boolean;
+  /** The viewer does the task's work. */
+  working: boolean;
+  /** Marked done, and waiting for a reviewer. */
+  toDecide: boolean;
+  drive: DriveState;
+}): Held | null {
+  // A way of theirs, if only Drive were connected.
+  const waits = Object.values<UploadChoice>(choices).some(
+    (choice) => choice.shown || choice.reason === "drive_off",
+  );
+  if (drive !== "connected" && waits) {
+    if (!managesDrive)
+      return {
+        words:
+          drive === "needs_reconnect"
+            ? "Uploads start again once the Owner reconnects Google Drive."
+            : "Uploads start once the Owner connects Google Drive.",
+        href: null,
+        link: null,
+      };
+    return {
+      words:
+        drive === "needs_reconnect"
+          ? "Google Drive needs reconnecting."
+          : "Google Drive isn't connected.",
+      href: "/settings/drive",
+      link: drive === "needs_reconnect" ? "Reconnect" : "Connect",
+    };
+  }
+  if (choices.files.reason === "too_many")
+    return { words: "This task holds as many files as it can.", href: null, link: null };
+  // After Mark done: only for whoever would look for the button. Reviewers have Request changes itself.
+  if (choices.files.reason === "task_closed" && working && toDecide)
+    return { words: "To add more, ask for changes.", href: null, link: null };
+  return null;
+}
+
+/** All the Crew are told of the upload link (owner: "only the number"). */
+export function receivedWords(files: number): string {
+  return `${files === 1 ? "1 file" : `${files} files`} received by link`;
+}
+
+/** "66 files". */
+export function filesWords(files: number): string {
+  return files === 1 ? "1 file" : `${files} files`;
+}
+
+/**
+ * The line of whoever's own device is sending. With several files it also says how many are in; while
+ * Google takes no more it says so, and that they carry on by themselves. A file waiting for its turn is
+ * nothing to say: its row says Waiting.
+ */
+export function keepOpenWords(
+  hold: "daily_limit" | "busy" | "six_at_once" | null,
+  { done, total }: { done: number; total: number },
+): { lead: string; text: string } {
+  if (hold === "daily_limit")
+    return {
+      lead: "Google's daily limit is reached.",
+      text: "Keep MaxOff open: the files carry on by themselves. Or add them again later.",
+    };
+  if (hold === "busy")
+    return {
+      lead: "Google is busy.",
+      text: "Keep MaxOff open: the files carry on in a moment.",
+    };
+  return total === 1
+    ? { lead: "Keep MaxOff open", text: "until it's in." }
+    : { lead: "Keep MaxOff open", text: `until they're in. ${done} of ${total} so far.` };
+}

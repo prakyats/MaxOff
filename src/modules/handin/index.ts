@@ -8,10 +8,7 @@
 export {
   cleanFileName,
   cleanRelativePath,
-  isRiskyName,
   openVersion,
-  sameFileKey,
-  typeLabel,
   handinFolderPath,
   versionFolderName,
 } from "./domain/files";
@@ -24,19 +21,14 @@ export type {
 } from "./domain/choices";
 export type { DriveLink, DriveLinkProblem, DriveLinkState, NotCopied } from "./domain/drive-links";
 export { lateNow } from "./domain/drive-links";
-export type { FileState, LocalState, Progress, StatusTone } from "./domain/summary";
-export {
-  formatSize,
-  handInTag,
-  markDoneBlock,
-  progressLines,
-  statusOf,
-  versionSummary,
-} from "./domain/summary";
+export type { FileState } from "./domain/summary";
+export { handInTag, leftOutNote, markDoneBlock } from "./domain/summary";
+export type { ListedFile } from "./domain/rows";
 export {
   checkHandinInDrive,
   failHandinFile,
   finishHandinFile,
+  leaveOutHandinFile,
   readHandinVersions,
   reportHandinProgress,
   startHandinFile,

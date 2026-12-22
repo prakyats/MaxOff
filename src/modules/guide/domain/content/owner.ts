@@ -509,10 +509,10 @@ export const OWNER_GUIDE: Guide = {
               'Tap "Remove stage" to take one out.',
             ),
             next(
-              'Stages can be set when you create the task, and managed later on the task page by those who may: tap "Edit stages" beside the Stages heading, then "Done editing" when you finish.',
+              'Later, on the task page, stages are one row for you, such as "Stages 4 of 6 done". Tap it to see who ticked what, then "Edit stages" under the list to change them, and "Done editing" when you finish.',
             ),
             note(
-              'Ticks lock once the task is done. On the task page, a task with no stages says "No stages yet." with "Add stage" beside it. A completed task shows no due date, and its stages fold to one line, such as "3 of 6 ticked when the task was completed".',
+              'Ticks lock once the task is done. A task with no stages shows none: add the first one with "Add a stage" in its ⋯ menu. A completed task shows the day it was completed instead of a due date, and its stages can no longer be changed.',
             ),
           ],
           keywords: ["stages", "checklist", "reorder", "tick"],
@@ -523,7 +523,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Noted, worked on, marked done, checked, approved.",
           blocks: [
             text(
-              "The task page shows one next-step button at a time: at the top beside the History clock on a laptop, in a bar at the bottom on a phone. Its state is a chip, the due time has its own line (red when late), and a box says what is needed now.",
+              'Under the task\'s name: its state, then when it is due (red when late). A shoot, visit or meeting says its day, time and place instead. The task page shows one next step at a time: at the top right on a laptop, where it stays while you scroll, and in a bar at the bottom on a phone. When nothing waits for you, one line says where the task is, such as "Rohan marks it done" or "Waiting for Sneha to note it".',
             ),
             steps(
               'Each assignee taps "Task Noted" once.',
@@ -545,7 +545,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "At review, either Approve, or Request changes.",
           blocks: [
             text(
-              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. The Hand-in panel comes first, so the files to check are on the first screen. A version sent back has a dot on its v1 / v2 switch, and its reason sits with it.',
+              'When a task waits for you, the task page shows "Request changes" and "Approve": at the top right on a laptop, above the chat, where they stay while you scroll (at the top of the work in a narrower window), and in the bar at the bottom on a phone. The files come first, so what to check is on the first screen. "Version 1 · Sent back" under them opens what you sent back before, and why. A long brief shows its first lines; "Show all" opens the rest.',
             ),
             steps(
               "Open the task.",
@@ -556,7 +556,7 @@ export const OWNER_GUIDE: Guide = {
               'Or tap "Request changes" and write "What needs to change?".',
             ),
             next(
-              "After Approve the task is complete. After Request changes it goes back to the primary owner.",
+              "The status changes the moment you decide. After Approve the task is complete. After Request changes it goes back to the primary owner.",
             ),
             note(
               "On the task page there is no Undo. The 6-second Undo is only on Approvals and Today.",
@@ -570,33 +570,36 @@ export const OWNER_GUIDE: Guide = {
           title: "Open the files handed in",
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
-            {
-              kind: "text",
-              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. Approvals says it too ("v2 · 14 files").',
-            },
-            {
-              kind: "steps",
-              steps: [
-                "Open the task.",
-                'Tap "Open in Drive" on a file, or "Open the folder in Drive" for the task folder. Every version\'s files sit in it, named "v1 - …", "v2 - …". They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
-                'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
-              ],
-            },
-            {
-              kind: "next",
-              text: 'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
-            },
-            {
-              kind: "note",
-              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive: hand-ins straight in, named "v1 - …", "v2 - …" (redone files later move into "Earlier versions"); the upload link\'s in a folder per person.',
-            },
-            {
-              kind: "note",
-              text: `Only the Owner and the task's Admins (its creator, its approving Admin, the Admin who coordinates a freelancer who owns it) get the Drive links; the ${CREW} see names and sizes only. A file deleted in Drive shows "Removed in Drive". "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file.`,
-            },
+            text(
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says it too ("v2 · 14 files"). "Version 1 · Sent back" opens an earlier version and why it went back.',
+            ),
+            steps(
+              "Open the task.",
+              'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person. Use the studio\'s Google account in your browser.',
+              'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
+            ),
+            next(
+              'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
+            ),
+            note(
+              `On a task you are on yourself you can add files too: tap "Uploads" ("Add more" once there are some), then "Upload files". On every other task you have the upload link only. The ${CREW} can't open what is in Drive: a Drive link they should have goes in the brief or the chat.`,
+            ),
+            note(
+              `Only the Owner and the task's Admins (its creator, its approving Admin, an Admin on it, and one who coordinates a freelancer on it) can open the files; the ${CREW} see names and sizes. "Removed in Drive" means somebody deleted it there. "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file: one left out before Mark done goes to Drive's trash, where it can be restored for 30 days.`,
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["files", "drive", "hand-in", "version", "photos", "videos", "open", "review"],
+          keywords: [
+            "files",
+            "uploads",
+            "drive",
+            "hand-in",
+            "version",
+            "photos",
+            "videos",
+            "open",
+            "review",
+          ],
         },
         {
           id: "owner-own-task",
@@ -618,7 +621,7 @@ export const OWNER_GUIDE: Guide = {
               'The button names whom it reaches, such as "Remind Sam and Ria" or "Remind Sam and 2 others". When the names are not known it reads "Remind everyone on the task".',
             ),
             steps("Open the task page while the task is still with its people.", {
-              text: "Tap Remind ‹names› (highlighted): on a laptop it sits at the right end of the box that says what is needed now; on a phone, just under it.",
+              text: "Tap Remind ‹names› (highlighted): on a laptop it is at the top right, above the chat; on a phone, under the due time.",
               shot: "owner/remind",
             }),
             next(
@@ -636,15 +639,16 @@ export const OWNER_GUIDE: Guide = {
           summary: "Talk with the people on a task, on the task itself.",
           blocks: [
             steps(
-              'Open the task and choose "Chat". On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it). On a phone it opens full screen and ‹ takes you back to the task.',
+              'Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.',
               'Type in "Message…" at the bottom. The box grows as you write.',
               "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
+              "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
             ),
             next(
-              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and name. The tab shows "Chat · N new" when something is unread.',
+              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
             ),
             text(
-              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story stays in History (the clock in the header).',
+              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).',
             ),
             note(
               'Scrolled up when a message arrives? Tap "Jump to latest". Older messages appear with "Load earlier" at the top.',
@@ -665,7 +669,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Tap "Decide it yourself" (highlighted) while an Admin check is still waiting.',
                 shot: "owner/task-menu",
               },
-              'Tap "Edit task" to change the task.',
+              'Tap "Edit task" to change the task, or "Add a stage" while it has none.',
               'Tap "Reopen task" to reopen a finished task.',
               'Tap "Cancel task" to cancel it. It needs a reason.',
               'Tap "Change approver" to choose another Admin.',
@@ -675,7 +679,7 @@ export const OWNER_GUIDE: Guide = {
               '"Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.',
             ),
             note(
-              'A reopened task goes back to its people. Its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              'A reopened task goes back to its people. What was handed in stays in Uploads as its version (on a task that takes no files, its note folds away under "Handed in before · reopened ‹date›: ‹reason›").',
             ),
           ],
           keywords: ["edit", "cancel", "reopen", "change approver", "menu"],
@@ -723,41 +727,46 @@ export const OWNER_GUIDE: Guide = {
             "A private link that lets anyone send files straight into the task's Drive folder.",
           blocks: [
             text(
-              "Every task's Work view has an Uploads card for you (and for the task's Admins). Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
+              "On any open task that takes files, Uploads can make an upload link (so can the task's Admins): a private link for someone with no MaxOff login, such as a freelancer or a camera operator. They open it, type their name and send files straight into the task's folder in the studio's Google Drive. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
             ),
             steps(
               {
-                text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
+                text: 'Open the task and tap "Create an upload link" in Uploads. On a task you are on yourself, tap "Uploads" first.',
                 shot: "owner/upload-get",
               },
-              "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
+              'Tap "Copy link" and send it to whoever has the files. A task has one link at a time: its row in Uploads copies it again, and so does "Add more".',
               {
-                text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files, their device, and the IP address and browser they sent from (only you see these; the browser's full description is under Details). A received file has its own Open in Drive button.",
+                text: 'Everyone who sends gets a row: "Uploading" while files come in, "Stuck" in red when nothing has moved for 15 minutes, "Waiting for space" when the Drive is full, and nothing once everything is in. Tap a row for how many files and how much; tap the person there for the files themselves, their device, and the IP address and browser they sent from (only you see these).',
                 shot: "owner/upload-card",
               },
               {
-                text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
+                text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. On a task you mark done yourself it only stops the link.',
                 shot: "owner/upload-received",
               },
             ),
             next(
-              "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". It is the page's main button only when the page has no other next step.",
+              "The link also stops when the task is marked done or cancelled. After Request changes, make a new one and ask for the corrected files only. Whatever was sent stays with the task.",
             ),
             text(
-              'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received and the studio\'s Drive still has that copy (one deleted or in the Drive bin is sent again): the same photo chosen on its own, outside its folder, is sent again.',
+              "A person's line counts everything they chose (\"40 of 757 files\"). If they left half-way, choosing the same folder again finishes it. Hidden files their page left out of a folder are counted apart. A file sent again is skipped only when its name, folder and size match one already received that Drive still has. If Google's daily limit is reached, or a file waits for space in the Drive, it carries on by itself.",
             ),
             note(
-              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". It is no longer counted as received: the card\'s totals leave it out and name it apart ("3 removed in Drive"), and when a folder is binned every file in it reads "Removed in Drive" on the next look. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details). It removes the IP address, browser and device; while their link still works, their own page still recognises them, and that goes too once the link stops.',
+              'MaxOff never deletes a file. Delete it in the studio\'s Google Drive and it says "Removed in Drive" and is no longer counted. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). A name is typed by the sender and is not checked.',
+            ),
+            note(
+              'A sender\'s IP address and device are erased after 90 days, or now with "Erase IP and device details now" on their sheet. While their link still works, their own page still recognises them; that goes too once the link stops.',
             ),
           ],
           keywords: [
             "upload",
+            "uploads",
             "upload link",
             "files",
             "footage",
             "freelancer",
             "drive",
             "send files",
+            "stuck",
             "ip",
           ],
         },
@@ -2895,11 +2904,11 @@ export const OWNER_GUIDE: Guide = {
               "Only you can change task types. They set the list in New task, and event types ask for a date, a location and a purpose.",
             ),
             text(
-              '"Has hand-in" is on for every type to start with: its tasks show the Hand-in panel, where the person doing it adds photos and videos to the studio\'s Drive. Open a type that never has anything to hand in, such as a meeting, a call or a site visit, untick "Has hand-in" and Save. Its tasks then show no Hand-in panel, and its row says "no hand-in". Files are never required to mark a task done.',
+              '"Takes files" is on for every type to start with: its tasks have a place called Uploads, for photos, videos and files that go to the studio\'s Drive. Open a type that never has any, such as a meeting, a call or a site visit, untick "Takes files" and Save. Its tasks then have no Uploads, and its row says "no files". A task can always be marked done without files.',
             ),
           ],
           link: { href: "/settings/task-types", label: "Open Task types" },
-          keywords: ["task type", "event", "types", "hand-in", "files"],
+          keywords: ["task type", "event", "types", "takes files", "uploads", "hand-in"],
         },
         {
           id: "owner-job-titles",

@@ -8,6 +8,7 @@ import { getInBackground } from "@/core/http/background";
 import { systemClock } from "@/core/time/clock";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
+import { rereadPage } from "@/core/upload/sending";
 
 import {
   catchUpRefreshes,
@@ -27,6 +28,7 @@ import {
   readsUnconfirmed,
   type ServerUnread,
   serverUnreadSeen,
+  unreadShown,
 } from "../read-receipts";
 
 /**
@@ -70,7 +72,8 @@ export type LiveUpdatesProps = {
  * says whether it is joined. Never a second client, never the row's content on screen.
  *
  * Every refresh, the token's included, goes through one guard (`liveRefreshWaits`: never inside
- * an approval's Undo window, over unsaved edits or mid-navigation). The token comes from the
+ * an approval's Undo window, over unsaved edits or mid-navigation); while this device sends files,
+ * only when MaxOff answers (`rereadPage`). The token comes from the
  * server on every render of the layout; just after it expires the page asks for a new one, and
  * keeps asking while the one in hand is spent.
  */
@@ -110,7 +113,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
             schedule(LIVE_REFRESH_RETRY_MS);
             return;
           }
-          router.refresh();
+          void rereadPage(() => router.refresh());
         }, wait);
       };
       schedule(delay);
@@ -120,7 +123,10 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
 
   // The first join: what came between the server's count and the join (see `catchUpRefreshes`).
   const catchUp = useCallback(() => {
-    const before = newestServerUnread();
+    // The count this device shows, its own reads already off it: the page marks its own alert read as it
+    // opens, often before the channel joins, and that difference never re-reads the screen.
+    const drawn = newestServerUnread();
+    const before = drawn && { count: unreadShown(drawn) };
     void readUnreadCount().then((result) => {
       if (!result.ok) return;
       serverUnreadSeen(result.data);
@@ -218,7 +224,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
           reread(LIVE_REFRESH_RETRY_MS);
           return;
         }
-        router.refresh();
+        void rereadPage(() => router.refresh());
       }, wait);
     };
     void ready.then(() => {

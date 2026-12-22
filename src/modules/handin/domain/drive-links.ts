@@ -89,6 +89,8 @@ export type DriveLink = {
   moved: boolean;
   /** Its copy was removed in Drive. */
   missing: boolean;
+  /** Part of what its version handed in, and there: only then can it be ticked to redo, as a file. */
+  handedIn: boolean;
   /** Ticked for redo when changes were requested; the version it was redone in; moved yet. */
   redo: boolean;
   redoneIn: number | null;
@@ -97,7 +99,10 @@ export type DriveLink = {
   canStart: boolean;
   canLeaveOut: boolean;
   canPutBack: boolean;
-  /** Also the Owner's, on any task, when there was no room for it. */
+  /**
+   * On one that is closed, stopped, failed, in part or stuck: also the Owner's and the task's Admins', always (owner,
+   * 22 Dec 2026). After Mark done only a left-out copy Drive hasn't put in its trash yet.
+   */
   canRetry: boolean;
   /** The pasted link again, for whoever pasted it, the Owner and the task's Admins; null for others. */
   url: string | null;

@@ -143,6 +143,7 @@ describe("chat grouping", () => {
       day: TODAY,
       dayLabel: "Today",
       time: "10:03 am",
+      handIn: false,
     };
     const rows = chatRows(list, [event], { newFrom: list[1]?.id ?? null, complete: true });
     expect(rows.map((row) => row.kind)).toEqual(["day", "group", "new", "group", "event", "group"]);
@@ -152,20 +153,28 @@ describe("chat grouping", () => {
 describe("chat events and earlier pages", () => {
   it("leaves out events older than the oldest message held while earlier messages remain", () => {
     const list = messages(comment(ASHA, at(TODAY, "12:00")));
-    const event = (time: string): ChatEvent => ({
+    const event = (time: string, handIn = false): ChatEvent => ({
       id: time,
       text: time,
+      handIn,
       at: at(TODAY, time),
       atMs: Date.parse(at(TODAY, time)),
       day: TODAY,
       dayLabel: "Today",
       time,
     });
-    const events = [event("11:00"), event("13:00")];
-    const partial = chatRows(list, events, { newFrom: null, complete: false });
-    expect(partial.filter((row) => row.kind === "event")).toHaveLength(1);
-    const whole = chatRows(list, events, { newFrom: null, complete: true });
-    expect(whole.filter((row) => row.kind === "event")).toHaveLength(2);
+    const shown = (rows: ReturnType<typeof chatRows>) =>
+      rows.flatMap((row) => (row.kind === "event" ? [row.event.id] : []));
+    const events = [event("10:30"), event("11:00", true), event("13:00")];
+    expect(shown(chatRows(list, events, { newFrom: null, complete: false }))).toEqual(["13:00"]);
+    // The whole conversation: before its first message only the hand-in is worth a line.
+    expect(shown(chatRows(list, events, { newFrom: null, complete: true }))).toEqual([
+      "11:00",
+      "13:00",
+    ]);
+    // Nobody has written yet: the small ones never stand alone in an empty chat.
+    expect(shown(chatRows([], events, { newFrom: null, complete: true }))).toEqual(["11:00"]);
+    expect(chatRows([], [event("10:30")], { newFrom: null, complete: true })).toEqual([]);
   });
 
   it("merges an earlier page with the latest once each, oldest first", () => {
@@ -231,6 +240,33 @@ describe("chat's quiet event lines", () => {
       "Deadline moved to Fri 23 Oct, 6 pm by you",
       "Asha Rao sent Ravi a reminder · 5 pm",
     ]);
+  });
+
+  it("say who started the work and handed it in, which version, and when it was late", () => {
+    const events = [
+      entry({ id: 1, action: "started", at: at(TODAY, "09:52") }),
+      entry({ id: 2, action: "submitted", meta: { version: 1 }, at: at(TODAY, "13:40") }),
+      entry({
+        id: 3,
+        actorId: ME,
+        action: "submitted",
+        meta: { version: 2, late: true },
+        at: at(TODAY, "19:05"),
+      }),
+      entry({ id: 4, action: "admin_approved", at: at(TODAY, "19:30") }),
+    ];
+    expect(chatEvents(events, people).map((event) => event.text)).toEqual([
+      "Asha Rao started · 9:52 am",
+      "Asha Rao handed it in · 1:40 pm",
+      "You handed in v2 late · 7:05 pm",
+    ]);
+    // A type that takes no hand-in (a meeting): it is just done.
+    expect(chatEvents(events, people, { hasHandin: false }).map((event) => event.text)).toEqual([
+      "Asha Rao started · 9:52 am",
+      "Asha Rao marked it done · 1:40 pm",
+      "You marked it done late · 7:05 pm",
+    ]);
+    expect(chatEvents(events, people).map((event) => event.handIn)).toEqual([false, true, true]);
   });
 
   it("names the pair when a coordinator noted for a freelancer", () => {

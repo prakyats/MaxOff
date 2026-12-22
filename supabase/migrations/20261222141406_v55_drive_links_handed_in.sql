@@ -341,20 +341,21 @@ begin
     perform app.fail('VALIDATION', 'Ask for at most 500 hand-ins at a time.');
   end if;
   return query
-  select x.submission_id, sum(x.files)::integer, coalesce(sum(x.size_bytes), 0)::bigint
-  from (select h.submission_id, h.task_id, h.size_bytes, 1 as files from public.handin_files h
-        where h.submission_id = any (p_submission_ids) and h.state in ('done', 'missing_in_drive')
-        union all
-        -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their
-        -- size stays out of it.
-        select f.submission_id, f.task_id, 0, 1 from public.upload_files f
-        where f.submission_id = any (p_submission_ids) and f.state in ('done', 'missing_in_drive')
-        union all
-        -- And the files of a pasted Drive link: what was copied when the version was handed in.
-        select l.submission_id, l.task_id, l.bytes_copied, coalesce(l.files_handed_in, 0) from public.drive_links l
-        where l.submission_id = any (p_submission_ids)) x
-  where app.task_visible(x.task_id)
-  group by x.submission_id;
+  select s.id, (added.files + sent.files + pasted.files)::integer, added.bytes::bigint
+  from public.task_submissions s
+  cross join lateral (
+    select count(*) as files, coalesce(sum(h.size_bytes), 0) as bytes from public.handin_files h
+    where h.submission_id = s.id and h.state in ('done', 'missing_in_drive')) added
+  -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their size stays
+  -- out of it.
+  cross join lateral (
+    select count(*) as files from public.upload_files f
+    where f.submission_id = s.id and f.state in ('done', 'missing_in_drive')) sent
+  -- And the files of its pasted Drive links: what was copied when the version was handed in. Their size stays out
+  -- too: it goes on growing with what comes in later.
+  cross join lateral (
+    select coalesce(sum(l.files_handed_in), 0) as files from public.drive_links l where l.submission_id = s.id) pasted
+  where s.id = any (p_submission_ids) and added.files + sent.files + pasted.files > 0 and app.task_visible(s.task_id);
 end;
 $$;
 
@@ -779,16 +780,21 @@ begin
               'left_out_by', h.left_out_by,
               'trashed_at', h.trashed_at,
               'cleanup', h.cleanup,
-              'cleanup_failed', h.cleanup_failed_at is not null,
+              -- Refused by Drive, or cut off: it takes seconds.
+              'cleanup_failed', h.cleanup_failed_at is not null
+                or (h.cleanup is not null and h.updated_at < now() - interval '2 minutes'),
               -- The re-walk guard (19 Dec): a left-out upload MaxOff could not match to exactly one
               -- file in Drive: nothing trashed, "check Drive".
               'check_drive', h.cleanup_error = 'check_drive',
               'check_kind', h.check_kind,
-              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done',
+              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done'
+                and not app.upload_was_gone(h.missing_seen_at, h.done_at, s.id),
+              'handed_in', h.submission_id is not null,
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
+              -- One on its way may still name the damaged copy it replaces.
+              'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
               'stuck', h.state = 'uploading'
                 and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
@@ -797,11 +803,12 @@ begin
                 and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null
                 -- What arrived damaged isn't brought back: the file is added again.
                 and (h.md5_page = h.md5_drive) is not false,
-              -- A trash or a cancel Drive refused can be tried again after Mark done too; a Put back while open.
+              -- A trash or a cancel Drive refused, or that was cut off, can be tried again after Mark done too; a Put
+              -- back while open.
               'can_retry', v_part and (h.added_by = v_me.id or v_marks_done) and h.state = 'left_out'
                 and case h.cleanup when 'untrash' then v_with_people and h.version = v_open
-                                   else h.cleanup is not null and h.cleanup_failed_at is not null
-                                        and h.cleanup_error is distinct from 'check_drive' end)
+                                   else h.cleanup is not null and h.cleanup_error is distinct from 'check_drive'
+                                        and (h.cleanup_failed_at is not null or h.updated_at < now() - interval '2 minutes') end)
               order by h.relative_path, h.name, h.created_at)
             from public.handin_files h where h.task_id = p_task_id and h.version = vn.version), '[]'::jsonb),
           'drive_links', app.drive_links_read(p_task_id, vn.version, v_me.id, v_reviewer, v_part, v_marks_done, v_with_people and vn.version = v_open))
@@ -1767,6 +1774,7 @@ $$;
 
 -- 7. A left-out upload is never taken for a file that is something else's ---------------------------------------------------------
 create index drive_link_items_aside_idx on public.drive_link_items (aside_id) where aside_id is not null;
+create index drive_link_items_kept_idx on public.drive_link_items (kept_id) where kept_id is not null;
 
 create function public.drive_ids_elsewhere(p_file_id uuid, p_ids text[])
 returns text[]
@@ -1780,6 +1788,7 @@ as $$
      or exists (select 1 from public.upload_files f where f.drive_file_id = x.id)
      or exists (select 1 from public.drive_link_items i where i.drive_id = x.id)
      or exists (select 1 from public.drive_link_items i where i.aside_id = x.id)
+     or exists (select 1 from public.drive_link_items i where i.kept_id = x.id)
      or exists (select 1 from public.drive_links l where l.drive_id = x.id);
 $$;
 revoke all on function public.drive_ids_elsewhere(uuid, text[]) from public, anon, authenticated;

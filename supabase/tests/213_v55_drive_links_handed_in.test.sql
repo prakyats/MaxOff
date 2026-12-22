@@ -371,7 +371,7 @@ select is((select array_agg(d.name || ' ' || d.files_handed_in order by d.name) 
 select is((select meta - 'late' - 'admin_step' from public.activity_log where action = 'submitted' and entity_id = pg_temp.fx('t')), '{"version": 1, "files": 5, "bytes": 450}'::jsonb, 'five files in the history');
 select ok((select body like '% · v1 · 5 files' from public.notifications where kind = 'task_submitted' and entity_id = pg_temp.fx('t')), 'and in the notice');
 select pg_temp.act_as('adm_c');
-select is((select row(files, bytes)::text from public.handin_counts(array[pg_temp.fx('v1')])), row(5, 450::bigint)::text, 'and for Approvals');
+select is((select row(files, bytes)::text from public.handin_counts(array[pg_temp.fx('v1')])), row(5, 50::bigint)::text, 'and for Approvals, with the size of what was added on the task alone');
 select pg_temp.act_as('system');
 -- The rest of it comes later.
 update public.drive_links set state = 'copying', next_at = now() where id = pg_temp.fx('raw');

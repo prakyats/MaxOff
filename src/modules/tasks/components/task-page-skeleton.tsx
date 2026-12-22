@@ -15,8 +15,9 @@ import { ChatComposerSkeleton, ChatFeedSkeleton, ChatHeadSkeleton } from "./task
  * The task page's loading screen below its first glance (Kickoff 4 decision 31): the views' bar
  * and **the view the address asks for** (`?tab=`), traced, so a task opened on Details or Chat
  * loads in the shape it lands in: Work (the landing view) by default (an old `?tab=activity` too:
- * its History is a sheet over Work), Chat's panel on a laptop and Chat's full-height view over
- * Work on a phone (v1.8 V5b E), Details' people.
+ * its History is a sheet over Work), Chat's panel on a laptop in one column and Chat's full-height
+ * view over Work on a phone (v1.8 V5b E). Beside the right side there is no bar and Work always
+ * shows (`TaskSideSkeleton` has the rest).
  * The same CSS as the page decides what shows where (`TaskViewPanel`), so nothing waits for
  * JavaScript. Every column is `min-w-0`, so a rem-wide bar never widens a phone at 200% text.
  */
@@ -29,7 +30,7 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
         aria-hidden
         data-slot="loading-task-tabs"
         // A laptop's bar (task chat height): its own 8px band and the tabs (⤢ is the chat head's).
-        className="bg-background sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2"
+        className="bg-background sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:hidden"
       >
         <div className="bg-muted flex gap-1 rounded-lg p-1 md:inline-flex md:shrink-0">
           {["w-10", "w-9", "w-12"].map((width, index) => (
@@ -46,42 +47,39 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
         </div>
       </div>
 
-      {/* Work: the stages (the brief and the hand-in share the heading and row shape). */}
+      {/* Work: its first block (the files, or the brief: a heading and a line either way). */}
       <div
         aria-hidden
         data-slot="loading-task-work"
         data-view={view}
-        className="hidden min-w-0 flex-col gap-2 data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex @max-[56rem]:order-2"
+        className="hidden min-w-0 flex-col gap-2 data-[view=work]:flex max-md:data-[view=chat]:flex md:data-[view=details]:flex @max-[50rem]:order-2 @min-[50rem]:flex"
       >
-        {/* v5.0 layout: only the part every task page shares, its first block's head (the
-            Hand-in panel's head row and first line, traced). The type and the stages are not known
-            before the task is, so no button row and no stage rows: the page grows down from here,
-            and a task with no hand-in (a meeting) shows its Brief in this slot, nothing moving
-            (owner's walk 18 Dec, B4). */}
-        {/* Neutral (owner's re-walk, 19 Dec): a heading and a line, no chip and no panel border, so
-            a task with no hand-in never sees a Hand-in box; the same top and height as the panel's
-            head and first line (the borders are kept, transparent). */}
+        {/* Only what every task page shares: the head of its first block, at the sizes of the Uploads
+            place. The type, the files and the stages are not known before the task is, so nothing is
+            drawn under it to move: the page grows down from here, and a task that takes no files (a
+            meeting) shows its Brief in this slot (owner's walk 18 Dec, B4). Neutral (his re-walk,
+            19 Dec): a heading and a line, and its border transparent, so such a task never sees an
+            Uploads box. */}
         <div
-          data-slot="loading-task-handin"
-          className="@container mb-4 flex min-w-0 flex-col rounded-lg border border-transparent"
+          data-slot="loading-task-files"
+          className="mb-4 flex min-w-0 flex-col rounded-lg border border-transparent px-4"
         >
-          <div className="flex min-h-11 items-center gap-2 border-b border-transparent px-3 py-1.5">
-            <Skeleton className="h-4 w-24" />
+          <div className="flex min-h-14 items-center md:min-h-12">
+            <Skeleton className="h-4 w-16" />
           </div>
-          <div className="flex min-w-0 flex-col p-3">
-            <div className="flex h-5 min-w-0 items-center">
-              <Skeleton className="h-3.5 w-full max-w-full" />
-            </div>
+          <div className="flex min-h-11 min-w-0 items-center md:min-h-10">
+            <Skeleton className="h-3.5 w-full max-w-full" />
           </div>
         </div>
       </div>
 
-      {/* Chat on a laptop (v1.8 V5b E): the panel, its head, the feed, the pinned composer. */}
+      {/* Chat on a laptop in one column (v1.8 V5b E): the panel, its head, the feed, the pinned
+          composer. */}
       <div
         aria-hidden
         data-slot="loading-task-chat"
         data-view={view}
-        className="bg-card border-border shadow-raised rounded-sheet hidden h-[max(20rem,calc(100dvh-22rem))] min-w-0 flex-col overflow-hidden border md:data-[view=chat]:flex @max-[56rem]:order-2"
+        className="bg-card border-border shadow-raised rounded-sheet hidden h-[max(20rem,calc(100dvh-22rem))] min-w-0 flex-col overflow-hidden border md:data-[view=chat]:flex @max-[50rem]:order-2 @min-[50rem]:hidden"
       >
         <ChatHeadSkeleton />
         <ChatFeedSkeleton />
@@ -115,105 +113,99 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
 }
 
 /**
- * Details while the task loads: the desktop's right panel, and a phone's Details view (Kickoff 4
- * decisions 27, 32): one card (PP-task-3) with the people (the photo stack and names, then each
- * photo and name over its Task Noted line; V5b-D), then the facts as label and value pairs.
+ * The right side while the task loads (the final task page, owner 22 Dec 2026), and Details where
+ * there is one column (a phone's view; under the work on a laptop). **Neutral:** the frame to the
+ * foot of the screen, the Details | Chat switch and the box to write in, with nothing between them:
+ * whether anyone has written is not known before the task is. Asked for Details (`?tab=details`), it
+ * is the people, each once, then the facts as label and value pairs (PP-task-3).
  */
-export function TaskDetailsSkeleton({ view: asked }: { view?: TaskView | undefined } = {}) {
+export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined } = {}) {
   const fromAddress = parseTaskView(useSearchParams().get("tab"));
   const view = asked ?? fromAddress;
   return (
-    // The same container query as the page: two columns from a 56rem content width; below it the
-    // action box tops the work and Details comes last (v5.0 layout).
+    // The page's own container query and sizes (`task-side`).
     <div
       aria-hidden
-      className="contents lg:w-80 @min-[56rem]:sticky @min-[56rem]:top-[calc(var(--app-top-bar-h)+1rem)] @min-[56rem]:flex @min-[56rem]:w-64 @min-[56rem]:shrink-0 @min-[56rem]:flex-col @min-[56rem]:gap-3 @min-[56rem]:self-start"
+      data-slot="loading-task-side"
+      className="contents @min-[50rem]:sticky @min-[50rem]:top-[calc(var(--app-top-bar-h)+1.5rem)] @min-[50rem]:flex @min-[50rem]:h-[calc(100dvh-var(--app-top-bar-h)-3rem-var(--app-bands-h,0px))] @min-[50rem]:min-h-80 @min-[50rem]:w-[38%] @min-[50rem]:max-w-[26.25rem] @min-[50rem]:min-w-80 @min-[50rem]:shrink-0 @min-[50rem]:flex-col @min-[50rem]:gap-3 @min-[50rem]:self-start"
     >
-      {/* The action box (what's needed, the role's action), from md. */}
+      {/* The viewer's step, or Remind: the right half of the row either way. */}
       <div
         data-slot="loading-task-now"
-        className="border-border bg-muted/50 hidden min-w-0 flex-col gap-2.5 rounded-lg border p-3 md:flex @max-[56rem]:order-1"
+        className="border-border bg-muted/50 hidden min-w-0 justify-end rounded-lg border p-3 md:flex @max-[50rem]:order-1 @min-[50rem]:shrink-0 @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:p-0"
       >
-        {/* What's needed: usually two lines in the column ("Approve it to complete the task, or
-            ask for changes."). */}
-        <div className="flex min-w-0 flex-col">
-          <div className="flex h-5 min-w-0 items-center">
-            <Skeleton className="h-4 w-48 max-w-full" />
-          </div>
-          <div className="flex h-5 min-w-0 items-center">
-            <Skeleton className="h-4 w-32 max-w-full" />
-          </div>
-        </div>
-        <Skeleton className="h-9 w-full rounded-lg" />
+        <Skeleton className="h-9 w-[calc(50%-0.25rem)] rounded-lg" />
       </div>
       <div
-        data-slot="loading-task-details"
+        data-slot="loading-task-conversation"
         data-view={view}
-        className="min-w-0 flex-col gap-6 max-md:hidden max-md:data-[view=details]:flex md:flex @max-[56rem]:order-3"
+        className="@min-[50rem]:bg-card @min-[50rem]:border-border @min-[50rem]:shadow-raised @min-[50rem]:rounded-sheet contents @min-[50rem]:flex @min-[50rem]:min-h-0 @min-[50rem]:flex-1 @min-[50rem]:flex-col @min-[50rem]:overflow-hidden @min-[50rem]:border @min-[50rem]:data-[view=details]:flex-initial"
       >
-        {/* PP-task-3: People and About the task on one card, the people as divided rows, the
-          facts as aligned label and value pairs. */}
-        <div className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-5 rounded-lg border p-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex h-5 items-center">
-              <Skeleton className="h-4 w-14" />
-            </div>
-            <div className="divide-border -mx-1 divide-y">
-              {/* The people at a glance: the photo stack, the names, the noted line (V5b-D). */}
-              <div
-                data-slot="loading-task-people-summary"
-                className="flex min-w-0 items-center gap-2.5 px-1 py-2.5"
-              >
-                <div className="flex shrink-0">
-                  <Skeleton className="size-7 rounded-full" />
-                  <Skeleton className="-ml-1.5 size-7 rounded-full" />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="flex h-5 min-w-0 items-center">
-                    <Skeleton className="h-4 w-32 max-w-full" />
-                  </div>
-                  <div className="flex h-4 min-w-0 items-center">
-                    <Skeleton className="h-3 w-40 max-w-full" />
-                  </div>
-                </div>
+        <div className="border-border hidden shrink-0 items-center gap-1 border-b p-1.5 @min-[50rem]:flex">
+          <div className="bg-muted flex min-w-0 flex-1 gap-1 rounded-lg p-1">
+            {["w-12", "w-9"].map((width) => (
+              <div key={width} className="flex h-9 min-w-0 flex-1 items-center justify-center">
+                <Skeleton className={`h-3.5 ${width}`} />
               </div>
-              {["w-36", "w-28"].map((width, index) => (
-                <div
-                  key={width}
-                  data-slot={index === 0 ? "loading-task-person" : undefined}
-                  className="flex min-w-0 flex-col gap-0.5 px-1 py-2.5"
-                >
-                  <div className="flex h-5 min-w-0 items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2">
+            ))}
+          </div>
+          <div className="flex size-11 shrink-0 items-center justify-center">
+            <Skeleton className="size-4 rounded-sm" />
+          </div>
+        </div>
+        <div
+          data-slot="loading-task-details"
+          data-view={view}
+          className="min-w-0 flex-col max-md:hidden max-md:data-[view=details]:flex md:flex @max-[50rem]:order-3 @min-[50rem]:hidden @min-[50rem]:min-h-0 @min-[50rem]:overflow-hidden @min-[50rem]:data-[view=details]:flex"
+        >
+          <div className="border-border bg-card shadow-raised flex min-w-0 flex-col gap-4 rounded-lg border p-4 @min-[50rem]:rounded-none @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:shadow-none">
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-4 w-14" />
+              </div>
+              <div className="divide-border -mx-1 divide-y">
+                {["w-36", "w-28"].map((width, index) => (
+                  <div
+                    key={width}
+                    data-slot={index === 0 ? "loading-task-person" : undefined}
+                    className="flex min-w-0 flex-col gap-0.5 px-1 py-2"
+                  >
+                    <div className="flex h-5 min-w-0 items-center gap-2">
                       <Skeleton className="size-5 shrink-0 rounded-full" />
                       <Skeleton className={`h-4 ${width} max-w-full`} />
-                    </span>
-                    <Skeleton className="h-3 w-14 shrink-0" />
+                    </div>
+                    <div className="flex h-4 min-w-0 items-center pl-7">
+                      <Skeleton className="h-3 w-24" />
+                    </div>
                   </div>
-                  <div className="flex h-4 min-w-0 items-center pl-7">
-                    <Skeleton className="h-3 w-24" />
+                ))}
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex h-5 items-center">
+                <Skeleton className="h-4 w-28" />
+              </div>
+              <div className="grid min-w-0 grid-cols-[minmax(5rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-2">
+                {["w-24", "w-40", "w-32"].map((width) => (
+                  <div key={width} className="contents">
+                    <div className="flex h-5 items-center">
+                      <Skeleton className="h-3.5 w-16" />
+                    </div>
+                    <div className="flex h-5 min-w-0 items-center">
+                      <Skeleton className={`h-4 ${width} max-w-full`} />
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex h-5 items-center">
-              <Skeleton className="h-4 w-28" />
-            </div>
-            <div className="grid min-w-0 grid-cols-[minmax(5rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-2">
-              {["w-24", "w-40", "w-32"].map((width) => (
-                <div key={width} className="contents">
-                  <div className="flex h-5 items-center">
-                    <Skeleton className="h-3.5 w-16" />
-                  </div>
-                  <div className="flex h-5 min-w-0 items-center">
-                    <Skeleton className={`h-4 ${width} max-w-full`} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        </div>
+        <div
+          data-slot="loading-task-write"
+          data-view={view}
+          className="bg-card mt-auto hidden shrink-0 border-t px-3 pt-2.5 pb-2.5 @min-[50rem]:block @min-[50rem]:data-[view=details]:hidden"
+        >
+          <ChatComposerSkeleton />
         </div>
       </div>
     </div>
@@ -221,13 +213,13 @@ export function TaskDetailsSkeleton({ view: asked }: { view?: TaskView | undefin
 }
 
 /**
- * A task's page traced (4.4, reworked to Kickoff 4 decisions 26–32; decision 31): the title bar
- * (with the ⋯ an Owner or Admin usually has, the state chip, and for Staff the next step in the
- * header's action area from `md` up), the first glance (the state chip and priority, the deadline
- * line, the "needed from you" callout), for Staff the next step's sticky bar at a phone's foot (a
- * Staff member nearly always has one), the views' bar and **the view the
- * address asks for** (`TaskViewsSkeleton`), and Details (the desktop's right panel, a phone's view).
- * The same two columns as the page from `md` up; on a phone the parts sit straight in the page.
+ * A task's page traced (4.4; the final task page, owner 22 Dec 2026; decision 31): the title bar
+ * (with the ⋯ an Owner or Admin usually has), the first line (the state chip and the deadline), for
+ * Staff the next step's sticky bar at a phone's foot (a Staff member nearly always has one), the
+ * views' bar and **the view the address asks for** (`TaskViewsSkeleton`), and the right side
+ * (`TaskSideSkeleton`). The same two columns as the page, from the same width; on a phone the parts
+ * sit straight in the page. What only some tasks have (a shoot's day and place, the client, where a
+ * task stands) is not drawn: the page grows down from here.
  * Every column is `min-w-0`, so a rem-wide bar never widens a phone at 200% text (3c review).
  *
  * Drawn by the route's `loading.tsx` and, on a tap the router could not answer from its
@@ -242,13 +234,13 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
         aria-busy="true"
         aria-label="Loading the task"
         data-slot="loading-task"
-        className="flex min-w-0 flex-col gap-4 @min-[56rem]:flex-row @min-[56rem]:items-start @min-[56rem]:gap-8"
+        className="flex min-w-0 flex-col gap-4 @min-[50rem]:flex-row @min-[50rem]:items-start @min-[50rem]:gap-8"
       >
-        <div className="contents @min-[56rem]:flex @min-[56rem]:min-w-0 @min-[56rem]:flex-1 @min-[56rem]:flex-col @min-[56rem]:gap-4">
+        <div className="contents @min-[50rem]:flex @min-[50rem]:min-w-0 @min-[50rem]:flex-1 @min-[50rem]:flex-col @min-[50rem]:gap-4">
           <DetailHeader
             back={TASK_BACK}
-            // v5.0 layout: no chip or action on the title row (the chip is on the line under it,
-            // the action in the right column; a phone's sticky bar).
+            // No chip or action on the title row (the chip is on the line under it, the action tops
+            // the right side; a phone's sticky bar).
             titleLines="whole"
             title={
               // The title's own line box: 24px on a phone, 32px from `md` up (`PageHeader`'s h1).
@@ -265,34 +257,19 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
             }
             className="mb-0 flex-wrap md:mb-0"
           />
-          {/* The first glance (PP-task-1, PP-task-2): the state chip (a phone's; the header's on
-            a laptop) and the quiet priority, the deadline's own line, the callout of what is
-            needed now. */}
+          {/* The first line: the state chip and the deadline, one line on a laptop, two on a phone. No
+              priority bar: only High and Urgent show one (the Owner, 19 Dec 2026), and most tasks
+              are neither. */}
           <div aria-hidden data-slot="loading-task-glance" className="flex min-w-0 flex-col gap-2">
             {/* A phone's full title under the one-line bar (its 28px line). */}
             <div className="flex h-7 min-w-0 items-center md:hidden">
               <Skeleton className="h-5 w-56 max-w-full" />
             </div>
-            {/* The priority and the deadline: two lines on a phone; one 16px line on a laptop
-              (task chat height, owner 23 Oct), both 12px there. */}
             <div className="max-md:contents md:flex md:h-5 md:min-w-0 md:items-center md:gap-x-3.5">
-              {/* The state chip, 20px on both (v5.0: the chip is here on a laptop). No priority bar:
-                  only High and Urgent show one (the Owner, 19 Dec 2026), and most tasks are
-                  neither, so the common page lands with nothing moving. */}
-              <div className="flex h-5 min-w-0 flex-wrap items-center gap-2">
-                <Skeleton className="h-5 w-20 rounded-full" />
-              </div>
-              <div className="flex h-5 min-w-0 items-center gap-1.5 md:h-4 md:gap-1">
-                <Skeleton className="size-4 shrink-0 rounded-sm md:size-3.5" />
-                <Skeleton className="h-4 w-44 max-w-full md:h-3" />
-              </div>
-            </div>
-            {/* The callout; on a laptop 46px with Remind at its right end for whoever usually has it
-              (the Owner and Admins; a phone shows Remind under the callout, untraced as before). */}
-            {/* A phone's callout (a laptop's is the right column's action box). */}
-            <div className="border-border bg-muted/50 flex min-w-0 items-center rounded-lg border px-3 py-2.5 md:hidden">
-              <div className="flex h-5 min-w-0 items-center">
-                <Skeleton className="h-4 w-64 max-w-full" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <div className="flex h-5 min-w-0 items-center gap-1.5">
+                <Skeleton className="size-4 shrink-0 rounded-sm" />
+                <Skeleton className="h-4 w-36 max-w-full" />
               </div>
             </div>
           </div>
@@ -307,7 +284,7 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
           )}
           <TaskViewsSkeleton view={view} />
         </div>
-        <TaskDetailsSkeleton view={view} />
+        <TaskSideSkeleton view={view} />
         <span className="sr-only">Loading the task</span>
       </div>
     </div>

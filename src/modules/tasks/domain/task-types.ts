@@ -16,7 +16,7 @@ export type TaskTypeSetting = {
   kind: TaskTypeKind;
   showsOnCalendar: boolean;
   hasLocation: boolean;
-  /** Its tasks take hand-in files (v5.0 "Has hand-in"; default on). */
+  /** "Takes files": its tasks have an Uploads place (v5.0; default on). */
   hasHandin: boolean;
   archivedAt: string | null;
   position: string;
@@ -45,9 +45,9 @@ export const TASK_TYPE_KIND_LINES: Record<TaskTypeKind, string> = {
 
 /**
  * The line under a type's name: its kind and, for an event, where it shows and what it asks
- * ("Event · on the calendar · asks for a location"), then "no hand-in" when its tasks take no
- * files (v5.0; the task page's Hand-in panel, owner 18 Dec 2026). Only an event has the calendar and location switches: the task form asks for a
- * location inside the event's fields. Every kind has "Has hand-in".
+ * ("Event · on the calendar · asks for a location"), then "no files" when its tasks
+ * take none (v5.0; the task page's Uploads). Only an event has the calendar and location switches: the
+ * task form asks for a location inside the event's fields. Every kind has "Takes files".
  */
 export function taskTypeLine(
   type: Pick<TaskTypeSetting, "kind" | "showsOnCalendar" | "hasLocation"> & {
@@ -59,7 +59,7 @@ export function taskTypeLine(
     parts.push(type.showsOnCalendar ? "on the calendar" : "not on the calendar");
     if (type.hasLocation) parts.push("asks for a location");
   }
-  if (type.hasHandin === false) parts.push("no hand-in");
+  if (type.hasHandin === false) parts.push("no files");
   return parts.join(" · ");
 }
 

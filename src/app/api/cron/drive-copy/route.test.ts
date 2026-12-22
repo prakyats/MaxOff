@@ -39,11 +39,10 @@ describe("the drive_copy cron route (v5.5)", () => {
       copied: 12,
       held: 0,
     });
-    expect(flushCaptured).not.toHaveBeenCalled();
   });
 
-  it("sends what a run reported before it answers: a Worker drops the rest", async () => {
-    driveCopyJob.mockResolvedValue({ on: true, links: 1, copied: 0, held: 1 });
+  it("sends what a run reported before it answers, also one that held nothing: a Worker drops the rest", async () => {
+    driveCopyJob.mockResolvedValue({ on: true, links: 1, copied: 3, held: 0 });
     await POST(request());
     expect(flushCaptured).toHaveBeenCalledOnce();
     driveCopyJob.mockRejectedValue(new Error("boom"));

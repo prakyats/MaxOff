@@ -17,7 +17,9 @@ function copier(base: string): Promise<{ code: number; said: string }> {
     execFile(
       process.execPath,
       [SCRIPT],
-      { env: { BASE: base, CRON_SECRET: "a-secret-of-this-test", MINUTES: "1" } },
+      {
+        env: { NODE_ENV: "test", BASE: base, CRON_SECRET: "a-secret-of-this-test", MINUTES: "1" },
+      },
       (error, stdout, stderr) =>
         resolve({ code: error ? Number(error.code ?? 1) : 0, said: stdout + stderr }),
     );

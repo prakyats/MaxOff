@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(304);
+select plan(315);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -1142,13 +1142,53 @@ select is(pg_temp.next('ba') ->> 'do', 'list', 'three hours later it is listed a
 select pg_temp.reports('ba', 'waits', 'true');
 select is((select row(state, problem)::text from pg_temp.l('ba')), row('done', null::text)::text, 'Google busy: it still reads as in');
 
--- Cancelled and opened again: what was added to its folder meanwhile still comes in
+-- Cancelled in the middle of that listing, and opened again: what was added to its folder comes in then, not before
+update public.drive_links set next_at = now() where id = pg_temp.fx('ba');
+select is(pg_temp.holds('ba'), true, 'a run lists it');
 update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'Client left' where id = pg_temp.fx('busy');
 select is((select row(state, next_at, relist_at)::text from pg_temp.l('ba')), row('done', null::timestamptz, null::timestamptz)::text, 'cancelled: it isn''t looked at any more');
+select pg_temp.lists('ba', 'ba', array['a.mp4:file:10', 'new.mp4:file:20']);
+select is(pg_temp.next('ba') ->> 'do', 'nothing', 'and what that listing still finds isn''t copied');
+select pg_temp.lets_go('ba');
 update public.tasks set state = 'in_progress', cancelled_at = null, cancelled_reason = null where id = pg_temp.fx('busy');
 select is(pg_temp.holds('ba'), true, 'opened again: it is due');
-select is(pg_temp.next('ba') ->> 'do', 'list', 'and listed again');
+select is(pg_temp.next('ba') ->> 'do', 'list', 'listed again,');
+select pg_temp.lists('ba', 'ba', array['a.mp4:file:10', 'new.mp4:file:20']);
+select is(pg_temp.names(pg_temp.next('ba')), array['new.mp4'], 'and the new file is copied');
 rollback to savepoint busy_again;
+
+-- Replaced at its source after it was copied: the copy that is in is the file's until the newer one is
+savepoint newer;
+select pg_temp.day('nw', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4', 'b.mp4']);
+update public.drive_links set relist_at = now() - interval '1 minute' where id = pg_temp.fx('nw');
+select pg_temp.next('nw');
+create temporary table was as select drive_id from public.drive_link_items where link_id = pg_temp.fx('nw') and name = 'a.mp4';
+grant select on was to authenticated, service_role;
+select pg_temp.lists('nw', 'nw', array['a.mp4:file:11', 'b.mp4:file:20'], '{"a.mp4": {"md5": "000000000000000000000000000000aa"}}');
+select is(pg_temp.names(pg_temp.next('nw')), array['a.mp4'], 'the newer one is copied,');
+select is(pg_temp.state('nw'), 'copying 2/2', 'and both files are still in');
+savepoint newer_in;
+select pg_temp.copies('nw', 'a.mp4');
+select is(pg_temp.state('nw'), 'copying 2/2', 'it is in: still two files');
+select is((select row(v ->> 'do', v -> 'items' -> 0 ->> 'drive_id' = (select drive_id from was))::text from pg_temp.next('nw') v), row('aside', true)::text, 'and now the older copy gets a name that says so');
+rollback to savepoint newer_in;
+select pg_temp.reports('nw', 'missed', format('%L, ''no_access''', (pg_temp.i('nw', 'a.mp4')).id));
+select is((select row(state, drive_id = (select drive_id from was), kept_id)::text from pg_temp.i('nw', 'a.mp4')), row('checked', true, null::text)::text, 'the newer one can''t be copied: the copy that is in stays its copy');
+select pg_temp.next('nw');
+select is(pg_temp.state('nw'), 'done 2/2', 'and nothing went missing');
+rollback to savepoint newer;
+
+-- Handed in with some of it, cancelled, opened again: the rest still comes in
+savepoint late_rest;
+select pg_temp.day('lr', 'busy', array['a.mp4:file:10', 'b.mp4:file:20'], array['a.mp4']);
+insert into public.task_submissions (task_id, version, submitted_by) values (pg_temp.fx('busy'), 1, pg_temp.fx('crew'));
+update public.drive_links l set submission_id = s.id, files_handed_in = 1 from public.task_submissions s where s.task_id = pg_temp.fx('busy') and l.id = pg_temp.fx('lr');
+update public.tasks set state = 'submitted', submitted_at = now(), submitted_by = pg_temp.fx('crew') where id = pg_temp.fx('busy');
+update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'Client left' where id = pg_temp.fx('busy');
+select is((pg_temp.l('lr')).state, 'stopped', 'cancelled: the rest of it stops');
+update public.tasks set state = 'changes_requested', cancelled_at = null, cancelled_reason = null where id = pg_temp.fx('busy');
+select is((select row(state, version, next_at <= now())::text from pg_temp.l('lr')), row('checking', 1, true)::text, 'opened again: it carries on, in its own version');
+rollback to savepoint late_rest;
 
 -- The task's folder that Google wouldn't share the first time
 savepoint shared;

@@ -23,6 +23,7 @@ import {
   signIn,
   supabaseAuth,
   taskTypeId,
+  taskView,
   USERS,
 } from "./helpers";
 
@@ -323,15 +324,10 @@ test.describe("the bell and Alerts", () => {
       )
       .toBe(true);
     await expect.poll(() => bellCount(page)).toBe(total - about);
-    // Views tapped at once, while the receipt is still out (V5a: Activity is the header's
-    // History sheet now; Chat on a desktop, Details on a phone).
-    const other = (page.viewportSize()?.width ?? 1280) >= 768 ? "chat" : "details";
-    for (const view of ["work", other]) {
-      await page.locator(`[data-slot="task-tab"][data-view-tab="${view}"]`).click();
-      await expect(page.locator(`[data-slot="task-tab"][data-view-tab="${view}"]`)).toHaveAttribute(
-        "aria-current",
-        "true",
-      );
+    // Views tapped at once, while the receipt is still out.
+    for (const view of ["work", "details"] as const) {
+      await taskView(page, view).click();
+      await expect(taskView(page, view)).toHaveAttribute("aria-current", "true");
     }
     release();
     await expect.poll(() => unreadOf(staff)).toBe(total - about);
@@ -349,11 +345,8 @@ test.describe("the bell and Alerts", () => {
     ).toBe(true);
     expect(loads, "no document load after the task opened").toBe(0);
     expect(revalidated, "no read answers with a revalidation").toEqual([]);
-    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=${other}$`));
-    await expect(page.locator(`[data-slot="task-tab"][data-view-tab="${other}"]`)).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+    await expect(taskView(page, "details")).toHaveAttribute("aria-current", "true");
     await expect.poll(() => bellCount(page)).toBe(total - about);
 
     // The server's truth: a refresh shows the same count.
@@ -460,7 +453,7 @@ test.describe("the bell and Alerts", () => {
       const count = await countOut;
       pageLetGo();
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}(\\?tab=\\w+)?$`));
-      await expect(page.locator('[data-slot="task-tabs"]')).toBeVisible();
+      await expect(page.locator('[data-slot="task-panel-work"]')).toBeVisible();
       expect(held, "the count was held").toContain(count);
       expect(ended.has(count), "the count is still unanswered").toBe(false);
       // Opening the task sends its read receipt the same way: out, held, and the page is open.
@@ -781,6 +774,101 @@ test.describe("the bell and Alerts", () => {
       await listener.removeAllChannels();
       listener.realtime.disconnect();
     }
+  });
+
+  test("a task opened from its alert: the page's own read is no change, so it isn't read again at the first join; an alert that came meanwhile still is", async ({
+    page,
+  }, info) => {
+    // Found 2026-12-22: an alert's page marks it read as it opens, mostly before the live channel
+    // joins, so the count at the join differed from the page's by that read and the whole screen
+    // was read again. The join is held here until the read is written, which makes that sure.
+    const staff = person(info, "staff");
+    const prefix = `Read before the join ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    await clearAlerts(staff);
+    const staffId = await memberIdOf(staff);
+    const taskId = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+      title: `${prefix}reel`,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 45), "18:00"),
+      assignee_ids: [staffId],
+      primary_owner_id: staffId,
+      approving_admin_id: null,
+      stages: [],
+    });
+    await notify(staff, { title: "Leave approved", link: "/leave" });
+
+    // Every read of this screen by the page itself, as it starts.
+    await page.addInitScript(() => {
+      const paths: string[] = [];
+      (window as unknown as { screenReads: string[] }).screenReads = paths;
+      const original = window.fetch;
+      window.fetch = (input, init) => {
+        const request = new Request(input, init);
+        if (request.headers.get("rsc") === "1" && !request.headers.get("next-router-prefetch"))
+          paths.push(new URL(request.url).pathname);
+        return original(input, init);
+      };
+    });
+    const screenReads = () =>
+      page.evaluate(() => (window as unknown as { screenReads: string[] }).screenReads);
+    let release = () => {};
+    let released = Promise.resolve();
+    const holdTheJoin = () => {
+      released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+    await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage(async (message) => {
+        if (typeof message === "string" && message.includes('"phx_join"')) await released;
+        server.send(message);
+      });
+    });
+    await signIn(page, staff, PASSWORD);
+
+    try {
+      holdTheJoin();
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      await expect.poll(() => unreadOf(staff)).toBe(1);
+      await expect.poll(() => bellCount(page)).toBe(1);
+      release();
+      await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+      // The join's own question about the count is answered, and a re-read would have started.
+      await page.waitForTimeout(LIVE_REFRESH_DELAY_MS + 1_600);
+      expect(await screenReads(), "nothing changed, so nothing is read again").toEqual([]);
+      await expect.poll(() => bellCount(page)).toBe(1);
+
+      // Again, and this time an alert comes between the page's read and the join.
+      const about = await notify(staff, {
+        title: "Changes requested",
+        link: `/tasks/${taskId}`,
+        entity: "tasks",
+        entityId: taskId,
+      });
+      holdTheJoin();
+      await page.goto(`/tasks/${taskId}`);
+      await hydrated(page);
+      await expect
+        .poll(() =>
+          serviceSelect<{ read_at: string | null }>(
+            `notifications?id=eq.${about}&select=read_at`,
+          ).then(([row]) => row?.read_at ?? null),
+        )
+        .not.toBeNull();
+      await notify(staff, { title: "Expense approved", link: "/leave" });
+      release();
+      await expect.poll(() => bellCount(page)).toBe(2);
+      await expect.poll(screenReads).toContain(`/tasks/${taskId}`);
+    } finally {
+      release();
+    }
+    await removeTasksTitled(prefix);
   });
 
   test("Realtime through the hold proxy: a new row and a read on another device reach the open screen, no reload", async ({

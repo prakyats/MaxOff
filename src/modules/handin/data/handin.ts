@@ -13,7 +13,7 @@ import {
   type SubfolderStore,
   UploadPolicyError,
 } from "@/core/drive/resumable";
-import { DriveBusyError } from "@/core/drive/server";
+import { DriveBusyError, refreshDriveQuota } from "@/core/drive/server";
 import {
   driveFilesSeen,
   driveFinishedFile,
@@ -67,13 +67,15 @@ export type HandinFile = {
   leftOutBy: string | null;
   checkKind: "md5" | "size_only" | null;
   afterHandin: boolean;
+  /** Part of what its version handed in: only these can be ticked to redo. */
+  handedIn: boolean;
   /** Only for the Owner and the task's Admins (Q6); null for everyone else. */
   driveFileId: string | null;
   /** Owner 18 Dec 2026: its name in Drive ("v2 - clip.mp4"), once its session opened. */
   driveName: string | null;
   /** Left out and moved to Drive's trash (Put back restores it until Mark done). */
   trashedAt: string | null;
-  /** A Drive step owed after Leave out or Put back, and whether Drive refused it (Try again). */
+  /** A Drive step owed after Leave out or Put back, and whether Drive refused it or it was cut off (Try again). */
   cleanup: "cancel" | "trash" | "untrash" | null;
   cleanupFailed: boolean;
   /** Left out while uploading, and MaxOff could not match it to exactly one file in Drive. */
@@ -164,6 +166,7 @@ type RawFile = {
   left_out_by: string | null;
   check_kind: "md5" | "size_only" | null;
   after_handin: boolean;
+  handed_in?: boolean;
   drive_file_id: string | null;
   drive_name?: string | null;
   trashed_at?: string | null;
@@ -226,6 +229,7 @@ function toFile(raw: RawFile): HandinFile {
     leftOutBy: raw.left_out_by,
     checkKind: raw.check_kind,
     afterHandin: raw.after_handin,
+    handedIn: raw.handed_in ?? false,
     driveFileId: raw.drive_file_id,
     driveName: raw.drive_name ?? null,
     trashedAt: raw.trashed_at ?? null,
@@ -310,11 +314,20 @@ export type StartAnswer =
   | { kind: "already_added"; fileId: string; version: number }
   | {
       kind: "refused";
-      refused: "limit" | "no_space" | "empty" | "bad_name" | "too_big" | "type_not_allowed";
+      refused:
+        | "limit"
+        | "no_space"
+        | "empty"
+        | "bad_name"
+        | "too_big"
+        | "type_not_allowed"
+        /** Left out by someone while this device was sending it: it isn't started again. */
+        | "left_out";
     };
 
 type RawStart = {
-  outcome: "already_added" | "resume" | "wait" | "space_full" | "start";
+  /** `space_old`: too big by a count of the space that is too old to refuse anybody on. */
+  outcome: "already_added" | "resume" | "wait" | "space_old" | "space_full" | "start";
   file_id?: string;
   version: number;
   seconds?: number;
@@ -409,28 +422,30 @@ export async function startFile(input: {
   size: number;
   mimeType: string | null;
   onBehalfOf: string | null;
-  /** Google answered 404/410 for the stored session: open a new one, never that one again. */
+  /** Google answered 404/410/499 for the stored session: open a new one, never that one again. */
   sessionGone?: boolean | undefined;
+  /** The file this page is carrying on with, once it knows it. */
+  fileId?: string | undefined;
 }): Promise<StartAnswer> {
-  const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("handin_file_start", {
-    p_task_id: input.taskId,
-    p_name: input.name,
-    p_relative_path: input.relativePath,
-    p_size_bytes: input.size,
-    ...(input.mimeType ? { p_mime_hint: input.mimeType } : {}),
-    ...(input.onBehalfOf ? { p_on_behalf_of: input.onBehalfOf } : {}),
-  });
-  if (error) throw error;
-  const raw = data as unknown as RawStart;
+  // Left out from elsewhere while this page was sending it, or waiting to: sent on as a new file, that would
+  // be undone (v5.5). Whoever wants it after all picks it again.
+  if (input.fileId && (await isLeftOut(input.taskId, input.fileId)))
+    return { kind: "refused", refused: "left_out" };
+  const service = createServiceSupabase();
+  let raw = await askToStart(input);
+  if (raw.outcome === "space_old") {
+    const { orgId } = await taskForFolder(input.taskId);
+    await refreshDriveQuota({ service, orgId, fetchImpl: fetch, now: systemClock() });
+    raw = await askToStart(input);
+  }
   if (raw.outcome === "wait") return { kind: "refused", refused: "limit" };
-  if (raw.outcome === "space_full") return { kind: "refused", refused: "no_space" };
+  if (raw.outcome === "space_full" || raw.outcome === "space_old")
+    return { kind: "refused", refused: "no_space" };
   const fileId = raw.file_id;
   if (!fileId) throw new AppError("INTERNAL");
   if (raw.outcome === "already_added")
     return { kind: "already_added", fileId, version: raw.version };
 
-  const service = createServiceSupabase();
   const { data: rows, error: readError } = await service.rpc("handin_session_get", {
     p_file_id: fileId,
   });
@@ -443,6 +458,7 @@ export async function startFile(input: {
   });
   if (driveError) throw driveError;
   const driveName = driveRows?.[0]?.drive_name ?? file.name;
+  const damagedCopy = driveRows?.[0]?.drive_file_id ?? null;
   if (raw.outcome === "resume" && file.session_uri_encrypted && !input.sessionGone) {
     return {
       kind: "open",
@@ -457,6 +473,21 @@ export async function startFile(input: {
   const origin = await appOrigin();
   let opened;
   try {
+    if (damagedCopy) {
+      // It arrived damaged and is sent again: Drive's trash first, or its folder would hold two files of that
+      // name, and the bad one could be taken for this one.
+      await putDamagedAway({
+        service,
+        orgId: task.orgId,
+        driveFileId: damagedCopy,
+        accountId: file.account_sub,
+        recorded: {
+          name: driveName,
+          sizeBytes: Number(file.size_bytes),
+          parentId: file.drive_parent_id,
+        },
+      });
+    }
     opened = await openUploadSession({
       service,
       orgId: task.orgId,
@@ -491,6 +522,14 @@ export async function startFile(input: {
     if (error instanceof DriveBusyError) {
       return { kind: "wait", fileId, reason: "busy", version: raw.version };
     }
+    if (refusal === "full") {
+      // Google's own count is newer than ours.
+      const { error: fullError } = await service.rpc("handin_file_no_room", { p_file_id: fileId });
+      if (fullError) throw fullError;
+      return { kind: "refused", refused: "no_space" };
+    }
+    // Not on its way until it is asked for again: it must not hold Mark done meanwhile.
+    await markFailed(fileId, "gave_up").catch(captureException);
     throw error;
   }
   const { error: setError } = await service.rpc("handin_session_set", {
@@ -507,6 +546,54 @@ export async function startFile(input: {
     sessionUrl: opened.sessionUrl,
     resumed: false,
   };
+}
+
+/** The caller's own question to the database: may this file go now, and as which row? */
+async function askToStart(input: {
+  taskId: string;
+  name: string;
+  relativePath: string;
+  size: number;
+  mimeType: string | null;
+  onBehalfOf: string | null;
+}): Promise<RawStart> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("handin_file_start", {
+    p_task_id: input.taskId,
+    p_name: input.name,
+    p_relative_path: input.relativePath,
+    p_size_bytes: input.size,
+    ...(input.mimeType ? { p_mime_hint: input.mimeType } : {}),
+    ...(input.onBehalfOf ? { p_on_behalf_of: input.onBehalfOf } : {}),
+  });
+  if (error) throw error;
+  return data as unknown as RawStart;
+}
+
+/** The copy that arrived damaged, to Drive's trash. Removed or moved by somebody since: it stays as it is. */
+async function putDamagedAway(input: {
+  service: ReturnType<typeof createServiceSupabase>;
+  orgId: string;
+  driveFileId: string;
+  accountId: string;
+  recorded: { name: string; sizeBytes: number; parentId: string | null };
+}): Promise<void> {
+  try {
+    await driveSetTrashed({ ...input, trashed: true, fetchImpl: fetch, now: systemClock() });
+  } catch (error) {
+    if (!(error instanceof NotTheRecordedFileError)) throw error;
+  }
+}
+
+async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
+  const { data, error } = await createServiceSupabase()
+    .from("handin_files")
+    .select("state")
+    .eq("id", fileId)
+    .eq("task_id", taskId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.state === "left_out";
 }
 
 export async function reportProgress(fileId: string, bytes: number): Promise<void> {

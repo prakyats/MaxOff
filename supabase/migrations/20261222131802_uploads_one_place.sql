@@ -7,6 +7,8 @@
 -- 3. Files that came by the upload link belong to the version that is open when they arrive.
 -- 4. An upload nothing has moved for 15 minutes no longer holds Mark done, a place in the queue or room in Drive.
 -- 5. The read (handin_versions) gains what the one Uploads card shows; its shape stays.
+-- 6. What leans on it: a file sent again starts from nothing, the space in Drive is never judged by an old count,
+--    a file of the upload link and Mark done never wait for each other, the Crew are told a number.
 --
 -- A re-created function keeps the rights it has, so they are not repeated here.
 
@@ -34,10 +36,13 @@ alter table public.handin_redo
   add constraint handin_redo_link_once unique (review_id, upload_file_id);
 comment on column public.handin_redo.upload_file_id is
   'v5.5: the ticked file when it came by the upload link (file_id is then null).';
+-- The read asks per file whether it was ticked.
+create index handin_redo_file_idx on public.handin_redo (file_id) where file_id is not null;
+create index handin_redo_upload_file_idx on public.handin_redo (upload_file_id) where upload_file_id is not null;
 
 -- The files received before this migration, placed once: with the first hand-in after they arrived; otherwise
--- in the open version, or after the last hand-in when the task is no longer with its people. One that was
--- already gone from Drive at the hand-in was not part of it.
+-- in the open version, or after the last hand-in when the task is no longer with its people. One that was gone
+-- from Drive at the hand-in was not part of it.
 with placed as (
   select f.id, f.done_at, f.missing_seen_at, t.state, t.id as task_id,
          (select s.id from public.task_submissions s where s.task_id = f.task_id and s.at >= f.done_at
@@ -49,9 +54,12 @@ update public.upload_files f
 set version = coalesce((select s.version from public.task_submissions s where s.id = p.submission_id),
                        greatest(p.last_version
                                 + case when p.state in ('todo', 'in_progress', 'changes_requested') then 1 else 0 end, 1)),
-    submission_id = case when p.missing_seen_at is null
-                           or p.missing_seen_at > (select s.at from public.task_submissions s where s.id = p.submission_id)
-                         then p.submission_id end
+    submission_id = (select s.id from public.task_submissions s
+                     where s.id = p.submission_id
+                       and (p.missing_seen_at is null or p.missing_seen_at > s.at
+                            or exists (select 1 from public.activity_log a
+                                       where a.entity = 'upload_files' and a.entity_id = p.id and a.action = 'back_in_drive'
+                                         and a.at > p.missing_seen_at and a.at <= s.at)))
 from placed p
 where p.id = f.id;
 
@@ -297,6 +305,30 @@ begin
 end;
 $$;
 
+-- The Owner hears it once a day (WORKFLOWS §9): by the guard below, or because Google itself said the Drive is full.
+create function app.handin_space_held(p_task public.tasks, p_who uuid, p_actor uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_owner uuid := app.org_owner_id(p_task.org_id);
+begin
+  if not exists (select 1 from public.notifications n
+                 where n.recipient_id = v_owner and n.kind = 'handin_space_held'
+                   and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
+    perform app.notify(array[v_owner], 'handin_space_held', 'Studio Drive too full for a file',
+      format('%s couldn''t add a file to %s. Free up space in the studio''s Google Drive.', app.member_name(p_who), p_task.title),
+      '/tasks/' || p_task.id, 'tasks', p_task.id, jsonb_build_object('task_id', p_task.id), p_actor);
+  end if;
+end;
+$$;
+revoke all on function app.handin_space_held(public.tasks, uuid, uuid) from public, anon, authenticated;
+grant execute on function app.handin_space_held(public.tasks, uuid, uuid) to service_role;
+comment on function app.handin_space_held(public.tasks, uuid, uuid) is
+  'Internal (v5.5): tells the Owner, once an IST day, that the studio''s Drive is too full for a file somebody is adding.';
+
 -- Adding a file (handin_file_start): the one rule; the people it names; what is really on its way.
 create or replace function public.handin_file_start(
   p_task_id uuid, p_name text, p_relative_path text, p_size_bytes bigint,
@@ -318,7 +350,6 @@ declare
   v_version integer;
   v_row public.handin_files;
   v_free bigint;
-  v_owner uuid;
   v_why text;
 begin
   select a.actor_id, a.subject_id, a.org_id into v_actor, v_subject, v_org
@@ -363,9 +394,10 @@ begin
   for update;
   if v_row.id is not null then
     -- Its page is back: on its way again from now, before the first byte moves (five seconds back, so
-    -- handin_progress takes the first report).
+    -- handin_progress takes the first report). A copy that arrived damaged stays named on it until the Worker has put it
+    -- in Drive's trash and opened a new session (handin_session_set).
     update public.handin_files
-    set state = 'uploading', failed_reason = null, drive_file_id = null, md5_drive = null, md5_page = null, updated_at = now(),
+    set state = 'uploading', failed_reason = null, updated_at = now(),
         last_moved_at = greatest(last_moved_at, now() - interval '5 seconds')
     where id = v_row.id;
     return jsonb_build_object('outcome', 'resume', 'file_id', v_row.id, 'version', v_version,
@@ -391,15 +423,11 @@ begin
                   where h.org_id = v_org and h.state = 'uploading'
                     and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)), 0);
     if p_size_bytes > v_free then
-      v_owner := app.org_owner_id(v_org);
-      if not exists (select 1 from public.notifications n
-                     where n.recipient_id = v_owner and n.kind = 'handin_space_held'
-                       and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
-        perform app.notify(array[v_owner], 'handin_space_held', 'Studio Drive too full for a file',
-          format('%s couldn''t add a file to %s. Free up space in the studio''s Google Drive.',
-                 app.member_name(v_subject), v_task.title),
-          '/tasks/' || v_task.id, 'tasks', v_task.id, jsonb_build_object('task_id', v_task.id), v_actor);
+      -- Never on an old count: somebody may have made room since. The Worker reads it from Google and asks again.
+      if v_drive.quota_checked_at < now() - interval '5 minutes' then
+        return jsonb_build_object('outcome', 'space_old', 'version', v_version);
       end if;
+      perform app.handin_space_held(v_task, v_subject, v_actor);
       return jsonb_build_object('outcome', 'space_full', 'version', v_version);
     end if;
   end if;
@@ -870,16 +898,17 @@ begin
     perform app.fail('VALIDATION', 'Ask for at most 500 hand-ins at a time.');
   end if;
   return query
-  select x.submission_id, count(*)::integer, coalesce(sum(x.size_bytes), 0)::bigint
-  from (select h.submission_id, h.task_id, h.size_bytes from public.handin_files h
-        where h.submission_id = any (p_submission_ids) and h.state in ('done', 'missing_in_drive')
-        union all
-        -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their
-        -- size stays out of it.
-        select f.submission_id, f.task_id, 0 from public.upload_files f
-        where f.submission_id = any (p_submission_ids) and f.state in ('done', 'missing_in_drive')) x
-  where app.task_visible(x.task_id)
-  group by x.submission_id;
+  select s.id, (added.files + sent.files)::integer, added.bytes::bigint
+  from public.task_submissions s
+  cross join lateral (
+    select count(*) as files, coalesce(sum(h.size_bytes), 0) as bytes from public.handin_files h
+    where h.submission_id = s.id and h.state in ('done', 'missing_in_drive')) added
+  -- v5.5: the version's files that came by the upload link count too; the Crew may ask this, so their size stays
+  -- out of it.
+  cross join lateral (
+    select count(*) as files from public.upload_files f
+    where f.submission_id = s.id and f.state in ('done', 'missing_in_drive')) sent
+  where s.id = any (p_submission_ids) and added.files + sent.files > 0 and app.task_visible(s.task_id);
 end;
 $$;
 
@@ -1025,6 +1054,22 @@ end;
 $$;
 
 -- 6. The read --------------------------------------------------------------------------------------------------
+-- A file somebody had removed in Drive before the hand-in wasn't part of it. Brought back since, it didn't come after.
+create function app.upload_was_gone(p_missing_seen_at timestamptz, p_done_at timestamptz, p_submission_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(p_missing_seen_at > p_done_at
+                  and p_missing_seen_at <= (select s.at from public.task_submissions s where s.id = p_submission_id), false);
+$$;
+revoke all on function app.upload_was_gone(timestamptz, timestamptz, uuid) from public, anon, authenticated;
+grant execute on function app.upload_was_gone(timestamptz, timestamptz, uuid) to service_role;
+comment on function app.upload_was_gone(timestamptz, timestamptz, uuid) is
+  'Internal (v5.5): the file had arrived and was gone from Drive again when this version was handed in.';
+
 create function app.handin_link_files(p_task_id uuid, p_version integer, p_submission_id uuid)
 returns jsonb
 language sql
@@ -1036,7 +1081,9 @@ as $$
     select f.*, u.name as sender, u.folder_name,
            -- Handed in with the version, or in the version still open: counted. After the hand-in: listed only.
            f.submission_id is not distinct from p_submission_id
-             and (f.state = 'done' or (f.state = 'missing_in_drive' and p_submission_id is not null)) as counts
+             and (f.state = 'done' or (f.state = 'missing_in_drive' and p_submission_id is not null)) as counts,
+           p_submission_id is not null and f.submission_id is null and f.state = 'done'
+             and not app.upload_was_gone(f.missing_seen_at, f.done_at, p_submission_id) as after_handin
     from public.upload_files f join public.upload_uploaders u on u.id = f.uploader_id
     where f.task_id = p_task_id and f.version = p_version and f.state in ('done', 'missing_in_drive'))
   select case when exists (select 1 from came) then jsonb_build_object(
@@ -1054,7 +1101,7 @@ as $$
         'size', x.size_bytes, 'state', x.state, 'failed_reason', null, 'bytes', x.size_bytes,
         'added_by', null, 'on_behalf_of', null, 'mine', false,
         'done_at', x.done_at, 'left_out_at', null, 'left_out_by', null, 'check_kind', x.check_kind,
-        'after_handin', p_submission_id is not null and x.submission_id is null and x.state = 'done',
+        'after_handin', x.after_handin, 'handed_in', x.submission_id is not null,
         'drive_file_id', x.drive_file_id,
         'redo', exists (select 1 from public.handin_redo r where r.upload_file_id = x.id),
         'redone_in', (select max(r.redone_in) from public.handin_redo r where r.upload_file_id = x.id),
@@ -1189,16 +1236,21 @@ begin
               'left_out_by', h.left_out_by,
               'trashed_at', h.trashed_at,
               'cleanup', h.cleanup,
-              'cleanup_failed', h.cleanup_failed_at is not null,
+              -- Refused by Drive, or cut off: it takes seconds.
+              'cleanup_failed', h.cleanup_failed_at is not null
+                or (h.cleanup is not null and h.updated_at < now() - interval '2 minutes'),
               -- The re-walk guard (19 Dec): a left-out upload MaxOff could not match to exactly one
               -- file in Drive: nothing trashed, "check Drive".
               'check_drive', h.cleanup_error = 'check_drive',
               'check_kind', h.check_kind,
-              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done',
+              'after_handin', s.id is not null and h.submission_id is null and h.state = 'done'
+                and not app.upload_was_gone(h.missing_seen_at, h.done_at, s.id),
+              'handed_in', h.submission_id is not null,
               'redo', exists (select 1 from public.handin_redo r where r.file_id = h.id),
               'redone_in', (select max(r.redone_in) from public.handin_redo r where r.file_id = h.id),
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
-              'drive_file_id', case when v_reviewer and h.state <> 'failed' then h.drive_file_id end,
+              -- One on its way may still name the damaged copy it replaces.
+              'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
               'stuck', h.state = 'uploading'
                 and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
@@ -1207,11 +1259,12 @@ begin
                 and h.version = v_open and h.state = 'left_out' and h.trashed_at is not null and h.cleanup is null
                 -- What arrived damaged isn't brought back: the file is added again.
                 and (h.md5_page = h.md5_drive) is not false,
-              -- A trash or a cancel Drive refused can be tried again after Mark done too; a Put back while open.
+              -- A trash or a cancel Drive refused, or that was cut off, can be tried again after Mark done too; a Put
+              -- back while open.
               'can_retry', v_part and (h.added_by = v_me.id or v_marks_done) and h.state = 'left_out'
                 and case h.cleanup when 'untrash' then v_with_people and h.version = v_open
-                                   else h.cleanup is not null and h.cleanup_failed_at is not null
-                                        and h.cleanup_error is distinct from 'check_drive' end)
+                                   else h.cleanup is not null and h.cleanup_error is distinct from 'check_drive'
+                                        and (h.cleanup_failed_at is not null or h.updated_at < now() - interval '2 minutes') end)
               order by h.relative_path, h.name, h.created_at)
             from public.handin_files h where h.task_id = p_task_id and h.version = vn.version), '[]'::jsonb))
           -- v5.5: what came by the upload link, for the task's Admins only: nobody else's answer has this key.
@@ -1233,3 +1286,171 @@ comment on function public.handin_versions(uuid) is
   'drive_file_id, the task folder''s id, link_sending and each version''s link (what came by the upload link) only for '
   'app.upload_manager (the Owner and the task''s Admins). Everyone else gets received: a number and whether more are '
   'coming. choices says which ways the viewer may add files now (app.upload_way). Never a session address.';
+
+-- 7. What leans on it ---------------------------------------------------------------------------------------------
+-- Every task function locks the task before its children, but a file that comes by the upload link locks its link and
+-- then needs the task only to point at it. With the lock an update takes, that no longer waits for the other way round
+-- (Mark done holds the task and wants the link), so neither is refused when both happen at once.
+create or replace function app.task_lock(p_task_id uuid, p_org uuid)
+returns public.tasks
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_task public.tasks;
+begin
+  select t.* into v_task from public.tasks t where t.id = p_task_id and t.org_id = p_org for no key update;
+  if v_task.id is null then
+    perform app.fail('NOT_FOUND', 'This task does not exist.');
+  end if;
+  return v_task;
+end;
+$$;
+comment on function app.task_lock(uuid, uuid) is
+  'Internal (4A): the task row locked for an update, NOT_FOUND outside the organization. Every task function locks the '
+  'task before its children. v5.5: a row that only points at the task doesn''t wait for it.';
+
+-- A new Google session starts from nothing: what the last one had sent says nothing about this one (its reports would
+-- be taken for old news, and the file would read Stuck while it is on its way), and what it left in Drive, a damaged
+-- copy, has been put away.
+create or replace function public.handin_session_set(
+  p_file_id uuid, p_account_sub text, p_drive_parent_id text, p_session_uri_encrypted text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.handin_files
+  set drive_parent_id = p_drive_parent_id, session_uri_encrypted = p_session_uri_encrypted,
+      session_opened_at = now(), last_moved_at = now(), updated_at = now(),
+      bytes_at_google = 0, bytes_reported = 0, drive_file_id = null, md5_drive = null, md5_page = null
+  where id = p_file_id and state = 'uploading' and account_sub = p_account_sub;
+  if not found then
+    perform app.fail('INVALID_STATE', 'This file is no longer uploading.');
+  end if;
+end;
+$$;
+
+-- Google itself said there is no room (its count is newer than ours): the file isn't on its way, and the Owner hears it.
+create function public.handin_file_no_room(p_file_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.handin_files;
+  v_task public.tasks;
+begin
+  select h.* into v from public.handin_files h where h.id = p_file_id for update;
+  if v.id is null then
+    perform app.fail('NOT_FOUND', 'This file does not exist.');
+  end if;
+  if v.state <> 'uploading' then
+    return;
+  end if;
+  update public.handin_files set state = 'failed', failed_reason = 'gave_up', updated_at = now() where id = v.id;
+  select t.* into v_task from public.tasks t where t.id = v.task_id;
+  perform app.handin_space_held(v_task, coalesce(v.on_behalf_of, v.added_by), v.added_by);
+end;
+$$;
+revoke all on function public.handin_file_no_room(uuid) from public, anon, authenticated;
+grant execute on function public.handin_file_no_room(uuid) to service_role;
+comment on function public.handin_file_no_room(uuid) is
+  'v5.5, service_role only: Google refused a file because the studio''s Drive is full. It is failed (added again, it is '
+  'sent again), so it holds nothing up, and the Owner is told as by the space guard.';
+
+-- "Files received": as v7.5 has it, with the Crew told the number alone.
+create or replace function public.upload_files_received(p_link_id uuid, p_mark_done boolean, p_late_reason text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_link public.upload_links;
+  v_task public.tasks;
+  v_caller uuid := auth.uid();
+  v_org uuid;
+  v_task_id uuid;
+  v_primary public.members;
+  v_on_behalf uuid;
+  v_path text;
+  v_files bigint;
+  v_bytes bigint;
+  v_people bigint;
+  v_names text;
+  v_told uuid;
+  v_sees boolean;
+begin
+  -- The task first, then the link: the order of task_submit_done, task_cancel and upload_link_renew
+  -- (task_lock, then the link row), so two of them never wait on each other.
+  select m.org_id into v_org from app.current_member() m;
+  if v_org is null then
+    perform app.fail('UNAUTHENTICATED', 'Your account is not active.');
+  end if;
+  select l.task_id into v_task_id from public.upload_links l where l.id = p_link_id and l.org_id = v_org;
+  if v_task_id is not null then
+    perform app.task_lock(v_task_id, v_org);
+  end if;
+  v_link := app.upload_link_guard(p_link_id);
+  if v_link.stopped_at is not null then
+    perform app.fail('INVALID_STATE', 'This link is already stopped.');
+  end if;
+  select t.* into v_task from public.tasks t where t.id = v_link.task_id;
+  select m.* into v_primary from public.members m where m.id = v_task.primary_owner_id;
+
+  if coalesce(p_mark_done, false) and v_primary.id = v_caller then
+    v_path := 'marked_done';
+  elsif coalesce(p_mark_done, false) and v_primary.engagement = 'freelance' and v_primary.status = 'active'
+        and app.coordinator_of(v_primary.id) = v_caller then
+    v_path := 'marked_done';
+    v_on_behalf := v_primary.id;
+  else
+    v_path := 'primary_told';
+  end if;
+
+  update public.upload_links l
+  set stopped_at = now(), stopped_by = v_caller, stop_reason = 'files_received',
+      files_received_at = now(), files_received_by = v_caller
+  where l.id = v_link.id;
+
+  select count(*) filter (where f.state in ('done', 'missing_in_drive')),
+         coalesce(sum(f.size_bytes) filter (where f.state in ('done', 'missing_in_drive')), 0),
+         count(distinct f.uploader_id) filter (where f.state in ('done', 'missing_in_drive'))
+    into v_files, v_bytes, v_people
+  from public.upload_files f where f.link_id = v_link.id;
+  select string_agg(x.name, ', ' order by x.first) into v_names
+  from (select u.name, min(f.done_at) as first from public.upload_uploaders u
+        join public.upload_files f on f.uploader_id = u.id and f.state in ('done', 'missing_in_drive')
+        where u.link_id = v_link.id group by u.id, u.name) x;
+
+  insert into public.activity_log (org_id, actor_id, entity, entity_id, action, diff, meta)
+  values (v_link.org_id, v_caller, 'upload_links', v_link.id, 'files_received',
+    jsonb_build_object('stop_reason', jsonb_build_object('from', null, 'to', 'files_received')),
+    jsonb_build_object('task_id', v_task.id, 'files', v_files, 'bytes', v_bytes, 'uploaders', v_people,
+                       'path', v_path));
+
+  if v_path = 'marked_done' then
+    -- The existing Done, unchanged: the primary owner's own, or on behalf of the freelancer. Its
+    -- refusals (the late reason past due_at, a state that cannot be Done) undo the stop too.
+    perform public.task_submit_done(v_task.id, null, p_late_reason, v_on_behalf);
+    return 'marked_done';
+  end if;
+
+  -- WORKFLOWS §9: the primary owner only (a freelancer's goes to their coordinator); never the actor.
+  -- v7.5: who sent them is said only to someone who sees the upload link (PERMISSIONS §2: the Owner and the task's
+  -- Admins). v5.5 (owner, 22 Dec 2026): anyone else is told how many, and nothing else, as on the card.
+  v_told := case when v_primary.engagement = 'freelance' then app.coordinator_of(v_primary.id) else v_primary.id end;
+  v_sees := v_told = app.org_owner_id(v_link.org_id) or coalesce(v_told = any (app.upload_recipients(v_task.id)), false);
+  perform app.notify(array[v_task.primary_owner_id], 'upload_files_received',
+    format('Files received for %s: mark it done', v_task.title),
+    v_files || case when v_files = 1 then ' file' else ' files' end
+      || case when v_sees then ' · ' || app.upload_size_text(v_bytes) || coalesce(' from ' || v_names, '')
+              else ' received by link' end,
+    '/tasks/' || v_task.id, 'tasks', v_task.id, jsonb_build_object('task_id', v_task.id), v_caller);
+  return 'primary_told';
+end;
+$function$;
