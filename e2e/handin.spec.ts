@@ -619,6 +619,28 @@ test.describe("the approving Admin", () => {
     await crew.close();
   });
 
+  test("the only file taken out in the panel: the panel goes, and doesn't come back by itself with the next one", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same at every width");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    await page.goto(`/tasks/${await handinTask(`${prefixOf(info)}emptied`)}`);
+    await uploadsReady(page);
+    await addFiles(page, [{ name: "nothing.jpg", bytes: 0 }]);
+    await fileRow(page, "nothing.jpg").getByRole("button").click();
+    const refused = panelRow(page, "nothing.jpg");
+    await expect(refused).toContainText("This file is empty.");
+    await refused.getByRole("button", { name: "Leave out nothing.jpg" }).click();
+    await expect(place(page)).toHaveAttribute("data-empty", "");
+    await expect(panel(page)).toHaveCount(0);
+    await addFiles(page, [{ name: "logo.png", bytes: 1700 }]);
+    await expect(
+      fileRow(page, "logo.png").getByRole("link", { name: "Open logo.png in Drive" }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(panel(page)).toHaveCount(0);
+  });
+
   test("handed in without files: a reviewer is told so, in one line", async ({ page }, info) => {
     await driveRow("connected");
     await removeTasksTitled(prefixOf(info));

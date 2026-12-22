@@ -194,12 +194,17 @@ export function UploadsCard(props: UploadsCardProps) {
 
   const empty =
     files.rows.length === 0 &&
+    !files.leaving &&
     outRow === 0 &&
     link.senders.length === 0 &&
     !live &&
     !linkFailed &&
     received === null &&
     earlier.length === 0;
+  const windowed = ways.link || live;
+  // What was open goes with what it was about, and never comes back by itself with the next file or link.
+  if (empty && panel) setPanel(false);
+  if (!windowed && choosing !== null) setChoosing(null);
 
   return (
     <section
@@ -358,7 +363,7 @@ export function UploadsCard(props: UploadsCardProps) {
         </div>
       ) : null}
 
-      {ways.link || live ? (
+      {windowed ? (
         <AfterPage
           load={loadWindow}
           props={{
