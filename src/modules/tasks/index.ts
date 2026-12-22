@@ -117,7 +117,7 @@ export {
   type UpcomingEvent,
   withoutUpcoming,
 } from "./domain/upcoming";
-export { type AgendaTaskDay, openByDay } from "./domain/by-day";
+export { openByDay } from "./domain/by-day";
 export { approvalFact, dueFact, notNotedMeta, ownTaskFact, withPeople } from "./domain/today-rows";
 export {
   ALL,

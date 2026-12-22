@@ -84,6 +84,11 @@ a Dark/Light toggle).
   ellipsis**, and the opened view **always shows the full text**.
 - **Where nothing opens further** (the final detail view, a dialog body, a details field, a
   sheet's content): **never truncate**; wrap as needed.
+- **A row whose words are read where it stands wraps, though it opens (owner, 22 Dec 2026):**
+  `ListRow`'s `whole`. The Crew's task rows on Tasks at every width, and an Admin's on a phone ("let
+  the admin see the full … task name on the phone"): the name, the time, the place and the people take
+  the lines they need. On a phone two chips stand one over the other, so the name keeps its room;
+  chips and › stay centred beside it. The Owner's one-fact rows (`CompactLine`) wrap as well.
 - Withdrawn: PP-phone-5 and the min-width part of PP-project-3. Instead, expanded rows, checklists
   and the deliverable sheet show every group and stage name in full.
 - **Leave in the laptop calendar (owner 23 Oct, #89 comment 6367337528): never an ellipsis.** A
@@ -195,8 +200,9 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 | Pattern | Use |
 |---|---|
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
-| The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
-| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); nothing is cut, a long name or fact wraps. The Owner's approvals, his own tasks and Attention (`FactRow`) use it, and `ApprovalRowSkeletons` traces it. A row says a name and the fact that decides it; the rest is one tap in |
+| The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`); `whole`: its words wrap though it opens (the truncation rule) |
+| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); nothing is cut, a long name or fact wraps. The Owner's approvals, his own tasks and Attention (`FactRow`) use it, and since the calm Tasks the Owner's Needs you on Tasks; `ApprovalRowSkeletons` and `FactRowsSkeleton` trace it. A row says a name and the fact that decides it; the rest is one tap in |
+| Tasks by day (the calm Tasks, owner 22 Dec 2026) | `AgendaDay` / `AgendaTask` (`modules/dashboards/components/day-blocks.tsx`): a day's name, then a line a task, **when, then the name**, as This week on the Owner's Today. One word at the end only for Urgent or High, the comment bubble only with new comments. `AgendaSkeleton` traces it |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |

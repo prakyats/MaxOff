@@ -409,16 +409,19 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-tasks-screen",
           title: "Read the Tasks screen",
-          summary: "What needs you first, then every open task by deadline.",
+          summary: "What needs you first, then the open tasks day by day.",
           blocks: [
             text(
-              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
+              'Tasks has two parts: "Needs you", then "Open tasks" (beside it on a laptop, under it on a phone). A part with nothing in it is not shown. Each line is a name and one fact. Tap it to open the task: who is on it, the place, the client and what was handed in are there.',
             ),
             text(
-              'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and in All tasks, whose column is called "When"; a place that was not entered is left out.',
+              '"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("2 days late" or "3 h late"); "Not noted"; "Note it" for one you still have to note yourself; or "Back with you" for changes asked of you. Ideas from your team are one line, "2 suggested tasks", with "To decide". The photo is the person whose task it is.',
             ),
             text(
-              'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
+              '"Open tasks" goes day by day: the time, then the name. A shoot, visit or meeting stands on its day, at its start ("11 am", or "All day"). Every other task stands on its deadline ("Due 6 pm"). "Urgent" or "High" is at the end of the line, and a small bubble counts new comments. The 15 soonest are listed.',
+            ),
+            text(
+              'The last lines lead further: "All tasks" is the full list with every filter, "Suggested tasks" is the ideas from your team, and "On hold · 2" is what you or an Admin put on hold. In All tasks a shoot, visit or meeting shows its day, time and place under "When" ("Today · 2 – 4 pm · Riverside Cafe"); a place that was not entered is left out.',
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -446,7 +449,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
-              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. For an event the list has two parts. “Free then”: people with nothing at that time. A booking earlier or later that day is still mentioned, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha Rao”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
+              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. People are shown by first name, with the last name’s initial when two share it; the full name is on hover, and the search finds it. For an event the list has two parts. “Free then”: people with nothing at that time, by name alone. A booking earlier or later that day is under the name, with its time, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
             ),
             next(
               'The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.',
